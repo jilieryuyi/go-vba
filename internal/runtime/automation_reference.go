@@ -1,0 +1,251 @@
+package runtime
+
+import (
+	"fmt"
+	"strings"
+	"sync"
+)
+
+// AutomationReferenceCell is a stable, platform-neutral storage cell for a
+// COM VT_BYREF argument. Multiple parameter descriptors that refer to the
+// same native location must share this cell (and therefore its identity).
+// The native adapter remains responsible for keeping the cell synchronized
+// with the borrowed COM pointer for the duration of Invoke.
+type AutomationReferenceCell struct {
+	mu       sync.RWMutex
+	identity string
+	value    AutomationValue
+	version  uint64
+}
+
+// NewAutomationReferenceCell creates a reference cell with an owned snapshot.
+// The initial value must be a non-ByRef Automation value.
+func NewAutomationReferenceCell(identity string, initial AutomationValue) (*AutomationReferenceCell, error) {
+	identity = strings.TrimSpace(identity)
+	if identity == "" {
+		return nil, fmt.Errorf("Automation reference cell: identity is required")
+	}
+	if initial.VARTYPE&AutomationVTByRef != 0 {
+		return nil, fmt.Errorf("Automation reference cell: initial value must not be VT_BYREF")
+	}
+	if err := initial.Validate(); err != nil {
+		return nil, fmt.Errorf("Automation reference cell: invalid initial value: %w", err)
+	}
+	return &AutomationReferenceCell{identity: identity, value: cloneAutomationValue(initial)}, nil
+}
+
+// Identity returns the stable identity used to group aliased parameter slots.
+func (c *AutomationReferenceCell) Identity() string {
+	if c == nil {
+		return ""
+	}
+	return c.identity
+}
+
+// Read returns an owned snapshot and its monotonically increasing version.
+func (c *AutomationReferenceCell) Read() (AutomationValue, uint64, error) {
+	if c == nil {
+		return AutomationValue{}, 0, fmt.Errorf("Automation reference cell is nil")
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return cloneAutomationValue(c.value), c.version, nil
+}
+
+// Write atomically replaces the cell value. Multi-cell calls should use an
+// AutomationReferenceTransaction so observers cannot see partial writeback.
+func (c *AutomationReferenceCell) Write(value AutomationValue) error {
+	if c == nil {
+		return fmt.Errorf("Automation reference cell is nil")
+	}
+	if value.VARTYPE&AutomationVTByRef != 0 {
+		return fmt.Errorf("Automation reference cell: cannot store a VT_BYREF descriptor")
+	}
+	if err := value.Validate(); err != nil {
+		return fmt.Errorf("Automation reference cell: invalid value: %w", err)
+	}
+	automationReferenceCommitMu.Lock()
+	defer automationReferenceCommitMu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.value = cloneAutomationValue(value)
+	c.version++
+	return nil
+}
+
+// AutomationByRefValue creates a VT_BYREF descriptor that retains the cell,
+// rather than copying its current value into the descriptor.
+func AutomationByRefValue(cell *AutomationReferenceCell, baseType AutomationVARTYPE) (AutomationValue, error) {
+	if cell == nil {
+		return AutomationValue{}, fmt.Errorf("Automation ByRef value: reference cell is nil")
+	}
+	if baseType&AutomationVTByRef != 0 || baseType&AutomationVTArray != 0 {
+		return AutomationValue{}, fmt.Errorf("Automation ByRef value: base VARTYPE %#x must be an unmodified scalar type", baseType)
+	}
+	current, _, err := cell.Read()
+	if err != nil {
+		return AutomationValue{}, err
+	}
+	if current.VARTYPE != baseType {
+		return AutomationValue{}, fmt.Errorf("Automation ByRef value: cell contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
+	}
+	return AutomationValue{VARTYPE: baseType | AutomationVTByRef, Reference: cell}, nil
+}
+
+// AutomationReferenceTransaction stages a set of aliased or independent
+// reference-cell updates and publishes them at one atomic commit boundary.
+type AutomationReferenceTransaction struct {
+	mu        sync.Mutex
+	snapshots map[*AutomationReferenceCell]automationReferenceSnapshot
+	staged    map[*AutomationReferenceCell]AutomationValue
+	closed    bool
+}
+
+type automationReferenceSnapshot struct {
+	value   AutomationValue
+	version uint64
+}
+
+var automationReferenceCommitMu sync.Mutex
+
+// BeginAutomationReferenceTransaction snapshots each distinct cell exactly
+// once. Repeated pointers represent aliases and share one transaction slot.
+// Distinct cells must not claim the same identity.
+func BeginAutomationReferenceTransaction(cells ...*AutomationReferenceCell) (*AutomationReferenceTransaction, error) {
+	tx := &AutomationReferenceTransaction{
+		snapshots: make(map[*AutomationReferenceCell]automationReferenceSnapshot, len(cells)),
+		staged:    make(map[*AutomationReferenceCell]AutomationValue),
+	}
+	identities := make(map[string]*AutomationReferenceCell, len(cells))
+	for _, cell := range cells {
+		if cell == nil {
+			return nil, fmt.Errorf("Automation reference transaction: nil cell")
+		}
+		if prior, ok := identities[cell.identity]; ok && prior != cell {
+			return nil, fmt.Errorf("Automation reference transaction: identity %q belongs to multiple cells", cell.identity)
+		}
+		identities[cell.identity] = cell
+		if _, exists := tx.snapshots[cell]; exists {
+			continue
+		}
+		value, version, err := cell.Read()
+		if err != nil {
+			return nil, err
+		}
+		tx.snapshots[cell] = automationReferenceSnapshot{value: value, version: version}
+	}
+	return tx, nil
+}
+
+// Read returns the transaction's staged value when present, otherwise its
+// begin-time snapshot. It never silently refreshes a stale snapshot.
+func (tx *AutomationReferenceTransaction) Read(cell *AutomationReferenceCell) (AutomationValue, error) {
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	if tx.closed {
+		return AutomationValue{}, fmt.Errorf("Automation reference transaction is closed")
+	}
+	if _, ok := tx.snapshots[cell]; !ok {
+		return AutomationValue{}, fmt.Errorf("Automation reference cell is outside this transaction")
+	}
+	if value, ok := tx.staged[cell]; ok {
+		return cloneAutomationValue(value), nil
+	}
+	return cloneAutomationValue(tx.snapshots[cell].value), nil
+}
+
+// Stage validates and records a replacement without mutating the cell.
+func (tx *AutomationReferenceTransaction) Stage(cell *AutomationReferenceCell, value AutomationValue) error {
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	if tx.closed {
+		return fmt.Errorf("Automation reference transaction is closed")
+	}
+	if _, ok := tx.snapshots[cell]; !ok {
+		return fmt.Errorf("Automation reference cell is outside this transaction")
+	}
+	if value.VARTYPE&AutomationVTByRef != 0 {
+		return fmt.Errorf("Automation reference transaction: cannot stage a VT_BYREF descriptor")
+	}
+	if err := value.Validate(); err != nil {
+		return fmt.Errorf("Automation reference transaction: invalid staged value: %w", err)
+	}
+	tx.staged[cell] = cloneAutomationValue(value)
+	return nil
+}
+
+// Commit publishes every staged cell together, or publishes none if any
+// cell changed since the transaction snapshot was captured.
+func (tx *AutomationReferenceTransaction) Commit() error {
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	if tx.closed {
+		return fmt.Errorf("Automation reference transaction is closed")
+	}
+	automationReferenceCommitMu.Lock()
+	defer automationReferenceCommitMu.Unlock()
+
+	cells := make([]*AutomationReferenceCell, 0, len(tx.staged))
+	for cell := range tx.staged {
+		cells = append(cells, cell)
+	}
+	// Lock cells in stable identity order to avoid lock-order inversion.
+	sortAutomationReferenceCells(cells)
+	for _, cell := range cells {
+		cell.mu.Lock()
+	}
+	defer func() {
+		for i := len(cells) - 1; i >= 0; i-- {
+			cells[i].mu.Unlock()
+		}
+	}()
+	for cell, snapshot := range tx.snapshots {
+		if cell.version != snapshot.version {
+			tx.closed = true
+			return fmt.Errorf("Automation reference transaction conflict at %q", cell.identity)
+		}
+	}
+	for cell, value := range tx.staged {
+		cell.value = cloneAutomationValue(value)
+		cell.version++
+	}
+	tx.closed = true
+	return nil
+}
+
+// Rollback discards all staged values and closes the transaction.
+func (tx *AutomationReferenceTransaction) Rollback() error {
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	if tx.closed {
+		return fmt.Errorf("Automation reference transaction is closed")
+	}
+	tx.staged = nil
+	tx.closed = true
+	return nil
+}
+
+func cloneAutomationValue(value AutomationValue) AutomationValue {
+	out := AutomationValue{
+		VARTYPE: value.VARTYPE,
+		Value: value.Value,
+		Bounds: append([]ArrayBound(nil), value.Bounds...),
+		Reference: value.Reference,
+	}
+	if items, ok := value.Value.([]AutomationValue); ok {
+		cloned := make([]AutomationValue, len(items))
+		for i := range items {
+			cloned[i] = cloneAutomationValue(items[i])
+		}
+		out.Value = cloned
+	}
+	return out
+}
+
+func sortAutomationReferenceCells(cells []*AutomationReferenceCell) {
+	for i := 1; i < len(cells); i++ {
+		for j := i; j > 0 && cells[j].identity < cells[j-1].identity; j-- {
+			cells[j], cells[j-1] = cells[j-1], cells[j]
+		}
+	}
+}
