@@ -358,6 +358,9 @@ type bridgeTestArrayReference struct {
 func (r *bridgeTestArrayReference) ArrayMetadata() (HostArrayArgumentMetadata, error) {
 	return r.metadata.Clone(), nil
 }
+func (r *bridgeTestArrayReference) ArgumentReferenceIdentity() string {
+	return r.location.Identity()
+}
 func (r *bridgeTestArrayReference) ArrayStorageIdentity() string {
 	return r.location.Identity()
 }
