@@ -103,55 +103,55 @@ type moduleRuntime struct {
 }
 
 type EvaluationContext struct {
-	Options                semantic.ModuleOptions
-	Variables              *Environment
-	resumeNext             bool
-	errorLabel             string
-	handlerActive          bool
-	resumeIndex            int
-	resumeContinuation     []ast.Statement
-	resumeRetryContinuation []ast.Statement
-	executeDepth           int
-	procedures             map[string]*ast.ProcedureDeclaration
-	procedureModules       map[string]*moduleRuntime
-	ambiguousProcedures    map[string]bool
-	modules                map[string]*moduleRuntime
-	currentModule          *moduleRuntime
-	currentStaticLocals    *Environment
-	currentProcedureStatic bool
-	staticLocals           map[*ast.ProcedureDeclaration]*Environment
-	moduleSequence         uint64
-	projectIdentity        string
-	classes                map[string]*classDefinition
-	classesByIdentity      map[string]*classDefinition
-	userTypes              map[string]*ast.UserTypeDeclaration
-	userTypeIdentities     map[string]string
-	udtLayouts             map[string]VBAUDTLayout
-	objectFactories        map[string]func() (runtime.Object, error)
-	objectReferenceResolver ObjectReferenceResolver
-	dictionaryKeyComparer runtime.DictionaryKeyComparer
-	fileSystem             FileSystem
-	openFiles              map[int]*vbaOpenFile
-	dirCursor              *directoryCursor
-	builtinFunctions       map[string]BuiltinFunction
-	formatLocale           FormatLocaleProvider
-	rootVariables          *Environment
-	currentObject          runtime.Variant
-	errState               *errState
-	callDepth              int
-	projectExecution       *ProjectExecutionCoordinator
-	callStack              []runtime.ErrorFrame
-	projectReferences      map[string]*EvaluationContext
-	referencedEnums        []*moduleRuntime
-	externalMembers        map[string]map[string]map[string]*semantic.BoundExternalMember
-	externalObjectTypes    map[string]string
-	externalTypeDefinitions map[string]typelib.Type
-	externalObjectBases     map[string]string
+	Options                  semantic.ModuleOptions
+	Variables                *Environment
+	resumeNext               bool
+	errorLabel               string
+	handlerActive            bool
+	resumeIndex              int
+	resumeContinuation       []ast.Statement
+	resumeRetryContinuation  []ast.Statement
+	executeDepth             int
+	procedures               map[string]*ast.ProcedureDeclaration
+	procedureModules         map[string]*moduleRuntime
+	ambiguousProcedures      map[string]bool
+	modules                  map[string]*moduleRuntime
+	currentModule            *moduleRuntime
+	currentStaticLocals      *Environment
+	currentProcedureStatic   bool
+	staticLocals             map[*ast.ProcedureDeclaration]*Environment
+	moduleSequence           uint64
+	projectIdentity          string
+	classes                  map[string]*classDefinition
+	classesByIdentity        map[string]*classDefinition
+	userTypes                map[string]*ast.UserTypeDeclaration
+	userTypeIdentities       map[string]string
+	udtLayouts               map[string]VBAUDTLayout
+	objectFactories          map[string]func() (runtime.Object, error)
+	objectReferenceResolver  ObjectReferenceResolver
+	dictionaryKeyComparer    runtime.DictionaryKeyComparer
+	fileSystem               FileSystem
+	openFiles                map[int]*vbaOpenFile
+	dirCursor                *directoryCursor
+	builtinFunctions         map[string]BuiltinFunction
+	formatLocale             FormatLocaleProvider
+	rootVariables            *Environment
+	currentObject            runtime.Variant
+	errState                 *errState
+	callDepth                int
+	projectExecution         *ProjectExecutionCoordinator
+	callStack                []runtime.ErrorFrame
+	projectReferences        map[string]*EvaluationContext
+	referencedEnums          []*moduleRuntime
+	externalMembers          map[string]map[string]map[string]*semantic.BoundExternalMember
+	externalObjectTypes      map[string]string
+	externalTypeDefinitions  map[string]typelib.Type
+	externalObjectBases      map[string]string
 	externalSourceInterfaces map[string][]string
-	externalEnums          map[string]externalEnumRuntime
-	pendingCallSite        source.Span
-	random                 *rand.Rand
-	lastRandom             float32
+	externalEnums            map[string]externalEnumRuntime
+	pendingCallSite          source.Span
+	random                   *rand.Rand
+	lastRandom               float32
 }
 
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
