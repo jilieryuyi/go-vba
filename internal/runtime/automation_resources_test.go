@@ -3,6 +3,8 @@ package runtime
 import (
 	"errors"
 	"reflect"
+	"sync"
+	"time"
 	"testing"
 )
 
@@ -56,4 +58,30 @@ func TestAutomationResourceScopeCleansLateRegistrationImmediately(t *testing.T) 
 func TestAutomationResourceRejectsNilCleanup(t *testing.T) {
 	var scope AutomationResourceScope
 	if _, err := scope.Own(nil); err == nil { t.Fatal("expected nil cleanup error") }
+}
+
+func TestAutomationResourceScopeConcurrentCloseWaitsForCleanup(t *testing.T) {
+	var scope AutomationResourceScope
+	started := make(chan struct{})
+	release := make(chan struct{})
+	_, err := scope.Own(func() error { close(started); <-release; return nil })
+	if err != nil { t.Fatal(err) }
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() { defer wg.Done(); _ = scope.Close() }()
+	<-started
+	secondDone := make(chan struct{})
+	go func() { _ = scope.Close(); close(secondDone) }()
+	select {
+	case <-secondDone:
+		t.Fatal("concurrent Close returned before cleanup completed")
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(release)
+	wg.Wait()
+	select {
+	case <-secondDone:
+	case <-time.After(time.Second):
+		t.Fatal("concurrent Close did not complete")
+	}
 }
