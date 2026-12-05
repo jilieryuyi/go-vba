@@ -117,12 +117,12 @@ func (r *publicHostArgumentIdentityAdapter) ArgumentReferenceIdentity() string {
 	return r.identity.ArgumentReferenceIdentity()
 }
 
-type publicHostArgumentTransactionAdapter struct {
+type publicHostArgumentTransactionIdentityAdapter struct {
 	runtime.ArgumentReference
 	identity HostArgumentTransactionIdentity
 }
 
-func (r *publicHostArgumentTransactionAdapter) HostArgumentTransactionIdentity() string {
+func (r *publicHostArgumentTransactionIdentityAdapter) HostArgumentTransactionIdentity() string {
 	return r.identity.HostArgumentTransactionIdentity()
 }
 
