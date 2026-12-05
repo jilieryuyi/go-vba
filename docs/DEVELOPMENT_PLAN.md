@@ -3965,3 +3965,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Execute focused and full Go 1.23 suites on a functioning runner.
 
 - [x] Add Host invocation coverage proving distinct UDT declaration identities cannot alias one Host ByRef location.
+
+- Added `TestHostProcedureEquivalentArrayAliasesUseSemanticRank` (`73ef0135`): two independently parsed one-dimensional array parameter declarations with separate bound AST nodes but matching Host metadata must be accepted, with only the canonical first Host snapshot read.
