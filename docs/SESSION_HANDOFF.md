@@ -1062,3 +1062,12 @@ Next:
 
 
 - Follow-up `c3b62b4f`: the direct multi-location conflict conformance test now explicitly calls Close after the rejected Commit and asserts exactly one Close. This checks resource cleanup without changing the no-partial-publication assertion.
+
+
+## 2026-12-06 continuation — Canonical scalar wrapper selection
+
+- Updated TestHostProcedureScalarAliasesRequireMatchingDeclarations to use two distinct Host reference objects that expose the same storage identity.
+- Matching Long/Long aliases now assert that only the first (canonical) wrapper receives one Read and one Write; the second wrapper receives neither. Added a Long/long case to cover case-insensitive VBA type-name handling.
+- Integer/Long and Variant/Long remain rejected before either wrapper is read or written.
+- Commit: 09cfd4f8.
+- This is a regression-only change; the alias declaration policy is unchanged. Go test execution remains unconfirmed because the latest Actions failures have runner_id=0 and no steps.
