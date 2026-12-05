@@ -3645,3 +3645,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add multi-frame forwarding coverage for the same array-element identity.
 - [ ] Obtain actionable CI output and successful focused/full Go 1.23 test results.
 - [ ] Combine named/optional arguments with mixed ByRef/ByVal array-element binding.
+
+
+## 2026-12-06 — Named/Optional mixed parameter coverage
+
+- [x] Add named-argument binding with reversed named order for aliased fixed-string ByRef parameters.
+- [x] Omit a trailing Optional ByVal parameter and mutate its callee-local default value.
+- [ ] Verify parser acceptance and runtime behavior in Go 1.23 CI; inspect logs rather than inferring from a run status.
+- [ ] Extend to Optional Variant/Missing semantics and failure recovery after invalid named binding.
