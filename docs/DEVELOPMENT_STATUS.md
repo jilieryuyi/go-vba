@@ -11273,3 +11273,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - No runtime change was necessary for these covered paths; the test validates the integration of external view forwarding, registered member lookup, and dispatch references.
 - Commit: `54c898cf`; detailed record: `docs/DEVLOG_2026-12-06_EXTERNAL_INTERFACE_DISPATCH.md`.
 - Verification pending: Actions runner allocation fails before any steps start; test compilation/execution remains unverified.
+
+
+## 2026-12-06 — Declared interface projection for host return values
+
+- Runtime now projects successful object-valued external method and Property Get results to their declared Type Library interface/dispatch type when that type is registered in the current context.
+- Projection goes through `QueryExternalInterface`, so the host must advertise the returned interface; invalid implementations fail instead of being silently mislabeled.
+- Scalar results, `Nothing`, unregistered/non-interface types, and explicitly cross-library-qualified return types are left unchanged. Cross-library return resolution remains future work because the current type index is name-keyed.
+- Added `internal/interpreter/external_return_interface_projection_test.go`, covering a returned child object dispatched through its declared interface and a typed-interface return of `Nothing`.
+- Runtime commit: `c8a2d150`; test commit: `4afe080c`; detail: `docs/DEVLOG_2026-12-06_DECLARED_RETURN_INTERFACE_PROJECTION.md`.
+- Verification pending: Actions runner allocation failure prevents actual test execution in this environment.
