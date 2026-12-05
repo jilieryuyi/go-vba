@@ -3489,4 +3489,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Enforce typed ByRef storage contracts and reject duplicate identities assigned to distinct cells.
 - [x] Add regressions for alias identity, current-value reads, typed/Variant ByRef behavior, array bounds, transaction commit/rollback, and all-or-none conflict handling.
 - [ ] Run gofmt, focused tests, full suite, race, and vet using a functioning Go 1.23 runner; current execution environment cannot resolve github.com for local checkout.
-- Next: connect reference cells to public HostArgumentReference/VersionedHostArgumentReference adapters and the Automation Invoke descriptor; define borrowed-pointer lifetime and native COM writeback/cleanup rules.
+- [x] Bind DispatchArgument ByRef slots to shared AutomationReferenceCell instances using DispatchReferenceIdentity, with one snapshot per alias group.
+- [x] Add successful Invoke writeback and explicit discard-on-failure lifecycle operations, including best-effort compensation for earlier immediate writes.
+- [x] Reject missing references, non-comparable/invalid identities, incompatible aliased VARTYPE contracts, and identity callback panics.
+- [ ] Add native Windows VARIANTARG/SAFEARRAY/BSTR allocation and borrowed-pointer lifetime management; connect to IDispatch::Invoke and verify cleanup on every HRESULT/panic path.
+- [ ] Run gofmt, focused tests, full suite, race, and vet using a functioning Go 1.23 runner.
+- Next: implement Windows-native VARIANTARG marshalling from AutomationDispatchReferenceSet and AutomationInvokeCall; keep COM pointer ownership, writeback policy, and cleanup explicit.
