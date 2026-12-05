@@ -2630,3 +2630,70 @@ func TestHostProcedureObjectAndConcreteClassAliasesAreRejectedBeforeRead(t *test
 			first.reads, first.writes, second.reads, second.writes)
 	}
 }
+
+
+func TestHostProcedureInterfaceAliasesRequireMatchingDeclarationIdentity(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		firstType string
+		secondType string
+		wantErr bool
+	}{
+		{name: "same interface declaration", firstType: "IHostAliasViewA", secondType: "IHostAliasViewA"},
+		{name: "different interface declarations over same object", firstType: "IHostAliasViewA", secondType: "IHostAliasViewB", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			left := &ast.Module{Name: "IHostAliasViewA", Kind: ast.ClassModule}
+			right := &ast.Module{Name: "IHostAliasViewB", Kind: ast.ClassModule}
+			implementation := &ast.Module{
+				Name: "HostAliasViewImplementation", Kind: ast.ClassModule,
+				Implements: []string{"IHostAliasViewA", "IHostAliasViewB"},
+			}
+			if err := ctx.RegisterClassModules([]*ast.Module{left, right, implementation}); err != nil {
+				t.Fatalf("register interface declarations: %v", err)
+			}
+			module := &ast.Module{
+				Name: "HostInterfaceAliasDeclarations", Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+						{Name: "first", Type: &ast.TypeReference{Name: tc.firstType, IsObject: true}, Passing: ast.ByRef},
+						{Name: "second", Type: &ast.TypeReference{Name: tc.secondType, IsObject: true}, Passing: ast.ByRef},
+					}, nil, ""),
+				},
+			}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register helper module: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("Dim seed As HostAliasViewImplementation\nSet seed = New HostAliasViewImplementation")); err != nil {
+				t.Fatalf("create shared object: %v", err)
+			}
+			value, err := ctx.Evaluate(parseExpressionForContext("seed"))
+			if err != nil {
+				t.Fatalf("read shared object: %v", err)
+			}
+			first := &typedAliasHostScalarReference{identity: "one-interface-object-slot", value: value}
+			second := &typedAliasHostScalarReference{identity: "one-interface-object-slot", value: value}
+			_, _, err = ctx.InvokePublicProcedureWithHostArguments(module.Name, "Touch", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: first},
+				{Value: runtime.Empty(), Reference: second},
+			})
+			if tc.wantErr {
+				if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
+					t.Fatalf("invocation error = %v, want ErrUnsupportedArgument for distinct interface declarations", err)
+				}
+				if first.reads != 0 || first.writes != 0 || second.reads != 0 || second.writes != 0 {
+					t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want zero before rejecting interface declaration mismatch",
+						first.reads, first.writes, second.reads, second.writes)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("same interface declaration aliases rejected: %v", err)
+			}
+			if first.reads != 1 || second.reads != 0 {
+				t.Fatalf("Host reads = first %d, second %d; want canonical first wrapper only", first.reads, second.reads)
+			}
+		})
+	}
+}
