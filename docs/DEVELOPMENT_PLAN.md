@@ -1,3 +1,12 @@
+## 2026-12-05 — Host transaction boundary and VBA error semantics
+
+- [x] Add Host ByRef regression tests for handled and unhandled errors in nested VBA Procedure calls.
+- [x] Clarify that ordinary VBA call frames share the outer Host working copy and are not independent transaction savepoints.
+- [ ] Diagnose GitHub Actions immediate failure and obtain a trustworthy Go test result.
+- [ ] Define re-entrant Host call policy and transaction-domain ownership before adding production transaction-context stack integration.
+
+---
+
 ## 2026-12-05 — Nested Host transaction savepoint ordering (test model only)
 
 - [x] Enforce strict LIFO ordering for nested savepoint rollback/release; reject outer Commit while nested savepoints remain active.
