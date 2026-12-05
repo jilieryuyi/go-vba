@@ -1,3 +1,14 @@
+## 2026-12-05 — Nested and joined HostError chain coverage
+
+- Added `TestMapErrorPreservesNestedHostErrorMetadataAndCauseChain`: an outer HostError overrides explicitly supplied VBA metadata while the inner HostError and provider sentinel remain reachable through the unwrapped cause chain.
+- Added `TestMapErrorPreservesEveryHostErrorInJoinedCauses`: the first HostError supplies primary VBA metadata, while the second joined HostError and both provider sentinels remain preserved in the multi-error cause.
+- Commits: `8462d756fbc495392d779c98d7eb863c4c95c11a` and `f4b5b2fac144355896806feb88069d747686c5ea`.
+- CI Run #6742 failed in about two seconds before runner allocation: job `Test (Go 1.23)` has `runner_id=0`, an empty runner name, and no steps. The workflow definition itself has the expected checkout, Go 1.23 setup, gofmt, `go test ./...`, and `go vet ./...` steps. This failure is infrastructure/startup-side evidence, not a Go test result.
+- No local Go tests, gofmt, or vet were executed. Changes remain unvalidated.
+- Next: validate these tests on a functioning runner; inspect the GitHub Actions runner/organization availability rather than changing a healthy workflow spec to mask runner allocation failure. Then proceed to Host Adapter transaction coordination with explicit prepare/commit/rollback semantics and no Office-kernel duplication.
+
+---
+
 ## 2026-12-05 — Nested handler re-enable does not leak into caller
 
 - Added `TestNestedReenabledCalleeHandlerRestoresCallerHandler`.
