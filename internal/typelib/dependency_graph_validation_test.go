@@ -237,3 +237,25 @@ func TestValidateWithDependencyGraphChecksPropertySetObjectType(t *testing.T) {
 		})
 	}
 }
+
+
+func TestValidateWithProviderLoadsSharedTransitiveDependenciesOnce(t *testing.T) {
+	rootID := Identity{GUID: "{VALIDATE-GRAPH-ROOT}", Version: "1", LCID: "0"}
+	bID := Identity{GUID: "{VALIDATE-GRAPH-B}", Version: "1", LCID: "0"}
+	cID := Identity{GUID: "{VALIDATE-GRAPH-C}", Version: "1", LCID: "0"}
+	dID := Identity{GUID: "{VALIDATE-GRAPH-D}", Version: "1", LCID: "0"}
+	provider := &graphTestProvider{libraries: map[string]*Library{
+		bID.Key(): graphTestLibrary(bID.GUID, dID),
+		cID.Key(): graphTestLibrary(cID.GUID, dID),
+		dID.Key(): graphTestLibrary(dID.GUID),
+	}}
+	root := graphTestLibrary(rootID.GUID, bID, cID)
+	if err := root.ValidateWithProvider(context.Background(), provider); err != nil {
+		t.Fatalf("ValidateWithProvider: %v", err)
+	}
+	for _, identity := range []Identity{bID, cID, dID} {
+		if provider.calls[identity.Key()] != 1 {
+			t.Errorf("provider loaded %q %d times, want exactly once", identity.Key(), provider.calls[identity.Key()])
+		}
+	}
+}
