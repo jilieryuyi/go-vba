@@ -1,3 +1,11 @@
+## 2026-12-06 — Implements property signature validation
+
+- Added negative interface registration tests for Property Get return type, indexed Get parameter type, Property Let value type, indexed Let value type, and Property Set object value type mismatches. All assert failed registration leaves no class entry.
+- Added positive test confirming implementation accessor parameter names may differ from interface contract names.
+- Test commits: `3d781ae9`, `b94d7fd5`; devlog: `DEVLOG_2026-12-06_IMPLEMENTS_PROPERTY_SIGNATURES.md`.
+- Existing signature comparison is reused; no runtime change in this batch.
+- CI `47550516404` failed without step/log metadata; failed jobs were re-run. No local Go tests; verification pending.
+
 ## 2026-12-06 — Property Get/Set value-type compatibility
 
 - Corrected class registration to reject Property Set contracts whose matching Property Get returns a scalar or a different concrete object type.
