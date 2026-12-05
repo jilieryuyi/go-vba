@@ -1,3 +1,12 @@
+## 2026-12-05 — Nested For Each continuation composition
+
+- Fixed a continuation overwrite in `executeForEach`: it assigned `resumeLoopContinuation` directly, which could replace an inner For Each loop's saved enumerator continuation when an outer For Each handled the same propagated fault. It now uses `pushLoopContinuation`, preserving inner-to-outer recovery composition.
+- Added `TestNestedForEachResumeComposesEnumerators`: a runtime fault in the innermost body is repaired by the handler; Resume must finish the current inner enumerator, continue the outer enumerator, and avoid recreating enumerators. Expected totals: six body visits, total 18; outer enumerator factory once and inner factory once per outer item (twice).
+- Commits: implementation `d3b2b667777e6486ae564d9427f14c800fb73b2d`; regression test `573cae291e5c213e519ade6e5fcc0c7cea94910c`.
+- CI run `47464494860` was queued for the test commit when checked. Earlier workflow attempts ended in failure but the GitHub integration returned no job-step summaries and the log download was unavailable; this change is not claimed as tested until a usable runner result is obtained.
+- Next: exercise nested For Each + Do/For combinations and ensure Exit For/Exit Do signals target the correct active loop when a saved continuation is resumed.
+---
+
 ## CI follow-up — 2026-12-05
 
 - Push workflow for commit `966532f0a29a5b0c374b55d7fa27bb78534fa02e` was created (run `47464280130`) but its first attempt concluded `failure`; the GitHub job endpoint returned no step summaries and the log download was unavailable, so the failure cause is unknown and must not be attributed to source/tests.
