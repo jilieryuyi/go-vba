@@ -1329,3 +1329,25 @@ func TestRunMemoryHostTransactionCloseFailureDoesNotRetryCommittedWork(t *testin
 		t.Fatalf("close failure changed committed value: got %#v, want %#v", got, want)
 	}
 }
+
+
+func TestRunMemoryHostTransactionAggregatesCommitAndCloseFailures(t *testing.T) {
+	commitFailure := errors.New("Host commit rejected")
+	closeFailure := errors.New("Host close failed")
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	store.failCommit = commitFailure
+	store.failClose = closeFailure
+	tx := store.begin()
+	err := runMemoryHostTransaction(tx, func() error {
+		return tx.stage("value", 2)
+	})
+	if !errors.Is(err, commitFailure) || !errors.Is(err, closeFailure) {
+		t.Fatalf("aggregate error %v does not preserve Commit and Close failures", err)
+	}
+	if tx.state != memoryHostTransactionClosed || tx.terminalState != memoryHostTransactionCommitFailed {
+		t.Fatalf("failure cleanup state = %s/%s, want Closed/CommitFailed", tx.state, tx.terminalState)
+	}
+	if got, want := store.readAll(), map[string]int{"value": 1}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("failed Commit published staged value: got %#v, want %#v", got, want)
+	}
+}
