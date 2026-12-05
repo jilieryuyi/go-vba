@@ -142,7 +142,9 @@ func beginHostArgumentTransaction(ctx context.Context, descriptors map[int]runti
 	}
 	scope := &hostArgumentTransactionScope{ctx: ctx, transaction: tx, locations: make(map[int]runtime.HostArgumentTransactionLocation, len(descriptors))}
 	for inputIndex, descriptor := range descriptors {
-		scope.locations[inputIndex] = descriptor.Location
+		// Every alias must use the exact location descriptor declared to Begin,
+		// not merely the same identity with a wrapper-specific opaque handle.
+		scope.locations[inputIndex] = byIdentity[descriptor.Location.Identity]
 	}
 	return scope, nil
 }
