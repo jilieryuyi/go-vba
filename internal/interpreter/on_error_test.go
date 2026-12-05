@@ -2661,3 +2661,25 @@ func TestLoopExitCannotEscapeCalledProcedure(t *testing.T) {
 		})
 	}
 }
+
+
+func TestProcedureExitSignalsCannotEscapeMismatchedProcedureKind(t *testing.T) {
+	for _, target := range []string{"Exit Function", "Exit Property"} {
+		t.Run(target, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "MismatchedProcedureExit", Declarations: []ast.Declaration{
+				procedure("ChildExit", ast.SubProcedure, nil, nil, target),
+			}}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+			err := ctx.Execute(parseStatementsForContext("ChildExit"))
+			if !errors.Is(err, ErrInvalidExitTarget) {
+				t.Fatalf("procedure execution error = %v, want ErrInvalidExitTarget", err)
+			}
+			if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
+			}
+		})
+	}
+}
