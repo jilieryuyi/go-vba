@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"sync"
 
 	"github.com/jilieryuyi/go-vba/internal/interpreter"
@@ -152,14 +153,20 @@ func (r *publicHostArgumentTransactionReferenceAdapter) snapshotDescriptor() (ru
 			r.descriptorErr = fmt.Errorf("%w: nil coordinator", ErrInvalidHostArgumentTransaction)
 			return
 		}
-		identity := location.Identity()
-		if identity == "" || isNilInterface(location.Handle()) {
-			r.descriptorErr = fmt.Errorf("%w: invalid location", ErrInvalidHostArgumentTransaction)
+		domain = strings.TrimSpace(domain)
+		identity := strings.TrimSpace(location.Identity())
+		if domain == "" || identity == "" || isNilInterface(location.Handle()) {
+			r.descriptorErr = fmt.Errorf("%w: transaction domain, location identity, and opaque handle are required", ErrInvalidHostArgumentTransaction)
+			return
+		}
+		coordinatorID := strings.TrimSpace(coordinator.Identity())
+		if coordinatorID == "" {
+			r.descriptorErr = fmt.Errorf("%w: coordinator identity is empty", ErrInvalidHostArgumentTransaction)
 			return
 		}
 		r.descriptor = runtime.HostArgumentTransactionDescriptor{
 			Coordinator: &publicHostArgumentTransactionCoordinatorAdapter{coordinator: coordinator},
-			CoordinatorID: coordinator.Identity(),
+			CoordinatorID: coordinatorID,
 			DomainIdentity: domain,
 			Location: runtime.HostArgumentTransactionLocation{Identity: identity, Handle: location.Handle()},
 		}
