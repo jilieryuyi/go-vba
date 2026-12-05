@@ -1,0 +1,139 @@
+package interpreter
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
+)
+
+type externalInterfaceDispatchHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*externalInterfaceDispatchHost) VBATypeName() string { return "ConcreteHostWidget" }
+func (*externalInterfaceDispatchHost) ImplementsVBAType(name string) bool {
+	return strings.EqualFold(name, "IWidget")
+}
+func (h *externalInterfaceDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.requests = append(h.requests, request)
+	switch {
+	case strings.EqualFold(request.MemberName, "Mutate"):
+		if len(request.Arguments) != 1 || request.Arguments[0].Reference == nil {
+			return runtime.Variant{}, ErrUnsupportedArgument
+		}
+		current, err := request.Arguments[0].Reference.Read()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		value, err := current.Int64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if err := request.Arguments[0].Reference.Write(runtime.Long(int32(value + 10))); err != nil {
+			return runtime.Variant{}, err
+		}
+		return runtime.Empty(), nil
+	case strings.EqualFold(request.MemberName, "Child") && request.InvokeKind == runtime.DispatchInvokePropertyGet:
+		return runtime.Nothing(), nil
+	case strings.EqualFold(request.MemberName, "Child") && request.InvokeKind == runtime.DispatchInvokePropertyPutRef:
+		if len(request.Arguments) != 1 || request.Arguments[0].Value.Kind() != runtime.NothingKind {
+			return runtime.Variant{}, ErrUnsupportedArgument
+		}
+		return runtime.Empty(), nil
+	default:
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+}
+
+func registerExternalInterfaceDispatchFixture(t *testing.T, ctx *EvaluationContext) {
+	t.Helper()
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-INTERFACE-DISPATCH}", Version: "1.0", LCID: "0"},
+		Name: "ExternalInterfaceDispatch",
+		Types: []typelib.Type{{
+			Name: "IWidget",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{
+				{
+					Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+					Parameters: []typelib.Parameter{{
+						Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true,
+					}},
+				},
+				{
+					Name: "Child", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet,
+					ReturnType: "Object",
+				},
+				{
+					Name: "Child", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+					Parameters: []typelib.Parameter{{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn}},
+				},
+			},
+		}},
+	}
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register external interface type library: %v", err)
+	}
+}
+
+func TestExternalInterfaceViewDispatchesByRefAndNothingProperty(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerExternalInterfaceDispatchFixture(t, ctx)
+
+	host := &externalInterfaceDispatchHost{}
+	view, err := ctx.QueryExternalInterface(runtime.ObjectValue(host), "IWidget")
+	if err != nil {
+		t.Fatalf("query host interface: %v", err)
+	}
+	if err := ctx.DeclareVariable("widget", view); err != nil {
+		t.Fatalf("declare interface variable: %v", err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(32)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("widget.Mutate counter")); err != nil {
+		t.Fatalf("invoke interface method with ByRef argument: %v", err)
+	}
+	counter, err := ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := counter.Int64(); got != 42 {
+		t.Fatalf("ByRef counter = %v, want 42", counter)
+	}
+
+	isNothing, err := ctx.Evaluate(parseExpressionForContext("widget.Child Is Nothing"))
+	if err != nil {
+		t.Fatalf("read interface Property Get returning Nothing: %v", err)
+	}
+	if got, _ := isNothing.Bool(); !got {
+		t.Fatalf("widget.Child Is Nothing = %v, want true", got)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set widget.Child = Nothing")); err != nil {
+		t.Fatalf("Property Set Nothing through interface view: %v", err)
+	}
+
+	if len(host.requests) != 3 {
+		t.Fatalf("host dispatch count = %d, want method + get + putref", len(host.requests))
+	}
+	wantKinds := []runtime.DispatchInvokeKind{
+		runtime.DispatchInvokeMethod,
+		runtime.DispatchInvokePropertyGet,
+		runtime.DispatchInvokePropertyPutRef,
+	}
+	for i, want := range wantKinds {
+		if host.requests[i].InvokeKind != want {
+			t.Errorf("dispatch %d kind = %s, want %s", i, host.requests[i].InvokeKind, want)
+		}
+		if host.requests[i].TypeName != "IWidget" {
+			t.Errorf("dispatch %d type = %q, want interface IWidget", i, host.requests[i].TypeName)
+		}
+	}
+	if !host.requests[0].Arguments[0].ByReference || host.requests[0].Arguments[0].Reference == nil {
+		t.Fatal("ByRef interface argument did not reach host as caller storage reference")
+	}
+}
