@@ -3411,3 +3411,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Run focused tests, full Go test suite, race, and vet on CI; investigate failures before acceptance.
 - [ ] Extend graph coverage to cancellation during nested loads and very deep dependency chains; consider iterative traversal to avoid recursion depth limits.
 - Next: connect dependency graph resolution to provider-aware validation so one validation pass can reuse a consistent dependency snapshot instead of reloading shared libraries repeatedly.
+
+
+## 2026-12-05 — Graph-backed TypeLib validation
+
+- [x] Add ValidateWithDependencyGraph with exact root identity matching.
+- [x] Resolve referenced libraries only from the captured dependency closure, not by reloading the external Provider.
+- [x] Return independent graph snapshots and reject missing graph nodes or canceled contexts.
+- [x] Add tests for qualified external member return types, wrong graph root, missing dependency nodes, and cancellation.
+- [ ] Verify compilation, formatting, focused tests, full suite, race, and vet on a functioning CI runner.
+- Next: exercise transitive alias chains and cross-library Property Get/Let/Set resolution against the same graph; add a graph integrity validator for mutated exported map/order fields.
