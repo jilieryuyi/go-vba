@@ -696,11 +696,11 @@ func TestSetFieldRejectsForeignUDTThroughNestedArrayFields(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		outer, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, UnallocatedArrayWithDefault(child))
+		// Construct the outer array with the inner array as its declaration
+		// default. Do not use SetArrayAt here: that would reject the foreign
+		// child before this test reaches the SetField assignment boundary.
+		outer, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, inner)
 		if err != nil {
-			t.Fatal(err)
-		}
-		if err := outer.SetArrayAt([]int64{0}, inner); err != nil {
 			t.Fatal(err)
 		}
 		return outer
