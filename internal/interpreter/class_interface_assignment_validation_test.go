@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -14,8 +15,8 @@ func TestInterfaceAssignmentRejectsNonImplementingObjectWithoutMutation(t *testi
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	contract := &ast.Module{Name: "IAssignmentTarget", Kind: ast.ClassModule}
 	implementing := &ast.Module{
-		Name:      "ValidAssignmentTarget",
-		Kind:      ast.ClassModule,
+		Name:       "ValidAssignmentTarget",
+		Kind:       ast.ClassModule,
 		Implements: []string{"IAssignmentTarget"},
 	}
 	unrelated := &ast.Module{Name: "UnrelatedAssignmentTarget", Kind: ast.ClassModule}
