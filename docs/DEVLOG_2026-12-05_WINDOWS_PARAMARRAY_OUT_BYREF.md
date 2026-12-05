@@ -48,3 +48,11 @@ Commits: 10631428 (allocator split), 72e6d99c (dispatch integration and alias se
 The SAFEARRAY** regression was strengthened: the caller reference deliberately contains a BSTR even though the formal is `SAFEARRAY**`. The pure `[out]` path must still succeed and present a NULL native SAFEARRAY pointer, proving it does not inspect or marshal stale caller storage.
 
 Commit: cb8d7e30.
+
+## Follow-up: real IDispatch pure [out] VARIANT*
+
+The in-process Windows IDispatch fixture now handles `VT_VARIANT | VT_BYREF`: it clears the native output cell, populates a replacement Automation value, and returns the configured HRESULT. A new production-path regression calls `IDispatch::Invoke` with a pure `[out] VARIANT*` whose caller-side stale value is a BSTR. The fixture writes VT_I4(2468), and the original caller reference receives that value after synchronization.
+
+This confirms the complete allocation → DISPPARAMS → native Invoke → VARIANT decode → caller writeback path. Existing failure-path behavior remains best-effort: `SyncByReferences` runs even when Invoke returns a failing HRESULT, with synchronization errors joined to the Invoke error. The IDispatch** E_FAIL fixture test already asserts that behavior; changing it requires an explicit compatibility decision.
+
+Commit: e50026cf.
