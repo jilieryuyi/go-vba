@@ -621,3 +621,32 @@ func TestVBAValSuffixKindsRespectHostIntegerWidth(t *testing.T) {
 		})
 	}
 }
+func TestBuiltinLenBUsesUTF16AndDeclaredUDTLayout(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	textValue, err := ctx.Evaluate(parseExpressionForContext(`LenB("A😀")`))
+	if err != nil { t.Fatal(err) }
+	textBytes, _ := textValue.Int64()
+	if textBytes != 6 { t.Fatalf("LenB UTF-16 bytes = %d, want 6", textBytes) }
+	numericValue, err := ctx.Evaluate(parseExpressionForContext("LenB(CLng(1))"))
+	if err != nil { t.Fatal(err) }
+	numericBytes, _ := numericValue.Int64()
+	if numericBytes != 4 { t.Fatalf("LenB(Long) = %d, want 4", numericBytes) }
+	module := &ast.Module{Name: "LenBTypes", Declarations: []ast.Declaration{
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	layout, err := ctx.BuildVBAUDTLayout("LenBTypes", "Record", VBAUDTLayoutProfile{StructAlignment: 4, FieldAlignment: map[runtime.Kind]int{runtime.LongKind: 4}})
+	if err != nil { t.Fatal(err) }
+	if err := ctx.RegisterVBAUDTLayout(layout); err != nil { t.Fatal(err) }
+	udt := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{"Value": runtime.Long(42)})
+	length, err := ctx.builtinLenB([]runtime.Variant{udt})
+	if err != nil { t.Fatal(err) }
+	lengthBytes, _ := length.Int64()
+	if lengthBytes != int64(layout.Size) { t.Fatalf("LenB(UDT) = %d, want %d", lengthBytes, layout.Size) }
+}
+
+func TestBuiltinLenBRejectsUnregisteredUDTIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	value := runtime.UserDefinedValueWithIdentity("Record", "foreign.record", map[string]runtime.Variant{"Value": runtime.Long(1)})
+	if _, err := ctx.builtinLenB([]runtime.Variant{value}); err == nil { t.Fatal("LenB accepted UDT without matching registered layout") }
+}
