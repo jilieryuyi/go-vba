@@ -1,3 +1,13 @@
+## 2026-12-05 — Explicit loop exit policy and nested For regression
+
+- Replaced the synthetic `ast.ExitTarget(255)` sentinel used by the While recovery path with an explicit `allowExit` policy in the shared resumable loop-body helper. Do loops recognize `Exit Do`; While/Wend does not accidentally consume a loop-exit signal.
+- Added `TestOnErrorResumeComposesNestedForLoopContinuations`, covering a runtime fault inside a nested For/For loop and checking that earlier side effects are not repeated and both loops finish.
+- Commits: exit-policy refactor `d20981d2545777b32f32f02ac966be075fd3314b`; nested-loop regression `cb46c56ddd8df11ecb19e59af91787c048959b47`.
+- Validation limitation remains: no local Go execution was available through the repository workflow; prior Actions jobs have no runner steps/logs. Treat new tests as added but not yet executed.
+- Next: add a controlled second-fault test to define handler re-entry semantics; inspect and fix continuation error propagation before claiming nested loop recovery complete. Also test mixed For/For Each/Do/While and `Resume Label`.
+
+---
+
 ## 2026-12-05 — Nested loop continuation composition and Do/While recovery
 
 - Added `pushLoopContinuation` so an outer loop composes its recovery callback around the pending inner-loop callback instead of overwriting it. Recovery executes inner-to-outer, preserving nested loop progress.
