@@ -92,6 +92,10 @@ func (m HostArrayArgumentMetadata) ValidateValue(value Value) error {
 			return fmt.Errorf("govba: Host array value element identity does not match metadata")
 		}
 	}
+	defaultsEqual, compareErr := m.ElementDefault.inner.Equal(actualDefault)
+	if compareErr != nil || !defaultsEqual {
+		return fmt.Errorf("govba: Host array value element default does not match metadata")
+	}
 	return nil
 }
 
