@@ -167,3 +167,69 @@ func TestProjectGraphTypeLibraryResolutionIsAtomic(t *testing.T) {
 		t.Fatal("referenced project was partially updated")
 	}
 }
+
+
+func TestProjectResolvesTransitiveTypeLibraryDependencies(t *testing.T) {
+	project, _ := New("Client")
+	rootID := typelib.Identity{GUID: "{ROOT-TLIB}", Version: "1", LCID: "0"}
+	middleID := typelib.Identity{GUID: "{MIDDLE-TLIB}", Version: "1", LCID: "0"}
+	leafID := typelib.Identity{GUID: "{LEAF-TLIB}", Version: "1", LCID: "0"}
+	root := &typelib.Library{
+		Identity: rootID, Name: "Root", References: []typelib.Identity{middleID},
+		Types: []typelib.Type{{Name: "IClient", Kind: typelib.KindInterface}},
+	}
+	middle := &typelib.Library{
+		Identity: middleID, Name: "Middle", References: []typelib.Identity{leafID},
+		Types: []typelib.Type{{Name: "ExternalNumber", Kind: typelib.KindAlias, BaseType: "Long", BaseTypeLibrary: &leafID}},
+	}
+	leaf := &typelib.Library{
+		Identity: leafID, Name: "Leaf",
+		Types: []typelib.Type{{Name: "Long", Kind: typelib.KindAlias, BaseType: "Integer"}},
+	}
+	provider := typelib.NewRegistry()
+	for _, library := range []*typelib.Library{root, middle, leaf} {
+		if err := provider.Register(library); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := project.AddReference(Reference{Name: "Root", GUID: rootID.GUID, Version: rootID.Version, LCID: rootID.LCID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := project.ResolveTypeLibraries(context.Background(), provider); err != nil {
+		t.Fatalf("resolve transitive dependencies: %v", err)
+	}
+	if len(project.TypeLibraries) != 3 {
+		t.Fatalf("resolved library count = %d, want root + middle + leaf", len(project.TypeLibraries))
+	}
+	if project.TypeLibraries[0].Identity.Key() != rootID.Key() ||
+		project.TypeLibraries[1].Identity.Key() != middleID.Key() ||
+		project.TypeLibraries[2].Identity.Key() != leafID.Key() {
+		t.Fatalf("dependency order = %#v", []string{
+			project.TypeLibraries[0].Identity.Key(),
+			project.TypeLibraries[1].Identity.Key(),
+			project.TypeLibraries[2].Identity.Key(),
+		})
+	}
+}
+
+func TestProjectTransitiveTypeLibraryFailureIsAtomic(t *testing.T) {
+	project, _ := New("Client")
+	rootID := typelib.Identity{GUID: "{ROOT-TRANSITIVE-FAIL}", Version: "1", LCID: "0"}
+	missingID := typelib.Identity{GUID: "{MISSING-TRANSITIVE}", Version: "1", LCID: "0"}
+	root := &typelib.Library{Identity: rootID, Name: "Root", References: []typelib.Identity{missingID}}
+	provider := typelib.NewRegistry()
+	if err := provider.Register(root); err != nil {
+		t.Fatal(err)
+	}
+	original := &typelib.Library{Identity: typelib.Identity{GUID: "{ORIGINAL}"}, Name: "Original"}
+	project.TypeLibraries = []*typelib.Library{original}
+	if err := project.AddReference(Reference{Name: "Root", GUID: rootID.GUID, Version: rootID.Version, LCID: rootID.LCID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := project.ResolveTypeLibraries(context.Background(), provider); err == nil {
+		t.Fatal("expected missing transitive dependency error")
+	}
+	if len(project.TypeLibraries) != 1 || project.TypeLibraries[0] != original {
+		t.Fatal("failed transitive dependency resolution published partial state")
+	}
+}
