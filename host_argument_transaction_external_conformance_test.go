@@ -1564,12 +1564,13 @@ End Sub`
 
 type descriptorHandleReference struct {
 	*conformanceReference
+	descriptorCoordinator govba.HostArgumentTransactionCoordinator
 	handle any
 }
 
 func (r *descriptorHandleReference) HostArgumentTransactionDescriptor() (govba.HostArgumentTransactionCoordinator, string, govba.HostArgumentLocation, error) {
 	location, err := govba.NewHostArgumentLocation(r.location.Identity(), r.handle)
-	return r.coordinator, r.domain, location, err
+	return r.descriptorCoordinator, r.domain, location, err
 }
 
 type capturingDescriptorCoordinator struct {
@@ -1604,10 +1605,12 @@ func TestExternalHostAdapterAliasedDescriptorsUseFirstArgumentOpaqueHandle(t *te
 			}
 			first := &descriptorHandleReference{
 				conformanceReference: &conformanceReference{coordinator: coordinator.conformanceCoordinator, domain: "document-1", location: baseLocation},
+				descriptorCoordinator: coordinator,
 				handle: firstHandle,
 			}
 			second := &descriptorHandleReference{
 				conformanceReference: &conformanceReference{coordinator: coordinator.conformanceCoordinator, domain: "document-1", location: baseLocation},
+				descriptorCoordinator: coordinator,
 				handle: secondHandle,
 			}
 			session := govba.NewSession()
