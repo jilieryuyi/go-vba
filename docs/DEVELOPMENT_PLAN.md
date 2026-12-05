@@ -1,3 +1,12 @@
+## 2026-12-05 — External Host transaction context propagation
+
+- [x] Add a public-package Session conformance test that verifies caller context values reach Begin, Read, Stage, and Commit.
+- [ ] Obtain a real Go 1.23 CI/local result for the context propagation test and full quality gate (gofmt, `go test ./...`, race detector, and `go vet ./...`).
+- [ ] Add cancellation-before-publication coverage proving staged ByRef changes are rolled back and Host values remain unchanged.
+- [ ] Add cancellation/Commit-boundary coverage and document that cancellation cannot reverse a Commit that has already begun or whose outcome is unknown.
+
+---
+
 ## 2026-12-05 — Panic-safe Host transaction cleanup
 
 - [x] Add a test-only lifecycle harness that attempts Rollback and Close after callback panic, then re-panics.
