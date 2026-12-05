@@ -1,3 +1,10 @@
+## 2026-12-06 — Implements property accessor dispatch
+
+- Added end-to-end interface-typed indexed Property Get/Let coverage, including named index mapping between contract and differently named implementation parameters.
+- Added object Property Set/Get coverage that asserts reference identity survives interface dispatch.
+- Commits: `9f53819d`, `2e89280f`; devlog: `DEVLOG_2026-12-06_INTERFACE_PROPERTY_DISPATCH.md`.
+- CI run `47549913317` failed without step/log metadata; failed jobs were re-run. No local Go execution. Verification remains pending.
+
 ## 2026-12-06 — Implements named-argument negative cases
 
 - Added runtime regressions for unknown interface argument names, duplicate named binding, and positional-after-named ordering.
