@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"runtime"
 	"strings"
@@ -16,7 +17,6 @@ import (
 type memoryHostTransactionStore struct {
 	mu               sync.RWMutex
 	values           map[string]int
-	version          uint64
 	locationVersions map[string]uint64
 	failBegin        error
 	failRead         map[string]error
@@ -65,10 +65,68 @@ type memoryHostTransaction struct {
 	state           memoryHostTransactionState
 	terminalState   memoryHostTransactionState
 	resourceClosed  bool
-	baseVersion     uint64
 	savepoints      map[int]map[string]int
 	savepointStack  []int
 	nextSavepoint   int
+}
+
+
+type memoryHostTransactionPanicError struct {
+	Value        any
+	CleanupError error
+}
+
+func (e *memoryHostTransactionPanicError) Error() string {
+	if e.CleanupError != nil {
+		return fmt.Sprintf("transaction callback panicked: %v (cleanup: %v)", e.Value, e.CleanupError)
+	}
+	return fmt.Sprintf("transaction callback panicked: %v", e.Value)
+}
+
+func (e *memoryHostTransactionPanicError) Unwrap() error {
+	return e.CleanupError
+}
+
+// runMemoryHostTransaction is a test-only lifecycle harness. It never swallows
+// a panic: it attempts rollback and close, then re-panics with the original
+// payload and any cleanup failures attached.
+func runMemoryHostTransaction(tx *memoryHostTransaction, callback func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			var cleanup []error
+			if tx != nil && !tx.closed {
+				if rollbackErr := tx.rollback(); rollbackErr != nil {
+					cleanup = append(cleanup, rollbackErr)
+				}
+			}
+			if tx != nil && tx.closed && !tx.resourceClosed {
+				if closeErr := tx.close(); closeErr != nil {
+					cleanup = append(cleanup, closeErr)
+				}
+			}
+			panic(&memoryHostTransactionPanicError{
+				Value: recovered, CleanupError: errors.Join(cleanup...),
+			})
+		}
+	}()
+
+	if tx == nil {
+		return errors.New("transaction is nil")
+	}
+	if callback == nil {
+		err = errors.New("transaction callback is nil")
+	} else {
+		err = callback()
+	}
+	if err == nil {
+		err = tx.commit()
+	} else if !tx.closed {
+		err = errors.Join(err, tx.rollback())
+	}
+	if tx.closed && !tx.resourceClosed {
+		err = errors.Join(err, tx.close())
+	}
+	return err
 }
 
 func newMemoryHostTransactionStore(initial map[string]int) *memoryHostTransactionStore {
@@ -92,7 +150,7 @@ func (s *memoryHostTransactionStore) begin() *memoryHostTransaction {
 		snapshot[key] = value
 		snapshotVersions[key] = s.locationVersions[key]
 	}
-	return &memoryHostTransaction{store: s, snapshot: snapshot, snapshotVersions: snapshotVersions, staged: make(map[string]int), baseVersion: s.version, savepoints: make(map[int]map[string]int), savepointStack: make([]int, 0)}
+	return &memoryHostTransaction{store: s, snapshot: snapshot, snapshotVersions: snapshotVersions, staged: make(map[string]int), savepoints: make(map[int]map[string]int), savepointStack: make([]int, 0)}
 }
 
 func (s *memoryHostTransactionStore) beginChecked() (*memoryHostTransaction, error) {
@@ -107,7 +165,6 @@ func (s *memoryHostTransactionStore) externalWrite(key string, value int) {
 	defer s.mu.Unlock()
 	s.values[key] = value
 	s.locationVersions[key]++
-	s.version++
 }
 
 func (tx *memoryHostTransaction) read(key string) (int, error) {
@@ -865,12 +922,11 @@ func (c *memoryHostTransactionCoordinator) beginForLocations(locations []memoryT
 		snapshot[key] = value
 		snapshotVersions[key] = c.store.locationVersions[key]
 	}
-	baseVersion := c.store.version
 	c.store.mu.RUnlock()
 	c.beginCalls++
 	return &memoryHostTransaction{
 		store: c.store, snapshot: snapshot, snapshotVersions: snapshotVersions, staged: make(map[string]int),
-		baseVersion: baseVersion, savepoints: make(map[int]map[string]int),
+		savepoints: make(map[int]map[string]int),
 		savepointStack: make([]int, 0),
 	}, keys, nil
 }
@@ -1165,5 +1221,104 @@ func TestMemoryHostTransactionCloseFailureStillRecordsClosedOutcome(t *testing.T
 	}
 	if err := tx.close(); err == nil {
 		t.Fatal("Close retry unexpectedly succeeded after a terminal Close attempt")
+	}
+}
+
+
+func TestRunMemoryHostTransactionRollsBackAndClosesAfterPanic(t *testing.T) {
+	panicCause := errors.New("callback panic")
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	tx := store.begin()
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_ = runMemoryHostTransaction(tx, func() error {
+			if err := tx.stage("value", 2); err != nil {
+				return err
+			}
+			panic(panicCause)
+		})
+	}()
+	panicErr, ok := recovered.(*memoryHostTransactionPanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %#v, want *memoryHostTransactionPanicError", recovered)
+	}
+	if !errors.Is(panicErr, panicCause) {
+		t.Fatalf("panic error does not preserve original cause: %v", panicErr)
+	}
+	if tx.state != memoryHostTransactionClosed || tx.terminalState != memoryHostTransactionRolledBack {
+		t.Fatalf("panic cleanup state = %s/%s, want Closed/RolledBack", tx.state, tx.terminalState)
+	}
+	if got, want := store.readAll(), map[string]int{"value": 1}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("panic cleanup published staged writes: got %#v, want %#v", got, want)
+	}
+}
+
+func TestRunMemoryHostTransactionPanicPreservesRollbackAndCloseFailures(t *testing.T) {
+	panicCause := errors.New("callback panic")
+	rollbackFailure := errors.New("rollback failed")
+	closeFailure := errors.New("close failed")
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	store.failRollback = rollbackFailure
+	store.failClose = closeFailure
+	tx := store.begin()
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_ = runMemoryHostTransaction(tx, func() error {
+			panic(panicCause)
+		})
+	}()
+	panicErr, ok := recovered.(*memoryHostTransactionPanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %#v, want structured panic error", recovered)
+	}
+	for _, cause := range []error{panicCause, rollbackFailure, closeFailure} {
+		if !errors.Is(panicErr, cause) {
+			t.Errorf("panic error %v does not preserve cause %v", panicErr, cause)
+		}
+	}
+	if tx.state != memoryHostTransactionClosed || tx.terminalState != memoryHostTransactionRollbackFailed {
+		t.Fatalf("panic cleanup state = %s/%s, want Closed/RollbackFailed", tx.state, tx.terminalState)
+	}
+}
+
+func TestRunMemoryHostTransactionAggregatesCallbackCommitAndCloseErrors(t *testing.T) {
+	callbackFailure := errors.New("VBA execution failed")
+	rollbackFailure := errors.New("Host rollback failed")
+	closeFailure := errors.New("Host close failed")
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	store.failRollback = rollbackFailure
+	store.failClose = closeFailure
+	tx := store.begin()
+	err := runMemoryHostTransaction(tx, func() error {
+		return callbackFailure
+	})
+	for _, cause := range []error{callbackFailure, rollbackFailure, closeFailure} {
+		if !errors.Is(err, cause) {
+			t.Errorf("aggregate error %v does not preserve cause %v", err, cause)
+		}
+	}
+	if tx.state != memoryHostTransactionClosed || tx.terminalState != memoryHostTransactionRollbackFailed {
+		t.Fatalf("failure cleanup state = %s/%s, want Closed/RollbackFailed", tx.state, tx.terminalState)
+	}
+}
+
+func TestRunMemoryHostTransactionCloseFailureDoesNotRetryCommittedWork(t *testing.T) {
+	closeFailure := errors.New("Host close failed after commit")
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	store.failClose = closeFailure
+	tx := store.begin()
+	err := runMemoryHostTransaction(tx, func() error {
+		return tx.stage("value", 2)
+	})
+	if !errors.Is(err, closeFailure) {
+		t.Fatalf("run error = %v, want close failure", err)
+	}
+	if tx.terminalState != memoryHostTransactionCommitted {
+		t.Fatalf("terminal outcome = %s, want Committed", tx.terminalState)
+	}
+	if got, want := store.readAll(), map[string]int{"value": 2}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("close failure changed committed value: got %#v, want %#v", got, want)
 	}
 }
