@@ -20,7 +20,7 @@ This complements the existing constant-scope test and the class-instance Optiona
 ## Verification
 
 - Code commits: `5395a17141489202aba1d4e4df75332e160042dd` (module-variable scope) and `cb285536dec65e0f133f38c1004abbc5ee639a46` (error-path restoration).
-- Actions run `47540878066` for the first test commit completed with `failure`; both job summaries returned `steps=null`, so there is no compiler or test output to diagnose. No run was returned yet for the follow-up error-path test commit. Neither test has been verified as executed.
+- Actions run `47540878066` for the first test commit and `47540955688` for the error-path test commit both completed with `failure`; all job summaries returned `steps=null`, so there is no compiler or test output to diagnose. Neither test has been verified as executed.
 - No local `go test` execution was available in this workflow; do not report the new test as passing until CI actually runs it.
 - Recent Actions runs show the same pre-execution failure pattern (jobs without step summaries; earlier runs explicitly reported `runner_id=0`). Treat this as an infrastructure/runner blocker, not evidence of a Go compile or assertion failure.
 
