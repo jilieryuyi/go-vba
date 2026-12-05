@@ -681,3 +681,10 @@ undefined
 - Test commit: `6296c032`.
 - Execution status: pending CI evidence. The previous Actions runs failed before allocating runners (runner_id 0, empty steps); this test is not considered verified until a runner executes it.
 - Next: extend the matrix to nested forwarding through Property Set and object-valued array elements, then resume runtime implementation work based on executable test evidence.
+
+
+### CI follow-up for the Property Set test
+
+- Actions run `47572484124` (head commit `6296c032`) completed with failure on both jobs.
+- Both jobs again have `runner_id: 0` and empty `steps`; neither Go 1.23 job started a runner or executed checkout/tests.
+- This is not evidence of a test assertion or compilation failure. The new Property Set regression remains unverified.
