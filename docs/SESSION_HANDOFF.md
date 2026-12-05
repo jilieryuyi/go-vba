@@ -1,4 +1,15 @@
 
+## 2026-12-06 — Nested UDT field ByRef alias forwarding
+
+- Added `TestDuplicateNestedUDTFieldByRefAliasesSurviveForwarding`: the same nested UDT field (`source.Payload.Value`) is passed twice ByRef and forwarded through an outer procedure to an inner procedure; writes through either alias must affect the same field.
+- Inspected `resolveUDTFieldParent` and `udtFieldCell`: nested field proxies re-read and write back through their parent cells, composing the storage path recursively. No production runtime change is claimed without a failing reproduction.
+- Also corrected the missing composite-literal closing brace in the preceding array-element alias test.
+- Test commit: `0b25e50c`; array test correction: `538e659b`; devlog: `docs/devlog/DEVLOG_2026-12-06_NESTED_UDT_FIELD_BYREF_ALIAS.md`.
+- CI run `47557379126` failed but runner steps/logs must be inspected; no local Go test execution was performed.
+
+---
+
+
 ## 2026-12-06 — Duplicate array-element ByRef aliases
 
 - Added `TestDuplicateArrayElementByRefAliasesSurviveNestedForwarding`: the same typed array element is passed as two ByRef arguments, forwarded through an outer procedure, and mutated/read through both aliases in the inner procedure.
