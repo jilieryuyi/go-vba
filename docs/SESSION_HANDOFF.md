@@ -1,3 +1,13 @@
+## 2026-12-05 — Partial-Begin and array isolation handoff
+
+- Added partial Begin + Close returned-error test. It asserts both errors are preserved, Close once, Rollback never, Host state unchanged.
+- Added array transaction clone isolation test for ReadArray return values, StageArray input values, and array metadata bounds.
+- Commits: `74d6669228039b0750797d60c28644df409974df`, `d0b74d4181abfce1cc6944b2918e206a0b5c6673`.
+- Run #7034 failed with missing job steps/logs; no Go test result can be inferred.
+- Next: cancellation during ReadArray/StageArray, multi-argument cleanup with mixed panic/error, and inspect CI workflow configuration because repeated jobs are reported failed without diagnostics.
+
+---
+
 ## 2026-12-05 — Array and partial-Begin panic handoff
 
 - Added ReadArray and StageArray panic injection to the external fake adapter and public Session tests for both.
