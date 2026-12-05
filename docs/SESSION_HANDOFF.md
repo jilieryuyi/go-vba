@@ -1,4 +1,14 @@
 
+## 2026-12-06 — Duplicate array-element ByRef aliases
+
+- Added `TestDuplicateArrayElementByRefAliasesSurviveNestedForwarding`: the same typed array element is passed as two ByRef arguments, forwarded through an outer procedure, and mutated/read through both aliases in the inner procedure.
+- Inspected `resolveLValue`: array-element proxies read and write through the original base cell on each access, rather than retaining a detached array snapshot. This pass adds focused regression coverage; no production change is claimed without a failing reproduction.
+- Test commit: `17e78679`; devlog: `docs/devlog/DEVLOG_2026-12-06_ARRAY_ELEMENT_DUPLICATE_BYREF_ALIAS.md`.
+- No local Go test execution was performed; CI verification is pending.
+
+---
+
+
 ## 2026-12-06 — Nested forwarding of distinct interface views
 
 - Added `TestDifferentInterfaceViewsRetainIdentityThroughNestedByRefForwarding`.
