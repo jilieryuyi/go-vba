@@ -70,7 +70,13 @@ func TestBuildExternalDispatchRequestMapsPropertyInvokeKinds(t *testing.T) {
 		{typelib.InvokePropertyPutRef, runtime.DispatchInvokePropertyPutRef},
 	} {
 		member := typelib.Member{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: tc.source}
-		request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, nil)
+		var slots []semantic.BoundExternalArgument
+		if tc.source == typelib.InvokePropertyPut || tc.source == typelib.InvokePropertyPutRef {
+			parameter := typelib.Parameter{Name: "rhs", Type: "Variant", Direction: typelib.DirectionIn}
+			member.Parameters = []typelib.Parameter{parameter}
+			slots = []semantic.BoundExternalArgument{{Parameter: parameter, Value: runtime.String("assigned")}}
+		}
+		request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, slots)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.source, err)
 		}
@@ -356,5 +362,51 @@ func TestBuildExternalDispatchRequestAllowsMissingOptionalParameter(t *testing.T
 	}
 	if !request.Arguments[0].Missing || request.Arguments[0].Value.Kind() != runtime.MissingKind {
 		t.Fatalf("optional argument = %#v, want Missing sentinel", request.Arguments[0])
+	}
+}
+
+
+func TestBuildExternalDispatchRequestPreservesNamedArgumentOrigin(t *testing.T) {
+	parameters := []typelib.Parameter{
+		{Name: "FileName", Type: "BSTR", Direction: typelib.DirectionIn},
+		{Name: "Format", Type: "Long", Direction: typelib.DirectionIn, Optional: true},
+	}
+	bound := &semantic.BoundExternalMember{Member: typelib.Member{
+		Name: "SaveAs", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: parameters,
+	}}
+	slots, err := bound.BindArguments([]semantic.ExternalArgument{
+		{Name: "Format", Value: runtime.Long(2)},
+		{Name: "FileName", Value: runtime.String("report.docx")},
+	})
+	if err != nil { t.Fatal(err) }
+	request, err := BuildExternalDispatchRequest(bound, slots)
+	if err != nil { t.Fatal(err) }
+	if !request.Arguments[0].Named || !request.Arguments[1].Named {
+		t.Fatalf("named argument metadata lost in dispatch projection: %#v", request.Arguments)
+	}
+}
+
+func TestBuildExternalDispatchRequestMarksPropertyPutValueSlot(t *testing.T) {
+	for _, kind := range []typelib.InvokeKind{typelib.InvokePropertyPut, typelib.InvokePropertyPutRef} {
+		t.Run(string(kind), func(t *testing.T) {
+			index := typelib.Parameter{Name: "Index", Type: "Long", Direction: typelib.DirectionIn}
+			value := typelib.Parameter{Name: "rhs", Type: "Variant", Direction: typelib.DirectionIn}
+			member := typelib.Member{
+				Name: "Item", Kind: typelib.MemberProperty, InvokeKind: kind,
+				Parameters: []typelib.Parameter{index, value},
+			}
+			slots := []semantic.BoundExternalArgument{
+				{Parameter: index, Value: runtime.Long(3)},
+				{Parameter: value, Value: runtime.String("replacement")},
+			}
+			request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, slots)
+			if err != nil { t.Fatal(err) }
+			if request.Arguments[0].IsPropertyValue || !request.Arguments[1].IsPropertyValue {
+				t.Fatalf("property value slot markers = %#v", request.Arguments)
+			}
+			if runtime.DispatchPropertyPutDISPID != -3 {
+				t.Fatalf("DISPID_PROPERTYPUT = %d, want -3", runtime.DispatchPropertyPutDISPID)
+			}
+		})
 	}
 }
