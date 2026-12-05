@@ -1729,3 +1729,59 @@ End Sub`
 		})
 	}
 }
+
+
+func TestExternalHostAdapterSessionCancellationPreservesRollbackAndCloseErrors(t *testing.T) {
+	rollbackFailure := errors.New("injected rollback failure after cancellation")
+	closeFailure := errors.New("injected close failure after cancellation")
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+		rollbackErr: rollbackFailure,
+		closeErr: closeFailure,
+	}
+	base := &conformanceCoordinator{store: store}
+	ctx, cancel := context.WithCancel(context.Background())
+	coordinator := &cancelAfterSuccessfulStageCoordinator{base: base, cancel: cancel}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &cancelDuringStageReference{
+		conformanceReference: &conformanceReference{coordinator: base, domain: "document-1", location: location},
+		coordinator: coordinator,
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("CancelCleanupErrors", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(ctx, "CancelCleanupErrors", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	for name, want := range map[string]error{
+		"cancellation": context.Canceled,
+		"Rollback": rollbackFailure,
+		"Close": closeFailure,
+	} {
+		if !errors.Is(err, want) {
+			t.Errorf("invocation error %v does not preserve %s error %v", err, name, want)
+		}
+	}
+	if err == nil { t.Fatal("invocation unexpectedly succeeded") }
+	if coordinator.commitAttempts != 0 {
+		t.Errorf("Commit attempts = %d, want 0", coordinator.commitAttempts)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 10 || store.versions["doc:cell:A1"] != 1 {
+		t.Errorf("Host state = value %d, versions %#v; want unchanged 10/version 1", value, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Errorf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
