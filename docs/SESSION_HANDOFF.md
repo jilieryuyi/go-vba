@@ -739,3 +739,10 @@ undefined
 - Implementation inspection: `arrayElementCellFromBase` copies array element object type and identity onto the proxy Cell; procedure ByRef binding checks these fields before `BindReference`. No production-code change was justified by this trace, so this batch strengthens the regression boundary rather than claiming a runtime fix.
 - Test extension commit: `1d9a91f6`.
 - Execution status: pending CI; no Go test result is available yet.
+
+
+### CI follow-up for nested typed object-array forwarding
+
+- Actions run `47572920579` (head commit `1d9a91f6`) failed before execution.
+- Both Go 1.23 jobs report `runner_id: 0` and `steps: []`; neither compiled nor executed the test.
+- The nested forwarding regression remains unverified; no source-level failure can be inferred from this runner allocation failure.
