@@ -11104,3 +11104,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This specifically exercises interface-name to implementation-name translation on the AST default-member assignment and getter paths; the implementation uses `position` while the public contract uses `index`.
 - Commit: `f4d9faeb`.
 - Execution is not yet verified; no local Go test run was performed and Actions results have not exposed usable diagnostics.
+
+
+## 2026-12-06 — ByRef default indexed interface argument forwarding
+
+- Strengthened `TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity`: the public default-member index and private implementation index now use `ByRef`, with different parameter names (`index` / `position`).
+- The setter increments its index argument. The VBA caller passes a variable through `Set slot(index:=row) = payload`, and the test asserts the caller's `row` is updated, while also checking object identity through the subsequent getter.
+- Commits: `44c1eed0` (coverage), `bde8e47e` (fixture correction), `395f7b59` (formatting).
+- Verification pending: no local Go test run; Actions has not provided actionable logs.
