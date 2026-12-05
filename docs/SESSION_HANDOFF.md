@@ -1,3 +1,13 @@
+## 2026-12-06 — ByVal object parameter reference-slot isolation
+
+- Added `TestByValObjectParameterRebindingDoesNotReplaceCallerReference` in `internal/interpreter/byval_object_parameter_rebinding_test.go`.
+- An interface-typed caller variable refers to `ByValOriginalObject`; the ByVal callee rebinds its local parameter to `ByValReplacementObject`. The caller must still refer to the original instance.
+- Test commit: `8e5d999b`; devlog: `docs/devlog/DEVLOG_2026-12-06_BYVAL_OBJECT_PARAMETER_SLOT_ISOLATION.md`.
+- This covers ByVal object-reference slot semantics, not UDT object fields. Verify VBA's UDT member restrictions before introducing such a test. No local Go test execution or production runtime change is claimed.
+- Next: inspect CI; add object-identity preservation coverage for ByVal parameters and confirm UDT declaration rules.
+
+---
+
 ## 2026-12-06 — ByVal snapshot of a complete UDT array element
 
 - Added `TestByValUDTArrayElementNestedMutationDoesNotWriteBack` in `internal/interpreter/udt_array_element_byval_snapshot_test.go`.
