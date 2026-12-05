@@ -137,33 +137,18 @@ func (v *classInterfaceView) ReadMember(name string) (runtime.Variant, error) {
 // then translated to the private implementation's parameter names.
 func (v *classInterfaceView) ReadMemberWithNamedArguments(name string, supplied []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error) {
 	updated := make([]runtime.NamedArgument, len(supplied))
+	hostArguments := make([]HostCallArgument, len(supplied))
 	for i, argument := range supplied {
 		updated[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
+		hostArguments[i] = HostCallArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
 	}
 	required, actual, err := v.contractMember(name, ast.PropertyGetProcedure)
 	if err != nil {
 		return runtime.Variant{}, updated, err
 	}
-	forwarded := make([]HostCallArgument, len(supplied))
-	for i, argument := range supplied {
-		forwarded[i] = HostCallArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
-		if strings.TrimSpace(argument.Name) == "" {
-			continue
-		}
-		found := false
-		for parameterIndex, parameter := range required.Parameters {
-			if parameter != nil && strings.EqualFold(parameter.Name, argument.Name) {
-				if parameterIndex >= len(actual.Parameters) || actual.Parameters[parameterIndex] == nil {
-					return runtime.Variant{}, updated, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
-				}
-				forwarded[i].Name = actual.Parameters[parameterIndex].Name
-				found = true
-				break
-			}
-		}
-		if !found {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, argument.Name)
-		}
+	forwarded, err := remapHostInterfaceArguments(hostArguments, required, actual)
+	if err != nil {
+		return runtime.Variant{}, updated, err
 	}
 	value, returned, err := v.instance.invokeNamedProcedure(actual, forwarded)
 	for i := range updated {
@@ -192,25 +177,9 @@ func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplie
 	if err != nil {
 		return runtime.Variant{}, updated, err
 	}
-	forwarded := cloneHostCallArguments(supplied)
-	for i := range forwarded {
-		if forwarded[i].Name == "" {
-			continue
-		}
-		found := false
-		for parameterIndex, parameter := range required.Parameters {
-			if parameter != nil && strings.EqualFold(parameter.Name, forwarded[i].Name) {
-				if parameterIndex >= len(actual.Parameters) || actual.Parameters[parameterIndex] == nil {
-					return runtime.Variant{}, updated, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
-				}
-				forwarded[i].Name = actual.Parameters[parameterIndex].Name
-				found = true
-				break
-			}
-		}
-		if !found {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, forwarded[i].Name)
-		}
+	forwarded, err := remapHostInterfaceArguments(supplied, required, actual)
+	if err != nil {
+		return runtime.Variant{}, updated, err
 	}
 	result, values, err := v.instance.invokeNamedProcedure(actual, forwarded)
 	for i := range updated {
@@ -221,8 +190,6 @@ func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplie
 	return result, updated, err
 }
 
-// AssignPropertyWithNamedArguments dispatches a typed interface Property
-// Let/Set using contract parameter names, including the final assigned value.
 func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
 	updated := cloneHostCallArguments(supplied)
 	procedureKind := ast.PropertyLetProcedure
@@ -235,32 +202,14 @@ func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, suppl
 	if err != nil {
 		return updated, err
 	}
-	forwarded := cloneHostCallArguments(supplied)
-	for i := range forwarded {
-		if forwarded[i].Name == "" {
-			continue
-		}
-		found := false
-		for parameterIndex, parameter := range required.Parameters {
-			if parameter != nil && strings.EqualFold(parameter.Name, forwarded[i].Name) {
-				if parameterIndex >= len(actual.Parameters) || actual.Parameters[parameterIndex] == nil {
-					return updated, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
-				}
-				forwarded[i].Name = actual.Parameters[parameterIndex].Name
-				found = true
-				break
-			}
-		}
-		if !found {
-			return updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, forwarded[i].Name)
-		}
+	forwarded, err := remapHostInterfaceArguments(supplied, required, actual)
+	if err != nil {
+		return updated, err
 	}
-	_, updated, err := v.instance.invokeNamedProcedure(actual, forwarded)
+	_, updated, err = v.instance.invokeNamedProcedure(actual, forwarded)
 	return updated, err
 }
 
-// DefaultMemberName returns the default member declared by the static
-// interface contract, not an unrelated default member on the concrete class.
 func (v *classInterfaceView) DefaultMemberName() (string, error) {
 	if v == nil || v.instance == nil {
 		return "", ErrObjectDisposed
@@ -415,4 +364,35 @@ func remapInterfaceArgumentNames(supplied []*ast.Argument, required, actual *ast
 		forwarded[i] = &copyArgument
 	}
 	return forwarded
+}// remapHostInterfaceArguments validates host-supplied named arguments against
+// the public interface signature and translates them to implementation names.
+// Keeping this in one place prevents method/getter/setter dispatch from drifting.
+func remapHostInterfaceArguments(supplied []HostCallArgument, required, actual *ast.ProcedureDeclaration) ([]HostCallArgument, error) {
+	forwarded := cloneHostCallArguments(supplied)
+	if required == nil || actual == nil {
+		return nil, fmt.Errorf("%w: missing interface procedure signature", ErrInvalidInterfaceImplementation)
+	}
+	for i := range forwarded {
+		if strings.TrimSpace(forwarded[i].Name) == "" {
+			continue
+		}
+		found := false
+		for parameterIndex, parameter := range required.Parameters {
+			if parameter == nil || !strings.EqualFold(parameter.Name, forwarded[i].Name) {
+				continue
+			}
+			if parameterIndex >= len(actual.Parameters) || actual.Parameters[parameterIndex] == nil {
+				return nil, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
+			}
+			forwarded[i].Name = actual.Parameters[parameterIndex].Name
+			found = true
+			break
+		}
+		if !found {
+			return nil, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, forwarded[i].Name)
+		}
+	}
+	return forwarded, nil
 }
+
+
