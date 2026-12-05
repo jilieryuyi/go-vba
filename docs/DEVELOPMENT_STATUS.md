@@ -1,3 +1,11 @@
+## 2026-12-06 — Canonical Type Library identity in project resolution
+
+- Replaced duplicated provider identity comparisons in both single-project and project-graph resolution with `typelib.Identity.Key()`.
+- Provider snapshots now accept GUID case and optional-brace differences consistently with registry/cache identity semantics; version and LCID remain part of identity.
+- Added regression coverage for both resolution paths using a braced reference and an unbraced lowercase provider GUID.
+- Commits: `748aa4f6` (implementation), `7737bdc2` (tests), `04cf4c88` (devlog).
+- CI for the test commit was queued when checked; earlier runs failed before producing actionable test results. No local Go test execution is claimed.
+
 ## 2026-12-06 — Cross-project panic unwinding
 
 - [x] Add a nested caller/library project panic regression using the shared execution coordinator.
