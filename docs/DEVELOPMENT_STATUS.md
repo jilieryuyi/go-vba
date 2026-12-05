@@ -11005,3 +11005,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Regression tests cover duplicate required names, duplicate Optional names, and defaulted ParamArray.
 - Commits: `fee97664` (implementation), `47081c9e` (tests); details in `DEVLOG_2026-12-06_PARAMETER_SIGNATURE_VALIDATION.md`.
 - Actions run `47544188358` reports both Go 1.23 jobs failed but exposes no steps or logs (`steps: null`, `logs_url: null`). No local execution was available. Treat verification as pending; do not infer a source-level failure or success.
+
+
+## 2026-12-06 — Property accessor signature validation
+
+- Property Get class-registration validation now delegates to the shared procedure-parameter validator.
+- Property Let/Set class-registration validation now delegates to the complete setter signature validator, which also rejects a duplicate name between an index parameter and the final assigned-value parameter (case-insensitive).
+- Added unit and registration tests for duplicate names in getters and setters; failed registration must not mutate the class registry.
+- Commits: `a7624444`, `84f5e7df`, `2fd97328`. See `DEVLOG_2026-12-06_PROPERTY_ACCESSOR_SIGNATURE_VALIDATION.md`.
+- CI run `47544494940` reports both Go 1.23 jobs failed but exposes no steps or logs (`steps: null`, `logs_url: null`). No local Go execution was available; verification remains pending.
