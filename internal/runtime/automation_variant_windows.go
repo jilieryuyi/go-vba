@@ -30,7 +30,11 @@ type nativeVARIANTARGLayout struct {
 // NativeAutomationVariantArg owns one native Windows/amd64 VARIANTARG.
 // The layout is the first field so Pointer addresses the ABI structure, not
 // the Go synchronization metadata. Only scalars and BSTR are currently supported.
-func (value *nativeVARIANTARGLayout) unionBytes() []byte {\n    return unsafe.Slice((*byte)(unsafe.Pointer(&value.alignment)), 16)\n}\n\ntype NativeAutomationVariantArg struct {
+func (value *nativeVARIANTARGLayout) unionBytes() []byte {
+    return unsafe.Slice((*byte)(unsafe.Pointer(&value.alignment)), 16)
+}
+
+type NativeAutomationVariantArg struct {
     layout nativeVARIANTARGLayout
     mu sync.Mutex
     initialized bool
