@@ -249,8 +249,9 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 			target := strings.TrimSpace(typ.BaseType)
 			if target == "" { return TypeIdentity{}, fmt.Errorf("type alias %q has no base type", typ.Name) }
 			if typ.BaseTypeLibrary == nil { currentName = target; continue }
-			currentLibrary, err = loadReferencedLibrary(ctx, provider, currentLibrary, *typ.BaseTypeLibrary)
-			if err != nil { return TypeIdentity{}, err }
+			loaded, loadErr := loadReferencedLibrary(ctx, provider, currentLibrary, *typ.BaseTypeLibrary)
+			if loadErr != nil { return TypeIdentity{}, loadErr }
+			currentLibrary = loaded
 			currentName = target
 		}
 	}
