@@ -406,3 +406,95 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+func TestExternalSessionDeduplicatesDistinctArrayWrappersWithSameIdentity(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(20)); err != nil {
+		t.Fatal(err)
+	}
+
+	store := &conformanceStore{
+		versions: map[string]uint64{"doc:array:C1": 4},
+		arrayValues: map[string]govba.Value{"doc:array:C1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{
+			"doc:array:C1": {ElementDefault: govba.Long(0), Bounds: bounds},
+		},
+	}
+	events := make([]string, 0, 8)
+	coordinator := &orderedCoordinator{inner: &conformanceCoordinator{store: store}, events: &events}
+	location, err := govba.NewHostArgumentLocation("doc:array:C1", "opaque-array-C1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeReference := func() *orderedIdentityArrayReference {
+		base := &conformanceArrayReference{
+			conformanceReference: &conformanceReference{
+				coordinator: coordinator.inner,
+				domain: "document-1",
+				location: location,
+			},
+			metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+		}
+		return &orderedIdentityArrayReference{
+			orderedArrayReference: &orderedArrayReference{
+				conformanceArrayReference: base,
+				coordinator: coordinator,
+			},
+		}
+	}
+	firstWrapper := makeReference()
+	secondWrapper := makeReference()
+	if firstWrapper == secondWrapper {
+		t.Fatal("test setup reused the same wrapper object")
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub UpdateArrayWrappers(ByRef firstValues() As Long, ByRef secondValues() As Long)
+    firstValues(0) = firstValues(0) + 3
+    secondValues(0) = secondValues(0) + 4
+End Sub`
+	if err := session.RegisterModule("DistinctArrayWrappers", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "DistinctArrayWrappers", "UpdateArrayWrappers", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: firstWrapper},
+		{Value: govba.Empty(), Reference: secondWrapper},
+	})
+	if err != nil {
+		t.Fatalf("invoke distinct aliased wrappers: %v", err)
+	}
+
+	wantEvents := []string{
+		"Begin",
+		"ReadArray:doc:array:C1",
+		"StageArray:doc:array:C1",
+		"Commit",
+		"Close",
+	}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("adapter callback order = %#v, want %#v", events, wantEvents)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	element, err := store.arrayValues["doc:array:C1"].ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := element.Int64()
+	if value != 27 {
+		t.Fatalf("aliased array element = %d, want 27", value)
+	}
+	if store.versions["doc:array:C1"] != 5 {
+		t.Fatalf("aliased array version = %d, want 5", store.versions["doc:array:C1"])
+	}
+	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
