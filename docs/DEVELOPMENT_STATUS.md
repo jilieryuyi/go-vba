@@ -1,3 +1,11 @@
+## 2026-12-05 — Follow-up review of overlapping-set race test
+
+- Reviewed the new partially overlapping transaction test against the coordinator fixture's actual Commit implementation: its mutex encloses conflict validation and all publication, and the fixture increments versions only for staged locations.
+- Corrected the test's missing `reflect` import and replaced indirect version expectations with explicit complete version maps for each possible winner.
+- The test now checks both the complete final value map and the exact per-location version map. No Go compiler or test execution is available in this environment; verification remains pending.
+
+---
+
 ## 2026-12-05 — Partially overlapping multi-location commit race
 
 - Added `TestAtomicHostTransactionsConcurrentPartiallyOverlappingSetsCommitAtomically` to the existing coordinator test fixture.
