@@ -1,3 +1,10 @@
+## 2026-12-05 — SAFEARRAY [out] regression strengthened
+
+- Updated the pure `[out] SAFEARRAY**` Windows regression so the caller's existing value is deliberately a BSTR, not an array. Dispatch construction must still succeed and expose a NULL native SAFEARRAY pointer, proving the old caller value is neither read nor marshaled.
+- Commit: cb8d7e30; devlog update: 730c762e.
+
+---
+
 ## 2026-12-05 — Pure [out] ByRef allocation is now genuinely input-free
 
 - Follow-up audit found that the dispatch layer skipped reading the caller for pure [out], but `BuildNativeAutomationByRefArgument` still read its internal reference cell and marshaled an initial value. This was especially problematic for SAFEARRAY** because a typed zero/empty array is not the same as a NULL output pointer, and the previous path could allocate then destroy a temporary SAFEARRAY.
