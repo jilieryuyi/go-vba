@@ -301,6 +301,9 @@ func (t *Type) FindDefaultMember(invokeKind InvokeKind) (*Member, bool) {
 }
 
 // FindMember performs case-insensitive lookup within a type.
+// If a property has multiple Automation accessors, this preserves the
+// historical first-match behavior; callers that need a specific accessor
+// must use FindMemberByInvokeKind.
 func (t *Type) FindMember(name string) (*Member, bool) {
 	if t == nil {
 		return nil, false
@@ -311,4 +314,43 @@ func (t *Type) FindMember(name string) (*Member, bool) {
 		}
 	}
 	return nil, false
+}
+
+// FindMemberByInvokeKind resolves one Automation accessor without conflating
+// Property Get, Let, and Set entries that share the same VBA source name.
+func (t *Type) FindMemberByInvokeKind(name string, invokeKind InvokeKind) (*Member, bool) {
+	if t == nil || !validInvokeKind(invokeKind) {
+		return nil, false
+	}
+	for i := range t.Members {
+		member := &t.Members[i]
+		if strings.EqualFold(member.Name, name) && member.InvokeKind == invokeKind {
+			return member, true
+		}
+	}
+	return nil, false
+}
+
+// FindPropertyAccessors returns the available Get, Let, and Set descriptors
+// for a property name. Missing accessors are nil; returned members point into
+// the type's member slice and must not be retained across mutations.
+func (t *Type) FindPropertyAccessors(name string) (get, let, set *Member) {
+	if t == nil {
+		return nil, nil, nil
+	}
+	for i := range t.Members {
+		member := &t.Members[i]
+		if !strings.EqualFold(member.Name, name) {
+			continue
+		}
+		switch member.InvokeKind {
+		case InvokePropertyGet:
+			get = member
+		case InvokePropertyPut:
+			let = member
+		case InvokePropertyPutRef:
+			set = member
+		}
+	}
+	return get, let, set
 }
