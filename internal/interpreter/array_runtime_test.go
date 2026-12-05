@@ -753,6 +753,7 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 		},
 		Indices: []ast.Expression{
 			&ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1"}},
+			&ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "0"}},
 		},
 	}
 	cell, err := ctx.resolveLValue(expression)
