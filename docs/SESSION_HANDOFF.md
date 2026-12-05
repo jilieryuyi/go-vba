@@ -8935,3 +8935,15 @@ Next: inspect and implement Host array declaration compatibility/identity at the
 - Verification: CI runner allocation remains unavailable in the latest observed jobs; code is committed but not claimed as test-passing.
 
 Next implementation batch: thread `ResolvedType.IdentityKey()` into array element declaration metadata and compare rank/bounds independently from element type identity. Validate nested UDT field type references recursively and reject incompatible redeclarations before mutating declaration state. Add atomicity tests for failed declaration registration.
+
+
+## 2026-12-05 — Semantic array declaration contracts
+
+- Added `ArrayTypeDescriptor` and inclusive `ArrayDimension` metadata in the semantic layer. This models declaration contracts without allocating runtime storage or evaluating AST expressions.
+- Validation rejects missing element types, negative ranks, fixed arrays without a rank, mismatched bound counts, and inverted bounds.
+- Compatibility compares stable element-type identity, known rank, and every fixed lower/upper bound. An unranked dynamic array may acquire a rank later; two conflicting known ranks remain incompatible.
+- Added regression coverage for malformed descriptors, UDT project identity separation, intrinsic-name normalization, rank/bounds mismatches, and dynamic-rank completion.
+- Commits: implementation `a14dc291fd77498f9d95f06d94a5f695379cc168`; tests `150adac85ca6e88b38b2cb87a08e027c4336313d`.
+- Verification: CI has not yet provided test execution evidence for this batch; no pass is claimed.
+
+Next: connect `ArrayTypeDescriptor` to declaration registration and ReDim preflight. Resolve element types through `ProjectScopes`, retain project/module identity, derive static bounds only from validated constant expressions, and keep runtime array storage separate from semantic declaration metadata. Add rollback tests for conflicting redeclarations and nested UDT array element types.
