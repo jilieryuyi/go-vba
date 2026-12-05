@@ -25,6 +25,7 @@ A transaction that does not implement the optional array capability is rejected 
 
 - A ReDim Preserve operation updates the Host array value and metadata together in one transaction.
 - A failed transaction Commit rolls back both the array value and its metadata.
+- StageArray failure triggers Rollback and Close without publishing either array value or metadata.
 - Mixed scalar and array ByRef arguments share one Begin / Commit / Rollback / Close lifecycle.
 - The public adapter bridge preserves array value, metadata, canonical identity, and opaque location handles.
 - Existing scalar transaction tests continue to exercise the scalar-only path.
