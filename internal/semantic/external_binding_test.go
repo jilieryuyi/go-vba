@@ -245,3 +245,22 @@ func TestBindArgumentsPreservesExplicitMissingForOptionalParameter(t *testing.T)
 		t.Fatalf("optional Missing slot = %+v", slots)
 	}
 }
+
+func TestBindExternalMemberRejectsMultipleRetvalParameters(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DUPLICATE-RETVAL}", Version: "1.0", LCID: "0"},
+		Name: "DuplicateRetval",
+		Types: []typelib.Type{{Name: "IConverter", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Convert", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionOut, IsRetval: true},
+				{Name: "second", Type: "Long", Direction: typelib.DirectionOut, IsRetval: true},
+			},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &Symbol{Name: member.Name, Kind: ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if _, err := BindExternalMember(symbol); err == nil || !strings.Contains(err.Error(), "more than one retval") {
+		t.Fatalf("binding error = %v, want duplicate retval rejection", err)
+	}
+}
