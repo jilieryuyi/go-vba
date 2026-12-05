@@ -1,3 +1,14 @@
+## 2026-12-05 — Aggregate Host write failure, rollback, and lease release failure
+
+- 扩展 `leaseAwareHostReference` 测试替身，支持按写入序号注入 Host Write 错误；新增 `TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures`。
+- 场景：第一个 Host location 写入成功，第二个 location 写入失败，第一个 location 的逆序补偿成功，随后第一个 lease 的释放返回错误。
+- 断言：最终错误同时保留原始写入错误与 lease release 错误；可通过 `errors.As` 分别取得 `HostArgumentWriteError` 和 `HostArgumentLeaseReleaseError`；补偿成功时 `StorageMayBeInconsistent()` 为 false；`WritesCommitted` 为 false；两个 lease 均释放；Host 值恢复原状；事件顺序严格为 acquire → read → commit → rollback → reverse release。
+- 测试提交：`359a2d7fab6f9d00f08944d31343243898a0e8a0`。该提交的 commit-run 查询暂未返回 workflow run，后续需要复查。
+- 尚无可诊断的 Go 1.23 CI 日志，也没有本地 Go 工具链测试结果；本轮只提交测试，不宣称格式化、编译或测试通过。
+- 下一步：补充 rollback 自身失败且 lease release 同时失败的错误聚合场景；检查 `WritesCommitted` 与 `StorageMayBeInconsistent` 在部分提交/补偿失败时的边界定义，并补充契约文档。
+
+---
+
 ## 2026-12-05 — CI result for legacy Write panic compensation test
 
 - `29ffe6849f86d056ff259e3edd7144f39156c8f6` 对应 Go 1.23 Run #6266（ID `47452272600`）已结束，结论 failure；Job `145456812977` 未返回 steps 或 logs URL，日志下载返回 `404 BlobNotFound`。
