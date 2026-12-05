@@ -1,3 +1,13 @@
+## 2026-12-05 — For Each enumerator-aware Resume
+
+- Implemented `For Each` loop continuation for both Variant arrays and host `runtime.ForEachProvider` objects. The collection expression is evaluated once; for host objects the exact `runtime.Enumerator` instance is retained in the continuation and is not recreated on Resume.
+- Plain `Resume` retries the failed body continuation for the current item; `Resume Next` executes only the captured remaining body statements. Both then continue with the next element from the existing array cursor/enumerator.
+- Added tests for both Resume modes using a host collection whose `VBAForEach` call count must remain exactly one. Commits: implementation `580c5962b137bf49b1666a81d51bf700055c2b53`; tests `c980bf95847eb493e8e7dda6a941fd9ff9ef41f1`.
+- Scope remains limited: nested loop continuation composition, repeated errors inside a resumed continuation, Resume Label interactions, Do/While, and error handling during enumerator.Next are not yet proven. Do not claim full loop Resume support.
+- Actions Runs #6441 and #6442 again completed without runner steps/logs. Go formatting and tests remain unverified by CI.
+
+---
+
 ## 2026-12-05 — For-loop Resume continuation (first loop kind)
 
 - Added a saved loop continuation callback to the procedure execution state. `For` now retains its already-evaluated final bound, step, direction, and current control variable when its body raises an error handled by a procedure-level label.
