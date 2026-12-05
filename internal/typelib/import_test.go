@@ -299,3 +299,40 @@ func TestValidateWithProviderResolvesExternalVariableTypes(t *testing.T) {
 		t.Fatalf("error = %v, want missing external variable type", err)
 	}
 }
+
+
+func TestImportLibraryPreservesQualifiedAliasTarget(t *testing.T) {
+	external := sampleLibrary()
+	external.Identity = Identity{GUID: "{ALIAS-TARGET}", Version: "2", LCID: "0"}
+	external.Types = []Type{{Name: "Color", Kind: KindEnum}}
+	registry := NewRegistry()
+	if err := registry.Register(external); err != nil {
+		t.Fatal(err)
+	}
+	identity := external.Identity
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{ALIAS-OWNER}", Version: "1", LCID: "0"},
+		Name: "AliasOwner",
+		References: []Identity{identity},
+		Types: []TypeDescriptor{{
+			Name: "PaletteColor", Kind: KindAlias, BaseType: "Color",
+			BaseTypeLibrary: &identity,
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	alias, ok := library.FindType("PaletteColor")
+	if !ok || alias.BaseType != "Color" || alias.BaseTypeLibrary == nil ||
+		alias.BaseTypeLibrary.Key() != identity.Key() {
+		t.Fatalf("alias target metadata = %#v", alias)
+	}
+	if err := library.ValidateWithProvider(context.Background(), registry); err != nil {
+		t.Fatalf("ValidateWithProvider: %v", err)
+	}
+	clone := library.Clone()
+	clone.Types[0].BaseTypeLibrary.GUID = "{CLONE-ONLY}"
+	if library.Types[0].BaseTypeLibrary.GUID != "{ALIAS-TARGET}" {
+		t.Fatal("Library.Clone shares alias target identity")
+	}
+}
