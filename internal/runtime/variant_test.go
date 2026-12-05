@@ -681,3 +681,64 @@ func TestSetArrayAtRejectsForeignUDTThroughNestedArrayFields(t *testing.T) {
 		t.Fatalf("foreign nested UDT identity error = %v, want ErrTypeMismatch", err)
 	}
 }
+
+func TestSetFieldRejectsForeignUDTThroughNestedArrayFields(t *testing.T) {
+	child := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{
+		"Value": Long(0),
+	})
+	nestedDefault := UnallocatedArrayWithDefault(UnallocatedArrayWithDefault(child))
+	parent := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{
+		"Children": nestedDefault,
+	})
+
+	makeNestedChildren := func(childValue Variant) Variant {
+		inner, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, childValue)
+		if err != nil {
+			t.Fatal(err)
+		}
+		outer, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, UnallocatedArrayWithDefault(child))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := outer.SetArrayAt([]int64{0}, inner); err != nil {
+			t.Fatal(err)
+		}
+		return outer
+	}
+
+	valid := makeNestedChildren(UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{
+		"Value": Long(7),
+	}))
+	if err := parent.SetField("Children", valid); err != nil {
+		t.Fatalf("matching nested UDT field assignment rejected: %v", err)
+	}
+
+	foreign := makeNestedChildren(UserDefinedValueWithIdentity("Child", "other-project.child", map[string]Variant{
+		"Value": Long(9),
+	}))
+	if err := parent.SetField("Children", foreign); err == nil {
+		t.Fatal("UDT field accepted a foreign nested UDT declaration")
+	}
+	got, err := parent.Field("Children")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements, err := got.Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(elements) != 1 {
+		t.Fatalf("Children outer array has %d elements, want 1", len(elements))
+	}
+	innerElements, err := elements[0].Elements()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(innerElements) != 1 {
+		t.Fatalf("Children inner array has %d elements, want 1", len(innerElements))
+	}
+	identity, err := innerElements[0].UserDefinedTypeIdentity()
+	if err != nil || identity != "project.child" {
+		t.Fatalf("failed SetField mutated stored child identity to %q, %v", identity, err)
+	}
+}
