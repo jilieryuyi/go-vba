@@ -9046,3 +9046,15 @@ Next: continue the array parameter contract matrix with unallocated arrays acros
 - CI remains unresolved: the latest Go 1.23 workflow (#7435) reports a failed job but returns neither step details nor logs. Do not interpret this as a passing or source-failing test run.
 
 Next: inspect Host array argument leases for the same unallocated-array semantics and verify that Host preflight, binding, and commit preserve a single caller location across nested and aliased references.
+
+
+## 2026-12-05 — Automation property accessor index-name compatibility
+
+- Tightened Type Library property-family validation: corresponding source-visible index parameter names must match case-insensitively across Property Get, Put, and PutRef, in addition to type, direction, ByRef, Optional/default, and ParamArray metadata.
+- This prevents a getter/setter family from passing validation when named-argument callers would see different index names depending on the accessor selected.
+- Added regressions for a mismatched index name (rejected) and case-only name differences (accepted).
+- Implementation: `6725e359381769e127b3c02d28fbc298a9d84875`.
+- Tests: `46f3f3582524231b43a22e704c441f23f120f486`.
+- CI remains unverified until a runner is allocated and executes Go test steps; no pass is claimed.
+
+Next: extend the accessor-family matrix to validate Get return type against Property Put/PutRef value types where the Automation metadata provides enough type identity, while preserving legal scalar-vs-object Let/Set pairs.
