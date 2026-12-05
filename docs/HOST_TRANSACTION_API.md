@@ -148,3 +148,10 @@ This is a type and adapter bridge only. The current Session invocation pipeline 
 
 
 The current public-to-runtime bridge supports scalar Host references. A Host array reference that also advertises the transaction descriptor capability is rejected explicitly until the array adapter can preserve its metadata, versioned-array, and lease capabilities together with the transaction descriptor. It is not silently downgraded to the legacy path.
+
+
+## 16. Descriptor identity normalization
+
+The public-to-runtime adapter trims coordinator and domain-local location identities before publishing the invocation descriptor. It rejects an empty coordinator identity, empty/whitespace domain, empty location identity, or nil opaque handle. The descriptor callback and coordinator identity callback execute inside the adapter's one-time snapshot boundary; a panic is cached as `ErrInvalidHostArgumentTransaction`.
+
+The runtime descriptor is therefore a normalized snapshot rather than a live view of mutable adapter metadata. This still does not activate Session transaction execution; it strengthens the boundary that a future execution plan will consume.
