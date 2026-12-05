@@ -373,9 +373,22 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 	// It cannot simultaneously describe a Host-owned storage location: silently
 	// ignoring that reference would hide an adapter contract error.
 	for inputIndex, parameterIndex := range positions {
-		if parameterIndex >= 0 && supplied[inputIndex].Value.Kind() == runtime.MissingKind &&
-			supplied[inputIndex].Reference != nil {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: omitted Optional parameter %s cannot carry a Host reference", ErrUnsupportedArgument, parameters[parameterIndex].Name)
+		input := supplied[inputIndex]
+		if parameterIndex >= 0 && input.Value.Kind() == runtime.MissingKind {
+			if input.Reference != nil {
+				return runtime.Variant{}, updated, fmt.Errorf("%w: omitted Optional parameter %s cannot carry a Host reference", ErrUnsupportedArgument, parameters[parameterIndex].Name)
+			}
+			continue
+		}
+		// Host references model caller-owned storage for ByRef parameters only.
+		// Accepting one for ByVal or a ParamArray element would invoke an adapter
+		// read callback even though VBA receives a value, not that storage cell.
+		if input.Reference != nil && (parameterIndex < 0 || parameters[parameterIndex].Passing != ast.ByRef) {
+			name := "ParamArray element"
+			if parameterIndex >= 0 {
+				name = "ByVal parameter " + parameters[parameterIndex].Name
+			}
+			return runtime.Variant{}, updated, fmt.Errorf("%w: %s cannot carry a Host reference", ErrUnsupportedArgument, name)
 		}
 	}
 
