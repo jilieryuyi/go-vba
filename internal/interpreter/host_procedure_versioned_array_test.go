@@ -2378,3 +2378,37 @@ func TestHostProcedureEquivalentFixedStringAliasesAcceptMatchingWidth(t *testing
 		t.Fatalf("Host reads = first %d, second %d; want canonical first wrapper only", first.reads, second.reads)
 	}
 }
+
+
+func TestHostProcedureUDTAliasesRequireMatchingDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostUDTAliasDeclarationIdentity",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "FirstRecord", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.UserTypeDeclaration{Name: "SecondRecord", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "FirstRecord"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "SecondRecord"}, Passing: ast.ByRef},
+			}, nil, "first = first"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	first := &typedAliasHostScalarReference{identity: "one-udt-storage-location", value: runtime.Empty()}
+	second := &typedAliasHostScalarReference{identity: "one-udt-storage-location", value: runtime.Empty()}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Touch", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invocation error = %v, want ErrUnsupportedArgument for distinct UDT declarations", err)
+	}
+	if first.reads != 0 || first.writes != 0 || second.reads != 0 || second.writes != 0 {
+		t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want zero before rejecting declaration identity mismatch",
+			first.reads, first.writes, second.reads, second.writes)
+	}
+}
