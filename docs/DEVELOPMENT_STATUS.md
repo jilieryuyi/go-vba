@@ -1,3 +1,13 @@
+## 2026-12-06 — Module-aware string built-ins
+
+- `InStr`, `InStrRev`, and `Replace` now inherit the active module's `Option Compare` when their Compare argument is omitted or set to -1.
+- Explicit Binary/Text overrides are preserved; Database mode reports the host-collation extension boundary.
+- Corrected `Replace` to reject more than six arguments.
+- Regression test: `TestStringSearchAndReplaceInheritModuleCompare`.
+- Implementation: `e5b18f35`; tests: `479744fe`.
+- Details: `DEVLOG_2026-12-06_MODULE_AWARE_STRING_BUILTINS.md`.
+- CI status pending; no local test run is claimed.
+
 ## CI note — StrComp Option Compare
 
 - Workflow `47542809662` and its retry both failed before runner allocation (runner ID 0, zero steps for both jobs). The StrComp tests have not executed in CI.
