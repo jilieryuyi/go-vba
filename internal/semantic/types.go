@@ -202,7 +202,7 @@ func (a ArrayTypeDescriptor) Validate() error {
 	if a.Rank < 0 {
 		return fmt.Errorf("%w: negative rank %d", ErrInvalidArrayType, a.Rank)
 	}
-	if len(a.Bounds) != 0 && len(a.Bounds) != a.Rank {
+	if (!a.Dynamic && len(a.Bounds) != a.Rank) || (len(a.Bounds) != 0 && len(a.Bounds) != a.Rank) {
 		return fmt.Errorf("%w: rank %d has %d bound pairs", ErrInvalidArrayType, a.Rank, len(a.Bounds))
 	}
 	if !a.Dynamic && a.Rank == 0 {
@@ -227,13 +227,13 @@ func (a ArrayTypeDescriptor) CompatibleWith(other ArrayTypeDescriptor) bool {
 	if a.Validate() != nil || other.Validate() != nil {
 		return false
 	}
-	if a.Element.IdentityKey() != other.Element.IdentityKey() {
+	if a.Element.IdentityKey() != other.Element.IdentityKey() || a.Dynamic != other.Dynamic {
 		return false
 	}
 	if a.Rank != 0 && other.Rank != 0 && a.Rank != other.Rank {
 		return false
 	}
-	if !a.Dynamic && !other.Dynamic {
+	if !a.Dynamic {
 		if len(a.Bounds) != len(other.Bounds) {
 			return false
 		}
