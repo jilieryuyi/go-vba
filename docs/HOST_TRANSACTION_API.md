@@ -222,3 +222,10 @@ Regression coverage: `TestHostArgumentTransactionScopeRejectsAccessAfterClose` v
 A successful Commit is the publication boundary. If the subsequent Close call returns an error or panics, GoVBA reports the cleanup failure but does not Rollback and does not represent the Host write as undone. The Host values remain committed; callers must treat the invocation as "committed, cleanup failed" and must not blindly retry the VBA operation. This is distinct from a Commit error (which, under this contract, guarantees no publication) and a Commit panic (whose publication outcome is unknown).
 
 Regression coverage: `TestHostProcedurePreservesCommittedHostValuesWhenCloseFails` verifies Commit=1, Rollback=0, Close=1, preservation of the committed Host value, and propagation of the Close error.
+
+
+## 26. Deterministic transaction location set
+
+Before Begin, the interpreter sorts the supplied ByRef input indexes, selects the first descriptor handle for each canonical location identity, deduplicates aliases, then sorts the unique location identities before passing the complete set to the coordinator. This makes both canonical-handle selection and Begin ordering deterministic and independent of Go map iteration. All aliased argument indexes are mapped back to the same canonical location descriptor.
+
+Regression coverage: `TestBeginHostArgumentTransactionSortsAndDeduplicatesLocations` checks sorted unique identities, lowest-input-index handle selection, and alias-to-canonical mapping.
