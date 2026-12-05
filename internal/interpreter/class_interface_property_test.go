@@ -176,10 +176,12 @@ func TestImplementsSameNamedPropertiesRemainIsolatedAcrossInterfaces(t *testing.
 		t.Fatalf("register dual-interface implementation: %v", err)
 	}
 	if err := ctx.Execute(parseStatementsForContext(`
+Dim service As DualValueService
 Dim left As ILeftValue
 Dim right As IRightValue
-Set left = New DualValueService
-Set right = left
+Set service = New DualValueService
+Set left = service
+Set right = service
 left.Value = 11
 right.Value = 29
 `)); err != nil {
