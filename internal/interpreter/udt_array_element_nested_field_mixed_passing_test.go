@@ -22,14 +22,14 @@ func TestUDTArrayElementNestedFieldMixedByRefAndByVal(t *testing.T) {
 	if err := ctx.DeclareVariable("records", runtime.Array([]runtime.Variant{record})); err != nil {
 		t.Fatalf("declare records: %v", err)
 	}
+	if err := ctx.DeclareVariable("observedSnapshot", runtime.Long(0)); err != nil {
+		t.Fatalf("declare observedSnapshot: %v", err)
+	}
 
 	longType := &ast.TypeReference{Name: "Long"}
 	module := &ast.Module{
 		Name: "UDTArrayElementNestedFieldMixedPassing",
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
-				Name: "observedSnapshot", Type: longType,
-			}}},
 			procedure("MutateArrayFieldAliases", ast.SubProcedure, []*ast.Parameter{
 				{Name: "first", Type: longType, Passing: ast.ByRef},
 				{Name: "second", Type: longType, Passing: ast.ByRef},
