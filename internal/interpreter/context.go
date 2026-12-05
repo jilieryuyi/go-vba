@@ -2693,9 +2693,6 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		}
 	}
 
-	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
-	frame.parent = staticEnvironment
-
 	previousVariables, previousOptions := c.Variables, c.Options
 	previousModule := c.currentModule
 	previousStaticLocals, previousProcedureStatic := c.currentStaticLocals, c.currentProcedureStatic
@@ -2717,6 +2714,10 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if err := c.projectExecution.enter(frameInfo); err != nil {
 		return runtime.Variant{}, err
 	}
+	// Reserve the shared project frame before creating persistent Static storage.
+	// If the coordinator rejects entry, the callee must remain untouched.
+	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
+	frame.parent = staticEnvironment
 	c.callStack = append(c.callStack, frameInfo)
 	c.Variables = frame
 	c.currentModule = moduleState
