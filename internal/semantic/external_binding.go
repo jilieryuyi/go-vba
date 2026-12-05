@@ -73,7 +73,7 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 	for i, parameter := range member.Parameters {
 		if parameter.IsRetval {
 			retvalCount++
-			if parameter.Direction != typelib.DirectionOut || parameter.Optional || parameter.HasDefault || parameter.IsParamArray || parameter.IsLCID {
+			if parameter.Direction != typelib.DirectionOut || parameter.Optional || parameter.HasDefault || parameter.IsParamArray {
 				return nil, fmt.Errorf("external member binding: %q retval parameter %q must be a required [out] parameter and cannot be LCID or ParamArray", member.Name, parameter.Name)
 			}
 		}
