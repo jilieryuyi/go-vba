@@ -11769,3 +11769,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This complements the preceding returned-Read-error regression.
 - Test commit: `b3127e7c`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_PANIC_CLEANUP.md`.
 - Verification remains pending: no local Go test output or successful CI run is confirmed.
+
+
+## 2026-12-06 — Transaction Close panic
+
+- Added `TestHostProcedureClosePanicPreservesCommittedValuesAndRestoresContext`.
+- Verifies a successful Commit remains published when adapter Close subsequently panics; no Rollback is attempted, Close is called exactly once, and interpreter module/reentrancy state is restored.
+- Test commit: `7473cc5e`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_TRANSACTION_CLOSE_PANIC.md`.
+- Previous CI failure remains undiagnosed: GitHub's job-log blob had expired/not found and job-step queries returned empty arrays.
+- Verification remains pending; no successful Go test output is confirmed.
