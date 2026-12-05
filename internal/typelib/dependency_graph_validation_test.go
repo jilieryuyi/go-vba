@@ -142,3 +142,98 @@ func TestDependencyGraphValidateRejectsMutatedOrderAndMissingEdge(t *testing.T) 
 		t.Fatalf("missing edge node error = %v", err)
 	}
 }
+
+
+func TestValidateWithDependencyGraphChecksCrossLibraryPropertyAccessors(t *testing.T) {
+	externalID := Identity{GUID: "{GRAPH-PROPERTY-B}", Version: "1", LCID: "0"}
+	external := graphTestLibrary(externalID.GUID)
+	external.Types = []Type{
+		{Name: "IAlpha", Kind: KindInterface, GUID: "{GRAPH-I-ALPHA}"},
+		{Name: "IBeta", Kind: KindInterface, GUID: "{GRAPH-I-BETA}"},
+	}
+	newRoot := func(getType, letType string) *Library {
+		return &Library{
+			Identity: Identity{GUID: "{GRAPH-PROPERTY-A}", Version: "1", LCID: "0"},
+			Name: "GraphPropertyA",
+			References: []Identity{externalID},
+			Types: []Type{
+				{Name: "AlphaAlias", Kind: KindAlias, BaseType: "IAlpha", BaseTypeLibrary: &externalID},
+				{Name: "BetaAlias", Kind: KindAlias, BaseType: "IBeta", BaseTypeLibrary: &externalID},
+				{
+					Name: "IWidget", Kind: KindDispatch,
+					Members: []Member{
+						{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyGet, ReturnType: getType},
+						{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut, Parameters: []Parameter{{Name: "rhs", Type: letType}}},
+					},
+				},
+			},
+		}
+	}
+	provider := &graphTestProvider{libraries: map[string]*Library{externalID.Key(): external}}
+	validRoot := newRoot("AlphaAlias", "AlphaAlias")
+	validGraph, err := BuildDependencyGraph(context.Background(), provider, validRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validRoot.ValidateWithDependencyGraph(context.Background(), validGraph); err != nil {
+		t.Fatalf("matching graph-backed Property Get/Let rejected: %v", err)
+	}
+
+	invalidRoot := newRoot("AlphaAlias", "BetaAlias")
+	invalidGraph, err := BuildDependencyGraph(context.Background(), provider, invalidRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := invalidRoot.ValidateWithDependencyGraph(context.Background(), invalidGraph); err == nil ||
+		!strings.Contains(err.Error(), "differs") {
+		t.Fatalf("mismatched graph-backed Property Get/Let error = %v", err)
+	}
+}
+
+func TestValidateWithDependencyGraphChecksPropertySetObjectType(t *testing.T) {
+	externalID := Identity{GUID: "{GRAPH-SET-B}", Version: "1", LCID: "0"}
+	external := graphTestLibrary(externalID.GUID)
+	external.Types = []Type{
+		{Name: "IChild", Kind: KindInterface, GUID: "{GRAPH-I-CHILD}"},
+		{Name: "TRecord", Kind: KindRecord, GUID: "{GRAPH-T-RECORD}"},
+	}
+	newRoot := func(target string) *Library {
+		return &Library{
+			Identity: Identity{GUID: "{GRAPH-SET-A}", Version: "1", LCID: "0"},
+			Name: "GraphSetA",
+			References: []Identity{externalID},
+			Types: []Type{
+				{Name: "ChildAlias", Kind: KindAlias, BaseType: target, BaseTypeLibrary: &externalID},
+				{Name: "IParent", Kind: KindDispatch, Members: []Member{{
+					Name: "Child", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef,
+					Parameters: []Parameter{{Name: "rhs", Type: "ChildAlias"}},
+				}}},
+			},
+		}
+	}
+	provider := &graphTestProvider{libraries: map[string]*Library{externalID.Key(): external}}
+	for _, test := range []struct {
+		name string
+		target string
+		wantError bool
+	}{
+		{name: "interface", target: "IChild"},
+		{name: "record", target: "TRecord", wantError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := newRoot(test.target)
+			graph, err := BuildDependencyGraph(context.Background(), provider, root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = root.ValidateWithDependencyGraph(context.Background(), graph)
+			if test.wantError {
+				if err == nil || !strings.Contains(err.Error(), "non-object type") {
+					t.Fatalf("Property Set error = %v, want non-object rejection", err)
+				}
+			} else if err != nil {
+				t.Fatalf("valid interface Property Set rejected: %v", err)
+			}
+		})
+	}
+}
