@@ -60,6 +60,7 @@ type resumeSignal struct {
 type resumeContinuationError struct {
 	cause     error
 	remaining []ast.Statement
+	retry     []ast.Statement
 }
 
 func (e *resumeContinuationError) Error() string {
@@ -109,6 +110,7 @@ type EvaluationContext struct {
 	handlerActive          bool
 	resumeIndex            int
 	resumeContinuation     []ast.Statement
+	resumeRetryContinuation []ast.Statement
 	executeDepth           int
 	procedures             map[string]*ast.ProcedureDeclaration
 	procedureModules       map[string]*moduleRuntime
@@ -2702,6 +2704,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	previousResumeNext, previousErrorLabel := c.resumeNext, c.errorLabel
 	previousHandlerActive, previousResumeIndex := c.handlerActive, c.resumeIndex
 	previousResumeContinuation := c.resumeContinuation
+	previousResumeRetryContinuation := c.resumeRetryContinuation
 	previousDepth := c.executeDepth
 	frameModule := ""
 	if moduleState != nil && moduleState.module != nil {
@@ -2725,6 +2728,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	}
 	c.resumeNext, c.errorLabel, c.handlerActive, c.resumeIndex = false, "", false, 0
 	c.resumeContinuation = nil
+	c.resumeRetryContinuation = nil
 	c.executeDepth = 0
 	c.callDepth++
 	// Keep the execution frame transactional. VBA runtime errors are returned
@@ -2749,6 +2753,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
 			c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
 			c.resumeContinuation = previousResumeContinuation
+			c.resumeRetryContinuation = previousResumeRetryContinuation
 			c.executeDepth = previousDepth
 		}()
 		return c.Execute(procedure.Body)
@@ -3120,6 +3125,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			c.errState.clear()
 		}
 		c.resumeContinuation = nil
+		c.resumeRetryContinuation = nil
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
 			c.resumeNext, c.errorLabel, c.handlerActive = true, "", false
@@ -4475,7 +4481,9 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				return err
 			}
 			continuation := c.resumeContinuation
+			retryContinuation := c.resumeRetryContinuation
 			c.resumeContinuation = nil
+			c.resumeRetryContinuation = nil
 			if resume.label != "" {
 				target, ok := labels[strings.ToLower(resume.label)]
 				if !ok {
@@ -4494,6 +4502,11 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 					}
 				}
 				pc = c.resumeIndex + 1
+			} else if len(retryContinuation) > 0 {
+				insertAt := c.resumeIndex
+				block := &ast.BlockStatement{Statements: retryContinuation}
+				statements = append(statements[:insertAt], append([]ast.Statement{block}, statements[insertAt+1:]...)...)
+				pc = insertAt
 			} else {
 				pc = c.resumeIndex
 			}
@@ -4519,15 +4532,26 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			if !ok {
 				if c.executeDepth > 1 {
 					remaining := append([]ast.Statement(nil), statements[pc+1:]...)
-					if nestedContinuation != nil && len(nestedContinuation.remaining) > 0 {
-						remaining = append([]ast.Statement{&ast.BlockStatement{Statements: nestedContinuation.remaining}}, remaining...)
+					retry := []ast.Statement{statement}
+					if nestedContinuation != nil {
+						if len(nestedContinuation.retry) > 0 {
+							retry = append([]ast.Statement{&ast.BlockStatement{Statements: nestedContinuation.retry}}, remaining...)
+						} else {
+							retry = append(retry, remaining...)
+						}
+						if len(nestedContinuation.remaining) > 0 {
+							remaining = append([]ast.Statement{&ast.BlockStatement{Statements: nestedContinuation.remaining}}, remaining...)
+						}
+					} else {
+						retry = append(retry, remaining...)
 					}
-					return &resumeContinuationError{cause: err, remaining: remaining}
+					return &resumeContinuationError{cause: err, remaining: remaining, retry: retry}
 				}
 				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.errorLabel, err)
 			}
 			if nestedContinuation != nil {
 				c.resumeContinuation = nestedContinuation.remaining
+				c.resumeRetryContinuation = nestedContinuation.retry
 			}
 			c.resumeIndex, c.handlerActive = pc, true
 			pc = target
