@@ -10454,3 +10454,17 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 这一步建立了 portable DispatchReference 到 Automation cell 的桥接，但尚未分配原生 COM VARIANTARG 内存，也未直接调用 IDispatch::Invoke；Windows 指针借用和资源释放仍是下一阶段。
 - 当前无法从 GitHub Actions 获得可诊断步骤日志，本地环境也无法解析 github.com 以 checkout 运行测试；不宣称本轮代码已通过编译或测试。
 - 下一步：实现 Windows 原生 VARIANTARG marshalling，将 `AutomationDispatchReferenceSet` 与 `AutomationInvokeCall` 接入实际 IDispatch::Invoke，明确调用成功写回、失败丢弃及 BSTR/SAFEARRAY/COM 引用释放。
+
+
+## 2026-12-05 — Windows/amd64 native VARIANTARG marshalling
+
+- 新增 `internal/runtime/automation_variant_windows.go`（`windows && amd64`）：定义 24 字节原生 VARIANT ABI 布局，union 从偏移 8 开始；同步元数据位于 ABI 布局之后，避免把 Go mutex 错当作原生结构头部。
+- 支持 VT_EMPTY、VT_NULL、VT_ERROR、VT_I2、VT_I4、VT_I8、VT_UI1、VT_R4、VT_R8、VT_CY、VT_DATE、VT_BOOL 和 VT_BSTR 的原生 VARIANTARG 编码。VT_BOOL 使用 COM 的 VARIANT_BOOL（TRUE=-1）；BSTR 所有权转移给 VARIANT，并由 VariantClear 释放。
+- 新增连续 `NativeAutomationVariantArgBuffer`，用于后续 DISPPARAMS.rgvarg；数组 stride 严格按 24 字节布局，不会把含 Go mutex 的包装结构误作为连续原生数组。
+- 资源作用域统一托管 VariantClear；buffer 部分构造失败时会清理已初始化的 BSTR/Variant，cleanup 失败可重试。
+- OLE DATE 当前只接受 1899-12-30 及之后日期；负 DATE 语义仍待专项兼容测试。VT_DECIMAL、SAFEARRAY、VT_DISPATCH 和 VT_BYREF 原生布局暂不支持，明确返回错误。
+- `NativeAutomationBSTR.TransferToVariant` 增加所有权转移，包括 null/empty BSTR 情形；调用后由 VariantClear 负责释放。
+- 新增 Windows-only 测试：VARIANT 大小与 union offset、标量 payload、含内嵌 NUL 的 BSTR、连续数组 stride、部分构造失败清理和 pre-epoch DATE 拒绝。
+- 关键提交：`ba2afbab`、`8a5aae7d`、`27ed9e5f`、`605e795f`、`ffddaff1`、`ed3f4400`、`2edf319e`、`ea989950`、`0f677b5e`、`6b213946`。
+- 尚未执行 Windows 编译或测试；当前容器无法访问 GitHub checkout，Actions 的早期 run 缺少 step/log 元数据。本节仅记录实现和测试代码，不代表已验收。
+- 下一步：构造原生 DISPPARAMS、实现 IDispatch vtable Invoke 调用，再扩展 VT_BYREF 指针单元、SAFEARRAY 和接口指针的生命周期管理。
