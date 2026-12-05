@@ -2416,3 +2416,133 @@ func TestExternalDispatchPanicFlowsIntoVBAErrState(t *testing.T) {
 		t.Fatalf("Err.Source = %q, want default source GoVBA", got)
 	}
 }
+
+
+type errorExternalDispatchObject struct {
+	dispatchErr error
+}
+
+func (*errorExternalDispatchObject) VBATypeName() string { return "IErrorDispatch" }
+func (object *errorExternalDispatchObject) InvokeDispatch(runtime.DispatchRequest) (runtime.Variant, error) {
+	return runtime.Variant{}, object.dispatchErr
+}
+
+func externalErrorDispatchLibrary() *typelib.Library {
+	return &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-DISPATCH-ERROR-METADATA}", Version: "1.0", LCID: "0"},
+		Name: "ExternalDispatchErrorMetadata",
+		Types: []typelib.Type{{
+			Name: "IErrorDispatch",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Ping", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{},
+			}},
+		}},
+	}
+}
+
+func TestExternalDispatchPreservesHostErrorMetadataInVBAErrState(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(externalErrorDispatchLibrary()); err != nil {
+		t.Fatal(err)
+	}
+	hostErr := runtime.NewHostError(
+		4605, "Document is locked", "Office.Document.Save", "office-help.chm", 88,
+		errors.New("backing document is locked"),
+	)
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&errorExternalDispatchObject{dispatchErr: hostErr})); err != nil {
+		t.Fatal(err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"capturedSource": runtime.String(""),
+		"capturedHelpFile": runtime.String(""),
+		"capturedHelpContext": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\nwidget.Ping\nGoTo Done\nHandler:\n" +
+			"capturedNumber = Err.Number\n" +
+			"capturedDescription = Err.Description\n" +
+			"capturedSource = Err.Source\n" +
+			"capturedHelpFile = Err.HelpFile\n" +
+			"capturedHelpContext = Err.HelpContext\n" +
+			"Resume Next\nDone:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("VBA handler should receive HostError: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"capturedNumber": 4605,
+		"capturedHelpContext": 88,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Errorf("%s = %v, want %d", name, value, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"capturedDescription": "Document is locked",
+		"capturedSource": "Office.Document.Save",
+		"capturedHelpFile": "office-help.chm",
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Text(); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestExternalDispatchMapsHRESULTIntoVBAErrState(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(externalErrorDispatchLibrary()); err != nil {
+		t.Fatal(err)
+	}
+	hresultErr := runtime.NewHRESULTError(int32(0x80020006), errors.New("unknown Automation member"))
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&errorExternalDispatchObject{dispatchErr: hresultErr})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("capturedNumber", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("capturedDescription", runtime.String("")); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\nwidget.Ping\nGoTo Done\nHandler:\n" +
+			"capturedNumber = Err.Number\n" +
+			"capturedDescription = Err.Description\n" +
+			"Resume Next\nDone:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("VBA handler should receive HRESULT-mapped error: %v", err)
+	}
+	number, err := ctx.Variables.Get("capturedNumber")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := number.Int64(); got != 438 {
+		t.Fatalf("Err.Number = %v, want 438 for DISP_E_UNKNOWNNAME", number)
+	}
+	description, err := ctx.Variables.Get("capturedDescription")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := description.Text(); !strings.Contains(got, "unknown Automation member") {
+		t.Fatalf("Err.Description = %q, want original HRESULT cause", got)
+	}
+}
