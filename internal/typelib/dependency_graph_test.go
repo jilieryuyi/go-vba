@@ -206,3 +206,46 @@ func BenchmarkBuildDependencyGraphWideGraph(b *testing.B) {
 		}
 	}
 }
+
+
+func TestBuildDependencyGraphOrderIsDeterministicAcrossReferencePermutations(t *testing.T) {
+    a := Identity{GUID:"{ORDER-A}", Version:"1", LCID:"0"}
+    b := Identity{GUID:"{ORDER-B}", Version:"1", LCID:"0"}
+    c := Identity{GUID:"{ORDER-C}", Version:"1", LCID:"0"}
+    d := Identity{GUID:"{ORDER-D}", Version:"1", LCID:"0"}
+    e := Identity{GUID:"{ORDER-E}", Version:"1", LCID:"0"}
+    libraries := map[string]*Library{
+        a.Key(): graphTestLibrary(a.GUID, e),
+        b.Key(): graphTestLibrary(b.GUID, d, e),
+        c.Key(): graphTestLibrary(c.GUID, d),
+        d.Key(): graphTestLibrary(d.GUID),
+        e.Key(): graphTestLibrary(e.GUID),
+    }
+    firstProvider := &graphTestProvider{libraries:libraries}
+    secondProvider := &graphTestProvider{libraries:libraries}
+    firstRoot := graphTestLibrary("{ORDER-ROOT}", c, b, a)
+    secondRoot := graphTestLibrary("{ORDER-ROOT}", a, c, b)
+
+    first, err := BuildDependencyGraph(context.Background(), firstProvider, firstRoot)
+    if err != nil { t.Fatalf("first graph: %v", err) }
+    second, err := BuildDependencyGraph(context.Background(), secondProvider, secondRoot)
+    if err != nil { t.Fatalf("second graph: %v", err) }
+
+    if len(first.Order) != len(second.Order) {
+        t.Fatalf("order lengths differ: %d vs %d", len(first.Order), len(second.Order))
+    }
+    for index := range first.Order {
+        if first.Order[index].Key() != second.Order[index].Key() {
+            t.Fatalf("order is not deterministic at %d: %q vs %q",
+                index, first.Order[index].Key(), second.Order[index].Key())
+        }
+    }
+    if err := first.Validate(); err != nil { t.Fatalf("first graph validation: %v", err) }
+    if err := second.Validate(); err != nil { t.Fatalf("second graph validation: %v", err) }
+    for _, identity := range []Identity{a,b,c,d,e} {
+        if firstProvider.calls[identity.Key()] != 1 || secondProvider.calls[identity.Key()] != 1 {
+            t.Fatalf("dependency %q loaded more than once: first=%d second=%d",
+                identity.Key(), firstProvider.calls[identity.Key()], secondProvider.calls[identity.Key()])
+        }
+    }
+}
