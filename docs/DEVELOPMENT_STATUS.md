@@ -1,3 +1,14 @@
+## 2026-12-05 — Named write-only Automation property execution tests
+
+- Added an interpreter-level regression test for non-default named properties that expose only a setter and no Property Get.
+- The test executes both `widget.Count = 23` (Property Put / Let) and `Set widget.Child = child` (Property PutRef / Set), then checks the actual host dispatch kinds, member names, assigned scalar, and object identity.
+- This closes a coverage gap: write-only default properties already had coverage, but ordinary named write-only properties did not.
+- Commit: `8817b20c3c6d0455e4ad4012bcde1de3e3147882`.
+- Verification: test code committed; no Go test pass claimed until CI obtains a runner and executes the job.
+- Next: broaden named/indexed property coverage for named indices, optional parameters, and setter signature slots, then run the full suite on a functioning runner.
+
+---
+
 ## 2026-12-05 — Property setter assigned-value passing mode
 
 - Tightened semantic validation for the final source-visible value parameter of Property Put/PutRef. It must be an input value: not Optional, not defaulted, not ByRef, and not [out]/[in,out]. Empty direction remains accepted for legacy/incomplete metadata; explicit [in] is accepted.
