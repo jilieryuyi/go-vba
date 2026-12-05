@@ -199,6 +199,10 @@ func (t *Type) Clone() *Type {
 	clone := *t
 	clone.Members = cloneMembers(t.Members)
 	clone.Variables = cloneVariables(t.Variables)
+	if t.BaseTypeLibrary != nil {
+		identity := *t.BaseTypeLibrary
+		clone.BaseTypeLibrary = &identity
+	}
 	if t.DefaultInterfaceRef != nil {
 		reference := *t.DefaultInterfaceRef
 		if reference.Library != nil {
