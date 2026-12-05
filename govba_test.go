@@ -1108,3 +1108,89 @@ End Sub`
 		t.Fatalf("Host value after release failure = %d, err=%v; want committed value 9", got, valueErr)
 	}
 }
+
+
+type publicLeaseAcquireFailureCell struct {
+	value Value
+	identity string
+	events *[]string
+	acquireErr error
+	releaseErr error
+	partialCleanup bool
+	reads int
+	writes int
+}
+
+func (r *publicLeaseAcquireFailureCell) Read() (Value, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+func (r *publicLeaseAcquireFailureCell) Write(value Value) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+func (r *publicLeaseAcquireFailureCell) ArgumentReferenceIdentity() string { return r.identity }
+func (r *publicLeaseAcquireFailureCell) AcquireArgumentLease() (func() error, error) {
+	*r.events = append(*r.events, "acquire:"+r.identity)
+	if r.acquireErr != nil {
+		if !r.partialCleanup {
+			return nil, r.acquireErr
+		}
+		return func() error {
+			*r.events = append(*r.events, "partial-cleanup:"+r.identity)
+			return r.releaseErr
+		}, r.acquireErr
+	}
+	return func() error {
+		*r.events = append(*r.events, "release:"+r.identity)
+		return r.releaseErr
+	}, nil
+}
+
+func TestPublicSessionCleansUpEarlierLeasesWhenLaterAcquisitionFails(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Update(ByRef first As Long, ByRef second As Long)
+    first = first + 1
+    second = second + 1
+End Sub`
+	if err := session.RegisterModule("LeaseAcquireFailureCalls", source); err != nil {
+		t.Fatal(err)
+	}
+	var events []string
+	first := &publicLeaseAcquireFailureCell{
+		value: Long(1), identity: "a:first", events: &events,
+	}
+	acquireFailure := errors.New("second lease acquisition failed")
+	cleanupFailure := errors.New("partial second lease cleanup failed")
+	second := &publicLeaseAcquireFailureCell{
+		value: Long(2), identity: "b:second", events: &events,
+		acquireErr: acquireFailure, releaseErr: cleanupFailure, partialCleanup: true,
+	}
+
+	_, _, err := session.InvokePublicProcedureWithHostArguments(
+		"LeaseAcquireFailureCalls", "Update",
+		[]HostProcedureArgument{
+			{Name: "first", Value: Long(1), Reference: first},
+			{Name: "second", Value: Long(2), Reference: second},
+		},
+	)
+	var acquireErr *HostArgumentLeaseAcquireError
+	if !errors.As(err, &acquireErr) {
+		t.Fatalf("invocation error = %v; want *HostArgumentLeaseAcquireError", err)
+	}
+	if !errors.Is(err, acquireFailure) {
+		t.Fatalf("invocation error %v does not preserve acquisition failure", err)
+	}
+	if !errors.Is(err, cleanupFailure) {
+		t.Fatalf("invocation error %v does not preserve partial cleanup failure", err)
+	}
+	wantEvents := []string{"acquire:a:first", "acquire:b:second", "partial-cleanup:b:second", "release:a:first"}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("lease lifecycle events = %#v; want %#v", events, wantEvents)
+	}
+	if first.reads != 0 || second.reads != 0 || first.writes != 0 || second.writes != 0 {
+		t.Fatalf("Host callbacks occurred after lease acquisition failed: first reads/writes=%d/%d, second=%d/%d",
+			first.reads, first.writes, second.reads, second.writes)
+	}
+}
