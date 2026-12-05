@@ -26,3 +26,11 @@ The external Type Library binding layer retained ParamArray values in DispatchAr
 - 971d87d912c96356816d49b848d5b4c616f42e04 and 9eff91f7bc3c3a621eb83a481d9e9df2114fb29 correct runtime Kind assertions.
 
 CI runner allocation is still failing before any step starts. No test-pass claim is made.
+
+## Follow-up: Optional Missing and ByRef
+
+Optional Missing argument holes are preserved as Missing values in the positional slot sequence and remain in the named-argument prefix when supplied by name. Added tests assert these layouts after COM reversal.
+
+A supplied Optional ByRef parameter still requires caller storage. An omitted Optional ByRef parameter has no caller storage and must instead be marshaled as the by-value Missing sentinel. BuildExternalDispatchRequest now projects ByReference=false for omitted slots, and the regression exercises the final DISPPARAMS layout to ensure native marshaling will not demand a nonexistent reference.
+
+Additional commits: 641a2e82 (Missing-hole tests), 695e5bfc (fix), 50d4a584 (end-to-end regression).
