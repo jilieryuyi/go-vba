@@ -429,3 +429,31 @@ func LSetVBAStringValue(destination, source runtime.Variant, fixedLength int) (r
 	}
 	return runtime.String(string(utf16.Decode(units))), nil
 }
+
+
+// RSetVBAStringValue applies right-aligned fixed-length VBA String assignment.
+// Width and truncation are measured in UTF-16 code units.
+func RSetVBAStringValue(destination, source runtime.Variant, fixedLength int) (runtime.Variant, error) {
+	if destination.Kind() != runtime.StringKind || source.Kind() != runtime.StringKind {
+		return runtime.Variant{}, fmt.Errorf("VBA RSet: string assignment requires String source and destination")
+	}
+	if fixedLength < 1 {
+		return runtime.Variant{}, fmt.Errorf("VBA RSet: fixed string length must be positive")
+	}
+	text, err := source.Text()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	units := utf16.Encode([]rune(text))
+	if len(units) > fixedLength {
+		units = units[len(units)-fixedLength:]
+	}
+	if len(units) < fixedLength {
+		padding := make([]uint16, fixedLength-len(units))
+		for i := range padding {
+			padding[i] = uint16(' ')
+		}
+		units = append(padding, units...)
+	}
+	return runtime.String(string(utf16.Decode(units))), nil
+}
