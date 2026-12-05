@@ -89,9 +89,8 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		if value.Value != nil {
 			reference, ok := value.Value.(*NativeAutomationDispatchReference)
 			if !ok { return fmt.Errorf("VT_DISPATCH ByRef requires *NativeAutomationDispatchReference, got %T", value.Value) }
-			dispatchPointer = reference.Pointer()
-			if dispatchPointer == 0 { return fmt.Errorf("VT_DISPATCH ByRef source reference is closed") }
-			if err := addRefNativeAutomationDispatch(dispatchPointer); err != nil { return err }
+			dispatchPointer, err = reference.AddRefPointer()
+			if err != nil { return fmt.Errorf("acquire VT_DISPATCH ByRef source reference: %w", err) }
 		}
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(dispatchPointer))
 		return nil
