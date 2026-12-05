@@ -8446,3 +8446,11 @@
 - Commits: implementation `2c11e1955ebbf17d8a262e16e7d4ee6bbe68a44f`; regression `43804de49779a272cfa40e0b4c1115134fc7821c`.
 - Verification is pending; no local Go test run is claimed and recent GitHub Actions runs have failed before runner steps.
 - Next: extend the same structural checks through nested UDT/array field defaults and then return to broader VBA error-handling and procedure semantics.
+
+
+## 2026-12-05 — Nested UDT array field shape validation
+
+- Extended the UDT shape comparator through array-valued fields by comparing their declared element defaults recursively. Nested UDT declaration identities and enum annotations on scalar fields are retained as part of the shape check.
+- Added `TestEqualHostUDTDeclarationShapeRecursesThroughArrayFields`, covering a matching nested UDT array, a foreign nested declaration identity, and an incompatible nested element kind.
+- Commits: recursive implementation `3778c275cb20a97d224e09e80dfc23dd641d70fa`; regression `5b7dc28bb9fe301ffd9188ebfc293fe750734661`.
+- Test execution remains unverified; no local Go run is claimed. Continue with allocated-array/nested-array edge cases after obtaining a functioning CI runner.
