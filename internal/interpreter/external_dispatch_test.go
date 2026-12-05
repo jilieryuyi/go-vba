@@ -225,3 +225,16 @@ func TestSuppliedOptionalExternalOutParameterRetainsWritebackReference(t *testin
 		t.Fatalf("supplied optional [out] slot = %#v, want Empty with caller reference", argument)
 	}
 }
+
+
+func TestBuildExternalDispatchRequestRejectsInvalidParameterDirection(t *testing.T) {
+	parameter := typelib.Parameter{Name: "value", Type: "Long", Direction: typelib.ParameterDirection("output"), ByReference: true}
+	member := typelib.Member{Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	_, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{Parameter: parameter, Value: runtime.Long(1), Reference: &testDispatchReference{value: runtime.Long(1)}}},
+	)
+	if err == nil {
+		t.Fatal("expected invalid parameter direction to be rejected at dispatch boundary")
+	}
+}
