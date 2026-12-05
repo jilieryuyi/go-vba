@@ -2202,3 +2202,78 @@ func TestExternalIndexedDefaultPropertyByRefFreezesIndexAtResolution(t *testing.
 		t.Fatalf("host property value = %v, want 15", host.value)
 	}
 }
+
+
+// panicExternalDispatchObject simulates a host automation object whose
+// dispatch implementation panics instead of returning an error.
+type panicExternalDispatchObject struct {
+	panicValue any
+}
+
+func (*panicExternalDispatchObject) VBATypeName() string { return "IPanicDispatch" }
+func (object *panicExternalDispatchObject) InvokeDispatch(runtime.DispatchRequest) (runtime.Variant, error) {
+	panic(object.panicValue)
+}
+
+func TestExternalDispatchContainsHostPanicAndPreservesErrorIdentity(t *testing.T) {
+	panicCause := errors.New("host dispatch exploded")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-DISPATCH-PANIC}", Version: "1.0", LCID: "0"},
+		Name: "ExternalDispatchPanic",
+		Types: []typelib.Type{{
+			Name: "IPanicDispatch",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Ping", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	object := &panicExternalDispatchObject{panicValue: panicCause}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(object)); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := ctx.Evaluate(parseExpressionForContext("widget.Ping()"))
+	if !errors.Is(err, ErrExternalDispatchPanic) {
+		t.Fatalf("dispatch error = %v, want ErrExternalDispatchPanic", err)
+	}
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("dispatch error = %v, want original panic cause to remain discoverable", err)
+	}
+}
+
+func TestExternalDispatchContainsNonErrorHostPanic(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-DISPATCH-PANIC-VALUE}", Version: "1.0", LCID: "0"},
+		Name: "ExternalDispatchPanicValue",
+		Types: []typelib.Type{{
+			Name: "IPanicDispatch",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Ping", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	object := &panicExternalDispatchObject{panicValue: "host panic value"}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(object)); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := ctx.Evaluate(parseExpressionForContext("widget.Ping()"))
+	if !errors.Is(err, ErrExternalDispatchPanic) {
+		t.Fatalf("dispatch error = %v, want ErrExternalDispatchPanic", err)
+	}
+	if !strings.Contains(err.Error(), "host panic value") {
+		t.Fatalf("dispatch error = %v, want panic payload in diagnostic", err)
+	}
+}
