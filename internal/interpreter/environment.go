@@ -119,7 +119,7 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		if err := validateObjectType(value, v.declaredObjectType); err != nil {
 			return fmt.Errorf("%w: variable %s: %v", err, v.name, err)
 		}
-		if err := validateObjectTypeIdentity(value, v.declaredObjectIdentity); err != nil {
+		if err := validateObjectTypeIdentity(value, v.declaredObjectType, v.declaredObjectIdentity); err != nil {
 			return fmt.Errorf("%w: variable %s: %v", ErrObjectTypeMismatch, v.name, err)
 		}
 		if v.declaredObjectType != "" && value.Kind() == runtime.ObjectKind {
@@ -165,7 +165,7 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 
 // validateObjectTypeIdentity prevents a same-named Class from another
 // referenced VBA project from satisfying an identity-bound declaration.
-func validateObjectTypeIdentity(value runtime.Variant, expectedIdentity string) error {
+func validateObjectTypeIdentity(value runtime.Variant, expectedType, expectedIdentity string) error {
 	if expectedIdentity == "" || value.Kind() == runtime.NothingKind {
 		return nil
 	}
@@ -175,6 +175,25 @@ func validateObjectTypeIdentity(value runtime.Variant, expectedIdentity string) 
 	object, err := value.Object()
 	if err != nil {
 		return err
+	}
+	// A declared interface has its own project identity, while an implementing
+	// object's VBATypeIdentity identifies its concrete class. Those identities
+	// are intentionally different. Type compatibility has already been
+	// established by validateObjectType; do not compare a concrete class
+	// identity against an interface declaration identity.
+	if expectedType != "" {
+		if _, ok := object.(*classInterfaceView); ok {
+			return nil
+		}
+		if _, ok := object.(*externalInterfaceView); ok {
+			return nil
+		}
+		if typedObject, ok := object.(runtime.ObjectTypeProvider); ok &&
+			!strings.EqualFold(typedObject.VBATypeName(), expectedType) {
+			if interfaces, supported := object.(runtime.ObjectInterfaceProvider); supported && interfaces.ImplementsVBAType(expectedType) {
+				return nil
+			}
+		}
 	}
 	typed, ok := object.(interface{ VBATypeIdentity() string })
 	if !ok {
