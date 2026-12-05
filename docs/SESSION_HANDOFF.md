@@ -1,3 +1,13 @@
+## 2026-12-06 — CI confirmation for nested ByVal-to-ByRef coverage
+
+- CI runs `47577580173`, `47577595376`, `47577611001`, and `47577626526` all failed before any step started. Jobs API consistently reports `steps: []`, `runner_id: 0`, and empty `runner_name` for both Ubuntu and Windows; the latest run has no test output or diagnostics artifacts.
+- This confirms the current blocker remains runner assignment/startup. It does not indicate a compile or test failure in the newly added test.
+- Corrected the devlog wording to state precisely that the nested ByRef call rebinds the outer ByVal local slot while the caller's independent variable remains unchanged.
+- Latest documentation commit: `fa19291d`. No Go tests, gofmt, or vet were executed locally.
+- Next: when runner execution is restored, validate the latest test and run the complete CI gates. Until then, do not describe the test as passing.
+
+---
+
 ## 2026-12-06 — ByVal local slot forwarded to nested ByRef
 
 - Added `TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference` in `internal/interpreter/byval_object_nested_byref_forwarding_test.go`.
