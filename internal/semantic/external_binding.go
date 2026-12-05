@@ -70,6 +70,9 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 	optionalSeen := false
 	paramArraySeen := false
 	for i, parameter := range member.Parameters {
+		if (parameter.Direction == typelib.DirectionOut || parameter.Direction == typelib.DirectionInOut) && !parameter.ByReference && !parameter.IsRetval && !parameter.IsLCID {
+			return nil, fmt.Errorf("external member binding: %q parameter %q has direction %q but is not ByRef", member.Name, parameter.Name, parameter.Direction)
+		}
 		key := normalizeName(parameter.Name)
 		if key == "" {
 			return nil, fmt.Errorf("external member binding: %q parameter %d has an empty name", member.Name, i+1)
