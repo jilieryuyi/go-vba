@@ -716,8 +716,9 @@ func TestExternalHostAdapterRejectsMixedScalarArrayConflictWithoutPartialCommit(
 	if store.versions["doc:cell:A1"] != 1 || store.versions["doc:array:B1"] != 2 {
 		t.Fatalf("versions after rejected mixed commit = %#v, want scalar 1 and array 2", store.versions)
 	}
-	if store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 1 {
-		t.Fatalf("lifecycle = Commit:%d Rollback:%d Close:%d, want 0/0/1 after conflict", store.commitCalls, store.rollbackCalls, store.closeCalls)
+	if store.commitAttempts != 1 || store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = CommitAttempts:%d PublishedCommits:%d Rollback:%d Close:%d, want 1/0/0/1 after mixed scalar/array conflict",
+			store.commitAttempts, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
 
