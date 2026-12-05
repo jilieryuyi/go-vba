@@ -1,3 +1,12 @@
+## 2026-12-05 — Commit panic cleanup regression
+
+- Added a Commit-panic path to the transaction fake and `TestHostProcedureCommitPanicDoesNotRollbackAndClosesTransaction`.
+- Expected lifecycle: Begin=1, Commit=1, Rollback=0, Close=1. The returned error must contain the unknown-outcome diagnostic.
+- Updated transaction contract docs: returned Commit error and Commit panic have different guarantees; panic means publication state is unknown, so clients must reconcile before retrying.
+- The fake panics before publication; this validates cleanup behavior, not adapter crash atomicity. Tests remain unexecuted due to unavailable GitHub runner/local Go toolchain.
+
+---
+
 ## 2026-12-05 — Commit-attempt marker finalized
 
 - Follow-up commit `2162a787f400000cb0e26d64536506f263dc0ae1` sets `commitAttempted` before invoking the adapter Commit method. This completes the earlier state-field/Rollback-guard change in `8fe7af2f9c348e87abacd17ce99c8d07d669fcc1`.
