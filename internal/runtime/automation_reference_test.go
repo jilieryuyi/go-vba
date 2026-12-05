@@ -1,0 +1,222 @@
+package runtime
+
+import (
+	"strings"
+	"testing"
+)
+
+func automationTestValue(t *testing.T, value Variant) AutomationValue {
+	t.Helper()
+	encoded, err := VariantToAutomationValue(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return encoded
+}
+
+func TestAutomationByRefDescriptorRetainsCellAndReadsCurrentValue(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("workbook/sheet1/A1", automationTestValue(t, Long(10)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor, err := AutomationByRefValue(cell, AutomationVTI4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if descriptor.VARTYPE != AutomationVTI4|AutomationVTByRef || descriptor.Reference != cell {
+		t.Fatalf("descriptor = %#v; want VT_BYREF descriptor retaining original cell", descriptor)
+	}
+	if err := descriptor.Validate(); err != nil {
+		t.Fatalf("descriptor validation: %v", err)
+	}
+	decoded, err := AutomationValueToVariant(descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := decoded.Int64(); got != 10 {
+		t.Fatalf("initial ByRef read = %d, want 10", got)
+	}
+	if err := cell.Write(automationTestValue(t, Long(25))); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err = AutomationValueToVariant(descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := decoded.Int64(); got != 25 {
+		t.Fatalf("ByRef descriptor did not observe cell update: got %d, want 25", got)
+	}
+}
+
+func TestAutomationByRefVariantCellCanChangeUnderlyingVARTYPE(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("event/arg/variant", automationTestValue(t, Long(3)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cell.Write(automationTestValue(t, String("changed"))); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := AutomationValueToVariant(descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := decoded.Text(); got != "changed" {
+		t.Fatalf("VT_BYREF|VT_VARIANT value = %q, want changed", got)
+	}
+}
+
+func TestAutomationByRefArrayCellPreservesBoundsAndAliasing(t *testing.T) {
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 2, Upper: 3}}, Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = array.SetArrayAt([]int64{2}, Long(7))
+	_ = array.SetArrayAt([]int64{3}, Long(8))
+	cell, err := NewAutomationReferenceCell("host/array/1", automationTestValue(t, array))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Reference != second.Reference {
+		t.Fatal("two aliases to the same Host location must retain the same cell")
+	}
+	decoded, err := AutomationValueToVariant(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, _ := decoded.ArrayBounds()
+	if len(bounds) != 1 || bounds[0] != (ArrayBound{Lower: 2, Upper: 3}) {
+		t.Fatalf("ByRef array bounds = %#v", bounds)
+	}
+}
+
+func TestAutomationReferenceTransactionDeduplicatesAliasesAndCommitsAtomically(t *testing.T) {
+	first, err := NewAutomationReferenceCell("host/A1", automationTestValue(t, Long(1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := NewAutomationReferenceCell("host/B1", automationTestValue(t, Long(2)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationReferenceTransaction(first, first, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Stage(first, automationTestValue(t, Long(11))); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Stage(second, automationTestValue(t, Long(22))); err != nil {
+		t.Fatal(err)
+	}
+	// Staging is private until Commit.
+	for cell, want := range map[*AutomationReferenceCell]int64{first: 1, second: 2} {
+		value, _, err := cell.Read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := AutomationValueToVariant(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := decoded.Int64(); got != want {
+			t.Fatalf("value visible before commit = %d, want %d", got, want)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	for cell, want := range map[*AutomationReferenceCell]int64{first: 11, second: 22} {
+		value, version, err := cell.Read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := AutomationValueToVariant(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := decoded.Int64(); got != want || version != 1 {
+			t.Fatalf("committed cell = %d at version %d, want %d at version 1", got, version, want)
+		}
+	}
+}
+
+func TestAutomationReferenceTransactionRejectsDuplicateIdentityForDifferentCells(t *testing.T) {
+	first, _ := NewAutomationReferenceCell("same", automationTestValue(t, Long(1)))
+	second, _ := NewAutomationReferenceCell("same", automationTestValue(t, Long(2)))
+	if _, err := BeginAutomationReferenceTransaction(first, second); err == nil || !strings.Contains(err.Error(), "multiple cells") {
+		t.Fatalf("duplicate identity error = %v, want identity collision", err)
+	}
+}
+
+func TestAutomationReferenceTransactionConflictPublishesNoStagedValues(t *testing.T) {
+	first, _ := NewAutomationReferenceCell("conflict/A", automationTestValue(t, Long(1)))
+	second, _ := NewAutomationReferenceCell("conflict/B", automationTestValue(t, Long(2)))
+	tx, err := BeginAutomationReferenceTransaction(first, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Stage(first, automationTestValue(t, Long(10))); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Stage(second, automationTestValue(t, Long(20))); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.Write(automationTestValue(t, Long(99))); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err == nil || !strings.Contains(err.Error(), "conflict") {
+		t.Fatalf("Commit error = %v, want conflict", err)
+	}
+	firstValue, _, _ := first.Read()
+	firstVariant, _ := AutomationValueToVariant(firstValue)
+	if got, _ := firstVariant.Int64(); got != 1 {
+		t.Fatalf("first cell partially committed as %d, want 1", got)
+	}
+	secondValue, _, _ := second.Read()
+	secondVariant, _ := AutomationValueToVariant(secondValue)
+	if got, _ := secondVariant.Int64(); got != 99 {
+		t.Fatalf("concurrent second cell value = %d, want 99", got)
+	}
+}
+
+func TestAutomationReferenceTransactionRollbackAndReadYourWrites(t *testing.T) {
+	cell, _ := NewAutomationReferenceCell("rollback/A", automationTestValue(t, Long(4)))
+	tx, err := BeginAutomationReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Stage(cell, automationTestValue(t, Long(8))); err != nil {
+		t.Fatal(err)
+	}
+	staged, err := tx.Read(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, _ := AutomationValueToVariant(staged)
+	if got, _ := decoded.Int64(); got != 8 {
+		t.Fatalf("transaction read-your-writes = %d, want 8", got)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	value, version, _ := cell.Read()
+	decoded, _ = AutomationValueToVariant(value)
+	if got, _ := decoded.Int64(); got != 4 || version != 0 {
+		t.Fatalf("rollback result = %d at version %d, want 4 at version 0", got, version)
+	}
+	if err := tx.Commit(); err == nil {
+		t.Fatal("Commit after Rollback unexpectedly succeeded")
+	}
+}
