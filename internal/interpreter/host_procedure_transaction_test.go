@@ -2967,3 +2967,39 @@ func TestHostProcedureTypedArrayAliasesPartialPreserveWriteFailureRollsBackOnce(
 		})
 	}
 }
+
+func TestHostParamArrayReferenceIsReadAsDetachedValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostParamArrayValueSnapshot",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Consume", ast.SubProcedure, []*ast.Parameter{
+				{Name: "items", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	events := make([]string, 0)
+	reference := &transactionalHostScalarReference{
+		identity: "paramarray-source",
+		name: "paramarray",
+		events: &events,
+		value: runtime.Long(42),
+		failAt: map[int]error{},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Consume", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke ParamArray procedure: %v", err)
+	}
+	if reference.writes != 0 {
+		t.Fatalf("ParamArray Host reference writes = %d, want 0 (ParamArray elements are values)", reference.writes)
+	}
+	if len(events) != 0 {
+		t.Fatalf("ParamArray unexpectedly entered Host write transaction: %#v", events)
+	}
+}
