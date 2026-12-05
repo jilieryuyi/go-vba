@@ -3830,3 +3830,20 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - [x] Route implicit Property Get member reads through the shared source-call planner/executor.
 - [x] Add regression coverage for typed Optional defaults on implicit Property Get.
+
+## 2026-12-06 — Argument binding transaction and Optional Variant semantics
+
+- [ ] Add Optional Variant omission coverage that distinguishes an omitted argument (Missing) from an explicitly supplied Empty Variant.
+- [ ] Verify IsMissing behavior only for Optional Variant parameters and reject assumptions that Missing is interchangeable with Empty or Nothing.
+- [ ] Add named-argument failure recovery coverage: an unknown name, duplicate name, or positional argument after a named argument must fail without partially binding or mutating caller storage.
+- [ ] Verify a failed call does not leak temporary ByRef aliases, alter caller variables, or leave the interpreter's current module/instance context changed.
+- [ ] Exercise the same failure cases through standard-module calls and class instance methods.
+- [ ] Run focused tests, the complete Go test suite, race tests, and vet on an available Go 1.23 runner; record actual output before marking verification complete.
+
+### Acceptance boundaries
+
+- Argument planning and validation must complete before any callee frame or caller-visible write is committed.
+- Omitted Optional Variant must retain a distinguishable Missing state; explicitly passed Empty and Nothing must preserve their own Variant kinds.
+- Named-argument normalization is case-insensitive, but duplicate detection must happen after normalization.
+- Any failure during argument mapping/default evaluation must restore execution context and leave caller-owned values unchanged.
+- ByRef parameters must alias the original l-value only after all argument mapping and type checks have succeeded.
