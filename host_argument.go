@@ -47,6 +47,14 @@ type VersionedHostArgumentReference interface {
 // HostProcedureArgument supplies one argument to
 // Session.InvokePublicProcedureWithHostArguments. Reference is required for a
 // non-Missing ByRef parameter.
+// HostArgumentRollbackError identifies one Host argument whose restoration failed.
+type HostArgumentRollbackError = interpreter.HostArgumentRollbackError
+
+// HostArgumentWriteError reports a Host write-back failure and all failed
+// compensating restorations. StorageMayBeInconsistent is true when rollback
+// could not restore every affected location.
+type HostArgumentWriteError = interpreter.HostArgumentWriteError
+
 type HostProcedureArgument struct {
 	Name      string
 	Value     Value
