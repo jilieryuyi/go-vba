@@ -1,3 +1,14 @@
+## 2026-12-05 — Per-location optimistic conflict validation
+
+- Replaced store-wide version conflict checks in the test-only transaction model with per-location versions.
+- Begin captures values and versions under the same read lock. Scoped coordinator Begin captures only canonical declared locations, with matching versions in the same critical section.
+- Commit validates every location in the transaction snapshot (including read-only participants), then increments versions only for staged locations. Writes outside the transaction scope no longer cause false conflicts.
+- Added tests: `TestMemoryHostTransactionUnrelatedLocationWriteDoesNotCauseConflict`, `TestMemoryHostTransactionDetectsConcurrentWriteToReadSnapshotLocation`, and `TestMemoryHostCoordinatorScopedSnapshotIgnoresUnrelatedConcurrentWrite`.
+- Commits: `50b5d5ebc2d5bc03ae9dcd091a7df3ba9c4d45b4` (tests), `90a020c14683e7422ca5357472ee78b605954382` (capture versions under lock).
+- Still test-only; no production API or Session integration. CI diagnostics remain unavailable and no local Go test execution has been performed.
+
+---
+
 ## 2026-12-05 — Coordinator mismatch and Begin failure coverage
 
 - Added `TestMemoryHostCoordinatorRejectsForeignCoordinatorAndBeginFailure`: a valid-looking location from another coordinator instance is rejected before Begin, and an injected Begin failure returns the original error without producing a transaction or changing Host state.
