@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
-	"strings"
 
 	govba "github.com/jilieryuyi/go-vba"
 )
@@ -15,16 +15,16 @@ import (
 // adapter must provide: one snapshot for the declared location set and an
 // all-or-nothing publication of staged values.
 type conformanceStore struct {
-	mu       sync.Mutex
-	values   map[string]govba.Value
-	versions   map[string]uint64
-	beginCalls   int
-	commitCalls  int
+	mu            sync.Mutex
+	values        map[string]govba.Value
+	versions      map[string]uint64
+	beginCalls    int
+	commitCalls   int
 	rollbackCalls int
-	closeCalls   int
-	commitErr    error
-	closeErr     error
-	commitPanic  any
+	closeCalls    int
+	commitErr     error
+	closeErr      error
+	commitPanic   any
 }
 
 type conformanceCoordinator struct {
