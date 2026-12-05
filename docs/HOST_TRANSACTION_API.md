@@ -145,3 +145,6 @@ The interpreter-facing `internal/runtime` package now defines package-local tran
 The bridge preserves opaque location handles and converts transaction values by cloning between public `Value` and internal `runtime.Variant`. It allows the interpreter to negotiate the capability through an optional runtime interface.
 
 This is a type and adapter bridge only. The current Session invocation pipeline does not yet call the runtime transaction interface, begin a transaction, route reads through its snapshot, stage writes, or commit atomically. Existing Lease/versioned/compensation behavior remains active until that execution integration and its end-to-end tests are complete.
+
+
+The current public-to-runtime bridge supports scalar Host references. A Host array reference that also advertises the transaction descriptor capability is rejected explicitly until the array adapter can preserve its metadata, versioned-array, and lease capabilities together with the transaction descriptor. It is not silently downgraded to the legacy path.
