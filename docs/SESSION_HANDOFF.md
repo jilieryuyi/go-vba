@@ -1,3 +1,13 @@
+## 2026-12-05 — Invocation context propagation through external Host transactions
+
+- Added `TestExternalHostAdapterSessionPropagatesInvocationContextAcrossTransaction` in the external public-package conformance suite.
+- A private context value is checked independently by adapter `Begin`, transaction `Read`, `Stage`, and `Commit`. The test invokes a real VBA Sub through the Session context-aware API and verifies the resulting Host value and one Begin/Commit/Close lifecycle.
+- Commit: `518086c194ddffe19d87c1e1c1e91c3b5b480d4a`.
+- CI lookup for this push commit currently returns no workflow run; local Go tooling was not run. Treat the test as committed, not verified.
+- Next complete chain: validate this test on Go 1.23, add cancellation-before-commit rollback coverage, then test cancellation racing with Commit and document the adapter's publication boundary. Do not automatically retry after a Commit attempt with unknown outcome.
+
+---
+
 ## 2026-12-05 — Concurrent transaction overlap boundary
 
 - Added overlapping-transaction regression: both transactions start at one version, first commit succeeds, second stale commit conflicts, and the first value is preserved.
