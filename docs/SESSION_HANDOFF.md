@@ -7108,3 +7108,12 @@
 - 验证本地处理器已禁用，错误转交调用方处理器；调用方读取到 784 与完整 Source/Description，Resume Next 跳过失败调用，调用栈和 handler 状态恢复。
 - 测试提交：`d20090f476f35f0d3a5caeefccefe67e685a744b`。本轮未执行本地 gofmt/compile/test/race/vet。
 - 最近 CI Run #6096 的 job logs 下载返回 BlobNotFound，steps 为空；仍无 runner 日志证据。
+
+
+## 2026-12-05 — CI pre-runner failure confirmed; next public adapter milestone
+
+- 复查 Go 1.23 Run #6285（47453491677）：唯一 Job 的 `runner_id=0`、`runner_name` 为空、`steps=[]`，创建/启动/结束发生在同一秒；后续文档提交 Run #6290（47453689369）也呈现相同状态。
+- 因此当前 Actions failure 没有证据指向 gofmt、编译、测试或 vet；这些步骤事实上没有执行。不得将其归因于源码，也不得标记测试通过。CI workflow 本身仍是 checkout → setup-go 1.23 → gofmt → `go test ./...` → `go vet ./...`，本轮不盲目修改 workflow。
+- 记录见 `docs/DEVLOG_2026-12-05_CI_PRE_RUNNER_FAILURE_AND_PUBLIC_ADAPTER_NEXT.md`。
+- 下一阶段从内部 Host ByRef 能力契约转向顶层 `govba` 包的稳定公开适配边界：梳理 legacy Reference、Identity、Lease、Versioned Scalar/Array、事务身份和结构化错误的完整映射；保证不把 Office 对象模型搬进 VBA Runtime；补 public-package integration tests。该阶段先完成接口设计与兼容性评估，再实施，不重复现有内部能力。
+- 本轮只完成远端仓库/Actions 诊断和交接文档；未运行本地 Go 工具链，也没有可执行的 CI job，因此没有测试通过结论。
