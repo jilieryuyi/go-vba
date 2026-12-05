@@ -1463,9 +1463,21 @@ func TestHostArgumentLocationRegistryDoesNotLeakIdentityAcrossInvocations(t *tes
 	}
 }
 
+type snapshotIdentityReference struct {
+	identity string
+	calls int
+}
+
+func (r *snapshotIdentityReference) Read() (runtime.Variant, error) { return runtime.Long(1), nil }
+func (r *snapshotIdentityReference) Write(runtime.Variant) error { return nil }
+func (r *snapshotIdentityReference) ArgumentReferenceIdentity() string {
+	r.calls++
+	return r.identity
+}
+
 func TestSnapshotHostArgumentLocationsSamplesEachByRefIdentityOnce(t *testing.T) {
-	first := &transactionalHostScalarReference{identity: "shared", value: runtime.Long(1)}
-	second := &transactionalHostScalarReference{identity: "shared", value: runtime.Long(2)}
+	first := &snapshotIdentityReference{identity: "shared"}
+	second := &snapshotIdentityReference{identity: "shared"}
 	parameters := []*ast.Parameter{
 		{Name: "first", Passing: ast.ByRef},
 		{Name: "second", Passing: ast.ByRef},
@@ -1480,6 +1492,9 @@ func TestSnapshotHostArgumentLocationsSamplesEachByRefIdentityOnce(t *testing.T)
 	}
 	if identities[0] != "shared" || identities[1] != "shared" {
 		t.Fatalf("identities = %#v, want both shared", identities)
+	}
+	if first.calls != 1 || second.calls != 1 {
+		t.Fatalf("identity callback counts = %d/%d, want 1/1", first.calls, second.calls)
 	}
 	if registry.forInput(0) != registry.forInput(1) {
 		t.Fatal("equal stable identities did not resolve to one invocation location")
