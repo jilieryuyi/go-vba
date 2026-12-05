@@ -1196,3 +1196,44 @@ func TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity(t *testin
 		t.Fatalf("default indexed Property Get returned %T, want original %T", resultObject, payloadObject)
 	}
 }
+
+
+func TestInterfaceViewDefaultMemberRejectsUnknownNamedIndexInVBA(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IUnknownNamedDefaultIndex", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "Item.VB_UserMemId", Value: parseExpressionForContext("0")}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType,
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "UnknownNamedDefaultIndex", Kind: ast.ClassModule, Implements: []string{"IUnknownNamedDefaultIndex"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IUnknownNamedDefaultIndex_Item",
+				Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType, Body: parseStatementsForContext("_IUnknownNamedDefaultIndex_Item = position"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	source := "Dim slot As IUnknownNamedDefaultIndex\nSet slot = New UnknownNamedDefaultIndex\nDim result As Long\nresult = slot(unknownIndex:=1)"
+	err := ctx.Execute(parseStatementsForContext(source))
+	if err == nil {
+		t.Fatal("unknown named default-member index must be rejected")
+	}
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("unknown named default-member index error = %v, want ErrUnsupportedArgument", err)
+	}
+}
