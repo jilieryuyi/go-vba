@@ -969,3 +969,17 @@ Next:
 2. Consider callback stability: coordinator Identity() is now sampled per descriptor; ensure this is consistent with the documented adapter purity contract.
 3. Add tests for Identity() panic on a later descriptor and verify rejection before Begin.
 4. Continue into snapshot descriptor immutability and concurrency behavior after the coordinator validation boundary is covered.
+
+
+## 2026-12-06 continuation — Coordinator identity stability and panic containment
+
+- Clarified the adapter contract: Coordinator.Identity() must be stable and non-empty for the coordinator instance, and adapters should make it side-effect-free and safe during preflight. The interpreter now samples it for every descriptor to prevent forged CoordinatorID claims.
+- Added TestSnapshotHostArgumentTransactionsRejectsPanickingSecondaryCoordinatorIdentity. It verifies a panic from the second coordinator is surfaced as a preflight error attributed to argument 2, rather than escaping the interpreter.
+- Commits: 4c809e53 (runtime contract), 29f66edc (panic regression).
+- Tests remain unverified: Actions jobs so far have failed before runner allocation (runner_id=0, no steps).
+
+Next:
+1. Verify both secondary-identity tests compile and pass once a runner is available.
+2. Inspect whether descriptor values (especially opaque Handle) are mutable references; document snapshot ownership and avoid copying opaque handles that adapters expect to remain identity-stable.
+3. Add conformance coverage for Identity() returning empty or changing between calls, and for alias descriptors that disagree on declaration metadata.
+4. Continue with concurrent transaction/version-conflict semantics.
