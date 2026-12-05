@@ -15,7 +15,8 @@ import (
 type conformanceStore struct {
 	mu       sync.Mutex
 	values   map[string]govba.Value
-	versions map[string]uint64
+	versions   map[string]uint64
+	beginCalls int
 }
 
 type conformanceCoordinator struct {
@@ -30,6 +31,7 @@ func (c *conformanceCoordinator) Begin(_ context.Context, domain string, locatio
 	}
 	c.store.mu.Lock()
 	defer c.store.mu.Unlock()
+	c.store.beginCalls++
 
 	allowed := make(map[string]bool, len(locations))
 	values := make(map[string]govba.Value, len(locations))
@@ -131,7 +133,7 @@ func (r *conformanceReference) HostArgumentTransactionDescriptor() (govba.HostAr
 	return r.coordinator, r.domain, r.location, nil
 }
 
-func TestExternalHostAdapterConformanceCommitsMultipleByRefLocationsTogether(t *testing.T) {
+func TestExternalHostAdapterSessionByRefWritesMultipleLocationsWithoutTransactionNegotiation(t *testing.T) {
 	store := &conformanceStore{
 		values: map[string]govba.Value{
 			"doc:cell:A1": govba.Long(10),
@@ -174,7 +176,10 @@ End Sub`
 		t.Fatalf("committed values = %d/%d, want 110/220", left, right)
 	}
 	if store.versions["doc:cell:A1"] != 2 || store.versions["doc:cell:B1"] != 2 {
-		t.Fatalf("committed versions = %#v, want both locations incremented once", store.versions)
+		t.Fatalf("written versions = %#v, want both locations incremented once", store.versions)
+	}
+	if store.beginCalls != 0 {
+		t.Fatalf("Session unexpectedly began %d transactions; current invocation path is not transaction-integrated", store.beginCalls)
 	}
 }
 
