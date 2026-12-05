@@ -1,3 +1,17 @@
+## 2026-12-05 — Commit/Close failure injection and bridge documentation audit
+
+- Extended the external public-package conformance fixture with three terminal lifecycle failure cases:
+  - Returned Commit error: preserved through `errors.Is`, no Host publication, no Rollback after Commit, and one Close.
+  - Close error after successful Commit: error is returned while the committed Host value/version remains visible; no Rollback or retry.
+  - Commit panic after fixture publication: invocation reports an unknown outcome, performs Close once, and does not Rollback or retry.
+- The external conformance file now contains seven test cases. The fixture supports injected Commit and Close errors and a post-publication Commit panic.
+- Audited `docs/HOST_TRANSACTION_API.md` against `host_argument.go`, `host_array_argument.go`, and the adapter tests. Corrected stale design-era statements: the public bridge supports scalar and array transaction references; scalar optional capability composition is implemented; transaction execution uses the coordinator as the atomicity boundary and does not combine per-location CAS/Lease writes.
+- Normalized the external conformance fixture import order and field alignment. Full `gofmt` remains unverified.
+- Push workflow Run #6962 for code commit `5947228dbfd4da3d441879dca915f276abb53325` concluded failure: https://github.com/actions/runs/47486372892. The Go 1.23 job returned `steps: null` and `logs_url: null`; no actionable compiler/test output was exposed. The container also cannot resolve github.com, so local compilation and tests could not be run.
+- Do not interpret the workflow conclusion alone as proof of a source failure or a passing test suite.
+
+---
+
 ## 2026-12-05 — External transaction terminal-failure conformance
 
 - Added Session-level failure injection for a returned Commit error. The test asserts the error remains discoverable with `errors.Is`, the Host snapshot is unchanged, and lifecycle is Begin=1, Commit=1, Rollback=0, Close=1.
