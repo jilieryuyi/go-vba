@@ -275,3 +275,18 @@ func TestLibrarySnapshotRejectsInvalidAutomationVariant(t *testing.T) {
 		t.Fatalf("MarshalLibrary error = %v, want invalid VARIANT payload error", err)
 	}
 }
+
+
+func TestAutomationValueRejectsR4AndArrayBoundOverflow(t *testing.T) {
+	cases := []AutomationValue{
+		{Kind: VariantR4, Float64: 1.1},
+		{Kind: VariantR4, Float64: 1e100},
+		{Kind: VariantArray, Bounds: []ArrayBound{{LowerBound: 2147483647, Length: 2}}, Elements: []AutomationValue{{Kind: VariantNull}, {Kind: VariantNull}}},
+		{Kind: VariantArray, Bounds: []ArrayBound{{LowerBound: 0, Length: 4294967295}, {LowerBound: 0, Length: 4294967295}}},
+	}
+	for i, value := range cases {
+		if err := value.Validate(); err == nil {
+			t.Errorf("case %d (%#v) unexpectedly validated", i, value)
+		}
+	}
+}
