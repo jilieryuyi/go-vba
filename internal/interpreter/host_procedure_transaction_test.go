@@ -1357,3 +1357,56 @@ func TestHostArgumentCallbackCannotReenterSameEvaluationContext(t *testing.T) {
 		t.Fatal("Host invocation guard remained active after outer call returned")
 	}
 }
+
+
+type panicOnceHostArgumentReference struct {
+	value runtime.Variant
+	panicked bool
+}
+
+func (r *panicOnceHostArgumentReference) Read() (runtime.Variant, error) {
+	if !r.panicked {
+		r.panicked = true
+		panic("one-shot Host Read panic")
+	}
+	return r.value.Clone(), nil
+}
+
+func (r *panicOnceHostArgumentReference) Write(value runtime.Variant) error {
+	r.value = value.Clone()
+	return nil
+}
+
+func TestHostInvocationReentrancyGuardResetsAfterHostCallbackPanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostReentrancyPanicReset",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("NoOp", ast.SubProcedure, nil, nil, ""),
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	reference := &panicOnceHostArgumentReference{value: runtime.Long(8)}
+	func() {
+		defer func() {
+			if recovered := recover(); recovered == nil {
+				t.Fatal("expected Host Read callback panic")
+			}
+		}()
+		_, _, _ = ctx.InvokePublicProcedureWithHostArguments(module.Name, "Mutate", []HostCallArgument{
+			{Value: runtime.Empty(), Reference: reference},
+		})
+	}()
+	if ctx.hostArgumentInvocationActive {
+		t.Fatal("Host invocation guard remained active after callback panic")
+	}
+	if _, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "NoOp", nil); err != nil {
+		t.Fatalf("subsequent Host invocation after panic failed: %v", err)
+	}
+}
