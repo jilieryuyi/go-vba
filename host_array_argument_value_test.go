@@ -100,7 +100,11 @@ func TestHostArrayArgumentMetadataValidateValueIsReadOnly(t *testing.T) {
 	if err := metadata.ValidateValue(value); err != nil {
 		t.Fatal(err)
 	}
-	if !value.Equal(beforeValue) {
+	same, err := value.Is(beforeValue)
+	if err != nil {
+		t.Fatalf("compare array before and after validation: %v", err)
+	}
+	if !same {
 		t.Fatal("ValidateValue mutated the supplied array value")
 	}
 	if len(metadata.Bounds) != len(beforeMetadata.Bounds) ||
