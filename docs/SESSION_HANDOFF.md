@@ -1,3 +1,14 @@
+## 2026-12-06 — Unified argument planner
+
+- `argument_binding_plan.go` now has a normalized input type and one `planArgumentPositions` algorithm shared by source procedure and Host Automation calls.
+- Source and Host wrappers preserve their respective input semantics; Host's `HasReference` flag still prevents Missing placeholders from being bound to references.
+- `argument_binding_plan_test.go` now asserts source/Host parity for positional/named arguments, ParamArray, Missing required parameters, and ordering failures.
+- Commits: `e7c6c4ce`, `247a58c3`.
+- No local Go execution was available. Do not claim tests pass until a functioning runner produces logs.
+- Devlog: `DEVLOG_2026-12-06_UNIFIED_ARGUMENT_PLANNER.md`.
+
+---
+
 ## 2026-12-06 — Property accessor signature validation
 
 - `class_runtime.go`: class registration now applies the shared parameter validator to Property Get signatures and the full setter signature validator to Property Let/Set.
