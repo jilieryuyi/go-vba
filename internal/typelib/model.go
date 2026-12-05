@@ -96,6 +96,26 @@ type Member struct {
 	DefaultMember bool
 }
 
+// TypeIdentity identifies a type within the library that declares it.
+// GUID is preferred when present; Name and Kind provide a stable fallback
+// for providers that omit a per-type GUID.
+type TypeIdentity struct {
+	Library Identity
+	GUID    string
+	Name    string
+	Kind    TypeKind
+}
+
+// Key returns a stable key that does not conflate same-named types from
+// different libraries.
+func (i TypeIdentity) Key() string {
+	typeKey := strings.ToLower(strings.TrimSpace(i.GUID))
+	if typeKey == "" {
+		typeKey = strings.ToLower(strings.TrimSpace(i.Name)) + "|" + strings.ToLower(strings.TrimSpace(string(i.Kind)))
+	}
+	return i.Library.Key() + "|" + typeKey
+}
+
 // Type describes one named type exported by a library.
 type Type struct {
 	Name              string
@@ -238,7 +258,7 @@ func (l *Library) Validate() error {
 				}
 			}
 		}
-		if err := validatePropertyAccessorFamilies(&typ); err != nil {
+		if err := validatePropertyAccessorFamilies(l, &typ); err != nil {
 			return fmt.Errorf("type %q: %w", name, err)
 		}
 	}
@@ -276,6 +296,48 @@ func validInvokeKind(kind InvokeKind) bool {
 
 func validParameterDirection(direction ParameterDirection) bool {
 	return direction == DirectionIn || direction == DirectionOut || direction == DirectionInOut
+}
+
+// Identity returns this type's library-qualified identity.
+func (t *Type) Identity(library Identity) TypeIdentity {
+	if t == nil {
+		return TypeIdentity{Library: library}
+	}
+	return TypeIdentity{Library: library, GUID: t.GUID, Name: t.Name, Kind: t.Kind}
+}
+
+// ResolveTypeReference follows aliases declared in this library. A terminal
+// name not declared locally is returned as an unresolved external or intrinsic
+// type name; callers can compare it without pretending it belongs to this
+// library. Alias cycles and aliases without a target are reported.
+func (l *Library) ResolveTypeReference(name string) (canonical string, resolved *Type, err error) {
+	if l == nil {
+		return "", nil, fmt.Errorf("type library is nil")
+	}
+	current := strings.TrimSpace(name)
+	if current == "" {
+		return "", nil, fmt.Errorf("type reference is empty")
+	}
+	seen := make(map[string]bool)
+	for {
+		key := strings.ToLower(current)
+		if seen[key] {
+			return "", nil, fmt.Errorf("type alias cycle at %q", current)
+		}
+		seen[key] = true
+		typ, ok := l.FindType(current)
+		if !ok {
+			return strings.ToLower(current), nil, nil
+		}
+		if typ.Kind != KindAlias {
+			return typ.Identity(l.Identity).Key(), typ, nil
+		}
+		target := strings.TrimSpace(typ.BaseType)
+		if target == "" {
+			return "", nil, fmt.Errorf("type alias %q has no base type", typ.Name)
+		}
+		current = target
+	}
 }
 
 // FindType performs VBA-style case-insensitive type-name lookup.
@@ -365,7 +427,7 @@ func (t *Type) FindPropertyAccessors(name string) (get, let, set *Member) {
 
 // validatePropertyAccessorFamilies checks the shared dispatch identity and
 // index-argument contract of Property Get/Put/PutRef descriptors.
-func validatePropertyAccessorFamilies(typ *Type) error {
+func validatePropertyAccessorFamilies(library *Library, typ *Type) error {
 	if typ == nil {
 		return nil
 	}
@@ -410,7 +472,7 @@ func validatePropertyAccessorFamilies(typ *Type) error {
 			putParameters := visibleAutomationPropertyParameters(family.put)
 			if getterType != "" && len(putParameters) > 0 {
 				putType := strings.TrimSpace(putParameters[len(putParameters)-1].Type)
-				if putType != "" && !strings.EqualFold(getterType, putType) {
+				if putType != "" && !sameAutomationTypeReference(library, getterType, putType) {
 					return fmt.Errorf("property %q Property Get return type %q differs from Property Let value type %q",
 						family.name, getterType, putType)
 				}
@@ -443,6 +505,21 @@ func validatePropertyAccessorFamilies(typ *Type) error {
 		}
 	}
 	return nil
+}
+
+// sameAutomationTypeReference compares local types by library-qualified
+// identity and resolves aliases before comparing. Intrinsic or external names
+// that are not declared in this snapshot use case-insensitive name matching.
+func sameAutomationTypeReference(library *Library, left, right string) bool {
+	if library == nil {
+		return strings.EqualFold(strings.TrimSpace(left), strings.TrimSpace(right))
+	}
+	leftKey, _, leftErr := library.ResolveTypeReference(left)
+	rightKey, _, rightErr := library.ResolveTypeReference(right)
+	if leftErr != nil || rightErr != nil {
+		return false
+	}
+	return leftKey == rightKey
 }
 
 // sameAutomationPropertyIndexParameters ignores the final value parameter
