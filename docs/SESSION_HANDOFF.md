@@ -206,3 +206,16 @@ Next: expand the fixed-string ByRef matrix to nested UDT fields and procedure-lo
 undefined
 
 - Follow-up: `ReadMember` routes implicit Property Get calls through `invokeCall` (zero supplied source arguments), ensuring Optional getter defaults use the same class-scope binder as explicit calls. Regression test: `TestImplicitPropertyGetUsesSharedOptionalArgumentBinder`.
+
+
+---
+
+## 2026-12-06 — Host named Property Get through typed interfaces
+
+- Added `ReadMemberWithNamedArguments` to the stable `HostObject` API.
+- `classInterfaceView` now validates the requested Property Get against the static interface contract and remaps named arguments from interface parameter names to the private implementation's parameter names before invoking the shared Host binder.
+- The returned argument values are copied back while preserving the original interface-facing names and references.
+- Regression test: `TestHostObjectNamedPropertyGetThroughInterfaceView`.
+- Commits: `49efad78`, `4e779816`, `8a93e2c8`.
+- CI run `47547395046` failed before creating job steps; both jobs expose `steps: null` and no logs. No local Go test was run. Treat the change as unverified until an actual Go 1.23 run is available.
+- Next: complete parity tests for interface-view named Property Let/Set and ByRef write-back, then obtain actionable CI output before expanding Automation dispatch behavior.
