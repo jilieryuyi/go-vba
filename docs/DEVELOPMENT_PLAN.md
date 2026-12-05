@@ -3421,3 +3421,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add tests for qualified external member return types, wrong graph root, missing dependency nodes, and cancellation.
 - [ ] Verify compilation, formatting, focused tests, full suite, race, and vet on a functioning CI runner.
 - Next: exercise transitive alias chains and cross-library Property Get/Let/Set resolution against the same graph; add a graph integrity validator for mutated exported map/order fields.
+
+
+## 2026-12-05 — Dependency graph integrity validation
+
+- [x] Add graph integrity validation for map/order cardinality, duplicate identities, nil/mismatched nodes, structural library validity, missing dependency edges, and dependency-first ordering.
+- [x] Require the graph root to be the final node in dependency-first order.
+- [x] Make graph-backed TypeLib validation reject externally mutated graph snapshots before resolving types.
+- [x] Update regression coverage for graph mutation and missing dependency nodes.
+- [ ] Obtain successful CI execution for formatting, compilation, focused tests, full suite, race, and vet.
+- Next: add graph-backed cross-library alias/property accessor fixtures; harden graph traversal for very deep dependency chains.
