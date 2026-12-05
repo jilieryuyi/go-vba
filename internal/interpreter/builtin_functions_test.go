@@ -650,3 +650,69 @@ func TestBuiltinLenBRejectsUnregisteredUDTIdentity(t *testing.T) {
 	value := runtime.UserDefinedValueWithIdentity("Record", "foreign.record", map[string]runtime.Variant{"Value": runtime.Long(1)})
 	if _, err := ctx.builtinLenB([]runtime.Variant{value}); err == nil { t.Fatal("LenB accepted UDT without matching registered layout") }
 }
+
+
+func TestStrCompHonorsExplicitAndModuleCompareModes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Compare: semantic.CompareBinary})
+	cases := []struct {
+		expression string
+		want       int64
+	}{
+		{`StrComp("Alpha", "alpha", vbBinaryCompare)`, -1},
+		{`StrComp("Alpha", "alpha", vbTextCompare)`, 0},
+		{`StrComp("alpha", "Alpha", vbBinaryCompare)`, 1},
+		{`StrComp("alpha", "Alpha", vbTextCompare)`, 0},
+	}
+	for _, tc := range cases {
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Errorf("%s: %v", tc.expression, err)
+			continue
+		}
+		got, err := value.Int64()
+		if err != nil || got != tc.want {
+			t.Errorf("%s = %d, %v; want %d", tc.expression, got, err, tc.want)
+		}
+	}
+	nullValue, err := ctx.Evaluate(parseExpressionForContext(`StrComp(Null, "x")`))
+	if err != nil || nullValue.Kind() != runtime.NullKind {
+		t.Fatalf("StrComp with Null = %v, %v; want Null", nullValue, err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`StrComp("a", "A", 2)`)); err == nil {
+		t.Fatal("explicit Database compare must require a host collation provider")
+	}
+}
+
+func TestStrCompUsesActiveModuleOptionCompare(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Compare: semantic.CompareBinary})
+	module := &ast.Module{
+		Name: "TextStringCompare",
+		Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Compare", Value: parseExpressionForContext("Text")}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "CompareStrings",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext(`CompareStrings = StrComp("Alpha", "alpha")`),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("TextStringCompare.CompareStrings()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 0 {
+		t.Fatalf("module Option Compare Text StrComp = %d, want 0", got)
+	}
+	// The module call must not change the root's Binary comparison default.
+	root, err := ctx.Evaluate(parseExpressionForContext(`StrComp("Alpha", "alpha")`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := root.Int64(); got == 0 {
+		t.Fatal("root StrComp inherited module's Text comparison mode")
+	}
+}
