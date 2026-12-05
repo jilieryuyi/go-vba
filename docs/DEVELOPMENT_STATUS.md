@@ -1,3 +1,11 @@
+## 2026-12-06 — Static panic-unwind regression
+
+- [x] Add a one-shot host builtin panic inside a Static Function.
+- [x] Assert the procedure frame is restored after recovering the panic.
+- [x] Verify Static-local state survives the panic and the next invocation proceeds.
+- Regression test: `f7605ead` (runtime import: `07219760`).
+- Local Go tests not executed; CI verification pending.
+
 ## 2026-12-06 — Coordinator graph-freeze ordering
 
 - [x] Reject depth-limit admission before freezing project-reference configuration.
