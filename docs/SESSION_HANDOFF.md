@@ -7161,3 +7161,14 @@
 - 更新 `docs/HOST_ADAPTER.md`，说明混合能力拒绝规则和版本化数组原子性要求；开发记录见 `docs/DEVLOG_2026-12-05_PUBLIC_VERSIONED_HOST_ARRAY.md`。
 - 测试新增提交 `ff548c83d41eb0d1f170c7ef3ac74ac6de9e84fd` 对应 Run #6308（`47455200801`），唯一 Job `145466776283` 的 `runner_id=0`、`steps=[]`；代码适配修正提交 `cd5ebdb591d28013d321e6a1fdebb2d3863c0486` 对应 Run #6313（`47455299932`），Job `145467122811` 同样未分配 Runner。两次失败均未执行测试步骤，不代表源码测试结果。
 - 本地未运行 gofmt/compile/test/race/vet。下一轮继续组合 Array + scalar Identity/Lease/TransactionIdentity/Versioned Scalar，并补冲突、空 token、metadata drift、别名 wrapper 与回滚的 public-package 测试。
+
+
+## 2026-12-05 — Public Host Array Lease/transaction composition
+
+- 重构 `adaptPublicHostArrayArgumentReference`，通过显式组合适配器保留每种能力的 method set。当前支持 Array metadata、ArrayStorageIdentity、Versioned Array CAS、Lease、Host transaction identity 的组合；版本化数组必须同时提供 `HostArrayArgumentReferenceIdentity`。
+- 同一 ByRef 位置的 Lease 与 Versioned Array 能力可由不同 alias wrapper 提供；解释器要求两者都实现 `HostArgumentTransactionIdentity` 且返回相同非空事务身份。公开 adapter 现在将这些能力完整暴露给内部协商。
+- 根包新增 `ErrHostArrayVersionConflict`、`ErrHostArrayVersionTokenInvalid` 错误别名，外部调用者可使用 `errors.Is`。
+- 扩展 `TestPublicSessionInvokesProcedureWithVersionedHostArrayByRef`：测试对象同时提供 Array CAS、Lease 和 transaction identity，并验证调用结束后 Lease 已释放。
+- 更新 `docs/HOST_ADAPTER.md`；新增 `docs/DEVLOG_2026-12-05_PUBLIC_HOST_ARRAY_LEASE_COMPOSITION.md`。
+- 本轮提交：`87a7b2f9b9baae9783c8ca21992d998855a3cab1`、`aab54b90404c20d9406f7aab8e75f895e26527b8`、`9c327eec70b2e64ba6c6e31faa9408fdbfa47292`、`f166759fab54797b4e46939666494b86b8bb19c7`、`1171a75ccd7269d2228c03b2c077c3e83cbd142f`、`9856196d2167fdb2ad90a0c30f7c8aadaf927903`。
+- 本地无 Go 工具链，未执行 gofmt/compile/test/race/vet；不得宣称通过。下一轮增加 Lease 与 Versioned Array 分属两个别名 Wrapper 的正向集成测试，以及事务身份不匹配、空 token、metadata drift、CAS conflict 和补偿回滚负向测试。
