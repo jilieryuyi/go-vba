@@ -1337,17 +1337,7 @@ func TestRegisterClassModuleRejectsIncompatibleImplementsPropertySignatures(t *t
 				},
 			},
 		},
-		{
-			name: "Property Set object value type",
-			contractAccessor: &ast.ProcedureDeclaration{
-				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Child",
-				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "FirstObject", IsObject: true}, Passing: ast.ByVal}},
-			},
-			actualAccessor: &ast.ProcedureDeclaration{
-				Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IPropertyContract_Child",
-				Parameters: []*ast.Parameter{{Name: "replacement", Type: &ast.TypeReference{Name: "SecondObject", IsObject: true}, Passing: ast.ByVal}},
-			},
-		},
+
 	}
 
 	for _, test := range tests {
@@ -1422,5 +1412,44 @@ func TestRegisterClassModuleAcceptsImplementsPropertySignatureWithRenamedParamet
 	}
 	if err := ctx.RegisterClassModule(implementation); err != nil {
 		t.Fatalf("RegisterClassModule rejected compatible property signatures with renamed parameters: %v", err)
+	}
+}
+
+
+func TestRegisterClassModuleRejectsImplementsPropertySetValueTypeMismatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	firstObject := &ast.TypeReference{Name: "FirstObject", IsObject: true}
+	secondObject := &ast.TypeReference{Name: "SecondObject", IsObject: true}
+	if err := ctx.RegisterClassModules([]*ast.Module{
+		{Name: "FirstObject", Kind: ast.ClassModule},
+		{Name: "SecondObject", Kind: ast.ClassModule},
+	}); err != nil {
+		t.Fatalf("register object types: %v", err)
+	}
+	contract := &ast.Module{
+		Name: "IPropertySetContract",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child", ReturnType: firstObject},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Child", Parameters: []*ast.Parameter{{Name: "value", Type: firstObject, Passing: ast.ByVal}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatalf("register interface contract: %v", err)
+	}
+	implementation := &ast.Module{
+		Name: "IncompatiblePropertySetService",
+		Kind: ast.ClassModule,
+		Implements: []string{"IPropertySetContract"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IPropertySetContract_Child", ReturnType: firstObject},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IPropertySetContract_Child", Parameters: []*ast.Parameter{{Name: "replacement", Type: secondObject, Passing: ast.ByVal}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err == nil {
+		t.Fatal("RegisterClassModule accepted incompatible Implements Property Set value type")
+	}
+	if _, exists := ctx.classes["incompatiblepropertysetservice"]; exists {
+		t.Fatal("failed interface Property Set validation mutated the class registry")
 	}
 }
