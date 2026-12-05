@@ -1,0 +1,28 @@
+# 2026-12-05 — Windows native ParamArray and pure [out] ByRef boundary
+
+## Native ParamArray fixture
+
+Added an in-process Windows/amd64 IDispatch fixture test that executes the production Invoke path using the platform-neutral dispatch layout produced from a ParamArray request. The fixture verifies native DISPPARAMS.cArgs and the COM-reversed VARTYPE sequence for three expanded elements plus one fixed argument.
+
+## Pure [out] ByRef initialization
+
+The native DISPPARAMS builder previously read the caller reference for every ByRef argument. That meant an output-only formal could receive the caller's stale value even though the interpreter had correctly initialized the request as Empty. The builder now avoids reading caller storage for Direction=out and seeds native storage with a typed zero value. Supported initial values include Variant/Empty, BSTR, IDispatch/Nothing, integer and floating scalars, BOOL, DATE, and CY.
+
+When a reference identity is shared by [out] and [in,out] formals, the builder pre-resolves input-bearing aliases before allocating cells. The shared cell therefore starts with the input value independent of formal argument order.
+
+## Regression coverage
+
+- Real in-process IDispatch Invoke receives expanded ParamArray argument count and order.
+- Pure [out] VT_I4 storage starts at zero rather than the caller's stale value and writes back the COM-updated value.
+- An [out] argument preceding an aliased [in,out] argument shares one cell initialized from the caller's input value.
+
+## Commits
+
+- 820d701e50e62f933f6bd67c41e3f1b91e86ae86 — native ParamArray fixture.
+- 375f2c9e31ddeae3f6034d2862e87f067be7a512, 529f6e21c371d767ccbfd62356f16ce6544d1373 — [out] typed initialization.
+- fec7ce9dee344ca012f3e4d37cb9b2da5f03f066 — pure [out] regression.
+- 529f3cbfbd687289c9470b52c80caaeb9c04dc43, d3610c43853669f8db3b544ddff25d427e62605a — alias-safe cell initialization.
+- 5826c30139b684468e727b01f18fdb959eee98c1 — alias regression.
+- 0bbd63677096fa1092a5dc8c3bbd3344bcb17185, 0c2911fdbbe8b0c8e9b24be4d548936a7cc5a66a — import cleanup and Variant fallback.
+
+CI has not allocated runners; tests remain unverified.
