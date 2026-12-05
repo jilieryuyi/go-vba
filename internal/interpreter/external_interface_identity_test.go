@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 type externalInterfaceIdentityHost struct {
@@ -132,5 +133,65 @@ func TestQueryExternalInterfaceRejectsCyclicAndDisposedNestedViews(t *testing.T)
 	outer := &externalInterfaceView{instance: disposed, interfaceName: "IAlpha"}
 	if _, err := ctx.QueryExternalInterface(runtime.ObjectValue(outer), "IOther"); err != ErrObjectDisposed {
 		t.Fatalf("nested disposed view error = %v, want ErrObjectDisposed", err)
+	}
+}
+
+
+type interfaceSpecificIdentityHost struct {
+	externalInterfaceIdentityHost
+}
+func (h *interfaceSpecificIdentityHost) VBAInterfaceTypeIdentity(name string) string {
+	switch normalizeIdentifier(name) {
+	case "ialpha":
+		return (typelib.TypeIdentity{
+			Library: typelib.Identity{GUID: "{INTERFACE-LIB}", Version: "1.0", LCID: "0"},
+			GUID: "{I-ALPHA}", Name: "IAlpha", Kind: typelib.KindDispatch,
+		}).Key()
+	case "ibeta":
+		return (typelib.TypeIdentity{
+			Library: typelib.Identity{GUID: "{INTERFACE-LIB}", Version: "1.0", LCID: "0"},
+			GUID: "{I-BETA}", Name: "IBeta", Kind: typelib.KindDispatch,
+		}).Key()
+	default:
+		return ""
+	}
+}
+
+func TestExternalInterfaceViewUsesProjectedInterfaceIdentityForDispatchLookup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	host := &interfaceSpecificIdentityHost{}
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INTERFACE-LIB}", Version: "1.0", LCID: "0"},
+		Name: "InterfaceLibrary",
+		Types: []typelib.Type{
+			{Name: "IAlpha", GUID: "{I-ALPHA}", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+			}},
+			{Name: "IBeta", GUID: "{I-BETA}", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+			}},
+		},
+	}
+	for i := range library.Types {
+		symbol := &semantic.Symbol{
+			Name: "Run", Kind: semantic.ExternalMemberSymbol,
+			ExternalLibrary: library, ExternalType: &library.Types[i],
+			ExternalMember: &library.Types[i].Members[0],
+		}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register %s.Run: %v", library.Types[i].Name, err)
+		}
+	}
+	projected, err := ctx.QueryExternalInterface(runtime.ObjectValue(host), "IAlpha")
+	if err != nil {
+		t.Fatalf("query IAlpha: %v", err)
+	}
+	object, err := projected.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound := ctx.registeredExternalMember(object, "Run", typelib.InvokeMethod)
+	if bound == nil || bound.TypeName != "IAlpha" {
+		t.Fatalf("projected interface resolved binding %#v, want IAlpha.Run", bound)
 	}
 }
