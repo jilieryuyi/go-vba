@@ -56,7 +56,6 @@ type DispatchMemberInvoker interface {
 	InvokeDispatch(request DispatchRequest) (Variant, error)
 }
 
-
 // DispatchReference exposes a caller-owned VBA storage location to an
 // Automation adapter. Adapters may read the current value and write a new
 // value through this contract; the interpreter applies the variable's
@@ -74,7 +73,6 @@ type DispatchReference interface {
 type DispatchReferenceIdentity interface {
 	DispatchReferenceIdentity() any
 }
-
 
 // AutomationEventReferenceIdentity is an optional adapter contract for event
 // argument references. Distinct Go wrapper objects that expose the same
