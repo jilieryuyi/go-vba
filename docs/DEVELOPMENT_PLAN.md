@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index ByRef property write-back
+
+- [x] Verify two named index parameters retain independent ByRef references.
+- [x] Verify reverse named-argument order maps to TypeLib declaration slots.
+- [x] Verify Host writes to both references are visible in the caller variables.
+- [ ] Verify focused and full Go tests on an allocated CI runner.
+- [ ] Add side-effecting multi-index expressions to assert exactly-once, source-order evaluation.
+
+---
+
 ## 2026-12-05 — Multi-index default property setter mapping
 
 - [x] Cover two named index parameters supplied in reverse source order for Property Put.
