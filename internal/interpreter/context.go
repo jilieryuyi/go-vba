@@ -4472,6 +4472,11 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		}
 		var resume *resumeSignal
 		if errors.As(err, &resume) {
+			// Resume belongs to the procedure-level execution loop, not to
+			// a nested If/With/loop body that happens to contain the handler.
+			if c.executeDepth > 1 {
+				return err
+			}
 			continuation := c.resumeContinuation
 			c.resumeContinuation = nil
 			if resume.label != "" {
