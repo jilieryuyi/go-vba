@@ -1557,6 +1557,7 @@ type atomicHostTransactionCoordinator struct {
 	rollbackCalls int
 	closeCalls int
 	lastLocations []string
+	lastHandles []any
 }
 
 type hostTransactionContextKey struct{}
@@ -1569,9 +1570,11 @@ func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain str
 	staged := make(map[string]runtime.Variant)
 	allowed := make(map[string]bool)
 	c.lastLocations = c.lastLocations[:0]
+	c.lastHandles = c.lastHandles[:0]
 	for _, location := range locations {
 		allowed[location.Identity] = true
 		c.lastLocations = append(c.lastLocations, location.Identity)
+		c.lastHandles = append(c.lastHandles, location.Handle)
 	}
 	return &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata)}, nil
 }
@@ -2134,3 +2137,40 @@ func TestHostProcedureReadArrayFailureRollsBackAndCloses(t *testing.T) {
 }
 
 
+
+
+func TestBeginHostArgumentTransactionUsesFirstArgumentAliasHandle(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(7)},
+	}
+	descriptors := map[int]runtime.HostArgumentTransactionDescriptor{
+		3: {
+			Coordinator: coordinator, CoordinatorID: "atomic-host-coordinator",
+			DomainIdentity: "workbook-1",
+			Location: runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque-from-argument-4"},
+		},
+		0: {
+			Coordinator: coordinator, CoordinatorID: "atomic-host-coordinator",
+			DomainIdentity: "workbook-1",
+			Location: runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque-from-argument-1"},
+		},
+		2: {
+			Coordinator: coordinator, CoordinatorID: "atomic-host-coordinator",
+			DomainIdentity: "workbook-1",
+			Location: runtime.HostArgumentTransactionLocation{Identity:"cell-B2", Handle:"opaque-from-argument-3"},
+		},
+	}
+	scope, err := beginHostArgumentTransaction(context.Background(), descriptors)
+	if err != nil { t.Fatalf("begin transaction: %v", err) }
+	if scope == nil { t.Fatal("expected transaction scope") }
+	defer scope.close()
+	if !reflect.DeepEqual(coordinator.lastLocations, []string{"cell-A1", "cell-B2"}) {
+		t.Fatalf("transaction locations = %#v, want sorted unique identities", coordinator.lastLocations)
+	}
+	if !reflect.DeepEqual(coordinator.lastHandles, []any{"opaque-from-argument-1", "opaque-from-argument-3"}) {
+		t.Fatalf("canonical handles = %#v, want handles from lowest input indexes", coordinator.lastHandles)
+	}
+	if got := scope.locations[3].Handle; got != "opaque-from-argument-4" {
+		t.Fatalf("per-argument read location changed to canonical handle: %v", got)
+	}
+}
