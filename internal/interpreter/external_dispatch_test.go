@@ -175,3 +175,13 @@ func TestBuildExternalDispatchRequestDoesNotExposeOutParameterInputValue(t *test
 		t.Fatal("[in,out] caller storage reference was not preserved")
 	}
 }
+
+
+func TestBuildExternalDispatchRequestRejectsOutParameterWithoutByRef(t *testing.T) {
+	parameter := typelib.Parameter{Name: "result", Type: "Long", Direction: typelib.DirectionOut}
+	member := typelib.Member{Name: "Calculate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	_, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, []semantic.BoundExternalArgument{{Parameter: parameter, Value: runtime.Long(0)}})
+	if err == nil {
+		t.Fatal("expected [out] parameter without ByRef to be rejected")
+	}
+}
