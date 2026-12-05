@@ -9,6 +9,9 @@ func (l *Library) Clone() *Library {
 		return nil
 	}
 	clone := *l
+	if l.References != nil {
+		clone.References = append([]Identity(nil), l.References...)
+	}
 	clone.Types = make([]Type, len(l.Types))
 	for i := range l.Types {
 		clone.Types[i] = *l.Types[i].Clone()
