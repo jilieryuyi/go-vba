@@ -1,3 +1,12 @@
+## 2026-12-06 — Optional indexed interface properties
+
+- Added `TestImplementsOptionalIndexedPropertyUsesContractDefault`: Optional index parameters with defaults are exercised through interface Property Get/Let, both omitted and explicitly supplied by named argument. Implementation parameter names differ from the interface names.
+- Commit: `a6cb9a4d`; devlog: `DEVLOG_2026-12-06_OPTIONAL_INTERFACE_PROPERTIES.md`.
+- CI run `47550967771` reported both Go 1.23 jobs failed but exposed no steps/logs. Failed jobs were re-run; no local Go test execution. Verification pending.
+- Next: inspect object argument binding and add interface-typed ByRef reassignment and ByVal identity tests only after confirming how interface-typed variables are represented at runtime.
+
+---
+
 ## 2026-12-06 — Interface property isolation and indexed Property Set
 
 - Added a multi-interface runtime regression: one concrete class implements `ILeftValue` and `IRightValue`; both expose `Value`, but their private accessor dispatch remains isolated and stores independent values.
