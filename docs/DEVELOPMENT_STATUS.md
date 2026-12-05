@@ -1,3 +1,9 @@
+## CI observation — multidimensional explicit alias regression
+
+- Actions run `47581782230` completed with both Go 1.23 jobs marked failed.
+- Both job records expose `steps=null` and `logs_url=null`; there is no diagnostic evidence to classify the failure.
+- The multidimensional AST regression has been committed, but its execution result remains unverified. Do not treat the Actions conclusion alone as evidence of a source-level test failure.
+
 ## 2026-12-06 — Multidimensional explicit UDT array-field alias forwarding
 
 - Extended `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue` so the UDT field is now a two-dimensional fixed array with non-zero and negative lower bounds: first dimension `1 To 1`, second dimension `-1 To 0`.
