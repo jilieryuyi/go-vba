@@ -147,105 +147,72 @@ func (r *publicHostVersionedArrayIdentityAdapter) CompareAndWriteArray(expected 
 	return r.versioned.CompareAndWriteArray(expected, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(metadata.Clone()))
 }
 
-func adaptPublicHostArrayArgumentReference(reference HostArrayArgumentReference) runtime.ArgumentReference {
+func adaptPublicHostArrayArgumentReference(reference HostArrayArgumentReference) (runtime.ArgumentReference, error) {
 	base := &publicHostArrayArgumentAdapter{
 		ArgumentReference: &publicHostArgumentReference{reference: reference},
 		array: reference,
 	}
-	if identity, ok := reference.(HostArrayArgumentReferenceIdentity); ok {
-		identified := &publicHostArrayIdentityAdapter{publicHostArrayArgumentAdapter: base, identity: identity}
-		if versioned, ok := reference.(VersionedHostArrayArgumentReference); ok {
-			return &publicHostVersionedArrayIdentityAdapter{publicHostArrayIdentityAdapter: identified, versioned: versioned}
+	identity, hasIdentity := reference.(HostArrayArgumentReferenceIdentity)
+	lease, hasLease := reference.(HostArgumentLease)
+	transaction, hasTransaction := reference.(HostArgumentTransactionIdentity)
+	versioned, hasVersioned := reference.(VersionedHostArrayArgumentReference)
+
+	if hasVersioned && !hasIdentity {
+		return nil, fmt.Errorf("govba: versioned Host array references must also implement HostArrayArgumentReferenceIdentity")
+	}
+	if scalarIdentity, ok := reference.(HostArgumentReferenceIdentity); ok && !hasIdentity {
+		_ = scalarIdentity
+		return nil, fmt.Errorf("govba: Host array reference identity must implement HostArrayArgumentReferenceIdentity and ArrayStorageIdentity")
+	}
+
+	if !hasIdentity {
+		switch {
+		case hasLease && hasTransaction:
+			return &publicHostArrayLeaseTransactionAdapter{publicHostArrayArgumentAdapter: base, lease: lease, transaction: transaction}, nil
+		case hasLease:
+			return &publicHostArrayLeaseAdapter{publicHostArrayArgumentAdapter: base, lease: lease}, nil
+		case hasTransaction:
+			return &publicHostArrayTransactionAdapter{publicHostArrayArgumentAdapter: base, transaction: transaction}, nil
+		default:
+			return base, nil
 		}
-		return identified
 	}
-	if versioned, ok := reference.(VersionedHostArrayArgumentReference); ok {
-		return &publicHostVersionedArrayAdapter{publicHostArrayArgumentAdapter: base, versioned: versioned}
+
+	identified := &publicHostArrayIdentityAdapter{publicHostArrayArgumentAdapter: base, identity: identity}
+	if hasVersioned {
+		versionedIdentity := &publicHostVersionedArrayIdentityAdapter{
+			publicHostArrayIdentityAdapter: identified,
+			versioned: versioned,
+		}
+		switch {
+		case hasLease && hasTransaction:
+			return &publicHostVersionedArrayIdentityLeaseTransactionAdapter{
+				publicHostVersionedArrayIdentityAdapter: versionedIdentity,
+				lease: lease, transaction: transaction,
+			}, nil
+		case hasLease:
+			return &publicHostVersionedArrayIdentityLeaseAdapter{
+				publicHostVersionedArrayIdentityAdapter: versionedIdentity, lease: lease,
+			}, nil
+		case hasTransaction:
+			return &publicHostVersionedArrayIdentityTransactionAdapter{
+				publicHostVersionedArrayIdentityAdapter: versionedIdentity, transaction: transaction,
+			}, nil
+		default:
+			return versionedIdentity, nil
+		}
 	}
-	return base
-}
 
-
-type publicHostArrayLeaseAdapter struct {
-	*publicHostArrayArgumentAdapter
-	lease HostArgumentLease
-}
-func (r *publicHostArrayLeaseAdapter) AcquireArgumentLease() (func() error, error) {
-	return r.lease.AcquireArgumentLease()
-}
-
-type publicHostArrayTransactionAdapter struct {
-	*publicHostArrayArgumentAdapter
-	transaction HostArgumentTransactionIdentity
-}
-func (r *publicHostArrayTransactionAdapter) HostArgumentTransactionIdentity() string {
-	return r.transaction.HostArgumentTransactionIdentity()
-}
-
-type publicHostArrayLeaseTransactionAdapter struct {
-	*publicHostArrayArgumentAdapter
-	lease HostArgumentLease
-	transaction HostArgumentTransactionIdentity
-}
-func (r *publicHostArrayLeaseTransactionAdapter) AcquireArgumentLease() (func() error, error) {
-	return r.lease.AcquireArgumentLease()
-}
-func (r *publicHostArrayLeaseTransactionAdapter) HostArgumentTransactionIdentity() string {
-	return r.transaction.HostArgumentTransactionIdentity()
-}
-
-type publicHostArrayIdentityLeaseAdapter struct {
-	*publicHostArrayIdentityAdapter
-	lease HostArgumentLease
-}
-func (r *publicHostArrayIdentityLeaseAdapter) AcquireArgumentLease() (func() error, error) {
-	return r.lease.AcquireArgumentLease()
-}
-
-type publicHostArrayIdentityTransactionAdapter struct {
-	*publicHostArrayIdentityAdapter
-	transaction HostArgumentTransactionIdentity
-}
-func (r *publicHostArrayIdentityTransactionAdapter) HostArgumentTransactionIdentity() string {
-	return r.transaction.HostArgumentTransactionIdentity()
-}
-
-type publicHostArrayIdentityLeaseTransactionAdapter struct {
-	*publicHostArrayIdentityAdapter
-	lease HostArgumentLease
-	transaction HostArgumentTransactionIdentity
-}
-func (r *publicHostArrayIdentityLeaseTransactionAdapter) AcquireArgumentLease() (func() error, error) {
-	return r.lease.AcquireArgumentLease()
-}
-func (r *publicHostArrayIdentityLeaseTransactionAdapter) HostArgumentTransactionIdentity() string {
-	return r.transaction.HostArgumentTransactionIdentity()
-}
-
-type publicHostVersionedArrayIdentityLeaseAdapter struct {
-	*publicHostVersionedArrayIdentityAdapter
-	lease HostArgumentLease
-}
-func (r *publicHostVersionedArrayIdentityLeaseAdapter) AcquireArgumentLease() (func() error, error) {
-	return r.lease.AcquireArgumentLease()
-}
-
-type publicHostVersionedArrayIdentityTransactionAdapter struct {
-	*publicHostVersionedArrayIdentityAdapter
-	transaction HostArgumentTransactionIdentity
-}
-func (r *publicHostVersionedArrayIdentityTransactionAdapter) HostArgumentTransactionIdentity() string {
-	return r.transaction.HostArgumentTransactionIdentity()
-}
-
-type publicHostVersionedArrayIdentityLeaseTransactionAdapter struct {
-	*publicHostVersionedArrayIdentityAdapter
-	lease HostArgumentLease
-	transaction HostArgumentTransactionIdentity
-}
-func (r *publicHostVersionedArrayIdentityLeaseTransactionAdapter) AcquireArgumentLease() (func() error, error) {
-	return r.lease.AcquireArgumentLease()
-}
-func (r *publicHostVersionedArrayIdentityLeaseTransactionAdapter) HostArgumentTransactionIdentity() string {
-	return r.transaction.HostArgumentTransactionIdentity()
+	switch {
+	case hasLease && hasTransaction:
+		return &publicHostArrayIdentityLeaseTransactionAdapter{
+			publicHostArrayIdentityAdapter: identified, lease: lease, transaction: transaction,
+		}, nil
+	case hasLease:
+		return &publicHostArrayIdentityLeaseAdapter{publicHostArrayIdentityAdapter: identified, lease: lease}, nil
+	case hasTransaction:
+		return &publicHostArrayIdentityTransactionAdapter{publicHostArrayIdentityAdapter: identified, transaction: transaction}, nil
+	default:
+		return identified, nil
+	}
 }
