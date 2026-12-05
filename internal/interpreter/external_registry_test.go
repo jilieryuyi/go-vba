@@ -3049,3 +3049,58 @@ func TestExternalDefaultMultiIndexByRefArgumentsWriteBack(t *testing.T) {
 		t.Fatalf("assigned value = %d, want 99", got)
 	}
 }
+
+
+func TestExternalMultiIndexSetterEvaluatesNamedIndicesOnceInSourceOrderBeforeRHS(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-MULTI-INDEX-EVAL-ORDER}", Version: "1.0", LCID: "0"},
+		Name: "ExternalMultiIndexEvaluationOrder",
+		Types: []typelib.Type{
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &defaultAutomationCollection{}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextColumn", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextColumn = sequence"),
+		procedure("NextRow", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextRow = sequence"),
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("items(column:=NextColumn(), row:=NextRow()) = NextValue()")); err != nil {
+		t.Fatalf("multi-index external assignment: %v", err)
+	}
+	if len(host.requests) != 1 || len(host.requests[0].Arguments) != 3 {
+		t.Fatalf("setter requests = %#v", host.requests)
+	}
+	request := host.requests[0]
+	// Expressions run in source order (column, row, RHS), while the Host
+	// receives values in the TypeLib declaration order (row, column, RHS).
+	for i, want := range []int64{2, 1, 3} {
+		got, err := request.Arguments[i].Value.Int64()
+		if err != nil || got != want {
+			t.Errorf("dispatch argument %d = %v, err=%v; want %d", i, request.Arguments[i].Value, err, want)
+		}
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil { t.Fatal(err) }
+	if got, _ := sequence.Int64(); got != 3 {
+		t.Fatalf("source expressions evaluated %v times, want exactly 3", sequence)
+	}
+}
