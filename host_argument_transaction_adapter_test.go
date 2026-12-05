@@ -152,3 +152,47 @@ func TestPublicHostTransactionAdapterRejectsIncompleteDescriptorIdentity(t *test
 		})
 	}
 }
+
+type bridgeLeaseTransactionReference struct { *bridgeTestReference }
+func (*bridgeLeaseTransactionReference) AcquireArgumentLease() (func() error, error) {
+	return func() error { return nil }, nil
+}
+
+type bridgeVersionedTransactionReference struct { *bridgeTestReference }
+func (*bridgeVersionedTransactionReference) ReadWithVersion() (Value, string, error) {
+	return Long(7), "v1", nil
+}
+func (*bridgeVersionedTransactionReference) CompareAndWrite(string, Value) (string, error) {
+	return "v2", nil
+}
+
+type bridgeTransactionIdentityReference struct { *bridgeTestReference }
+func (*bridgeTransactionIdentityReference) HostArgumentTransactionIdentity() string { return "lock-domain" }
+
+func TestPublicHostTransactionAdapterRejectsUnpreservedOptionalCapabilities(t *testing.T) {
+	handle := &struct{ id string }{id: "cell-A1"}
+	location, err := NewHostArgumentLocation("sheet1!A1", handle)
+	if err != nil { t.Fatal(err) }
+	newBase := func() *bridgeTestReference {
+		return &bridgeTestReference{
+			coordinator: &bridgeTestCoordinator{transaction: &bridgeTestTransaction{readValue: Long(1)}},
+			location: location,
+		}
+	}
+	cases := []struct {
+		name string
+		reference HostArgumentReference
+	}{
+		{name: "lease", reference: &bridgeLeaseTransactionReference{newBase()}},
+		{name: "versioned", reference: &bridgeVersionedTransactionReference{newBase()}},
+		{name: "transaction identity", reference: &bridgeTransactionIdentityReference{newBase()}},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := adaptPublicHostArgumentReference(test.reference)
+			if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+				t.Fatalf("adapt error = %v, want ErrInvalidHostArgumentTransaction", err)
+			}
+		})
+	}
+}
