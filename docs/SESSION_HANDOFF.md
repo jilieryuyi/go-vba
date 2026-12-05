@@ -1,3 +1,13 @@
+## 2026-12-05 — Loop continuation composition order
+
+- Added `TestPushLoopContinuationComposesInnerBeforeOuter` to pin innermost-before-outermost continuation execution.
+- Devlog: `829bf51`.
+- A proposed For/For Each consolidation was reverted because the generic helper's Exit signal consumption is not interchangeable with the nearest-loop Exit For boundary. No such refactor remains in source.
+- Committed but not locally executed.
+- Next: design an explicit continuation stack/frame model. Critical missing lifecycle invariant to address: when an inner continuation faults again and re-arms itself, its suspended outer continuation must not be lost.
+
+---
+
 ## 2026-12-05 — Resume Next after repeated Do fault inside For Each
 
 - Added `TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach`: first handler uses Resume and deliberately faults again on the same inner Do precondition; second handler uses Resume Next.
