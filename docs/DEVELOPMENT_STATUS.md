@@ -1,3 +1,16 @@
+## 2026-12-05 — Invocation-local Host Location Registry
+
+- Refactored Host ByRef location grouping into `hostArgumentLocationRegistry` in `internal/interpreter/host_procedure.go`.
+- The registry canonicalizes distinct wrapper objects that expose the same non-empty `ArgumentReferenceIdentity`, preserves the first wrapper as the canonical read/stage reference, records all input indexes, and provides input-to-location lookup.
+- References without a stable identity remain separate by input position; the implementation does not guess aliasing.
+- Lease grouping and staged write-back now consume the same canonical location key, removing duplicated key-generation rules.
+- Added tests for alias canonicalization, unidentified-reference isolation, reverse lookup, unique-location count, and invocation-local lifetime.
+- Code commits: c17dfbd364ab741739ce2c78430392ec32d407a8, 17b8b56183d3ece5c441dd5fde7b909a99693dcf, c26710ff879c5a6b3dc174175e36819d85f2c8ef.
+- Boundary: this is an invocation-local registry, not a process-wide registry, transaction context, cross-Session lock manager, or atomic multi-location coordinator.
+- Validation: GitHub Actions job metadata still provides no steps or logs; no local Go test result is available. Do not claim tests pass.
+
+---
+
 ## 2026-12-05 — Re-entrancy guard panic cleanup coverage
 
 - Added `TestHostInvocationReentrancyGuardResetsAfterHostCallbackPanic`: a Host Read callback panics once; after recovery, the guard must be cleared and a subsequent Host invocation on the same context must succeed.
