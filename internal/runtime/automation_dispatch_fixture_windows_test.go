@@ -586,3 +586,58 @@ func TestNativeIDispatchInvokeFixturePublishesOutVariantOnFailure(t *testing.T) 
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
 }
+
+
+func TestNativeIDispatchInvokeFixturePublishesOutSafeArrayOnFailure(t *testing.T) {
+	state := &nativeAutomationDispatchFixtureState{
+		replacement: AutomationValue{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Value: []AutomationValue{
+				{VARTYPE: AutomationVTI4, Value: int32(71)},
+				{VARTYPE: AutomationVTBSTR, Value: "array output"},
+			},
+			Bounds: []ArrayBound{{Lower: -2, Upper: -1}},
+		},
+		invokeResult: nativeFixtureEFail,
+	}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil { t.Fatal(err) }
+	callerReference := &nativeDispatchByRefTestReference{value: String("stale caller value")}
+	call := AutomationInvokeCall{
+		DISPID: 77, Flags: 1,
+		Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+			Name: "items", Value: Empty(), ByReference: true, Reference: callerReference,
+			Direction: "out", AutomationType: AutomationVTArray | AutomationVTVariant,
+		}}},
+	}
+	var scope AutomationResourceScope
+	if _, err := dispatch.Invoke(call, &scope); err == nil {
+		t.Fatal("Invoke unexpectedly succeeded; fixture returns E_FAIL")
+	}
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	if callerReference.value.Kind() != ArrayKind {
+		t.Fatalf("caller value kind = %v, want Array", callerReference.value.Kind())
+	}
+	bounds, err := callerReference.value.ArrayBounds()
+	if err != nil || len(bounds) != 1 || bounds[0] != (ArrayBound{Lower: -2, Upper: -1}) {
+		t.Fatalf("caller array bounds = %#v, err=%v", bounds, err)
+	}
+	first, err := callerReference.value.ArrayAt([]int64{-2})
+	if err != nil { t.Fatal(err) }
+	if got, err := first.Int64(); err != nil || got != 71 {
+		t.Fatalf("caller array first element = %v, err=%v; want 71", first, err)
+	}
+	second, err := callerReference.value.ArrayAt([]int64{-1})
+	if err != nil { t.Fatal(err) }
+	if got, err := second.Text(); err != nil || got != "array output" {
+		t.Fatalf("caller array second element = %q, err=%v", got, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
