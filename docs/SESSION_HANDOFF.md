@@ -1,3 +1,15 @@
+## 2026-12-05 — Explicit transaction lifecycle state machine (reference model)
+
+- Added explicit test-model states: Active, Committed, CommitFailed, RolledBack, RollbackFailed, and Closed; Closed retains the pre-close outcome in terminalState.
+- Commit/Rollback are one-shot terminal operations. Active savepoints still reject Commit without terminating the transaction. Commit failure/conflict and Rollback failure are distinct outcomes.
+- Close is rejected while Active without mutating state. After a terminal outcome, Close records the release attempt even when it returns an injected error; the prior outcome remains inspectable and repeated Close is rejected.
+- Fixed a stale snapshot assertion to match the current location-specific conflict error format.
+- Added tests: `TestMemoryHostTransactionLifecycleStatesAreExplicitAndTerminal`, `TestMemoryHostTransactionCommitAndRollbackFailuresHaveDistinctStates`, `TestMemoryHostTransactionCannotCloseBeforeTerminalOutcome`, and `TestMemoryHostTransactionCloseFailureStillRecordsClosedOutcome`.
+- Commits: `2fb0cafef1cf3befe8e62a6ae9b57aa0e6c38e68`, `4e2ca08a8cc780dac26cdb56033a02b3c2e37c7c`.
+- Test-only model; no public adapter or Session integration. No local Go test run is available; CI outcome must be checked separately.
+
+---
+
 ## 2026-12-05 — Per-location optimistic conflict validation
 
 - Replaced store-wide version conflict checks in the test-only transaction model with per-location versions.
