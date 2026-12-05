@@ -10244,3 +10244,15 @@ Next: complete PARAMDESC/ELEMDESC metadata and property accessor grouping/valida
 - CI verification is still inconclusive because workflow jobs expose no step/log details. Local gofmt/tests/vet were not run.
 
 Next: finish cross-library property type comparison and parameter parity, then add fixture-based import round trips.
+
+
+## 2026-12-05 — PARAMDESC and property accessor semantics
+
+- Added raw PARAMDESC/PARAMFLAG preservation and mapping for FIN/FOUT/FLCID/FRETVAL/FOPT/FHASDEFAULT/FHASCUSTDATA. Unknown bits survive import and clone.
+- Added regression coverage for direction, Optional/default presence, LCID, retval, custom data, unknown bits, and clone preservation.
+- Property accessor validation now rejects duplicate Get/Let/Set entries and compares external Type Library identities for property value types and index parameters, not only short type names.
+- Added tests for valid Get/Let grouping, mismatched DISPIDs, duplicate Get, and external value-type identity mismatch.
+- Commits: `3c11c4ea`, `3094fa5e`, `6f3c5eb1`, `e48c6560`, `e46ecff6`, `d3d9cad2`, `b931c3f6`, `fa7e7365`.
+- CI remains inconclusive: Actions job results have no step/log data; local gofmt/tests/vet were not run.
+
+Next: fixture-based import round trips and additional property index parameter edge cases.
