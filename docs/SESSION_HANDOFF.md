@@ -1,3 +1,13 @@
+## 2026-12-05 — Loop exit policy and nested For test
+
+- Shared resumable loop body now receives an explicit `allowExit` flag; removed the synthetic `ast.ExitTarget(255)` sentinel. `Do` handles `Exit Do`; `While/Wend` does not swallow loop-exit control signals.
+- Added nested `For i` / `For j` regression for a fault inside the inner loop, asserting counter/total and final loop variables after Resume.
+- Commits: `d20981d2545777b32f32f02ac966be075fd3314b`, `cb46c56ddd8df11ecb19e59af91787c048959b47`, status `edff43516cac8f468bfd63696be5d43970f88c12`.
+- Tests have been added but not run; Actions jobs have not exposed runner steps or logs.
+- Important unresolved defect area: if the resumed continuation itself faults again, the loop callback returns that error directly; the procedure-level handler does not yet re-enter. Fix this before broad compatibility claims.
+
+---
+
 ## 2026-12-05 — Nested loop recovery and Do/While
 
 - Loop recovery callbacks now compose rather than overwrite: the innermost active loop resumes first, then each enclosing loop continues its own captured body and iteration state.
