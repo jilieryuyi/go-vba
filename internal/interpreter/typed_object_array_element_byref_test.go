@@ -42,6 +42,16 @@ func TestTypedObjectArrayElementByRefRejectsIncompatibleObjectAtomically(t *test
 				}},
 				Body: parseStatementsForContext("Set target = New WrongArrayElementObject"),
 			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ForwardReplaceWithWrongType",
+				Parameters: []*ast.Parameter{{
+					Name: "target",
+					Type: &ast.TypeReference{Name: expectedClass.Name, IsObject: true},
+					Passing: ast.ByRef,
+				}},
+				Body: parseStatementsForContext("ReplaceWithWrongType target"),
+			},
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -55,7 +65,7 @@ func TestTypedObjectArrayElementByRefRejectsIncompatibleObjectAtomically(t *test
 		t.Fatalf("initialize typed object array: %v", err)
 	}
 
-	err := ctx.Execute(parseStatementsForContext("ReplaceWithWrongType items(0)"))
+	err := ctx.Execute(parseStatementsForContext("ForwardReplaceWithWrongType items(0)"))
 	if !errors.Is(err, ErrObjectTypeMismatch) {
 		t.Fatalf("incompatible ByRef replacement error = %v, want ErrObjectTypeMismatch", err)
 	}
