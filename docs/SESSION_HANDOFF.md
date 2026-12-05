@@ -9222,3 +9222,16 @@ Next: add remaining ELEMDESC/PARAMDESC flags/default encoding and robust Propert
 - Verification remains unconfirmed: recent Actions jobs have no step/log data; no local gofmt/test/vet run was available. Do not claim tests pass.
 
 Next: tighten property accessor parameter/type identity parity and add fixture-based import round trips.
+
+
+## 2026-12-05 — PARAMDESC flags and property accessor families
+
+- Added raw PARAMFLAG bits and a presence bit to Parameter/ParameterDescriptor. Standard FIN/FOUT/FLCID/FRETVAL/FOPT/FHASDEFAULT/FHASCUSTDATA constants are exposed; importer maps them to direction, optional, default-presence, LCID, and retval convenience fields.
+- Unknown PARAMFLAG bits are retained. ByReference, default payload, and ParamArray remain separate because PARAMFLAG does not fully encode them.
+- Added tests for IN|OUT, optional/default, LCID/retval/custom-data, unknown raw bits, and clone preservation.
+- Strengthened property-family validation to reject duplicate Get/Let/Set descriptors. Type parity now checks explicit external Type Library identities as well as local alias-resolved types; same short type names from different external libraries no longer compare equal.
+- Added tests for valid Get/Let grouping, mismatched DISPIDs, duplicate Get, and mismatched external Property Get/Let value type identities.
+- Commits: `3c11c4ea`, `3094fa5e`, `6f3c5eb1`, `e48c6560`, `e46ecff6`, `d3d9cad2`, `b931c3f6`, `fa7e7365`.
+- Verification remains unconfirmed: recent Actions jobs have no step/log data; local gofmt/tests/vet were not run. Do not claim tests pass.
+
+Next: compare index-parameter external identities across accessor families and add fixture-based importer round trips.
