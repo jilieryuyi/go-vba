@@ -45,9 +45,17 @@ func TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference(t *testi
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "ForwardByVal",
-				Parameters: []*ast.Parameter{objectParameter("value", ast.ByVal)},
+				Parameters: []*ast.Parameter{
+					objectParameter("value", ast.ByVal),
+					{Name: "wasCleared", Type: &ast.TypeReference{Name: "Boolean"}, Passing: ast.ByRef},
+				},
 				Body: parseStatementsForContext(
-					"ClearByRef value",
+					"ClearByRef value\n" +
+						"If value Is Nothing Then\n" +
+						"    wasCleared = True\n" +
+						"Else\n" +
+						"    wasCleared = False\n" +
+						"End If",
 				),
 			},
 		},
@@ -60,13 +68,22 @@ func TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference(t *testi
 	}
 	if err := ctx.Execute(parseStatementsForContext(
 		"Dim target As Object\n" +
+			"Dim wasCleared As Boolean\n" +
 			"Set target = New ByValForwardedToByRefObject\n" +
 			"target.Value = 41",
 	)); err != nil {
 		t.Fatalf("initialize caller object: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("ForwardByVal target")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("ForwardByVal target, wasCleared")); err != nil {
 		t.Fatalf("forward ByVal local slot to nested ByRef procedure: %v", err)
+	}
+
+	cleared, err := ctx.Evaluate(parseExpressionForContext("wasCleared"))
+	if err != nil {
+		t.Fatalf("read outer ByVal slot result: %v", err)
+	}
+	if got, boolErr := cleared.Bool(); boolErr != nil || !got {
+		t.Fatalf("outer ByVal slot cleared = %v, %v; want True", got, boolErr)
 	}
 
 	target, err := ctx.Evaluate(parseExpressionForContext("target"))
@@ -81,6 +98,6 @@ func TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference(t *testi
 		t.Fatalf("read shared object member: %v", err)
 	}
 	if number, numberErr := value.Int64(); numberErr != nil || number != 42 {
-		t.Fatalf("caller target.Value = %v, %v; want 42 after outer mutation", value, numberErr)
+		t.Fatalf("caller target.Value = %v, %v; want 41; caller object must not be rebound or mutated", value, numberErr)
 	}
 }
