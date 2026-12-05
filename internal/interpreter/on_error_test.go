@@ -155,6 +155,44 @@ func TestOuterErrorHandlerReceivesNestedBlockFailure(t *testing.T) {
 	}
 }
 
+func TestOnErrorResumeNextContinuesInsideNestedBlocks(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{"innerAfter": true, "middleAfter": true, "outerAfter": true} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"If True Then\n" +
+			"If True Then\n" +
+			"missingInsideNestedIf = 1\n" +
+			"innerAfter = 11\n" +
+			"End If\n" +
+			"middleAfter = 22\n" +
+			"End If\n" +
+			"outerAfter = 33\n" +
+			"GoTo Done\n" +
+			"Handler:\nResume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should continue through the nested block tail: %v", err)
+	}
+	for name, want := range map[string]int64{"innerAfter": 11, "middleAfter": 22, "outerAfter": 33} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler should be inactive after nested Resume Next")
+	}
+}
+
 func TestOnErrorResumeLabelTransfersToNamedLabel(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
