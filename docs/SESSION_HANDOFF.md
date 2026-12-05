@@ -1,3 +1,14 @@
+## 2026-12-05 — Property Set object-reference error-frame isolation
+
+- Added `TestClassPropertySetRestoresCallerHandlerAndObjectReference` in `class_runtime_test.go`.
+- The Property Set accessor installs a local GoTo handler, raises a controlled error, resumes at the following `Set` statement, and stores an object reference. The caller retains a distinct named handler throughout the assignment.
+- Assertions verify the stored value remains an object reference, caller handler mode is restored, and no call/execution frame leaks.
+- Test commit: `293b0d5`.
+- Combined accessor coverage now includes Property Get + Property Let scalar behavior and Property Set object-reference behavior. These tests pin accessor-local error recovery without changing the established procedure-frame implementation.
+- Next: cover class method -> nested Property Get/Set -> caller error propagation and accessor failures that are not handled locally; then investigate why the Actions job has no step/log payload before considering execution-frame refactoring.
+
+---
+
 ## 2026-12-05 — Class Property Get/Let error-frame isolation
 
 - Added `TestClassPropertyGetAndLetRestoreCallerErrorHandlerFrame` in `class_runtime_test.go`.
