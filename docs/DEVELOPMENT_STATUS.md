@@ -11388,3 +11388,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added tests for ambiguity, combined name/DISPID/InvokeKind resolution, property Put selection, valid Get/Put/PutRef families, conflicting DISPIDs, duplicate accessors, and invalid queries.
 - Commits: `aa10d606` (binding API), `e601fcaa` (tests).
 - Verification pending; no local Go test execution is claimed.
+
+- Follow-up hardening: accessor-family validation also rejects a name that mixes method/property/constant declaration kinds and rejects invalid member kinds or invocation metadata.
