@@ -15,8 +15,10 @@ func (l *Library) Clone() *Library {
 	clone.Types = make([]Type, len(l.Types))
 	for i := range l.Types {
 		clone.Types[i] = *l.Types[i].Clone()
+	clone.Types[i].Variables = cloneVariables(l.Types[i].Variables)
 	}
 	clone.Constants = cloneMembers(l.Constants)
+	clone.Variables = cloneVariables(l.Variables)
 	return &clone
 }
 
@@ -39,6 +41,21 @@ func cloneMembers(members []Member) []Member {
 					cloned[i].Parameters[parameterIndex].TypeLibrary = &identity
 				}
 			}
+		}
+	}
+	return cloned
+}
+
+func cloneVariables(variables []Variable) []Variable {
+	if variables == nil {
+		return nil
+	}
+	cloned := make([]Variable, len(variables))
+	for i := range variables {
+		cloned[i] = variables[i]
+		if variables[i].TypeLibrary != nil {
+			identity := *variables[i].TypeLibrary
+			cloned[i].TypeLibrary = &identity
 		}
 	}
 	return cloned
