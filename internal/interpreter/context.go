@@ -1860,9 +1860,6 @@ func (c *EvaluationContext) ExecuteModule(moduleName string, statements []ast.St
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
 	}
-	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
-	frame.parent = staticEnvironment
-
 	previousVariables, previousOptions := c.Variables, c.Options
 	previousModule := c.currentModule
 	c.Variables, c.Options = moduleState.variables, moduleState.options
@@ -2695,6 +2692,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			cell.declaredObjectIdentity = c.declaredObjectIdentity(procedure.ReturnType)
 		}
 	}
+
+	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
+	frame.parent = staticEnvironment
 
 	previousVariables, previousOptions := c.Variables, c.Options
 	previousModule := c.currentModule
