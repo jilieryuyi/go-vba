@@ -10739,3 +10739,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 ### CI evidence for fixed-length String RSet
 
 - Push workflow run `47536545773` (run 8129) concluded failure. Both Go 1.23 jobs report empty step lists (`steps: []`) and no job log URL. The available run metadata does not establish whether compilation or tests were started; no pass/fail conclusion about the code can be drawn.
+
+## 2026-12-05 — Declaration-driven fixed-length String LSet/RSet
+
+- Added `TestExecuteFixedLengthStringLSetAndRSetFromModuleDeclarations`.
+- The test parses real module source containing `Private destination As String * 5` and `Private source As String`, registers the module, verifies the fixed-width declaration metadata, then executes both LSet and RSet against the module's actual variable environment.
+- Unlike the earlier integration tests, this regression does not manually set `variable.fixedStringLength`; the parser and module declaration pipeline provide it.
+- Procedure-local declarations, UDT fixed-string fields, and fixed-string arrays remain follow-up coverage.
