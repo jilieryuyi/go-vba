@@ -10003,3 +10003,10 @@
 - Added tests for Option Base 0/1 isolation, multi-dimensional bounds, Enum element types, dynamic arrays, and invalid/non-constant bounds.
 - Commits: scope options `62e3699557e78987df491eafa31f85a1bc7e7730`; resolver `1de498aa517ee01e5053fc2ae58b6d69674b1666`; tests `582d7df1ee82c558294616112144253a440323ea`.
 - CI status: not yet verified; no test pass is claimed.
+
+
+## 2026-12-05 — Module option index field correction
+
+- Follow-up source inspection caught that the module-options map initializer and population had been added without the corresponding `ProjectScopes` struct field. Added the missing field before considering the change complete.
+- Commit: `dd92049a302cb9cf30facb24c1fce995c93e1aa2`.
+- CI for the prior commit returned no test steps; rerun requested. The corrected commit still requires CI execution evidence.
