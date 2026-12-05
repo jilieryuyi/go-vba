@@ -9984,3 +9984,12 @@
 - Added regression coverage for malformed descriptors, UDT project identity separation, intrinsic-name normalization, rank/bounds mismatches, and dynamic-rank completion.
 - Commits: implementation `a14dc291fd77498f9d95f06d94a5f695379cc168`; tests `150adac85ca6e88b38b2cb87a08e027c4336313d`.
 - Verification: CI has not yet provided test execution evidence for this batch; no pass is claimed.
+
+
+## 2026-12-05 — Fixed/dynamic array contract tightening
+
+- Tightened descriptor validation so fixed arrays must provide one inclusive bound pair per dimension; malformed fixed declarations cannot enter compatibility checks as partially-described shapes.
+- Fixed and dynamic array declarations are no longer considered interchangeable merely because their element type and rank match.
+- Added regressions for fixed arrays missing bounds and fixed/dynamic declaration mismatch.
+- Commits: implementation `d80c881779504d625ea78a9cc30ee3f3f7d6d063`; tests `0e7445b89cbcdf0bc2e21ae77721554c242b60c3`.
+- CI remains unverified: the Go 1.23 job has returned no executable steps; a rerun was requested.
