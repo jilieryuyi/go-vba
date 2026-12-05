@@ -127,3 +127,54 @@ func TestResolveArrayTypeDescriptorRejectsNonIntegerConstantBounds(t *testing.T)
 		t.Fatal("expected non-integer constant bound to be rejected")
 	}
 }
+
+
+func TestResolveArrayTypeDescriptorEvaluatesEnumMemberBounds(t *testing.T) {
+	model, err := project.New("FixedArrayEnumBounds")
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumMember := &ast.EnumMember{Name: "First", Value: fixedArrayBoundInteger("4")}
+	module := &ast.Module{
+		Name: "Main",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Bounds", Members: []*ast.EnumMember{enumMember}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "items",
+				Type: &ast.TypeReference{Name: "Long"},
+				IsArray: true,
+				Dimensions: []*ast.ArrayBound{{
+					Upper: fixedArrayBoundBinary(
+						&ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "Bounds"}, Name: "First"},
+						"+",
+						fixedArrayBoundInteger("2"),
+					),
+				}},
+			}}},
+		},
+	}
+	if _, err := model.AddModule(module, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var declaration *ast.VariableDeclarator
+	for _, item := range module.Declarations {
+		if variables, ok := item.(*ast.VariableDeclaration); ok && len(variables.Variables) > 0 {
+			declaration = variables.Variables[0]
+		}
+	}
+	if declaration == nil {
+		t.Fatal("items declaration not found")
+	}
+	descriptor, err := scopes.ResolveArrayTypeDescriptor("Main", declaration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := descriptor.Bounds[0]; got != (ArrayDimension{Lower: 0, Upper: 6}) {
+		t.Fatalf("array bounds = %#v, want 0 To 6", got)
+	}
+}
