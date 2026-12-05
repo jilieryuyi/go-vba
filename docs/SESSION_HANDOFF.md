@@ -1,3 +1,13 @@
+## 2026-12-06 — CI diagnostic artifacts and runner startup
+
+- Updated `.github/workflows/ci.yml`: Linux and Windows jobs now capture gofmt, `go test ./...`, and `go vet ./...` output and upload diagnostics with `if: always()` (14-day retention).
+- Latest run `47571826195` for workflow commit `0b5bef2d` failed before any step. The Jobs API reports `steps: []`, `runner_id: 0`, and an empty `runner_name` for both Ubuntu and Windows jobs. No artifacts exist. This points to a runner/job startup failure, not a demonstrated Go test failure.
+- Devlog: `docs/devlog/DEVLOG_2026-12-06_CI_DIAGNOSTIC_ARTIFACTS.md`.
+- No local Go tests were run; workflow syntax was reviewed, but no successful Actions execution is available.
+- Next: retry the latest run; verify runner assignment. If jobs reach steps, inspect uploaded diagnostics before making runtime changes.
+
+---
+
 ## 2026-12-06 — ByVal object CI retry diagnostics
 
 - Reviewed existing `TestInterfaceTypedByRefAndByValArgumentsPreserveReferenceSemantics` (`49acf8cb`): its ByVal Echo path already checks preservation of the underlying object identity, so no duplicate identity-only test was added.
