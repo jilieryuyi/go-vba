@@ -1,3 +1,12 @@
+## 2026-12-06 — Transactional procedure-frame setup
+
+- [x] Ensure invalid Function/Property Get return declarations fail before allocating persistent Static-local storage.
+- [x] Add regression coverage for failed frame setup and execution-state restoration.
+- [ ] Add setup-failure tests for return fixed-length strings, UDT return metadata, and module-qualified Static environments.
+- [ ] Verify latest CI on an allocated runner and inspect concrete failing steps before further runtime changes.
+
+---
+
 ## 2026-12-06 — Mixed ByRef/ByVal nested UDT array forwarding
 
 - [x] Cover the same nested UDT passed as ByRef and ByVal simultaneously.
