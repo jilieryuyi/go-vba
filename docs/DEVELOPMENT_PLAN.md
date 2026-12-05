@@ -3891,3 +3891,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Specify deterministic alias behavior: duplicate Location.Identity values collapse to one transaction location; the first supplied argument's opaque Handle is canonical and is used for Begin and every alias operation.
 - [x] Add a regression using distinct opaque handle objects for two aliases; assert Begin receives one location and the same first handle is used for both argument indices.
 - [ ] Execute focused and full Go tests on a functioning runner.
+
+
+## 2026-12-06 — Descriptor value-snapshot regression
+
+- [x] Add a regression proving that once a transaction descriptor has been sampled, later mutation of the provider's reusable descriptor storage does not change the invocation's captured CoordinatorID, domain, location identity, or opaque Handle.
+- [ ] Run focused and full Go tests on a functioning runner; current GitHub Actions runner allocation failures do not establish code-test results.
