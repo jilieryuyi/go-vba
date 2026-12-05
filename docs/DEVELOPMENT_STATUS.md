@@ -10035,3 +10035,15 @@ Next: integrate the same descriptor into runtime registration metadata and `ReDi
 - CI Run #7422 failed before exposing any job steps or logs (steps=null, logs_url=null). This is not evidence of a Go test failure or success; tests remain unverified.
 
 Next: carry semantic element identity and rank metadata through procedure parameter binding and host array argument leases; enforce rank consistency for declared array parameters without breaking untyped host array references. Then add ReDim Preserve shape checks and regression tests for rank/element identity failures.
+
+
+## 2026-12-05 — Dynamic array Erase/ReDim lifecycle
+
+- Reviewed existing Host array parameter preflight: it already checks declared Rank when the parameter supplies explicit dimensions and validates Enum/UDT declaration identities via Host array metadata. Avoided duplicating that contract.
+- Confirmed ReDim rejects fixed arrays before reading or staging replacement storage.
+- Updated Erase so a successfully erased declared dynamic array resets its runtime Rank lock to unknown (0), while fixed arrays retain their declared Rank. Metadata reset occurs only after every Erase target commits successfully.
+- Added a regression test proving a dynamic array can be allocated as one dimension, erased, and then allocated with a different Rank.
+- Commits: Erase lifecycle implementation bd45550b3970669442a473426e6d787fc6dfb236; regression test 8922d49bd57a1df5af41a9dab1c018ec28c6be04.
+- CI lookup for the test commit currently returned no push workflow run; do not treat this as a passing test result.
+
+Next: trace array parameter binding for local ByRef aliases and Host argument leases; make parameter-declared Rank and element declaration identity survive binding and ReDim without changing the semantics of unconstrained arr() parameters. Then verify ReDim Preserve non-final-dimension bounds and failure atomicity.
