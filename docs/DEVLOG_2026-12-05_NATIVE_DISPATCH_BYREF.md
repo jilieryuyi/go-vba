@@ -45,3 +45,12 @@ Windows-only tests were added but not executed locally. Recent GitHub Actions ru
 - Added `NativeAutomationDispatchReference.AddRefPointer`, which checks the closed state and performs AddRef while holding the same mutex used by Close.
 - Updated ByRef marshalling to use this atomic acquire operation, closing the race where a pointer could be released between Pointer() and AddRef.
 - Commits: `5ee24708` (atomic AddRef API), `71f168f8` (use it in ByRef marshalling).
+
+
+## Identity and repeat-sync safeguards
+
+- Added atomic `AddRefPointer` so AddRef cannot race with `Close` on the source wrapper.
+- If COM leaves the original IDispatch pointer in the [in,out] cell, the adapter releases only the temporary AddRef and reuses the original wrapper. This preserves VBA object identity and avoids creating a second wrapper for the same unchanged reference.
+- Dispatch ByRef synchronization is one-shot because successful decoding transfers pointer ownership out of the native cell. Repeated Sync calls no longer reinterpret the cleared cell as Nothing.
+- Failed writeback cleanup does not close the caller's original wrapper when COM returned the same pointer.
+- Commits: `5ee24708`, `71f168f8`, `1d9ef427`, `753bb820`.
