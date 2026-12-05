@@ -1,3 +1,12 @@
+## 2026-12-05 — Resume Next across nested Do / For Each
+
+- Added `TestDoContainingForEachResumeNextPreservesBothLoopLevels` to exercise a division fault in an inner For Each nested inside an outer Do While. The handler uses Resume Next on each item; assertions cover both loop levels, all six handler entries, skipped failing statements, remaining body statements, and Err.Number clearing after successful completion.
+- Expected results: outer rounds=2, body count=6, handler hits=6, total=60, last captured Err.Number=division-by-zero, final Err.Number=0.
+- Commit: `abbc7635d7fc729cd11be34f2e83426c689fbf87`.
+- CI run `47465541384` (run 6505) failed immediately. Job `145501277116` has `steps:null` and `logs_url:null`; no test execution result can be confirmed. The workflow definition itself remains conventional: checkout, Go 1.23 setup, gofmt, `go test ./...`, and `go vet ./...`. No unsupported claim about the failure cause is made.
+- Next: obtain diagnostics for the Actions runner failure, then add Resume Next coverage in the opposite nesting direction (For Each containing Do) and test Err.Clear / Error() interaction around handled errors.
+---
+
 ## 2026-12-05 — Err state assertions across repeated Resume
 
 - Strengthened `TestForResumeContinuationFaultReentersErrorHandler` to capture `Err.Number` on both handler entries and after the loop completes. It now verifies that each new fault repopulates the public Err state and successful Resume clears `Err.Number` to zero.
