@@ -75,6 +75,18 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 	if !ok { return nativeFixtureEFail }
 	state := stateValue.(*nativeAutomationDispatchFixtureState)
 	state.invoked = true
+	if dispid != 77 {
+		state.err = fmt.Errorf("fixture DISPID = %d, want 77", int32(dispid))
+		return nativeFixtureEFail
+	}
+	if flags != 1 {
+		state.err = fmt.Errorf("fixture dispatch flags = %#x, want DISPATCH_METHOD", flags)
+		return nativeFixtureEFail
+	}
+	if lcid != uintptr(automationLocaleUserDefault) {
+		state.err = fmt.Errorf("fixture LCID = %#x, want user default %#x", lcid, automationLocaleUserDefault)
+		return nativeFixtureEFail
+	}
 	if parameters == 0 {
 		state.err = fmt.Errorf("IDispatch::Invoke received NULL DISPPARAMS")
 		return nativeFixtureEFail
