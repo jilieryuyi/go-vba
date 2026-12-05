@@ -10,6 +10,7 @@ import (
 // errState is scoped to one EvaluationContext, matching VBA's per-project
 // runtime error object rather than sharing mutable state across interpreters.
 type errState struct {
+	defaultSource string
 	number       int32
 	description  string
 	source       string
@@ -156,6 +157,9 @@ func (o *errObject) InvokeMember(name string, arguments []runtime.Variant) (runt
 		// that are omitted. Empty is a real supplied value; only Missing marks
 		// an omitted positional argument.
 		source, description, helpFile := o.state.source, o.state.description, o.state.helpFile
+		if source == "" {
+			source = o.state.defaultSource
+		}
 		helpContext := int64(o.state.helpContext)
 		descriptionProvided := false
 		if len(arguments) > 1 && arguments[1].Kind() != runtime.MissingKind {
