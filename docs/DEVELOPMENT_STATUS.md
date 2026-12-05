@@ -1,3 +1,13 @@
+## 2026-12-05 — Re-entering On Error after resumed-loop faults
+
+- Added `TestForResumeContinuationFaultReentersErrorHandler`: a fault occurs in a For body, Resume replays the saved continuation, and the next iteration faults again. The handler must be entered a second time; expected handler hits=2, body count=2, total=3.
+- Added `TestForEachResumeNextContinuesOuterEnumeratorAfterInnerFault`: Resume Next skips only the failing statement, executes the remaining body statement, and continues the existing For Each enumeration; expected count=3 and total=35.
+- The second-fault test exercises the `Execute` path where a saved loop continuation fails after `handlerActive` is reset. It is intended to catch stale handler state and continuation loss.
+- CI remains non-diagnostic: the latest known run reports a completed failure within roughly two seconds, but its job has `steps:null`, `logs_url:null`, and one check annotation whose endpoint is not accessible through the available GitHub integration. No Go test result is confirmed.
+- Commits: tests `6c7e72ce60b0f2fea01d4183114faac5aba0c203`; corrected Resume Next expected aggregate `5310f105deb6a7f8e15b00857abf5a897195abda`.
+- Next: obtain a real runner/test log; inspect and add explicit assertions for Err state across successive handled errors, then cover Resume Next through nested Do/For Each combinations.
+---
+
 ## 2026-12-05 — For / For Each mixed-loop recovery and Exit Do
 
 - Added `TestForContainingForEachResumeRestoresBothLoopLevels` and `TestForEachContainingForResumeRestoresBothLoopLevels`, covering numeric For and For Each nesting in both directions. Both assert exactly four body visits and aggregate result 9 after a handler repairs a division fault and executes Resume.
