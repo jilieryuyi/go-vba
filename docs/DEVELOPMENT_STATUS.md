@@ -1,3 +1,12 @@
+## 2026-12-05 — CI recheck after Phase C contract draft
+
+- Latest run #6755 for commit `7ee56dea8d9eb452f4aa2a90b899da784e1f8b76` again failed before runner allocation. Job `Test (Go 1.23)` has `runner_id=0`, empty `runner_name`, and `steps=[]`; this is not a Go compilation or test result.
+- Run URL: https://github.com/jilieryuyi/go-vba/actions/runs/47476676509
+- No local Go toolchain was available/executed in this workflow. All newly added test cases remain unverified until a runner actually starts.
+- Phase C API semantics are documented; exact public Go signatures are intentionally still pending review.
+
+---
+
 ## 2026-12-05 — Phase C transaction contract and Savepoint handle lifetime
 
 - Added `TestMemoryHostReleasedSavepointHandleCannotBeReused`: after Release, RollbackTo with the stale handle must fail and must not alter the parent staged overlay; the outer Rollback still discards the staged value.
