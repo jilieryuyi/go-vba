@@ -2896,6 +2896,8 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 
 
 ### P10-HOST-REFERENCE-LEASE-IMPLEMENTATION — 可选 Host ByRef invocation lease 接入
+- [x] 增加外部包 govba_test 的 Public Host ByRef 标量事务别名端到端测试：验证同一 location identity 去重、首参数 opaque handle 规范化、共享 staged write 与单次事务提交（48ff2f8；待 Go 1.23 CI 实际执行）。
+
 
 - [x] Runtime 新增兼容扩展 `ArgumentReferenceLease`，旧 `ArgumentReference` 实现不受影响。
 - [x] Host ByRef 入口在数组 metadata/Host Read 前获取 lease，覆盖 VBA 执行、Write 与补偿回滚。
