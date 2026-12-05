@@ -151,7 +151,7 @@
 - [x] Cancel context during StageArray and verify rollback/no publication.
 - [x] Verify context.Canceled identity and exactly-once cleanup.
 - [x] Inspect CI workflow definition; no abnormal job steps found in YAML.
-- [ ] Add mixed multi-argument cleanup tests.
+- [x] Add external-package public Session multi-argument Lease acquisition-failure test: earlier Lease is released exactly once in reverse acquisition order, acquire and release errors remain discoverable, and no Host write occurs (7b03736; CI pending).
 - [ ] Cover cancellation after final Stage and immediately before Commit.
 - [ ] Obtain actual Go 1.23 job logs; current Actions API payload has no steps/log URL.
 
@@ -163,7 +163,7 @@
 - [x] Verify ReadArray results are detached from the transaction snapshot.
 - [x] Verify StageArray inputs and metadata are cloned before later caller mutation.
 - [ ] Add context cancellation coverage during ReadArray and StageArray.
-- [ ] Add mixed multi-argument cleanup tests.
+- [x] Add external-package public Session multi-argument Lease acquisition-failure test: earlier Lease is released exactly once in reverse acquisition order, acquire and release errors remain discoverable, and no Host write occurs (7b03736; CI pending).
 - [ ] Diagnose Go 1.23 CI jobs returning failure without steps/logs.
 
 ---
