@@ -180,6 +180,17 @@ func (l *Library) Validate() error {
 		seenMembers := make(map[string]struct{}, len(typ.Members))
 		defaultMemberName := ""
 		for _, member := range typ.Members {
+			retvalCount := 0
+			for _, parameter := range member.Parameters {
+				if !parameter.IsRetval { continue }
+				retvalCount++
+				if parameter.Direction != DirectionOut || parameter.Optional || parameter.HasDefault || parameter.IsParamArray {
+					return fmt.Errorf("member %q.%q retval parameter %q must be a required [out] parameter", name, member.Name, parameter.Name)
+				}
+			}
+			if retvalCount > 1 {
+				return fmt.Errorf("member %q.%q declares more than one retval parameter", name, member.Name)
+			}
 			memberName := strings.TrimSpace(member.Name)
 			if memberName == "" {
 				return fmt.Errorf("type %q contains a member with an empty name", name)
