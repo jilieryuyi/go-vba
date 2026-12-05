@@ -149,16 +149,6 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, error) {
 	if argument == nil || argument.pointer == 0 { return AutomationValue{}, fmt.Errorf("native ByRef storage is closed") }
 	if argument.base == (AutomationVTArray|AutomationVTVariant) {
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
-		arrayPointer := uintptr(binary.LittleEndian.Uint64(bytes))
-		if arrayPointer != 0 {
-			if err := procSafeArrayDestroy.Find(); err != nil { return err }
-			hr, _, _ := procSafeArrayDestroy.Call(arrayPointer)
-			if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy ByRef failed with HRESULT %#x", uint32(hr)) }
-			binary.LittleEndian.PutUint64(bytes, 0)
-		}
-	}
-	if argument.base == (AutomationVTArray|AutomationVTVariant) {
 		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
 		return automationValueFromNativeSafeArray(pointer)
 	}
