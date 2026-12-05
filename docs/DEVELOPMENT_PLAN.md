@@ -1,3 +1,13 @@
+## 2026-12-06 — Static frame setup follow-up
+
+- [x] Attach persistent Static storage only after return-slot validation.
+- [x] Cover unknown return type and invalid fixed-length String return metadata.
+- [ ] Add recursive UDT return initialization failure coverage.
+- [ ] Verify frame restoration for setup failures from all return metadata paths.
+- [ ] Obtain actual Go test runner logs and fix any code-level failures.
+
+---
+
 ## 2026-12-06 — Transactional procedure-frame setup
 
 - [x] Ensure invalid Function/Property Get return declarations fail before allocating persistent Static-local storage.
