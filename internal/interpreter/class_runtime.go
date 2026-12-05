@@ -1786,6 +1786,12 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		fixedCount = paramArrayIndex
 	}
 	inputs := make([]hostArgumentBindingInput, len(supplied))
+	for _, argument := range supplied {
+		name := strings.TrimSpace(argument.Name)
+		if name != "" && paramArrayIndex >= 0 && strings.EqualFold(name, parameters[paramArrayIndex].Name) {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, name)
+		}
+	}
 	for i, argument := range supplied {
 		inputs[i] = hostArgumentBindingInput{
 			Name: argument.Name,
