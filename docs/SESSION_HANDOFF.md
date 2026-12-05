@@ -1,3 +1,13 @@
+## 2026-12-06 — Three-level mixed ByVal/ByRef object forwarding
+
+- Added `TestThreeLevelMixedByValByRefObjectForwardingKeepsSlotBoundaries` in `internal/interpreter/byval_byref_three_level_object_forwarding_test.go`.
+- Call chain: caller → outer ByVal → middle ByRef → inner ByVal. The inner frame mutates the shared object and clears its own slot; middle verifies its alias still holds the object, then clears the middle ByRef slot (therefore the outer ByVal slot). Outer sees Nothing, caller still holds the object and sees Value 21.
+- Assertions include inner-slot isolation, outer-slot rebinding, shared instance mutation, caller reference preservation, and execution/call-stack cleanup. Test commit: `3d8c55fc`, strengthened assertion commit: `17065bf6`; devlog: `4c4d76dc`.
+- The regression is committed but unexecuted. Do not treat it as passing until Go tests run. Previous CI failures were at runner allocation/startup; no local Go test, gofmt, or vet was performed.
+- Next: extend the same mixed-depth boundary to typed interface and Variant-held object/interface references, then investigate parameter binding errors and frame cleanup. Keep direct ByRef Property Get expressions separate until VBA assignability semantics are established.
+
+---
+
 ## 2026-12-06 — Object-valued Property Get passed through ByVal and nested ByRef
 
 - Added `TestPropertyGetObjectPassedByValThenClearedByNestedByRefKeepsPropertyReference` in `internal/interpreter/byval_property_get_object_nested_byref_test.go`.
