@@ -55,8 +55,11 @@ const (
 // separately from ByReference because COM [out] and [in,out] flags are not
 // equivalent to VBA's ByRef passing rule in every adapter.
 type Parameter struct {
-	Name         string
-	Type         string
+	Name string
+	Type string
+	// TypeLibrary identifies the declaring library for an explicitly external
+	// parameter type. Nil preserves local/intrinsic name-based metadata.
+	TypeLibrary *Identity
 	Direction    ParameterDirection
 	Optional     bool
 	ByReference  bool
