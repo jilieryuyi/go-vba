@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -631,11 +632,13 @@ func (r *publicHostArrayLeaseAlias) AcquireArgumentLease() (func() error, error)
 
 type publicVersionedHostArrayAlias struct {
 	*publicHostArrayAliasBase
+	forceConflict bool
 }
 func (r *publicVersionedHostArrayAlias) ReadArrayWithMetadataAndVersion() (Value, HostArrayArgumentMetadata, string, error) {
 	return r.cell.ReadArrayWithMetadataAndVersion()
 }
 func (r *publicVersionedHostArrayAlias) CompareAndWriteArray(expected string, value Value, metadata HostArrayArgumentMetadata) (string, error) {
+	if r.forceConflict { return r.cell.version, ErrHostArrayVersionConflict }
 	return r.cell.CompareAndWriteArray(expected, value, metadata)
 }
 
@@ -720,5 +723,66 @@ End Sub`
 	}
 	if cell.snapshots != 0 || cell.compares != 0 {
 		t.Fatalf("versioned array callbacks after transaction rejection = snapshot %d, CAS %d; want 0/0", cell.snapshots, cell.compares)
+	}
+}
+
+
+func TestPublicSessionRejectsEmptyVersionedHostArrayToken(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Touch(ByRef values() As Long)
+    values(0) = 12
+End Sub`
+	if err := session.RegisterModule("EmptyArrayTokenCalls", source); err != nil { t.Fatal(err) }
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	cell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		version: "",
+	}
+	alias := &publicVersionedHostArrayAlias{publicHostArrayAliasBase: &publicHostArrayAliasBase{cell: cell}}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"EmptyArrayTokenCalls", "Touch",
+		[]HostProcedureArgument{{Name: "values", Value: initial, Reference: alias}},
+	)
+	if !errors.Is(err, ErrHostArrayVersionTokenInvalid) {
+		t.Fatalf("empty array token error = %v; want ErrHostArrayVersionTokenInvalid", err)
+	}
+	if cell.snapshots != 1 || cell.compares != 0 {
+		t.Fatalf("empty token snapshot/CAS = %d/%d; want 1/0", cell.snapshots, cell.compares)
+	}
+}
+
+func TestPublicSessionPreservesHostArrayVersionConflictSentinel(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Touch(ByRef values() As Long)
+    values(0) = 12
+End Sub`
+	if err := session.RegisterModule("ArrayConflictCalls", source); err != nil { t.Fatal(err) }
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	cell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		version: "conflict-v1",
+	}
+	alias := &publicVersionedHostArrayAlias{
+		publicHostArrayAliasBase: &publicHostArrayAliasBase{cell: cell},
+		forceConflict: true,
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"ArrayConflictCalls", "Touch",
+		[]HostProcedureArgument{{Name: "values", Value: initial, Reference: alias}},
+	)
+	if !errors.Is(err, ErrHostArrayVersionConflict) {
+		t.Fatalf("array CAS conflict error = %v; want ErrHostArrayVersionConflict", err)
+	}
+	if cell.compares != 0 || cell.value.Kind() != ArrayValueKind {
+		t.Fatalf("failed CAS must not mutate through cell implementation; CAS calls=%d", cell.compares)
+	}
+	value, err := cell.value.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if got, err := value.Int64(); err != nil || got != 0 {
+		t.Fatalf("array value after CAS conflict = %d, err=%v; want unchanged 0", got, err)
 	}
 }
