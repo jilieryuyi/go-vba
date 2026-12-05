@@ -1,3 +1,13 @@
+## 2026-12-05 — Resume Next with nested loop exits
+
+- Added `TestNestedForEachResumeNextHonorsInnerExitFor`: repeated faults in nested For Each loops use Resume Next, then the resumed tail reaches the inner Exit For. Assertions cover four visits/handler entries across two outer items, skipped division results, and continuation cleanup.
+- Added `TestDoContainingForEachResumeNextHonorsExitDo`: Resume Next in an inner For Each must preserve the enclosing Do's Exit Do boundary. Assertions cover two visits/handler entries, skipped division results, and continuation cleanup.
+- Test commits: `4f99129`, `c838dc7`.
+- Neither test has been executed locally. Actions runs `47467876338` and `47468020018` both failed with job records exposing `steps=null` and `logs_url=null`; these results do not establish whether Go compilation or tests passed or failed.
+- Next: audit continuation cleanup for Resume label jumps, procedure returns, and ordinary loop completion; then obtain an actionable Go 1.23 runner result before treating this regression batch as verified.
+
+---
+
 ## 2026-12-05 — Resume Next with nested Exit For
 
 - Added `TestNestedForEachResumeNextHonorsInnerExitFor`: two nested For Each loops encounter a fault on each visited item; the handler uses Resume Next, and the resumed tail must still honor the inner Exit For boundary.
