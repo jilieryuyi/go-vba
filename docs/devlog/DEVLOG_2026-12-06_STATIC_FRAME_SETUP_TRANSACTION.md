@@ -25,3 +25,8 @@ Local tests were not executed in this environment. CI result for this commit is 
 
 The invocation setup now reserves the shared project-execution frame before creating or attaching persistent Static-local storage. If the shared coordinator rejects frame entry, the target procedure's Static storage is not created. This keeps coordinator admission ahead of the first persistent mutation. The change is in commit `1d4795ac`.
 
+
+
+## Follow-up: coordinator admission regression
+
+Added `TestCoordinatorAdmissionFailureDoesNotAllocateStaticEnvironment`. It saturates a shared `ProjectExecutionCoordinator`, attempts a Static Function invocation, and verifies `ErrProcedureDepth`, no persistent Static-local allocation, unchanged coordinator depth, and restored caller module/environment. The test is committed as `a08f75cb`. Local execution is still pending.
