@@ -2456,8 +2456,8 @@ func TestOnErrorHandlerCanBeReenabledAfterGoToZero(t *testing.T) {
 				"FirstFailed:\nfirstHandlerCount = firstHandlerCount + 1\n"+
 				"On Error GoTo 0\nOn Error GoTo SecondFailed\n"+
 				"Err.Raise 714, \"second.source\", \"second failure\"\n"+
-				"Exit Sub\nSecondFailed:\nsecondHandlerCount = secondHandlerCount + 1\n"+
-				"secondErrorNumber = Err.Number\nResume Next\ncontinuedAfterSecond = 1"),
+				"continuedAfterSecond = 1\nExit Sub\nSecondFailed:\nsecondHandlerCount = secondHandlerCount + 1\n"+
+				"secondErrorNumber = Err.Number\nResume Next"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
