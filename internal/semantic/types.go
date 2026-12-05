@@ -307,6 +307,44 @@ func (a ArrayTypeDescriptor) Erase() (ArrayTypeDescriptor, error) {
 	return next, nil
 }
 
+// ResolveReDimBounds resolves the dimension clauses of a ReDim target.
+// Omitted lower bounds use the declaring module's Option Base. This helper
+// accepts compile-time integer expressions only; runtime-bound expressions
+// must be evaluated by the execution engine before calling ArrayTypeDescriptor.ReDim.
+func (p *ProjectScopes) ResolveReDimBounds(moduleName string, dimensions []*ast.ArrayBound) ([]ArrayDimension, error) {
+	if p == nil || len(dimensions) == 0 {
+		return nil, fmt.Errorf("%w: at least one dimension is required", ErrInvalidReDim)
+	}
+	options := p.ModuleOptions[normalizeName(moduleName)]
+	bounds := make([]ArrayDimension, 0, len(dimensions))
+	for index, dimension := range dimensions {
+		if dimension == nil || dimension.Upper == nil {
+			return nil, fmt.Errorf("%w: dimension %d is incomplete", ErrInvalidReDim, index+1)
+		}
+		lower := int64(options.Base)
+		if dimension.Lower != nil {
+			value, ok := constantIntegerExpression(dimension.Lower)
+			if !ok {
+				return nil, fmt.Errorf("%w: dimension %d lower bound is not a constant integer", ErrInvalidReDim, index+1)
+			}
+			lower = value
+		}
+		upper, ok := constantIntegerExpression(dimension.Upper)
+		if !ok {
+			return nil, fmt.Errorf("%w: dimension %d upper bound is not a constant integer", ErrInvalidReDim, index+1)
+		}
+		bounds = append(bounds, ArrayDimension{Lower: lower, Upper: upper})
+	}
+	candidate := ArrayTypeDescriptor{
+		Element: ResolvedType{Name: "Variant", Kind: VariantType},
+		Rank: len(bounds), Bounds: bounds, Dynamic: true,
+	}
+	if err := candidate.Validate(); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidReDim, err)
+	}
+	return bounds, nil
+}
+
 // ResolveArrayTypeDescriptor resolves an AST array declaration into a
 // host-neutral semantic contract. Fixed bounds must be compile-time integer
 // literals; an omitted lower bound uses the declaring module's Option Base.
