@@ -1,3 +1,15 @@
+## 2026-12-05 — Per-location conflict model
+
+- [x] Replace global-version false conflicts with per-location versions.
+- [x] Capture scoped values and versions under one lock.
+- [x] Validate read snapshot locations atomically before commit.
+- [x] Allow unrelated location writes without aborting the transaction.
+- [ ] Verify race behavior and run Go 1.23 formatting/tests/vet in CI or a trusted local environment.
+- [ ] Continue lifecycle state-machine and panic cleanup coverage.
+- [ ] Keep the model test-only until its contract is reviewed.
+
+---
+
 ## 2026-12-05 — Coordinator negative-path coverage
 
 - [x] Reject a location belonging to a different coordinator instance before Begin.
