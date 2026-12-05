@@ -11078,3 +11078,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test creates a typed interface view and a separate payload class instance, assigns the payload through `AssignPropertyWithNamedArguments(..., ast.SetAssignment)`, then reads the property back and verifies object identity is preserved.
 - Commit: `56039c70`.
 - This adds coverage, not a claim of successful execution: the repository's Actions jobs have continued failing without exposed step/log metadata, and no local Go test run was available.
+
+
+## 2026-12-06 — AST interface dispatch validation and Property Set syntax
+
+- Hardened `remapInterfaceArgumentNames` to return errors and validate AST named arguments against the static interface signature before dispatch. Unknown implementation-only names can no longer pass through the interface view; missing implementation parameter positions are rejected.
+- Updated AST-based method/getter and indexed Property Let/Set dispatch paths to propagate mapping errors.
+- Added `TestRemapInterfaceASTArgumentsRejectsUnknownNames` for case-insensitive mapping and invalid names/signatures.
+- Added `TestInterfaceViewPropertySetThroughVBAAssignmentSyntax`, exercising `Set slot.Value = payload` and reading the same object back through the interface.
+- Commits: `af595ce5` (fix), `0c92d817` (tests).
+- Verification remains pending: CI has not supplied usable step/log output, and no local Go test run was performed.
