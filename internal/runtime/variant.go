@@ -354,6 +354,56 @@ func coerceDeclaredValue(expected, actual Variant) (Variant, error) {
 	return Convert(actual, expected.Kind())
 }
 
+// EqualUDTDeclarationShape reports whether two UDT defaults carry the same
+// recursive declaration shape. Field names are case-insensitive, while field
+// count, Variant kinds, nested UDT identities, Enum annotations, and array
+// element declarations must match. Scalar field values are deliberately ignored.
+func EqualUDTDeclarationShape(expected, actual Variant) bool {
+	if expected.Kind() != actual.Kind() {
+		return false
+	}
+	switch expected.Kind() {
+	case UserDefinedKind:
+		expectedName, expectedNameErr := expected.UserDefinedTypeName()
+		actualName, actualNameErr := actual.UserDefinedTypeName()
+		expectedIdentity, expectedIdentityErr := expected.UserDefinedTypeIdentity()
+		actualIdentity, actualIdentityErr := actual.UserDefinedTypeIdentity()
+		if expectedNameErr != nil || actualNameErr != nil || expectedIdentityErr != nil || actualIdentityErr != nil ||
+			!strings.EqualFold(expectedName, actualName) || expectedIdentity != actualIdentity {
+			return false
+		}
+		expectedFields, expectedFieldsErr := expected.Fields()
+		actualFields, actualFieldsErr := actual.Fields()
+		if expectedFieldsErr != nil || actualFieldsErr != nil || len(expectedFields) != len(actualFields) {
+			return false
+		}
+		actualByName := make(map[string]Variant, len(actualFields))
+		for name, value := range actualFields {
+			actualByName[strings.ToLower(name)] = value
+		}
+		for name, expectedField := range expectedFields {
+			actualField, ok := actualByName[strings.ToLower(name)]
+			if !ok || !EqualUDTDeclarationShape(expectedField, actualField) {
+				return false
+			}
+		}
+		return true
+	case ArrayKind:
+		expectedDefault, expectedErr := expected.ArrayElementDefault()
+		actualDefault, actualErr := actual.ArrayElementDefault()
+		return expectedErr == nil && actualErr == nil && EqualUDTDeclarationShape(expectedDefault, actualDefault)
+	default:
+		if expected.Kind() == LongKind {
+			wantName, wantIdentity, wantAnnotated := expected.EnumType()
+			gotName, gotIdentity, gotAnnotated := actual.EnumType()
+			if wantAnnotated || gotAnnotated {
+				return wantAnnotated && gotAnnotated && strings.EqualFold(wantName, gotName) && wantIdentity == gotIdentity
+			}
+		}
+		return true
+	}
+}
+
 func validateUDTIdentityGraph(expected, actual Variant) error {
 	mismatch := func() error {
 		return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
