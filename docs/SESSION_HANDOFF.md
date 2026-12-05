@@ -810,3 +810,9 @@ undefined
 - Updated the UDT aggregate array projection path to use the same interface-aware check.
 - Commits: `b733eb82` (identity semantics), `5a689205` (array-field call site).
 - This change specifically addresses interface declaration identity versus concrete class identity; CI runner availability remains unresolved.
+
+
+### CI follow-up — interface-aware identity validation
+
+- Latest run `47573756623` targets `5a689205` and failed before runner startup.
+- Both Go 1.23 jobs have `runner_id: 0`, empty runner names, and no steps. No compilation or test execution occurred; all interface-array changes remain unverified by CI.
