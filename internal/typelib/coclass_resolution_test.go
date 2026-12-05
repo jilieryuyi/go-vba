@@ -42,8 +42,8 @@ func TestResolveCoClassInterfacesWithProviderResolvesQualifiedAliases(t *testing
 	if len(got.Implemented) != 2 || got.Implemented[0].Key() != widget.Identity(extID).Key() {
 		t.Fatalf("implemented interfaces = %#v", got.Implemented)
 	}
-	if len(got.Sources) != 2 || got.Sources[0].Key() != events.Identity(extID).Key() {
-		t.Fatalf("source interfaces = %#v", got.Sources)
+	if len(got.Sources) != 1 || got.Sources[0].Key() != events.Identity(extID).Key() {
+		t.Fatalf("source interfaces should be identity-deduplicated: %#v", got.Sources)
 	}
 }
 
