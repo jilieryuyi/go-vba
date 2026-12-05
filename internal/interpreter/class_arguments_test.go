@@ -1155,3 +1155,42 @@ func TestClassPropertySetterSharedPlannerRejectsPositionalAfterNamedBeforeMutati
 		t.Fatalf("property value changed before invalid binding was rejected: %v", after)
 	}
 }
+
+
+func TestImplicitPropertyGetUsesSharedOptionalArgumentBinder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "ImplicitGetterBinding",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "Value",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{
+					{Name: "fallback", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("42")},
+				},
+				Body: parseStatementsForContext("Value = fallback"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	object, err := ctx.Evaluate(parseExpressionForContext("New ImplicitGetterBinding"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", object); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("implicit Property Get value = %v, want 42", value)
+	}
+}
