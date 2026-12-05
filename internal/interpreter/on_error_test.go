@@ -1204,3 +1204,50 @@ func TestOnErrorGoToMinusOneClearsAndDisablesCurrentHandler(t *testing.T) {
 		t.Fatalf("error policy after GoTo -1 = label %q, active=%t resumeNext=%t; want disabled", ctx.errorLabel, ctx.handlerActive, ctx.resumeNext)
 	}
 }
+
+
+func TestOnErrorResumeRetriesNestedFaultWithoutRepeatingEarlierSideEffects(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"counter": runtime.Long(0),
+		"divisor": runtime.Long(0),
+		"quotient": runtime.Long(0),
+		"afterInner": runtime.Long(0),
+		"result": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"If True Then\n" +
+			"counter = counter + 1\n" +
+			"quotient = 10 / divisor\n" +
+			"afterInner = counter + 100\n" +
+			"End If\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Done:\n" +
+			"result = counter",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the nested failing statement: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 1,
+		"quotient": 5,
+		"afterInner": 101,
+		"result": 1,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
