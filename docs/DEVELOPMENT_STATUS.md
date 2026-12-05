@@ -1,3 +1,11 @@
+## 2026-12-06 — Validate provider snapshots before alias resolution
+
+- `loadResolvedTypeLibrary` now runs structural `Library.Validate()` after provider identity verification and before resolving names from the returned snapshot.
+- This aligns direct provider-backed alias resolution with dependency-graph loading, which already rejects malformed dependency metadata.
+- Added a regression where a provider returns duplicate type names with conflicting kinds; resolution must fail at the provider boundary.
+- Commits: `5076c6a1` (fix), `17f2205d` (test), `ee9c325a` (devlog).
+- Local Go tests not executed; CI verification pending.
+
 ## 2026-12-06 — Canonical Type Library identity in project resolution
 
 - Replaced duplicated provider identity comparisons in both single-project and project-graph resolution with `typelib.Identity.Key()`.
