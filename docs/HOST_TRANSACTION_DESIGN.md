@@ -118,6 +118,17 @@ type HostArgumentSnapshot struct {
 
 事务路径与旧路径必须在同一调用内互斥选择，不能先提交事务的一部分，再对剩余 location 使用 CAS/compensation。
 
+## 8.1 Phase B 参考模型补充：事务域与 location scope
+
+内存参考模型现已覆盖 coordinator/domain 全有或全无协商，以及 Begin 的 location scope：
+
+- 所有参与 location 必须提供相同且非空的 coordinator identity 与 transaction domain identity。
+- 任一 location 跨 coordinator/domain、缺失身份或不存在时，必须在 Begin 前拒绝；不得创建半初始化事务。
+- 通过校验后，coordinator 只为 canonical location 集合建立快照；不相关 Host location 不进入该事务的可读/可写范围。
+- 相同 canonical location 的 alias 只进入一次事务 location 集合。
+
+对应 test-only 模型：`memoryHostTransactionCoordinator.beginForLocations`；测试覆盖单次 Begin、alias 去重、快照范围限制、混合 domain 预检拒绝和未知 location 预检拒绝。该模型仍不是公共 Adapter API，也没有接入 Session。
+
 ## 9. 实施前必须回答的问题
 
 1. 公共 API 是由 Session 注册一个 coordinator，还是由每个 Host reference 暴露 coordinator capability？
