@@ -11727,3 +11727,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The existing argument planner/value binder already represents omitted Optional Variant with `runtime.Missing()`; this batch adds a regression boundary and does not claim a production runtime fix.
 - Test commit: `7e405019`; import-order correction: `8b6caae6`; devlog: `docs/devlog/DEVLOG_2026-12-06_OPTIONAL_VARIANT_MISSING_EMPTY_NOTHING.md`.
 - No local Go test execution was performed. No CI run is confirmed for the latest commits; verification remains pending.
+
+## 2026-12-06 — IsMissing intrinsic
+
+- Registered the VBA `IsMissing` intrinsic. It returns True only for the internal Missing sentinel and False for explicit Empty, Nothing, and ordinary values.
+- Added real procedure-call integration coverage for omitted Optional Variant, Empty, Nothing, scalar input, and invalid arity.
+- Implementation commit: `95b8020f`; regression tests: `5481302c`; devlog: `docs/devlog/DEVLOG_2026-12-06_ISMISSING_INTRINSIC.md`.
+- Verification remains pending: no local Go test run or successful CI run is confirmed for this batch.
