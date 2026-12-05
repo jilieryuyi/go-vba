@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 )
@@ -12,13 +13,21 @@ import (
 func validateProcedureParameters(parameters []*ast.Parameter, allowParamArray bool) (required, paramArrayIndex int, err error) {
 	paramArrayIndex = -1
 	optionalSeen := false
+	seenNames := make(map[string]struct{}, len(parameters))
 	for i, parameter := range parameters {
 		if parameter == nil {
 			return 0, -1, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
 		}
+		nameKey := strings.ToLower(strings.TrimSpace(parameter.Name))
+		if nameKey != "" {
+			if _, exists := seenNames[nameKey]; exists {
+				return 0, -1, fmt.Errorf("%w: duplicate parameter name %q", ErrUnsupportedArgument, parameter.Name)
+			}
+			seenNames[nameKey] = struct{}{}
+		}
 		if parameter.ParamArray {
 			if !allowParamArray || optionalSeen || paramArrayIndex >= 0 ||
-				i != len(parameters)-1 || parameter.Optional ||
+				i != len(parameters)-1 || parameter.Optional || parameter.Default != nil ||
 				parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
 				return 0, -1, fmt.Errorf("%w: invalid ParamArray parameter %s", ErrUnsupportedArgument, parameter.Name)
 			}
