@@ -9506,3 +9506,10 @@
 - Added a two-order regression for distinct ByRef wrappers sharing one logical location while exposing different opaque handles.
 - Confirms Begin receives one location and the first argument's handle, independent of subsequent alias wrapper details; one commit and one version increment are expected.
 - Commits: `b954ea9`, correction `00f683c`. Test execution is not yet verified due to runner startup failures and unavailable local Go execution.
+
+
+## 2026-12-05 — UDT Host array default structure
+
+- Host UDT array metadata now validates more than declaration identity: element defaults must match the declared UDT field names and Variant kinds, with case-insensitive names and recursive nested UDT validation.
+- Added regression cases for missing, extra, and wrongly typed fields, plus a valid case-insensitive field-name case.
+- Commits: `2c11e19` implementation; `43804de` tests. Execution remains unverified pending a functioning Go test runner.
