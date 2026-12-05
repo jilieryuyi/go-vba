@@ -889,3 +889,23 @@ func TestErrRaiseOptionalSourceReuseAndExplicitEmpty(t *testing.T) {
 		t.Fatalf("explicit Empty Err.Source = %q, want empty string", state.source)
 	}
 }
+
+
+func TestErrClearPreservesErrorFunctionAfterHandledRuntimeError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("divisor", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Double(0)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\nresult = 1 / divisor\nErr.Clear")); err != nil {
+		t.Fatalf("execute handled error and Err.Clear: %v", err)
+	}
+	for name, want := range map[string]int64{"Err.Number": 0} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil { t.Fatal(err) }
+		if got, valueErr := value.Int64(); valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("Error()"))
+	if err != nil { t.Fatal(err) }
+	if got, textErr := value.Text(); textErr != nil || got != "Division by zero" {
+		t.Errorf("Error() after Err.Clear = %q, %v; want last raised division error", got, textErr)
+	}
+}
