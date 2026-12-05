@@ -10266,3 +10266,13 @@ Next: fixture-based import round trips and additional property index parameter e
 - Implementation commit: `06ab1319f4ce5d794f4a0d189b8c7fa6ec585e86`; regression commit: `2e2db58bd58c60d30f20834a7560e847dfe631bf`.
 - Verification: Actions run #7584 is queued for the regression commit. No test-pass claim is made until a runner executes the Go steps.
 - Next: add fixture-based import round trips for FUNCDESC/PARAMDESC/VARDESC metadata, then run formatting, focused tests, full tests, race, and vet on a functioning runner.
+
+
+## 2026-12-05 — TypeLib importer metadata edge cases
+
+- Added regression coverage for explicit parameter semantics when PARAMDESC flags are absent: ByRef, ParamArray, Optional, and a present-but-empty default value remain distinct from raw PARAMFLAGS.
+- Added coverage proving `HasParamFlags=true` with a zero bitset is preserved, rather than being conflated with an absent PARAMDESC flag field.
+- Added import/clone coverage for library major/minor/LCID, type GUID and hidden/restricted flags, and member default/hidden/restricted metadata.
+- Test commit: `3c21cda47c85df717aaf66e7edec1cdad62758ae`.
+- CI status: workflow uses `ubuntu-latest`, but recent jobs terminate with `runner_id=0` and no steps. Tests are not verified; no pass is claimed.
+- Next: add a deterministic fixture corpus and import-normalize-export round-trip assertions, then restore a functioning CI runner to execute gofmt, `go test ./...`, and `go vet ./...`.
