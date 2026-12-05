@@ -161,6 +161,7 @@ func TestLibraryValidateRejectsInvalidAutomationMetadata(t *testing.T) {
 			name: "retval and lcid",
 			edit: func(library *Library) {
 				parameter := &library.Types[0].Members[0].Parameters[0]
+				parameter.Direction = DirectionOut
 				parameter.IsRetval = true
 				parameter.IsLCID = true
 			},
