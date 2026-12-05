@@ -54,3 +54,10 @@ Windows-only tests were added but not executed locally. Recent GitHub Actions ru
 - Dispatch ByRef synchronization is one-shot because successful decoding transfers pointer ownership out of the native cell. Repeated Sync calls no longer reinterpret the cleared cell as Nothing.
 - Failed writeback cleanup does not close the caller's original wrapper when COM returned the same pointer.
 - Commits: `5ee24708`, `71f168f8`, `1d9ef427`, `753bb820`.
+
+
+## Final review corrections
+
+- Fixed a missing local error declaration in the AddRef call path and ensured all cleanup paths pass the original wrapper as a preserved reference.
+- When COM returns the unchanged original pointer, the adapter now releases the temporary AddRef before clearing the native pointer cell. If Release fails, the pointer remains in the cell for cleanup retry.
+- Commits: `d2b978bc`, `dd29a927`, `44660102`.
