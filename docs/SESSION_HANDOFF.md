@@ -983,3 +983,18 @@ Next:
 2. Inspect whether descriptor values (especially opaque Handle) are mutable references; document snapshot ownership and avoid copying opaque handles that adapters expect to remain identity-stable.
 3. Add conformance coverage for Identity() returning empty or changing between calls, and for alias descriptors that disagree on declaration metadata.
 4. Continue with concurrent transaction/version-conflict semantics.
+
+
+## 2026-12-06 continuation — Descriptor snapshot and alias handle contract
+
+- Clarified `HostArgumentTransactionReference` semantics: it is sampled once per supplied ByRef argument during preflight. The descriptor is captured as a value; its opaque Handle is not deep-copied and remains adapter-owned/valid through transaction Close.
+- Clarified alias canonicalization: when descriptors share `Location.Identity`, the first supplied argument's descriptor wins. Its Handle is passed to Begin and mapped to every alias argument. Later alias Handles are intentionally ignored; this makes the existing canonical-first implementation explicit and deterministic.
+- Added `TestBeginHostArgumentTransactionUsesFirstDescriptorHandleForAllAliases`, using distinct pointer handles for the same identity and asserting deduplication plus canonical handle propagation to both argument indices.
+- Commits: 8f9c54f0 (runtime contract), be297463 (regression).
+- No successful Go test run is confirmed. Earlier Actions failures occurred before runner allocation.
+
+Next:
+1. Validate this new test against the current `finish` lifecycle and compile it on a functioning Go runner.
+2. Add a regression for a descriptor provider whose returned descriptor is mutated after sampling; ensure invocation uses the captured descriptor values rather than re-querying the provider.
+3. Consider whether alias arguments with incompatible declared types should be rejected during preflight or validated at each conversion boundary; inspect current argument binding/conversion code before choosing.
+4. Continue version-conflict and array/scalar overlapping-location coverage.
