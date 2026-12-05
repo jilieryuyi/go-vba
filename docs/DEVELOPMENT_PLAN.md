@@ -1,3 +1,14 @@
+## 2026-12-05 — External Automation direction validation matrix
+
+- [x] Reject malformed non-empty parameter directions during semantic external-member binding.
+- [x] Reject malformed non-empty parameter directions at the final dispatch request boundary.
+- [x] Preserve empty/unspecified direction compatibility in both layers.
+- [ ] Add a shared table-driven matrix across Type Library validation, semantic binding, and dispatch request construction.
+- [ ] Run gofmt, focused tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a functioning Go 1.23 runner.
+- [ ] Diagnose the Actions runner-allocation failure independently of source changes.
+
+---
+
 ## 2026-12-05 — External Automation parameter direction validation
 
 - [x] Reject unknown non-empty parameter directions at the final dispatch boundary.
