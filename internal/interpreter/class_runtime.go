@@ -1439,45 +1439,29 @@ func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration
 		return runtime.Variant{}, signatureErr
 	}
 	indexCount := len(indexParameters)
-	positions := make([]int, len(supplied))
-	assigned := make([]bool, indexCount)
-	nextPosition := 0
-	seenNamed := false
-
-	// Resolve the entire argument layout before evaluating Optional defaults or
-	// constructing ByRef cells. This mirrors source-call preflight behavior.
+	inputs := make([]argumentPositionInput, len(supplied))
 	for i, argument := range supplied {
-		position := -1
-		name := strings.TrimSpace(argument.Name)
-		if name != "" {
-			seenNamed = true
-			position = findNamedParameterIndex(indexParameters, name, indexCount)
-			if position < 0 {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: property setter %s has no index parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedure.Name, name)
-			}
-		} else {
-			if seenNamed {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: positional property index follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
-			position = nextUnassignedParameterIndex(assigned, nextPosition, indexCount)
-			nextPosition = position + 1
-			if position >= indexCount {
-				return runtime.Variant{}, fmt.Errorf("%w: %w: too many property setter index arguments", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
+		missing := argument.Value.Kind() == runtime.MissingKind
+		if missing && !indexParametersHasOptionalName(indexParameters, argument.Name, indexCount) && strings.TrimSpace(argument.Name) != "" {
+			return runtime.Variant{}, fmt.Errorf("%w: %w: required property setter index argument %s cannot be Missing", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, strings.TrimSpace(argument.Name))
 		}
-		if assigned[position] {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: property setter index %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, indexParameters[position].Name)
+		inputs[i] = argumentPositionInput{
+			Name: strings.TrimSpace(argument.Name),
+			// Property setters accept Missing for any Optional index with a
+			// declared default; unlike an omitted source Optional Variant,
+			// this host-facing placeholder requests default initialization.
+			Missing: false,
+			HasReference: argument.Reference != nil,
+			HasValue: true,
 		}
-		if argument.Value.Kind() == runtime.MissingKind && !indexParameters[position].Optional {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: required property setter index argument %s cannot be Missing", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, indexParameters[position].Name)
-		}
-		assigned[position] = true
-		positions[i] = position
 	}
-	for i, parameter := range indexParameters {
-		if !assigned[i] && !parameter.Optional {
-			return runtime.Variant{}, fmt.Errorf("%w: %w: missing property setter index argument %s", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
-		}
+	positions, planErr := planArgumentPositions(indexParameters, inputs, -1, procedure.Name)
+	if planErr != nil {
+		return runtime.Variant{}, planErr
+	}
+	assigned := make([]bool, indexCount)
+	for _, position := range positions {
+		assigned[position] = true
 	}
 
 	arguments := make([]procedureArgument, len(procedure.Parameters))
