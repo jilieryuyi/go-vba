@@ -281,3 +281,71 @@ func TestResolvedTypeIdentityKeyCanonicalizesBuiltinsAndSeparatesExternalLibrari
 		t.Fatal("same-named external types from different libraries shared identity")
 	}
 }
+
+
+func TestArrayTypeDescriptorValidatesRankAndBounds(t *testing.T) {
+	longType := ResolvedType{Name: "Long", Kind: IntrinsicType}
+	cases := []struct {
+		name string
+		array ArrayTypeDescriptor
+	}{
+		{"fixed array requires rank", ArrayTypeDescriptor{Element: longType}},
+		{"negative rank", ArrayTypeDescriptor{Element: longType, Rank: -1, Dynamic: true}},
+		{"bound count must match rank", ArrayTypeDescriptor{Element: longType, Rank: 2, Bounds: []ArrayDimension{{Lower: 0, Upper: 2}}}},
+		{"invalid inclusive bounds", ArrayTypeDescriptor{Element: longType, Rank: 1, Bounds: []ArrayDimension{{Lower: 3, Upper: 2}}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.array.Validate(); !errors.Is(err, ErrInvalidArrayType) {
+				t.Fatalf("Validate() = %v, want ErrInvalidArrayType", err)
+			}
+		})
+	}
+	if err := (ArrayTypeDescriptor{Element: longType, Dynamic: true}).Validate(); err != nil {
+		t.Fatalf("unranked dynamic array should be valid: %v", err)
+	}
+}
+
+func TestArrayTypeDescriptorCompatibilityUsesElementIdentityRankAndBounds(t *testing.T) {
+	long := ResolvedType{Name: "Long", Kind: IntrinsicType}
+	otherLong := ResolvedType{Name: "long", Kind: IntrinsicType}
+	foreignRecord := ResolvedType{Name: "Record", Kind: UserDefinedType, ProjectIdentity: "ProjectB", ModuleName: "Types"}
+	localRecord := ResolvedType{Name: "Record", Kind: UserDefinedType, ProjectIdentity: "ProjectA", ModuleName: "Types"}
+
+	base := ArrayTypeDescriptor{Element: long, Rank: 2, Bounds: []ArrayDimension{{Lower: 1, Upper: 3}, {Lower: -2, Upper: 2}}}
+	equivalent := ArrayTypeDescriptor{Element: otherLong, Rank: 2, Bounds: []ArrayDimension{{Lower: 1, Upper: 3}, {Lower: -2, Upper: 2}}}
+	if !base.CompatibleWith(equivalent) {
+		t.Fatal("case-insensitive intrinsic element type and identical shape should be compatible")
+	}
+	mismatch := []struct {
+		name string
+		array ArrayTypeDescriptor
+	}{
+		{"rank", ArrayTypeDescriptor{Element: long, Rank: 1, Bounds: []ArrayDimension{{Lower: 1, Upper: 3}}}},
+		{"first lower bound", ArrayTypeDescriptor{Element: long, Rank: 2, Bounds: []ArrayDimension{{Lower: 0, Upper: 3}, {Lower: -2, Upper: 2}}}},
+		{"second upper bound", ArrayTypeDescriptor{Element: long, Rank: 2, Bounds: []ArrayDimension{{Lower: 1, Upper: 3}, {Lower: -2, Upper: 3}}}},
+		{"different UDT project", ArrayTypeDescriptor{Element: foreignRecord, Rank: 2, Bounds: base.Bounds}},
+	}
+	for _, tc := range mismatch {
+		if base.CompatibleWith(tc.array) {
+			t.Errorf("%s mismatch was accepted", tc.name)
+		}
+	}
+	if (ArrayTypeDescriptor{Element: localRecord, Rank: 1, Dynamic: true}).CompatibleWith(
+		ArrayTypeDescriptor{Element: foreignRecord, Rank: 1, Dynamic: true},
+	) {
+		t.Fatal("same-named UDTs from different projects must not share array element identity")
+	}
+}
+
+func TestDynamicArrayShapeCanBeCompletedWithoutChangingElementType(t *testing.T) {
+	element := ResolvedType{Name: "String", Kind: IntrinsicType}
+	unranked := ArrayTypeDescriptor{Element: element, Dynamic: true}
+	ranked := ArrayTypeDescriptor{Element: element, Rank: 3, Dynamic: true}
+	if !unranked.CompatibleWith(ranked) {
+		t.Fatal("unranked dynamic declaration should accept a later known rank")
+	}
+	if ranked.CompatibleWith(ArrayTypeDescriptor{Element: element, Rank: 2, Dynamic: true}) {
+		t.Fatal("two different known dynamic ranks must not be compatible")
+	}
+}
