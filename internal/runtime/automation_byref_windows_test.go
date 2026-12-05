@@ -227,7 +227,7 @@ func TestNativeAutomationSafeArrayByRefReplacesPointerAndWritesBack(t *testing.T
 	if got := value.Value.([]AutomationValue)[0].Value.(int32); got != 42 {
 		t.Fatalf("replacement first element = %d, want 42", got)
 	}
-	got, err := written.Array()
+	got, err := written.Elements()
 	if err != nil { t.Fatalf("caller writeback array: %v", err) }
 	if len(got) != 2 { t.Fatalf("caller writeback length = %d, want 2", len(got)) }
 	if err := argument.Sync(); err != nil { t.Fatalf("second Sync should be safe: %v", err) }
