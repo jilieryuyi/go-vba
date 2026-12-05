@@ -2620,3 +2620,44 @@ func TestGoToFromNestedForBodyExitsLoopAndTargetsProcedureLabel(t *testing.T) {
 		t.Errorf("executeDepth = %d after GoTo, want 0", ctx.executeDepth)
 	}
 }
+
+
+func TestLoopExitCannotEscapeCalledProcedure(t *testing.T) {
+	tests := []struct {
+		name       string
+		childBody  string
+		callerBody string
+	}{
+		{
+			name:       "Exit For",
+			childBody:  "Exit For",
+			callerBody: "For i = 1 To 2\nChildExit\nNext i",
+		},
+		{
+			name:       "Exit Do",
+			childBody:  "Exit Do",
+			callerBody: "Do While True\nChildExit\nLoop",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("i", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			module := &ast.Module{Name: "LoopExitBoundary", Declarations: []ast.Declaration{
+				procedure("ChildExit", ast.SubProcedure, nil, nil, test.childBody),
+			}}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatal(err)
+			}
+			err := ctx.Execute(parseStatementsForContext(test.callerBody))
+			if !errors.Is(err, ErrInvalidExitTarget) {
+				t.Fatalf("caller execution error = %v, want ErrInvalidExitTarget", err)
+			}
+			if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+				t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
+			}
+		})
+	}
+}
