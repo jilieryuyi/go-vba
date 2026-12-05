@@ -8947,3 +8947,14 @@ Next implementation batch: thread `ResolvedType.IdentityKey()` into array elemen
 - Verification: CI has not yet provided test execution evidence for this batch; no pass is claimed.
 
 Next: connect `ArrayTypeDescriptor` to declaration registration and ReDim preflight. Resolve element types through `ProjectScopes`, retain project/module identity, derive static bounds only from validated constant expressions, and keep runtime array storage separate from semantic declaration metadata. Add rollback tests for conflicting redeclarations and nested UDT array element types.
+
+
+## 2026-12-05 — Fixed/dynamic array contract tightening
+
+- Tightened descriptor validation so fixed arrays must provide one inclusive bound pair per dimension; malformed fixed declarations cannot enter compatibility checks as partially-described shapes.
+- Fixed and dynamic array declarations are no longer considered interchangeable merely because their element type and rank match.
+- Added regressions for fixed arrays missing bounds and fixed/dynamic declaration mismatch.
+- Commits: implementation `d80c881779504d625ea78a9cc30ee3f3f7d6d063`; tests `0e7445b89cbcdf0bc2e21ae77721554c242b60c3`.
+- CI remains unverified: the Go 1.23 job has returned no executable steps; a rerun was requested.
+
+Next: integrate array descriptors into semantic declaration indexing. Fixed arrays should derive rank and inclusive bounds from validated constant expressions; dynamic declarations should retain dynamic storage semantics and defer shape to ReDim. Do not collapse fixed and dynamic array contracts.
