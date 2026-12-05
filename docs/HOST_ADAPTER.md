@@ -84,6 +84,17 @@ result, err := client.InvokeReferencedPublicProcedure(
 
 一个 Session 及其对象必须由宿主串行访问；当前不承诺并发安全。GoVBA 不实现 Excel、Word 或 PowerPoint 对象模型，宿主应通过该调用边界连接自己的 Office 内核。
 
+## HostError 的多重 Cause 与 VBA 错误映射
+
+宿主可以用 `errors.Join` 将平台错误与额外诊断原因组合后传入 `runtime.NewHostError`。GoVBA 的错误映射按以下规则处理：
+
+- HostError 提供非零 VBA 错误号时，该错误号和描述优先，不被 Cause 中可识别的解释器错误覆盖。
+- HostError 错误号为 0 时，运行时尝试根据 Cause 链识别标准 VBA 错误，例如 `fs.ErrPermission` 映射为错误 70。
+- HostError 显式提供的 Description、Source、HelpFile、HelpContext 在上述分类过程中保留。
+- `errors.Join` 中的各个 Cause 均应继续可通过 `errors.Is` / `errors.As` 检查；附加诊断原因不会因 VBA 错误号分类而丢失。
+
+这使 Office 内核适配器可以同时提供稳定的 VBA 错误语义和底层存储/自动化提供程序的诊断信息。
+
 ## Err.LastDllError 与宿主 DLL 调用
 
 宿主通过公开 API `Session.RecordLastDllError(value int32)` 将最近一次原生 DLL 调用的系统错误码写入当前 Session 的 VBA Err 状态。应在 DLL 调用返回后立即记录，避免后续操作覆盖操作系统的线程局部 last-error 值。
