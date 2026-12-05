@@ -38,3 +38,5 @@ Added `TestHostProcedureUDTAliasesRequireMatchingDeclarationIdentity` (`5ffee33e
 - Added `TestHostProcedureUDTAliasesAcceptSameDeclarationIdentity` (`7d452e0c`): two ByRef parameters referring to the same module-local UDT declaration may share one Host storage identity, with the canonical wrapper sampled once. This complements the distinct-UDT rejection regression.
 
 - Added `TestHostProcedureEnumAliasesAcceptMatchingDeclarationIdentity` (`c55df7e3`): two ByRef parameters resolving to the same module-local Enum declaration may alias one Host storage location; the canonical wrapper is read once. The distinct-Enum rejection test remains the negative counterpart.
+
+- Added `TestHostProcedureClassAliasesRequireMatchingDeclarationIdentity` (`35640c53`): ByRef Host aliases declared with the same registered Class identity are accepted; aliases declared with different Class identities are rejected before Host reads or writes.
