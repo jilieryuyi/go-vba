@@ -59,7 +59,19 @@ func TestQualifiedModuleOptionalDefaultUsesDeclaringModuleDuringRealCall(t *test
 		t.Fatalf("optional default result = %v (%v), want 42 from declaring module seed=40", value, err)
 	}
 
-	ownerSeed, err := ctx.Evaluate(parseExpressionForContext("OptionalOwner.ReadSeed()"))
-	_ = ownerSeed
-	_ = err
+	for _, tc := range []struct {
+		module string
+		want   int64
+	}{
+		{module: "OptionalOwner", want: 40},
+		{module: "OptionalCaller", want: 7},
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(tc.module + ".ReadSeed()"))
+		if err != nil {
+			t.Fatalf("read %s seed: %v", tc.module, err)
+		}
+		if number, convErr := got.Int64(); convErr != nil || number != tc.want {
+			t.Fatalf("%s seed = %v (%v), want %d", tc.module, got, convErr, tc.want)
+		}
+	}
 }
