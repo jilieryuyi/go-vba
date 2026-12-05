@@ -1,3 +1,15 @@
+## 2026-12-05 — Type Library snapshot round-trip for raw Automation flags
+
+- Added codec regression coverage proving `MarshalLibrary` / `UnmarshalLibrary` preserve raw VARDESC `VARFLAGS`, FUNCDESC `FUNCFLAGS`, and PARAMDESC `PARAMFLAGS`, including unknown high bits.
+- The fixture covers both module-level and type-level variables, external variable type qualification, ByRef metadata, Optional/HasDefault state, and a typed default value.
+- The test asserts full structural equality after the snapshot round trip and checks the semantic VARFLAGS helpers remain correct after restoration.
+- Commit: `7944ebf01ac44899bd60fc65cd0ba713313594fd`.
+- CI/test execution remains unverified; no pass is claimed.
+
+Next: extend codec coverage to full property accessor families (Get/Put/PutRef, DISPID, index names/order, default member metadata), then add project graph tests for shared transitive dependencies and cycle handling.
+ 
+---
+
 ## 2026-12-05 — Semantic VARDESC / VARFLAGS accessors
 
 - Added `Variable.HasFlag` for querying raw VARFLAGS bits, including unknown/future bits that the portable model intentionally preserves.
