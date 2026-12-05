@@ -172,6 +172,9 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 		if err := validateVariables("type "+typ.Name, typ.Variables); err != nil {
 			return err
 		}
+		if err := validatePropertyAccessorIndexTypeIdentities(ctx, provider, l, typ); err != nil {
+			return err
+		}
 		if typ.DefaultInterfaceRef != nil {
 			identity, err := l.ResolveTypeReferenceDescriptor(ctx, provider, *typ.DefaultInterfaceRef)
 			if err != nil {
@@ -267,3 +270,69 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 	}
 	return nil
 }
+
+
+func validatePropertyAccessorIndexTypeIdentities(ctx context.Context, provider Provider, library *Library, typ *Type) error {
+	if typ == nil {
+		return nil
+	}
+	seen := make(map[string]bool)
+	for _, member := range typ.Members {
+		if member.InvokeKind != InvokePropertyGet && member.InvokeKind != InvokePropertyPut &&
+			member.InvokeKind != InvokePropertyPutRef {
+			continue
+		}
+		key := strings.ToLower(strings.TrimSpace(member.Name))
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		get, put, putRef := typ.FindPropertyAccessors(member.Name)
+		var accessors []*Member
+		for _, accessor := range []*Member{get, put, putRef} {
+			if accessor != nil {
+				accessors = append(accessors, accessor)
+			}
+		}
+		if len(accessors) < 2 {
+			continue
+		}
+		indexParameters := func(accessor *Member) []Parameter {
+			parameters := visibleAutomationPropertyParameters(accessor)
+			if accessor.InvokeKind == InvokePropertyPut || accessor.InvokeKind == InvokePropertyPutRef {
+				if len(parameters) == 0 {
+					return nil
+				}
+				parameters = parameters[:len(parameters)-1]
+			}
+			return parameters
+		}
+		canonical := indexParameters(accessors[0])
+		for _, accessor := range accessors[1:] {
+			candidate := indexParameters(accessor)
+			if len(canonical) != len(candidate) {
+				continue // Structural validation reports the arity mismatch.
+			}
+			for i := range canonical {
+				left, right := canonical[i], candidate[i]
+				if strings.TrimSpace(left.Type) == "" || strings.TrimSpace(right.Type) == "" {
+					continue
+				}
+				leftIdentity, err := library.ResolveTypeReferenceInLibrary(ctx, provider, left.TypeLibrary, left.Type)
+				if err != nil {
+					return fmt.Errorf("type %q property %q index parameter %q: %w", typ.Name, member.Name, left.Name, err)
+				}
+				rightIdentity, err := library.ResolveTypeReferenceInLibrary(ctx, provider, right.TypeLibrary, right.Type)
+				if err != nil {
+					return fmt.Errorf("type %q property %q index parameter %q: %w", typ.Name, member.Name, right.Name, err)
+				}
+				if leftIdentity.Key() != rightIdentity.Key() {
+					return fmt.Errorf("type %q property %q has incompatible resolved index parameter %q types %q and %q",
+						typ.Name, member.Name, left.Name, left.Type, right.Type)
+				}
+			}
+		}
+	}
+	return nil
+}
+
