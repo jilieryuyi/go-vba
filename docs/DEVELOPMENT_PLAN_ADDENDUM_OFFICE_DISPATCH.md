@@ -1,0 +1,18 @@
+# Development Plan Addendum — Office Dispatch Fixtures
+
+This addendum records completed work that follows the 2026-12-05 Runtime Dispatch metadata fidelity section in `DEVELOPMENT_PLAN.md`.
+
+## Completed
+
+- [x] Add an Office-style method signature fixture with BSTR input, LCID metadata, and an [out, retval] IDispatch result.
+- [x] Verify LCID and retval are projected as reserved Missing slots while retaining raw PARAMFLAGS.
+- [x] Verify PropertyPut and PropertyPutRef remain distinct in the runtime-neutral dispatch request.
+- [x] Verify inconsistent normalized LCID/retval metadata is rejected at the dispatch boundary.
+
+Implementation: `internal/interpreter/office_dispatch_fixture_test.go`.
+
+## Still open
+
+- [ ] Exercise the fixtures through imported `LibraryDescriptor` / `ImportLibrary` metadata rather than hand-built normalized members.
+- [ ] Add adapter contract tests for named property-put value ordering, LCID omission, retval normalization, and returned object identity.
+- [ ] Run focused tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a functioning Go 1.23 runner. Do not mark verification complete while Actions jobs fail before producing steps/logs.
