@@ -1157,3 +1157,21 @@ func TestExecuteLSetFixedLengthStringFromVBASource(t *testing.T) {
 	actual, err := got.Text()
 	if err != nil || actual != "abc  " { t.Fatalf("destination = %q, %v; want %q", actual, err, "abc  ") }
 }
+
+
+func TestExecuteRSetFixedLengthStringFromVBASource(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.Variables.Declare("destination", runtime.String("xxxxx"), false); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.Declare("source", runtime.String("abc"), false); err != nil { t.Fatal(err) }
+	ctx.Variables.values[normalizeIdentifier("destination")].fixedStringLength = 5
+	tokens, lexDiagnostics := lexer.New("RSet destination = source").Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("lexer diagnostics: %+v", lexDiagnostics) }
+	statements, parseDiagnostics := parser.New(tokens).ParseStatements()
+	if len(parseDiagnostics) != 0 { t.Fatalf("parser diagnostics: %+v", parseDiagnostics) }
+	if len(statements) != 1 { t.Fatalf("got %d statements, want 1", len(statements)) }
+	if err := ctx.ExecuteStatement(statements[0]); err != nil { t.Fatalf("execute RSet: %v", err) }
+	got, err := ctx.Variables.Get("destination")
+	if err != nil { t.Fatal(err) }
+	actual, err := got.Text()
+	if err != nil || actual != "  abc" { t.Fatalf("destination = %q, %v; want %q", actual, err, "  abc") }
+}
