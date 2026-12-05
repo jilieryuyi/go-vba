@@ -38,3 +38,34 @@ func TestMapErrorPreservesOuterWrapperAroundHostWithoutCause(t *testing.T) {
 		t.Fatal("outer adapter sentinel was lost from the mapped cause chain")
 	}
 }
+
+
+func TestMapErrorPreservesDirectHostErrorTypeAndCause(t *testing.T) {
+	providerSentinel := errors.New("provider diagnostic")
+	host := &HostError{
+		Number: 438,
+		Description: "host member failure",
+		Source: "Office.Range.Value",
+		HelpFile: "office-help.chm",
+		HelpContext: 4380,
+		Cause: providerSentinel,
+	}
+	mapped := MapError(host)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	var gotHost *HostError
+	if !errors.As(mapped, &gotHost) {
+		t.Fatalf("mapped error chain does not expose original *HostError: %T %v", mapped, mapped)
+	}
+	if gotHost != host {
+		t.Fatalf("errors.As returned HostError %p, want original %p", gotHost, host)
+	}
+	if !errors.Is(mapped, providerSentinel) {
+		t.Fatal("mapped error chain does not preserve provider cause")
+	}
+	if mapped.Number != host.Number || mapped.Description != host.Description ||
+		mapped.Source != host.Source || mapped.HelpFile != host.HelpFile || mapped.HelpContext != host.HelpContext {
+		t.Fatalf("mapped VBA metadata = %#v, want HostError metadata", mapped)
+	}
+}
