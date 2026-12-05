@@ -349,19 +349,12 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 		return runtime.Variant{}, updated, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleName, procedureName)
 	}
 
-	// Resolve the complete argument shape before reading any Host reference.
+	// Use the same declaration validator as source-level procedure calls.
+	// Host entry points must not accept signatures that the VBA evaluator rejects.
 	parameters := procedure.Parameters
-	paramArrayIndex := -1
-	for i, parameter := range parameters {
-		if parameter == nil {
-			return runtime.Variant{}, updated, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
-		}
-		if parameter.ParamArray {
-			if paramArrayIndex >= 0 || i != len(parameters)-1 || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) || len(parameter.Dimensions) != 0 {
-				return runtime.Variant{}, updated, fmt.Errorf("%w: invalid ParamArray declaration %s", ErrUnsupportedArgument, parameter.Name)
-			}
-			paramArrayIndex = i
-		}
+	_, paramArrayIndex, signatureErr := validateProcedureParameters(parameters, true)
+	if signatureErr != nil {
+		return runtime.Variant{}, updated, signatureErr
 	}
 	inputs := make([]hostArgumentBindingInput, len(supplied))
 	for i, input := range supplied {
