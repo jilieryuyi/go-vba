@@ -946,6 +946,87 @@ End Sub`
 }
 
 
+// cancelAfterSuccessfulStageCoordinator cancels only after the final Stage
+// has been accepted. This isolates the boundary between successful staging
+// and the first terminal Commit attempt.
+type cancelAfterSuccessfulStageCoordinator struct {
+	base *conformanceCoordinator
+	cancel context.CancelFunc
+	commitAttempts int
+}
+
+func (c *cancelAfterSuccessfulStageCoordinator) Identity() string { return c.base.Identity() }
+
+func (c *cancelAfterSuccessfulStageCoordinator) Begin(ctx context.Context, domain string, locations []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
+	tx, err := c.base.Begin(ctx, domain, locations)
+	if err != nil { return tx, err }
+	return &cancelAfterSuccessfulStageTransaction{
+		HostArgumentTransaction: tx,
+		owner: c,
+	}, nil
+}
+
+type cancelAfterSuccessfulStageTransaction struct {
+	govba.HostArgumentTransaction
+	owner *cancelAfterSuccessfulStageCoordinator
+}
+
+func (tx *cancelAfterSuccessfulStageTransaction) Stage(ctx context.Context, location govba.HostArgumentLocation, value govba.Value) error {
+	if err := tx.HostArgumentTransaction.Stage(ctx, location, value); err != nil { return err }
+	tx.owner.cancel()
+	return nil
+}
+
+func (tx *cancelAfterSuccessfulStageTransaction) Commit(ctx context.Context) error {
+	tx.owner.commitAttempts++
+	return tx.HostArgumentTransaction.Commit(ctx)
+}
+
+func TestExternalHostAdapterSessionCancellationAfterSuccessfulStageBeforeCommitRollsBack(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+	}
+	base := &conformanceCoordinator{store: store}
+	ctx, cancel := context.WithCancel(context.Background())
+	coordinator := &cancelAfterSuccessfulStageCoordinator{base: base, cancel: cancel}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &cancelDuringStageReference{
+		conformanceReference: &conformanceReference{coordinator: base, domain: "document-1", location: location},
+		coordinator: coordinator,
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("CancelAfterStage", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(ctx, "CancelAfterStage", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("invocation error = %v, want context.Canceled", err)
+	}
+	if coordinator.commitAttempts != 0 {
+		t.Fatalf("Commit attempts = %d, want 0 after cancellation between Stage and Commit", coordinator.commitAttempts)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 10 || store.versions["doc:cell:A1"] != 1 {
+		t.Fatalf("Host state after cancellation = value %d, versions %#v; want unchanged 10/version 1", value, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+
 // cancelDuringCommitCoordinator cancels the caller context from inside the
 // terminal Commit callback. The adapter reports the cancellation without
 // publishing; the runtime must treat Commit as attempted and must not issue a
