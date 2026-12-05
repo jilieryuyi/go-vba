@@ -195,7 +195,7 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 		converted, err := AutomationValueToVariant(value)
 		if err == nil { err = argument.writeback(converted) }
 		if err != nil {
-			closeErr := closeNativeAutomationDispatchValue(value)
+			closeErr := closeNativeAutomationDispatchValue(value, argument.initialDispatch)
 			if value.VARTYPE == AutomationVTDispatch {
 				_ = argument.cell.Write(AutomationValue{VARTYPE:AutomationVTDispatch})
 			}
