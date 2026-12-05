@@ -1069,3 +1069,40 @@ func TestEqualHostUDTDeclarationShapePreservesEnumIdentityThroughNestedArrays(t 
 		t.Fatal("nested array default that drops the declared Enum annotation was accepted")
 	}
 }
+
+func TestValidateHostArrayReadSnapshotRejectsNestedUDTArrayBoundsDrift(t *testing.T) {
+	expectedChildren, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		runtime.Long(0),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actualChildren, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 1, Upper: 2}},
+		runtime.Long(0),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectedParent := runtime.UserDefinedValueWithIdentity("Parent", "project.Parent", map[string]runtime.Variant{
+		"Children": expectedChildren,
+	})
+	actualParent := runtime.UserDefinedValueWithIdentity("Parent", "project.Parent", map[string]runtime.Variant{
+		"Children": actualChildren,
+	})
+	outerBounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	value := mustHostTestArray(t, actualParent, outerBounds)
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: expectedParent,
+		Bounds: outerBounds,
+	}
+
+	err = validateHostArrayReadSnapshot(hostVariantArrayParameter("values"), value, metadata)
+	if err == nil {
+		t.Fatal("accepted Host array snapshot with nested UDT array bounds drift")
+	}
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+}
