@@ -4491,19 +4491,24 @@ func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 			// The condition is evaluated before the body. Resume retries only
 			// this condition; Resume Next skips the While statement instead of
 			// entering the body with a fabricated truth value.
-			c.pushLoopContinuation(func(skipFault bool) error {
+			var resumeCondition func(skipFault bool) error
+			resumeCondition = func(skipFault bool) error {
 				if skipFault {
 					return nil
 				}
 				retried, retryErr := c.evaluateLoopCondition(statement.Condition)
 				if retryErr != nil {
+					// Keep the condition retryable if the retry itself faults;
+					// the next handler entry must not lose this loop phase.
+					c.pushLoopContinuation(resumeCondition)
 					return retryErr
 				}
 				if !retried {
 					return nil
 				}
 				return c.executeWhileIteration(statement)
-			})
+			}
+			c.pushLoopContinuation(resumeCondition)
 			return err
 		}
 		if !matched {
