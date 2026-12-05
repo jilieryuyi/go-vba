@@ -11300,3 +11300,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - A method returning that object under an `IChild` declaration must fail with `ErrInvalidInterfaceImplementation`, rather than silently exposing a falsely typed interface reference.
 - Commits: `f6f57de5` (regression), `66371d85` (development log).
 - Verification pending: no local Go test execution is claimed; prior Actions runner allocation failures remain unresolved.
+
+
+## 2026-12-06 — Validate invalid declared interface returns from Property Get
+
+- Extended `internal/interpreter/external_return_interface_projection_test.go` so both an external method and a Property Get returning an object that does not implement the declared `IChild` fail with `ErrInvalidInterfaceImplementation`.
+- This complements positive object projection and `Nothing` cases for methods and Property Get.
+- Commits: `8a58a335` (regression), development log updated separately.
+- Verification pending; CI runs in this repository have repeatedly failed without job steps/logs, and no local Go execution is claimed.
