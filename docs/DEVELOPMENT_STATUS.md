@@ -9425,3 +9425,12 @@
 - Added parser tests for valid and missing operands, plus interpreter tests for `On Error Resume Next`, Err metadata population, and zero rejection.
 - Commits: AST `bd88746`, parser `6485b1b`, interpreter `039a608`, parser tests `4baa8d1`, interpreter tests `78364d0`, boundary correction `f7f8350`, devlog `2dc640f`.
 - Local tests not run; CI execution remains unverified.
+
+
+## 2026-12-05 — Mixed Host transaction callback ordering
+
+- Added a recording external adapter test for scalar + array ByRef arguments.
+- Verified expected callback order on array-stage failure: Begin → Read → ReadArray → Stage → StageArray → Rollback → Close. Commit is not called.
+- Verified no scalar/array value or version is partially published and cleanup occurs exactly once.
+- Test commit: `d153d407d511904093f352b45ad56d302a89ad12`.
+- Verification remains pending: no Go test pass is claimed until a functioning Go 1.23 runner executes the suite and returns real step output.
