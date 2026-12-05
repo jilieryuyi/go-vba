@@ -28,6 +28,7 @@ type nativeEXCEPINFOLayout struct {
 	scode             int32
 }
 
+// InvokeNativeAutomationDispatch synchronously calls IDispatch::Invoke. The caller owns the COM reference and apartment; scope owns temporary call resources.
 func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall, scope *AutomationResourceScope) (Variant, error) {
 	if dispatch == 0 {
 		return Variant{}, fmt.Errorf("IDispatch pointer is NULL")
