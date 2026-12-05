@@ -10980,3 +10980,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test also checks that both declaring and caller module storage remain unchanged after the call.
 - Commits: `d9c29cc0`, `d64f0816`.
 - Verification remains pending: no local Go test execution. Latest Actions run `47543384704` also failed with both jobs reporting `steps: null` and `logs_url: null`; direct job-log retrieval returned a missing-blob error. This is an infrastructure/runner evidence gap, not proof of a source-level failure. Do not mark the regression as passed.
+
+
+## 2026-12-06 — Class Optional default private-helper resolution
+
+- Added `TestClassOptionalDefaultCanCallPrivateHelperInDeclaringClass` in `internal/interpreter/class_optional_default_helper_integration_test.go`.
+- The declaring class has a Private `GetSeed` helper returning 40; the caller standard module has a same-named `GetSeed` returning 7. An omitted Optional default calling `GetSeed() + 2` is expected to return 42.
+- Test commit: `399d3cc3`; devlog and plan follow-up recorded separately.
+- Latest Actions run `47543616201` failed, but both jobs expose `steps: null` and `logs_url: null`; no source-level failure evidence is available. No local Go test was run. Treat the test as unverified.
+- Compatibility caveat: before expanding runtime-expression defaults, check Microsoft VBA's constant-expression rules; this regression is currently an internal scope-isolation probe, not proof that this default syntax is legal VBA source.
