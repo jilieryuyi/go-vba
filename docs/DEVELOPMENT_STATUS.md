@@ -11308,3 +11308,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This complements positive object projection and `Nothing` cases for methods and Property Get.
 - Commits: `8a58a335` (regression), development log updated separately.
 - Verification pending; CI runs in this repository have repeatedly failed without job steps/logs, and no local Go execution is claimed.
+
+
+## 2026-12-06 — Normalize Type Library GUID identity keys
+
+- `typelib.Identity.Key` now trims optional surrounding GUID braces and folds GUID case, so providers that return braced and unbraced GUID text resolve to the same library identity.
+- Version and LCID remain part of the key and continue to distinguish side-by-side type-library registrations.
+- Added identity-key and registry-load regressions, including version/LCID separation.
+- Commits: `10c607da` (implementation), `bfed0910` (tests).
+- Verification pending; no local Go test execution is claimed.
