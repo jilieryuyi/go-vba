@@ -884,3 +884,48 @@ func TestStandardProcedureAliasedByRefParametersAllocateUnallocatedArray(t *test
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+func TestStandardProcedureByRefBindingFailureDoesNotPoisonNextCall(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "StandardByRefBindingRecovery",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Mutate",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = second + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("invalid", runtime.String("not a Long")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Mutate counter, invalid")); err == nil {
+		t.Fatal("expected invalid second ByRef argument to reject the call")
+	}
+	assertProcedureFrameRestored(t, ctx)
+
+	if err := ctx.Execute(parseStatementsForContext("Mutate counter, counter")); err != nil {
+		t.Fatalf("valid call after rejected binding: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 12 {
+		t.Fatalf("counter = %v, %v; want 12 after successful call following binding failure", got, numberErr)
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
