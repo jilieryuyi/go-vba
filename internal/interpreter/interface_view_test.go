@@ -1164,7 +1164,7 @@ func TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity(t *testin
 	if err := ctx.RegisterClassModule(implementation); err != nil {
 		t.Fatal(err)
 	}
-	source := "Dim slot As IDefaultObjectCollection\nSet slot = New DefaultObjectCollection\nDim payload As Object\nSet payload = New DefaultPayload\nSet slot(1) = payload\nDim result As Object\nSet result = slot(1)"
+	source := "Dim slot As IDefaultObjectCollection\nSet slot = New DefaultObjectCollection\nDim payload As Object\nSet payload = New DefaultPayload\nSet slot(index:=1) = payload\nDim result As Object\nSet result = slot(index:=1)"
 	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
 		t.Fatalf("execute default indexed interface Property Set: %v", err)
 	}
