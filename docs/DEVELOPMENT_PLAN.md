@@ -1,3 +1,11 @@
+## 2026-12-06 — Coordinator admission regression
+
+- [x] Cover shared coordinator depth-limit rejection before Static allocation.
+- [ ] Add an explicit test proving a valid invocation succeeds immediately after a rejected admission when capacity becomes available.
+- [ ] Run interpreter tests and inspect actual runner logs.
+
+---
+
 ## 2026-12-06 — Coordinator admission ordering
 
 - [x] Move shared project-frame admission ahead of persistent Static-local allocation.
