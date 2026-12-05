@@ -15,15 +15,19 @@ type Identity struct {
 }
 
 // Key returns a stable, case-insensitive identity key.
-func (i Identity) Key() string {
-	guid := strings.TrimSpace(i.GUID)
+func normalizeGUID(guid string) string {
+	guid = strings.TrimSpace(guid)
 	// COM GUIDs are commonly rendered with braces, but the braces are not
-	// part of the identifier. Normalize them so registry lookups and
-	// qualified references agree across providers.
+	// part of the identifier. Providers may also differ in letter casing.
 	if len(guid) >= 2 && guid[0] == '{' && guid[len(guid)-1] == '}' {
 		guid = strings.TrimSpace(guid[1 : len(guid)-1])
 	}
-	return strings.ToLower(guid) + "|" +
+	return strings.ToLower(guid)
+}
+
+// Key returns a stable, case-insensitive identity key.
+func (i Identity) Key() string {
+	return normalizeGUID(i.GUID) + "|" +
 		strings.TrimSpace(i.Version) + "|" + strings.TrimSpace(i.LCID)
 }
 
@@ -195,7 +199,7 @@ type TypeIdentity struct {
 // Key returns a stable key that does not conflate same-named types from
 // different libraries.
 func (i TypeIdentity) Key() string {
-	typeKey := strings.ToLower(strings.TrimSpace(i.GUID))
+	typeKey := normalizeGUID(i.GUID)
 	if typeKey == "" {
 		typeKey = strings.ToLower(strings.TrimSpace(i.Name)) + "|" + strings.ToLower(strings.TrimSpace(string(i.Kind)))
 	}
