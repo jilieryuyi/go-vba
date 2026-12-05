@@ -2313,3 +2313,35 @@ func TestHostProcedureEnumAliasesRequireMatchingDeclarationIdentity(t *testing.T
 			firstReference.reads, firstReference.writes, secondReference.reads, secondReference.writes)
 	}
 }
+
+
+func TestHostProcedureFixedStringAliasesRequireMatchingWidthBeforeRead(t *testing.T) {
+	const moduleName = "HostFixedStringAliasWidths"
+	source := "Private Sub Touch(ByRef first As String * 4, ByRef second As String * 5)\nfirst = first\nEnd Sub"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	module, parseDiagnostics := parser.New(tokens).ParseModule(moduleName, ast.StandardModule)
+	if len(parseDiagnostics) != 0 {
+		t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	first := &typedAliasHostScalarReference{identity: "one-fixed-string-location", value: runtime.String("a   ")}
+	second := &typedAliasHostScalarReference{identity: "one-fixed-string-location", value: runtime.String("b    ")}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Touch", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invocation error = %v, want ErrUnsupportedArgument for aliased fixed Strings with different widths", err)
+	}
+	if first.reads != 0 || first.writes != 0 || second.reads != 0 || second.writes != 0 {
+		t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want zero before rejecting width mismatch",
+			first.reads, first.writes, second.reads, second.writes)
+	}
+}
