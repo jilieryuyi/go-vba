@@ -1,3 +1,12 @@
+## 2026-12-05 — Re-entrancy guard panic cleanup coverage
+
+- Added `TestHostInvocationReentrancyGuardResetsAfterHostCallbackPanic`: a Host Read callback panics once; after recovery, the guard must be cleared and a subsequent Host invocation on the same context must succeed.
+- This complements the synchronous nested-call test and verifies defer cleanup on panic unwinding.
+- Code commit: 11190f9e17234bb39a2cc26f85a212df8a08c20c.
+- CI for this commit reports failure, but the GitHub Actions job endpoint returns `steps=null` and `logs_url=null`; the failure is not diagnostically attributable to Go source. No local test execution is available.
+
+---
+
 ## 2026-12-05 — Same-context Host callback re-entrancy guard
 
 - Added `EvaluationContext.hostArgumentInvocationActive` and fail-fast `ErrHostArgumentInvocationReentrant` at the Host ByRef entry point.
