@@ -1,3 +1,10 @@
+## 2026-12-06 — Option Compare nested module isolation
+
+- Added `TestOptionCompareIsIsolatedAcrossNestedModuleCalls` in `internal/interpreter/module_namespace_test.go`.
+- Covers Text/Binary comparison semantics in each module, bidirectional nested module calls, caller-option restoration, and project-root restoration.
+- Test commit: `13c0f5cd`; detailed record: `DEVLOG_2026-12-06_OPTION_COMPARE_NESTED_MODULE_ISOLATION.md`.
+- CI execution status pending workflow inspection; no local test result is claimed.
+
 ## CI retry note — Option Base module isolation
 
 - Workflow `47542309149` was retried; both Go 1.23 jobs again failed before runner allocation (runner ID 0, zero steps). The test has not executed in CI.
