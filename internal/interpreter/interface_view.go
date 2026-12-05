@@ -296,7 +296,10 @@ func (v *classInterfaceView) invokeCall(name string, call *ast.CallExpression, c
 		return runtime.Variant{}, err
 	}
 	forwarded := *call
-	forwarded.Arguments = remapInterfaceArgumentNames(call.Arguments, required, actual)
+	forwarded.Arguments, err = remapInterfaceArgumentNames(call.Arguments, required, actual)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
 	previousObject := caller.currentObject
 	caller.currentObject = runtime.ObjectValue(v.instance)
 	defer func() { caller.currentObject = previousObject }()
@@ -317,7 +320,10 @@ func (v *classInterfaceView) assignPropertyWithArguments(name string, supplied [
 	if err != nil {
 		return err
 	}
-	forwarded := remapInterfaceArgumentNames(supplied, required, actual)
+	forwarded, err := remapInterfaceArgumentNames(supplied, required, actual)
+	if err != nil {
+		return err
+	}
 	previousObject := caller.currentObject
 	caller.currentObject = runtime.ObjectValue(v.instance)
 	defer func() { caller.currentObject = previousObject }()
@@ -346,24 +352,36 @@ func (v *classInterfaceView) assignDefaultProperty(supplied []*ast.Argument, val
 	return v.assignPropertyWithArguments(contract.defaultMember, supplied, value, valueExpression, kind, caller)
 }
 
-func remapInterfaceArgumentNames(supplied []*ast.Argument, required, actual *ast.ProcedureDeclaration) []*ast.Argument {
+func remapInterfaceArgumentNames(supplied []*ast.Argument, required, actual *ast.ProcedureDeclaration) ([]*ast.Argument, error) {
 	forwarded := make([]*ast.Argument, len(supplied))
+	if required == nil || actual == nil {
+		return nil, fmt.Errorf("%w: missing interface procedure signature", ErrInvalidInterfaceImplementation)
+	}
 	for i, argument := range supplied {
 		if argument == nil {
 			continue
 		}
 		copyArgument := *argument
-		if argument.Name != "" && required != nil && actual != nil {
+		if argument.Name != "" {
+			found := false
 			for index, parameter := range required.Parameters {
-				if parameter != nil && strings.EqualFold(parameter.Name, argument.Name) && index < len(actual.Parameters) && actual.Parameters[index] != nil {
-					copyArgument.Name = actual.Parameters[index].Name
-					break
+				if parameter == nil || !strings.EqualFold(parameter.Name, argument.Name) {
+					continue
 				}
+				if index >= len(actual.Parameters) || actual.Parameters[index] == nil {
+					return nil, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
+				}
+				copyArgument.Name = actual.Parameters[index].Name
+				found = true
+				break
+			}
+			if !found {
+				return nil, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, argument.Name)
 			}
 		}
 		forwarded[i] = &copyArgument
 	}
-	return forwarded
+	return forwarded, nil
 }// remapHostInterfaceArguments validates host-supplied named arguments against
 // the public interface signature and translates them to implementation names.
 // Keeping this in one place prevents method/getter/setter dispatch from drifting.
