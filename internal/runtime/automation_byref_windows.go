@@ -139,13 +139,15 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, error) {
 	if argument == nil || argument.pointer == 0 { return AutomationValue{}, fmt.Errorf("native ByRef storage is closed") }
 	if argument.base == AutomationVTDispatch {
-		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), 0)
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer == 0 { return AutomationValue{VARTYPE:AutomationVTDispatch}, nil }
 		if argument.initialDispatch != nil && pointer == argument.initialDispatchPointer {
 			if err := releaseNativeAutomationDispatch(pointer); err != nil { return AutomationValue{}, err }
+			binary.LittleEndian.PutUint64(bytes, 0)
 			return AutomationValue{VARTYPE:AutomationVTDispatch, Value:argument.initialDispatch}, nil
 		}
+		binary.LittleEndian.PutUint64(bytes, 0)
 		reference, err := AdoptNativeAutomationDispatchReference(pointer)
 		if err != nil { _ = releaseNativeAutomationDispatch(pointer); return AutomationValue{}, err }
 		return AutomationValue{VARTYPE:AutomationVTDispatch, Value:reference}, nil
