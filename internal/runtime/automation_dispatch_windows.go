@@ -38,6 +38,7 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 	values := make([]AutomationValue, len(call.Parameters.Arguments))
 	byReferences := make([]*NativeAutomationByRefArgument, len(call.Parameters.Arguments))
 	aliases := make(map[any]*AutomationReferenceCell)
+	nativeByCell := make(map[*AutomationReferenceCell]*NativeAutomationByRefArgument)
 	for i, argument := range call.Parameters.Arguments {
 		variant := argument.Value
 		if argument.ByReference {
@@ -74,23 +75,20 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			}
 			descriptor, err := AutomationByRefValue(cell, encoded.VARTYPE)
 			if err != nil { return nil, fmt.Errorf("prepare ByRef argument %d: %w", i, err) }
-			values[i] = descriptor
-			native, err := BuildNativeAutomationByRefArgument(descriptor, scope)
-			if err != nil { return nil, fmt.Errorf("marshal ByRef argument %d: %w", i, err) }
+			values[i] = AutomationValue{VARTYPE:AutomationVTEmpty}
+			native := nativeByCell[cell]
+			if native == nil {
+				native, err = BuildNativeAutomationByRefArgument(descriptor, scope)
+				if err != nil { return nil, fmt.Errorf("marshal ByRef argument %d: %w", i, err) }
+				native.SetWriteback(argument.Reference.Write)
+				nativeByCell[cell] = native
+			}
 			byReferences[i] = native
 		} else {
 			values[i] = encoded
 		}
 	}
-	bufferValues := make([]AutomationValue, len(values))
-	for i := range values {
-		if byReferences[i] != nil {
-			bufferValues[i] = AutomationValue{VARTYPE:byReferences[i].VARTYPE(), Value:nil}
-			continue
-		}
-		bufferValues[i] = values[i]
-	}
-	buffer, err := BuildNativeAutomationVariantArgBuffer(bufferValues, scope)
+	buffer, err := BuildNativeAutomationVariantArgBuffer(values, scope)
 	if err != nil {
 		return nil, err
 	}
