@@ -47,7 +47,7 @@ func TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference(t *testi
 				Name: "ForwardByVal",
 				Parameters: []*ast.Parameter{objectParameter("value", ast.ByVal)},
 				Body: parseStatementsForContext(
-					"ClearByRef value: value.Value = value.Value + 1",
+					"ClearByRef value",
 				),
 			},
 		},
