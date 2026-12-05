@@ -7117,3 +7117,5 @@
 - 记录见 `docs/DEVLOG_2026-12-05_CI_PRE_RUNNER_FAILURE_AND_PUBLIC_ADAPTER_NEXT.md`。
 - 下一阶段从内部 Host ByRef 能力契约转向顶层 `govba` 包的稳定公开适配边界：梳理 legacy Reference、Identity、Lease、Versioned Scalar/Array、事务身份和结构化错误的完整映射；保证不把 Office 对象模型搬进 VBA Runtime；补 public-package integration tests。该阶段先完成接口设计与兼容性评估，再实施，不重复现有内部能力。
 - 本轮只完成远端仓库/Actions 诊断和交接文档；未运行本地 Go 工具链，也没有可执行的 CI job，因此没有测试通过结论。
+
+- 交接文档更新提交 `d392e471a2a54703fe100b4b9b6d646fddeeff29` 触发的 Run #6292（ID `47454149374`）再次复现同一状态：Job `145463220343` 在约 2 秒内结束，`runner_id=0`、无 runner name、无 steps。说明本轮新增文档也没有真正进入 Go 1.23 检查阶段；该结论仍只说明 runner 分配前失败，不说明源码是否通过。
