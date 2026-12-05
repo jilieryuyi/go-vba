@@ -465,3 +465,46 @@ func TestResolveNestedUDTFieldPathRejectsNonUDTIntermediate(t *testing.T) {
 		t.Fatalf("error = %v, want ErrInvalidUDTFieldPath", err)
 	}
 }
+
+
+func TestResolveUDTArrayFieldDescriptor(t *testing.T) {
+	model, _ := project.New("UDTArrays")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Records", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Matrix", Fields: []*ast.VariableDeclarator{
+				{Name: "Cells", Type: &ast.TypeReference{Name: "Long"}, IsArray: true, Dimensions: []*ast.ArrayBound{
+					{Upper: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "3"}}},
+					{Lower: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "-1"}}, Upper: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "2"}}},
+				}},
+				{Name: "Names", Type: &ast.TypeReference{Name: "String"}, IsArray: true},
+			}},
+		},
+	}, "Records.bas")
+	if err != nil { t.Fatal(err) }
+	_, err = model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "Consumer.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+
+	fixed, err := scopes.ResolveUDTFieldPath("Consumer", "Matrix", "Cells")
+	if err != nil { t.Fatal(err) }
+	if fixed.Array == nil || fixed.Array.Dynamic || fixed.Array.Rank != 2 || len(fixed.Array.Bounds) != 2 {
+		t.Fatalf("fixed array metadata = %#v", fixed.Array)
+	}
+	if fixed.Type.Kind != IntrinsicType || normalizeName(fixed.Type.Name) != "long" {
+		t.Fatalf("fixed array element type = %#v, want Long", fixed.Type)
+	}
+	if fixed.Array.Bounds[0] != (ArrayDimension{Lower: 0, Upper: 3}) ||
+		fixed.Array.Bounds[1] != (ArrayDimension{Lower: -1, Upper: 2}) {
+		t.Fatalf("fixed array bounds = %#v", fixed.Array.Bounds)
+	}
+	dynamic, err := scopes.ResolveUDTFieldPath("Consumer", "Matrix", "Names")
+	if err != nil { t.Fatal(err) }
+	if dynamic.Array == nil || !dynamic.Array.Dynamic || dynamic.Array.Rank != 0 || dynamic.Type.Kind != IntrinsicType {
+		t.Fatalf("dynamic array metadata = %#v, element = %#v", dynamic.Array, dynamic.Type)
+	}
+	if _, err := scopes.ResolveUDTFieldPath("Consumer", "Matrix", "Cells", "Nested"); !errors.Is(err, ErrInvalidUDTFieldPath) {
+		t.Fatalf("array intermediate path error = %v, want ErrInvalidUDTFieldPath", err)
+	}
+}
