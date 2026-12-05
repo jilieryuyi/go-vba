@@ -229,3 +229,10 @@ Regression coverage: `TestHostProcedurePreservesCommittedHostValuesWhenCloseFail
 Before Begin, the interpreter sorts the supplied ByRef input indexes, selects the first descriptor handle for each canonical location identity, deduplicates aliases, then sorts the unique location identities before passing the complete set to the coordinator. This makes both canonical-handle selection and Begin ordering deterministic and independent of Go map iteration. All aliased argument indexes are mapped back to the same canonical location descriptor.
 
 Regression coverage: `TestBeginHostArgumentTransactionSortsAndDeduplicatesLocations` checks sorted unique identities, lowest-input-index handle selection, and alias-to-canonical mapping.
+
+
+## 27. Optimistic version validation and all-or-nothing conflict handling
+
+A coordinator may implement optimistic concurrency by capturing a version token for every declared location when Begin establishes its consistent snapshot. Immediately before publication, Commit must validate the complete declared set. If any location has changed since the snapshot, Commit returns an error and publishes none of this transaction's staged scalar values or array value/metadata pairs. The coordinator must not validate and publish one location at a time in a way that permits partial publication. The competing writer's already-published value remains intact. Version tokens are adapter-owned; GoVBA treats them as opaque coordinator implementation details.
+
+Regression coverage: `TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot` simulates a competing Host writer after two ByRef locations have been staged. It verifies the stale transaction is rejected, the non-conflicting location is not partially updated, the competing value remains visible, and the interpreter performs Rollback followed by Close. This test exercises the interpreter against a version-aware fake coordinator; it is not a substitute for concurrent stress tests of a production adapter.
