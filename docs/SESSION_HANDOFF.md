@@ -8428,3 +8428,12 @@
 - Test commit: `78f745f15836f3d4fa3ab3b9bc0a835c51b0c31b`.
 - Verification remains pending: GitHub Actions runner failures have no executable steps/logs; no local Go test run is claimed.
 - Next: cover distinct wrapper descriptors for one logical location, including deterministic canonical opaque-handle selection, then continue Enum/UDT metadata identity tests.
+
+
+## 2026-12-05 — Aliased descriptor opaque-handle canonicalization
+
+- Added `TestExternalHostAdapterAliasedDescriptorsUseFirstArgumentOpaqueHandle` with both argument orders. Two distinct wrappers describe the same logical Host location but carry different opaque handles.
+- Verifies Begin receives exactly one deduplicated location and uses the first ByRef argument's handle deterministically; subsequent alias reads/stages resolve through the canonical location. Host value changes 30 -> 35 and version advances once.
+- Test commits: initial regression `b954ea94d7c01a0e6d2c27470af9d4e085a4107e`; coordinator capture correction `00f683cb3aa5a3aebc7c6ce072c7221467aa90a9`.
+- Verification remains pending: no local Go test execution; recent Actions failures occur before executable runner steps.
+- Next: extend declaration-identity tests for Enum/UDT array elements, then resume broader VBA runtime error-handling work.
