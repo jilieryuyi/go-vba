@@ -65,3 +65,11 @@ Added regression coverage for scalar transaction Read failures, array transactio
 - ReadArray failure must leave the Host array value and bounds metadata unchanged, then invoke Rollback and Close.
 - When Stage fails and both Rollback and Close also fail, the returned error preserves all three causes through `errors.Is`; cleanup still attempts Close after Rollback fails.
 - Existing alias-wrapper tests already exercise repeated references and one-time write-back for typed and array aliases; remaining alias work is focused on transactional descriptor canonicalization and duplicate location handles.
+
+## Alias descriptor canonicalization and panic recovery follow-up
+
+- Transaction descriptors are now consumed in ascending input-argument order. For aliased identities, the first argument supplies the canonical opaque location handle; identity sorting remains stable for the Begin location set.
+- Every aliased input index is routed through the same canonical location descriptor declared to Begin. This avoids a mismatch where Begin declares one handle but a later Read / Stage uses another wrapper's handle for the same identity.
+- Added a regression test with repeated identity descriptors and distinct opaque handles. It verifies one location per identity, deterministic first-argument selection, and canonical-handle reuse by all aliases.
+- Added panic injection for StageArray, Rollback, and Close. The regression test verifies all panic causes remain visible and cleanup continues through Close after Rollback panics.
+- These changes are committed, but CI still needs an allocated runner before Go formatting, compilation, tests, and vet can be considered verified.
