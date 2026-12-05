@@ -187,3 +187,10 @@ A call to `Commit` consumes the transaction's terminal-operation slot whether it
 If the adapter panics during `Commit`, the publication outcome is unknown. GoVBA does not attempt `Rollback`, because the panic may have occurred after publication. It attempts `Close` and reports the unknown outcome; callers must not blindly retry the VBA operation.
 
 Regression coverage: `TestHostProcedureClosesAtomicTransactionAfterFailedCommitWithoutRollback` verifies a returned Commit error is followed by Close, not Rollback, and that no staged values are published.
+
+
+## 21. Commit panic regression and retry safety
+
+A panic from the adapter's Commit callback is not equivalent to a returned Commit error. The adapter may have panicked before or after its publication point, so the outcome is unknown. GoVBA marks the terminal attempt before calling the adapter, reports an explicit unknown-outcome diagnostic, skips Rollback, and attempts Close. The embedding application must not automatically retry the VBA operation until it has reconciled the Host storage state.
+
+Regression coverage: `TestHostProcedureCommitPanicDoesNotRollbackAndClosesTransaction` verifies Commit panic -> no Rollback -> Close, and checks the unknown-outcome diagnostic. The fake adapter panics before publishing; this test validates interpreter cleanup, not the real adapter's post-publication crash behavior.
