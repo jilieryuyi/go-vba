@@ -1344,3 +1344,75 @@ func TestOnErrorResumeNextSkipsFaultAndContinuesActiveForIteration(t *testing.T)
 		}
 	}
 }
+
+
+func TestOnErrorResumeContinuesDoLoopFromCurrentIteration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+			"divisor": runtime.Long(0), "count": runtime.Long(0), "total": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Do While count < 3\n" +
+			"count = count + 1\n" +
+			"total = total + 10 / divisor\n" +
+			"Loop\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should continue Do loop: %v", err)
+	}
+	for name, want := range map[string]int64{"count": 3, "total": 15} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
+
+func TestOnErrorResumeNextContinuesWhileWendLoop(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0), "count": runtime.Long(0), "total": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"While count < 3\n" +
+			"count = count + 1\n" +
+			"total = total + 10 / divisor\n" +
+			"total = total + count\n" +
+			"Wend\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should continue While/Wend loop: %v", err)
+	}
+	for name, want := range map[string]int64{"count": 3, "total": 6} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
