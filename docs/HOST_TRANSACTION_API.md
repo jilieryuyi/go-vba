@@ -380,3 +380,6 @@ When multiple ByRef arguments describe the same logical location, the interprete
 
 
 For UDT array parameters, matching `ElementTypeIdentity`, UDT name, and value identity is necessary but not sufficient. The Host-provided `ElementDefault` must also match the declared UDT field set and each field's Variant kind; field names are compared case-insensitively. Nested UDT fields are checked recursively. This catches incomplete or incompatible adapter defaults during preflight, before Host storage is read or a transaction begins.
+
+
+The UDT field-shape check also follows array-valued fields through their declared element defaults. This includes nested UDT identity checks and Enum annotations carried by scalar Long-backed fields. Array bounds and allocated runtime contents are not inferred from the declaration default; this check validates the declared element contract only.
