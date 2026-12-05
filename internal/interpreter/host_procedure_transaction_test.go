@@ -1543,6 +1543,8 @@ type atomicHostTransactionCoordinator struct {
 	arrayValues map[string]runtime.Variant
 	arrayMetadata map[string]runtime.ArrayArgumentMetadata
 	commitErr error
+	readArrayErr error
+	stageArrayErr error
 	beginCalls int
 	commitCalls int
 	rollbackCalls int
@@ -1584,10 +1586,12 @@ func (tx *atomicHostTransaction) Stage(_ context.Context, location runtime.HostA
 }
 func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
 	if !tx.allowed[location.Identity] { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("undeclared location %q", location.Identity) }
+	if tx.owner.readArrayErr != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, tx.owner.readArrayErr }
 	return tx.owner.arrayValues[location.Identity].Clone(), tx.owner.arrayMetadata[location.Identity].Clone(), nil
 }
 func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
+	if tx.owner.stageArrayErr != nil { return tx.owner.stageArrayErr }
 	tx.stagedArrays[location.Identity] = value.Clone()
 	tx.stagedArrayMetadata[location.Identity] = metadata.Clone()
 	return nil
@@ -1867,4 +1871,47 @@ func TestHostProcedureCommitsScalarAndArrayInOneTransaction(t *testing.T) {
 	if !reflect.DeepEqual(coordinator.arrayMetadata["array-A1"].Bounds, wantBounds) {
 		t.Fatalf("committed array metadata bounds = %#v, want %#v", coordinator.arrayMetadata["array-A1"].Bounds, wantBounds)
 	}
+}
+
+
+func TestHostProcedureRollsBackWhenTransactionalArrayStageFails(t *testing.T) {
+	const moduleName = "HostAtomicArrayTransactionStageFailure"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:moduleName, Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Resize", ast.SubProcedure, []*ast.Parameter{
+				{Name:"values", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(-1 To 3): values(3) = 44"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	stageFailure := errors.New("array staging rejected")
+	coordinator := &atomicHostTransactionCoordinator{
+		arrayValues:map[string]runtime.Variant{"array-A1":value},
+		arrayMetadata:map[string]runtime.ArrayArgumentMetadata{
+			"array-A1":{ElementDefault:runtime.Long(0), Bounds:bounds},
+		},
+		stageArrayErr:stageFailure,
+	}
+	reference := &atomicHostArrayTransactionReference{
+		atomicHostTransactionReference:&atomicHostTransactionReference{
+			coordinator:coordinator, domain:"workbook-1",
+			location:runtime.HostArgumentTransactionLocation{Identity:"array-A1", Handle:"opaque:array-A1"},
+		},
+		metadata:runtime.ArrayArgumentMetadata{ElementDefault:runtime.Long(0), Bounds:bounds},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(moduleName, "Resize", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if !errors.Is(err, stageFailure) { t.Fatalf("invoke error = %v, want %v", err, stageFailure) }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	gotBounds, boundsErr := coordinator.arrayValues["array-A1"].ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) { t.Fatalf("array value changed after StageArray failure: %#v, %v", gotBounds, boundsErr) }
+	if !reflect.DeepEqual(coordinator.arrayMetadata["array-A1"].Bounds, bounds) { t.Fatalf("array metadata changed after StageArray failure: %#v", coordinator.arrayMetadata["array-A1"].Bounds) }
 }
