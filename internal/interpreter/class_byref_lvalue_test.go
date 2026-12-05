@@ -193,7 +193,7 @@ func TestClassMethodByRefForwardsAliasedArrayElementArguments(t *testing.T) {
 	serviceClass := &ast.Module{
 		Name: "AliasedArrayElementService",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.ProcedureDeclaration{
+		Declarations: []ast.Declaration{
 			{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "MutateAliases",
 				Parameters: []*ast.Parameter{
