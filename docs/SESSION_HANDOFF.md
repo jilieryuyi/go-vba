@@ -1,3 +1,16 @@
+## 2026-12-05 — Class method-local recovery of nested Property Get errors
+
+- Added `TestClassMethodHandlesNestedPropertyGetErrorWithoutLeakingHandler` in `class_me_test.go`.
+- The Property Get raises an error; the enclosing class Function catches it with its own `On Error GoTo`, converts Err.Number into its return value, and resumes to normal function exit. The caller has a separate named handler that must remain configured and must not be activated.
+- Assertions cover returned error number, original Err metadata, caller handler configuration, call/execution stack cleanup, and caller variable-environment restoration.
+- Test commits: `f36ca92` (new scenario) and `3de161e` (correct frame assertion for a caller using GoTo rather than Resume Next).
+- Together with `TestClassMethodPropagatesUnhandledPropertyGetErrorToCaller`, this covers both branches: nested accessor failure propagates to caller when unhandled by the method, and remains local when the method handles it.
+- No production code changed; this work extends executable behavior contracts before any explicit execution-frame refactor.
+- Validation remains unconfirmed: Actions run `47468786511` reported failure but its sole Go 1.23 job returned `steps=null` and `logs_url=null`. No local Go test execution was available.
+- Next: cover Property Let/Set failure propagation through class methods, then inspect workflow runner diagnostics and establish a testable baseline before refactoring procedure state into explicit frames.
+
+---
+
 ## 2026-12-05 — Nested Class Method → Property Get error propagation
 
 - Added `TestClassMethodPropagatesUnhandledPropertyGetErrorToCaller` in `class_me_test.go`.
