@@ -831,3 +831,91 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+// cancelDuringStageCoordinator deterministically cancels the invocation at
+// the last pre-Commit boundary. This exercises cleanup after VBA has executed
+// and the Host value has been read, but before any staged value is published.
+type cancelDuringStageCoordinator struct {
+	base *conformanceCoordinator
+	cancel context.CancelFunc
+}
+
+func (c *cancelDuringStageCoordinator) Identity() string { return c.base.Identity() }
+
+func (c *cancelDuringStageCoordinator) Begin(ctx context.Context, domain string, locations []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
+	tx, err := c.base.Begin(ctx, domain, locations)
+	if err != nil { return tx, err }
+	return &cancelDuringStageTransaction{
+		HostArgumentTransaction: tx,
+		cancel: c.cancel,
+	}, nil
+}
+
+type cancelDuringStageTransaction struct {
+	govba.HostArgumentTransaction
+	cancel context.CancelFunc
+}
+
+func (tx *cancelDuringStageTransaction) Stage(ctx context.Context, location govba.HostArgumentLocation, value govba.Value) error {
+	if err := tx.HostArgumentTransaction.Stage(ctx, location, value); err != nil { return err }
+	tx.cancel()
+	return ctx.Err()
+}
+
+func (tx *cancelDuringStageTransaction) Rollback(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return fmt.Errorf("Rollback received canceled invocation context: %w", ctx.Err())
+	}
+	return tx.HostArgumentTransaction.Rollback(ctx)
+}
+
+type cancelDuringStageReference struct {
+	*conformanceReference
+	coordinator govba.HostArgumentTransactionCoordinator
+}
+
+func (r *cancelDuringStageReference) HostArgumentTransactionDescriptor() (govba.HostArgumentTransactionCoordinator, string, govba.HostArgumentLocation, error) {
+	return r.coordinator, r.domain, r.location, nil
+}
+
+func TestExternalHostAdapterSessionCancellationBeforeCommitRollsBackAndCloses(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+	}
+	base := &conformanceCoordinator{store: store}
+	ctx, cancel := context.WithCancel(context.Background())
+	coordinator := &cancelDuringStageCoordinator{base: base, cancel: cancel}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &cancelDuringStageReference{
+		conformanceReference: &conformanceReference{coordinator: base, domain: "document-1", location: location},
+		coordinator: coordinator,
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("CancelBeforeCommit", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(ctx, "CancelBeforeCommit", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("invocation error = %v, want context.Canceled", err)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 10 || store.versions["doc:cell:A1"] != 1 {
+		t.Fatalf("Host state after canceled invocation = value %d, versions %#v; want unchanged 10/version 1", value, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
