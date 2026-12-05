@@ -3653,3 +3653,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Omit a trailing Optional ByVal parameter and mutate its callee-local default value.
 - [ ] Verify parser acceptance and runtime behavior in Go 1.23 CI; inspect logs rather than inferring from a run status.
 - [ ] Extend to Optional Variant/Missing semantics and failure recovery after invalid named binding.
+
+
+## 2026-12-06 — Optional default scope correctness
+
+- [x] Add successful default-expression test proving evaluation occurs in the declaring module, not caller shadow scope.
+- [x] Add error-path test proving caller execution state is restored when default evaluation fails.
+- [ ] Verify both tests in Go 1.23 CI and obtain actionable logs for existing workflow failures.
+- [ ] Continue auditing argument binding transactional guarantees and nested module/class contexts.
