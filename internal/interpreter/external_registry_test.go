@@ -2348,3 +2348,72 @@ func TestExternalPropertyPutContainsHostPanic(t *testing.T) {
 		t.Fatalf("property setter error = %v, want type/member and invocation context", err)
 	}
 }
+
+
+func TestExternalDispatchPanicFlowsIntoVBAErrState(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-DISPATCH-PANIC-ERR-STATE}", Version: "1.0", LCID: "0"},
+		Name: "ExternalDispatchPanicErrState",
+		Types: []typelib.Type{{
+			Name: "IPanicDispatch",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Ping", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(&panicExternalDispatchObject{panicValue: errors.New("host dispatch exploded")})); err != nil {
+		t.Fatal(err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"capturedSource": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"widget.Ping\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"capturedNumber = Err.Number\n" +
+			"capturedDescription = Err.Description\n" +
+			"capturedSource = Err.Source\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("VBA handler should receive and handle external dispatch panic: %v", err)
+	}
+
+	number, err := ctx.Variables.Get("capturedNumber")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := number.Int64(); got == 0 {
+		t.Fatalf("Err.Number captured as %v, want a non-zero VBA runtime error number", number)
+	}
+	description, err := ctx.Variables.Get("capturedDescription")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := description.Text(); !strings.Contains(got, "host dispatch exploded") || !strings.Contains(got, "IPanicDispatch.Ping") {
+		t.Fatalf("Err.Description = %q, want host panic and external member context", got)
+	}
+	source, err := ctx.Variables.Get("capturedSource")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := source.Text(); got == "" {
+		t.Fatal("Err.Source is empty after external dispatch panic")
+	}
+}
