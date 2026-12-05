@@ -9713,3 +9713,8 @@
 - Semantic binding now independently enforces a single required [out] retval slot, including when symbols bypass Type Library registry validation.
 - Parsed-source integration asserts that ReturnType is propagated into the dispatch request.
 - Added duplicate-retval semantic binding regression; CI execution remains unverified.
+## 2026-12-05 — External output write failure through On Error GoTo
+
+- Added parsed-source integration coverage for a failing external `[out]` write handled by `On Error GoTo Handler` and `Resume Next`.
+- Handler captures Err.Number 13; resumed continuation executes and increments the original typed Long value; handler state is cleared.
+- Execution remains unverified due to GitHub Actions runner startup failures.
