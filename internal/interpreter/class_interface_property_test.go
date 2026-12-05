@@ -309,3 +309,55 @@ func TestImplementsOptionalIndexedPropertyUsesContractDefault(t *testing.T) {
 	if err != nil { t.Fatalf("read optional indexed property with explicit index: %v", err) }
 	if got, _ := value.Int64(); got != 42 { t.Fatalf("explicit optional indexed property value = %v, want 42", value) }
 }
+ 
+
+func TestInterfaceTypedByRefAndByValArgumentsPreserveReferenceSemantics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	interfaceType := &ast.TypeReference{Name: "IReferenceTarget", IsObject: true}
+	contract := &ast.Module{Name: "IReferenceTarget", Kind: ast.ClassModule}
+	firstClass := &ast.Module{Name: "FirstReferenceTarget", Kind: ast.ClassModule, Implements: []string{"IReferenceTarget"}}
+	secondClass := &ast.Module{Name: "SecondReferenceTarget", Kind: ast.ClassModule, Implements: []string{"IReferenceTarget"}}
+	service := &ast.Module{
+		Name: "InterfaceReferenceService",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "ReplaceByRef", Parameters: []*ast.Parameter{{Name: "target", Type: interfaceType, Passing: ast.ByRef}, {Name: "replacement", Type: interfaceType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set target = replacement")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "ReplaceByVal", Parameters: []*ast.Parameter{{Name: "target", Type: interfaceType, Passing: ast.ByVal}, {Name: "replacement", Type: interfaceType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set target = replacement")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Echo", ReturnType: interfaceType, Parameters: []*ast.Parameter{{Name: "target", Type: interfaceType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set Echo = target")},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{service, firstClass, secondClass, contract}); err != nil {
+		t.Fatalf("register interface reference fixtures: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim first As IReferenceTarget\nDim second As IReferenceTarget\nDim echoed As IReferenceTarget\nDim worker As InterfaceReferenceService\nSet first = New FirstReferenceTarget\nSet second = New SecondReferenceTarget\nSet worker = New InterfaceReferenceService")); err != nil {
+		t.Fatalf("initialize interface variables: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("worker.ReplaceByRef first, second")); err != nil {
+		t.Fatalf("replace interface variable ByRef: %v", err)
+	}
+	first, err := ctx.Evaluate(parseExpressionForContext("first"))
+	if err != nil { t.Fatal(err) }
+	second, err := ctx.Evaluate(parseExpressionForContext("second"))
+	if err != nil { t.Fatal(err) }
+	firstObject, err := first.Object()
+	if err != nil { t.Fatal(err) }
+	secondObject, err := second.Object()
+	if err != nil { t.Fatal(err) }
+	if firstObject != secondObject { t.Fatalf("ByRef interface reassignment retained %T(%p), want replacement %T(%p)", firstObject, firstObject, secondObject, secondObject) }
+	if err := ctx.Execute(parseStatementsForContext("Set first = New FirstReferenceTarget\nworker.ReplaceByVal first, second")); err != nil {
+		t.Fatalf("replace interface parameter ByVal: %v", err)
+	}
+	first, err = ctx.Evaluate(parseExpressionForContext("first"))
+	if err != nil { t.Fatal(err) }
+	firstObject, err = first.Object()
+	if err != nil { t.Fatal(err) }
+	if firstObject == secondObject { t.Fatal("ByVal parameter reassignment unexpectedly changed the caller's interface variable") }
+	if err := ctx.Execute(parseStatementsForContext("Set echoed = worker.Echo(second)")); err != nil {
+		t.Fatalf("return interface reference through ByVal parameter: %v", err)
+	}
+	echoed, err := ctx.Evaluate(parseExpressionForContext("echoed"))
+	if err != nil { t.Fatal(err) }
+	echoedObject, err := echoed.Object()
+	if err != nil { t.Fatal(err) }
+	if echoedObject != secondObject { t.Fatalf("ByVal interface echo returned %T(%p), want original object %T(%p)", echoedObject, echoedObject, secondObject, secondObject) }
+}
