@@ -1,3 +1,12 @@
+## 2026-12-05 — Explicit Host transaction state machine
+
+- Replaced overlapping `closed`, `committed`, and `commitAttempted` booleans with explicit states: Active, CommitAttempted, Committed, RolledBack, and BeginFailed. Close remains independently guarded exactly once.
+- Commit is now accepted only from Active and records CommitAttempted before invoking adapter code. Rollback transitions to RolledBack before invoking adapter code, preventing duplicate cleanup after panic/re-entry. Partial Begin handles use BeginFailed rather than abusing the Commit flag.
+- Added `TestHostArgumentTransactionScopeEnforcesTerminalStateTransitions` for duplicate Rollback/Close and Commit-after-Rollback rejection.
+- No local Go toolchain run; verify CI runner execution before treating tests as passing.
+
+---
+
 ## 2026-12-05 — Close partial transaction handles returned with Begin errors
 
 - Updated `beginHostArgumentTransaction`: if coordinator Begin returns both a non-nil transaction handle and an error, GoVBA closes the partial handle exactly once. It deliberately does not call Rollback because Begin did not successfully establish the transaction lifecycle.
