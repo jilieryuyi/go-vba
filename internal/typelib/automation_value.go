@@ -3,6 +3,8 @@ package typelib
 import (
 	"fmt"
 	"math"
+	"math/big"
+	"strings"
 )
 
 // VariantKind identifies a portable Automation VARIANT payload category.
@@ -97,8 +99,15 @@ func (v AutomationValue) Validate() error {
 		if v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant %q carries an unrelated payload", v.Kind)
 		}
-		if v.Kind != VariantBSTR && v.Text == "" {
-			return fmt.Errorf("variant %q requires canonical decimal text", v.Kind)
+		if v.Kind == VariantCurrency {
+			if err := validateCurrencyText(v.Text); err != nil {
+				return fmt.Errorf("variant currency: %w", err)
+			}
+		}
+		if v.Kind == VariantDecimal {
+			if err := validateDecimalText(v.Text); err != nil {
+				return fmt.Errorf("variant decimal: %w", err)
+			}
 		}
 	case VariantError:
 		if v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.Text != "" || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
@@ -141,4 +150,86 @@ func (v AutomationValue) Validate() error {
 func hasNumericOrTextPayload(v AutomationValue) bool {
 	return v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 ||
 		v.Text != "" || v.ErrorCode != 0 || len(v.Bounds) != 0 || len(v.Elements) != 0
+}
+
+
+// validateDecimalParts parses a plain base-10 decimal without exponent
+// notation and returns its sign, integer coefficient, and fractional scale.
+func validateDecimalParts(value string) (negative bool, coefficient *big.Int, scale int, err error) {
+	if value == "" {
+		return false, nil, 0, fmt.Errorf("decimal text is empty")
+	}
+	remaining := value
+	if remaining[0] == '-' {
+		negative = true
+		remaining = remaining[1:]
+	} else if remaining[0] == '+' {
+		return false, nil, 0, fmt.Errorf("leading plus sign is not canonical")
+	}
+	if remaining == "" {
+		return false, nil, 0, fmt.Errorf("decimal has no digits")
+	}
+	parts := strings.Split(remaining, ".")
+	if len(parts) > 2 || parts[0] == "" {
+		return false, nil, 0, fmt.Errorf("invalid decimal syntax %q", value)
+	}
+	if len(parts[0]) > 1 && parts[0][0] == '0' {
+		return false, nil, 0, fmt.Errorf("decimal has a leading zero")
+	}
+	for _, part := range parts {
+		if part == "" && len(parts) == 2 {
+			return false, nil, 0, fmt.Errorf("decimal point must be followed by fractional digits")
+		}
+		for _, digit := range part {
+			if digit < '0' || digit > '9' {
+				return false, nil, 0, fmt.Errorf("invalid decimal digit in %q", value)
+			}
+		}
+	}
+	if len(parts) == 2 {
+		scale = len(parts[1])
+	}
+	digits := parts[0]
+	if len(parts) == 2 {
+		digits += parts[1]
+	}
+	coefficient = new(big.Int)
+	if _, ok := coefficient.SetString(digits, 10); !ok {
+		return false, nil, 0, fmt.Errorf("invalid decimal coefficient")
+	}
+	return negative, coefficient, scale, nil
+}
+
+func validateCurrencyText(value string) error {
+	negative, coefficient, scale, err := validateDecimalParts(value)
+	if err != nil {
+		return err
+	}
+	if scale > 4 {
+		return fmt.Errorf("scale %d exceeds Currency's four fractional digits", scale)
+	}
+	coefficient.Mul(coefficient, new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(4-scale)), nil))
+	limit := new(big.Int).SetUint64(1<<63 - 1)
+	if negative {
+		limit.SetUint64(1 << 63)
+	}
+	if coefficient.Cmp(limit) > 0 {
+		return fmt.Errorf("value is outside the signed 64-bit Currency range")
+	}
+	return nil
+}
+
+func validateDecimalText(value string) error {
+	_, coefficient, scale, err := validateDecimalParts(value)
+	if err != nil {
+		return err
+	}
+	if scale > 28 {
+		return fmt.Errorf("scale %d exceeds Decimal's 28 fractional digits", scale)
+	}
+	limit := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 96), big.NewInt(1))
+	if coefficient.Cmp(limit) > 0 {
+		return fmt.Errorf("coefficient exceeds Decimal's 96-bit range")
+	}
+	return nil
 }
