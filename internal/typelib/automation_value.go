@@ -1,6 +1,9 @@
 package typelib
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // VariantKind identifies a portable Automation VARIANT payload category.
 // The representation deliberately avoids platform-specific COM types.
@@ -86,6 +89,10 @@ func (v AutomationValue) Validate() error {
 		if v.Int64 != 0 || v.Uint64 != 0 || v.Text != "" || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant %q carries an unrelated payload", v.Kind)
 		}
+		if v.Kind == VariantR4 && (v.Float64 > math.MaxFloat32 || v.Float64 < -math.MaxFloat32 ||
+			float64(float32(v.Float64)) != v.Float64) {
+			return fmt.Errorf("variant r4 value is not exactly representable as float32")
+		}
 	case VariantCurrency, VariantDecimal, VariantBSTR:
 		if v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant %q carries an unrelated payload", v.Kind)
@@ -106,6 +113,12 @@ func (v AutomationValue) Validate() error {
 		}
 		count := uint64(1)
 		for _, bound := range v.Bounds {
+			if bound.Length > 0 && int64(bound.LowerBound)+int64(bound.Length)-1 > math.MaxInt32 {
+				return fmt.Errorf("variant array upper bound overflows int32")
+			}
+			if bound.Length > 0 && count > ^uint64(0)/uint64(bound.Length) {
+				return fmt.Errorf("variant array element count overflows uint64")
+			}
 			count *= uint64(bound.Length)
 			if count > uint64(^uint(0)>>1) {
 				return fmt.Errorf("variant array element count overflows int")
