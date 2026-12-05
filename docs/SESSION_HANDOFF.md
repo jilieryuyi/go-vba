@@ -840,3 +840,17 @@ Next implementation slice:
 4. Execute focused tests and the full suite on a functioning Go 1.23 runner; no passing CI evidence is currently confirmed.
 
 Relevant commits: implementation `95b8020f`, tests `5481302c`, status `4bc812f7`.
+
+
+## 2026-12-06 continuation — Host named-argument callback preflight
+
+Latest work:
+- Added a Host procedure regression proving duplicate/unknown named argument mapping errors occur before Host ByRef identity, Read, or Write callbacks are invoked.
+- Confirmed existing Property Let/Set atomicity coverage already exercises final ByRef value binding failures, required index preflight, and multi-index caller-storage preservation; do not add redundant copies without identifying a new gap.
+- Commits: `fb4cee70` (test), `fb091d5d` (devlog), `a6f28899` (development status).
+
+Next:
+1. Inspect Host transaction descriptor and identity snapshot ordering for callback side effects, including typed-nil and aliased references.
+2. Add a regression for class method/Property invocation context restoration on binding/runtime errors if a concrete gap is found.
+3. Validate the newly added class IsMissing and Host callback tests on an actual Go runner; do not claim they pass without output.
+4. Continue one end-to-end behavior slice (test + implementation when needed), not docs-only work.
