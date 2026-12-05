@@ -1038,3 +1038,34 @@ func TestEqualHostUDTDeclarationShapeRecursesThroughArrayFields(t *testing.T) {
 		t.Fatal("nested UDT array with incompatible element default was accepted")
 	}
 }
+
+func TestEqualHostUDTDeclarationShapePreservesEnumIdentityThroughNestedArrays(t *testing.T) {
+	wantEnum, err := runtime.Long(0).WithEnumType("Color", "enum-project-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotEnum, err := runtime.Long(1).WithEnumType("Color", "enum-project-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignEnum, err := runtime.Long(1).WithEnumType("Color", "enum-project-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeParent := func(element runtime.Variant) runtime.Variant {
+		return runtime.UserDefinedValueWithIdentity("Palette", "palette-project", map[string]runtime.Variant{
+			"Rows": runtime.UnallocatedArrayWithDefault(runtime.UnallocatedArrayWithDefault(element)),
+		})
+	}
+
+	if !equalHostUDTDeclarationShape(makeParent(wantEnum), makeParent(gotEnum)) {
+		t.Fatal("matching Enum identity through nested array defaults was rejected")
+	}
+	if equalHostUDTDeclarationShape(makeParent(wantEnum), makeParent(foreignEnum)) {
+		t.Fatal("nested array default with a foreign Enum declaration identity was accepted")
+	}
+	unannotated := makeParent(runtime.Long(1))
+	if equalHostUDTDeclarationShape(makeParent(wantEnum), unannotated) {
+		t.Fatal("nested array default that drops the declared Enum annotation was accepted")
+	}
+}
