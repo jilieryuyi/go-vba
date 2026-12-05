@@ -410,3 +410,57 @@ func TestBuildExternalDispatchRequestMarksPropertyPutValueSlot(t *testing.T) {
 		})
 	}
 }
+
+
+func TestExternalParamArrayFlowsIntoAutomationDISPPARAMS(t *testing.T) {
+    parameters := []typelib.Parameter{
+        {Name:"prefix", Type:"Long", Direction:typelib.DirectionIn},
+        {Name:"rest", Type:"Variant", Direction:typelib.DirectionIn, IsParamArray:true},
+    }
+    bound := &semantic.BoundExternalMember{Member:typelib.Member{
+        Name:"Collect", Kind:typelib.MemberMethod, InvokeKind:typelib.InvokeMethod, Parameters:parameters,
+    }}
+    slots, err := bound.BindArguments([]semantic.ExternalArgument{
+        {Value:runtime.Long(10)},
+        {Value:runtime.String("first")},
+        {Value:runtime.Long(20)},
+        {Value:runtime.Boolean(true)},
+    })
+    if err != nil { t.Fatalf("bind external arguments: %v", err) }
+    request, err := BuildExternalDispatchRequest(bound, slots)
+    if err != nil { t.Fatalf("build dispatch request: %v", err) }
+    parametersLayout, err := runtime.BuildAutomationDispatchParameters(request, nil)
+    if err != nil { t.Fatalf("build DISPPARAMS: %v", err) }
+
+    want := []struct{name string; kind runtime.VariantKind}{
+        {"rest", runtime.BooleanKind},
+        {"rest", runtime.LongKind},
+        {"rest", runtime.StringKind},
+        {"prefix", runtime.LongKind},
+    }
+    if len(parametersLayout.Arguments) != len(want) {
+        t.Fatalf("DISPPARAMS has %d arguments, want %d: %#v", len(parametersLayout.Arguments), len(want), parametersLayout.Arguments)
+    }
+    for i, expected := range want {
+        actual := parametersLayout.Arguments[i]
+        if actual.Name != expected.name || actual.Value.Kind() != expected.kind {
+            t.Fatalf("rgvarg[%d] = %#v, want %s/%s", i, actual, expected.name, expected.kind)
+        }
+    }
+}
+
+func TestExternalEmptyParamArrayContributesNoAutomationArguments(t *testing.T) {
+    parameter := typelib.Parameter{Name:"rest", Type:"Variant", Direction:typelib.DirectionIn, IsParamArray:true}
+    bound := &semantic.BoundExternalMember{Member:typelib.Member{
+        Name:"Collect", Kind:typelib.MemberMethod, InvokeKind:typelib.InvokeMethod, Parameters:[]typelib.Parameter{parameter},
+    }}
+    slots, err := bound.BindArguments(nil)
+    if err != nil { t.Fatalf("bind empty ParamArray: %v", err) }
+    request, err := BuildExternalDispatchRequest(bound, slots)
+    if err != nil { t.Fatalf("build empty ParamArray request: %v", err) }
+    layout, err := runtime.BuildAutomationDispatchParameters(request, nil)
+    if err != nil { t.Fatalf("build empty ParamArray DISPPARAMS: %v", err) }
+    if len(layout.Arguments) != 0 || len(layout.NamedDISPIDs) != 0 {
+        t.Fatalf("empty ParamArray generated Automation arguments: %#v", layout)
+    }
+}
