@@ -1,3 +1,13 @@
+## 2026-12-05 — Named write-only Automation properties
+
+- Added a runtime-level test exercising ordinary named write-only properties, distinct from the existing write-only default-property tests.
+- `widget.Count = 23` must dispatch Property Put; `Set widget.Child = child` must dispatch Property PutRef and preserve the host object identity. Neither property provides Property Get.
+- Commit: `8817b20c3c6d0455e4ad4012bcde1de3e3147882`.
+- The commit is not equivalent to a passing test run; CI runner allocation remains the verification blocker.
+- Next: named/indexed setter argument coverage and full-suite verification.
+
+---
+
 ## 2026-12-05 — Setter value parameter validation
 
 - Property Put/PutRef's final visible value parameter is now restricted to input-by-value semantics. Optional/defaulted, ByRef, [out], and [in,out] value parameters are rejected. Empty direction remains accepted for backward compatibility; [in] is accepted.
