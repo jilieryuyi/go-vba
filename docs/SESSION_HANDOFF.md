@@ -1,3 +1,12 @@
+## 2026-12-05 — Err.Raise default Source follows project identity
+
+- `errState` now retains a `defaultSource` independent of the mutable public `Err.Source` property. New EvaluationContext instances default it to `GoVBA`; `SetProjectIdentity` updates it to the trimmed VBA project identity.
+- `Err.Raise` now uses `defaultSource` only when the current `Err.Source` is empty. Existing non-empty Source values remain reusable when the optional argument is omitted/Missing; an explicitly supplied Empty still clears Source. `Err.Clear` clears public Err metadata but intentionally retains the project default.
+- Added `TestErrRaiseUsesProjectIdentityWhenSourceIsNotAlreadySet` and `TestErrRaiseOptionalSourceReuseAndExplicitEmpty`; implementation commits: c61a477d889a6a1174d74a72b2b53c9a27e44e06 and 9921b1be7eb6e20df6ad2a14c64ad4c1a0c9eac2; tests: f0f760e4b9e4b0389278c550e6ebd3c950529335; Host Adapter contract docs: 99403684cda1214d1eae5ea87599d7e4e8d1204c.
+- Semantics checked against Microsoft VBA Raise method and [MS-VBAL] Raise runtime semantics: omitted optional values reuse uncleared Err properties; when no prior Source exists, current project identity supplies the default. Explicit Empty remains a supplied value, not an omitted argument.
+- Go workflow Run #6373 (ID 47458881406) for the implementation commit failed with no job steps or logs URL; diagnostics remain unavailable. The test-only and docs commits did not produce separately observable workflow runs. Do not claim Go 1.23 tests, race, vet, or formatting passed. Next: obtain a runner with usable logs and run gofmt -l ., go test ./..., go test -race ./..., and go vet ./....
+
+---
 ## 2026-12-05 — End-to-end lease cleanup after transaction identity panic
 
 - 在上一轮 identity callback panic 防御基础上，新增 TestHostProcedureReleasesLeaseWhenTransactionIdentityCallbackPanics：两个别名分别提供 Versioned Scalar 与 Lease，Lease provider 的 transaction identity callback panic 时，调用返回 HostArgumentCapabilityPanicError，errors.Is 保留原始 cause，已获取 Lease 仍被释放，且 Versioned Read/CAS 与 Host 写回均未发生。
