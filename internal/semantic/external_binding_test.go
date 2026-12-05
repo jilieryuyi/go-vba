@@ -350,3 +350,55 @@ func TestBindExternalMemberAcceptsPropertyGetAndValueSetters(t *testing.T) {
 		})
 	}
 }
+
+
+func TestBindExternalMemberRejectsInvalidSetterValuePassingMode(t *testing.T) {
+	cases := []struct {
+		name string
+		parameter typelib.Parameter
+	}{
+		{
+			name: "optional assigned value",
+			parameter: typelib.Parameter{Name: "rhs", Type: "Variant", Optional: true},
+		},
+		{
+			name: "defaulted assigned value",
+			parameter: typelib.Parameter{Name: "rhs", Type: "Variant", HasDefault: true},
+		},
+		{
+			name: "byref assigned value",
+			parameter: typelib.Parameter{Name: "rhs", Type: "Variant", ByReference: true},
+		},
+		{
+			name: "out assigned value",
+			parameter: typelib.Parameter{Name: "rhs", Type: "Variant", Direction: typelib.DirectionOut},
+		},
+		{
+			name: "inout assigned value",
+			parameter: typelib.Parameter{Name: "rhs", Type: "Variant", Direction: typelib.DirectionInOut},
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			symbol := externalBindingFixture()
+			symbol.ExternalMember.Kind = typelib.MemberProperty
+			symbol.ExternalMember.InvokeKind = typelib.InvokePropertyPut
+			symbol.ExternalMember.Parameters = []typelib.Parameter{test.parameter}
+			if _, err := BindExternalMember(symbol); err == nil {
+				t.Fatal("expected invalid assigned-value passing mode to be rejected")
+			}
+		})
+	}
+}
+
+func TestBindExternalMemberAllowsInputAssignedValue(t *testing.T) {
+	for _, direction := range []string{"", typelib.DirectionIn} {
+		symbol := externalBindingFixture()
+		symbol.ExternalMember.Kind = typelib.MemberProperty
+		symbol.ExternalMember.InvokeKind = typelib.InvokePropertyPut
+		symbol.ExternalMember.Parameters = []typelib.Parameter{{Name: "rhs", Type: "Variant", Direction: direction}}
+		if _, err := BindExternalMember(symbol); err != nil {
+			t.Fatalf("valid input setter parameter direction %q rejected: %v", direction, err)
+		}
+	}
+}
