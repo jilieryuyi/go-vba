@@ -43,11 +43,16 @@ func TestThreeLevelMixedByValByRefObjectForwardingKeepsSlotBoundaries(t *testing
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "MiddleByRefForward",
-				Parameters: []*ast.Parameter{objectParam("value", ast.ByRef)},
+				Parameters: []*ast.Parameter{
+					objectParam("value", ast.ByRef),
+					{Name: "innerWasIsolated", Type: &ast.TypeReference{Name: "Boolean"}, Passing: ast.ByRef},
+				},
 				Body: parseStatementsForContext(
 					"InnerByValMutateAndClear value\n" +
 						"If value Is Nothing Then\n" +
-						"    Err.Raise 5\n" +
+						"    innerWasIsolated = False\n" +
+						"Else\n" +
+						"    innerWasIsolated = True\n" +
 						"End If\n" +
 						"Set value = Nothing",
 				),
@@ -57,10 +62,11 @@ func TestThreeLevelMixedByValByRefObjectForwardingKeepsSlotBoundaries(t *testing
 				Name: "OuterByValForward",
 				Parameters: []*ast.Parameter{
 					objectParam("value", ast.ByVal),
+					{Name: "innerWasIsolated", Type: &ast.TypeReference{Name: "Boolean"}, Passing: ast.ByRef},
 					{Name: "wasCleared", Type: &ast.TypeReference{Name: "Boolean"}, Passing: ast.ByRef},
 				},
 				Body: parseStatementsForContext(
-					"MiddleByRefForward value\n" +
+					"MiddleByRefForward value, innerWasIsolated\n" +
 						"If value Is Nothing Then\n" +
 						"    wasCleared = True\n" +
 						"Else\n" +
@@ -79,15 +85,23 @@ func TestThreeLevelMixedByValByRefObjectForwardingKeepsSlotBoundaries(t *testing
 	if err := ctx.Execute(parseStatementsForContext(
 		"Dim target As Object\n" +
 			"Dim wasCleared As Boolean\n" +
+			"Dim innerWasIsolated As Boolean\n" +
 			"Set target = New ThreeLevelForwardedObject\n" +
 			"target.Value = 20",
 	)); err != nil {
 		t.Fatalf("initialize caller object: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("OuterByValForward target, wasCleared")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("OuterByValForward target, innerWasIsolated, wasCleared")); err != nil {
 		t.Fatalf("execute three-level mixed forwarding: %v", err)
 	}
 
+	isolated, err := ctx.Evaluate(parseExpressionForContext("innerWasIsolated"))
+	if err != nil {
+		t.Fatalf("read inner ByVal isolation result: %v", err)
+	}
+	if got, boolErr := isolated.Bool(); boolErr != nil || !got {
+		t.Fatalf("middle ByRef slot remained bound after inner ByVal clear = %v, %v; want True", got, boolErr)
+	}
 	cleared, err := ctx.Evaluate(parseExpressionForContext("wasCleared"))
 	if err != nil {
 		t.Fatalf("read outer slot result: %v", err)
