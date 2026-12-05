@@ -10410,3 +10410,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 提交：`7be07556`、`a50adda`、`0cf95f76`、`23e82c66`。
 - Actions Run #7739 的两个 job 均报告 failure，但 GitHub 未提供步骤或日志 URL；无法据此判断代码失败还是运行环境异常。当前仍未获得有效测试验收。
 - 下一步：增加依赖图宽度/深度基准，并扩展 Automation Value 中 SAFEARRAY、嵌套 VARIANT 与 VT_BYREF 转换测试。
+
+
+## 2026-12-05 — Dependency graph performance baselines
+
+- 新增 `BenchmarkBuildDependencyGraphDeepChain`（1,024 节点）和 `BenchmarkBuildDependencyGraphWideGraph`（1,024 个直接依赖），均启用 allocation reporting。
+- 基准代码提交：`1112e13db31ae817c7b87fb475eca895fb4ac1d7`。
+- 尚未运行基准，未记录或推测性能数字；当前 CI job 日志不可用，后续需在可运行的 Go 环境中采集 ns/op、B/op、allocs/op。
