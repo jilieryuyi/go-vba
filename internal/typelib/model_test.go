@@ -535,3 +535,23 @@ func TestLibraryValidateRejectsMalformedPropertyAccessorDescriptors(t *testing.T
 		})
 	}
 }
+
+
+func TestLibraryValidateChecksPutAndPutRefDISPIDWithoutGetter(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{PROPERTY-PUT-DISPID}", Version: "1.0", LCID: "0"},
+		Name: "PropertyPutDISPID",
+		Types: []Type{{
+			Name: "IWidget", Kind: KindDispatch,
+			Members: []Member{
+				{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut, DISPID: 3, HasDISPID: true,
+					Parameters: []Parameter{{Name: "rhs", Type: "Variant"}}},
+				{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef, DISPID: 4, HasDISPID: true,
+					Parameters: []Parameter{{Name: "rhs", Type: "Object"}}},
+			},
+		}},
+	}
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "different DISPIDs") {
+		t.Fatalf("validation error = %v, want different DISPIDs", err)
+	}
+}
