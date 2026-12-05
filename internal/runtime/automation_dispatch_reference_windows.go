@@ -116,6 +116,17 @@ func (reference *NativeAutomationDispatchReference) Register(scope *AutomationRe
 	return err
 }
 
+
+func (reference *NativeAutomationDispatchReference) AddRefPointer() (uintptr, error) {
+	if reference == nil { return 0, fmt.Errorf("nil IDispatch reference") }
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed || reference.pointer == 0 { return 0, fmt.Errorf("IDispatch reference is closed") }
+	if err := addRefNativeAutomationDispatch(reference.pointer); err != nil { return 0, err }
+	runtime.KeepAlive(reference)
+	return reference.pointer, nil
+}
+
 // Pointer returns the currently owned pointer for diagnostics only. The
 // pointer must not be retained across Close or used for unsynchronized calls.
 func (reference *NativeAutomationDispatchReference) Pointer() uintptr {
