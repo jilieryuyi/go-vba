@@ -221,6 +221,7 @@ func (a *HostArray) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
 - `HostArgumentLeaseReleaseError`：释放 lease 失败；`WritesCommitted` 表示释放发生前所有 Host 写回是否已经完成。若为 true，调用返回错误不代表 Host 写入已撤销。
 - `HostArgumentInvocationPanicError`：调用期间 panic 且 lease 清理也失败时，保留原始 panic payload 与清理错误。
 - `HostArgumentAdapterPanicError`：写回/补偿期间 Adapter panic 被转换成可检查错误。
+- `HostArgumentCapabilityPanicError`：`ArgumentReferenceIdentity` 或 `HostArgumentTransactionIdentity` 回调 panic 时，解释器将其转换为结构化错误；原始 panic payload 保存在 `Value`，若 payload 是 error，可通过 `errors.Is` / `errors.As` 检索。identity 回调在获取 Lease 前执行；transaction identity 回调在 Lease 已获取后执行，发生错误时仍会走正常 Lease 释放流程。
 
 回归测试 `TestPublicSessionExposesHostLeaseReleaseError` 验证成功写回后 lease release 失败时，公开 API 返回可由 `errors.As` 识别的错误，`WritesCommitted` 为 true，且 Host 值保持已提交状态。调用方应区分“写回失败”和“写回成功但资源释放失败”，避免对后者盲目重试造成重复副作用。
 
