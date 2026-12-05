@@ -1540,6 +1540,7 @@ func (r *atomicHostTransactionReference) HostArgumentTransactionDescriptor() (ru
 
 type atomicHostTransactionCoordinator struct {
 	values map[string]runtime.Variant
+	commitErr error
 	beginCalls int
 	commitCalls int
 	rollbackCalls int
@@ -1579,6 +1580,7 @@ func (tx *atomicHostTransaction) Stage(_ context.Context, location runtime.HostA
 }
 func (tx *atomicHostTransaction) Commit(context.Context) error {
 	tx.owner.commitCalls++
+	if tx.owner.commitErr != nil { return tx.owner.commitErr }
 	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone() }
 	return nil
 }
@@ -1653,4 +1655,36 @@ func TestHostProcedureRollsBackAtomicTransactionWhenVBAExecutionFails(t *testing
 		t.Fatalf("transaction lifecycle begin/commit/rollback/close = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 	if got,_ := coordinator.values["cell-A1"].Int64(); got != 7 { t.Fatalf("Host value after rollback = %d, want 7", got) }
+}
+
+
+func TestHostProcedureRollsBackStagedValuesWhenAtomicCommitFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:"HostAtomicCommitFailure",
+		Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "value = value + 10"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	commitFailure := errors.New("atomic commit rejected")
+	coordinator := &atomicHostTransactionCoordinator{
+		values:map[string]runtime.Variant{"cell-A1":runtime.Long(9)},
+		commitErr:commitFailure,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque:cell-A1"},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostAtomicCommitFailure", "Mutate", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if !errors.Is(err, commitFailure) { t.Fatalf("commit error = %v, want %v", err, commitFailure) }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle begin/commit/rollback/close = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if got,_ := coordinator.values["cell-A1"].Int64(); got != 9 { t.Fatalf("Host value after failed commit = %d, want 9", got) }
 }
