@@ -252,3 +252,60 @@ func TestMapExecutionErrorPreservesWrappedExplicitHostNumber(t *testing.T) {
 		t.Fatalf("explicit wrapped HostError metadata was not preserved: %#v", mapped)
 	}
 }
+
+
+func TestMapExecutionErrorPreservesHostMetadataAcrossJoinedCauses(t *testing.T) {
+	secondaryCause := errors.New("provider diagnostic context")
+	hostErr := runtime.NewHostError(
+		0,
+		"Office virtual filesystem rejected the operation",
+		"Office.FileSystem.Open",
+		"office-help.chm",
+		117,
+		errors.Join(fs.ErrPermission, secondaryCause),
+	)
+	wrapped := fmt.Errorf("dispatch Invoke failed: %w", hostErr)
+
+	mapped := MapExecutionError(wrapped)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 70 {
+		t.Fatalf("error number = %d, want 70", mapped.Number)
+	}
+	if mapped.Description != "Office virtual filesystem rejected the operation" ||
+		mapped.Source != "Office.FileSystem.Open" ||
+		mapped.HelpFile != "office-help.chm" ||
+		mapped.HelpContext != 117 {
+		t.Fatalf("joined HostError metadata was not preserved: %#v", mapped)
+	}
+	if !errors.Is(mapped.Cause, fs.ErrPermission) {
+		t.Fatal("mapped cause lost filesystem permission classification")
+	}
+	if !errors.Is(mapped.Cause, secondaryCause) {
+		t.Fatal("mapped cause lost secondary provider diagnostic")
+	}
+}
+
+func TestMapExecutionErrorDoesNotReplaceExplicitHostNumberForJoinedCause(t *testing.T) {
+	secondaryCause := errors.New("provider-specific failure")
+	hostErr := runtime.NewHostError(
+		440,
+		"Office automation provider failure",
+		"Office.Application.Run",
+		"",
+		0,
+		errors.Join(ErrUnknownProcedure, secondaryCause),
+	)
+
+	mapped := MapExecutionError(hostErr)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 440 || mapped.Description != "Office automation provider failure" {
+		t.Fatalf("explicit HostError metadata was replaced: %#v", mapped)
+	}
+	if !errors.Is(mapped.Cause, ErrUnknownProcedure) || !errors.Is(mapped.Cause, secondaryCause) {
+		t.Fatalf("joined HostError causes were not retained: %#v", mapped.Cause)
+	}
+}
