@@ -53,15 +53,19 @@ func TestOnErrorResumeNextDoesNotSwallowControlFlowSignals(t *testing.T) {
 }
 
 func TestResumeStatementWithoutActiveErrorRaisesVBAError20(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	statements := parseStatementsForContext("Resume Next")
-	err := ctx.Execute(statements)
-	var mapped *runtime.RuntimeError
-	if !errors.As(err, &mapped) {
-		t.Fatalf("Resume Next error = %T (%v), want VBA RuntimeError", err, err)
-	}
-	if mapped.Number != 20 || mapped.Description != "Resume without error" {
-		t.Fatalf("Resume Next error = %+v, want VBA error 20", mapped)
+	for _, source := range []string{"Resume", "Resume Next", "Resume Recovery"} {
+		t.Run(source, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			statements := parseStatementsForContext(source)
+			err := ctx.Execute(statements)
+			var mapped *runtime.RuntimeError
+			if !errors.As(err, &mapped) {
+				t.Fatalf("error = %T (%v), want VBA RuntimeError", err, err)
+			}
+			if mapped.Number != 20 || mapped.Description != "Resume without error" {
+				t.Fatalf("error = %+v, want VBA error 20", mapped)
+			}
+		})
 	}
 }
 
