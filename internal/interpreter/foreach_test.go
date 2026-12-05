@@ -982,3 +982,52 @@ func TestNestedForEachResumeNextHonorsInnerExitFor(t *testing.T) {
 		t.Fatal("nested Resume Next with inner Exit For left a stale continuation")
 	}
 }
+
+func TestDoContainingForEachResumeNextHonorsExitDo(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items":       runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)}),
+		"divisor":     runtime.Long(0),
+		"bodyCount":   runtime.Long(0),
+		"total":       runtime.Long(0),
+		"handlerCalls": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Do While True\n" +
+			"  For Each item In items\n" +
+			"    bodyCount = bodyCount + 1\n" +
+			"    total = total + item / divisor\n" +
+			"    If item = 2 Then Exit Do\n" +
+			"  Next item\n" +
+			"Loop\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCalls = handlerCalls + 1\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Do containing For Each Resume Next with Exit Do: %v", err)
+	}
+	for name, want := range map[string]int64{"bodyCount": 2, "total": 0, "handlerCalls": 2} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeLoopContinuation != nil {
+		t.Fatal("Do Resume Next with nested Exit Do left a stale continuation")
+	}
+}
