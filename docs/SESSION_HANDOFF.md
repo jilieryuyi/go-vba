@@ -8849,3 +8849,12 @@
 - Verification: commits are on the default branch. Do not claim formatting, compilation, unit tests, race, or vet passed until a runner executes the workflow; prior Actions jobs have failed before exposing executable steps.
 
 - Latest workflow observation after this batch: run `47501674994` for commit `7ab5619cf8bcd52b86bc71843aa3f54981aec3ce` ended in failure; the job exposed no steps or log URL, and the log endpoint returned BlobNotFound. This is not evidence of a source compilation/test failure, but it also provides no passing verification. The formatting follow-up is commit `d6a9f6a7280bd4cf1f2630b7e3a3acbb24ec4ce5`.
+
+
+## 2026-12-05 — Chained Automation receiver assignment
+
+- Extended `tryAssignRegisteredExternalExpression` to evaluate the full receiver expression rather than requiring a root identifier variable. Indexed external property assignment can now target a property reached through another Automation property, e.g. `application.Document.Item(3) = 99`.
+- Receiver evaluation occurs once in this setter-dispatch path, preserving side-effect ordering and avoiding a second evaluation of chained getter expressions. Non-object receivers continue to fall through without claiming an external Automation assignment.
+- Added an integration regression fixture with an `IChainedRoot.Document` getter returning an `IChainedDocument` host object, then verified chained indexed Property Get and Property Put dispatch, index/value argument order, and one receiver getter evaluation per operation.
+- Commits: interpreter change `c43978833f4bc0741a22a25a9678f08dfaddb30b`; integration test `4e5178710d4e6bfe6f485100fc52772d0bd21a4a`.
+- Verification remains pending until GitHub Actions provides usable job steps/logs; do not infer a pass from commit creation.
