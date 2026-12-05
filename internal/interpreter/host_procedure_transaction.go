@@ -245,11 +245,17 @@ func (s *hostArgumentTransactionScope) stage(inputIndex int, value runtime.Varia
 }
 
 func (s *hostArgumentTransactionScope) commit() (err error) {
-	// Commit is terminal even when it returns an error. A returned error is
-	// guaranteed not to publish any location, and Rollback must not be called
-	// after the transaction has consumed its terminal operation.
+	// Cancellation observed after the final successful Stage but before the
+	// terminal operation still permits a safe Rollback. Check it before
+	// transitioning to CommitAttempted; after Commit is invoked, its outcome
+	// may be unknown and no automatic Rollback or retry is safe.
 	if s.state != hostArgumentTransactionActive || s.closeAttempted {
 		return fmt.Errorf("Host transaction Commit is invalid in state %d (close attempted: %t)", s.state, s.closeAttempted)
+	}
+	if s.ctx != nil {
+		if contextErr := s.ctx.Err(); contextErr != nil {
+			return contextErr
+		}
 	}
 	s.state = hostArgumentTransactionCommitAttempted
 	defer func() {
