@@ -1951,3 +1951,53 @@ func TestOnErrorResumeRearmsDoPostConditionAfterRepeatedFault(t *testing.T) {
 		}
 	}
 }
+
+
+func TestOnErrorResumeComposesDoPostConditionInsideFor(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"handlerCalls": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For i = 1 To 2\n" +
+			"Do\n" +
+			"counter = counter + 1\n" +
+			"If counter > 1 Then\n" +
+			"divisor = 20\n" +
+			"End If\n" +
+			"Loop While 10 / divisor > 1\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCalls = handlerCalls + 1\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should restore the inner Do postcondition before the outer For: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 3,
+		"handlerCalls": 1,
+		"i": 3,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.resumeLoopContinuation != nil {
+		t.Fatal("successful nested Do recovery left a stale loop continuation")
+	}
+}
