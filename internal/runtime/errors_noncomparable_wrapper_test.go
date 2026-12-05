@@ -1,0 +1,31 @@
+package runtime
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+)
+
+type sliceBackedError []string
+
+func (e sliceBackedError) Error() string { return fmt.Sprint([]string(e)) }
+
+func TestMapErrorWrappedHostWithNonComparableOuterError(t *testing.T) {
+	outer := sliceBackedError{"adapter", "failure"}
+	host := NewHostError(91, "object not set", "Office.Range", "", 0, errors.New("host cause"))
+	err := errors.Join(outer, fmt.Errorf("host boundary: %w", host))
+
+	mapped := MapError(err)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 91 {
+		t.Fatalf("mapped number = %d, want 91", mapped.Number)
+	}
+	if !errors.Is(mapped, host.(*HostError).Cause) {
+		t.Fatal("host cause was lost")
+	}
+	if !errors.Is(mapped, outer) {
+		t.Fatal("non-comparable outer error was lost")
+	}
+}
