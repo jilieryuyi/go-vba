@@ -1,3 +1,15 @@
+## 2026-12-05 — Nested Class Method → Property Get error propagation
+
+- Added `TestClassMethodPropagatesUnhandledPropertyGetErrorToCaller` in `class_me_test.go`.
+- A class Function reads `Me.Value`; the Property Get raises a controlled error without a local handler. The caller's `On Error Resume Next` receives the failure, observes the original Err.Number, and retains its own recovery mode.
+- Assertions cover preserved Err metadata (number/source/description) and cleanup of call depth, execution depth, and call stack.
+- Test commits: `61eedcb` (initial test) and `43ead4b` (runtime import and shared Err metadata assertion).
+- This extends the prior accessor-local handling tests with the opposite case: an unhandled accessor error must propagate through the enclosing class method to the caller. No production code changed.
+- Validation: no local Go test execution in this session. Prior Actions jobs have reported failure with null step/log metadata; inspect the latest run after this commit for actionable diagnostics.
+- Next: add the complementary case where the class method handles an accessor failure locally and returns normally; then cover nested Property Set failure propagation and begin a small explicit execution-frame prototype only after these contracts are verified.
+
+---
+
 ## 2026-12-05 — Property Set object-reference error-frame isolation
 
 - Added `TestClassPropertySetRestoresCallerHandlerAndObjectReference` in `class_runtime_test.go`.
