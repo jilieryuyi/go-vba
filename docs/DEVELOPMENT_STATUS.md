@@ -1,4 +1,16 @@
 
+## 2026-12-05 — Provider-aware Type Library validation
+
+- Added `Library.ValidateWithProvider(ctx, provider)`. It runs the existing structural validation, resolves every explicitly external alias through the declared-reference graph, and honors context cancellation.
+- Property Get/Let value types are compared using resolved, library-qualified identities, so aliases in separate Type Libraries cannot pass merely because their source names match.
+- Property Set / PutRef final value parameters are checked as object-reference assignments when metadata is available. Interface, Dispatch, and CoClass targets are accepted; known scalar/record/enum targets are rejected. Unknown intrinsic or generic Automation descriptors remain permitted because metadata providers may omit their definitions.
+- Added tests for matching and mismatching cross-library Get/Let aliases, valid interface and invalid record Property Set targets, and canceled contexts.
+- Commits: `b7387401b30817f88b62c3a4e2d87470dbd14538` (provider-aware validation), `9cf3bb60dcbb30a3897a926d6a0cd78106de843d` (generic descriptor handling), `cee419632ed3b9c9c34a044b23590455368bb5be` (tests), plus `[latest]` (validate all explicit external aliases).
+- Tests have not been executed locally in this workflow; CI status must be checked before claiming a pass.
+
+Next: extend type references on member return/parameter descriptors so direct external interfaces (not only aliases) carry an explicit declaring-library identity; then model CoClass default-interface and source-interface references with the same resolver rather than relying on unqualified names.
+
+
 ## 2026-12-05 — Cross-Type-Library alias references
 
 - Added explicit `Library.References []Identity` metadata and optional `Type.BaseTypeLibrary` for aliases whose targets are declared by another Type Library. Existing local aliases and intrinsic/external unresolved names retain their previous representation.
