@@ -8827,3 +8827,12 @@
 - Added `TestEqualHostUDTDeclarationShapeRecursesThroughArrayFields`, covering a matching nested UDT array, a foreign nested declaration identity, and an incompatible nested element kind.
 - Commits: recursive implementation `3778c275cb20a97d224e09e80dfc23dd641d70fa`; regression `5b7dc28bb9fe301ffd9188ebfc293fe750734661`.
 - Test execution remains unverified; no local Go run is claimed. Continue with allocated-array/nested-array edge cases after obtaining a functioning CI runner.
+
+
+## 2026-12-05 — Property accessor index metadata alignment
+
+- Tightened semantic comparison of Property Get/Let/Set index parameters. Accessor families must now agree on case-insensitive parameter names, declared type/object/fixed-length metadata, ByRef/ByVal mode, Optional/ParamArray flags, array shape/rank, optional default presence/value, and explicit dimension bounds.
+- Added table-driven regressions for parameter-name drift, scalar/array drift, rank mismatch, missing or differing optional defaults, and fixed-length String metadata mismatch.
+- Preserved the existing equivalence between an omitted type and explicit Variant while comparing the additional declaration metadata.
+- Commits: implementation `2855549f7fa31317f5065d804ada73e109021a56`, tests `4872971543a3fa51cd712b2b383126e0c219537f`, Variant-equivalence correction `63cd99c8a101f6c4a86aa64d5d137297bbcf6fe0`.
+- Verification: source changes are committed; no local Go toolchain was available and CI execution must be checked for an allocated runner. Do not claim gofmt, compilation, tests, race checks, or vet passed.
