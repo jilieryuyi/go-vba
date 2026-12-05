@@ -64,3 +64,85 @@ func TestBuildAutomationDispatchParametersRequiresPropertyValue(t *testing.T) {
 		t.Fatal("expected setter without property value to be rejected")
 	}
 }
+
+
+func TestBuildAutomationDispatchParametersRejectsDuplicateParameterNames(t *testing.T) {
+    tests := []struct {
+        name string
+        args []DispatchArgument
+    }{
+        {
+            name:"duplicate named case-insensitively",
+            args:[]DispatchArgument{
+                {Name:"Mode", Named:true, Value:Long(1)},
+                {Name:"mode", Named:true, Value:Long(2)},
+            },
+        },
+        {
+            name:"duplicate positional and named binding",
+            args:[]DispatchArgument{
+                {Name:"Mode", Value:Long(1)},
+                {Name:"MODE", Named:true, Value:Long(2)},
+            },
+        },
+    }
+    for _, test := range tests {
+        t.Run(test.name, func(t *testing.T) {
+            if _, err := BuildAutomationDispatchParameters(
+                DispatchRequest{InvokeKind:DispatchInvokeMethod, Arguments:test.args},
+                map[string]int32{"Mode":7},
+            ); err == nil {
+                t.Fatal("expected duplicate parameter binding to be rejected")
+            }
+        })
+    }
+}
+
+func TestBuildAutomationDispatchParametersRejectsDuplicateAndReservedNamedDISPIDs(t *testing.T) {
+    tests := []struct {
+        name string
+        args []DispatchArgument
+        ids map[string]int32
+    }{
+        {
+            name:"two names resolve to same DISPID",
+            args:[]DispatchArgument{
+                {Name:"First", Named:true, Value:Long(1)},
+                {Name:"Second", Named:true, Value:Long(2)},
+            },
+            ids:map[string]int32{"First":11, "Second":11},
+        },
+        {
+            name:"ordinary named argument uses property-put DISPID",
+            args:[]DispatchArgument{{Name:"Mode", Named:true, Value:Long(1)}},
+            ids:map[string]int32{"Mode":DispatchPropertyPutDISPID},
+        },
+    }
+    for _, test := range tests {
+        t.Run(test.name, func(t *testing.T) {
+            if _, err := BuildAutomationDispatchParameters(
+                DispatchRequest{InvokeKind:DispatchInvokeMethod, Arguments:test.args},
+                test.ids,
+            ); err == nil {
+                t.Fatal("expected invalid named DISPID mapping to be rejected")
+            }
+        })
+    }
+}
+
+func TestBuildAutomationDispatchParametersAllowsDistinctNamedDISPIDsAndSetterValue(t *testing.T) {
+    request := DispatchRequest{
+        InvokeKind:DispatchInvokePropertyPut,
+        Arguments:[]DispatchArgument{
+            {Name:"Row", Value:Long(3)},
+            {Name:"Column", Named:true, Value:Long(4)},
+            {Name:"Value", IsPropertyValue:true, Value:String("x")},
+        },
+    }
+    got, err := BuildAutomationDispatchParameters(request, map[string]int32{"Column":9})
+    if err != nil { t.Fatal(err) }
+    if len(got.Arguments) != 3 || len(got.NamedDISPIDs) != 2 ||
+        got.NamedDISPIDs[0] != DispatchPropertyPutDISPID || got.NamedDISPIDs[1] != 9 {
+        t.Fatalf("valid setter named layout rejected or changed: %#v", got)
+    }
+}
