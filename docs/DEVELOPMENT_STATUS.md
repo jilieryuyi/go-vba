@@ -1,3 +1,11 @@
+## 2026-12-06 — Cross-project panic unwinding
+
+- [x] Add a nested caller/library project panic regression using the shared execution coordinator.
+- [x] Assert both EvaluationContexts restore their procedure frames and shared coordinator frames/depth are empty.
+- [x] Verify Static storage survives and a retry executes successfully.
+- Regression test: `e319e204`.
+- Local Go tests not executed; CI verification pending.
+
 ## 2026-12-06 — Static panic-unwind regression
 
 - [x] Add a one-shot host builtin panic inside a Static Function.
