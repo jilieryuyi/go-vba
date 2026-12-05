@@ -1639,7 +1639,7 @@ func TestOnErrorResumeComposesNestedForEachEnumerators(t *testing.T) {
 			"Next outerItem\n" +
 			"GoTo Done\n" +
 			"Handler:\n" +
-			"divisor = 2\n" +
+			"divisor = 1\n" +
 			"Resume\n" +
 			"Done:",
 	)
