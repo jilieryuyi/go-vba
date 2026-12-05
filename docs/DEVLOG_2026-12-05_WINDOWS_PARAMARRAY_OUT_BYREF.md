@@ -70,3 +70,9 @@ Commit: 410887d4.
 Added two Windows in-process IDispatch regressions. The fixture writes a replacement BSTR* or VARIANT* output and then returns E_FAIL. `InvokeNativeAutomationDispatch` returns the failing HRESULT error, but still synchronizes the ByRef output cell, so the caller receives the replacement value. Together with the existing IDispatch** E_FAIL regression, this makes the current best-effort output publication policy explicit across three pointer/value families. This is not transactional rollback; SAFEARRAY** failure replacement remains uncovered.
 
 Commit: 97d94570.
+
+## Follow-up: SAFEARRAY** output when Invoke fails
+
+Added a Windows in-process IDispatch regression where the fixture creates a replacement SAFEARRAY(VARIANT), writes it to the pure `[out] SAFEARRAY**` cell, and then returns E_FAIL. The test verifies the caller receives a copied array preserving a negative lower bound and mixed I4/BSTR elements, even though Invoke reports failure. The call scope is closed and the fixture IDispatch reference count is checked afterward.
+
+Commit: bed569a5. This proves the observable writeback path; exact native SAFEARRAY destruction under all replacement and decode-error cases remains a separate ownership audit.
