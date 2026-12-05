@@ -94,13 +94,20 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 }
 
 func lookupAutomationDISPID(values map[string]int32, name string) (int32, bool) {
-	if id, ok := values[name]; ok {
-		return id, true
-	}
+	key := strings.TrimSpace(name)
+	var resolved int32
+	found := false
 	for candidate, id := range values {
-		if strings.EqualFold(strings.TrimSpace(candidate), strings.TrimSpace(name)) {
-			return id, true
+		if !strings.EqualFold(strings.TrimSpace(candidate), key) {
+			continue
 		}
+		if found && resolved != id {
+			// A case-insensitive map collision with conflicting IDs must not
+			// depend on Go map iteration order.
+			return 0, false
+		}
+		resolved = id
+		found = true
 	}
-	return 0, false
+	return resolved, found
 }
