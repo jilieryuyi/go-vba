@@ -18,8 +18,8 @@ var (
 	procCoTaskMemFree = ole32ByRef.NewProc("CoTaskMemFree")
 )
 
-// NativeAutomationByRefArgument owns native storage for one scalar VT_BYREF
-// argument. The cell is copied in before Invoke and updated after Invoke.
+// NativeAutomationByRefArgument owns native storage for one VT_BYREF argument.
+// Scalar cells, BSTR pointer cells, and full VARIANT cells are synchronized after Invoke.
 type NativeAutomationByRefArgument struct {
 	cell *AutomationReferenceCell
 	base AutomationVARTYPE
