@@ -1,32 +1,30 @@
-# 2026-12-05 — PARAMDESC flags and property accessor families
+# 2026-12-05 — PARAMDESC and qualified property accessor semantics
 
-## PARAMDESC / ELEMDESC
+## PARAMDESC
 
-- Added raw `ParamFlags uint16` plus `HasParamFlags` to `Parameter` and `ParameterDescriptor`, preserving the distinction between absent flags and a supplied zero bitset.
-- Exposed standard PARAMFLAG constants: FIN, FOUT, FLCID, FRETVAL, FOPT, FHASDEFAULT, and FHASCUSTDATA.
-- Import maps FIN/FOUT to DirectionIn/DirectionOut/DirectionInOut; maps FOPT, FHASDEFAULT, FLCID, and FRETVAL to the existing convenience fields. Existing ByReference, Default payload, and IsParamArray metadata remain independent because PARAMFLAG does not fully encode those semantics.
-- Unknown PARAMFLAG bits are preserved, not rejected, so future/provider-specific metadata survives import and clone.
-- Added regression coverage for IN|OUT, Optional, HasDefault with a concrete default value, LCID, retval, custom-data flag, unknown raw bits, and clone preservation.
+- Added raw PARAMFLAG bits and a presence bit to Parameter/ParameterDescriptor.
+- Exposed FIN/FOUT/FLCID/FRETVAL/FOPT/FHASDEFAULT/FHASCUSTDATA.
+- Import maps direction, Optional, HasDefault, LCID, and retval convenience fields. Default payload, ByReference, and ParamArray remain separate metadata.
+- Unknown flag bits are preserved. Tests cover IN|OUT, optional/default, LCID/retval/custom-data, unknown bits, and clone behavior.
 
 ## Property accessor families
 
-- Existing `FindPropertyAccessors` and accessor-family consistency checks were extended with explicit duplicate accessor rejection: a property name may not contain multiple Get, Let, or Set descriptors of the same accessor kind.
-- Added import tests for a valid Get/Let pair with shared DISPID and index parameter contract, mismatched DISPIDs, and duplicate Get descriptors.
-- Existing validation continues to check the setter final value parameter, Get/Let value type compatibility, and shared index-parameter contract.
+- Duplicate Get/Let/Set entries of the same accessor kind are now rejected.
+- Property Get/Let value type comparison checks explicit external Type Library identities, in addition to local alias-resolved types.
+- Property index argument parity uses the same identity-aware type comparison.
+- Tests cover valid Get/Let family discovery, mismatched DISPIDs, duplicate Get, and external same-name/different-library value types.
 
 ## Commits
 
-- PARAMDESC model: `3c11c4ea`
-- PARAMDESC flag mapping: `3094fa5e`
-- PARAMDESC import/clone test: `6f3c5eb1`, unknown-bit preservation test: `e48c6560`
-- Duplicate accessor validation: `e46ecff6`
-- Property accessor regression tests: `d3d9cad2`
+- PARAMDESC model/import: `3c11c4ea`, `3094fa5e`
+- PARAMDESC tests: `6f3c5eb1`, `e48c6560`
+- Duplicate accessor validation/tests: `e46ecff6`, `d3d9cad2`
+- Qualified property type comparison/tests: `b931c3f6`, `fa7e7365`
 
 ## Verification
 
-- GitHub Actions and source-level validation remain necessary. Previous workflow runs return failed jobs with no steps/log URLs; do not infer that Go tests or gofmt ran, and do not claim a passing suite without a usable run result.
-- This session used GitHub source edits and inspection; local `gofmt`, `go test ./...`, and `go vet ./...` were not executed.
+Actions jobs still return failure with no step/log details. Local gofmt, go test, and go vet were not run in this session; no test pass is claimed.
 
 ## Next
 
-Complete property accessor cross-checks (including explicit external type identities and optional/index argument parity), then add fixture-based import round-trip tests. Keep all COM acquisition outside this host-neutral model and importer.
+Add fixture-based import round trips and test property index-parameter identity mismatches across references. Keep COM acquisition separate from the portable model.
