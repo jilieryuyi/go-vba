@@ -761,3 +761,82 @@ func TestLibraryCloneCopiesAliasLibraryIdentity(t *testing.T) {
 		t.Fatal("mutating clone changed original library references")
 	}
 }
+
+
+func TestValidateWithProviderResolvesCrossLibraryPropertyLetTypes(t *testing.T) {
+	libraryBID := Identity{GUID: "{VALIDATE-B}", Version: "1.0", LCID: "0"}
+	libraryB := &Library{
+		Identity: libraryBID, Name: "TypesB",
+		Types: []Type{
+			{Name: "IAlpha", Kind: KindInterface, GUID: "{I-ALPHA}"},
+			{Name: "IBeta", Kind: KindInterface, GUID: "{I-BETA}"},
+		},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(libraryB); err != nil {
+		t.Fatal(err)
+	}
+	newLibrary := func(getAlias, putAlias string) *Library {
+		return &Library{
+			Identity: Identity{GUID: "{VALIDATE-A}", Version: "1.0", LCID: "0"},
+			Name: "TypesA", References: []Identity{libraryBID},
+			Types: []Type{
+				{Name: "AlphaAlias", Kind: KindAlias, BaseType: "IAlpha", BaseTypeLibrary: &libraryBID},
+				{Name: "BetaAlias", Kind: KindAlias, BaseType: "IBeta", BaseTypeLibrary: &libraryBID},
+				{Name: "IWidget", Kind: KindDispatch, Members: []Member{
+					{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyGet, ReturnType: getAlias},
+					{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut, Parameters: []Parameter{{Name: "rhs", Type: putAlias}}},
+				}},
+			}
+		}
+	}
+	if err := newLibrary("AlphaAlias", "AlphaAlias").ValidateWithProvider(context.Background(), registry); err != nil {
+		t.Fatalf("matching cross-library Property Get/Let types rejected: %v", err)
+	}
+	if err := newLibrary("AlphaAlias", "BetaAlias").ValidateWithProvider(context.Background(), registry); err == nil || !strings.Contains(err.Error(), "differs") {
+		t.Fatalf("mismatched cross-library Property Get/Let types error = %v", err)
+	}
+}
+
+func TestValidateWithProviderChecksPropertySetObjectType(t *testing.T) {
+	libraryBID := Identity{GUID: "{SET-TYPES-B}", Version: "1.0", LCID: "0"}
+	libraryB := &Library{
+		Identity: libraryBID, Name: "SetTypesB",
+		Types: []Type{
+			{Name: "IChild", Kind: KindInterface, GUID: "{I-CHILD}"},
+			{Name: "TRecord", Kind: KindRecord, GUID: "{T-RECORD}"},
+		},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(libraryB); err != nil {
+		t.Fatal(err)
+	}
+	newLibrary := func(valueType string) *Library {
+		return &Library{
+			Identity: Identity{GUID: "{SET-TYPES-A}", Version: "1.0", LCID: "0"},
+			Name: "SetTypesA", References: []Identity{libraryBID},
+			Types: []Type{
+				{Name: "ChildAlias", Kind: KindAlias, BaseType: valueType, BaseTypeLibrary: &libraryBID},
+				{Name: "IParent", Kind: KindDispatch, Members: []Member{{
+					Name: "Child", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef,
+					Parameters: []Parameter{{Name: "rhs", Type: "ChildAlias"}},
+				}}},
+			}
+		}
+	}
+	if err := newLibrary("IChild").ValidateWithProvider(context.Background(), registry); err != nil {
+		t.Fatalf("interface Property Set type rejected: %v", err)
+	}
+	if err := newLibrary("TRecord").ValidateWithProvider(context.Background(), registry); err == nil || !strings.Contains(err.Error(), "non-object type") {
+		t.Fatalf("record Property Set type error = %v", err)
+	}
+}
+
+func TestValidateWithProviderHonorsCanceledContext(t *testing.T) {
+	library := sampleLibrary()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := library.ValidateWithProvider(ctx, NewRegistry()); err == nil {
+		t.Fatal("expected canceled-context error")
+	}
+}
