@@ -1,3 +1,14 @@
+## 2026-12-05 — Do precondition inside For Each
+
+- Added `TestOnErrorResumeRetriesDoPreConditionInsideForEach`: plain Resume retries the failed inner Do precondition and preserves the active For Each enumerator.
+- Added `TestOnErrorResumeNextSkipsDoPreConditionInsideForEach`: Resume Next skips the failed Do statement while the outer enumerator continues to its next item.
+- Both tests assert the enumerator factory is called once and no stale loop continuation remains.
+- Test commit: `0d7ae38`; devlog: `0223c40`.
+- Tests are committed but unverified; no local test execution is available.
+- Next: cover Resume Next at nested Do postconditions and repeated condition faults with both inner and outer continuations pending before introducing typed continuation frames.
+
+---
+
 ## 2026-12-05 — Nested Do postcondition inside For
 
 - Added `TestOnErrorResumeComposesDoPostConditionInsideFor`: a Do postcondition fails inside an outer For; Resume retries the postcondition, continues the Do loop without replaying its completed body, then returns to and advances the outer For.
