@@ -136,6 +136,39 @@ type publicHostArgumentTransactionReferenceAdapter struct {
 	descriptorErr error
 }
 
+type publicHostArgumentTransactionLeaseAdapter struct {
+	*publicHostArgumentTransactionReferenceAdapter
+	lease HostArgumentLease
+}
+
+func (r *publicHostArgumentTransactionLeaseAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+type publicHostArgumentTransactionVersionedAdapter struct {
+	*publicHostArgumentTransactionReferenceAdapter
+	versioned VersionedHostArgumentReference
+}
+
+func (r *publicHostArgumentTransactionVersionedAdapter) ReadWithVersion() (runtime.Variant, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil { return runtime.Variant{}, version, err }
+	return value.inner.Clone(), version, nil
+}
+
+func (r *publicHostArgumentTransactionVersionedAdapter) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	return r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
+}
+
+type publicHostArgumentTransactionIdentityAdapter struct {
+	*publicHostArgumentTransactionReferenceAdapter
+	identity HostArgumentTransactionIdentity
+}
+
+func (r *publicHostArgumentTransactionIdentityAdapter) HostArgumentTransactionIdentity() string {
+	return r.identity.HostArgumentTransactionIdentity()
+}
+
 func (r *publicHostArgumentTransactionReferenceAdapter) snapshotDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
 	r.once.Do(func() {
 		defer func() {
@@ -296,19 +329,27 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 	// Keep the transaction descriptor wrapper outermost so its optional
 	// capability remains visible after other public adapter wrappers.
 	if transactionReference, ok := reference.(HostArgumentTransactionReference); ok {
-		// The transaction wrapper is currently a narrow capability adapter.
-		// Reject combinations whose optional methods would otherwise be hidden
-		// by its embedded runtime.ArgumentReference interface.
-		if _, ok := reference.(HostArgumentLease); ok {
-			return nil, fmt.Errorf("%w: Host transaction descriptors cannot yet be combined with HostArgumentLease", ErrInvalidHostArgumentTransaction)
+		base := &publicHostArgumentTransactionReferenceAdapter{ArgumentReference: adapted, reference: transactionReference}
+		lease, hasLease := reference.(HostArgumentLease)
+		versioned, hasVersioned := reference.(VersionedHostArgumentReference)
+		transactionIdentity, hasTransactionIdentity := reference.(HostArgumentTransactionIdentity)
+		capabilityCount := 0
+		for _, present := range []bool{hasLease, hasVersioned, hasTransactionIdentity} {
+			if present { capabilityCount++ }
 		}
-		if _, ok := reference.(VersionedHostArgumentReference); ok {
-			return nil, fmt.Errorf("%w: Host transaction descriptors cannot yet be combined with VersionedHostArgumentReference", ErrInvalidHostArgumentTransaction)
+		if capabilityCount > 1 {
+			return nil, fmt.Errorf("%w: combining a transaction descriptor with multiple optional lease/versioned identity capabilities is not yet supported", ErrInvalidHostArgumentTransaction)
 		}
-		if _, ok := reference.(HostArgumentTransactionIdentity); ok {
-			return nil, fmt.Errorf("%w: Host transaction descriptors cannot yet be combined with HostArgumentTransactionIdentity", ErrInvalidHostArgumentTransaction)
+		switch {
+		case hasLease:
+			adapted = &publicHostArgumentTransactionLeaseAdapter{publicHostArgumentTransactionReferenceAdapter: base, lease: lease}
+		case hasVersioned:
+			adapted = &publicHostArgumentTransactionVersionedAdapter{publicHostArgumentTransactionReferenceAdapter: base, versioned: versioned}
+		case hasTransactionIdentity:
+			adapted = &publicHostArgumentTransactionIdentityAdapter{publicHostArgumentTransactionReferenceAdapter: base, identity: transactionIdentity}
+		default:
+			adapted = base
 		}
-		adapted = &publicHostArgumentTransactionReferenceAdapter{ArgumentReference: adapted, reference: transactionReference}
 	}
 
 	return adapted, nil
