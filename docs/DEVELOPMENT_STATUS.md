@@ -1,3 +1,13 @@
+## 2026-12-06 — UDT array index constant evaluation
+
+- `ResolveUDTFieldPath` now resolves a field's declared type in its `DeclarationScope` when available, matching the scope-aware array element resolver. This closes the remaining split where `Array.Element` could resolve an imported UDT correctly while `UDTFieldResolution.Type` did not.
+- `ResolveUDTArrayFieldPath` now evaluates supported constant index expressions with the shared side-effect-free evaluator in the field's declaration scope. Imported Enum-member arithmetic is range-checked; non-constant runtime indices remain deferred; constant evaluation errors are surfaced.
+- Regression coverage verifies imported UDT field type identity, an in-range and out-of-range imported Enum arithmetic index, and deferral of a runtime-dependent index.
+- Commits: implementation `5e9765ce`; regression tests `433a2cd1`.
+- Verification pending: Actions run `47579931934` failed before runner steps/logs were exposed (`steps=null`); no local Go test, gofmt, or vet execution is claimed.
+
+---
+
 ## 2026-12-06 — Imported UDT fixed-array field scope
 
 - Fixed `ResolveUDTFieldPath` to resolve fixed-array bounds using the UDT field's `DeclarationScope` when available. Imported UDTs no longer incorrectly look for the source module in the consumer project's module table.
