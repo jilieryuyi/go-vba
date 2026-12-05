@@ -593,3 +593,95 @@ func TestImportLibraryRejectsPropertyIndexTypeLibraryMismatch(t *testing.T) {
 		t.Fatalf("external index type mismatch error = %v", err)
 	}
 }
+
+
+func TestImportLibraryPreservesExplicitParameterSemanticsWithoutParamFlags(t *testing.T) {
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{PARAM-SEMANTICS}", Version: "1", LCID: "0"},
+		Name: "ParameterSemantics",
+		Types: []TypeDescriptor{{
+			Name: "IParameters", Kind: KindInterface,
+			Members: []FunctionDescriptor{{
+				Name: "Execute", Kind: MemberMethod, InvokeKind: InvokeMethod,
+				Parameters: []ParameterDescriptor{
+					{
+						Name: "values", Type: "Variant", Direction: DirectionIn,
+						ByReference: true, IsParamArray: true,
+					},
+					{
+						Name: "optionalValue", Type: "Variant", Direction: DirectionIn,
+						Optional: true, HasDefault: true, Default: nil,
+					},
+					{
+						Name: "flagsPresentButEmpty", Type: "Long", Direction: DirectionIn,
+						HasParamFlags: true, ParamFlags: 0,
+					},
+				},
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	typ, _ := library.FindType("IParameters")
+	member, ok := typ.FindMember("Execute")
+	if !ok || len(member.Parameters) != 3 {
+		t.Fatalf("Execute parameters = %#v", member)
+	}
+	values := member.Parameters[0]
+	if !values.ByReference || !values.IsParamArray || values.HasParamFlags {
+		t.Fatalf("explicit ParamArray/ByRef semantics lost: %#v", values)
+	}
+	optional := member.Parameters[1]
+	if !optional.Optional || !optional.HasDefault || optional.Default != nil || optional.HasParamFlags {
+		t.Fatalf("nil default presence or explicit optional metadata lost: %#v", optional)
+	}
+	empty := member.Parameters[2]
+	if !empty.HasParamFlags || empty.ParamFlags != 0 {
+		t.Fatalf("present zero PARAMFLAGS bitset lost: %#v", empty)
+	}
+	clone := library.Clone()
+	cloned, _ := clone.Types[0].FindMember("Execute")
+	for i := range member.Parameters {
+		if cloned.Parameters[i] != member.Parameters[i] {
+			t.Fatalf("clone changed parameter %d: got %#v want %#v", i, cloned.Parameters[i], member.Parameters[i])
+		}
+	}
+}
+
+func TestImportLibraryPreservesLibraryAndTypeVisibilityMetadata(t *testing.T) {
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{VISIBILITY-META}", Version: "3", LCID: "1033"},
+		Name: "VisibilityMetadata", Major: 3, Minor: 7, LCID: "1033",
+		Types: []TypeDescriptor{{
+			Name: "IHidden", Kind: KindDispatch, GUID: "{I-HIDDEN}",
+			Hidden: true, Restricted: true,
+			Members: []FunctionDescriptor{{
+				Name: "DefaultAction", Kind: MemberMethod, InvokeKind: InvokeMethod,
+				DefaultMember: true, Hidden: true, Restricted: true,
+				FunctionFlags: FuncFlagHidden | FuncFlagRestricted,
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	if library.Major != 3 || library.Minor != 7 || library.LCID != "1033" {
+		t.Fatalf("library version/LCID metadata lost: %#v", library)
+	}
+	typ, _ := library.FindType("IHidden")
+	if !typ.Hidden || !typ.Restricted || typ.GUID != "{I-HIDDEN}" {
+		t.Fatalf("type visibility metadata lost: %#v", typ)
+	}
+	member, ok := typ.FindMember("DefaultAction")
+	if !ok || !member.DefaultMember || !member.Hidden || !member.Restricted {
+		t.Fatalf("member visibility/default metadata lost: %#v", member)
+	}
+	clone := library.Clone()
+	clonedType, _ := clone.FindType("IHidden")
+	clonedMember, _ := clonedType.FindMember("DefaultAction")
+	if !clonedType.Hidden || !clonedType.Restricted ||
+		!clonedMember.DefaultMember || !clonedMember.Hidden || !clonedMember.Restricted {
+		t.Fatalf("clone lost visibility/default metadata: type=%#v member=%#v", clonedType, clonedMember)
+	}
+}
