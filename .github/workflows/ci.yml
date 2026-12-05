@@ -66,8 +66,9 @@ jobs:
         shell: pwsh
         run: |
           gofmt -l . | Tee-Object -FilePath gofmt.log
-          if (Select-String -Path gofmt.log -Pattern '\\S') {
-            gofmt -d (Get-Content gofmt.log)
+          $unformatted = Get-Content gofmt.log | Where-Object { $_.Trim().Length -gt 0 }
+          if ($unformatted) {
+            gofmt -d $unformatted
             exit 1
           }
       - name: Run tests
