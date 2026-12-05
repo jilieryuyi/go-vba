@@ -1246,6 +1246,12 @@ func TestRegisterClassModuleRejectsScalarGetterPairedWithPropertySet(t *testing.
 
 func TestRegisterClassModuleRejectsMismatchedObjectGetterAndPropertySetTypes(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModules([]*ast.Module{
+		{Name: "FirstObject", Kind: ast.ClassModule},
+		{Name: "SecondObject", Kind: ast.ClassModule},
+	}); err != nil {
+		t.Fatalf("register object types: %v", err)
+	}
 	module := &ast.Module{
 		Name: "MismatchedObjectGetterSetter",
 		Kind: ast.ClassModule,
