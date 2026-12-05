@@ -7152,3 +7152,12 @@
 - 当前仍未实现 Array 与 scalar Lease、TransactionIdentity、Versioned Scalar 的跨类型组合；下一轮应继续做组合层，并增加版本冲突/空 token/别名 wrapper/回滚测试。
 - 代码提交：`e9d38a8a2c47678746163c06033a071d8e2f6273`、`096c81c38166dfea4178958128f8712d7b030dc5`、`ff548c83d41eb0d1f170c7ef3ac74ac6de9e84fd`、`be53eef9aa572f30fe14580f6e996691884eafbc`；文档提交：`3160d409d9c07aef82db49a07a6739cc74feef5a`。
 - 新增 `docs/DEVLOG_2026-12-05_PUBLIC_VERSIONED_HOST_ARRAY.md`；继续保持测试验证状态准确，未实际执行 Go 测试时不得宣称通过。
+
+
+## 2026-12-05 — Versioned Array adapter composition and explicit rejection
+
+- `HostArrayArgumentReferenceIdentity`、`VersionedHostArrayArgumentReference` 已公开；数组专用 adapter 能同时暴露 ArrayMetadata、ArrayStorageIdentity 和 Versioned Array CAS 的完整 method set。
+- `adaptPublicHostArgumentReference` 改为返回 `(runtime.ArgumentReference, error)`。当数组引用同时声明当前尚未组合的 scalar Lease、TransactionIdentity、Versioned Scalar，或只声明 scalar identity 而没有 ArrayStorageIdentity 时，公开调用现在返回明确错误，不再静默丢失 Array metadata/身份能力。
+- 更新 `docs/HOST_ADAPTER.md`，说明混合能力拒绝规则和版本化数组原子性要求；开发记录见 `docs/DEVLOG_2026-12-05_PUBLIC_VERSIONED_HOST_ARRAY.md`。
+- 测试新增提交 `ff548c83d41eb0d1f170c7ef3ac74ac6de9e84fd` 对应 Run #6308（`47455200801`），唯一 Job `145466776283` 的 `runner_id=0`、`steps=[]`；代码适配修正提交 `cd5ebdb591d28013d321e6a1fdebb2d3863c0486` 对应 Run #6313（`47455299932`），Job `145467122811` 同样未分配 Runner。两次失败均未执行测试步骤，不代表源码测试结果。
+- 本地未运行 gofmt/compile/test/race/vet。下一轮继续组合 Array + scalar Identity/Lease/TransactionIdentity/Versioned Scalar，并补冲突、空 token、metadata drift、别名 wrapper 与回滚的 public-package 测试。
