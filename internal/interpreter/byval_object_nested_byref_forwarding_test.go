@@ -97,7 +97,7 @@ func TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference(t *testi
 	if err != nil {
 		t.Fatalf("read shared object member: %v", err)
 	}
-	if number, numberErr := value.Int64(); numberErr != nil || number != 42 {
+	if number, numberErr := value.Int64(); numberErr != nil || number != 41 {
 		t.Fatalf("caller target.Value = %v, %v; want 41; caller object must not be rebound or mutated", value, numberErr)
 	}
 }
