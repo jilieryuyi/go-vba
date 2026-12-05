@@ -45,6 +45,10 @@ When an error occurs inside a nested executable block (for example, an `If` body
 
 This preserves the distinction between a same-procedure nested block failure and an unhandled error returned from a called procedure: the latter resumes at the caller's call statement boundary, as required by the VBA Resume rules. Regression coverage exercises two nested `If` blocks and verifies that inner, middle, and outer successor statements execute in order.
 
+## Errors raised while replaying a saved continuation
+
+A nested-block continuation is itself executed through the normal statement-list executor. If another statement in that saved tail fails, its still-unexecuted suffix is captured as a fresh continuation and the procedure's enabled, inactive handler can run again. A subsequent `Resume Next` advances past the second fault while preserving the remaining tail. This avoids silently dropping statements after a second failure during recovery.
+
 ## Coverage boundary
 
 This integration covers errors that pass through EvaluationContext.Execute's
