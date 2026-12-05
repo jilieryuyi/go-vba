@@ -3537,3 +3537,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Verify parent and nested destination declaration identities survive the byte reinterpretation.
 - [x] Verify nested destination fields receive the expected values.
 - [ ] Integrate the LSet primitive into source-level statements and settle VBA behavior for differing record lengths and fixed-length strings.
+
+## 2026-12-05 — Source-level UDT LSet integration
+
+- [x] Add `ast.LSetStatement` with target, source expression, and source span.
+- [x] Parse `LSet target = source`, including member-expression targets and sources.
+- [x] Execute UDT LSet by resolving the destination l-value, looking up both explicit declaration layouts, reinterpreting source bytes, and assigning the updated destination value.
+- [x] Add parser tests and an interpreter source-to-execution integration test for Long-to-two-Integer byte reinterpretation.
+- [ ] Implement fixed-length String LSet left alignment and its UTF-16 code-unit rules.
+- [ ] Confirm Microsoft VBA behavior for unequal UDT lengths and implement the correct compatibility behavior.
+- [ ] Run focused tests, full Go suite, race, and vet on a functioning runner.
