@@ -9697,3 +9697,8 @@
 - Added parsed-source regression passing one VBA variable to both [in,out] and [out] parameters.
 - [in,out] receives the initial value, [out] receives Empty, both references retain shared identity, and writes remain visible through either alias.
 - CI remains unverified because the Go 1.23 job fails before runner steps.
+## 2026-12-05 — Automation retval to VBA function result
+
+- Added parsed-source integration coverage for a Type Library method with ReturnType Long and a reserved [out, retval] slot.
+- The adapter receives retval as metadata-only Missing with no caller reference and returns the function result through InvokeDispatch; VBA receives the returned Variant value.
+- Test execution remains unverified because Actions jobs fail before runner allocation.
