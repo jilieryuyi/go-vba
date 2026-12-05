@@ -172,6 +172,22 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 		return nil, err
 	}
 	for i := range values {
+		if values[i].VARTYPE&AutomationVTArray != 0 {
+			array, err := BuildNativeAutomationSafeArray(values[i], scope)
+			if err == nil {
+				var pointer uintptr
+				pointer, err = array.TransferToVariant()
+				if err == nil {
+					buffer.layouts[i].vt = uint16(values[i].VARTYPE)
+					binary.LittleEndian.PutUint64(buffer.layouts[i].unionBytes(), uint64(pointer))
+				}
+			}
+			if err != nil {
+				clearErr := buffer.Clear()
+				return nil, errors.Join(fmt.Errorf("marshal native VARIANTARG %d: %w", i, err), clearErr)
+			}
+			continue
+		}
 		if err := populateNativeAutomationVariantArg(values[i], &buffer.layouts[i]); err != nil {
 			clearErr := buffer.Clear()
 			return nil, errors.Join(fmt.Errorf("marshal native VARIANTARG %d: %w", i, err), clearErr)
