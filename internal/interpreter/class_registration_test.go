@@ -1149,3 +1149,70 @@ service.Apply(amount:=7, target:=counter)
 		t.Fatalf("counter after named interface call = %d, want 17", got)
 	}
 }
+
+
+func TestInterfaceDispatchRejectsInvalidNamedArgumentsBeforeByRefMutation(t *testing.T) {
+	cases := []struct {
+		name string
+		call string
+	}{
+		{name: "unknown contract parameter", call: "service.Apply(unknown:=1, target:=counter)"},
+		{name: "duplicate contract parameter", call: "service.Apply(target:=counter, target:=counter)"},
+		{name: "positional argument after named argument", call: "service.Apply(amount:=7, counter)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			longType := &ast.TypeReference{Name: "Long"}
+			contract := &ast.Module{
+				Name: "INamedArgumentContract",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+					Access: ast.PublicAccess,
+					Kind: ast.SubProcedure,
+					Name: "Apply",
+					Parameters: []*ast.Parameter{
+						{Name: "target", Type: longType, Passing: ast.ByRef},
+						{Name: "amount", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
+					},
+				}},
+			}
+			implementation := &ast.Module{
+				Name: "NamedArgumentService",
+				Kind: ast.ClassModule,
+				Implements: []string{"INamedArgumentContract"},
+				Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+					Access: ast.PrivateAccess,
+					Kind: ast.SubProcedure,
+					Name: "_INamedArgumentContract_Apply",
+					Parameters: []*ast.Parameter{
+						{Name: "destination", Type: longType, Passing: ast.ByRef},
+						{Name: "increment", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("5")},
+					},
+					Body: parseStatementsForContext("destination = destination + increment"),
+				}},
+			}
+			if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
+				t.Fatalf("register interface and implementation: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(`
+Dim service As INamedArgumentContract
+Dim counter As Long
+Set service = New NamedArgumentService
+counter = 10
+`)); err != nil {
+				t.Fatalf("initialize interface call fixture: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(tc.call)); err == nil {
+				t.Fatal("invalid named-argument call unexpectedly succeeded")
+			}
+			value, err := ctx.Evaluate(parseExpressionForContext("counter"))
+			if err != nil {
+				t.Fatalf("read caller ByRef value: %v", err)
+			}
+			if got, _ := value.Int64(); got != 10 {
+				t.Fatalf("invalid call mutated ByRef target to %d; want unchanged value 10", got)
+			}
+		})
+	}
+}
