@@ -9457,3 +9457,11 @@
 - Recording adapter verifies ReadArray and StageArray each occur once, alongside one Begin/Commit/Close lifecycle; location version advances exactly once.
 - Commit: `a3800806b37d85f4eac2534dd289ff4f662f1ccc`.
 - Verification pending: current GitHub Actions failures have been occurring before runner steps; no passing test result is claimed.
+
+
+## 2026-12-05 — Distinct Host array wrappers share stable alias identity
+
+- Added an end-to-end Session regression using two different Go wrapper instances that point to the same logical Host array and advertise equal stable identities.
+- Confirms the runtime deduplicates by the explicit storage identity contract rather than Go pointer identity: one array snapshot, one stage, one commit, one version increment, and shared sequential ByRef updates.
+- Test commit: `6e0ead2c3a92c821b5341919b09d27c68b73683f`.
+- No local Go toolchain execution or passing CI result is available yet.
