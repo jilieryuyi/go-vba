@@ -2155,7 +2155,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	}
 	arguments, bindErr := bindPlannedProcedureArguments(
 		c, parameters, call.Arguments, positions, paramArrayIndex,
-		procedure.Name, procedureOwner, moduleTarget, referencedProjectTarget,
+		procedure.Name, procedureOwner, moduleTarget, referencedProjectTarget, nil,
 	)
 	if bindErr != nil {
 		return runtime.Variant{}, bindErr
