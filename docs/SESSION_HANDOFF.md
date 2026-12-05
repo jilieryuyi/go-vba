@@ -1,3 +1,13 @@
+## 2026-12-05 — Do postcondition Resume retries condition, not body
+
+- Fixed `executeDo` when a Do Loop postcondition raises a runtime error after the body has completed. It now installs a loop continuation: `Resume` re-evaluates the failed postcondition and starts another iteration only when the condition requires it; `Resume Next` treats the failed postcondition as skipped and exits the Do statement.
+- This prevents a plain `Resume` from re-running side effects already performed by the current iteration.
+- Added `TestOnErrorResumeRetriesDoPostConditionWithoutRepeatingBody` and `TestOnErrorResumeNextSkipsDoPostConditionAndLeavesLoop`.
+- Commits: runtime `79dc34d6ca717066ae8fdd1952688b7c8c9919a5`; tests `4ec6ce8951403f7b23c0974a7c74f36fee3b6ef4`.
+- Validation: test source is committed; no Go test execution has been confirmed. Verify parser acceptance of the Do/Loop Until test programs and run the interpreter package tests before treating these regressions as passing.
+- Next: exercise Do precondition failures and combined Do/While/For Each continuation paths, then audit loop exit signals during resumed postcondition evaluation.
+---
+
 ## 2026-12-05 — Invalid Resume Label preserves recovery state
 
 - Fixed `Execute` so a named `Resume label` is resolved before nested statement, retry, or loop continuations are consumed.
