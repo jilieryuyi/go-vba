@@ -520,6 +520,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		arrayVersion string
 		arrayMetadata runtime.ArrayArgumentMetadata
 		originalArrayMetadata runtime.ArrayArgumentMetadata
+		transactionalArray bool
 	}
 	stages := make([]*hostStage, 0)
 	stageByKey := make(map[string]*hostStage)
@@ -568,91 +569,116 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			var version string
 			var versioned runtime.VersionedArgumentReference
 			if metadata, isArray := arrayMetadata[inputIndex]; isArray {
-				// Array versioning is negotiated only across wrappers for the
-				// same non-empty Host ByRef identity. All declarations were
-				// preflighted above; now obtain value + metadata + token from
-				// one atomic Host snapshot before entering VBA.
-				var candidate runtime.VersionedArrayArgumentReference
-				identity := argumentIdentity[inputIndex]
-				if identity != "" {
-					for aliasIndex := 0; aliasIndex < len(supplied); aliasIndex++ {
-						aliasIdentity := argumentIdentity[aliasIndex]
-						if aliasIdentity != identity || supplied[aliasIndex].Reference == nil {
-							continue
-						}
-						arrayCandidate, ok := supplied[aliasIndex].Reference.(runtime.VersionedArrayArgumentReference)
-						if !ok {
-							continue
-						}
-						candidate = arrayCandidate
-						break
+				if transactionScope != nil {
+					value, transactionalMetadata, readErr := transactionScope.readArray(inputIndex)
+					if readErr != nil {
+						return runtime.Variant{}, updated, fmt.Errorf("snapshot transactional ByRef array argument %s: %w", parameter.Name, readErr)
 					}
-				}
-				if candidate != nil && identity != "" {
-					// A lease and a versioned array view may be supplied by
-					// different alias wrappers. Matching ByRef identity alone
-					// is insufficient: both capabilities must identify the
-					// same concrete Host transaction domain.
-					var leaseProvider runtime.ArgumentReferenceLease
-					for _, request := range leaseRequests {
-						if request.key != "identity:"+identity {
-							continue
-						}
-						if provider, ok := request.reference.(runtime.ArgumentReferenceLease); ok && provider != nil {
-							leaseProvider = provider
+					if metadataErr := transactionalMetadata.Validate(); metadataErr != nil {
+						return runtime.Variant{}, updated, fmt.Errorf("%w: invalid transactional Host array metadata for %s: %v", ErrUnsupportedArgument, parameter.Name, metadataErr)
+					}
+					if !equalHostArrayMetadata(metadata, transactionalMetadata) {
+						return runtime.Variant{}, updated, fmt.Errorf("%w: transactional Host array %s metadata changed after declaration preflight", ErrUnsupportedArgument, parameter.Name)
+					}
+					if metadataErr := c.validateHostArrayArgumentMetadata(parameter, transactionalMetadata); metadataErr != nil {
+						return runtime.Variant{}, updated, metadataErr
+					}
+					if snapshotErr := validateHostArrayReadSnapshot(parameter, value, transactionalMetadata); snapshotErr != nil {
+						return runtime.Variant{}, updated, snapshotErr
+					}
+					stage = &hostStage{
+						reference: input.Reference, original: value.Clone(), value: value.Clone(),
+						inputIndex: inputIndex, arrayMetadata: transactionalMetadata.Clone(),
+						originalArrayMetadata: transactionalMetadata.Clone(), transactionalArray: true,
+					}
+				} else {
+					// Array versioning is negotiated only across wrappers for the
+					// same non-empty Host ByRef identity. All declarations were
+					// preflighted above; now obtain value + metadata + token from
+					// one atomic Host snapshot before entering VBA.
+					var candidate runtime.VersionedArrayArgumentReference
+					identity := argumentIdentity[inputIndex]
+					if identity != "" {
+						for aliasIndex := 0; aliasIndex < len(supplied); aliasIndex++ {
+							aliasIdentity := argumentIdentity[aliasIndex]
+							if aliasIdentity != identity || supplied[aliasIndex].Reference == nil {
+								continue
+							}
+							arrayCandidate, ok := supplied[aliasIndex].Reference.(runtime.VersionedArrayArgumentReference)
+							if !ok {
+								continue
+							}
+							candidate = arrayCandidate
 							break
 						}
 					}
-					if leaseProvider != nil {
-						matches, identityErr := hostArgumentTransactionIdentitiesMatch(leaseProvider, candidate)
-						if identityErr != nil {
-							return runtime.Variant{}, updated, fmt.Errorf("validate Host lease/versioned array transaction identity for %q: %w", identity, identityErr)
+					if candidate != nil && identity != "" {
+						// A lease and a versioned array view may be supplied by
+						// different alias wrappers. Matching ByRef identity alone
+						// is insufficient: both capabilities must identify the
+						// same concrete Host transaction domain.
+						var leaseProvider runtime.ArgumentReferenceLease
+						for _, request := range leaseRequests {
+							if request.key != "identity:"+identity {
+								continue
+							}
+							if provider, ok := request.reference.(runtime.ArgumentReferenceLease); ok && provider != nil {
+								leaseProvider = provider
+								break
+							}
 						}
-						if !matches {
-							return runtime.Variant{}, updated, fmt.Errorf("%w: Host lease and versioned array provider for ByRef identity %q must expose the same non-empty transaction identity", ErrUnsupportedArgument, identity)
+						if leaseProvider != nil {
+							matches, identityErr := hostArgumentTransactionIdentitiesMatch(leaseProvider, candidate)
+							if identityErr != nil {
+								return runtime.Variant{}, updated, fmt.Errorf("validate Host lease/versioned array transaction identity for %q: %w", identity, identityErr)
+							}
+							if !matches {
+								return runtime.Variant{}, updated, fmt.Errorf("%w: Host lease and versioned array provider for ByRef identity %q must expose the same non-empty transaction identity", ErrUnsupportedArgument, identity)
+							}
 						}
 					}
-				}
-				arrayMetadata := metadata.Clone()
-				var arrayVersion string
-				var readErr error
-				if candidate != nil {
-					value, arrayMetadata, arrayVersion, readErr = candidate.ReadArrayWithMetadataAndVersion()
-					if readErr != nil {
-						return runtime.Variant{}, updated, fmt.Errorf("snapshot versioned ByRef array argument %s: %w", parameter.Name, readErr)
+					arrayMetadata := metadata.Clone()
+					var arrayVersion string
+					var readErr error
+					if candidate != nil {
+						value, arrayMetadata, arrayVersion, readErr = candidate.ReadArrayWithMetadataAndVersion()
+						if readErr != nil {
+							return runtime.Variant{}, updated, fmt.Errorf("snapshot versioned ByRef array argument %s: %w", parameter.Name, readErr)
+						}
+						if arrayVersion == "" {
+							return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array argument %s returned an empty version token", runtime.ErrHostArrayVersionTokenInvalid, parameter.Name)
+						}
+						arrayMetadata = arrayMetadata.Clone()
+						if err := arrayMetadata.Validate(); err != nil {
+							return runtime.Variant{}, updated, fmt.Errorf("%w: invalid versioned Host array metadata for %s: %v", ErrUnsupportedArgument, parameter.Name, err)
+						}
+						if !equalHostArrayMetadata(metadata, arrayMetadata) {
+							return runtime.Variant{}, updated, fmt.Errorf("%w: versioned Host array %s metadata changed after declaration preflight", ErrUnsupportedArgument, parameter.Name)
+						}
+						if err := c.validateHostArrayArgumentMetadata(parameter, arrayMetadata); err != nil {
+							return runtime.Variant{}, updated, err
+						}
+					} else {
+						value, readErr = input.Reference.Read()
+						if readErr != nil {
+							return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef array argument %s: %w", parameter.Name, readErr)
+						}
 					}
-					if arrayVersion == "" {
-						return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array argument %s returned an empty version token", runtime.ErrHostArrayVersionTokenInvalid, parameter.Name)
-					}
-					arrayMetadata = arrayMetadata.Clone()
-					if err := arrayMetadata.Validate(); err != nil {
-						return runtime.Variant{}, updated, fmt.Errorf("%w: invalid versioned Host array metadata for %s: %v", ErrUnsupportedArgument, parameter.Name, err)
-					}
-					if !equalHostArrayMetadata(metadata, arrayMetadata) {
-						return runtime.Variant{}, updated, fmt.Errorf("%w: versioned Host array %s metadata changed after declaration preflight", ErrUnsupportedArgument, parameter.Name)
-					}
-					if err := c.validateHostArrayArgumentMetadata(parameter, arrayMetadata); err != nil {
+					if err := validateHostArrayReadSnapshot(parameter, value, arrayMetadata); err != nil {
 						return runtime.Variant{}, updated, err
 					}
-				} else {
-					value, readErr = input.Reference.Read()
-					if readErr != nil {
-						return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef array argument %s: %w", parameter.Name, readErr)
+					stageReference := input.Reference
+					if candidate != nil {
+						stageReference = candidate
 					}
+					stage = &hostStage{
+						reference: stageReference, original: value.Clone(), value: value.Clone(),
+						inputIndex: inputIndex, arrayVersioned: candidate, arrayVersion: arrayVersion,
+						arrayMetadata: arrayMetadata.Clone(), originalArrayMetadata: arrayMetadata.Clone(),
+					}
+		
 				}
-				if err := validateHostArrayReadSnapshot(parameter, value, arrayMetadata); err != nil {
-					return runtime.Variant{}, updated, err
-				}
-				stageReference := input.Reference
-				if candidate != nil {
-					stageReference = candidate
-				}
-				stage = &hostStage{
-					reference: stageReference, original: value.Clone(), value: value.Clone(),
-					inputIndex: inputIndex, arrayVersioned: candidate, arrayVersion: arrayVersion,
-					arrayMetadata: arrayMetadata.Clone(), originalArrayMetadata: arrayMetadata.Clone(),
-				}
-			} else {
+			}lse {
 				if transactionScope != nil {
 					var readErr error
 					value, readErr = transactionScope.read(inputIndex)
@@ -754,7 +780,27 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	}
 	if transactionScope != nil {
 		for _, stage := range stages {
-			if stageErr := transactionScope.stage(stage.inputIndex, stage.value); stageErr != nil {
+			var stageErr error
+			if stage.transactionalArray {
+				metadata := stage.arrayMetadata.Clone()
+				bounds, boundsErr := stage.value.ArrayBounds()
+				if boundsErr != nil {
+					stageErr = fmt.Errorf("inspect transactional Host array bounds: %w", boundsErr)
+				} else {
+					metadata.Bounds = append([]runtime.ArrayBound(nil), bounds...)
+					parameter := parameters[positions[stage.inputIndex]]
+					if metadataErr := metadata.Validate(); metadataErr != nil {
+						stageErr = fmt.Errorf("validate staged transactional Host array metadata: %w", metadataErr)
+					} else if metadataErr := c.validateHostArrayArgumentMetadata(parameter, metadata); metadataErr != nil {
+						stageErr = metadataErr
+					} else {
+						stageErr = transactionScope.stageArray(stage.inputIndex, stage.value, metadata)
+					}
+				}
+			} else {
+				stageErr = transactionScope.stage(stage.inputIndex, stage.value)
+			}
+			if stageErr != nil {
 				return result, updated, fmt.Errorf("stage transactional Host ByRef argument %d: %w", stage.inputIndex+1, stageErr)
 			}
 		}
