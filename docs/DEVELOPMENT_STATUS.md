@@ -11940,3 +11940,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Distinct Enum declarations passed to aliases of one Host ByRef identity must be rejected before Host Read/Write callbacks.
 - Commit: `d3187c45`.
 - Verification pending: no successful local Go test or CI execution has been confirmed.
+
+
+## 2026-12-06 — Host fixed-length String alias width
+
+- Added `TestHostProcedureFixedStringAliasesRequireMatchingWidthBeforeRead` to `internal/interpreter/host_procedure_versioned_array_test.go`.
+- Two distinct Host wrappers reporting one storage identity but bound to fixed-length String ByRef parameters of different widths must be rejected before either Read or Write callback.
+- Commits: `c981d5e1` (test), `7495f68e` (import fix); devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_FIXED_STRING_ALIAS_WIDTH.md`.
+- Verification pending: Actions failed without step summaries or retrievable logs; no successful Go test run is confirmed.
