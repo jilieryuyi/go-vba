@@ -657,6 +657,32 @@ func TestMemoryHostTransactionRejectsCommitWithActiveSavepoint(t *testing.T) {
 	}
 }
 
+func TestMemoryHostOuterRollbackAbortsAllActiveNestedSavepoints(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"outer": 1, "inner": 1})
+	tx := store.begin()
+	if err := tx.stage("outer", 10); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.savepoint(); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.stage("inner", 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := store.readAll(), map[string]int{"outer": 1, "inner": 1}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("outer rollback with active nested savepoints changed Host state: got %#v, want %#v", got, want)
+	}
+	if err := tx.close(); err != nil {
+		t.Fatalf("Close after outer rollback: %v", err)
+	}
+	if err := tx.commit(); err == nil {
+		t.Fatal("Commit after outer rollback unexpectedly succeeded")
+	}
+}
+
 type memoryTransactionLocation struct {
 	coordinatorID string
 	domainID      string
