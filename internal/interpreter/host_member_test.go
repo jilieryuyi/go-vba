@@ -1640,3 +1640,74 @@ End Sub
 		if valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
 	}
 }
+
+type aliasedOutputDispatchHost struct {
+	observedAlias bool
+	observedWriteThrough bool
+}
+
+func (*aliasedOutputDispatchHost) VBATypeName() string { return "IAliasedOutputDispatchHost" }
+
+func (host *aliasedOutputDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if request.MemberName != "FillBoth" || len(request.Arguments) != 2 {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch request: %#v", request)
+	}
+	first, second := request.Arguments[0], request.Arguments[1]
+	if first.Direction != "out" || second.Direction != "out" || first.Reference == nil || second.Reference == nil {
+		return runtime.Variant{}, fmt.Errorf("expected two live [out] references: %#v", request.Arguments)
+	}
+	firstIdentity, firstOK := first.Reference.(runtime.DispatchReferenceIdentity)
+	secondIdentity, secondOK := second.Reference.(runtime.DispatchReferenceIdentity)
+	if !firstOK || !secondOK {
+		return runtime.Variant{}, fmt.Errorf("dispatch references do not expose alias identity")
+	}
+	host.observedAlias = firstIdentity.DispatchReferenceIdentity() == secondIdentity.DispatchReferenceIdentity()
+	if !host.observedAlias { return runtime.Variant{}, fmt.Errorf("same VBA variable produced distinct dispatch identities") }
+	if err := first.Reference.Write(runtime.Long(11)); err != nil { return runtime.Variant{}, err }
+	value, err := second.Reference.Read()
+	if err != nil { return runtime.Variant{}, err }
+	got, err := value.Int64()
+	if err != nil { return runtime.Variant{}, err }
+	host.observedWriteThrough = got == 11
+	if !host.observedWriteThrough { return runtime.Variant{}, fmt.Errorf("second alias read %d after first alias wrote 11", got) }
+	if err := second.Reference.Write(runtime.Long(12)); err != nil { return runtime.Variant{}, err }
+	return runtime.Empty(), nil
+}
+
+func TestExternalOutArgumentsPreserveAliasedCallerStorage(t *testing.T) {
+	host := &aliasedOutputDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{ALIASED-OUT-ARGUMENTS}", Version: "1.0", LCID: "0"},
+		Name: "AliasedOutArguments",
+		Types: []typelib.Type{{Name: "IAliasedOutputDispatchHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "FillBoth", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionOut, ByReference: true},
+				{Name: "second", Type: "Long", Direction: typelib.DirectionOut, ByReference: true},
+			},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member: %v", err) }
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Variables.DeclareTyped("value", runtime.Long(3), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	source := `Option Explicit
+Public Sub FillAliased(ByVal target As Object, ByRef value As Long)
+    target.FillBoth value, value
+End Sub
+`
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 { t.Fatalf("VBA lexer diagnostics: %+v", lexDiagnostics) }
+	module, parseDiagnostics := parser.New(tokens).ParseModule("AliasedOutArgumentsModule", ast.StandardModule)
+	if len(parseDiagnostics) != 0 { t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics) }
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register parsed VBA module: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext("FillAliased(host, value)")); err != nil { t.Fatalf("execute aliased output call: %v", err) }
+	if !host.observedAlias { t.Fatal("adapter did not observe shared caller storage identity") }
+	if !host.observedWriteThrough { t.Fatal("write through first argument was not visible through second argument") }
+	value, err := ctx.Resolve("value")
+	if err != nil { t.Fatal(err) }
+	got, err := value.Int64()
+	if err != nil || got != 12 { t.Fatalf("aliased caller value = %v, %v; want 12", value, err) }
+}
