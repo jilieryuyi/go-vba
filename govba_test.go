@@ -598,6 +598,7 @@ End Sub`
 
 type publicHostArrayAliasBase struct {
 	cell *publicVersionedHostArrayCell
+	transaction string
 }
 func (r *publicHostArrayAliasBase) Read() (Value, error) {
 	return r.cell.Read()
@@ -615,6 +616,7 @@ func (r *publicHostArrayAliasBase) ArrayStorageIdentity() string {
 	return "public-array:shared-alias"
 }
 func (r *publicHostArrayAliasBase) HostArgumentTransactionIdentity() string {
+	if r.transaction != "" { return r.transaction }
 	return "tx:public-array:shared-alias"
 }
 
@@ -680,5 +682,42 @@ End Sub`
 		if got, err := value.Int64(); err != nil || got != want {
 			t.Fatalf("shared array index %d = %d, err=%v; want %d", index, got, err, want)
 		}
+	}
+}
+
+
+func TestPublicSessionRejectsMismatchedHostArrayAliasTransactions(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub MutateAliases(ByRef first() As Long, ByRef second() As Long)
+    first(0) = 77
+    second(1) = 88
+End Sub`
+	if err := session.RegisterModule("HostArrayAliasMismatchCalls", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	cell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		version: "mismatch-v1",
+	}
+	leaseBase := &publicHostArrayAliasBase{cell: cell}
+	versionedBase := &publicHostArrayAliasBase{cell: cell, transaction: "tx:different-domain"}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"HostArrayAliasMismatchCalls", "MutateAliases",
+		[]HostProcedureArgument{
+			{Name: "first", Value: initial, Reference: &publicHostArrayLeaseAlias{publicHostArrayAliasBase: leaseBase}},
+			{Name: "second", Value: initial, Reference: &publicVersionedHostArrayAlias{publicHostArrayAliasBase: versionedBase}},
+		},
+	)
+	if err == nil || !strings.Contains(err.Error(), "same non-empty transaction identity") {
+		t.Fatalf("mismatched transaction identities error = %v; want transaction identity rejection", err)
+	}
+	if cell.leases != 0 {
+		t.Fatalf("lease count after rejected invocation = %d; want released", cell.leases)
+	}
+	if cell.snapshots != 0 || cell.compares != 0 {
+		t.Fatalf("versioned array callbacks after transaction rejection = snapshot %d, CAS %d; want 0/0", cell.snapshots, cell.compares)
 	}
 }
