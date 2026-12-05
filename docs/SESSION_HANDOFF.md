@@ -1,3 +1,11 @@
+## 2026-12-05 — Follow-up correction to forwarded UDT ByRef fixture
+
+- Corrected the newly added Go test fixture's embedded VBA source separators from literal backslash sequences to actual newlines.
+- Correction commit: `af77a575`.
+- The test remains unverified: no workflow run is currently associated with this correction commit, and no local Go execution was performed.
+
+---
+
 ## 2026-12-05 — Forwarded fixed-string ByRef through a UDT array field
 
 - Added `TestStandardProcedureForwardedByRefFixedStringUDTArrayFieldPreservesWidth`.
