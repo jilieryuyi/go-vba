@@ -3468,3 +3468,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add wide-fanout benchmark (1,024 direct dependencies) with allocation reporting.
 - [ ] Execute benchmarks and record Go version, CPU, ns/op, B/op, and allocs/op on a functioning runner.
 - Next: profile graph construction and validation; use measured results to decide whether to optimize cloning, sorting, or validation passes.
+
+
+## 2026-12-05 — Portable Automation VARIANT boundary validation
+
+- [x] Add structural validation for scalar Automation VARTYPE payloads, including exact Go payload types and scalar/array metadata separation.
+- [x] Validate SAFEARRAY VARTYPE, payload shape, dimensional bounds, and flattened element count before decoding.
+- [x] Bound nested SAFEARRAY/VARIANT conversion to 128 levels on both VBA-to-Automation and Automation-to-VBA paths.
+- [x] Add regressions for malformed scalar payloads, stray bounds, array count mismatch, unsupported typed SAFEARRAY, and excessive nesting.
+- [ ] Obtain a successful Go 1.23 CI run or execute equivalent checks in a local Go toolchain; current Actions jobs terminate without step/log metadata.
+- Next: design a first-class Automation reference-cell adapter for VT_BYREF that preserves alias identity and transactional writeback; do not unwrap ByRef into copied Variant values.
