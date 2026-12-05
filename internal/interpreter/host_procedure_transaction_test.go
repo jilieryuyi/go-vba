@@ -1546,6 +1546,8 @@ type atomicHostTransactionCoordinator struct {
 	readArrayErr error
 	stageArrayErr error
 	contextValues []any
+	cancelAfterStage context.CancelFunc
+	rollbackContextErr error
 	beginCalls int
 	commitCalls int
 	rollbackCalls int
@@ -1588,6 +1590,7 @@ func (tx *atomicHostTransaction) Stage(ctx context.Context, location runtime.Hos
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
 	tx.staged[location.Identity] = value.Clone()
+	if tx.owner.cancelAfterStage != nil { tx.owner.cancelAfterStage(); tx.owner.cancelAfterStage = nil }
 	return nil
 }
 func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
@@ -1605,12 +1608,14 @@ func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.
 func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	tx.owner.commitCalls++
+	if err := ctx.Err(); err != nil { return err }
 	if tx.owner.commitErr != nil { return tx.owner.commitErr }
 	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone() }
 	for identity, value := range tx.stagedArrays { tx.owner.arrayValues[identity] = value.Clone(); tx.owner.arrayMetadata[identity] = tx.stagedArrayMetadata[identity].Clone() }
 	return nil
 }
-func (tx *atomicHostTransaction) Rollback(context.Context) error {
+func (tx *atomicHostTransaction) Rollback(ctx context.Context) error {
+	tx.owner.rollbackContextErr = ctx.Err()
 	tx.owner.rollbackCalls++
 	tx.staged = make(map[string]runtime.Variant)
 	tx.stagedArrays = make(map[string]runtime.Variant)
@@ -1978,5 +1983,41 @@ func TestHostProcedureContextCanceledBeforeBeginDoesNotOpenTransaction(t *testin
 	if !errors.Is(err, context.Canceled) { t.Fatalf("error = %v, want context.Canceled", err) }
 	if coordinator.beginCalls != 0 || coordinator.commitCalls != 0 {
 		t.Fatalf("canceled invocation opened transaction: Begin=%d Commit=%d", coordinator.beginCalls, coordinator.commitCalls)
+	}
+}
+
+
+func TestHostProcedureCancellationAfterStageUsesDetachedRollbackContext(t *testing.T) {
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:"HostTransactionCancelDuringCommit", Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
+	callContext, cancel := context.WithCancel(context.WithValue(context.Background(), hostTransactionContextKey{}, "request-context"))
+	coordinator := &atomicHostTransactionCoordinator{
+		values:map[string]runtime.Variant{"cell-A1":runtime.Long(10)},
+		cancelAfterStage:cancel,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque:cell-A1"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArgumentsContext(callContext, "HostTransactionCancelDuringCommit", "Increment", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if !errors.Is(err, context.Canceled) { t.Fatalf("invocation error = %v, want context.Canceled", err) }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = Begin %d, Commit %d, Rollback %d, Close %d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if coordinator.rollbackContextErr != nil {
+		t.Fatalf("rollback received canceled context %v; cleanup must be cancellation-detached", coordinator.rollbackContextErr)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Fatalf("canceled transaction published value %d, want original 10", got)
 	}
 }
