@@ -7,7 +7,7 @@
 - [x] Route Host class method slot allocation through the shared Host planner while retaining transactional ByRef alias semantics.
 - [x] Add preflight regression coverage for invalid positional-after-named property indexes.
 - [ ] Run focused/full Go tests, race detector, and vet after obtaining a local checkout or a functioning CI runner.
-- [ ] Restore CI runner availability: latest run `47545865954` ended before runner assignment (`runner_id: 0`, `steps: []`).
+- [ ] Restore CI runner availability: latest run `47546460859` has no step/log metadata; previous run `47545865954` ended before runner assignment (`runner_id: 0`, `steps: []`).
 - [ ] Review remaining Host Automation procedure binding for opportunities to reuse the shared executor without losing runtime references.
 
 ---
