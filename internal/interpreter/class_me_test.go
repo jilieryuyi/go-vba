@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestMeResolvesToActiveClassInstance(t *testing.T) {
@@ -114,10 +115,7 @@ func TestClassMethodPropagatesUnhandledPropertyGetErrorToCaller(t *testing.T) {
 	if got, _ := value.Int64(); got != 735 {
 		t.Fatalf("Err.Number observed by caller = %v, want 735", value)
 	}
-	if ctx.errorNumber != 735 || ctx.errorDescription != "unhandled accessor failure" || ctx.errorSource != "nested.getter" {
-		t.Fatalf("nested error metadata = (%d, %q, %q), want (735, %q, %q)",
-			ctx.errorNumber, ctx.errorDescription, ctx.errorSource, "unhandled accessor failure", "nested.getter")
-	}
+	assertErrMetadata(t, ctx, 735, "unhandled accessor failure", "nested.getter")
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("nested accessor failure leaked frames: callDepth=%d executeDepth=%d callStack=%#v",
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
