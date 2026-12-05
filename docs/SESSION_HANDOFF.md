@@ -880,3 +880,16 @@ Next:
 2. Exercise transactional Begin/Read/Stage/Commit/Rollback/Close failures and verify context restoration plus transaction resource closure.
 3. Inspect production transaction cleanup paths for any real defect; do not infer behavior from the test-only transaction model.
 4. Run focused and full Go tests on a working runner; no successful run is confirmed yet.
+
+
+## 2026-12-06 continuation — Transaction Close panic
+
+- Added `TestHostProcedureClosePanicPreservesCommittedValuesAndRestoresContext`: Commit must remain published if the subsequent adapter Close panics; Rollback must not run; context and invocation guard must still be restored.
+- Commits: `7473cc5e` (test), `31c43521` (devlog), `094ec035` (development status).
+- CI run `47574988917` could not be diagnosed: job log blob returned BlobNotFound and step queries were empty.
+
+Next:
+1. Check the new commit's workflow run and retrieve job logs promptly if available.
+2. Add complementary panic coverage for Rollback and verify Close still runs exactly once.
+3. Inspect the panic path where both Rollback and Close panic/fail; verify error aggregation preserves the original operation error and both cleanup errors.
+4. Run focused and full Go tests on a working Go runner; no successful run is confirmed yet.
