@@ -35,3 +35,9 @@ Added tests for two descriptor boundary cases that were not previously isolated:
 - A typed-nil opaque location handle is rejected even though the interface value itself is non-nil.
 
 These are test additions only; they do not change the interpreter transaction-execution status.
+
+## Coordinator identity callback is now strictly single-sampled
+
+A further inspection found that descriptor validation sampled `Coordinator.Identity()`, but the runtime coordinator adapter previously delegated its own `Identity()` call to the public coordinator again. That contradicted the snapshot contract.
+
+The adapter now retains the normalized coordinator identity from descriptor preflight and returns the cached value. A regression test calls the runtime adapter identity repeatedly and asserts the public callback count remains exactly one.
