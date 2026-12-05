@@ -233,3 +233,60 @@ func TestProjectTransitiveTypeLibraryFailureIsAtomic(t *testing.T) {
 		t.Fatal("failed transitive dependency resolution published partial state")
 	}
 }
+
+
+func TestProjectGraphMemoizesTransitiveTypeLibraryLookups(t *testing.T) {
+	root, _ := New("Root")
+	child, _ := New("Child")
+	if err := root.AddProjectReference("Child", child); err != nil {
+		t.Fatal(err)
+	}
+
+	rootID := typelib.Identity{GUID: "{GRAPH-ROOT}", Version: "1", LCID: "0"}
+	childID := typelib.Identity{GUID: "{GRAPH-CHILD}", Version: "1", LCID: "0"}
+	sharedID := typelib.Identity{GUID: "{GRAPH-SHARED}", Version: "1", LCID: "0"}
+	rootLibrary := &typelib.Library{Identity: rootID, Name: "RootLibrary", References: []typelib.Identity{sharedID}}
+	childLibrary := &typelib.Library{Identity: childID, Name: "ChildLibrary", References: []typelib.Identity{sharedID}}
+	sharedLibrary := &typelib.Library{Identity: sharedID, Name: "SharedLibrary"}
+
+	for _, item := range []struct {
+		project *Project
+		name    string
+		id      typelib.Identity
+	}{
+		{root, "RootLibrary", rootID},
+		{child, "ChildLibrary", childID},
+	} {
+		if err := item.project.AddReference(Reference{
+			Name: item.name, GUID: item.id.GUID, Version: item.id.Version, LCID: item.id.LCID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	provider := &countingTypeLibraryProvider{
+		libraries: map[string]*typelib.Library{
+			rootID.Key(): rootLibrary, childID.Key(): childLibrary, sharedID.Key(): sharedLibrary,
+		},
+		calls: make(map[string]int),
+		errs:  make(map[string]error),
+	}
+	if err := root.ResolveTypeLibrariesGraph(context.Background(), provider); err != nil {
+		t.Fatalf("resolve project graph: %v", err)
+	}
+
+	for _, identity := range []typelib.Identity{rootID, childID, sharedID} {
+		if got := provider.calls[identity.Key()]; got != 1 {
+			t.Errorf("provider calls for %s = %d, want 1", identity.Key(), got)
+		}
+	}
+	if len(root.TypeLibraries) != 2 || len(child.TypeLibraries) != 2 {
+		t.Fatalf("root/child library counts = %d/%d, want 2/2", len(root.TypeLibraries), len(child.TypeLibraries))
+	}
+	if root.TypeLibraries[1] == child.TypeLibraries[1] {
+		t.Fatal("projects must receive independent snapshots of shared transitive dependencies")
+	}
+	if root.TypeLibraries[1] == sharedLibrary || child.TypeLibraries[1] == sharedLibrary {
+		t.Fatal("projects must not retain provider-owned library pointers")
+	}
+}
