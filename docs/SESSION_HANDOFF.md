@@ -1,3 +1,14 @@
+## 2026-12-06 — Fixed array declaration constant expressions
+
+- Updated `ProjectScopes.ResolveArrayTypeDescriptor` in `internal/semantic/types.go` to evaluate fixed-array lower/upper bounds through the shared `EvaluateConstantExpression` path, using the declaring module scope.
+- Supports named module constants and supported integer arithmetic in bounds; omitted lower bounds still honor module `Option Base`. Non-integer values and unresolved/non-constant expressions fail closed.
+- Added `internal/semantic/fixed_array_constant_bounds_test.go` for named constants, arithmetic, multidimensional bounds, Option Base, and floating-point rejection.
+- Commits: implementation `f9993b17`; tests `b24745aa`.
+- No local Go test, gofmt, or vet execution is claimed. Check the Actions run for the test commit; the recent run pattern has been failure before runner allocation with no steps/logs.
+- Next: extend fixed-array bound tests to Enum members and imported constants only after confirming the current scope/import contract; then reconcile fixed-array and UDT-field bound resolution with the same constant evaluator.
+
+---
+
 ## 2026-12-06 — Qualified Optional default failure restores declaring/caller module scope
 
 - Added `TestQualifiedModuleOptionalDefaultFailureRestoresCallerScope` in `internal/interpreter/module_optional_default_error_scope_test.go`.
