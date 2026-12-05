@@ -87,11 +87,16 @@ func TestCachingProviderInvalidateAndClear(t *testing.T) {
 		calls.Add(1)
 		return sampleLibraryWithIdentity(identity), nil
 	}))
-	for _, operation := range []func(){func() {}, func() { cache.Invalidate(identity) }, func() { cache.Clear() }} {
-		if _, err := cache.LoadTypeLibrary(context.Background(), identity); err != nil {
-			t.Fatal(err)
-		}
-		operation()
+	if _, err := cache.LoadTypeLibrary(context.Background(), identity); err != nil {
+		t.Fatal(err)
+	}
+	cache.Invalidate(identity)
+	if _, err := cache.LoadTypeLibrary(context.Background(), identity); err != nil {
+		t.Fatal(err)
+	}
+	cache.Clear()
+	if _, err := cache.LoadTypeLibrary(context.Background(), identity); err != nil {
+		t.Fatal(err)
 	}
 	if calls.Load() != 3 {
 		t.Fatalf("source calls = %d, want 3 after initial load and two invalidations", calls.Load())
