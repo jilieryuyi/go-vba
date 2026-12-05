@@ -529,3 +529,33 @@ func TestImportLibraryRejectsInvalidPropertyAccessorFamilies(t *testing.T) {
 		t.Fatalf("duplicate Property Get error = %v", err)
 	}
 }
+
+
+func TestImportLibraryRejectsPropertyValueTypeLibraryMismatch(t *testing.T) {
+	leftLibrary := Identity{GUID: "{WIDGET-LIB-A}", Version: "1", LCID: "0"}
+	rightLibrary := Identity{GUID: "{WIDGET-LIB-B}", Version: "1", LCID: "0"}
+	_, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{PROPERTY-EXTERNAL-TYPE}", Version: "1", LCID: "0"},
+		Name: "ExternalPropertyTypes",
+		References: []Identity{leftLibrary, rightLibrary},
+		Types: []TypeDescriptor{{
+			Name: "IProperties", Kind: KindInterface,
+			Members: []FunctionDescriptor{
+				{
+					Name: "Current", Kind: MemberProperty, InvokeKind: InvokePropertyGet,
+					ReturnType: "Widget", ReturnTypeLibrary: &leftLibrary,
+				},
+				{
+					Name: "Current", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+					Parameters: []ParameterDescriptor{{
+						Name: "value", Type: "Widget", TypeLibrary: &rightLibrary,
+						Direction: DirectionIn,
+					}},
+				},
+			},
+		}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "Property Get return type") {
+		t.Fatalf("external property value type mismatch error = %v", err)
+	}
+}
