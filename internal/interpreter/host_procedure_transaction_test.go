@@ -1540,6 +1540,8 @@ func (r *atomicHostTransactionReference) HostArgumentTransactionDescriptor() (ru
 
 type atomicHostTransactionCoordinator struct {
 	values map[string]runtime.Variant
+	versions map[string]uint64
+	beforeCommit func()
 	arrayValues map[string]runtime.Variant
 	arrayMetadata map[string]runtime.ArrayArgumentMetadata
 	commitErr error
@@ -1583,7 +1585,9 @@ func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain str
 		c.lastLocations = append(c.lastLocations, location.Identity)
 		c.lastHandles = append(c.lastHandles, location.Handle)
 	}
-	tx := &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata)}
+	snapshotVersions := make(map[string]uint64, len(allowed))
+	for identity := range allowed { snapshotVersions[identity] = c.versions[identity] }
+	tx := &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata), snapshotVersions:snapshotVersions}
 	if c.beginErr != nil {
 		if c.returnTransactionOnBeginError {
 			return tx, c.beginErr
@@ -1595,6 +1599,7 @@ func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain str
 
 type atomicHostTransaction struct {
 	owner *atomicHostTransactionCoordinator
+	snapshotVersions map[string]uint64
 	allowed map[string]bool
 	staged map[string]runtime.Variant
 	stagedArrays map[string]runtime.Variant
@@ -1634,10 +1639,16 @@ func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	tx.owner.commitCalls++
 	if tx.owner.panicCommit { panic("commit exploded") }
+	if tx.owner.beforeCommit != nil { tx.owner.beforeCommit(); tx.owner.beforeCommit = nil }
 	if err := ctx.Err(); err != nil { return err }
 	if tx.owner.commitErr != nil { return tx.owner.commitErr }
-	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone() }
-	for identity, value := range tx.stagedArrays { tx.owner.arrayValues[identity] = value.Clone(); tx.owner.arrayMetadata[identity] = tx.stagedArrayMetadata[identity].Clone() }
+	for identity := range tx.allowed {
+		if tx.owner.versions[identity] != tx.snapshotVersions[identity] {
+			return fmt.Errorf("transaction conflict at %q: snapshot version %d, current version %d", identity, tx.snapshotVersions[identity], tx.owner.versions[identity])
+		}
+	}
+	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone(); tx.owner.versions[identity]++ }
+	for identity, value := range tx.stagedArrays { tx.owner.arrayValues[identity] = value.Clone(); tx.owner.arrayMetadata[identity] = tx.stagedArrayMetadata[identity].Clone(); tx.owner.versions[identity]++ }
 	return nil
 }
 func (tx *atomicHostTransaction) Rollback(ctx context.Context) error {
@@ -1707,6 +1718,50 @@ func TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease(t *
 	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
 		t.Fatalf("committed Host value = %d, want 11", got)
+	}
+}
+
+func TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot(t *testing.T) {
+	const moduleName = "HostAtomicTransactionVersionConflict"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
+	conflictValue := errors.New("transaction conflict")
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+		versions: map[string]uint64{"cell-A1": 1},
+	}
+	coordinator.beforeCommit = func() {
+		// Simulate a competing Host writer after Begin captured its snapshot.
+		coordinator.values["cell-A1"] = runtime.Long(99)
+		coordinator.versions["cell-A1"]++
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "transaction conflict") {
+		t.Fatalf("invoke error = %v, want transaction conflict", err)
+	}
+	if errors.Is(err, conflictValue) { t.Fatal("unexpected sentinel match") }
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 99 {
+		t.Fatalf("Host value after conflict = %d, want competing writer value 99", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
 
