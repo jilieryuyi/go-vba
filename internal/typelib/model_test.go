@@ -1113,3 +1113,30 @@ func TestRegistryLoadsIdentityWithoutGUIDBraces(t *testing.T) {
 		t.Fatalf("loaded library = %q, want %q", got.Name, library.Name)
 	}
 }
+
+
+func TestTypeIdentityKeyNormalizesGUIDBracesAndCase(t *testing.T) {
+	library := Identity{GUID: "{TYPE-IDENTITY-LIB}", Version: "1.0", LCID: "0"}
+	braced := TypeIdentity{Library: library, GUID: " {A1B2-C3D4} "}
+	plain := TypeIdentity{Library: library, GUID: "a1b2-c3d4"}
+	if braced.Key() != plain.Key() {
+		t.Fatalf("equivalent type GUID keys differ: %q != %q", braced.Key(), plain.Key())
+	}
+	if braced.Key() == (TypeIdentity{Library: library, GUID: "{A1B2-C3D5}"}).Key() {
+		t.Fatal("different type GUIDs must remain distinct")
+	}
+}
+
+func TestTypeIdentityFallbackRemainsLibraryQualified(t *testing.T) {
+	first := TypeIdentity{
+		Library: Identity{GUID: "{TYPE-LIB-A}", Version: "1.0", LCID: "0"},
+		Name: "IWidget", Kind: KindInterface,
+	}
+	second := TypeIdentity{
+		Library: Identity{GUID: "{TYPE-LIB-B}", Version: "1.0", LCID: "0"},
+		Name: "IWidget", Kind: KindInterface,
+	}
+	if first.Key() == second.Key() {
+		t.Fatal("same-named types from different libraries must remain distinct")
+	}
+}
