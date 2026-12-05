@@ -90,6 +90,15 @@ func decodeVBAUDTInto(layout VBAUDTLayout, destination runtime.Variant, data []b
 	if typeName != "" && !strings.EqualFold(typeName, layout.Name) {
 		return runtime.Variant{}, fmt.Errorf("VBA UDT %s: destination type is %s", layout.Name, typeName)
 	}
+	if layout.TypeIdentity != "" {
+		identity, identityErr := destination.UserDefinedTypeIdentity()
+		if identityErr != nil {
+			return runtime.Variant{}, identityErr
+		}
+		if identity != layout.TypeIdentity {
+			return runtime.Variant{}, fmt.Errorf("%w: VBA UDT %s destination requires declaration %s, got %s", ErrUDTTypeMismatch, layout.Name, layout.TypeIdentity, identity)
+		}
+	}
 	fields, err := layout.Decode(data)
 	if err != nil {
 		return runtime.Variant{}, err
