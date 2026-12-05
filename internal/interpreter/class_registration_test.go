@@ -1216,3 +1216,56 @@ counter = 10
 		})
 	}
 }
+
+
+func TestRegisterClassModuleRejectsScalarGetterPairedWithPropertySet(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ScalarGetterObjectSetter",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{
+					Name: "newValue", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal,
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil {
+		t.Fatal("RegisterClassModule accepted a scalar Property Get paired with an object Property Set")
+	}
+	if _, exists := ctx.classes["scalargetterobjectsetter"]; exists {
+		t.Fatal("failed Property Get/Set compatibility validation mutated the class registry")
+	}
+}
+
+func TestRegisterClassModuleRejectsMismatchedObjectGetterAndPropertySetTypes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "MismatchedObjectGetterSetter",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: &ast.TypeReference{Name: "FirstObject", IsObject: true},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{
+					Name: "newValue", Type: &ast.TypeReference{Name: "SecondObject", IsObject: true}, Passing: ast.ByVal,
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err == nil {
+		t.Fatal("RegisterClassModule accepted different object types for Property Get and Property Set")
+	}
+	if _, exists := ctx.classes["mismatchedobjectgettersetter"]; exists {
+		t.Fatal("failed Property Get/Set compatibility validation mutated the class registry")
+	}
+}
