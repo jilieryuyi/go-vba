@@ -11,30 +11,38 @@ import (
 )
 
 var (
-	oleaut32 = syscall.NewLazyDLL("oleaut32.dll")
+	oleaut32              = syscall.NewLazyDLL("oleaut32.dll")
 	procSysAllocStringLen = oleaut32.NewProc("SysAllocStringLen")
-	procSysStringLen = oleaut32.NewProc("SysStringLen")
-	procSysFreeString = oleaut32.NewProc("SysFreeString")
+	procSysStringLen      = oleaut32.NewProc("SysStringLen")
+	procSysFreeString     = oleaut32.NewProc("SysFreeString")
 )
 
 // NativeAutomationBSTR owns one native BSTR allocation. It is available only
 // on Windows; use AutomationBSTR for portable UTF-16 data.
 type NativeAutomationBSTR struct {
-	mu sync.Mutex
+	mu  sync.Mutex
 	ptr uintptr
 }
 
 // AllocNativeAutomationBSTR allocates a BSTR with an explicit UTF-16 length.
 // Embedded NUL code units are preserved by SysAllocStringLen.
 func AllocNativeAutomationBSTR(value AutomationBSTR) (*NativeAutomationBSTR, error) {
-	if err := value.ValidateLength(); err != nil { return nil, err }
-	if err := procSysAllocStringLen.Find(); err != nil { return nil, err }
+	if err := value.ValidateLength(); err != nil {
+		return nil, err
+	}
+	if err := procSysAllocStringLen.Find(); err != nil {
+		return nil, err
+	}
 	var source uintptr
-	if len(value.Units) > 0 { source = uintptr(unsafe.Pointer(&value.Units[0])) }
+	if len(value.Units) > 0 {
+		source = uintptr(unsafe.Pointer(&value.Units[0]))
+	}
 	ptr, _, callErr := procSysAllocStringLen.Call(source, uintptr(uint32(len(value.Units))))
 	runtime.KeepAlive(value.Units)
 	if ptr == 0 && len(value.Units) > 0 {
-		if callErr != syscall.Errno(0) { return nil, fmt.Errorf("SysAllocStringLen: %w", callErr) }
+		if callErr != syscall.Errno(0) {
+			return nil, fmt.Errorf("SysAllocStringLen: %w", callErr)
+		}
 		return nil, fmt.Errorf("SysAllocStringLen returned NULL")
 	}
 	return &NativeAutomationBSTR{ptr: ptr}, nil
@@ -43,7 +51,9 @@ func AllocNativeAutomationBSTR(value AutomationBSTR) (*NativeAutomationBSTR, err
 // Pointer returns the native BSTR pointer for a synchronous native call.
 // The caller must not free it or retain it beyond this value's lifetime.
 func (value *NativeAutomationBSTR) Pointer() uintptr {
-	if value == nil { return 0 }
+	if value == nil {
+		return 0
+	}
 	value.mu.Lock()
 	defer value.mu.Unlock()
 	return value.ptr
@@ -51,10 +61,14 @@ func (value *NativeAutomationBSTR) Pointer() uintptr {
 
 // AutomationBSTR copies the full native BSTR payload using SysStringLen.
 func (value *NativeAutomationBSTR) AutomationBSTR() (AutomationBSTR, error) {
-	if value == nil { return AutomationBSTR{}, nil }
+	if value == nil {
+		return AutomationBSTR{}, nil
+	}
 	value.mu.Lock()
 	defer value.mu.Unlock()
-	if value.ptr == 0 { return AutomationBSTR{}, nil }
+	if value.ptr == 0 {
+		return AutomationBSTR{}, nil
+	}
 	length, _, _ := procSysStringLen.Call(value.ptr)
 	units := make([]uint16, int(length))
 	if length > 0 {
@@ -67,21 +81,31 @@ func (value *NativeAutomationBSTR) AutomationBSTR() (AutomationBSTR, error) {
 // Register adds this allocation to a resource scope. Close remains safe to
 // call directly; the scope's later cleanup becomes an idempotent no-op.
 func (value *NativeAutomationBSTR) Register(scope *AutomationResourceScope) error {
-	if value == nil { return fmt.Errorf("nil native BSTR") }
-	if scope == nil { return fmt.Errorf("nil Automation resource scope") }
+	if value == nil {
+		return fmt.Errorf("nil native BSTR")
+	}
+	if scope == nil {
+		return fmt.Errorf("nil Automation resource scope")
+	}
 	_, err := scope.Own(value.Close)
 	return err
 }
 
 // Close releases the BSTR with SysFreeString. Repeated calls are harmless.
 func (value *NativeAutomationBSTR) Close() error {
-	if value == nil { return nil }
-	if err := procSysFreeString.Find(); err != nil { return err }
+	if value == nil {
+		return nil
+	}
+	if err := procSysFreeString.Find(); err != nil {
+		return err
+	}
 	value.mu.Lock()
 	ptr := value.ptr
 	value.ptr = 0
 	value.mu.Unlock()
-	if ptr == 0 { return nil }
+	if ptr == 0 {
+		return nil
+	}
 	procSysFreeString.Call(ptr)
 	return nil
 }
