@@ -2654,3 +2654,96 @@ func TestExternalDispatchPreservesAliasedByRefArgumentsEndToEnd(t *testing.T) {
 		t.Fatalf("counter after aliased external dispatch = %v, want 20", value)
 	}
 }
+
+
+type mutatingFailureDispatchHost struct {
+	cause error
+	panicAfterWrite bool
+}
+
+func (*mutatingFailureDispatchHost) VBATypeName() string { return "IMutatingFailureWidget" }
+
+func (host *mutatingFailureDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if request.MemberName != "Mutate" || len(request.Arguments) != 1 {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch request: %#v", request)
+	}
+	reference := request.Arguments[0].Reference
+	if reference == nil {
+		return runtime.Variant{}, errors.New("ByRef argument reference is missing")
+	}
+	if err := reference.Write(runtime.Long(99)); err != nil {
+		return runtime.Variant{}, err
+	}
+	if host.panicAfterWrite {
+		panic(host.cause)
+	}
+	return runtime.Variant{}, host.cause
+}
+
+func TestExternalDispatchByRefWritesRemainVisibleAfterHostFailure(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-BYREF-FAILURE-WRITE}", Version: "1.0", LCID: "0"},
+		Name: "ExternalByRefFailureWrite",
+		Types: []typelib.Type{{
+			Name: "IMutatingFailureWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{{
+					Name: "value", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true,
+				}},
+			}},
+		}},
+	}
+	for _, tc := range []struct {
+		name string
+		panicAfterWrite bool
+	}{
+		{name: "returned error"},
+		{name: "panic", panicAfterWrite: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			host := &mutatingFailureDispatchHost{
+				cause: errors.New("host failed after mutating ByRef"),
+				panicAfterWrite: tc.panicAfterWrite,
+			}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+				t.Fatalf("register type library: %v", err)
+			}
+			if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("value", runtime.Long(1)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			program := parseStatementsForContext(
+				"On Error Resume Next\nwidget.Mutate value\ncontinued = 1",
+			)
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("Resume Next should handle host failure: %v", err)
+			}
+			value, err := ctx.Variables.Get("value")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Int64(); got != 99 {
+				t.Fatalf("ByRef value after host %s = %v, want 99", tc.name, value)
+			}
+			continued, err := ctx.Variables.Get("continued")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := continued.Int64(); got != 1 {
+				t.Fatalf("execution did not continue after host %s: %v", tc.name, continued)
+			}
+			if tc.panicAfterWrite {
+				assertErrMetadata(t, ctx, 440, "host failed after mutating ByRef", "")
+			} else {
+				assertErrMetadata(t, ctx, 5, "host failed after mutating ByRef", "")
+			}
+		})
+	}
+}
