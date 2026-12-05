@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"unsafe"
 	"strings"
+	"time"
 	"encoding/binary"
 )
 
@@ -55,8 +56,9 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				// state; seed a correctly typed zero value for the native cell.
 				base := argument.AutomationType
 				if base == AutomationVTEmpty { base = AutomationVTVariant }
-				variant, err = zeroAutomationByRefVariant(base)
+				zero, err := zeroAutomationByRefVariant(base)
 				if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
+				variant = zero
 			}
 		}
 		if argument.Missing {
@@ -184,7 +186,7 @@ func zeroAutomationByRefVariant(base AutomationVARTYPE) (Variant, error) {
     case AutomationVTR8:
         return Double(0), nil
     case AutomationVTDate:
-        return Date(time.Time{}), nil
+        return Date(time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)), nil
     case AutomationVTCurrency:
         return Currency(0), nil
     default:
