@@ -9316,3 +9316,21 @@ Next:
 1. Add Automation VT_BYREF/VT_VARIANT wrapper semantics and explicit nested-variant representation.
 2. Decide whether SAFEARRAY needs a separate element type descriptor for homogeneous arrays versus VARIANT arrays.
 3. Add real Office-style TypeLib fixtures and full import → snapshot → provider validation tests.
+
+
+## 2026-12-05 — VT_BYREF / nested VARIANT / SAFEARRAY metadata handoff
+
+Current portable Automation model additions:
+- AutomationValue.ByRef represents the VT_BYREF modifier separately from the base Kind. A by-reference value must carry a non-empty invocation-scoped ReferenceID plus a referent of the same base kind. The wrapper cannot also carry an inline scalar/array payload. This records identity for a future invocation argument binder; it is not yet a live mutable runtime cell implementation.
+- VariantVariant represents VT_VARIANT nesting and requires an explicit Inner payload. Recursive validation is capped at 128 levels.
+- AutomationValue.ElementKind records SAFEARRAY's element VARTYPE. Typed SAFEARRAYs enforce homogeneous element kinds; SAFEARRAY(VARIANT) allows mixed values. The element type is serialized with the snapshot.
+- OLE DATE now rejects non-finite numbers and values outside the supported calendar interval (-657434 through 2958466).
+- Tests cover byref scalar and array wrappers, nested variants, serialization round trip, typed/mixed arrays, wrong element kinds, and OLE DATE endpoints.
+- Commits: fada66b, 8b29d94, 7ad455a, fcdc2ca, 62d31fa, 7d07710, f9fad76, 7c16e02.
+- CI remains unverified because the latest job did not allocate a runner (runner_id=0); no steps ran.
+
+Next:
+1. Implement runtime reference-cell storage and argument copy-in/copy-out rules using ReferenceID; avoid claiming full ByRef semantics from the metadata wrapper alone.
+2. Add VT_ARRAY | VT_VARIANT interoperability cases, including nested arrays and empty/null elements.
+3. Build Office-style TypeLib fixtures and full import → snapshot → provider validation tests.
+4. Run gofmt, focused/full tests, race, and vet on a functioning runner.
