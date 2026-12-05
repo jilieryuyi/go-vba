@@ -2483,5 +2483,7 @@ func TestOnErrorHandlerCanBeReenabledAfterGoToZero(t *testing.T) {
 		t.Errorf("procedure error state leaked after return: handlerActive=%t errorLabel=%q resumeNext=%t",
 			ctx.handlerActive, ctx.errorLabel, ctx.resumeNext)
 	}
-	assertProcedureFrameRestored(t, ctx)
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Errorf("procedure frame leaked: callDepth=%d executeDepth=%d callStack=%#v", ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
 }
