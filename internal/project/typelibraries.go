@@ -10,8 +10,8 @@ import (
 )
 
 
- // resolveTypeLibraryClosure loads the transitive dependency graph for a set of
- // root libraries. It stages all snapshots before provider-aware validation,
+// resolveTypeLibraryClosure loads the transitive dependency graph for a set of
+// root libraries. It stages all snapshots before provider-aware validation,
  // so cycles and forward references are supported without partial publication.
 func resolveTypeLibraryClosure(ctx context.Context, provider typelib.Provider, roots []*typelib.Library) ([]*typelib.Library, error) {
 	if ctx == nil {
@@ -113,7 +113,7 @@ func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Pro
 	}
 
 	staged := make([]*typelib.Library, 0, len(p.TypeLibraries)+len(p.References))
-seen := make(map[string]*typelib.Library, len(p.TypeLibraries)+len(p.References))
+	seen := make(map[string]*typelib.Library, len(p.TypeLibraries)+len(p.References))
 	for _, library := range p.TypeLibraries {
 		if library == nil {
 			return fmt.Errorf("project type libraries: existing library is nil")
@@ -166,7 +166,7 @@ seen := make(map[string]*typelib.Library, len(p.TypeLibraries)+len(p.References)
 	return nil
 }
 
- 
+
 // memoizedTypeLibraryProvider shares successful and failed lookups across a
 // project graph resolution. Each caller receives its own structural snapshot.
 type memoizedTypeLibraryProvider struct {
