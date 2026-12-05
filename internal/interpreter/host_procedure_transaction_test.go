@@ -1710,6 +1710,25 @@ func TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease(t *
 	}
 }
 
+func TestHostArgumentTransactionScopeEnforcesTerminalStateTransitions(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{values: map[string]runtime.Variant{"cell-A1": runtime.Long(1)}}
+	tx := &atomicHostTransaction{owner: coordinator, allowed: map[string]bool{"cell-A1": true}, staged: make(map[string]runtime.Variant), stagedArrays: make(map[string]runtime.Variant), stagedArrayMetadata: make(map[string]runtime.ArrayArgumentMetadata)}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: tx,
+		locations: map[int]runtime.HostArgumentTransactionLocation{0: {Identity: "cell-A1", Handle: "opaque:cell-A1"}},
+	}
+	if err := scope.rollback(); err != nil { t.Fatalf("first rollback: %v", err) }
+	if err := scope.rollback(); err != nil { t.Fatalf("repeated rollback should be idempotent: %v", err) }
+	if coordinator.rollbackCalls != 1 { t.Fatalf("rollback calls = %d, want 1", coordinator.rollbackCalls) }
+	if err := scope.commit(); err == nil || !strings.Contains(err.Error(), "invalid in state") {
+		t.Fatalf("Commit after Rollback error = %v, want invalid-state error", err)
+	}
+	if err := scope.close(); err != nil { t.Fatalf("first Close: %v", err) }
+	if err := scope.close(); err != nil { t.Fatalf("repeated Close should be idempotent: %v", err) }
+	if coordinator.closeCalls != 1 { t.Fatalf("Close calls = %d, want 1", coordinator.closeCalls) }
+}
+
 func TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError(t *testing.T) {
 	const moduleName = "HostAtomicBeginPartialFailure"
 	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
