@@ -118,13 +118,11 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) runtime.A
 		_, hasTransaction := reference.(HostArgumentTransactionIdentity)
 		_, hasLease := reference.(HostArgumentLease)
 		_, hasVersionedScalar := reference.(VersionedHostArgumentReference)
-		_, hasArrayIdentity := reference.(HostArrayArgumentReferenceIdentity)
 		// Array identity and array CAS are composed by the array-specific
 		// adapter so their method sets remain visible to runtime capability
 		// negotiation. Cross-composition with scalar lease/transaction/CAS
 		// capabilities is intentionally rejected from this fast path.
 		if !hasTransaction && !hasLease && !hasVersionedScalar {
-			_ = hasArrayIdentity
 			return adaptPublicHostArrayArgumentReference(array)
 		}
 	}
