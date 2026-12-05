@@ -1,3 +1,13 @@
+## 2026-12-05 — Remove stale store-wide version reference from transaction model
+
+- Audited `internal/interpreter/host_argument_transaction_model_test.go` against its current store structure and found a stale `tx.store.version++` reference left behind after the model moved to per-location versions. The store no longer declares a global `version` field, so this reference would prevent the test package from compiling once the workflow reaches the Go toolchain.
+- Removed the obsolete increment. Commit conflict detection and successful writes now consistently use only `locationVersions`; no store-wide version references remain in this model.
+- Commit: `d261a6153e8e8ebf43e2f677ac62fc1502adfa3e`.
+- The latest workflow lookup had not yet returned a run for this commit. Earlier Run #6742 failed before runner allocation (`runner_id=0`, empty runner name, no steps), so it did not validate source compilation. No local Go toolchain was run.
+- Next: obtain an actual Go 1.23 execution for the current branch and address any compiler/test findings. Then continue from the test-only transaction model toward a separately reviewed public Host transaction contract; do not expose the reference model as production API.
+
+---
+
 ## 2026-12-05 — Nested and joined HostError chain coverage
 
 - Added `TestMapErrorPreservesNestedHostErrorMetadataAndCauseChain`: an outer HostError overrides explicitly supplied VBA metadata while the inner HostError and provider sentinel remain reachable through the unwrapped cause chain.
