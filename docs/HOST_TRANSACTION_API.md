@@ -278,3 +278,19 @@ This test is committed but remains unverified until a functioning Go 1.23 CI/loc
 
 ---
 
+
+
+## 32. Cancellation during terminal Commit
+
+Commit is a terminal operation. The runtime marks the transaction as CommitAttempted before calling the adapter. Once that callback begins, the runtime must not call Rollback and must not automatically retry Commit, even if the callback returns an error or panics. Close is still attempted exactly once.
+
+The adapter must make the outcome semantics explicit:
+
+- A **definitive Commit error** means the adapter guarantees that no staged location was published. The caller may safely report a failed transaction, but must not reuse the terminal transaction handle.
+- An **unknown Commit outcome** means the adapter cannot determine whether its publication boundary was crossed (for example, a process/transport failure after sending the commit request). The runtime must preserve this uncertainty, must not Rollback, and must not retry. The embedding application may need reconciliation against durable Host state.
+- A panic from Commit is treated as an unknown outcome unless the adapter can prove otherwise. Cancellation observed during Commit is not itself proof that publication did not occur; the adapter must report the actual outcome class.
+
+The external conformance test for cancellation during Commit uses a deterministic adapter that cancels and returns a definitive pre-publication error. It verifies one Commit attempt, no Rollback, one Close, and unchanged Host values/version. The test is committed but not yet verified on a functioning Go 1.23 runner.
+
+---
+
