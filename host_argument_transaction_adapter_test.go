@@ -45,6 +45,10 @@ type bridgeTestTransaction struct {
 	staged Value
 	readLocation HostArgumentLocation
 	stageLocation HostArgumentLocation
+	readArrayValue Value
+	readArrayMetadata HostArrayArgumentMetadata
+	stagedArrayValue Value
+	stagedArrayMetadata HostArrayArgumentMetadata
 }
 
 func (t *bridgeTestTransaction) Read(_ context.Context, location HostArgumentLocation) (Value, error) {
@@ -54,6 +58,16 @@ func (t *bridgeTestTransaction) Read(_ context.Context, location HostArgumentLoc
 func (t *bridgeTestTransaction) Stage(_ context.Context, location HostArgumentLocation, value Value) error {
 	t.stageLocation = location
 	t.staged = value
+	return nil
+}
+func (t *bridgeTestTransaction) ReadArray(_ context.Context, location HostArgumentLocation) (Value, HostArrayArgumentMetadata, error) {
+	t.readLocation = location
+	return t.readArrayValue.Clone(), t.readArrayMetadata.Clone(), nil
+}
+func (t *bridgeTestTransaction) StageArray(_ context.Context, location HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
+	t.stageLocation = location
+	t.stagedArrayValue = value.Clone()
+	t.stagedArrayMetadata = metadata.Clone()
 	return nil
 }
 func (*bridgeTestTransaction) Commit(context.Context) error { return nil }
@@ -333,5 +347,63 @@ func TestPublicHostTransactionAdapterRejectsTypedNilOpaqueHandle(t *testing.T) {
 	_, err = adapted.(runtime.HostArgumentTransactionReference).HostArgumentTransactionDescriptor()
 	if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
 		t.Fatalf("descriptor error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+}
+
+
+type bridgeTestArrayReference struct {
+	*bridgeTestReference
+	metadata HostArrayArgumentMetadata
+}
+func (r *bridgeTestArrayReference) ArrayMetadata() (HostArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+func (r *bridgeTestArrayReference) ArrayStorageIdentity() string {
+	return r.location.Identity()
+}
+var _ HostArrayArgumentReferenceIdentity = (*bridgeTestArrayReference)(nil)
+
+func TestPublicHostArrayTransactionAdapterBridgesValueAndMetadata(t *testing.T) {
+	bounds := []ArrayBound{{Lower:-2, Upper:1}}
+	arrayValue, err := ArrayWithBounds(bounds, Long(0))
+	if err != nil { t.Fatal(err) }
+	metadata := HostArrayArgumentMetadata{ElementDefault:Long(0), Bounds:bounds}
+	handle := &struct{ key string }{key:"array-A1"}
+	location, err := NewHostArgumentLocation("sheet1!A1", handle)
+	if err != nil { t.Fatal(err) }
+	transaction := &bridgeTestTransaction{
+		readArrayValue:arrayValue,
+		readArrayMetadata:metadata,
+	}
+	coordinator := &bridgeTestCoordinator{transaction:transaction}
+	base := &bridgeTestReference{coordinator:coordinator, location:location}
+	reference := &bridgeTestArrayReference{bridgeTestReference:base, metadata:metadata}
+	adapted, err := adaptPublicHostArgumentReference(reference)
+	if err != nil { t.Fatalf("adapt array reference: %v", err) }
+	if _, ok := adapted.(runtime.ArrayArgumentReference); !ok { t.Fatal("array metadata capability was lost") }
+	if _, ok := adapted.(runtime.HostArgumentTransactionReference); !ok { t.Fatal("transaction descriptor capability was lost") }
+	if identity := adapted.(runtime.ArgumentReferenceIdentity).ArgumentReferenceIdentity(); identity != "sheet1!A1" {
+		t.Fatalf("canonical array identity = %q", identity)
+	}
+	if identity := adapted.(runtime.ArrayArgumentReferenceIdentity).ArrayStorageIdentity(); identity != "sheet1!A1" {
+		t.Fatalf("array storage identity = %q", identity)
+	}
+	descriptor, err := adapted.(runtime.HostArgumentTransactionReference).HostArgumentTransactionDescriptor()
+	if err != nil { t.Fatalf("descriptor: %v", err) }
+	tx, err := descriptor.Coordinator.Begin(context.Background(), descriptor.DomainIdentity, []runtime.HostArgumentTransactionLocation{descriptor.Location})
+	if err != nil { t.Fatalf("begin: %v", err) }
+	value, gotMetadata, err := tx.(runtime.HostArgumentArrayTransaction).ReadArray(context.Background(), descriptor.Location)
+	if err != nil { t.Fatalf("read array: %v", err) }
+	if gotBounds, boundsErr := value.ArrayBounds(); boundsErr != nil || len(gotBounds) != 1 || gotBounds[0] != (runtime.ArrayBound{Lower:-2, Upper:1}) {
+		t.Fatalf("read array bounds = %#v, %v", gotBounds, boundsErr)
+	}
+	if len(gotMetadata.Bounds) != 1 || gotMetadata.Bounds[0] != (runtime.ArrayBound{Lower:-2, Upper:1}) {
+		t.Fatalf("read metadata bounds = %#v", gotMetadata.Bounds)
+	}
+	if err := tx.(runtime.HostArgumentArrayTransaction).StageArray(context.Background(), descriptor.Location, value, gotMetadata); err != nil {
+		t.Fatalf("stage array: %v", err)
+	}
+	if transaction.stageLocation.Handle() != handle || len(transaction.stagedArrayMetadata.Bounds) != 1 {
+		t.Fatal("array stage did not preserve opaque location or metadata")
 	}
 }
