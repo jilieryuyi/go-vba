@@ -306,3 +306,55 @@ func TestBuildExternalDispatchRequestRejectsConflictingRawParameterFlags(t *test
 		t.Fatal("expected conflicting raw PARAMFLAGS to be rejected")
 	}
 }
+
+
+func TestBuildExternalDispatchRequestRejectsMissingRequiredParameter(t *testing.T) {
+	parameter := typelib.Parameter{Name: "FileName", Type: "BSTR", Direction: typelib.DirectionIn}
+	member := typelib.Member{Name: "Open", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	_, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{Parameter: parameter, Missing: true}},
+	)
+	if err == nil {
+		t.Fatal("expected a required parameter to reject Missing")
+	}
+}
+
+func TestBuildExternalDispatchRequestRejectsVariadicValuesForNonParamArray(t *testing.T) {
+	parameter := typelib.Parameter{Name: "Value", Type: "Variant", Direction: typelib.DirectionIn}
+	member := typelib.Member{Name: "SetValue", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	_, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{Parameter: parameter, Value: runtime.String("one"), Variadic: []any{runtime.String("two")}}},
+	)
+	if err == nil {
+		t.Fatal("expected variadic values on a non-ParamArray parameter to be rejected")
+	}
+}
+
+func TestBuildExternalDispatchRequestRejectsMissingParamArray(t *testing.T) {
+	parameter := typelib.Parameter{Name: "Items", Type: "Variant", Direction: typelib.DirectionIn, IsParamArray: true}
+	member := typelib.Member{Name: "Collect", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	_, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{Parameter: parameter, Missing: true}},
+	)
+	if err == nil {
+		t.Fatal("expected ParamArray to represent no values as an empty variadic list, not Missing")
+	}
+}
+
+func TestBuildExternalDispatchRequestAllowsMissingOptionalParameter(t *testing.T) {
+	parameter := typelib.Parameter{Name: "Format", Type: "Variant", Direction: typelib.DirectionIn, Optional: true}
+	member := typelib.Member{Name: "SaveAs", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{parameter}}
+	request, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{Parameter: parameter, Missing: true}},
+	)
+	if err != nil {
+		t.Fatalf("optional Missing argument was rejected: %v", err)
+	}
+	if !request.Arguments[0].Missing || request.Arguments[0].Value.Kind() != runtime.MissingKind {
+		t.Fatalf("optional argument = %#v, want Missing sentinel", request.Arguments[0])
+	}
+}
