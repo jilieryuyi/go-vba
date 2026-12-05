@@ -100,3 +100,58 @@ func TestArgumentPreflightPreservesValidNamedOptionalCalls(t *testing.T) {
 		t.Fatalf("named Optional result = %d, want 9", got)
 	}
 }
+
+
+func TestInvalidNamedMappingDoesNotCommitByRefCallerStorage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("counter", runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("MutatePair", ast.SubProcedure, []*ast.Parameter{
+			{Name: "target", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "amount", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		}, nil, "target = target + amount"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name string
+		args []*ast.Argument
+	}{
+		{
+			name: "duplicate name after ByRef argument",
+			args: []*ast.Argument{
+				{Name: "target", Value: parseExpressionForContext("counter")},
+				{Name: "target", Value: parseExpressionForContext("1")},
+			},
+		},
+		{
+			name: "unknown name after ByRef argument",
+			args: []*ast.Argument{
+				{Name: "target", Value: parseExpressionForContext("counter")},
+				{Name: "unknown", Value: parseExpressionForContext("1")},
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ctx.Execute(&ast.CallStatement{Call: &ast.CallExpression{
+				Callee: &ast.IdentifierExpression{Name: "MutatePair"},
+				Arguments: tc.args,
+			}})
+			if !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("call error = %v, want ErrUnsupportedArgument", err)
+			}
+			value, getErr := ctx.Resolve("counter")
+			if getErr != nil {
+				t.Fatal(getErr)
+			}
+			if got, convErr := value.Int64(); convErr != nil || got != 10 {
+				t.Fatalf("caller ByRef storage = %v (%v), want unchanged 10", value, convErr)
+			}
+		})
+	}
+}
