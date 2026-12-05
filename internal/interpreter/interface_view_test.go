@@ -906,3 +906,44 @@ func TestHostObjectNamedPropertyGetThroughInterfaceView(t *testing.T) {
 		t.Fatal("unknown interface parameter name should be rejected")
 	}
 }
+
+
+func TestRemapHostInterfaceArgumentsValidatesAndPreservesArguments(t *testing.T) {
+	required := &ast.ProcedureDeclaration{Parameters: []*ast.Parameter{
+		{Name: "index"},
+		{Name: "newValue"},
+	}}
+	actual := &ast.ProcedureDeclaration{Parameters: []*ast.Parameter{
+		{Name: "slot"},
+		{Name: "stored"},
+	}}
+	input := []HostCallArgument{
+		{Name: "newValue", Value: runtime.Long(42)},
+		{Name: "index", Value: runtime.Long(3)},
+		{Name: "", Value: runtime.Long(9)},
+	}
+	got, err := remapHostInterfaceArguments(input, required, actual)
+	if err != nil {
+		t.Fatalf("remap interface arguments: %v", err)
+	}
+	if got[0].Name != "stored" || got[1].Name != "slot" || got[2].Name != "" {
+		t.Fatalf("mapped argument names = [%q %q %q]", got[0].Name, got[1].Name, got[2].Name)
+	}
+	if input[0].Name != "newValue" || input[1].Name != "index" {
+		t.Fatalf("caller arguments mutated: %#v", input)
+	}
+	if value, _ := got[0].Value.Int64(); value != 42 {
+		t.Fatalf("mapped value = %d, want 42", value)
+	}
+
+	if _, err := remapHostInterfaceArguments([]HostCallArgument{
+		{Name: "missing", Value: runtime.Long(1)},
+	}, required, actual); err == nil {
+		t.Fatal("unknown interface argument should be rejected")
+	}
+	if _, err := remapHostInterfaceArguments(input, required, &ast.ProcedureDeclaration{
+		Parameters: []*ast.Parameter{{Name: "slot"}},
+	}); err == nil {
+		t.Fatal("incompatible implementation parameter list should be rejected")
+	}
+}
