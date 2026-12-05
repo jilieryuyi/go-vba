@@ -10010,3 +10010,16 @@
 - Follow-up source inspection caught that the module-options map initializer and population had been added without the corresponding `ProjectScopes` struct field. Added the missing field before considering the change complete.
 - Commit: `dd92049a302cb9cf30facb24c1fce995c93e1aa2`.
 - CI for the prior commit returned no test steps; rerun requested. The corrected commit still requires CI execution evidence.
+
+
+## 2026-12-05 — Array declarations enter project semantic validation
+
+- `DiagnoseDeclarationTypes` now checks array declarators in module variables, UDT fields, procedure/event/external parameters, and nested local declarations through `ProjectScopes.ResolveArrayTypeDescriptor`.
+- Invalid array declarations emit `SEM018`; `ValidateProjectSemantics` therefore rejects them before `NewEvaluationContextFromProject` proceeds to runtime registration.
+- Loaded referenced-project element types are not falsely rejected by the local descriptor resolver; their type identity remains handled by reference-aware type diagnostics pending a unified imported-type projection.
+- Added project-analysis tests proving non-constant bounds fail validation and dynamic arrays remain valid.
+- Corrected malformed escaped import separators in `internal/semantic/types.go` and its tests, then re-read the imports.
+- Commits: `fa93bad9aed7c6a0b5c2dbf7d2c574affaeb5ea5` (semantic diagnostics), `e3f2ab9b75341423fc2226f5c212fbf454a39170` (test import fix), `72b280adc472085d1eb0187d3e6dfff58f3d24da` (project validation tests), `f3d04b65f5eff7b383974d65642c69bf5d9dac13` (source import correction).
+- CI status: not verified; latest workflow lookup has not yet returned a run for the final source commit. Do not infer test success.
+
+Next: integrate the same descriptor into runtime registration metadata and `ReDim` preflight. Preserve semantic declaration contracts separately from allocated runtime storage; test rank/element identity checks and ensure failed `ReDim` leaves the prior array unchanged.
