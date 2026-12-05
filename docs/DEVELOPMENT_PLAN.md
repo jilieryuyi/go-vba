@@ -1,3 +1,14 @@
+## 2026-12-06 — Unified argument planner
+
+- [x] Normalize source and Host Automation binding inputs.
+- [x] Share named/positional slot allocation and ParamArray handling.
+- [x] Preserve Host-specific Missing/reference restrictions.
+- [x] Add source/Host parity regression tests.
+- [ ] Run focused planner tests, full Go 1.23 suite, race detector, and vet on a functioning runner.
+- [ ] Diagnose Actions failures that expose no step/log metadata.
+
+---
+
 ## 2026-12-06 — Property accessor signature validation
 
 - [x] Validate Property Get parameter signatures with shared declaration rules at class registration.
