@@ -136,3 +136,44 @@ Lease 只保证遵守同一逻辑 Host location 的协作式互斥；它不自�
 
 当前测试覆盖的是解释器内部协议与模拟 Adapter 的行为。要让第三方包直接复用同一套 Go 测试函数，还需要将 ByRef reference/lease/versioned 接口提升为稳定的公开 API；不能要求外部适配器导入 Go 的 `internal/runtime` 包。
 
+
+
+## 公开 Host Scalar ByRef 接口
+
+根包现提供 `HostArgumentReference` 与 `Session.InvokePublicProcedureWithHostArguments`，允许外部应用把自己的标量存储位置直接绑定到 VBA `ByRef` 参数，不必导入任何 `internal/*` 包。
+
+最小实现：
+
+```go
+type Cell struct { Value int64 }
+
+func (c *Cell) Read() (govba.Value, error) {
+    return govba.Long(int32(c.Value)), nil
+}
+func (c *Cell) Write(value govba.Value) error {
+    n, err := value.Int64()
+    if err != nil { return err }
+    c.Value = n
+    return nil
+}
+
+cell := &Cell{Value: 40}
+_, updated, err := session.InvokePublicProcedureWithHostArguments(
+    "Math", "Add",
+    []govba.HostProcedureArgument{
+        {Value: govba.Long(40), Reference: cell},
+        {Value: govba.Long(2)},
+    },
+)
+```
+
+可选能力通过独立接口声明：
+
+- `HostArgumentReferenceIdentity`：声明同一 Host location 的稳定别名身份。
+- `HostArgumentLease`：在整个 ByRef 调用、执行、写回及补偿期间提供协作式互斥。
+- `HostArgumentTransactionIdentity`：将 Lease 与版本化引用绑定到同一个非空事务域。
+- `VersionedHostArgumentReference`：为标量位置提供版本快照与 failure-atomic compare-and-write。
+
+`InvokePublicProcedureWithHostArguments` 返回更新后的参数副本；`Reference` 仍指向调用方原始 Host 引用。普通 ByVal 参数无需设置 `Reference`；传入的 `Value` 为 `Missing()` 时按缺省参数语义处理。
+
+当前公开接口本轮先覆盖 Scalar ByRef。公开 Array metadata / Versioned Array 的类型映射与集成测试仍待后续提交；不能把当前 scalar API 描述为已完整公开全部内部 Host ByRef 能力。`Session` 仍须由调用方串行使用；多个 Session 共享 Host 存储时，Lease/version 协议必须由 Adapter 自己实现并保持跨 wrapper 一致。
