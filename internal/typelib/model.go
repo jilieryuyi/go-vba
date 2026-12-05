@@ -122,6 +122,10 @@ type Type struct {
 	Kind              TypeKind
 	GUID              string
 	BaseType          string
+	// BaseTypeLibrary identifies the referenced library when an alias targets
+	// a type outside the declaring library. Nil means the target is local or
+	// an intrinsic/unresolved Automation type.
+	BaseTypeLibrary   *Identity
 	DefaultInterface  string
 	SourceInterface   bool
 	SourceInterfaces  []string
@@ -147,6 +151,9 @@ func (t *Type) Clone() *Type {
 // Library is a normalized, host-neutral type-library snapshot.
 type Library struct {
 	Identity    Identity
+	// References lists the external Type Libraries used by this snapshot.
+	// References are identities, not eagerly loaded Library pointers.
+	References  []Identity
 	Name        string
 	Major       uint16
 	Minor       uint16
