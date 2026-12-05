@@ -27,8 +27,18 @@ func cloneMembers(members []Member) []Member {
 	cloned := make([]Member, len(members))
 	for i := range members {
 		cloned[i] = members[i]
+		if members[i].ReturnTypeLibrary != nil {
+			identity := *members[i].ReturnTypeLibrary
+			cloned[i].ReturnTypeLibrary = &identity
+		}
 		if members[i].Parameters != nil {
 			cloned[i].Parameters = append([]Parameter(nil), members[i].Parameters...)
+			for parameterIndex := range members[i].Parameters {
+				if members[i].Parameters[parameterIndex].TypeLibrary != nil {
+					identity := *members[i].Parameters[parameterIndex].TypeLibrary
+					cloned[i].Parameters[parameterIndex].TypeLibrary = &identity
+				}
+			}
 		}
 	}
 	return cloned
