@@ -1,3 +1,5 @@
+CI run `47581969984` for commit `d8e77d4f` completed with both Go 1.23 jobs marked failed; both expose `steps=null` and `logs_url=null`. The test execution outcome is unverified, not a confirmed source failure.
+
 ## 2026-12-06 — Nested UDT field chain with multidimensional explicit AST aliases
 
 - The explicit AST UDT array-field regression now traverses `Record.Payload.Values(1, 0)`: the outer UDT contains a nested UDT, which owns the 2-D fixed array.
