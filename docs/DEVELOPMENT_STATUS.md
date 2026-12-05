@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index setter preflight side-effect isolation
+
+- Added `TestExternalMultiIndexSetterPreflightRejectsBeforeAllSideEffects`.
+- Covers unknown named index, positional argument after named argument, case-insensitive duplicate names, and duplicate index assignment.
+- Each malformed call contains side-effecting index/RHS functions; verifies structural rejection happens before any expression runs and before Host dispatch.
+- Commit: `bcfe8880b74fa425267d027179d3ec4342505fe8`.
+- CI still needs an allocated runner to execute tests; no pass is claimed.
+
+---
+
 ## 2026-12-05 — Multi-index setter source-order evaluation
 
 - Added `TestExternalMultiIndexSetterEvaluatesNamedIndicesOnceInSourceOrderBeforeRHS`.
