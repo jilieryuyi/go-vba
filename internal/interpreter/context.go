@@ -4424,7 +4424,7 @@ func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 		if !matched {
 			return nil
 		}
-		if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, func() error {
+		if err := c.executeResumableLoopBody(statement.Body, ast.ExitTarget(255), func() error {
 			return c.executeWhile(statement)
 		}); err != nil {
 			return err
