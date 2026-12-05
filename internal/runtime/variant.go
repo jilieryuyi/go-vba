@@ -469,6 +469,7 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 		copyLength = newFinalLength
 	}
 	prefixCount := uint64(len(v.array)) / oldFinalLength
+	elementDefault := next.arrayDefaultValue()
 	for prefix := uint64(0); prefix < prefixCount; prefix++ {
 		oldStart := prefix * oldFinalLength
 		newStart := prefix * newFinalLength
@@ -477,7 +478,7 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 			// Preserve must retain the declared-element assignment semantics
 			// of SetArrayAt, including recursive coercion and UDT/Enum identity
 			// checks. The contiguous copy avoids index translation, not typing.
-			value, err := coerceDeclaredValue(next.arrayDefaultValue(), source)
+			value, err := coerceDeclaredValue(elementDefault, source)
 			if err != nil {
 				flat := int(oldStart + column)
 				indices := arrayIndices(flat, v.arrayBounds)
