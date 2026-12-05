@@ -1,3 +1,14 @@
+## 2026-12-05 — Mixed scalar/array cleanup failure coverage
+
+- [x] Add ReadArray cancellation rollback coverage.
+- [x] Add StageArray cancellation rollback coverage.
+- [x] Add mixed scalar-success / array-stage-error / Rollback-error / Close-error aggregation test.
+- [ ] Add callback-order and repeated cleanup idempotency tests.
+- [ ] Execute gofmt, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a functioning Go 1.23 runner.
+- [ ] Diagnose Actions jobs failing without step/log payloads.
+
+---
+
 ## 2026-12-05 — Array transaction cancellation
 
 - [x] Cancel context during ReadArray and verify rollback/no publication.
