@@ -1,3 +1,12 @@
+## 2026-12-05 — For Each Resume continuation implemented
+
+- `For Each` now retains its array cursor or exact host `runtime.Enumerator` across procedure-level Resume. The collection expression and `VBAForEach()` are not re-evaluated/recreated during recovery.
+- Plain Resume retries the failing current-item continuation; Resume Next runs only the remaining statements for that item. Then enumeration proceeds from the preserved cursor. Regression tests assert `VBAForEach()` is called exactly once.
+- Commits: implementation `580c5962b137bf49b1666a81d51bf700055c2b53`; tests `c980bf95847eb493e8e7dda6a941fd9ff9ef41f1`; status `6ff45f5d8b20fc7c5170a20c97e44fcb0efcdfc9`.
+- Known limitations: nested loop continuation composition and second errors during resumed continuations need a stronger continuation stack; Resume Label semantics within a loop need tests; Do/While not yet implemented. Actions currently fail before runner allocation, so no go test result is available.
+
+---
+
 ## 2026-12-05 — For-loop Resume continuation implemented
 
 - `For` loop body errors now capture a continuation callback that closes over the evaluated final bound, step, direction, and current loop variable. At procedure-level Resume, the callback retries the failing continuation for plain Resume or runs only the remaining body for Resume Next, then advances the current loop and continues later iterations.
