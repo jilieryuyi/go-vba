@@ -3931,3 +3931,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Assert the first wrapper is the sole read/write representative and the second wrapper receives no callbacks.
 - [x] Verify declaration-name casing does not make otherwise identical scalar alias declarations incompatible.
 - [ ] Run focused interpreter tests and full Go suite on a functioning runner.
+
+
+## 2026-12-06 — Multidimensional nested UDT field mixed argument passing
+
+- [x] Add a source-to-interpreter regression for a nested UDT field reached through a two-dimensional fixed array with non-zero and negative lower bounds.
+- [x] Pass the same nested field to two ByRef parameters and one ByVal parameter, then forward all three through an intermediate procedure frame.
+- [x] Assert both ByRef aliases observe each other's writes while the ByVal snapshot remains isolated.
+- [ ] Run the focused regression and full Go 1.23 suite on a functioning runner; do not infer test success from a queued or runner-allocation-failed workflow.
