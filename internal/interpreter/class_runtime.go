@@ -1730,14 +1730,21 @@ func hostByRefParameterTypeKey(context *EvaluationContext, parameter *ast.Parame
 	}
 	arrayShape := "scalar"
 	if parameter.IsArray || len(parameter.Dimensions) > 0 {
+		// The declaration's rank is part of its shape. Concrete bounds are
+		// checked against Host array metadata separately; AST node addresses
+		// are not semantic identity and differ for equivalent declarations.
 		arrayShape = fmt.Sprintf("array:%d", len(parameter.Dimensions))
-		if len(parameter.Dimensions) > 0 {
-			arrayShape += fmt.Sprintf(":bounds-node:%p", parameter.Dimensions[0])
-		}
 	}
 	fixedLength := "variable-length"
 	if parameter.Type != nil && parameter.Type.FixedLength != nil {
-		fixedLength = fmt.Sprintf("fixed-length-expression:%p", parameter.Type.FixedLength)
+		// Compare the evaluated fixed width, not the address of the syntax
+		// node. Independently parsed String * 5 declarations have distinct
+		// AST nodes but the same VBA storage contract.
+		if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
+			fixedLength = fmt.Sprintf("invalid-fixed-length-expression:%p", parameter.Type.FixedLength)
+		} else if fixed {
+			fixedLength = fmt.Sprintf("fixed-length:%d", length)
+		}
 	}
 	return fmt.Sprintf("%s|object=%t|variant=%t|declaration=%s|%s|%s",
 		strings.ToLower(strings.TrimSpace(name)), isObject, isVariant, declarationIdentity, arrayShape, fixedLength)
