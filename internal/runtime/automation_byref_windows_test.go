@@ -39,13 +39,13 @@ func TestNativeAutomationByRefArgumentRoundTrip(t *testing.T) {
 }
 
 func TestNativeAutomationByRefRejectsUnsupportedTypes(t *testing.T) {
-	cell, err := NewAutomationReferenceCell("byref-dispatch", AutomationValue{VARTYPE:AutomationVTDispatch, Value:nil})
+	cell, err := NewAutomationReferenceCell("byref-decimal", AutomationValue{VARTYPE:AutomationVTDecimal, Value:"1.25"})
 	if err != nil { t.Fatal(err) }
-	descriptor, err := AutomationByRefValue(cell, AutomationVTDispatch)
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDecimal)
 	if err != nil { t.Fatal(err) }
 	var scope AutomationResourceScope
 	if _, err := BuildNativeAutomationByRefArgument(descriptor, &scope); err == nil {
-		t.Fatal("native ByRef builder accepted unsupported dispatch replacement semantics")
+		t.Fatal("native ByRef builder accepted unsupported decimal replacement semantics")
 	}
 }
 
