@@ -153,3 +153,56 @@ func TestCoordinatorAdmissionFailureDoesNotAllocateStaticEnvironment(t *testing.
 		t.Fatal("successful admitted invocation did not freeze the project-reference graph")
 	}
 }
+
+
+func TestStaticFunctionPanicUnwindsFrameAndPreservesStaticLocals(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	panicOnce := true
+	if err := ctx.RegisterBuiltinFunction("PanicOnce", func([]runtime.Variant) (runtime.Variant, error) {
+		if panicOnce {
+			panicOnce = false
+			panic("intentional builtin panic")
+		}
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register panic builtin: %v", err)
+	}
+
+	fn := procedure("PanicSafeStatic", ast.FunctionProcedure, nil,
+		&ast.TypeReference{Name: "Long"},
+		"Static counter As Long\ncounter = counter + 1\nPanicOnce\nPanicSafeStatic = counter")
+	fn.IsStatic = true
+	module := &ast.Module{
+		Name: "StaticPanicUnwind",
+		Declarations: []ast.Declaration{fn},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	if state == nil {
+		t.Fatal("module runtime was not registered")
+	}
+
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != "intentional builtin panic" {
+				t.Fatalf("panic = %v, want intentional builtin panic", recovered)
+			}
+		}()
+		_, _ = ctx.invokeProcedureDeclaration(fn, state, nil)
+	}()
+	assertProcedureFrameRestored(t, ctx)
+	if len(state.staticLocals) == 0 {
+		t.Fatal("Static environment was lost after panic")
+	}
+
+	result, err := ctx.invokeProcedureDeclaration(fn, state, nil)
+	if err != nil {
+		t.Fatalf("invoke after panic: %v", err)
+	}
+	if got, convErr := result.Int64(); convErr != nil || got != 2 {
+		t.Fatalf("result after panic = %v, %v; want 2 (Static local persisted)", result, convErr)
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
