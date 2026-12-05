@@ -115,17 +115,7 @@ func (r *publicVersionedHostArgumentAdapter) CompareAndWrite(expected string, va
 
 func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.ArgumentReference, error) {
 	if array, ok := reference.(HostArrayArgumentReference); ok {
-		_, hasIdentity := reference.(HostArgumentReferenceIdentity)
-		_, hasArrayIdentity := reference.(HostArrayArgumentReferenceIdentity)
-		_, hasTransaction := reference.(HostArgumentTransactionIdentity)
-		_, hasLease := reference.(HostArgumentLease)
-		_, hasVersionedScalar := reference.(VersionedHostArgumentReference)
-		// Do not silently erase array or scalar capabilities. Until the
-		// complete cross-product adapter is available, reject mixed contracts.
-		if hasTransaction || hasLease || hasVersionedScalar || (hasIdentity && !hasArrayIdentity) {
-			return nil, fmt.Errorf("govba: Host array reference combines capabilities that are not yet composable; use ArrayStorageIdentity for array identity and do not combine scalar Lease, TransactionIdentity, or Versioned Scalar")
-		}
-		return adaptPublicHostArrayArgumentReference(array), nil
+		return adaptPublicHostArrayArgumentReference(array)
 	}
 	var adapted runtime.ArgumentReference = &publicHostArgumentReference{reference: reference}
 	if identity, ok := reference.(HostArgumentReferenceIdentity); ok {
