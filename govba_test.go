@@ -519,6 +519,7 @@ type publicVersionedHostArrayCell struct {
 	version string
 	snapshots int
 	compares int
+	failCASAt int
 	leases int
 	snapshotMetadataOverride *HostArrayArgumentMetadata
 }
@@ -553,6 +554,9 @@ func (r *publicVersionedHostArrayCell) ReadArrayWithMetadataAndVersion() (Value,
 }
 func (r *publicVersionedHostArrayCell) CompareAndWriteArray(expected string, value Value, metadata HostArrayArgumentMetadata) (string, error) {
 	r.compares++
+	if r.failCASAt > 0 && r.compares == r.failCASAt {
+		return r.version, ErrHostArrayVersionConflict
+	}
 	if expected != r.version {
 		return r.version, fmt.Errorf("stale public array version")
 	}
@@ -897,4 +901,58 @@ func equalArrayArgumentMetadata(left, right HostArrayArgumentMetadata) bool {
 	leftDefault, leftErr := left.ElementDefault.Int64()
 	rightDefault, rightErr := right.ElementDefault.Int64()
 	return leftErr == nil && rightErr == nil && leftDefault == rightDefault
+}
+
+
+func TestPublicSessionReportsVersionedArrayCompensationConflict(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Update(ByRef values() As Long, ByRef amount As Long)
+    values(1) = 42
+    amount = 99
+End Sub`
+	if err := session.RegisterModule("ArrayCompensationConflictCalls", source); err != nil { t.Fatal(err) }
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	arrayCell := &publicVersionedHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}},
+		version: "compensate-conflict-v1",
+		failCASAt: 2,
+	}
+	scalarCell := &publicFailingHostScalarCell{value: Long(7)}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"ArrayCompensationConflictCalls", "Update",
+		[]HostProcedureArgument{
+			{Name: "values", Value: initial, Reference: arrayCell},
+			{Name: "amount", Value: Long(7), Reference: scalarCell},
+		},
+	)
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) {
+		t.Fatalf("write-back error = %v; want *HostArgumentWriteError", err)
+	}
+	if !writeFailure.StorageMayBeInconsistent() {
+		t.Fatalf("StorageMayBeInconsistent() = false; want true after failed compensation")
+	}
+	if !errors.Is(err, ErrHostArrayVersionConflict) {
+		t.Fatalf("write-back error = %v; want compensation conflict sentinel", err)
+	}
+	if writeFailure.InputIndex != 2 {
+		t.Fatalf("primary failing input index = %d; want 2", writeFailure.InputIndex)
+	}
+	if len(writeFailure.RollbackErrors) != 1 {
+		t.Fatalf("rollback errors = %d; want 1", len(writeFailure.RollbackErrors))
+	}
+	if writeFailure.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback error input index = %d; want 1", writeFailure.RollbackErrors[0].InputIndex)
+	}
+	if arrayCell.compares != 2 {
+		t.Fatalf("array CAS attempts = %d; want forward commit + failed compensation", arrayCell.compares)
+	}
+	if arrayCell.version != "compensate-conflict-v1-next" {
+		t.Fatalf("array version = %q; want forward commit retained", arrayCell.version)
+	}
+	if arrayCell.leases != 0 {
+		t.Fatalf("array lease count = %d; want released", arrayCell.leases)
+	}
 }
