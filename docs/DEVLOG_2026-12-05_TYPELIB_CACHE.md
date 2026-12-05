@@ -45,5 +45,6 @@ library, err := provider.LoadTypeLibrary(ctx, identity)
 本轮代码提交：
 - `574b289` — 新增缓存 Provider。
 - `c145f77` — 增加缓存隔离、失效和并发回归测试。
+- `bf205f5` — 修正失效测试的底层调用次数断言。
 
-当前 GitHub Actions Runner 分配仍需复核。没有真实 Go 1.23 执行日志前，不将本轮测试记为通过。后续验收应执行 `gofmt`、`go test ./internal/typelib`、`go test ./...`、`go test -race ./...` 和 `go vet ./...`。
+GitHub Actions Run `47532376554` 对应最新测试修正提交，但两个 Job 均以 `runner_id=0`、`steps=0` 结束；Runner 未执行 checkout、gofmt、编译或测试。这属于执行环境阻塞，不是源码测试失败。没有真实 Go 1.23 执行日志前，不将本轮测试记为通过。后续验收应执行 `gofmt`、`go test ./internal/typelib`、`go test ./...`、`go test -race ./...` 和 `go vet ./...`。
