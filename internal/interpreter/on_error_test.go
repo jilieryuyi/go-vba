@@ -1825,3 +1825,46 @@ func TestOnErrorResumeNextSkipsWhileAfterPreConditionFailure(t *testing.T) {
 		}
 	}
 }
+
+
+func TestOnErrorResumeRearmsWhileConditionAfterRepeatedFault(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"handlerCalls": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"While 10 / divisor > 1\n" +
+			"counter = counter + 1\n" +
+			"divisor = 20\n" +
+			"Wend\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCalls = handlerCalls + 1\n" +
+			"If handlerCalls = 2 Then\n" +
+			"divisor = 2\n" +
+			"Else\n" +
+			"divisor = 0\n" +
+			"End If\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("repeated condition fault should re-enter the handler: %v", err)
+	}
+	for name, want := range map[string]int64{"counter": 1, "handlerCalls": 2} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
