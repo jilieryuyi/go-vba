@@ -336,6 +336,7 @@ func ValidateInterfaceMemberFamilies(members []InterfaceMember) error {
 	type family struct {
 		identity string
 		name string
+		kind MemberKind
 		entries []Member
 	}
 	families := make(map[string]*family)
@@ -343,8 +344,10 @@ func ValidateInterfaceMemberFamilies(members []InterfaceMember) error {
 		key := item.DeclaringType.Key() + "|" + strings.ToLower(strings.TrimSpace(item.Member.Name))
 		current := families[key]
 		if current == nil {
-			current = &family{identity: item.DeclaringType.Key(), name: item.Member.Name}
+			current = &family{identity: item.DeclaringType.Key(), name: item.Member.Name, kind: item.Member.Kind}
 			families[key] = current
+		} else if current.kind != item.Member.Kind {
+			return fmt.Errorf("member %q on %q mixes declaration kinds %q and %q", current.name, current.identity, current.kind, item.Member.Kind)
 		}
 		current.entries = append(current.entries, item.Member)
 	}
@@ -353,6 +356,12 @@ func ValidateInterfaceMemberFamilies(members []InterfaceMember) error {
 		var dispid int32
 		seenInvoke := make(map[InvokeKind]bool)
 		for _, member := range current.entries {
+			if member.Kind != MemberMethod && member.Kind != MemberProperty && member.Kind != MemberConstant {
+				return fmt.Errorf("member %q on %q has invalid declaration kind %q", current.name, current.identity, member.Kind)
+			}
+			if member.Kind == MemberConstant && member.InvokeKind != "" {
+				return fmt.Errorf("constant %q on %q has invocation kind %q", current.name, current.identity, member.InvokeKind)
+			}
 			if member.Kind == MemberProperty {
 				if member.InvokeKind != InvokePropertyGet && member.InvokeKind != InvokePropertyPut && member.InvokeKind != InvokePropertyPutRef {
 					return fmt.Errorf("property %q on %q has invalid invocation kind %q", current.name, current.identity, member.InvokeKind)
