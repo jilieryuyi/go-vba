@@ -9434,3 +9434,11 @@
 - Verified no scalar/array value or version is partially published and cleanup occurs exactly once.
 - Test commit: `d153d407d511904093f352b45ad56d302a89ad12`.
 - Verification remains pending: no Go test pass is claimed until a functioning Go 1.23 runner executes the suite and returns real step output.
+
+
+## 2026-12-05 — Mixed transaction ordering in both argument orders
+
+- Added reverse-order failure coverage (array ByRef first, scalar second). Expected adapter order: Begin → ReadArray → Read → StageArray → Stage → Rollback → Close. Scalar staging failure must leave both Host values and versions unchanged.
+- Added successful array-first/scalar-second mixed transaction coverage. Expected order: Begin → ReadArray → Read → StageArray → Stage → Commit → Close. Both values publish atomically and both location versions advance exactly once.
+- Commit: `19f764e476ec8defa4e9b4dae042d90792af70b5`.
+- Tests are committed; Go 1.23 execution remains pending until Actions exposes real job steps/logs.
