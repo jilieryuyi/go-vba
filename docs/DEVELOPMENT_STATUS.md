@@ -1,3 +1,10 @@
+## 2026-12-05 — Nested Resume retry boundary clarified
+
+- Documentation now explicitly records a remaining semantic boundary: after an error in a nested block, plain `Resume` currently retries the enclosing AST statement. Exact source-line retry without replaying earlier side effects in the same nested block remains open. Do not claim this behavior is fully VBA-compatible until implemented and regression-tested.
+- Documentation commit: `fdd01eb3b838cc3ebb9d047129d9240f5c8fb798`.
+
+---
+
 ## 2026-12-05 — Handler re-entry while replaying nested continuation
 
 - Fixed a recovery-tail loss: synthetic `BlockStatement` now executes its children through the normal `EvaluationContext.Execute` statement-list loop. If a later statement in the saved nested continuation fails, the new execution frame captures its remaining suffix and propagates it to the procedure-level handler.
