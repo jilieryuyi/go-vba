@@ -1,3 +1,11 @@
+## 2026-12-05 — HostError and HRESULT propagation through external dispatch
+
+- Added a registered Type Library dispatch fixture that returns `runtime.HostError`; the VBA handler verifies the exact host error number, description, source, help file, and help context survive into `Err`.
+- Added an HRESULT integration case for `DISP_E_UNKNOWNNAME` (`0x80020006`), verifying it is classified as VBA error 438 and retains the original Automation cause in `Err.Description`.
+- Commits: `9ccb0887b5d245b1c7713ff694d6f63a04994e6f` (integration tests), `f4e258735d873104d7ad8053c06315c4fe2e65eb` (formatting).
+- Latest run #7058 is queued at the time of this update. Previous runs #7056–#7057 failed with `steps: null` and `logs_url: null`; no test pass or source-level failure is inferred.
+- Next: broaden HRESULT mapping table coverage and validate HostError precedence when HRESULT causes are nested or wrapped by operation context.
+
 ## 2026-12-05 — Runtime Err default source and external dispatch integration
 
 - Fixed `recordRuntimeError` so a runtime failure without explicit Host `Source` metadata records the EvaluationContext's configured default source instead of leaving `Err.Source` empty. Explicit Host sources remain authoritative.
