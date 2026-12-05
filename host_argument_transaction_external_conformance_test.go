@@ -1798,3 +1798,50 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+func TestExternalHostTransactionConflictOnOneLocationPublishesNone(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{
+			"doc:cell:A1": govba.Long(10),
+			"doc:cell:B1": govba.Long(20),
+		},
+		versions: map[string]uint64{
+			"doc:cell:A1": 1,
+			"doc:cell:B1": 1,
+		},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	first, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	second, err := govba.NewHostArgumentLocation("doc:cell:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	tx, err := coordinator.Begin(context.Background(), "document-1", []govba.HostArgumentLocation{first, second})
+	if err != nil { t.Fatalf("Begin: %v", err) }
+	if err := tx.Stage(context.Background(), first, govba.Long(100)); err != nil { t.Fatalf("Stage A1: %v", err) }
+	if err := tx.Stage(context.Background(), second, govba.Long(200)); err != nil { t.Fatalf("Stage B1: %v", err) }
+
+	// Simulate an external writer changing only B1 after the transaction's
+	// snapshot. The commit must detect the stale member before publishing A1.
+	store.mu.Lock()
+	store.versions["doc:cell:B1"]++
+	store.mu.Unlock()
+
+	commitErr := tx.Commit(context.Background())
+	if commitErr == nil || !strings.Contains(commitErr.Error(), "transaction conflict") {
+		t.Fatalf("Commit error = %v, want a version conflict", commitErr)
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	a1, _ := store.values["doc:cell:A1"].Int64()
+	b1, _ := store.values["doc:cell:B1"].Int64()
+	if a1 != 10 || b1 != 20 {
+		t.Fatalf("published values after partial-set conflict = A1:%d B1:%d, want original 10/20", a1, b1)
+	}
+	if store.versions["doc:cell:A1"] != 1 || store.versions["doc:cell:B1"] != 2 {
+		t.Fatalf("versions after conflict = %#v, want A1:1 B1:2 (only external B1 change)", store.versions)
+	}
+	if store.commitAttempts != 1 || store.commitCalls != 0 {
+		t.Fatalf("commit attempts/successes = %d/%d, want 1/0", store.commitAttempts, store.commitCalls)
+	}
+}
