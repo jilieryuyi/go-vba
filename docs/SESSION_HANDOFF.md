@@ -8958,3 +8958,15 @@ Next: connect `ArrayTypeDescriptor` to declaration registration and ReDim prefli
 - CI remains unverified: the Go 1.23 job has returned no executable steps; a rerun was requested.
 
 Next: integrate array descriptors into semantic declaration indexing. Fixed arrays should derive rank and inclusive bounds from validated constant expressions; dynamic declarations should retain dynamic storage semantics and defer shape to ReDim. Do not collapse fixed and dynamic array contracts.
+
+
+## 2026-12-05 — AST array declaration resolution
+
+- `ProjectScopes` now retains each module's validated `ModuleOptions`, including `Option Base`.
+- Added `ResolveArrayTypeDescriptor(moduleName, declarator)` to resolve the element type through the existing project/type-reference resolver and derive rank, fixed/dynamic status, and inclusive bounds from the AST.
+- Omitted lower bounds use the declaring module's `Option Base`; explicit integer literals, parentheses, and unary +/- are supported. Non-constant bounds and unknown element types fail closed rather than guessing.
+- Added tests for Option Base 0/1 isolation, multi-dimensional bounds, Enum element types, dynamic arrays, and invalid/non-constant bounds.
+- Commits: scope options `62e3699557e78987df491eafa31f85a1bc7e7730`; resolver `1de498aa517ee01e5053fc2ae58b6d69674b1666`; tests `582d7df1ee82c558294616112144253a440323ea`.
+- CI status: not yet verified; no test pass is claimed.
+
+Next: consume `ResolveArrayTypeDescriptor` in semantic declaration diagnostics and runtime registration preflight. Extend constant evaluation to named Const references and arithmetic expressions only through the existing safe constant-expression evaluator; do not execute arbitrary expressions during declaration analysis. Then validate `ReDim` rank and element identity before runtime mutation.
