@@ -3126,3 +3126,68 @@ func TestHostProcedureRestoresModuleAndInvocationStateAfterReadFailure(t *testin
 			reference.identityCalls, reference.readCalls, reference.writeCalls)
 	}
 }
+
+
+type panickingReadLeaseHostReference struct {
+	identity string
+	held int
+	releaseCalls int
+}
+
+func (r *panickingReadLeaseHostReference) Read() (runtime.Variant, error) {
+	panic("Host Read panic")
+}
+
+func (r *panickingReadLeaseHostReference) Write(runtime.Variant) error {
+	return nil
+}
+
+func (r *panickingReadLeaseHostReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func (r *panickingReadLeaseHostReference) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error {
+		r.releaseCalls++
+		r.held--
+		return nil
+	}, nil
+}
+
+func TestHostProcedurePanicRestoresContextAndReleasesLease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostContextPanicRestore",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	previousModule := ctx.currentModule
+	reference := &panickingReadLeaseHostReference{identity: "panic-read-location"}
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = ctx.InvokePublicProcedureWithHostArguments(module.Name, "Touch", []HostCallArgument{
+			{Value: runtime.Empty(), Reference: reference},
+		})
+	}()
+	if recovered != "Host Read panic" {
+		t.Fatalf("recovered panic = %#v, want original Host Read panic", recovered)
+	}
+	if ctx.currentModule != previousModule {
+		t.Fatal("current module was not restored after Host Read panic")
+	}
+	if ctx.hostArgumentInvocationActive {
+		t.Fatal("Host invocation reentrancy guard remained active after Host Read panic")
+	}
+	if reference.held != 0 || reference.releaseCalls != 1 {
+		t.Fatalf("lease held/release calls = %d/%d, want 0/1", reference.held, reference.releaseCalls)
+	}
+}
