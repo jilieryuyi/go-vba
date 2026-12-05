@@ -29,6 +29,8 @@ type versionedHostArrayTestReference struct {
 	conflictOnCompareCall   int
 	compareErrorOnCall      int
 	compareError             error
+	panicOnCompareCall       int
+	comparePanicValue        any
 	externalValue           runtime.Variant
 	externalMetadata        runtime.ArrayArgumentMetadata
 }
@@ -53,6 +55,14 @@ func (r *versionedHostArrayTestReference) ReadArrayWithMetadataAndVersion() (run
 }
 func (r *versionedHostArrayTestReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
 	r.compareCalls++
+	if r.panicOnCompareCall > 0 && r.compareCalls == r.panicOnCompareCall {
+		// Simulate an adapter whose mutation outcome becomes unknown because it
+		// panics after the backing store accepted the replacement.
+		r.value = value.Clone()
+		r.metadata = metadata.Clone()
+		r.version = r.version + "-panic-committed"
+		panic(r.comparePanicValue)
+	}
 	if r.compareErrorOnCall > 0 && r.compareCalls == r.compareErrorOnCall {
 		return r.version, r.compareError
 	}
@@ -2075,5 +2085,54 @@ func TestHostProcedureReportsInconsistentStorageWhenArrayCompensationConflicts(t
 	}
 	if got, _ := scalar.value.Int64(); got != 99 {
 		t.Fatalf("external scalar value = %d, want preserved 99", got)
+	}
+}
+
+
+func TestHostProcedureVersionedArrayPanicWithUnknownCommitOutcomeIsNotCompensated(t *testing.T) {
+	const moduleName = "HostVersionedArrayPanicUnknownOutcome"
+	ctx, array, _ := newVersionedArrayTestFixture(t, moduleName,
+		"ReDim Preserve values(-1 To 3): values(3) = 44", false)
+	panicCause := errors.New("adapter panicked after backing-store mutation")
+	array.panicOnCompareCall = 1
+	array.comparePanicValue = panicCause
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+	})
+	if err == nil {
+		t.Fatal("expected Host adapter panic to become a write error")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("invoke error %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	var panicErr *HostArgumentAdapterPanicError
+	if !errors.As(err, &panicErr) || !errors.Is(err, panicCause) {
+		t.Fatalf("error chain does not preserve adapter panic: %v", err)
+	}
+	if !writeErr.StorageMayBeInconsistent() || len(writeErr.RollbackErrors) != 1 {
+		t.Fatalf("unknown versioned commit outcome must be marked inconsistent: %#v", writeErr)
+	}
+	if !errors.As(writeErr.RollbackErrors[0], &panicErr) {
+		t.Fatalf("rollback diagnostic should retain panic context: %#v", writeErr.RollbackErrors)
+	}
+	if array.compareCalls != 1 {
+		t.Fatalf("CAS calls = %d, want one; stale-token compensation must not run", array.compareCalls)
+	}
+	if array.version != "v1-panic-committed" {
+		t.Fatalf("version = %q, want the simulated post-panic committed version", array.version)
+	}
+	bounds, boundsErr := array.value.ArrayBounds()
+	wantBounds := []runtime.ArrayBound{{Lower: -1, Upper: 3}}
+	if boundsErr != nil || !reflect.DeepEqual(bounds, wantBounds) {
+		t.Fatalf("array bounds = %#v, %v; want staged bounds %#v", bounds, boundsErr, wantBounds)
+	}
+	value, valueErr := array.value.ArrayAt([]int64{3})
+	if valueErr != nil {
+		t.Fatal(valueErr)
+	}
+	if got, _ := value.Int64(); got != 44 {
+		t.Fatalf("array value after unknown commit outcome = %v, want 44", value)
 	}
 }
