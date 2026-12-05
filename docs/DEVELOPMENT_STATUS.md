@@ -11096,3 +11096,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test declares the interface default member via `VB_UserMemId = 0`, implements indexed Property Get/Set under the private Implements names, then reads `slot(1)` and verifies the original payload object identity is preserved.
 - Commit: `390d7a2b`.
 - Verification remains pending: CI has not exposed actionable test logs and no local Go test run was performed.
+
+
+## 2026-12-06 — Named arguments on default indexed interface members
+
+- Extended `TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity` to use the VBA named-index form `Set slot(index:=1) = payload` and read back with `slot(index:=1)`.
+- This specifically exercises interface-name to implementation-name translation on the AST default-member assignment and getter paths; the implementation uses `position` while the public contract uses `index`.
+- Commit: `f4d9faeb`.
+- Execution is not yet verified; no local Go test run was performed and Actions results have not exposed usable diagnostics.
