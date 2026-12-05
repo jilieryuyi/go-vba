@@ -1007,27 +1007,7 @@ func validateHostArrayReadSnapshot(parameter *ast.Parameter, value runtime.Varia
 }
 
 func equalHostArrayElementDeclaration(expected, actual runtime.Variant) bool {
-	if expected.Kind() != actual.Kind() {
-		return false
-	}
-	// Enum values use Long as their storage subtype. Compare declaration
-	// annotations symmetrically so an ordinary Long cannot impersonate an
-	// Enum (or vice versa) at the Host Read boundary.
-	expectedEnumName, expectedEnumIdentity, expectedIsEnum := expected.EnumType()
-	actualEnumName, actualEnumIdentity, actualIsEnum := actual.EnumType()
-	if expectedIsEnum || actualIsEnum {
-		return expectedIsEnum && actualIsEnum &&
-			strings.EqualFold(expectedEnumName, actualEnumName) &&
-			expectedEnumIdentity == actualEnumIdentity
-	}
-	if expected.Kind() == runtime.UserDefinedKind {
-		expectedName, expectedNameErr := expected.UserDefinedTypeName()
-		actualName, actualNameErr := actual.UserDefinedTypeName()
-		expectedIdentity, expectedIdentityErr := expected.UserDefinedTypeIdentity()
-		actualIdentity, actualIdentityErr := actual.UserDefinedTypeIdentity()
-		return expectedNameErr == nil && actualNameErr == nil && strings.EqualFold(expectedName, actualName) && expectedIdentityErr == nil && actualIdentityErr == nil && expectedIdentity == actualIdentity
-	}
-	return true
+	return runtime.EqualUDTDeclarationShape(expected, actual)
 }
 func equalHostArrayBounds(left, right []runtime.ArrayBound) bool {
 	if len(left) != len(right) { return false }
