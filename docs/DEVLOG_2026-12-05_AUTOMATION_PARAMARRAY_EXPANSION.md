@@ -34,3 +34,9 @@ Optional Missing argument holes are preserved as Missing values in the positiona
 A supplied Optional ByRef parameter still requires caller storage. An omitted Optional ByRef parameter has no caller storage and must instead be marshaled as the by-value Missing sentinel. BuildExternalDispatchRequest now projects ByReference=false for omitted slots, and the regression exercises the final DISPPARAMS layout to ensure native marshaling will not demand a nonexistent reference.
 
 Additional commits: 641a2e82 (Missing-hole tests), 695e5bfc (fix), 50d4a584 (end-to-end regression).
+
+## Follow-up: parameter identity guard
+
+Duplicate parameter identity validation now runs before ParamArray expansion. This prevents a ParamArray slot from bypassing case-insensitive duplicate checks. A regression covers a ParamArray slot colliding with another argument name.
+
+Commits: 00c573fd (implementation), b1266d8c (regression).
