@@ -1,3 +1,13 @@
+## 2026-12-05 — Aliased external ByRef end-to-end handoff
+
+- Added `TestExternalDispatchPreservesAliasedByRefArgumentsEndToEnd`: invokes a registered host member with the same VBA variable in two ByRef slots; adapter observes shared identity and cross-alias read/write, and caller storage ends with the final value.
+- Commits: `ac98492dff9dff4edd2de6cfb31b8ccc39c496e2`, `0c21004c55bf36d78f4d53093b87595529adb5e2`, `3fb4e6cc08d64a305de1885c408e18022c5e6784`.
+- Runtime contract and wrapper implementation are in preceding handoff section: `runtime.DispatchReferenceIdentity` returns the underlying variable cell.
+- Tests remain unverified because no local run was performed and GitHub Actions exposes no steps/logs.
+- Next: specify and test error-time ByRef mutation semantics for external Dispatch calls.
+
+---
+
 ## 2026-12-05 — External Dispatch ByRef alias handoff
 
 - Introduced optional `runtime.DispatchReferenceIdentity` for stable, comparable alias identity across DispatchReference wrappers.
