@@ -253,9 +253,9 @@ func (e *HostArgumentWriteError) StorageMayBeInconsistent() bool {
 // aliases and share one staging key; references without an identity remain
 // deliberately distinct because the runtime cannot prove they alias.
 type hostArgumentLocation struct {
-	key string
-	identity string
-	reference runtime.ArgumentReference
+	key          string
+	identity     string
+	reference    runtime.ArgumentReference
 	inputIndexes []int
 }
 
@@ -264,8 +264,8 @@ type hostArgumentLocation struct {
 // required to remain stable for the duration of that invocation.
 type hostArgumentLocationRegistry struct {
 	byIdentity map[string]*hostArgumentLocation
-	byInput map[int]*hostArgumentLocation
-	locations []*hostArgumentLocation
+	byInput    map[int]*hostArgumentLocation
+	locations  []*hostArgumentLocation
 }
 
 func newHostArgumentLocationRegistry(capacity int) *hostArgumentLocationRegistry {
