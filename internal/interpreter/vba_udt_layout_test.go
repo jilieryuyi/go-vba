@@ -790,3 +790,39 @@ func TestVBAUDTFixedNestedUDTArrayRetainsElementAssignmentConstraintAfterDecode(
 		t.Fatalf("decoded fixed UDT array rejected its declared element type: %v", err)
 	}
 }
+
+
+func TestVBAUDTMultidimensionalFixedEnumArrayRetainsDeclarationAfterDecode(t *testing.T) {
+	const enumIdentity = "project:module:Priority"
+	value, err := runtime.Long(1).WithEnumType("Priority", enumIdentity)
+	if err != nil { t.Fatal(err) }
+	foreign, err := runtime.Long(2).WithEnumType("Status", "project:module:Status")
+	if err != nil { t.Fatal(err) }
+	bounds := []runtime.ArrayBound{{Lower: -1, Upper: 0}, {Lower: 2, Upper: 3}}
+	layout, err := NewVBAUDTLayout("MatrixRecord", []VBAUDTFieldLayout{
+		{Name: "Priorities", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.LongKind,
+			ElementEnumTypeName: "Priority", ElementEnumTypeIdentity: enumIdentity, ArrayBounds: bounds},
+	})
+	if err != nil { t.Fatal(err) }
+	array, err := runtime.ArrayWithBounds(bounds, value)
+	if err != nil { t.Fatal(err) }
+	for _, indices := range [][]int64{{-1, 2}, {-1, 3}, {0, 2}, {0, 3}} {
+		if err := array.SetArrayAt(indices, value); err != nil { t.Fatal(err) }
+	}
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Priorities": array})
+	if err != nil { t.Fatal(err) }
+	decoded, err := layout.Decode(encoded)
+	if err != nil { t.Fatal(err) }
+	got := decoded["Priorities"]
+	gotBounds, err := got.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(gotBounds) != 2 || gotBounds[0] != bounds[0] || gotBounds[1] != bounds[1] {
+		t.Fatalf("decoded bounds = %#v, want %#v", gotBounds, bounds)
+	}
+	if err := got.SetArrayAt([]int64{0, 3}, foreign); err == nil {
+		t.Fatal("decoded multidimensional fixed Enum array accepted a foreign Enum declaration")
+	}
+	if err := got.SetArrayAt([]int64{0, 3}, value); err != nil {
+		t.Fatalf("decoded multidimensional fixed Enum array rejected its declared Enum: %v", err)
+	}
+}
