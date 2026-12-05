@@ -3897,3 +3897,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - [x] Add a regression proving that once a transaction descriptor has been sampled, later mutation of the provider's reusable descriptor storage does not change the invocation's captured CoordinatorID, domain, location identity, or opaque Handle.
 - [ ] Run focused and full Go tests on a functioning runner; current GitHub Actions runner allocation failures do not establish code-test results.
+
+
+## 2026-12-06 — Host ByRef alias shape validation
+
+- [x] Add invocation preflight validation for aliased Host ByRef arguments that share one non-empty storage identity.
+- [x] Reject a scalar parameter and an array parameter that expose the same Host storage identity; the interpreter uses distinct scalar/array call-frame cells, so accepting both views would make mutation/write-back ambiguous.
+- [x] Preserve scalar/scalar and array/array alias cases for their existing per-parameter type and array-metadata validation.
+- [x] Add table-driven regression coverage for both collision orders and compatible same-shape aliases.
+- [ ] Add invocation-level tests proving rejection happens before Host reads and lease acquisition; run focused/full Go tests on a functioning runner.
