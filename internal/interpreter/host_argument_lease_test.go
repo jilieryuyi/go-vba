@@ -3324,8 +3324,9 @@ func (r *transactionIdentityProbe) HostArgumentTransactionIdentity() string {
 func TestHostArgumentTransactionIdentityValidationSamplesEachCallbackOnce(t *testing.T) {
 	lease := &transactionIdentityProbe{identity: "shared-location", value: "transaction-1"}
 	versioned := &transactionIdentityProbe{identity: "shared-location", value: "transaction-1"}
-	if !hostArgumentTransactionIdentitiesMatch(lease, versioned) {
-		t.Fatal("matching transaction identities were rejected")
+	matched, err := hostArgumentTransactionIdentitiesMatch(lease, versioned)
+	if err != nil || !matched {
+		t.Fatalf("matching transaction identities were rejected: matched=%v err=%v", matched, err)
 	}
 	if lease.calls != 1 || versioned.calls != 1 {
 		t.Fatalf("transaction identity callback counts = %d/%d, want 1/1", lease.calls, versioned.calls)
@@ -3333,8 +3334,9 @@ func TestHostArgumentTransactionIdentityValidationSamplesEachCallbackOnce(t *tes
 
 	lease = &transactionIdentityProbe{identity: "shared-location", value: "transaction-1"}
 	versioned = &transactionIdentityProbe{identity: "shared-location", value: "transaction-2"}
-	if hostArgumentTransactionIdentitiesMatch(lease, versioned) {
-		t.Fatal("different transaction identities were accepted")
+	matched, err = hostArgumentTransactionIdentitiesMatch(lease, versioned)
+	if err != nil || matched {
+		t.Fatalf("different transaction identities were accepted: matched=%v err=%v", matched, err)
 	}
 	if lease.calls != 1 || versioned.calls != 1 {
 		t.Fatalf("mismatch callback counts = %d/%d, want 1/1", lease.calls, versioned.calls)
@@ -3342,11 +3344,61 @@ func TestHostArgumentTransactionIdentityValidationSamplesEachCallbackOnce(t *tes
 
 	lease = &transactionIdentityProbe{identity: "shared-location", value: ""}
 	versioned = &transactionIdentityProbe{identity: "shared-location", value: "transaction-1"}
-	if hostArgumentTransactionIdentitiesMatch(lease, versioned) {
-		t.Fatal("empty transaction identity was accepted")
+	matched, err = hostArgumentTransactionIdentitiesMatch(lease, versioned)
+	if err != nil || matched {
+		t.Fatalf("empty transaction identity was accepted: matched=%v err=%v", matched, err)
 	}
 	if lease.calls != 1 || versioned.calls != 1 {
 		t.Fatalf("empty callback counts = %d/%d, want 1/1", lease.calls, versioned.calls)
+	}
+}
+
+
+type panickingHostIdentityReference struct {
+	panicValue error
+	identityCalls int
+	transactionCalls int
+}
+
+func (r *panickingHostIdentityReference) Read() (runtime.Variant, error) { return runtime.Empty(), nil }
+func (r *panickingHostIdentityReference) Write(runtime.Variant) error { return nil }
+func (r *panickingHostIdentityReference) ArgumentReferenceIdentity() string {
+	r.identityCalls++
+	panic(r.panicValue)
+}
+func (r *panickingHostIdentityReference) HostArgumentTransactionIdentity() string {
+	r.transactionCalls++
+	panic(r.panicValue)
+}
+
+func TestHostArgumentIdentityCallbacksConvertPanicsToStructuredErrors(t *testing.T) {
+	panicValue := errors.New("identity adapter panic")
+	reference := &panickingHostIdentityReference{panicValue: panicValue}
+
+	_, err := sampleHostArgumentIdentity(reference)
+	var capabilityErr *HostArgumentCapabilityPanicError
+	if !errors.As(err, &capabilityErr) || capabilityErr.Capability != "identity" {
+		t.Fatalf("identity panic error = %#v, want structured identity panic", err)
+	}
+	if !errors.Is(err, panicValue) {
+		t.Fatalf("identity panic cause %v is not discoverable", err)
+	}
+	if reference.identityCalls != 1 {
+		t.Fatalf("identity callback calls = %d, want 1", reference.identityCalls)
+	}
+
+	matched, err := hostArgumentTransactionIdentitiesMatch(reference, reference)
+	if matched {
+		t.Fatal("panicking transaction identity callbacks must not match")
+	}
+	if !errors.As(err, &capabilityErr) || capabilityErr.Capability != "transaction identity" {
+		t.Fatalf("transaction identity panic error = %#v, want structured capability panic", err)
+	}
+	if !errors.Is(err, panicValue) {
+		t.Fatalf("transaction identity panic cause %v is not discoverable", err)
+	}
+	if reference.transactionCalls != 1 {
+		t.Fatalf("transaction identity callback calls = %d, want 1", reference.transactionCalls)
 	}
 }
 
