@@ -27,12 +27,7 @@ func TestByValObjectParameterRebindingDoesNotReplaceCallerReference(t *testing.T
 					Type: &ast.TypeReference{Name: "IByValObject", IsObject: true},
 					Passing: ast.ByVal,
 				}},
-				Body: parseStatementsForContext(
-					"If value Is Nothing Then\n" +
-						"    Exit Sub\n" +
-						"End If\n" +
-						"Set value = New ByValReplacementObject",
-				),
+				Body: parseStatementsForContext("Set value = New ByValReplacementObject"),
 			},
 		},
 	}
