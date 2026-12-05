@@ -9181,7 +9181,7 @@ Next: test cancellation and duplicate identities returned by transitive provider
 - The normalized model now preserves full implemented-interface relationships and Default/Source/Restricted/DefaultVTable flags, including interface inheritance. CoClass-only flags are rejected on other type kinds; unknown IMPLTYPEFLAGS bits are rejected.
 - Importer preserves member DISPIDs/invocation kinds, parameter direction/ByRef/optional/default/retval/LCID/ParamArray, explicit external type-library qualifiers, help strings, hidden/restricted metadata, and constants.
 - Provider-aware validation resolves imported implemented-interface targets to Interface/Dispatch types. Clone isolation covers external identity pointers.
-- Tests cover method/parameter mapping, default/source flags, interface inheritance, wrong target kind, duplicate defaults, undeclared libraries, unknown flag bits, and clone isolation.
+- Tests cover method/parameter/constant mapping, default/source flags, interface inheritance, wrong target kind, conflicting defaults, undeclared libraries, unknown flag bits, and clone isolation. Follow-up test commits: `c37e9c03`, `73650bdf`.
 - Main commits: model `9b0e0410`; validation `c4d0140f`; resolver `8722b8c5`; importer `8a3bb246`; tests `24f2fe60`; inheritance `aae3cbe7`; regressions `7384133a`, `945e6605`; unknown flags `1f40894c`, `6d9b9a93`.
 - Latest Actions run `47509448488` failed without step or log details (`steps=null`, `logs_url=null`). No test pass or source failure is claimed.
 
