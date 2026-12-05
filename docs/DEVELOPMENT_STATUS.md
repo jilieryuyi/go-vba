@@ -1,3 +1,10 @@
+## 2026-12-06 — Implements interface named arguments
+
+- Added a real interface-typed call using reversed named arguments from the interface contract while the Private implementation uses different parameter names.
+- ByRef caller value is expected to change from 10 to 17 after the named Optional value is forwarded.
+- Test commit: `77ebb345`; devlog: `DEVLOG_2026-12-06_INTERFACE_NAMED_ARGUMENTS.md`.
+- No local Go execution; CI verification pending. Next: negative cases for unknown names, duplicate bindings, and positional-after-named ordering.
+
 ## 2026-12-06 — End-to-end Implements argument dispatch
 
 - Added an interface-typed runtime call regression combining ByRef writeback, omitted Optional default, and two ParamArray values.
