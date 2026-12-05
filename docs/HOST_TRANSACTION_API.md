@@ -81,13 +81,11 @@ Required outcome distinctions:
 - Rollback failure: state may be unknown; preserve both primary and rollback errors.
 - Panic in adapter callback: attempt cleanup, preserve panic payload, and report cleanup errors without claiming rollback success.
 
-## 9. Public API shape to implement
+## 9. Public API shape (implemented)
 
-The public package should expose optional capability interfaces and opaque descriptor values, while the actual coordinator transaction interfaces may be defined in the root package to keep external adapters implementable. The interpreter package should consume a narrow internal bridge and must not depend on concrete Office-kernel types.
+The root package exposes optional capability interfaces, opaque descriptor values, and coordinator/transaction interfaces so external adapters can implement them. The interpreter consumes a narrow `internal/runtime` bridge and does not depend on concrete Office-kernel types. Descriptor construction, context propagation, and typed validation errors are implemented; see Sections 11–18 and the public adapter tests.
 
-Before code is added, the exact Go method signatures still require one focused API review for context cancellation, descriptor construction, and typed error reporting. The semantic decisions above are fixed; method naming and parameter ordering are not.
-
-## 10. Conformance suite required before production integration
+## 10. Conformance suite required before production-adapter certification
 
 - Full capability negotiation succeeds for one coordinator/domain and deduplicated aliases.
 - Missing capability and mixed coordinator/domain are rejected before any Host Read in strict mode.
@@ -101,7 +99,7 @@ Before code is added, the exact Go method signatures still require one focused A
 - Same-Session Host callback re-entry remains fail-fast.
 - Savepoint release does not publish writes; outer Rollback discards released nested writes; stale handles and out-of-order operations are rejected.
 
-Until this suite passes on a functioning Go runner, the in-memory model remains a specification fixture and must not be presented as production transaction support.
+The Session integration and contract fixtures are implemented in source. Until this suite passes on a functioning Go runner and a real embedding adapter is certified against it, the in-memory model remains a test fixture and must not be presented as production Office transaction support.
 
 ## 11. Current implementation boundary
 
@@ -147,7 +145,7 @@ The bridge preserves opaque location handles and converts transaction values by 
 This paragraph records the bridge-only milestone at the time it was written. It has since been superseded by Section 30, which documents the completed Session execution integration.
 
 
-The current public-to-runtime bridge supports scalar Host references. A Host array reference that also advertises the transaction descriptor capability is rejected explicitly until the array adapter can preserve its metadata, versioned-array, and lease capabilities together with the transaction descriptor. It is not silently downgraded to the legacy path.
+The public-to-runtime bridge supports both scalar and Host array transaction references. For arrays, the adapter preserves the array reference and metadata capability while the transaction object exposes `ReadArray`/`StageArray`, converting and validating metadata at the boundary. The transaction coordinator is authoritative for isolation and atomicity; the legacy `VersionedHostArrayArgumentReference` compare-and-write path is not combined with a coordinator Commit.
 
 
 ## 16. Descriptor identity normalization
@@ -157,13 +155,13 @@ The public-to-runtime adapter trims coordinator and domain-local location identi
 The runtime descriptor is a normalized snapshot rather than a live view of mutable adapter metadata. Session execution consumes this descriptor during preflight; see Section 30.
 
 
-## 17. Public adapter capability-combination guard
+## 17. Public adapter capability composition
 
-The scalar transaction adapter currently wraps the public reference in a narrow runtime interface. Because Go interface embedding does not dynamically promote optional methods from the wrapped concrete value, placing this wrapper outside a Lease or Versioned wrapper would hide those capabilities from the interpreter.
+For scalar transaction references, the public adapter composes the transaction descriptor wrapper with optional Lease, scalar Versioned, and transaction-identity wrappers. This preserves the optional method sets for external callers and tests. During an actual coordinator transaction invocation, the coordinator remains the concurrency boundary; the interpreter does not additionally acquire per-location leases or issue scalar CAS writes.
 
-Until a capability-preserving composite adapter is implemented, the public adapter now rejects transaction-descriptor references that also implement `HostArgumentLease`, `VersionedHostArgumentReference`, or `HostArgumentTransactionIdentity`. It does not silently drop those capabilities. The transaction location identity remains the canonical identity exposed by the transaction wrapper.
+For array transaction references, the public adapter exposes the array reference, canonical transaction location identity, and descriptor. It also carries a supplied Lease wrapper for API compatibility, although the transaction execution path does not acquire an independent lease. Array values and declaration metadata are instead obtained and staged through `HostArgumentArrayTransaction`. The legacy versioned-array compare-and-write protocol is not mixed into a coordinator transaction.
 
-This guard is deliberately conservative: it prevents a transaction-enabled reference from accidentally bypassing lease acquisition or optimistic concurrency checks. Supporting these combinations requires an adapter representation that preserves each optional capability without falsely advertising capabilities that the underlying reference does not implement.
+This composition keeps the transaction path explicit rather than silently falling back to a second concurrency protocol. Regression coverage for scalar optional-capability composition lives in `host_argument_transaction_adapter_test.go`; array descriptor/value/metadata bridging is covered by `TestPublicHostArrayTransactionAdapterBridgesValueAndMetadata`.
 
 
 ## 18. Coordinator identity is a preflight snapshot
