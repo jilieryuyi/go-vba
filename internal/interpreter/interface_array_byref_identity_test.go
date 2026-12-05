@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -103,11 +104,15 @@ Set readers(0) = first
 	if err != nil {
 		t.Fatalf("dispatch through ByRef-updated interface array element: %v", err)
 	}
-	if got, _ := runtime.Convert(result, runtime.LongKind); func() bool { n, e := got.Int64(); return e == nil && n == 22 }() == false {
-		t.Fatalf("interface array dispatch result = %v, want 22", result)
+	converted, err := runtime.Convert(result, runtime.LongKind)
+	if err != nil {
+		t.Fatalf("convert interface array dispatch result: %v", err)
+	}
+	if got, err := converted.Int64(); err != nil || got != 22 {
+		t.Fatalf("interface array dispatch result = %v, %v; want 22", got, err)
 	}
 }
 
 func intLiteral(value int64) string {
-	return runtime.LongLong(value).String()
+	return strconv.FormatInt(value, 10)
 }
