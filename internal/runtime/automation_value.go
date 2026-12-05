@@ -136,8 +136,12 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 			if err != nil { return Variant{}, fmt.Errorf("Automation array element %d: %w", i, err) }
 		}
 		if len(value.Bounds) == 0 {
-			return Array(converted), nil
+			if len(converted) != 0 { return Variant{}, fmt.Errorf("Automation array has elements but no bounds") }
+			return UnallocatedArray(), nil
 		}
+		count, err := arrayElementCount(value.Bounds)
+		if err != nil { return Variant{}, err }
+		if count != len(converted) { return Variant{}, fmt.Errorf("Automation array bounds describe %d elements, payload has %d", count, len(converted)) }
 		return Variant{kind: ArrayKind, array: converted, arrayBounds: append([]ArrayBound(nil), value.Bounds...), arrayDefault: variantPointer(Empty())}, nil
 	}
 	switch value.VARTYPE {
