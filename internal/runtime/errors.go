@@ -224,7 +224,13 @@ func MapError(err error) *RuntimeError {
 			if host.HelpContext != 0 {
 				copy.HelpContext = host.HelpContext
 			}
-			if copy.Cause == nil {
+			if err != host {
+				// Preserve wrappers outside the HostError as part of the cause
+				// chain. errors.As may locate a HostError through fmt.Errorf or
+				// another adapter wrapper; dropping that outer chain breaks
+				// errors.Is/errors.As for its sentinels and typed causes.
+				copy.Cause = err
+			} else if copy.Cause == nil {
 				copy.Cause = host.Cause
 			}
 			return &copy
@@ -241,7 +247,11 @@ func MapError(err error) *RuntimeError {
 				description = host.Error()
 			}
 		}
-		return &RuntimeError{Number: number, Description: description, Source: host.Source, HelpFile: host.HelpFile, HelpContext: host.HelpContext, Cause: host.Cause}
+		cause := host.Cause
+		if err != host {
+			cause = err
+		}
+		return &RuntimeError{Number: number, Description: description, Source: host.Source, HelpFile: host.HelpFile, HelpContext: host.HelpContext, Cause: cause}
 	}
 
 	var existing *RuntimeError
