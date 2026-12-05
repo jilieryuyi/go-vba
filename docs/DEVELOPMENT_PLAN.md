@@ -1,3 +1,14 @@
+## 2026-12-05 — Transaction cleanup error aggregation
+
+- [x] Add external Session conformance coverage for simultaneous Stage, Rollback, and Close failures.
+- [x] Assert all three errors survive wrapping/aggregation via `errors.Is`.
+- [x] Assert no Host publication and exact Begin/Commit/Rollback/Close lifecycle counts.
+- [ ] Verify focused and full test suites on a functioning Go 1.23 runner.
+- [ ] Add panic coverage for Read/StageArray/Rollback/Close adapter callbacks.
+- [ ] Complete cancellation-race and terminal-outcome coverage for scalar and array transactions.
+
+---
+
 ## 2026-12-05 — Host transaction Commit-boundary cancellation
 
 - [x] Add an external-package Session test that cancels the invocation from inside the terminal Commit callback.
