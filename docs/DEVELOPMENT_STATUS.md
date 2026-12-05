@@ -11408,3 +11408,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test passes a writable interface-valued Property Get to a ByRef helper, replaces the object, and verifies that the matching Property Set publishes the new concrete object.
 - Test commit: `aabd5766`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_PROPERTY_BYREF_WRITEBACK.md`.
 - No local Go test execution was performed; CI verification is pending.
+
+## 2026-12-06 — Interface ByRef writes remain visible after later errors
+
+- Added `TestInterfaceTypedByRefReplacementRemainsVisibleAfterLaterError`.
+- The callee validly replaces an interface-typed ByRef argument and then raises a later runtime error; the caller must observe the replacement despite the error.
+- This explicitly distinguishes invalid-assignment atomicity from blanket rollback: VBA ByRef aliases are live references, and completed assignments are not generally undone by a later procedure error.
+- Test commit: `06d05d73`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_BYREF_ERROR_VISIBILITY.md`.
+- No local Go test execution was performed; CI verification is pending.
