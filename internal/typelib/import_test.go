@@ -559,3 +559,37 @@ func TestImportLibraryRejectsPropertyValueTypeLibraryMismatch(t *testing.T) {
 		t.Fatalf("external property value type mismatch error = %v", err)
 	}
 }
+
+
+func TestImportLibraryRejectsPropertyIndexTypeLibraryMismatch(t *testing.T) {
+	leftLibrary := Identity{GUID: "{INDEX-LIB-A}", Version: "1", LCID: "0"}
+	rightLibrary := Identity{GUID: "{INDEX-LIB-B}", Version: "1", LCID: "0"}
+	_, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{PROPERTY-INDEX-IDENTITY}", Version: "1", LCID: "0"},
+		Name: "ExternalPropertyIndexTypes",
+		References: []Identity{leftLibrary, rightLibrary},
+		Types: []TypeDescriptor{{
+			Name: "IProperties", Kind: KindInterface,
+			Members: []FunctionDescriptor{
+				{
+					Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyGet,
+					ReturnType: "Long",
+					Parameters: []ParameterDescriptor{{
+						Name: "index", Type: "Widget", TypeLibrary: &leftLibrary,
+						Direction: DirectionIn,
+					}},
+				},
+				{
+					Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+					Parameters: []ParameterDescriptor{
+						{Name: "index", Type: "Widget", TypeLibrary: &rightLibrary, Direction: DirectionIn},
+						{Name: "value", Type: "Long", Direction: DirectionIn},
+					},
+				},
+			},
+		}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "incompatible index parameter contract") {
+		t.Fatalf("external index type mismatch error = %v", err)
+	}
+}
