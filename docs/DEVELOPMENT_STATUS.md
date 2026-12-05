@@ -10997,3 +10997,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Through a real cross-module qualified call, an omitted Optional ByRef default is mutated locally (5 to 6) without changing caller module storage (20); a supplied ByRef argument aliases and writes caller storage back (20 to 21).
 - Code commit: `163f132a`; focused devlog added.
 - Actions run `47543912906` completed with failure for both Go 1.23 and Windows Native Automation jobs, but both jobs returned `steps: null` and `logs_url: null`. This provides no actionable source-level test output. No local Go test was run; verification remains pending.
+
+
+## 2026-12-06 — Procedure parameter signature validation
+
+- Runtime declaration validation now rejects duplicate parameter names case-insensitively and rejects default expressions on ParamArray declarations.
+- Regression tests cover duplicate required names, duplicate Optional names, and defaulted ParamArray.
+- Commits: `fee97664` (implementation), `47081c9e` (tests); details in `DEVLOG_2026-12-06_PARAMETER_SIGNATURE_VALIDATION.md`.
+- Actions run `47544188358` reports both Go 1.23 jobs failed but exposes no steps or logs (`steps: null`, `logs_url: null`). No local execution was available. Treat verification as pending; do not infer a source-level failure or success.
