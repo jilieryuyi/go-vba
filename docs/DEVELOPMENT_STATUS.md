@@ -11039,4 +11039,4 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Property Let/Set index arguments now use the shared slot planner; the final value parameter remains separately bound and Property-specific Missing/default behavior is retained.
 - Host-facing class procedure calls now use the shared Host slot planner while retaining specialized ByRef alias staging and transactional write-back.
 - Added regression coverage for property setter positional-after-named preflight before mutation. See `DEVLOG_2026-12-06_CLASS_PROPERTY_ARGUMENT_PLANNING.md`.
-- Verification remains pending: Go 1.23.2 is installed, but the repository could not be cloned due unavailable outbound DNS/network access. Actions run `47545865954` ended before runner assignment (`runner_id: 0`, empty steps); no test results were produced.
+- Verification remains pending: Go 1.23.2 is installed, but the repository could not be cloned due unavailable outbound DNS/network access. Latest Actions run `47546460859` still reports failure with no step/log metadata. The previous detailed run `47545865954` showed `runner_id: 0` and empty steps, so no test results were produced.
