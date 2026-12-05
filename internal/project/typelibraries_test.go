@@ -345,3 +345,59 @@ func TestProjectGraphTransitiveDependencyFailureIsAtomic(t *testing.T) {
 		t.Fatal("failed graph resolution changed the child project's libraries")
 	}
 }
+
+
+func TestProjectRejectsConflictingExistingTypeLibraryIdentity(t *testing.T) {
+	project, _ := New("Client")
+	identity := typelib.Identity{GUID: "{DUPLICATE-LOCAL}", Version: "1", LCID: "0"}
+	first := &typelib.Library{Identity: identity, Name: "First"}
+	conflict := &typelib.Library{Identity: identity, Name: "Conflicting"}
+	project.TypeLibraries = []*typelib.Library{first, conflict}
+
+	if err := project.ResolveTypeLibraries(context.Background(), typelib.NewRegistry()); err == nil ||
+		!strings.Contains(err.Error(), "conflicting metadata") {
+		t.Fatalf("resolution error = %v, want conflicting metadata error", err)
+	}
+	if len(project.TypeLibraries) != 2 || project.TypeLibraries[0] != first || project.TypeLibraries[1] != conflict {
+		t.Fatal("conflicting library detection changed the project's original state")
+	}
+}
+
+func TestProjectGraphRejectsConflictingTypeLibraryIdentityAcrossProjects(t *testing.T) {
+	root, _ := New("Root")
+	child, _ := New("Child")
+	if err := root.AddProjectReference("Child", child); err != nil {
+		t.Fatal(err)
+	}
+	identity := typelib.Identity{GUID: "{DUPLICATE-GRAPH}", Version: "1", LCID: "0"}
+	rootLibrary := &typelib.Library{Identity: identity, Name: "RootView"}
+	childLibrary := &typelib.Library{Identity: identity, Name: "ChildView"}
+	root.TypeLibraries = []*typelib.Library{rootLibrary}
+	child.TypeLibraries = []*typelib.Library{childLibrary}
+
+	if err := root.ResolveTypeLibrariesGraph(context.Background(), typelib.NewRegistry()); err == nil ||
+		!strings.Contains(err.Error(), "conflicting metadata") {
+		t.Fatalf("graph resolution error = %v, want conflicting metadata error", err)
+	}
+	if len(root.TypeLibraries) != 1 || root.TypeLibraries[0] != rootLibrary {
+		t.Fatal("conflict changed root project state")
+	}
+	if len(child.TypeLibraries) != 1 || child.TypeLibraries[0] != childLibrary {
+		t.Fatal("conflict changed child project state")
+	}
+}
+
+func TestProjectTypeLibraryClosureRejectsConflictingDependencySnapshots(t *testing.T) {
+	project, _ := New("Client")
+	identity := typelib.Identity{GUID: "{DUPLICATE-CLOSURE}", Version: "1", LCID: "0"}
+	first := &typelib.Library{Identity: identity, Name: "First"}
+	conflict := &typelib.Library{Identity: identity, Name: "Conflict"}
+	project.TypeLibraries = []*typelib.Library{first, conflict}
+
+	if err := project.ResolveTypeLibraries(context.Background(), typelib.NewRegistry()); err == nil {
+		t.Fatal("expected duplicate identity conflict")
+	}
+	if len(project.TypeLibraries) != 2 {
+		t.Fatal("failed closure resolution published partial state")
+	}
+}
