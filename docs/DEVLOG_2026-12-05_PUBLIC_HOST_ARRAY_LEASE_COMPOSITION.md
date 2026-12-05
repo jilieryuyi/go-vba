@@ -32,3 +32,6 @@
 - Added `TestPublicSessionComposesLeaseAndVersionedArrayAcrossAliasWrappers`: the first public wrapper supplies Array metadata, stable ByRef/ArrayStorage identity, and Lease; a second wrapper supplies the same identities plus atomic versioned Array CAS. Both share one Host cell and the same transaction domain. The test checks one metadata/version snapshot, one CAS, both alias writes, resized bounds, and Lease release.
 - Added `TestPublicSessionRejectsMismatchedHostArrayAliasTransactions`: wrappers with the same storage identity but different transaction identities are rejected before the versioned snapshot/CAS; the acquired Lease is still released.
 - CI Run #6326 (ID `47455886513`) for the test commit failed before Runner allocation (`runner_id=0`, `steps=[]`). It did not execute Go tests. No local Go toolchain is available.
+
+- Added `TestPublicSessionRejectsEmptyVersionedHostArrayToken` and `TestPublicSessionPreservesHostArrayVersionConflictSentinel`; these exercise the public error aliases through the Session invocation boundary and assert that a rejected empty token does not reach CAS and a CAS conflict preserves the original Host array value.
+- Run #6329 (ID `47455993022`) for the new negative tests also failed before runner allocation: Job `145469478336` has `runner_id=0` and `steps=[]`. No Go test executed.
