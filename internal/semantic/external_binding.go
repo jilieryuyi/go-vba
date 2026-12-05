@@ -71,6 +71,9 @@ func BindExternalMember(symbol *Symbol) (*BoundExternalMember, error) {
 	paramArraySeen := false
 	retvalCount := 0
 	for i, parameter := range member.Parameters {
+		if parameter.Direction != "" && parameter.Direction != typelib.DirectionIn && parameter.Direction != typelib.DirectionOut && parameter.Direction != typelib.DirectionInOut {
+			return nil, fmt.Errorf("external member binding: %q parameter %q has invalid direction %q", member.Name, parameter.Name, parameter.Direction)
+		}
 		if parameter.IsRetval {
 			retvalCount++
 			if parameter.Direction != typelib.DirectionOut || parameter.Optional || parameter.HasDefault || parameter.IsParamArray {
