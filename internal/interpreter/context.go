@@ -4517,12 +4517,8 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			if !ok {
 				if c.executeDepth > 1 {
 					remaining := append([]ast.Statement(nil), statements[pc+1:]...)
-					var nested *resumeContinuationError
-					if errors.As(err, &nested) {
-						if len(nested.remaining) > 0 {
-							remaining = append([]ast.Statement{&ast.BlockStatement{Statements: nested.remaining}}, remaining...)
-						}
-						err = nested.cause
+					if nestedContinuation != nil && len(nestedContinuation.remaining) > 0 {
+						remaining = append([]ast.Statement{&ast.BlockStatement{Statements: nestedContinuation.remaining}}, remaining...)
 					}
 					return &resumeContinuationError{cause: err, remaining: remaining}
 				}
