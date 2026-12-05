@@ -357,6 +357,9 @@ func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, boun
 		return runtime.Variant{}, true, err
 	}
 	value, err := invokeExternalDispatchSafely(invoker, request)
+	if err == nil && (request.InvokeKind == runtime.DispatchInvokeMethod || request.InvokeKind == runtime.DispatchInvokePropertyGet) {
+		value, err = c.projectExternalDispatchResult(value, bound)
+	}
 	if errors.Is(err, ErrExternalDispatchPanic) {
 		if request.HasDISPID {
 			err = fmt.Errorf("external dispatch %s.%s (DISPID %d, %s): %w", request.TypeName, request.MemberName, request.DISPID, request.InvokeKind, err)
@@ -365,6 +368,29 @@ func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, boun
 		}
 	}
 	return value, true, err
+}
+
+// projectExternalDispatchResult applies the declared Type Library interface
+// to an object-valued Automation result. The host remains responsible for
+// returning an object that actually implements the interface; QueryExternalInterface
+// verifies that capability before exposing the typed VBA reference.
+func (c *EvaluationContext) projectExternalDispatchResult(value runtime.Variant, bound *semantic.BoundExternalMember) (runtime.Variant, error) {
+	if c == nil || bound == nil || value.Kind() != runtime.ObjectKind {
+		return value, nil
+	}
+	returnType := strings.TrimSpace(bound.Member.ReturnType)
+	if returnType == "" || bound.Member.ReturnTypeLibrary != nil {
+		// Qualified cross-library return references are retained in the metadata,
+		// but this context currently indexes registered external types by name.
+		// Do not guess when the declaration explicitly names another library.
+		return value, nil
+	}
+	key := normalizeIdentifier(returnType)
+	definition, exists := c.externalTypeDefinitions[key]
+	if !exists || (definition.Kind != typelib.KindInterface && definition.Kind != typelib.KindDispatch) {
+		return value, nil
+	}
+	return c.QueryExternalInterface(value, definition.Name)
 }
 
 // ErrExternalDispatchPanic identifies a panic raised by a host-provided
