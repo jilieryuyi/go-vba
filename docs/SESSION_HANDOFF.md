@@ -1,3 +1,13 @@
+## 2026-12-05 — Repeated Do precondition faults inside For Each
+
+- Added `TestOnErrorResumeRearmsDoPreConditionInsideForEachAfterRepeatedFault`: first Resume retries the inner Do precondition and faults again; the second handler repairs the divisor and Resume completes.
+- Assertions cover two handler entries, one Do body execution, one object enumerator creation, and no stale loop continuation.
+- Test commit: `20195b7`; devlog: `423ba6e`.
+- Committed but not locally executed; CI runner allocation must be checked before claiming validation.
+- Next: audit continuation registration/consumption and cleanup across Resume, Resume Next, GoTo, procedure return, and repeated handler entry before designing typed continuation frames.
+
+---
+
 ## 2026-12-05 — Resume Next at Do postcondition inside For Each
 
 - Added `TestOnErrorResumeNextSkipsDoPostConditionInsideForEach`: a Do postcondition faults after the body completes inside For Each; Resume Next skips the failed Do phase and allows the enumerator to process the next item.
