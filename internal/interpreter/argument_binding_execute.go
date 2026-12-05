@@ -33,7 +33,10 @@ func bindPlannedProcedureArguments(
 			return nil, fmt.Errorf("%w: missing argument at position %d", ErrUnsupportedArgument, inputIndex+1)
 		}
 		position := positions[inputIndex]
-		if position < 0 {
+		if position < -1 {
+			return nil, fmt.Errorf("%w: invalid negative parameter position %d for %s", ErrUnsupportedArgument, position, procedureName)
+		}
+		if position == -1 {
 			if paramArrayIndex < 0 {
 				return nil, fmt.Errorf("%w: unexpected variadic argument in call to %s", ErrUnsupportedArgument, procedureName)
 			}
