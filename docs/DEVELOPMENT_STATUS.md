@@ -10300,3 +10300,12 @@ Next: fixture-based import round trips and additional property index parameter e
 
 
 - Follow-up hardening: `cae7a05` uses a portable int32 upper-bound limit for SAFEARRAY dimension validation. CI run for that commit still ended before runner allocation (`runner_id=0`, `steps=[]`).
+
+
+## 2026-12-05 — Currency and Decimal range validation
+
+- `VariantCurrency` now validates plain decimal syntax, maximum scale of four fractional digits, and signed 64-bit scaled range (including the asymmetric negative minimum).
+- `VariantDecimal` now validates plain decimal syntax, maximum scale of 28, and the unsigned 96-bit coefficient limit while preserving the original decimal text and scale.
+- Exponent notation, leading plus signs, leading zeroes, malformed decimal points, excess scale, and out-of-range values are rejected.
+- Added boundary tests for Currency min/max and Decimal coefficient/scale limits.
+- Commits: `62d75c8` (implementation), `ce4ba19` (tests). The Actions job still fails before runner allocation; test execution remains unverified.
