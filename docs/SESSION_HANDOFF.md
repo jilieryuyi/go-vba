@@ -708,3 +708,15 @@ undefined
 - Actions run `47572593578` (head commit `19b9efbf`) failed before job execution.
 - Both Go 1.23 jobs report `runner_id: 0` and `steps: []`; no compile or test output exists.
 - The object-array test remains unverified; the failure is runner provisioning evidence, not a code-level test result.
+
+
+---
+
+## 2026-12-06 — Typed object-array ByRef constraint
+
+- Added `TestTypedObjectArrayElementByRefRejectsIncompatibleObjectAtomically` in `internal/interpreter/typed_object_array_element_byref_test.go`.
+- A typed `ExpectedArrayElementObject()` array element is passed ByRef to a parameter declared as that class. The callee attempts `Set target = New WrongArrayElementObject`.
+- The test requires `ErrObjectTypeMismatch` and verifies the original array element remains an instance of the expected class.
+- This targets the metadata handoff in `resolveLValue` / `arrayElementCellFromBase`: the proxy cell must preserve the array element's declared object type while forwarding writes.
+- Commit: `31a93151`.
+- Execution status: pending CI; no test result is claimed until a runner executes the Go test job.
