@@ -257,3 +257,28 @@ func TestMapErrorResumeWithoutErrorUsesVBAError20(t *testing.T) {
 		t.Fatalf("mapped error does not preserve ErrResumeWithoutError cause: %v", mapped)
 	}
 }
+
+
+func TestMapErrorClassifiesAdditionalAutomationHRESULTs(t *testing.T) {
+	tests := []struct {
+		name   string
+		value  int32
+		number int
+	}{
+		{name: "unknown interface", value: int32(0x80020001), number: 430},
+		{name: "bad variant type", value: int32(0x80020008), number: 458},
+		{name: "Automation exception", value: int32(0x80020009), number: 440},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			cause := errors.New("native Automation failure")
+			mapped := MapError(NewHRESULTError(test.value, cause))
+			if mapped == nil || mapped.Number != test.number {
+				t.Fatalf("MapError(HRESULT 0x%08X) = %#v, want VBA error %d", uint32(test.value), mapped, test.number)
+			}
+			if !errors.Is(mapped, cause) {
+				t.Fatalf("mapped error lost native cause: %v", mapped)
+			}
+		})
+	}
+}
