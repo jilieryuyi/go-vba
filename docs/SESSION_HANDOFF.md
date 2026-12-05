@@ -1,3 +1,7 @@
+## CI observation — run `47581330004`
+
+Both Go 1.23 jobs completed as failed, but the connector exposed no steps or logs. The available record is insufficient to determine whether the failure came from source compilation/tests or runner/infrastructure. Do not infer a source defect or claim CI success; inspect Actions logs through repository UI when available.
+
 ## 2026-12-06 — Nested UDT aliases and versioned Host array alias commit
 
 - Nested UDT array alias regression now traverses three procedure frames while passing the same multidimensional array element field to two ByRef parameters. Final caller state verifies that aliases remain unified.
