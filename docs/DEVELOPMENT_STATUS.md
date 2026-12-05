@@ -1,3 +1,13 @@
+## 2026-12-05 — Preserve and close partial transaction handles from Begin
+
+- Fixed the public Host transaction bridge in `host_argument.go`: when an external coordinator returns both a non-nil transaction handle and a Begin error, the bridge now returns the adapted handle alongside the original error instead of discarding it.
+- The interpreter's existing Begin-failure path then closes that partial handle exactly once and deliberately does not call Rollback, because the transaction was never successfully opened.
+- Added a public adapter bridge regression test and an end-to-end external Session conformance test. The latter verifies the original Begin error is preserved, Host values/versions remain unchanged, and lifecycle counts are Begin=1, Commit=0, Rollback=0, Close=1.
+- Updated the public coordinator API comment and `docs/HOST_TRANSACTION_API.md` to define partial initialization cleanup semantics.
+- Tests are committed but not yet executed in a working Go environment; do not treat the presence of regression tests as a passing result.
+
+---
+
 ## 2026-12-05 — Commit/Close failure injection and bridge documentation audit
 
 - Extended the external public-package conformance fixture with three terminal lifecycle failure cases:
