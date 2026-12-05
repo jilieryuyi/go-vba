@@ -1,3 +1,12 @@
+## 2026-12-05 — For / For Each mixed-loop recovery and Exit Do
+
+- Added `TestForContainingForEachResumeRestoresBothLoopLevels` and `TestForEachContainingForResumeRestoresBothLoopLevels`, covering numeric For and For Each nesting in both directions. Both assert exactly four body visits and aggregate result 9 after a handler repairs a division fault and executes Resume.
+- Added `TestDoContainingForEachResumeHonorsExitDo`, checking that Exit Do raised from within a resumed For Each body propagates to and exits the enclosing Do rather than being mistaken for Exit For.
+- CI runs for recent commits still terminate as failures almost immediately; the GitHub job endpoint reports no steps and log download returns BlobNotFound. This indicates the available CI result is not diagnostic; tests have not been executed/verified in this environment.
+- Commits: initial For + Exit Do cases `31929ca7782e81d9aab18b32e90b14024b59dc3b`; reverse For Each + For case `ef6247594293ed5fb02cfc7cbd0d52994504b45b`.
+- Next: investigate why Actions jobs have no runner logs; then verify nested continuation semantics with actual Go test execution. Review Resume Next mixed-loop cases and error-handler re-entry after a continuation raises a second error.
+---
+
 ## 2026-12-05 — Mixed Do / For Each Resume coverage
 
 - Added cross-loop recovery tests in both directions: For Each containing Do While, and Do While containing For Each. They assert that the current inner loop completes, the enclosing loop resumes at its next iteration, and body side effects are not duplicated.
