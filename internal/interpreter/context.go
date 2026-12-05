@@ -148,7 +148,7 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		openFiles:           make(map[int]*vbaOpenFile),
 		builtinFunctions:    make(map[string]BuiltinFunction),
 		formatLocale:        InvariantFormatLocale{},
-		errState:            &errState{},
+		errState:            &errState{defaultSource: "GoVBA"},
 		projectExecution:    NewProjectExecutionCoordinator(),
 		externalMembers:     make(map[string]map[string]map[string]*semantic.BoundExternalMember),
 		externalObjectTypes: make(map[string]string),
@@ -428,6 +428,9 @@ func (c *EvaluationContext) SetProjectIdentity(identity string) error {
 		return ErrProjectIdentityImmutable
 	}
 	c.projectIdentity = strings.TrimSpace(identity)
+	if c.errState != nil {
+		c.errState.defaultSource = c.projectIdentity
+	}
 	return nil
 }
 
