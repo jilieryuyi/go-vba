@@ -90,3 +90,47 @@ func TestExternalInterfaceViewUnwrapsNestedHostIdentityProviders(t *testing.T) {
 		t.Fatal("nested external views must retain the original host object identity")
 	}
 }
+
+func TestQueryExternalInterfaceFullyUnwrapsNestedViewsAndTrimsName(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	host := &externalInterfaceIdentityHost{id: "nested-query"}
+	inner := &externalInterfaceView{instance: host, interfaceName: "IAlpha"}
+	outer := &externalInterfaceView{instance: inner, interfaceName: "IAlpha"}
+
+	view, err := ctx.QueryExternalInterface(runtime.ObjectValue(outer), "  IBeta  ")
+	if err != nil {
+		t.Fatalf("query IBeta through nested views: %v", err)
+	}
+	object, err := view.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	projected, ok := object.(*externalInterfaceView)
+	if !ok {
+		t.Fatalf("query returned %T, want external interface view", object)
+	}
+	if projected.interfaceName != "IBeta" {
+		t.Fatalf("projected interface name = %q, want IBeta", projected.interfaceName)
+	}
+	if projected.instance != host {
+		t.Fatalf("projection retained intermediate wrapper %T; want original host object", projected.instance)
+	}
+}
+
+func TestQueryExternalInterfaceRejectsCyclicAndDisposedNestedViews(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	host := &externalInterfaceIdentityHost{id: "cycle"}
+	first := &externalInterfaceView{instance: host, interfaceName: "IAlpha"}
+	second := &externalInterfaceView{instance: first, interfaceName: "IBeta"}
+	first.instance = second
+
+	if _, err := ctx.QueryExternalInterface(runtime.ObjectValue(first), "IOther"); err != ErrObjectDisposed {
+		t.Fatalf("cyclic external view error = %v, want ErrObjectDisposed", err)
+	}
+
+	disposed := &externalInterfaceView{interfaceName: "IBeta"}
+	outer := &externalInterfaceView{instance: disposed, interfaceName: "IAlpha"}
+	if _, err := ctx.QueryExternalInterface(runtime.ObjectValue(outer), "IOther"); err != ErrObjectDisposed {
+		t.Fatalf("nested disposed view error = %v, want ErrObjectDisposed", err)
+	}
+}
