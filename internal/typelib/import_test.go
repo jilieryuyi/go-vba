@@ -10,6 +10,9 @@ func TestImportLibraryMapsFunctionAndImplementedTypeMetadata(t *testing.T) {
 	descriptor := LibraryDescriptor{
 		Identity: Identity{GUID: "{IMPORT-LIB}", Version: "1", LCID: "0"},
 		Name: "Imported",
+		Constants: []FunctionDescriptor{{
+			Name: "vbAnswer", Kind: MemberConstant, Value: int64(42),
+		}},
 		Types: []TypeDescriptor{
 			{
 				Name: "IWidget", Kind: KindInterface, GUID: "{I-WIDGET}",
@@ -58,6 +61,9 @@ func TestImportLibraryMapsFunctionAndImplementedTypeMetadata(t *testing.T) {
 	}
 	if err := library.ValidateWithProvider(context.Background(), NewRegistry()); err != nil {
 		t.Fatalf("validate imported library: %v", err)
+	}
+	if len(library.Constants) != 1 || library.Constants[0].Name != "vbAnswer" || library.Constants[0].Value != int64(42) {
+		t.Fatalf("imported constants = %#v", library.Constants)
 	}
 	iface, _ := library.FindType("IWidget")
 	member, ok := iface.FindMember("Open")
