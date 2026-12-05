@@ -10058,3 +10058,10 @@ Next: trace array parameter binding for local ByRef aliases and Host argument le
 - CI Run #7429 completed with failure, but the job returned `steps=null` and `logs_url=null`; this does not identify a test failure and does not establish test success. Verification remains unresolved.
 
 Next: investigate the failing CI runner/job without assuming a code failure; then strengthen local ByRef array parameter tests for unallocated dynamic arrays and declared Rank behavior. Continue auditing whether parameter contracts need a scoped Rank constraint distinct from the caller variable's own allocation Rank.
+
+
+## 2026-12-05 — Latest implementation batch
+
+- ByRef array parameter binding now distinguishes an unallocated dynamic array from an allocated array with an incompatible rank. The former may be passed ByRef so a callee can allocate it; the latter continues to be rejected before procedure execution.
+- Added an end-to-end regression covering callee-side `ReDim`, caller-visible bounds and element values, rank locking after successful allocation, and non-mutating rejection of a subsequent rank change.
+- CI verification is unresolved: workflow run #7431 failed without job steps or downloadable logs. Do not report this batch as test-passing until a usable Go 1.23 run completes `gofmt`, `go test ./...`, and `go vet ./...`.
