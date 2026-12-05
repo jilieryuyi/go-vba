@@ -1,0 +1,28 @@
+# 2026-12-05 — Host transaction adapter capability-combination guard
+
+## Problem found
+
+The transaction reference adapter embeds the narrow `runtime.ArgumentReference` interface. In Go, methods of optional interfaces implemented by the wrapped concrete reference are not promoted through that narrow embedded interface. The outer transaction wrapper could therefore hide Lease, Versioned, or transaction-identity capabilities from interpreter type assertions.
+
+## Changes
+
+- Reject transaction descriptor references that also implement `HostArgumentLease`, `VersionedHostArgumentReference`, or `HostArgumentTransactionIdentity`.
+- Keep the transaction location identity as the canonical identity exposed by the transaction wrapper.
+- Add regression coverage for each rejected combination.
+- Document the conservative compatibility boundary in `docs/HOST_TRANSACTION_API.md`.
+
+## Why reject instead of silently adapting
+
+The current wrapper cannot preserve these optional capabilities without a composite adapter. Silently accepting the reference could bypass a required lease or optimistic-concurrency check. Explicit rejection is safer until the adapter can preserve the complete capability set.
+
+## Execution status
+
+This remains adapter-boundary hardening. Session does not yet execute the runtime transaction contract; no production atomic Host ByRef transaction is claimed. Host array references with transaction descriptors remain explicitly unsupported.
+
+## Verification
+
+Changes are committed on `main`. CI status must be interpreted from available runner output; no local Go test run was performed in this environment. Do not treat the presence of regression tests as evidence that they passed.
+
+## Next
+
+Implement a capability-preserving public adapter representation (without advertising absent capabilities), then add interpreter-side complete descriptor preflight and transaction execution. Preserve array metadata and ensure Lease/Versioned semantics are not bypassed.
