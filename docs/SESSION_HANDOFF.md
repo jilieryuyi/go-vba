@@ -1,3 +1,13 @@
+## 2026-12-05 — Preserve outer continuation after inner retry fault
+
+- Fixed `pushLoopContinuation` composition: if an inner continuation faults and re-arms itself, its suspended outer continuation is appended after the new inner retry chain instead of being lost.
+- Added `TestPushLoopContinuationPreservesOuterAfterInnerRearmsOnFault`; verifies first attempt stops before outer execution, second attempt order is inner → outer, and outer executes once.
+- Runtime fix commit: `9dc4733`; regression test commit: `73457c2`; devlog: `c197334`.
+- Committed but not locally executed.
+- Next: three-level inner/middle/outer retry test, then Resume Next and Exit For/Exit Do interaction coverage before typed-frame migration.
+
+---
+
 ## 2026-12-05 — Loop continuation composition order
 
 - Added `TestPushLoopContinuationComposesInnerBeforeOuter` to pin innermost-before-outermost continuation execution.
