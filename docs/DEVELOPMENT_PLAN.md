@@ -1,3 +1,15 @@
+## 2026-12-05 — Panic-safe Host transaction cleanup
+
+- [x] Add a test-only lifecycle harness that attempts Rollback and Close after callback panic, then re-panics.
+- [x] Preserve original panic payload and rollback/close failures in a structured wrapper.
+- [x] Aggregate callback, rollback/commit, and close errors without losing error identity.
+- [x] Verify Close failure cannot cause an already committed operation to be retried.
+- [x] Remove obsolete store-wide version/baseVersion bookkeeping; use location versions only.
+- [ ] Obtain usable Go 1.23 runner logs and run gofmt, focused tests, full tests, race detector, and vet.
+- [ ] Define production Adapter behavior for rollback failure and uncertain Host state before promoting this test model to an API.
+
+---
+
 ## 2026-12-05 — Transaction lifecycle state machine
 
 - [x] Model Active, Committed, CommitFailed, RolledBack, RollbackFailed, and Closed explicitly.
