@@ -8343,3 +8343,13 @@
 - 验证清理顺序严格 LIFO：`acquire:a:first`、`acquire:b:second`、`partial-cleanup:b:second`、`release:a:first`；同时断言获取失败后没有 Host Read/Write，VBA 不会开始执行。
 - 提交：`573764f`（测试）、`eaa46a1`（devlog）、`21c8444`（补齐 reflect 测试依赖）、`ec54a73`（Adapter 文档）。
 - 未运行本地编译/测试；仍需确认 GitHub Actions 是否实际分配 runner。
+
+
+## 2026-12-05 — Mixed scalar/array callback ordering
+
+- Added `TestExternalSessionMixedScalarArrayCallbacksFollowArgumentOrderAndCleanup` in `host_argument_transaction_callback_order_test.go`.
+- A recording external adapter verifies the full observable sequence for scalar-then-array arguments: Begin, scalar Read, array ReadArray, scalar Stage, array StageArray, Rollback, Close. Commit must not run after the array stage failure.
+- The test also verifies the scalar and array values plus both version tokens remain unchanged; lifecycle is Begin=1, Commit=0, Rollback=1, Close=1.
+- Commit: `d153d407d511904093f352b45ad56d302a89ad12`.
+- This is committed conformance coverage only. No Go 1.23 test result is claimed because the available Actions runs have repeatedly failed without usable job steps/logs.
+- Next: add the reverse argument-order case (array then scalar), successful mixed commit callback ordering, and then diagnose the runner startup issue or obtain an independent Go 1.23 runner.
