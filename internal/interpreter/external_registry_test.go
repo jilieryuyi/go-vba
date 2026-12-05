@@ -2575,7 +2575,6 @@ func TestExternalDispatchMapsAdditionalAutomationHRESULTsIntoVBAErrState(t *test
 	}
 }
 
-
 type aliasedByRefDispatchHost struct {
 	observedAlias bool
 }
