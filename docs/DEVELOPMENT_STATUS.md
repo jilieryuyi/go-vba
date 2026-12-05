@@ -1,4 +1,18 @@
 
+## 2026-12-05 — Explicit external type references on method signatures
+
+- Added `Member.ReturnTypeLibrary *Identity` and `Parameter.TypeLibrary *Identity`. Existing string-only signatures remain source-compatible and continue to represent local, intrinsic, or unresolved Automation names.
+- Structural validation now requires every explicit return/parameter library identity to be present in the declaring library's References list and rejects a library identity without a corresponding type name.
+- Added `Library.ResolveTypeReferenceInLibrary` to resolve a named type against either the current library or an explicitly declared referenced library. The resolver checks provider availability, dependency declaration, missing target types, and follows aliases to canonical library-qualified identities.
+- `ValidateWithProvider` now resolves explicitly qualified method return types and parameters, and uses the same qualified resolver for Property Get/Let and Property Set value types.
+- Deep cloning now copies return-type and parameter type-library identities, avoiding pointer sharing between snapshots.
+- Added tests for external method parameter/return resolution, missing external return types, undeclared member type libraries, and clone isolation.
+- Commits: `df6c5f159092db5a26d5306f74b3a5d999f8fc87` (member annotations), `0543be922bc4681f882204aa7334ce53f33098ce` (clone), `363a46dafb04017839ac80fe2a2574b183ae71a3` (resolver), `be8c80ef12f3e8f369b8ec12b68c35c84717dd16` (tests), `58529bab4578636b67d6b92ebfe4194d5c22f2f9` (parameter annotation).
+- CI and test execution must be checked after this batch; no test-pass claim is made here.
+
+Next: add explicit TypeReference metadata for CoClass default interfaces and source/event interfaces, validate those references through the same provider-aware resolver, and check that resolved targets are Interface or Dispatch types. Then consolidate string and qualified references into a shared API without breaking existing provider adapters.
+
+
 ## 2026-12-05 — Provider-aware Type Library validation
 
 - Added `Library.ValidateWithProvider(ctx, provider)`. It runs the existing structural validation, resolves every explicitly external alias through the declared-reference graph, and honors context cancellation.
