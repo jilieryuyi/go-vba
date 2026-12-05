@@ -42,3 +42,8 @@ Inspection found that `ProjectExecutionCoordinator.enter` sealed the project-ref
 ## Follow-up: panic unwinding preserves Static storage
 
 Added `TestStaticFunctionPanicUnwindsFrameAndPreservesStaticLocals`. A one-shot host-registered builtin deliberately panics after a Static Function increments its Static local. The test recovers the host panic, checks procedure-frame restoration, then invokes the same function again and expects the Static local to continue from its prior value. This exercises the deferred cleanup path for an unexpected Go panic rather than a normal VBA error. Test commit: `f7605ead` (with runtime import in `07219760`). Execution remains pending.
+
+
+## Follow-up: cross-project panic unwinding
+
+Added `TestCrossProjectPanicUnwindsEveryFrameAndPreservesStaticStorage` in `internal/interpreter/project_execution_test.go`. The test builds a caller project and a referenced library project sharing one execution coordinator. A Static caller function invokes a Static target function; a host builtin deliberately panics in the target. After host recovery, both contexts must have restored local procedure state, the shared coordinator must have zero depth and no error frames, and both projects must retain Static storage. A retry verifies execution can continue and the target's Static value advances. Test commit: `e319e204`. Execution remains pending.
