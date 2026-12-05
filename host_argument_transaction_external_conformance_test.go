@@ -36,6 +36,8 @@ type conformanceStore struct {
 	closePanic    any
 	commitPanic   any
 	beginErr      error
+	cancelReadArray context.CancelFunc
+	cancelStageArray context.CancelFunc
 }
 
 type conformanceCoordinator struct {
@@ -171,22 +173,26 @@ func (tx *conformanceTransaction) Close() error {
 }
 
 
-func (tx *conformanceTransaction) ReadArray(_ context.Context, location govba.HostArgumentLocation) (govba.Value, govba.HostArrayArgumentMetadata, error) {
+func (tx *conformanceTransaction) ReadArray(ctx context.Context, location govba.HostArgumentLocation) (govba.Value, govba.HostArrayArgumentMetadata, error) {
 	if tx.closed || !tx.allowed[location.Identity()] {
 		return govba.Value{}, govba.HostArrayArgumentMetadata{}, fmt.Errorf("array read outside active transaction scope")
 	}
 	if tx.store.readArrayPanic != nil { panic(tx.store.readArrayPanic) }
+	if tx.store.cancelReadArray != nil { tx.store.cancelReadArray(); return govba.Value{}, govba.HostArrayArgumentMetadata{}, ctx.Err() }
+	if err := ctx.Err(); err != nil { return govba.Value{}, govba.HostArrayArgumentMetadata{}, err }
 	if value, ok := tx.stagedArrays[location.Identity()]; ok {
 		return value.Clone(), tx.stagedMetadata[location.Identity()].Clone(), nil
 	}
 	return tx.arraySnapshot[location.Identity()].Clone(), tx.metadataSnapshot[location.Identity()].Clone(), nil
 }
 
-func (tx *conformanceTransaction) StageArray(_ context.Context, location govba.HostArgumentLocation, value govba.Value, metadata govba.HostArrayArgumentMetadata) error {
+func (tx *conformanceTransaction) StageArray(ctx context.Context, location govba.HostArgumentLocation, value govba.Value, metadata govba.HostArrayArgumentMetadata) error {
 	if tx.closed || !tx.allowed[location.Identity()] {
 		return fmt.Errorf("array stage outside active transaction scope")
 	}
 	if tx.store.stageArrayPanic != nil { panic(tx.store.stageArrayPanic) }
+	if tx.store.cancelStageArray != nil { tx.store.cancelStageArray(); return ctx.Err() }
+	if err := ctx.Err(); err != nil { return err }
 	tx.stagedArrays[location.Identity()] = value.Clone()
 	tx.stagedMetadata[location.Identity()] = metadata.Clone()
 	return nil
@@ -1406,4 +1412,94 @@ func TestExternalHostAdapterArrayTransactionClonesValuesAndMetadataAtBoundaries(
 		t.Fatalf("committed metadata = %#v, want original staged metadata", metadata.Bounds)
 	}
 	if store.versions["doc:array:B1"] != 2 { t.Fatalf("array version = %d, want 2", store.versions["doc:array:B1"]) }
+}
+
+
+func TestExternalHostAdapterSessionCancellationDuringReadArrayRollsBack(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(5)},
+		versions: map[string]uint64{"doc:cell:A1": 1, "doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds}},
+		cancelReadArray: cancel,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	scalarLocation, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	arrayLocation, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	scalarRef := &conformanceReference{coordinator: coordinator, domain: "document-1", location: scalarLocation}
+	arrayRef := &conformanceArrayReference{
+		conformanceReference: &conformanceReference{coordinator: coordinator, domain: "document-1", location: arrayLocation},
+		metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+	}
+	session := govba.NewSession()
+	source := `Public Sub ChangeBoth(ByRef scalar As Long, ByRef values() As Long)
+    scalar = 99
+    values(0) = 88
+End Sub`
+	if err := session.RegisterModule("CancelReadArray", source); err != nil { t.Fatal(err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(ctx, "CancelReadArray", "ChangeBoth", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: scalarRef}, {Value: govba.Empty(), Reference: arrayRef},
+	})
+	if !errors.Is(err, context.Canceled) { t.Fatalf("invocation error = %v, want context.Canceled", err) }
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 5 || store.versions["doc:cell:A1"] != 1 { t.Fatalf("scalar published after ReadArray cancellation: value=%d versions=%#v", value, store.versions) }
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+func TestExternalHostAdapterSessionCancellationDuringStageArrayRollsBack(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(10)); err != nil { t.Fatal(err) }
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(5)},
+		versions: map[string]uint64{"doc:cell:A1": 1, "doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds}},
+		cancelStageArray: cancel,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	scalarLocation, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	arrayLocation, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	scalarRef := &conformanceReference{coordinator: coordinator, domain: "document-1", location: scalarLocation}
+	arrayRef := &conformanceArrayReference{
+		conformanceReference: &conformanceReference{coordinator: coordinator, domain: "document-1", location: arrayLocation},
+		metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+	}
+	session := govba.NewSession()
+	source := `Public Sub ChangeBoth(ByRef scalar As Long, ByRef values() As Long)
+    scalar = 99
+    values(0) = 88
+End Sub`
+	if err := session.RegisterModule("CancelStageArray", source); err != nil { t.Fatal(err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(ctx, "CancelStageArray", "ChangeBoth", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: scalarRef}, {Value: govba.Empty(), Reference: arrayRef},
+	})
+	if !errors.Is(err, context.Canceled) { t.Fatalf("invocation error = %v, want context.Canceled", err) }
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	scalar, _ := store.values["doc:cell:A1"].Int64()
+	array := store.arrayValues["doc:array:B1"]
+	element, elementErr := array.ArrayAt([]int64{0})
+	arrayElement := int64(-1)
+	if elementErr == nil { arrayElement, _ = element.Int64() }
+	if scalar != 5 || arrayElement != 10 || store.versions["doc:cell:A1"] != 1 || store.versions["doc:array:B1"] != 1 {
+		t.Fatalf("Host state published after StageArray cancellation: scalar=%d array=%d versions=%#v", scalar, arrayElement, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
 }
