@@ -66,7 +66,7 @@ func bindPlannedProcedureArguments(
 		if paramArrayIndex >= len(parameters) || parameters[paramArrayIndex] == nil || !parameters[paramArrayIndex].ParamArray {
 			return nil, fmt.Errorf("%w: invalid ParamArray declaration in %s", ErrUnsupportedArgument, procedureName)
 		}
-		arguments[paramArrayIndex].value = runtime.Array(paramArrayValues)
+		arguments[paramArrayIndex].value = runtime.ParamArray(paramArrayValues)
 		assigned[paramArrayIndex] = true
 	}
 	defaultEvaluator := caller
