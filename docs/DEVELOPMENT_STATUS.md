@@ -1,3 +1,14 @@
+## 2026-12-05 — Cancellation during terminal Host Commit
+
+- Added `TestExternalHostAdapterSessionCancellationDuringCommitDoesNotRollbackOrRetry` to the external-package Session conformance suite.
+- The adapter deterministically cancels the caller context from inside Commit and returns `context.Canceled` without publishing. The test asserts exactly one Commit attempt, zero Rollback attempts, one Close, unchanged Host value/version, and no retry.
+- This exercises the existing transaction state transition to CommitAttempted: after the terminal Commit callback begins, the runtime must not call Rollback even if Commit returns an error. The adapter contract must distinguish a definitive all-or-none Commit error from a panic/transport failure with unknown outcome.
+- Code commit: `7e22058b2d6d3296ee9d5e51c1d55cac70cd1606`.
+- No CI result or local Go test result has been obtained for this commit. Prior Go 1.23 Actions runs #6997 and #7002 failed with missing job steps/logs; no source-level diagnostics are available. This test is committed but **unverified**.
+- Next: define and test explicit Commit outcome classification (definitive not-committed vs unknown), then verify rollback/close error aggregation and run the full Go 1.23 quality gate.
+
+---
+
 ## 2026-12-05 — Cancellation before Host transaction Commit
 
 - Added `TestExternalHostAdapterSessionCancellationBeforeCommitRollsBackAndCloses` to the external-package conformance suite.
