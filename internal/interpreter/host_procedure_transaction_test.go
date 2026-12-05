@@ -2231,3 +2231,44 @@ func TestHostProcedureConvertsArrayTransactionPanicsAndStillCleansUp(t *testing.
 		t.Fatalf("Host array changed despite StageArray panic: %#v, %v", gotBounds, boundsErr)
 	}
 }
+
+
+func TestHostProcedureCanonicalizesDifferentHandlesForAliasedTransactionArguments(t *testing.T) {
+	const moduleName = "HostAtomicAliasedDifferentHandles"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:moduleName, Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("IncrementAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name:"first", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+				{Name:"second", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "first = first + 1: second = second + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
+	coordinator := &atomicHostTransactionCoordinator{
+		values:map[string]runtime.Variant{"cell-A1":runtime.Long(7)},
+	}
+	first := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"wrapper-handle-first"},
+	}
+	second := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"wrapper-handle-second"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "IncrementAliases", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:first},
+		{Value:runtime.Empty(), Reference:second},
+	})
+	if err != nil { t.Fatalf("invoke aliased transaction arguments: %v", err) }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if !reflect.DeepEqual(coordinator.lastHandles, []any{"wrapper-handle-first"}) {
+		t.Fatalf("Begin handles = %#v, want canonical first wrapper handle", coordinator.lastHandles)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 9 {
+		t.Fatalf("aliased Host value = %d, want 9", got)
+	}
+}
