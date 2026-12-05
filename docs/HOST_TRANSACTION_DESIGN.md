@@ -125,6 +125,22 @@ type HostArgumentSnapshot struct {
 6. 默认协商失败时回退旧协议，还是返回错误？是否提供 strict atomicity 选项？
 7. 数组、UDT、对象引用和动态数组元数据如何在 Snapshot/Stage 中保持类型身份与引用身份？
 
+## 9.1 VBA 内部错误处理与 Host 事务边界（必须遵守）
+
+事务边界必须按“最外层 Host 发起的 ByRef 调用”定义，不能按每一个 VBA Procedure frame 定义。
+
+- VBA 内部的 Sub/Function/Property 调用共享当前 Host 调用的工作副本；普通 ByRef 赋值仍遵循 VBA 语言语义。
+- 内层 Procedure 抛出运行时错误时，若外层 VBA 的错误处理器（例如 On Error Resume Next 或 On Error GoTo）接管并继续执行，则内层在错误发生前完成的 ByRef 修改仍属于外层工作副本。不能因为内层 frame 返回错误就自动回滚一个事务 savepoint。
+- 若错误未被 VBA 调用栈中的处理器接管，导致最外层 Host 发起的 Procedure 调用失败，则 Host 原始位置不得执行写回；真正的 Host 事务在最外层边界 Rollback。
+- 若错误被外层 VBA 处理，最外层 Procedure 最终正常返回，则将工作副本的最终值作为一次 Host 提交提交。此时即使 Err 对象保留了最近一次错误信息，也不代表整个 Host 调用失败。
+- 因此 Savepoint 只用于真正嵌套的 Host 事务参与者/可重入 Host 调用，并且必须先定义 Host re-entrancy 与共享事务域；不得把普通 VBA Procedure 嵌套直接映射为 Savepoint。
+
+回归测试固定以上语义：
+- `TestHostProcedureHandledNestedVBARuntimeErrorCommitsFinalByRefValue`：内层修改后抛错，外层 Resume Next 处理并继续修改，Host 只在最外层成功边界写回一次最终值。
+- `TestHostProcedureUnhandledNestedVBARuntimeErrorDoesNotWriteBackByRef`：内层错误未被处理，最外层 Host 调用失败，Host 原始值保持不变且不发生 Write。
+
+这项约束优先于早期模型中“任何内层错误都回滚 savepoint”的宽泛描述；后者仅适用于明确建立独立嵌套 Host 事务语义的场景。
+
 ## 10. 分阶段实施建议
 
 - Phase A：只完成协议设计与失败状态矩阵，不改生产调用路径。
