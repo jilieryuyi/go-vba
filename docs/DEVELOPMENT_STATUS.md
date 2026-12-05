@@ -11252,5 +11252,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `internal/interpreter/external_interface_identity_test.go` to verify that querying an external host object through two supported interfaces preserves VBA `Is` identity across the concrete object, interface views, and nested view wrappers.
 - Verified the interface view exposes its requested static interface name while forwarding the host's concrete `VBATypeIdentity`.
 - Reviewed `QueryExternalInterface` and the external view identity forwarding methods. No runtime change was required for the covered projection path.
-- Commits: `06d902e5` (initial host identity tests), `2b04613e` (remove self-referential identity fixture), `96238674` (development log).
+- Commits: `06d902e5` (initial host identity tests), `2b04613e` (remove self-referential identity fixture), `96238674` (development log), `06259ab1` (nil-safe test assertions).
 - Verification pending: CI jobs continue to fail before runner allocation; the new tests have not been compiled or executed.
