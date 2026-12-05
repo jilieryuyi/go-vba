@@ -1,3 +1,14 @@
+## 2026-12-05 — Nested handler re-enable does not leak into caller
+
+- Added `TestNestedReenabledCalleeHandlerRestoresCallerHandler`.
+- The callee handles an initial error, disables its own handler with `On Error GoTo 0`, installs a second handler, handles a second error, and resumes at the correct continuation statement. The caller then raises a third error and must still reach its own independent handler.
+- Assertions cover both callee handlers running once, caller Err.Number=723, both Resume Next continuations, and clean procedure/error-handler state after return.
+- Commit: `d53bdf3457a0c99b5fd61fe5e74529c8bbaa7660`.
+- The previous commit's Run #6735 failed before runner allocation (`runner_id=0`, no steps); no push run was visible yet for this commit at the time of this check. No local Go tests or gofmt/vet were run.
+- Next: inspect whether this commit receives a workflow run; continue strengthening typed HostError behavior across joined/multi-wrapper errors, then move toward production Host Adapter transaction coordination only after error and frame semantics are validated.
+
+---
+
 ## 2026-12-05 — Re-enable procedure error handler after GoTo 0
 
 - Added `TestOnErrorHandlerCanBeReenabledAfterGoToZero` in `internal/interpreter/on_error_test.go`.
