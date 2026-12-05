@@ -8836,3 +8836,14 @@
 - Preserved the existing equivalence between an omitted type and explicit Variant while comparing the additional declaration metadata.
 - Commits: implementation `2855549f7fa31317f5065d804ada73e109021a56`, tests `4872971543a3fa51cd712b2b383126e0c219537f`, Variant-equivalence correction `63cd99c8a101f6c4a86aa64d5d137297bbcf6fe0`.
 - Verification: source changes are committed; no local Go toolchain was available and CI execution must be checked for an allocated runner. Do not claim gofmt, compilation, tests, race checks, or vet passed.
+
+
+## 2026-12-05 — Automation TypeLib property accessor family validation
+
+- Added structural validation for Property Get/Put/PutRef descriptor families within each imported TypeLib type.
+- Accessor families now reject inconsistent DISPIDs (including Put/PutRef-only families), mismatched visible index-parameter count/type/direction/ByRef/Optional/default/ParamArray contracts, and malformed Put/PutRef descriptors without a final value parameter.
+- Property invocation kinds are rejected when attached to non-property members. Metadata-only LCID and retval slots are excluded from visible index argument comparison.
+- Put and PutRef final value types intentionally remain distinct-capable; the existing conformance fixture uses Variant/Long/Object assignment descriptors, so validation does not collapse reference assignment into scalar assignment.
+- Added regression cases for valid three-accessor families, DISPID mismatch, index count/type/direction/Optional mismatch, Put-vs-PutRef value-type distinction, missing setter value, invalid member kind, and Put/PutRef DISPID mismatch without a getter.
+- Commits: implementation `2f9430601342400eeae2fd9341454e148df990d1`, initial regression `2ec590a4c3481b8c210b77cabaee1e7f468705e5`, malformed descriptor hardening `760a0ea54027158d55b3eabd9dc3e6dbd4dd6ce2`, regression `3b7d0f153c339487416b56e1c98968125f48bf3f`, all-accessor DISPID correction `9250d72a41b6a9344ff9b4dcda93cf9a0cc5b452`, regression `6a70f6959e504bb1c7b78f220a75cdcbe3699c54`.
+- Verification: commits are on the default branch. Do not claim formatting, compilation, unit tests, race, or vet passed until a runner executes the workflow; prior Actions jobs have failed before exposing executable steps.
