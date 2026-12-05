@@ -11691,3 +11691,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - No production change was needed: `Variant.Clone` already recursively clones arrays while retaining object references, and the dedicated ParamArray constructor uses that clone boundary.
 - Test commit: `b01c6f38`.
 - GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
+
+
+## 2026-12-06 — Empty and single-element ParamArray binding
+
+- Added interpreter-level binding tests for a call with no variadic arguments and a call with exactly one variadic argument.
+- The empty call must still bind an allocated Array Variant with zero elements and the runtime's empty-bound representation `0 To -1`; it must not become Missing, Nothing, or an unallocated dynamic array.
+- The single-element call must produce bounds `0 To 0` and preserve its sole argument value.
+- Both cases execute with caller `Option Base 1` to guard the ParamArray zero-based rule at the argument-binding boundary.
+- Test commit: `b458f765`.
+- GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
