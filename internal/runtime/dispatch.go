@@ -57,9 +57,11 @@ type DispatchMemberInvoker interface {
 }
 
 // DispatchReference exposes a caller-owned VBA storage location to an
-// Automation adapter. Adapters may read the current value and write a new
-// value through this contract; the interpreter applies the variable's
-// declared type, object-reference rules, and write-back behavior.
+// Automation adapter. Writes are immediate: a value written before InvokeDispatch
+// returns an error or panics remains visible to the caller. This contract does
+// not provide transactional rollback; adapters that need all-or-nothing behavior
+// must stage their own changes and write only after the host operation succeeds.
+// The interpreter applies the variable's declared type and object-reference rules.
 type DispatchReference interface {
 	Read() (Variant, error)
 	Write(Variant) error
