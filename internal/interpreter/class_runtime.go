@@ -2285,43 +2285,15 @@ func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller
 		return runtime.Variant{}, err
 	}
 
-	arguments := make([]procedureArgument, len(parameters))
-	assigned := make([]bool, len(parameters))
-	paramArrayValues := make([]runtime.Variant, 0)
-	// Evaluate in source order, but bind each result to its planned parameter.
-	for i, supplied := range call.Arguments {
-		position := positions[i]
-		if position < 0 {
-			value, evaluateErr := caller.Evaluate(supplied.Value)
-			if evaluateErr != nil {
-				return runtime.Variant{}, evaluateErr
-			}
-			paramArrayValues = append(paramArrayValues, value)
-			continue
-		}
-		bound, bindErr := bindProcedureArgumentValue(caller, parameters[position], supplied.Value, position+1)
-		if bindErr != nil {
-			return runtime.Variant{}, bindErr
-		}
-		arguments[position] = bound
-		assigned[position] = true
-	}
-	if paramArrayIndex >= 0 {
-		arguments[paramArrayIndex] = procedureArgument{value: runtime.Array(paramArrayValues)}
-		assigned[paramArrayIndex] = true
-	}
-	for i, parameter := range parameters {
-		if assigned[i] {
-			continue
-		}
-		if parameter == nil {
-			return runtime.Variant{}, fmt.Errorf("%w: nil class member parameter at position %d", ErrUnsupportedArgument, i+1)
-		}
-		bound, bindErr := bindOptionalClassProcedureArgument(caller, o, parameter)
-		if bindErr != nil {
-			return runtime.Variant{}, bindErr
-		}
-		arguments[i] = bound
+	arguments, bindErr := bindPlannedProcedureArguments(
+		caller, parameters, call.Arguments, positions, paramArrayIndex,
+		procedure.Name, nil, nil, nil,
+		func(parameter *ast.Parameter) (procedureArgument, error) {
+			return bindOptionalClassProcedureArgument(caller, o, parameter)
+		},
+	)
+	if bindErr != nil {
+		return runtime.Variant{}, bindErr
 	}
 	return o.invokeBound(procedure, arguments)
 }
