@@ -8,6 +8,7 @@ import (
     "math"
     "runtime"
     "sync"
+    "time"
     "syscall"
     "unsafe"
 )
@@ -17,16 +18,21 @@ var (
     procVariantClear = oleaut32Variant.NewProc("VariantClear")
 )
 
-// NativeAutomationVariantArg is an owned 64-bit Windows VARIANTARG buffer.
-// The explicit uint64 alignment field places the VARIANT union at offset 8.
-// This first implementation deliberately supports only portable scalar types
-// and BSTR; arrays and interface pointers require separate ownership rules.
-type NativeAutomationVariantArg struct {
-    mu sync.Mutex
+// nativeVARIANTARGLayout matches the 24-byte Windows/amd64 VARIANT ABI.
+// The uint64 field guarantees 8-byte alignment for the union at offset 8.
+type nativeVARIANTARGLayout struct {
     vt uint16
     reserved [3]uint16
     alignment uint64
     payload [8]byte
+}
+
+// NativeAutomationVariantArg owns one native Windows/amd64 VARIANTARG.
+// The layout is the first field so Pointer addresses the ABI structure, not
+// the Go synchronization metadata. Only scalars and BSTR are currently supported.
+type NativeAutomationVariantArg struct {
+    layout nativeVARIANTARGLayout
+    mu sync.Mutex
     initialized bool
 }
 
@@ -38,36 +44,37 @@ func BuildNativeAutomationVariantArg(value AutomationValue, scope *AutomationRes
     if value.VARTYPE&AutomationVTByRef != 0 || value.VARTYPE&AutomationVTArray != 0 || value.VARTYPE == AutomationVTDispatch || value.VARTYPE == AutomationVTDecimal {
         return nil, fmt.Errorf("native VARIANTARG marshalling does not yet support VARTYPE %#x", value.VARTYPE)
     }
-    result := &NativeAutomationVariantArg{vt: uint16(value.VARTYPE), initialized: true}
+    result := &NativeAutomationVariantArg{layout: nativeVARIANTARGLayout{vt: uint16(value.VARTYPE)}, initialized: true}
     switch value.VARTYPE {
     case AutomationVTEmpty, AutomationVTNull:
     case AutomationVTError, AutomationVTI4:
-        binary.LittleEndian.PutUint32(result.payload[:4], uint32(value.Value.(int32)))
+        binary.LittleEndian.PutUint32(result.layout.payload[:4], uint32(value.Value.(int32)))
     case AutomationVTBool:
         var raw uint16
         if value.Value.(bool) { raw = 0xffff }
-        binary.LittleEndian.PutUint16(result.payload[:2], raw)
+        binary.LittleEndian.PutUint16(result.layout.payload[:2], raw)
     case AutomationVTUI1:
-        result.payload[0] = value.Value.(uint8)
+        result.layout.payload[0] = value.Value.(uint8)
     case AutomationVTI2:
-        binary.LittleEndian.PutUint16(result.payload[:2], uint16(value.Value.(int16)))
+        binary.LittleEndian.PutUint16(result.layout.payload[:2], uint16(value.Value.(int16)))
     case AutomationVTI8, AutomationVTCurrency:
-        binary.LittleEndian.PutUint64(result.payload[:], uint64(value.Value.(int64)))
+        binary.LittleEndian.PutUint64(result.layout.payload[:], uint64(value.Value.(int64)))
     case AutomationVTR4:
-        binary.LittleEndian.PutUint32(result.payload[:4], math.Float32bits(value.Value.(float32)))
+        binary.LittleEndian.PutUint32(result.layout.payload[:4], math.Float32bits(value.Value.(float32)))
     case AutomationVTR8:
-        binary.LittleEndian.PutUint64(result.payload[:], math.Float64bits(value.Value.(float64)))
+        binary.LittleEndian.PutUint64(result.layout.payload[:], math.Float64bits(value.Value.(float64)))
     case AutomationVTDate:
         date, err := automationTimeToOLEDate(value.Value.(time.Time))
         if err != nil { return nil, err }
-        binary.LittleEndian.PutUint64(result.payload[:], math.Float64bits(date))
+        binary.LittleEndian.PutUint64(result.layout.payload[:], math.Float64bits(date))
     case AutomationVTBSTR:
         bstr, err := AutomationValueToBSTR(value)
         if err != nil { return nil, err }
         native, err := AllocNativeAutomationBSTR(bstr)
         if err != nil { return nil, err }
-        binary.LittleEndian.PutUint64(result.payload[:], uint64(native.Pointer()))
-        if err := native.Disown(); err != nil { _ = native.Close(); return nil, err }
+        ptr, err := native.TransferToVariant()
+        if err != nil { _ = native.Close(); return nil, err }
+        binary.LittleEndian.PutUint64(result.layout.payload[:], uint64(ptr))
     default:
         return nil, fmt.Errorf("native VARIANTARG marshalling does not support VARTYPE %#x", value.VARTYPE)
     }
@@ -75,21 +82,21 @@ func BuildNativeAutomationVariantArg(value AutomationValue, scope *AutomationRes
     return result, nil
 }
 
-// Pointer returns the address passed as a VARIANTARG to a synchronous COM call.
-// The value must remain owned by its resource scope until the call returns.
+// Pointer returns the ABI address for a synchronous native call. Keep the
+// value owned by its resource scope until the call has completely returned.
 func (value *NativeAutomationVariantArg) Pointer() uintptr {
     if value == nil { return 0 }
-    return uintptr(unsafe.Pointer(value))
+    return uintptr(unsafe.Pointer(&value.layout))
 }
 
-// VARTYPE returns the current native VARTYPE.
+// VARTYPE returns the native VARTYPE.
 func (value *NativeAutomationVariantArg) VARTYPE() uint16 {
     if value == nil { return 0 }
     value.mu.Lock(); defer value.mu.Unlock()
-    return value.vt
+    return value.layout.vt
 }
 
-// Clear invokes VariantClear exactly once. It releases native BSTR payloads.
+// Clear invokes VariantClear exactly once and releases owned BSTR payloads.
 func (value *NativeAutomationVariantArg) Clear() error {
     if value == nil { return nil }
     value.mu.Lock()
@@ -97,11 +104,24 @@ func (value *NativeAutomationVariantArg) Clear() error {
     value.initialized = false
     value.mu.Unlock()
     if err := procVariantClear.Find(); err != nil { return err }
-    hr, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(value)))
+    hr, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&value.layout)))
     runtime.KeepAlive(value)
     if int32(hr) < 0 { return fmt.Errorf("VariantClear failed with HRESULT %#x", uint32(hr)) }
     return nil
 }
 
-// NativeAutomationVariantArgSize reports the ABI size for Windows/amd64.
-func NativeAutomationVariantArgSize() uintptr { return unsafe.Sizeof(NativeAutomationVariantArg{}) }
+// NativeAutomationVariantArgSize reports the Windows/amd64 VARIANT ABI size.
+func NativeAutomationVariantArgSize() uintptr { return unsafe.Sizeof(nativeVARIANTARGLayout{}) }
+
+// automationTimeToOLEDate converts a wall-clock timestamp to an OLE DATE.
+// Dates before the OLE epoch are rejected until negative DATE semantics are
+// covered by dedicated compatibility tests.
+func automationTimeToOLEDate(value time.Time) (float64, error) {
+    year, month, day := value.Date()
+    epoch := time.Date(1899, time.December, 30, 0, 0, 0, 0, value.Location())
+    date := time.Date(year, month, day, 0, 0, 0, 0, value.Location())
+    if date.Before(epoch) { return 0, fmt.Errorf("OLE DATE before 1899-12-30 is not yet supported") }
+    days := date.Sub(epoch).Hours() / 24
+    fraction := float64(value.Hour()*3600+value.Minute()*60+value.Second())/86400 + float64(value.Nanosecond())/86400e9
+    return days + fraction, nil
+}
