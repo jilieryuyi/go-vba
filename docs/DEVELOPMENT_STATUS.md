@@ -1,3 +1,15 @@
+## 2026-12-05 — External parameter direction validation across semantic and dispatch layers
+
+- Extended the malformed-direction guard into `semantic.BindExternalMember`: direct semantic bindings now reject non-empty values outside `in`, `out`, and `inout`, even when the caller bypasses Type Library registration/validation.
+- Kept empty direction accepted to preserve compatibility with existing incomplete metadata fixtures; the final dispatch boundary independently repeats the guard.
+- Added semantic regressions for invalid `output` and accepted unspecified direction.
+- Commits: `66b981a260370348509773cc14ba0182a4d448fc` (semantic guard), `c8605e6b531885b5b1351841a2873d53e03c7c02` (tests).
+- Combined with dispatch commits `7edb188adc0d16a43197fb7f55f4e38ed937ae69` and `2ba8ed5988e4709e5b72f7f3249e25303381eff8`.
+- Verification: no local Go run. Latest observed Actions job failed before runner allocation (runner_id=0, steps=[]); implementation and tests remain unverified.
+- Next: add one table-driven direction matrix spanning Type Library validation, semantic binding, and dispatch request construction; then investigate runner allocation separately.
+
+---
+
 ## 2026-12-05 — Dispatch-boundary validation for malformed parameter directions
 
 - Hardened `BuildExternalDispatchRequest` so a directly constructed semantic binding cannot bypass Type Library direction validation: non-empty directions must be exactly `in`, `out`, or `inout`.
