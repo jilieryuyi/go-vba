@@ -1925,11 +1925,13 @@ func TestExternalHostErrorMetadataFlowsThroughVBAHandler(t *testing.T) {
 		"capturedNumber": runtime.Long(0),
 		"capturedDescription": runtime.String(""),
 		"capturedSource": runtime.String(""),
+		"capturedHelpFile": runtime.String(""),
+		"capturedHelpContext": runtime.Long(0),
 		"continued": runtime.Long(0),
 	} { if err := ctx.DeclareVariable(name, value); err != nil { t.Fatal(err) } }
 	source := strings.Join([]string{
 		"Option Explicit",
-		"Public Sub InvokeHandled(ByVal target As Object, ByRef errorNumber As Long, ByRef errorDescription As String, ByRef errorSource As String, ByRef continuedValue As Long)",
+		"Public Sub InvokeHandled(ByVal target As Object, ByRef errorNumber As Long, ByRef errorDescription As String, ByRef errorSource As String, ByRef errorHelpFile As String, ByRef errorHelpContext As Long, ByRef continuedValue As Long)",
 		"    On Error GoTo Handler",
 		"    target.Fail",
 		"    GoTo Done",
@@ -1937,6 +1939,8 @@ func TestExternalHostErrorMetadataFlowsThroughVBAHandler(t *testing.T) {
 		"    errorNumber = Err.Number",
 		"    errorDescription = Err.Description",
 		"    errorSource = Err.Source",
+		"    errorHelpFile = Err.HelpFile",
+		"    errorHelpContext = Err.HelpContext",
 		"    Resume Next",
 		"Done:",
 		"    continuedValue = 42",
@@ -1947,14 +1951,21 @@ func TestExternalHostErrorMetadataFlowsThroughVBAHandler(t *testing.T) {
 	module, parseDiagnostics := parser.New(tokens).ParseModule("HostMetadataErrorModule", ast.StandardModule)
 	if len(parseDiagnostics) != 0 { t.Fatalf("VBA parser diagnostics: %+v", parseDiagnostics) }
 	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register parsed VBA module: %v", err) }
-	if err := ctx.Execute(parseStatementsForContext("InvokeHandled(host, capturedNumber, capturedDescription, capturedSource, continued)")); err != nil { t.Fatalf("execute host metadata error handler: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext("InvokeHandled(host, capturedNumber, capturedDescription, capturedSource, capturedHelpFile, capturedHelpContext, continued)")); err != nil { t.Fatalf("execute host metadata error handler: %v", err) }
 	if !host.called { t.Fatal("host adapter was not invoked") }
 	for name, want := range map[string]int64{"capturedNumber": 440, "continued": 42} {
 		value, err := ctx.Resolve(name); if err != nil { t.Fatal(err) }
 		got, valueErr := value.Int64(); if valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
 	}
-	for name, want := range map[string]string{"capturedDescription": "Workbook operation failed", "capturedSource": "Office.Workbook.Open"} {
+	for name, want := range map[string]string{
+		"capturedDescription": "Workbook operation failed",
+		"capturedSource": "Office.Workbook.Open",
+		"capturedHelpFile": "office-help.chm",
+	} {
 		value, err := ctx.Resolve(name); if err != nil { t.Fatal(err) }
 		got, valueErr := value.Text(); if valueErr != nil || got != want { t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want) }
 	}
+	helpContext, err := ctx.Resolve("capturedHelpContext")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := helpContext.Int64(); valueErr != nil || got != 73 { t.Errorf("capturedHelpContext = %v, %v; want 73", got, valueErr) }
 }
