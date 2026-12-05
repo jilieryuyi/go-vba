@@ -11219,3 +11219,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestInterfaceViewPreservesConcreteClassIdentityForAssignment` in `internal/interpreter/class_interface_identity_projection_test.go`.
 - Commits: `bcef4d71` (class view), `caeaeb52` (external host view), `2aa71747` (regression test), `ab74096c` (development log).
 - Verification pending: Actions run `47551858368` failed before job startup (`runner_id: 0`, no runner name, zero steps). No Go compiler or test process ran; no local Go test execution is claimed.
+
+
+## 2026-12-06 — Nested object identity resolution for VBA Is
+
+- Updated `runtime.objectIdentity` to follow complete `ObjectIdentityProvider` chains rather than unwrapping only one view. This prevents layered host/interface projections from comparing unequal to their underlying concrete object.
+- Added cycle detection and a bounded traversal depth; cyclic or pathological providers return `ErrNotComparable` rather than risking unbounded traversal.
+- Added `internal/runtime/object_identity_chain_test.go` for nested aliases, cycles, and excessive chain depth.
+- Commits: `2535c426` (runtime fix), `0ca07241` (regression tests), `DEVLOG_2026-12-06_NESTED_OBJECT_IDENTITY.md` (implementation record).
+- Verification pending: prior Actions jobs have failed before runner allocation (runner ID 0, zero steps). No local Go test execution is claimed.
