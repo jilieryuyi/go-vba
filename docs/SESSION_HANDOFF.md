@@ -9300,3 +9300,19 @@ Next:
 
 
 - Final hardening commit: `cae7a05` removes reliance on an integer-limit symbol for SAFEARRAY upper-bound validation. Latest GitHub Actions job still has `runner_id=0` and no steps, so compilation/tests remain unverified.
+
+
+## 2026-12-05 — Currency/Decimal validation completed
+
+The portable VARIANT model now validates Currency and Decimal values rather than accepting arbitrary non-empty text:
+- Currency: plain decimal grammar, up to four fractional digits, scaled signed-64-bit bounds, including the asymmetric negative endpoint.
+- Decimal: plain decimal grammar, scale up to 28, coefficient no greater than 2^96−1.
+- Decimal strings remain strings in the portable model so their exact digits and scale survive serialization.
+- Invalid exponent notation, leading plus/zero forms, malformed decimal points, excess scale, and out-of-range values are rejected.
+- Commits: `62d75c8`, `ce4ba19`.
+- CI has still not allocated a runner; do not infer test success from commit creation.
+
+Next:
+1. Add Automation VT_BYREF/VT_VARIANT wrapper semantics and explicit nested-variant representation.
+2. Decide whether SAFEARRAY needs a separate element type descriptor for homogeneous arrays versus VARIANT arrays.
+3. Add real Office-style TypeLib fixtures and full import → snapshot → provider validation tests.
