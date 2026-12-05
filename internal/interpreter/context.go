@@ -4276,7 +4276,7 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 			if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
 				retry := append([]ast.Statement(nil), nested.retry...)
 				remaining := append([]ast.Statement(nil), nested.remaining...)
-				c.resumeLoopContinuation = func(skipFault bool) error {
+				c.pushLoopContinuation(func(skipFault bool) error {
 					continuation := retry
 					if skipFault {
 						continuation = remaining
