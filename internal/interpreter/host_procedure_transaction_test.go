@@ -1208,3 +1208,88 @@ func TestHostProcedureLegacyWritePanicAttemptsCurrentLocationCompensation(t *tes
 		t.Fatalf("Host value after compensation = %d, want original 7", got)
 	}
 }
+
+
+func TestHostProcedureHandledNestedVBARuntimeErrorCommitsFinalByRefValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostHandledNestedError",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateThenRaise", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1\nErr.Raise 731, \"inner\", \"handled inner failure\""),
+			procedure("HandleInnerFailure", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "On Error Resume Next\nMutateThenRaise value\nvalue = value + 10"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := make([]string, 0, 1)
+	reference := &transactionalHostScalarReference{
+		identity: "handled-nested-error-value",
+		name: "value",
+		events: &events,
+		value: runtime.Long(1),
+		failAt: map[int]error{},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "HandleInnerFailure", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("outer VBA procedure handled the inner error; Host invocation should succeed: %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 12 {
+		t.Fatalf("Host ByRef value = %d, want 12 (inner mutation plus outer continuation)", got)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("Host write count = %d, want one outer-boundary write", reference.writes)
+	}
+}
+
+func TestHostProcedureUnhandledNestedVBARuntimeErrorDoesNotWriteBackByRef(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostUnhandledNestedError",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateThenRaise", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1\nErr.Raise 732, \"inner\", \"unhandled inner failure\""),
+			procedure("ForwardFailure", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "MutateThenRaise value"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := make([]string, 0, 1)
+	reference := &transactionalHostScalarReference{
+		identity: "unhandled-nested-error-value",
+		name: "value",
+		events: &events,
+		value: runtime.Long(5),
+		failAt: map[int]error{},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "ForwardFailure", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("unhandled nested VBA error unexpectedly succeeded")
+	}
+	var writeErr *HostArgumentWriteError
+	if errors.As(err, &writeErr) {
+		t.Fatalf("VBA execution error was misclassified as Host write-back failure: %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 5 {
+		t.Fatalf("Host ByRef value = %d, want original 5 because outer Host call failed", got)
+	}
+	if reference.writes != 0 {
+		t.Fatalf("Host write count = %d, want 0 when outer VBA invocation fails", reference.writes)
+	}
+}
