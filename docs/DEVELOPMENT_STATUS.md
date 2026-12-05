@@ -1,3 +1,10 @@
+## 2026-12-05 — CI result for legacy Write panic compensation test
+
+- `29ffe6849f86d056ff259e3edd7144f39156c8f6` 对应 Go 1.23 Run #6266（ID `47452272600`）已结束，结论 failure；Job `145456812977` 未返回 steps 或 logs URL，日志下载返回 `404 BlobNotFound`。
+- 该 CI 结果无法区分 runner/checkout/编译/测试阶段，不足以判断新测试是否触发失败。仍未取得本地 Go 1.23 验证结果。
+
+---
+
 ## 2026-12-05 — Verify best-effort compensation after a legacy Host Write panic
 
 - 扩展 `transactionalHostScalarReference` 测试替身，使其可模拟 Host `Write` 在修改底层值后 panic；新增 `TestHostProcedureLegacyWritePanicAttemptsCurrentLocationCompensation`。
