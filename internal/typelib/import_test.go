@@ -353,6 +353,7 @@ func TestImportLibraryPreservesFuncDescCallingAndFlagMetadata(t *testing.T) {
 			Members: []FunctionDescriptor{{
 				Name: "Invoke", Kind: MemberMethod, InvokeKind: InvokeMethod,
 				CallingConvention: CallConventionStdCall,
+				CallingConventionCode: 4, HasCallingConventionCode: true,
 				FunctionFlags: FuncFlagHidden | FuncFlagRestricted | FuncFlagBindable,
 				OptionalParameterCount: -1,
 				VTableOffset: 24, HasVTableOffset: true,
@@ -369,6 +370,7 @@ func TestImportLibraryPreservesFuncDescCallingAndFlagMetadata(t *testing.T) {
 		t.Fatal("Invoke member not imported")
 	}
 	if member.CallingConvention != CallConventionStdCall ||
+		!member.HasCallingConventionCode || member.CallingConventionCode != 4 ||
 		member.FunctionFlags != FuncFlagHidden|FuncFlagRestricted|FuncFlagBindable ||
 		member.OptionalParameterCount != -1 ||
 		!member.HasVTableOffset || member.VTableOffset != 24 {
@@ -380,6 +382,8 @@ func TestImportLibraryPreservesFuncDescCallingAndFlagMetadata(t *testing.T) {
 	clone := library.Clone()
 	clonedMember, _ := clone.Types[0].FindMember("Invoke")
 	if clonedMember.CallingConvention != member.CallingConvention ||
+		clonedMember.CallingConventionCode != member.CallingConventionCode ||
+		clonedMember.HasCallingConventionCode != member.HasCallingConventionCode ||
 		clonedMember.FunctionFlags != member.FunctionFlags ||
 		clonedMember.VTableOffset != member.VTableOffset {
 		t.Fatalf("clone lost FUNCDESC metadata: %#v", clonedMember)
