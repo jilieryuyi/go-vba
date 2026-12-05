@@ -1,3 +1,13 @@
+## 2026-12-05 — Nested loop recovery and Do/While
+
+- Loop recovery callbacks now compose rather than overwrite: the innermost active loop resumes first, then each enclosing loop continues its own captured body and iteration state.
+- `Do...Loop` and `While...Wend` now use the shared resumable-body mechanism. Do resumes after its body and checks the postcondition without replaying its precondition; While rechecks its condition for the next iteration.
+- Added Do/While tests alongside the For and For Each tests. Commits: `2e67f9b967e83c7ed525bb72e46e93ceaba9013f`, `2b35e263c39fa994b7eee462c1633ebc7e2f3511`, `314effd4a7f39d348bd878325d89a150512d39b7`, `d74e0eeb201c868415d3f6e6cd5139f47d66549b`.
+- CI run #6448 job record has no steps or logs (`logs_url=null`), so no test result can be inferred.
+- Next priorities: (1) ensure a second error during a resumed continuation re-enters the correct handler, (2) define/test Resume Label in loops, (3) test mixed nested For/For Each/Do/While including Exit For/Exit Do, (4) handle condition-evaluation failures without losing loop phase.
+
+---
+
 ## 2026-12-05 — For Each Resume continuation implemented
 
 - `For Each` now retains its array cursor or exact host `runtime.Enumerator` across procedure-level Resume. The collection expression and `VBAForEach()` are not re-evaluated/recreated during recovery.
