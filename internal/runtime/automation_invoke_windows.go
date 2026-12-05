@@ -45,6 +45,9 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 		return Variant{}, err
 	}
 	var exception nativeEXCEPINFOLayout
+	if _, err := scope.Own(func() error { return clearNativeEXCEPINFO(&exception) }); err != nil {
+		return Variant{}, err
+	}
 	var argumentError uint32
 	var iidNull [16]byte
 	vtable := *(*uintptr)(unsafe.Pointer(dispatch))
@@ -77,6 +80,7 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	runtime.KeepAlive(&argumentError)
 	runtime.KeepAlive(iidNull)
 	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(scope)
 	fillErr := completeNativeEXCEPINFO(&exception)
 	if int32(uint32(hr)) < 0 {
 		info, copyErr := copyNativeEXCEPINFO(&exception)
@@ -192,19 +196,19 @@ func clearNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 		return nil
 	}
 	var result error
-	for _, pointer := range []uintptr{value.bstrHelpFile, value.bstrDescription, value.bstrSource} {
-		if pointer == 0 {
-			continue
+	if err := procSysFreeString.Find(); err != nil {
+		if value.bstrHelpFile != 0 || value.bstrDescription != 0 || value.bstrSource != 0 {
+			return err
 		}
-		if err := procSysFreeString.Find(); err != nil {
-			result = errors.Join(result, err)
-			continue
-		}
-		procSysFreeString.Call(pointer)
+		return nil
 	}
-	value.bstrSource = 0
-	value.bstrDescription = 0
-	value.bstrHelpFile = 0
+	for _, field := range []*uintptr{&value.bstrHelpFile, &value.bstrDescription, &value.bstrSource} {
+		if *field == 0 {
+			continue
+		}
+		procSysFreeString.Call(*field)
+		*field = 0
+	}
 	return result
 }
 
