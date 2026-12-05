@@ -1444,3 +1444,65 @@ End Sub
 		}
 	}
 }
+
+type typedOutputDispatchHost struct {
+	value runtime.Variant
+	writeErr error
+	observedEmptyInput bool
+}
+
+func (*typedOutputDispatchHost) VBATypeName() string { return "ITypedOutputDispatchHost" }
+
+func (host *typedOutputDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if request.MemberName != "Fill" || len(request.Arguments) != 1 {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch request: %#v", request)
+	}
+	argument := request.Arguments[0]
+	host.observedEmptyInput = argument.Direction == "out" && argument.Value.Kind() == runtime.EmptyKind && argument.Reference != nil
+	if !host.observedEmptyInput {
+		return runtime.Variant{}, fmt.Errorf("invalid [out] argument contract: %+v", argument)
+	}
+	if err := argument.Reference.Write(host.value); err != nil {
+		host.writeErr = err
+		return runtime.Variant{}, err
+	}
+	return runtime.Empty(), nil
+}
+
+func TestExternalOutDispatchUsesCallerDeclaredTypeOnWriteback(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		hostValue runtime.Variant
+		want int64
+		wantError bool
+	}{
+		{name: "convertible output", hostValue: runtime.String("42"), want: 42},
+		{name: "invalid output conversion", hostValue: runtime.String("not-a-number"), want: 7, wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			host := &typedOutputDispatchHost{value: tc.hostValue}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			library := &typelib.Library{
+				Identity: typelib.Identity{GUID: "{TYPED-OUT-DISPATCH}", Version: "1.0", LCID: "0"},
+				Name: "TypedOutDispatch",
+				Types: []typelib.Type{{Name: "ITypedOutputDispatchHost", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+					Name: "Fill", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+					Parameters: []typelib.Parameter{{Name: "result", Type: "Long", Direction: typelib.DirectionOut, ByReference: true}},
+				}}}},
+			}
+			member := &library.Types[0].Members[0]
+			symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+			if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member: %v", err) }
+			if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+			if err := ctx.DeclareVariable("result", runtime.Long(7)); err != nil { t.Fatal(err) }
+			_, err := ctx.Evaluate(parseExpressionForContext("host.Fill(result)"))
+			if (err != nil) != tc.wantError { t.Fatalf("dispatch error = %v, wantError %v", err, tc.wantError) }
+			if !host.observedEmptyInput { t.Fatal("adapter did not receive Empty [out] input with a live caller reference") }
+			value, resolveErr := ctx.Resolve("result")
+			if resolveErr != nil { t.Fatal(resolveErr) }
+			got, valueErr := value.Int64()
+			if valueErr != nil || got != tc.want { t.Fatalf("caller Long after output write = %v, %v; want %d", value, valueErr, tc.want) }
+			if tc.wantError && host.writeErr == nil { t.Fatal("expected caller-declared Long conversion error at DispatchReference.Write") }
+		})
+	}
+}
