@@ -605,7 +605,7 @@ func projectObjectArrayElementTypes(array runtime.Variant, typeName, expectedIde
 		if err := validateObjectType(element, typeName); err != nil {
 			return runtime.Variant{}, fmt.Errorf("array element %d: %w", offset, err)
 		}
-		if err := validateObjectTypeIdentity(element, expectedIdentity); err != nil {
+		if err := validateObjectTypeIdentity(element, typeName, expectedIdentity); err != nil {
 			return runtime.Variant{}, fmt.Errorf("array element %d: %w: %v", offset, ErrObjectTypeMismatch, err)
 		}
 		viewed, err := interfaceViewValue(element, typeName)
