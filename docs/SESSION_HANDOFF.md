@@ -1,3 +1,12 @@
+## 2026-12-05 — Optimistic conflict / no partial publication
+
+- Fake coordinator now captures per-location versions at Begin and validates the entire declared set before publishing any staged data.
+- Added a two-location public invocation regression where a competing Host writer changes one location after staging. Commit rejects the transaction, the untouched location is not partially committed, the competing value survives, and Rollback/Close execute once.
+- The regression is a deterministic contract test, not a real concurrent stress test. Production adapters still need their own locking/CAS/version validation and race testing.
+- Test execution remains unverified until Actions exposes actual Go test steps.
+
+---
+
 ## 2026-12-05 — Deterministic Begin location set
 
 - Added a regression test for sorted unique transaction locations and deterministic alias-handle selection by lowest input index.
