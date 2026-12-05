@@ -1,3 +1,14 @@
+## 2026-12-06 — Mixed ByRef/ByVal nested UDT array forwarding
+
+- [x] Cover the same nested UDT passed as ByRef and ByVal simultaneously.
+- [x] Forward both parameter modes through a second procedure frame.
+- [x] Verify nested dynamic UDT array mutations are isolated for ByVal.
+- [x] Assert procedure-frame restoration after successful invocation.
+- [ ] Run focused interpreter tests and full Go 1.23 CI suite on an allocated runner.
+- [ ] Add error-path frame restoration and caller-state atomicity coverage for mixed parameter binding.
+
+---
+
 ## 2026-12-06 — Distinct multidimensional nested UDT ByRef storage
 
 - [x] Add two distinct nested fields from one multidimensional UDT array as ByRef arguments.
