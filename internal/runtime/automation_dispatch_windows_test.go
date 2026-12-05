@@ -320,11 +320,10 @@ func TestBuildNativeDISPPARAMSOutBSTRStartsWithNullPointer(t *testing.T) {
 }
 
 
-func TestBuildNativeDISPPARAMSPureOutSafeArrayStartsNull(t *testing.T) {
-    stale, err := ArrayWithBounds([]ArrayBound{{Lower:1, Upper:1}}, Empty())
-    if err != nil { t.Fatal(err) }
-    if err := stale.SetArrayAt([]int64{1}, Long(99)); err != nil { t.Fatal(err) }
-    reference := &nativeDispatchByRefTestReference{value:stale}
+func TestBuildNativeDISPPARAMSPureOutSafeArrayStartsNullWithoutReadingCaller(t *testing.T) {
+    // Deliberately give the caller a different type: a pure [out] slot must
+    // not inspect or attempt to marshal this stale value.
+    reference := &nativeDispatchByRefTestReference{value:String("stale caller value")}
     call := AutomationInvokeCall{Parameters:AutomationDispatchParameters{
         Arguments:[]DispatchArgument{{
             Name:"items",
