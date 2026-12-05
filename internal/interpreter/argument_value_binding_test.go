@@ -153,7 +153,8 @@ func TestBindOptionalProcedureArgumentRestoresCallerAfterDefaultError(t *testing
 
 
 func TestBindPlannedProcedureArgumentsPreservesByRefAndPacksParamArray(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	// ParamArray is zero-based even when the caller module declares Option Base 1.
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
 	if err := ctx.DeclareVariable("counter", runtime.Long(12)); err != nil {
 		t.Fatal(err)
 	}
@@ -185,6 +186,13 @@ func TestBindPlannedProcedureArgumentsPreservesByRefAndPacksParamArray(t *testin
 	}
 	if bound[1].value.Kind() != runtime.ArrayKind {
 		t.Fatalf("ParamArray slot kind = %s, want Array", bound[1].value.Kind())
+	}
+	bounds, err := bound[1].value.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 1}) {
+		t.Fatalf("ParamArray bounds = %#v, want 0 To 1 under Option Base 1", bounds)
 	}
 	if bound[1].cell != nil {
 		t.Fatal("ParamArray value unexpectedly aliases caller storage")
