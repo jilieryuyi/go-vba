@@ -64,4 +64,7 @@ func TestResolveInterfaceMemberRejectsEmptyAndMissingQueries(t *testing.T) {
 	if _, err := ResolveInterfaceMember(nil, InterfaceMemberQuery{Name: "Missing"}); err == nil {
 		t.Fatal("expected missing member error")
 	}
+	if _, err := ResolveInterfaceMemberCandidates(nil, InterfaceMemberQuery{Name: "Name", InvokeKind: "unknown"}); err == nil {
+		t.Fatal("expected invalid invocation kind error")
+	}
 }
