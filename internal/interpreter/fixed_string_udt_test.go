@@ -73,3 +73,32 @@ func TestExecuteLSetNestedUDTFixedLengthStringField(t *testing.T) {
 	}
 	assertFixedStringField(t, details, "Name", "abc  ")
 }
+
+
+func TestNormalizeFixedLengthStringUsesUTF16CodeUnits(t *testing.T) {
+	tests := []struct {
+		name   string
+		input  string
+		width  int
+		want   string
+	}{
+		{name: "supplementary character counts as two units", input: "😀", width: 3, want: "😀 "},
+		{name: "truncate after complete supplementary character", input: "A😀B", width: 3, want: "A😀"},
+		{name: "pad after supplementary character", input: "A😀", width: 4, want: "A😀 "},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := normalizeFixedLengthString(runtime.String(tc.input), tc.width)
+			if err != nil {
+				t.Fatalf("normalizeFixedLengthString: %v", err)
+			}
+			actual, err := got.Text()
+			if err != nil {
+				t.Fatalf("Text: %v", err)
+			}
+			if actual != tc.want {
+				t.Fatalf("normalized value = %q; want %q", actual, tc.want)
+			}
+		})
+	}
+}
