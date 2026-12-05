@@ -146,3 +146,15 @@ func TestBuildAutomationDispatchParametersAllowsDistinctNamedDISPIDsAndSetterVal
         t.Fatalf("valid setter named layout rejected or changed: %#v", got)
     }
 }
+
+
+func TestBuildAutomationDispatchParametersRejectsConflictingCaseFoldedDISPIDMap(t *testing.T) {
+    request := DispatchRequest{
+        InvokeKind:DispatchInvokeMethod,
+        Arguments:[]DispatchArgument{{Name:"MODE", Named:true, Value:Long(1)}},
+    }
+    ids := map[string]int32{"Mode":7, "mode":8}
+    if _, err := BuildAutomationDispatchParameters(request, ids); err == nil {
+        t.Fatal("conflicting case-insensitive DISPID entries must be rejected")
+    }
+}
