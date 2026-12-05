@@ -549,3 +549,29 @@ func TestResolveIndexedUDTArrayFieldPath(t *testing.T) {
 		t.Fatalf("missing index error = %v, want ErrInvalidUDTArrayIndex", err)
 	}
 }
+
+
+func TestDynamicArrayReDimPreserveAndEraseTransitions(t *testing.T) {
+	initial := ArrayTypeDescriptor{Element: ResolvedType{Name: "Long", Kind: IntrinsicType}, Dynamic: true}
+	if err := initial.Validate(); err != nil { t.Fatal(err) }
+	first, err := initial.ReDim([]ArrayDimension{{Lower: 0, Upper: 4}, {Lower: 1, Upper: 3}}, false)
+	if err != nil { t.Fatalf("initial ReDim: %v", err) }
+	grown, err := first.ReDim([]ArrayDimension{{Lower: 0, Upper: 4}, {Lower: 1, Upper: 8}}, true)
+	if err != nil { t.Fatalf("Preserve last upper bound: %v", err) }
+	if grown.Bounds[1].Upper != 8 || first.Bounds[1].Upper != 3 { t.Fatalf("ReDim mutated source or wrong shape: old=%#v new=%#v", first, grown) }
+	if _, err := first.ReDim([]ArrayDimension{{Lower: 0, Upper: 5}, {Lower: 1, Upper: 8}}, true); !errors.Is(err, ErrInvalidReDim) { t.Fatalf("Preserve non-last bound: %v", err) }
+	if _, err := first.ReDim([]ArrayDimension{{Lower: 0, Upper: 4}}, true); !errors.Is(err, ErrInvalidReDim) { t.Fatalf("Preserve rank change: %v", err) }
+	if _, err := initial.ReDim([]ArrayDimension{{Lower: 0, Upper: 2}}, true); !errors.Is(err, ErrInvalidReDim) { t.Fatalf("Preserve before allocation: %v", err) }
+	erased, err := grown.Erase()
+	if err != nil { t.Fatal(err) }
+	if !erased.Dynamic || erased.Rank != 0 || len(erased.Bounds) != 0 || grown.Rank != 2 { t.Fatalf("dynamic Erase shape/source: erased=%#v original=%#v", erased, grown) }
+}
+
+func TestFixedArrayEraseRetainsDeclaredShape(t *testing.T) {
+	fixed := ArrayTypeDescriptor{Element: ResolvedType{Name: "Byte", Kind: IntrinsicType}, Rank: 1, Bounds: []ArrayDimension{{Lower: 1, Upper: 10}}}
+	erased, err := fixed.Erase()
+	if err != nil { t.Fatal(err) }
+	if erased.Rank != 1 || len(erased.Bounds) != 1 || erased.Bounds[0] != fixed.Bounds[0] { t.Fatalf("fixed array Erase changed declaration shape: %#v", erased) }
+	if _, err := fixed.ReDim([]ArrayDimension{{Lower: 1, Upper: 20}}, false); !errors.Is(err, ErrInvalidReDim) { t.Fatalf("fixed array ReDim error = %v", err) }
+}
+
