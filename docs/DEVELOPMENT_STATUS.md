@@ -9932,3 +9932,5 @@
 - Added an end-to-end test that passes the same chained indexed property twice to two ByRef parameters. The fake host verifies the two references expose the same identity, writes through the first, reads the updated value through the second, then writes again. The final indexed host property must reflect the second write.
 - Commits: l-value identity field `77985723c608184db5485ed6a80691a6dcecfc1c`; property identity implementation `8118dc799304d20bf7fb5db3630ebf6d2686e020`; regression `91fc09b80e83bdaa55b4f5ce26e6b9f80777f7bc`.
 - Verification remains pending an Actions runner with usable Go test logs; do not claim tests passed based only on workflow status.
+
+- Follow-up hardening: alias keys now use normalized argument names, cloned argument values, and Missing state only; transient ByRef wrapper pointers are excluded so independently-created proxies do not accidentally lose alias identity. Fix commit: `9865abfde85c11c462e3358849d42674aa3e76db`.
