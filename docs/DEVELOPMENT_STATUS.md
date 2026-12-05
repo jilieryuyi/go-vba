@@ -9499,3 +9499,10 @@
 - The same regression verifies descriptor callback panic is converted into invocation failure before any transaction callback, without changing Host value or version; successful path commits once.
 - Test commit: `78f745f`.
 - Test execution is not yet verified; Actions failures remain before runner steps and local Go execution is unavailable.
+
+
+## 2026-12-05 — Aliased Host descriptor canonicalization
+
+- Added a two-order regression for distinct ByRef wrappers sharing one logical location while exposing different opaque handles.
+- Confirms Begin receives one location and the first argument's handle, independent of subsequent alias wrapper details; one commit and one version increment are expected.
+- Commits: `b954ea9`, correction `00f683c`. Test execution is not yet verified due to runner startup failures and unavailable local Go execution.
