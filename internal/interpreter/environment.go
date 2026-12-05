@@ -42,6 +42,7 @@ type variable struct {
 	allowIdentitylessUDT          bool
 	arrayFixed                    bool
 	arrayDeclared                 bool
+	arrayRank                     int
 	arrayElementDefault           runtime.Variant
 	arrayElementFixedStringLength int
 	fixedStringLength             int
