@@ -41,6 +41,25 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 	byReferences := make([]*NativeAutomationByRefArgument, len(call.Parameters.Arguments))
 	aliases := make(map[any]*AutomationReferenceCell)
 	nativeByCell := make(map[*AutomationReferenceCell]*NativeAutomationByRefArgument)
+
+	// Resolve aliased ByRef inputs before allocating any native cells. If the
+	// same caller variable is passed to both [out] and [in,out] formals, the
+	// shared cell must retain the input value regardless of argument order.
+	initialByRefValues := make(map[any]Variant)
+	for _, argument := range call.Parameters.Arguments {
+		if !argument.ByReference || argument.Reference == nil || strings.EqualFold(strings.TrimSpace(argument.Direction), "out") {
+			continue
+		}
+		identified, ok := argument.Reference.(DispatchReferenceIdentity)
+		if !ok { continue }
+		identity := identified.DispatchReferenceIdentity()
+		if identity == nil || !reflect.TypeOf(identity).Comparable() { continue }
+		if _, exists := initialByRefValues[identity]; exists { continue }
+		initial, err := argument.Reference.Read()
+		if err != nil { return nil, fmt.Errorf("read ByRef input %q: %w", argument.Name, err) }
+		initialByRefValues[identity] = initial.Clone()
+	}
+
 	for i, argument := range call.Parameters.Arguments {
 		variant := argument.Value
 		if argument.ByReference {
@@ -48,9 +67,26 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				return nil, fmt.Errorf("native DISPPARAMS argument %d is ByRef but has no caller reference", i)
 			}
 			if !strings.EqualFold(strings.TrimSpace(argument.Direction), "out") {
-				var err error
-				variant, err = argument.Reference.Read()
-				if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
+				if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
+					identity := identified.DispatchReferenceIdentity()
+					if identity != nil && reflect.TypeOf(identity).Comparable() {
+						if initial, exists := initialByRefValues[identity]; exists {
+							variant = initial.Clone()
+						} else {
+							var err error
+							variant, err = argument.Reference.Read()
+							if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
+						}
+					} else {
+						var err error
+						variant, err = argument.Reference.Read()
+						if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
+					}
+				} else {
+					var err error
+					variant, err = argument.Reference.Read()
+					if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
+				}
 			} else {
 				// [out] storage is write-only on entry. Do not read stale caller
 				// state; seed a correctly typed zero value for the native cell.
