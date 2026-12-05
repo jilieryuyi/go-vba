@@ -3661,3 +3661,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add error-path test proving caller execution state is restored when default evaluation fails.
 - [ ] Verify both tests in Go 1.23 CI and obtain actionable logs for existing workflow failures.
 - [ ] Continue auditing argument binding transactional guarantees and nested module/class contexts.
+
+
+## 2026-12-06 — Class Optional default scope integration
+
+- [x] Extend real class-method invocation coverage for Optional defaults shadowed by same-named caller variables.
+- [ ] Run focused class argument and Optional default tests under Go 1.23.
+- [ ] Audit standard-module and class-module default binding call sites to ensure declaring scope is consistently selected.
+- [ ] Obtain actionable CI logs for workflow failures before diagnosing runtime behavior.
