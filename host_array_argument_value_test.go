@@ -47,10 +47,7 @@ func TestHostArrayArgumentMetadataValidateValue(t *testing.T) {
 
 func TestHostArrayArgumentMetadataValidateUnallocatedArrayValue(t *testing.T) {
 	metadata := govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0)}
-	value, err := govba.ArrayWithBounds(nil, govba.Long(0))
-	if err != nil {
-		t.Fatal(err)
-	}
+	value := govba.UnallocatedArrayWithDefault(govba.Long(0))
 	if err := metadata.ValidateValue(value); err != nil {
 		t.Fatalf("matching unallocated dynamic array rejected: %v", err)
 	}
