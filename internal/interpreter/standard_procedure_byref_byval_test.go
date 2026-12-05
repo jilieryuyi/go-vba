@@ -778,3 +778,109 @@ func TestStandardProcedureByRefCanAllocateUnallocatedDynamicArray(t *testing.T) 
 		t.Fatalf("caller array changed after rejected rank change: UBound=%v, %v; want 6", upper, numberErr)
 	}
 }
+
+
+// Nested ByRef forwarding must preserve the caller's unallocated array cell;
+// the innermost procedure may allocate it and write data visible to the root.
+func TestStandardProcedureNestedByRefForwardingAllocatesUnallocatedArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "NestedByRefAllocateUnallocatedArray",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "AllocateInner",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext("ReDim values(-2 To 0)\nvalues(-2) = 12\nvalues(0) = 34"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Forward",
+				Parameters: []*ast.Parameter{{
+					Name: "items",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext("AllocateInner items"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim values() As Long")); err != nil {
+		t.Fatalf("declare unallocated caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Forward values")); err != nil {
+		t.Fatalf("forward unallocated array through nested ByRef parameters: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"LBound(values)": -2,
+		"UBound(values)": 0,
+		"values(-2)": 12,
+		"values(0)": 34,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after nested ByRef allocation: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after nested ByRef allocation", expression, got, numberErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
+
+// Two ByRef parameters bound to the same unallocated array must remain aliases
+// after one parameter allocates the shared cell.
+func TestStandardProcedureAliasedByRefParametersAllocateUnallocatedArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "AliasedByRefAllocateUnallocatedArray",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "AllocateAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				},
+				Body: parseStatementsForContext("ReDim first(3 To 4)\nfirst(3) = 18\nsecond(4) = 29"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim values() As Long")); err != nil {
+		t.Fatalf("declare unallocated caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("AllocateAliases values, values")); err != nil {
+		t.Fatalf("invoke aliased ByRef parameters with unallocated array: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"LBound(values)": 3,
+		"UBound(values)": 4,
+		"values(3)": 18,
+		"values(4)": 29,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after aliased ByRef allocation: %v", expression, err)
+		}
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after aliased ByRef allocation", expression, got, numberErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
