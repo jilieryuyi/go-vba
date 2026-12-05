@@ -9186,3 +9186,15 @@ Next: test cancellation and duplicate identities returned by transitive provider
 - Latest Actions run `47509448488` failed without step or log details (`steps=null`, `logs_url=null`). No test pass or source failure is claimed.
 
 Next: model VARDESC variables/constants explicitly, add alias import fixtures, and expand FUNCDESC parameter/retval round-trip coverage. Keep actual COM acquisition in a separate Windows adapter.
+
+
+## 2026-12-05 — VARDESC variable import
+
+- Added a first-class `Variable` model and `VariableDescriptor` import path for module-level and type-level VARDESC entries, retaining VARKIND, raw VARFLAGS, value presence/value, help text, and explicit external type-library qualification.
+- Added portable VARKIND and VARFLAGS constants, case-insensitive module/type variable lookup, structural validation (including duplicate names, invalid VARKIND, missing types and constant values), provider-aware external type resolution, and deep clone isolation.
+- Kept legacy `Library.Constants []Member` / `LibraryDescriptor.Constants []FunctionDescriptor` for compatibility; new VARDESC constants use `Variables` with `VariableConstant`.
+- Added tests for module/type variables, constant values, flags, lookup, invalid kinds, external type resolution, and clone isolation. Also added qualified alias import/clone coverage and fixed Type.Clone to copy BaseTypeLibrary.
+- Main commits: model `933a9cdb`; cloning `20f8ccb2`, `8bda08e8`, `d6046e60`; importer `7aa58a98`, `0818f73a`; resolver `d099a14b`; tests `82588b61`, `7244a897`, `7c5b160f`; validation/lookups `30627908`, `2ab259df`, `870ede09`, `e82cbf5c`, `d96f39d9`.
+- Actions run `47510065416` was queued for the latest code head at the time of inspection. Earlier runs still fail without step/log data; test and formatting execution remain unverified.
+
+Next: expand VARDESC typed constant/enum semantics and metadata round-trip fixtures, then extend FUNCDESC edge-case coverage. Windows COM acquisition remains a separate adapter.
