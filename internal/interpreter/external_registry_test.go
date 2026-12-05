@@ -1865,3 +1865,81 @@ func TestExternalPropertyGetAndPutErrorsFlowThroughResumeNext(t *testing.T) {
 		})
 	}
 }
+
+
+// A HostError raised by an external dispatch call in a nested procedure must
+// unwind an active middle-procedure handler and reach the inactive caller
+// handler, preserving the original HostError metadata.
+func TestNestedExternalDispatchErrorSkipsActiveMiddleHandler(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{NESTED-HOST-ERROR}", Version: "1.0", LCID: "0"},
+		Name: "NestedHostError",
+		Types: []typelib.Type{{Name: "IFailingDispatchWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 52, HasDISPID: true},
+		}}},
+	}
+	host := &failingDispatchHost{cause: runtime.NewHostError(
+		438, "Nested provider failure", "Office.Widget.Refresh", "nested-help.chm", 520,
+		errors.New("nested provider diagnostic"),
+	)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register type library: %v", err)
+	}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"middleHandled": runtime.Long(0),
+		"outerNumber": runtime.Long(0),
+		"outerSource": runtime.String(""),
+		"outerDescription": runtime.String(""),
+		"afterNestedCall": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "NestedExternalDispatchError", Declarations: []ast.Declaration{
+		procedure("NestedDispatchLeaf", ast.SubProcedure, nil, nil, "widget.Refresh"),
+		procedure("NestedDispatchMiddle", ast.SubProcedure, nil, nil,
+			"On Error GoTo MiddleFailed\nErr.Raise 715, \"middle.initial\", \"middle initial failure\"\nExit Sub\nMiddleFailed:\nmiddleHandled = 1\nNestedDispatchLeaf\nResume Next"),
+		procedure("NestedDispatchOuter", ast.SubProcedure, nil, nil,
+			"On Error GoTo OuterFailed\nNestedDispatchMiddle\nafterNestedCall = 1\nExit Sub\nOuterFailed:\nouterNumber = Err.Number\nouterSource = Err.Source\nouterDescription = Err.Description\nResume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register procedures: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("NestedDispatchOuter")); err != nil {
+		t.Fatalf("outer inactive handler should catch external HostError: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"middleHandled": 1,
+		"outerNumber": 438,
+		"afterNestedCall": 1,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Errorf("%s = %v, want %d", name, got, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"outerSource": "Office.Widget.Refresh",
+		"outerDescription": "Nested provider failure",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Text(); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	if got := len(host.cause.(*runtime.HostError).Error()); got == 0 {
+		t.Fatal("host error unexpectedly has an empty diagnostic")
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
