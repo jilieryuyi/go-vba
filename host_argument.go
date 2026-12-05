@@ -130,9 +130,9 @@ func (r *publicHostArgumentTransactionIdentityAdapter) HostArgumentTransactionId
 
 type publicHostArgumentTransactionReferenceAdapter struct {
 	runtime.ArgumentReference
-	reference HostArgumentTransactionReference
-	once sync.Once
-	descriptor runtime.HostArgumentTransactionDescriptor
+	reference     HostArgumentTransactionReference
+	once          sync.Once
+	descriptor    runtime.HostArgumentTransactionDescriptor
 	descriptorErr error
 }
 
