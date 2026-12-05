@@ -55,6 +55,9 @@ type AutomationValue struct {
 	Text       string
 	ErrorCode  int32
 	Bounds     []ArrayBound
+	// ElementKind is the SAFEARRAY element VARTYPE; VariantVariant means
+	// each element is a VARIANT and may contain a different value kind.
+	ElementKind VariantKind
 	Elements   []AutomationValue
 	// ByRef marks a VT_BYREF modifier on the underlying VARIANT type.
 	// ReferenceID identifies the shared reference cell within one invocation.
@@ -78,7 +81,7 @@ func (v AutomationValue) validateDepth(depth int) error {
 		if v.ReferenceID == "" || v.Referent == nil {
 			return fmt.Errorf("VT_BYREF requires a reference ID and referent")
 		}
-		if v.Inner != nil || v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 ||
+		if v.Inner != nil || v.ElementKind != "" || v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 ||
 			v.Text != "" || v.ErrorCode != 0 || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("VT_BYREF wrapper must not carry an inline payload")
 		}
@@ -151,6 +154,12 @@ func (v AutomationValue) validateDepth(depth int) error {
 			return fmt.Errorf("variant error carries an unrelated payload")
 		}
 	case VariantArray:
+		if v.ElementKind == "" {
+			return fmt.Errorf("variant array must declare its element kind")
+		}
+		if v.ElementKind == VariantArray || v.ElementKind == VariantEmpty || v.ElementKind == VariantNull || v.ElementKind == VariantMissing {
+			return fmt.Errorf("variant array has unsupported element kind %q", v.ElementKind)
+		}
 		if v.Inner != nil || v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.Text != "" || v.ErrorCode != 0 {
 			return fmt.Errorf("variant array carries an unrelated scalar payload")
 		}
@@ -174,6 +183,9 @@ func (v AutomationValue) validateDepth(depth int) error {
 			return fmt.Errorf("variant array bounds describe %d elements, got %d", count, len(v.Elements))
 		}
 		for i := range v.Elements {
+			if v.ElementKind != VariantVariant && v.Elements[i].Kind != v.ElementKind {
+				return fmt.Errorf("variant array element %d has kind %q, want %q", i, v.Elements[i].Kind, v.ElementKind)
+			}
 			if err := v.Elements[i].validateDepth(depth + 1); err != nil {
 				return fmt.Errorf("variant array element %d: %w", i, err)
 			}
