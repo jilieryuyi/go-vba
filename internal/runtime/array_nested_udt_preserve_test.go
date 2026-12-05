@@ -111,3 +111,66 @@ func TestReDimPreserveRejectsForeignNestedUDTIdentityWithoutChangingSource(t *te
 		t.Fatalf("failed ReDim Preserve mutated source identity to %q", identity)
 	}
 }
+
+func TestReDimPreserveRecursivelyCoercesNestedTypedArrayElements(t *testing.T) {
+	innerDefault, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 1}}, innerDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate an unchecked host boundary that supplied a String leaf into
+	// an otherwise Long-declared nested array.
+	incoming, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, String("73"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer.array[0] = incoming
+	resized, err := outer.ReDim([]ArrayBound{{Lower: 1, Upper: 2}}, true)
+	if err != nil {
+		t.Fatalf("ReDim Preserve did not coerce nested typed array: %v", err)
+	}
+	stored, err := resized.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := stored.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := leaf.Int64(); err != nil || got != 73 {
+		t.Fatalf("preserved nested leaf = %v, %v; want Long 73", leaf, err)
+	}
+}
+
+func TestReDimPreserveRejectsInvalidNestedScalarWithoutChangingSource(t *testing.T) {
+	innerDefault, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 1}}, innerDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	incoming, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, String("not numeric"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer.array[0] = incoming
+	if _, err := outer.ReDim([]ArrayBound{{Lower: 1, Upper: 2}}, true); err == nil {
+		t.Fatal("ReDim Preserve accepted a non-convertible nested scalar")
+	}
+	original, err := outer.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := original.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := leaf.StringValue(); err != nil || got != "not numeric" {
+		t.Fatalf("failed ReDim Preserve mutated source leaf to %q, %v", got, err)
+	}
+}
