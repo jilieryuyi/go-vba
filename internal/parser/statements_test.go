@@ -593,3 +593,23 @@ func TestParseLSetMemberTarget(t *testing.T) {
 	if _, ok := stmt.Target.(*ast.MemberExpression); !ok { t.Fatalf("target = %T", stmt.Target) }
 	if _, ok := stmt.Value.(*ast.MemberExpression); !ok { t.Fatalf("value = %T", stmt.Value) }
 }
+
+
+func TestParseRSetStatement(t *testing.T) {
+	statements := parseStatements(t, "RSet destination = source")
+	if len(statements) != 1 { t.Fatalf("got %d statements, want 1", len(statements)) }
+	stmt, ok := statements[0].(*ast.RSetStatement)
+	if !ok { t.Fatalf("statement = %T, want *ast.RSetStatement", statements[0]) }
+	if _, ok := stmt.Target.(*ast.IdentifierExpression); !ok { t.Fatalf("target = %T", stmt.Target) }
+	if _, ok := stmt.Value.(*ast.IdentifierExpression); !ok { t.Fatalf("value = %T", stmt.Value) }
+	if !stmt.GetSpan().IsValid() { t.Fatalf("invalid RSet span: %#v", stmt.GetSpan()) }
+}
+
+func TestParseRSetMemberTarget(t *testing.T) {
+	statements := parseStatements(t, "RSet record.Name = source.Name")
+	if len(statements) != 1 { t.Fatalf("got %d statements, want 1", len(statements)) }
+	stmt, ok := statements[0].(*ast.RSetStatement)
+	if !ok { t.Fatalf("statement = %T, want *ast.RSetStatement", statements[0]) }
+	if _, ok := stmt.Target.(*ast.MemberExpression); !ok { t.Fatalf("target = %T", stmt.Target) }
+	if _, ok := stmt.Value.(*ast.MemberExpression); !ok { t.Fatalf("value = %T", stmt.Value) }
+}
