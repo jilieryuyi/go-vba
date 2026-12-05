@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
+	"sort"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -41,7 +43,7 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 		if err != nil {
 			return nil, fmt.Errorf("sample Host transaction descriptor for argument %d: %w", inputIndex+1, err)
 		}
-		if descriptor.Coordinator == nil || descriptor.CoordinatorID == "" || descriptor.DomainIdentity == "" ||
+		if isNilHostTransactionCoordinator(descriptor.Coordinator) || descriptor.CoordinatorID == "" || descriptor.DomainIdentity == "" ||
 			descriptor.Location.Identity == "" || descriptor.Location.Handle == nil {
 			return nil, fmt.Errorf("%w: incomplete Host transaction descriptor for argument %d", ErrUnsupportedArgument, inputIndex+1)
 		}
@@ -55,7 +57,7 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 			return nil, fmt.Errorf("%w: one VBA invocation cannot span multiple Host transaction coordinators or domains", ErrUnsupportedArgument)
 		}
 		if previous, exists := locationByIdentity[descriptor.Location.Identity]; exists {
-			if previous.Handle != descriptor.Location.Handle {
+			if !reflect.DeepEqual(previous.Handle, descriptor.Location.Handle) {
 				return nil, fmt.Errorf("%w: aliased Host transaction location %q has inconsistent opaque handles", ErrUnsupportedArgument, descriptor.Location.Identity)
 			}
 		} else {
@@ -179,4 +181,15 @@ func (s *hostArgumentTransactionScope) finish(primary error) error {
 	rollbackErr := s.rollback()
 	closeErr := s.close()
 	return errors.Join(primary, rollbackErr, closeErr)
+}
+
+func isNilHostTransactionCoordinator(coordinator runtime.HostArgumentTransactionCoordinator) bool {
+	if coordinator == nil { return true }
+	value := reflect.ValueOf(coordinator)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
 }
