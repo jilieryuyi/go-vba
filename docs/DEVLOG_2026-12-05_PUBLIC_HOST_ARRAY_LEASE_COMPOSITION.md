@@ -25,3 +25,10 @@
 1. Add separate alias-wrapper integration coverage: one wrapper supplies Lease, another supplies versioned Array CAS, both sharing ByRef and ArrayStorage identities and matching transaction identity.
 2. Add negative tests for missing/mismatched transaction identity, version conflict, empty version token, and metadata drift between preflight and atomic snapshot.
 3. Add rollback coverage where a later staged Host write fails after an earlier scalar/array location has committed.
+
+
+## Additional alias-wrapper coverage
+
+- Added `TestPublicSessionComposesLeaseAndVersionedArrayAcrossAliasWrappers`: the first public wrapper supplies Array metadata, stable ByRef/ArrayStorage identity, and Lease; a second wrapper supplies the same identities plus atomic versioned Array CAS. Both share one Host cell and the same transaction domain. The test checks one metadata/version snapshot, one CAS, both alias writes, resized bounds, and Lease release.
+- Added `TestPublicSessionRejectsMismatchedHostArrayAliasTransactions`: wrappers with the same storage identity but different transaction identities are rejected before the versioned snapshot/CAS; the acquired Lease is still released.
+- CI Run #6326 (ID `47455886513`) for the test commit failed before Runner allocation (`runner_id=0`, `steps=[]`). It did not execute Go tests. No local Go toolchain is available.
