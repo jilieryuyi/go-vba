@@ -11663,3 +11663,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The existing nested typed-array regression exercises conversion and rejection behavior on the Preserve path.
 - Commits: `0a0ffa04` correctness fix; `856d67c3` default reuse optimization.
 - GitHub Actions continues to fail before runner allocation (`runner_id=0`); no CI test result is claimed.
+
+
+## 2026-12-06 — Explicit ParamArray construction semantics
+
+- Added `runtime.ParamArray` as a dedicated constructor for values packed into a VBA ParamArray parameter.
+- ParamArray packing is explicitly zero-based and independent of the caller's `Option Base`; it retains Variant's Empty element default and defensively clones supplied values.
+- Routed procedure argument binding through this constructor instead of the generic `runtime.Array` helper, making the language-specific rule explicit at the call boundary.
+- Added runtime coverage for lower bound, upper bound, element default, and defensive element copying.
+- Commits: `e0044be4` runtime constructor; `3ed0877a` interpreter integration; `87600c58` regression.
+- CI remains blocked before runner allocation (`runner_id=0`); tests have not been executed by GitHub Actions.
