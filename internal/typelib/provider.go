@@ -202,6 +202,85 @@ func loadReferencedLibrary(ctx context.Context, provider Provider, owner *Librar
 	return loaded, nil
 }
 
+
+// CoClassInterfaceSet is the resolved interface view of a CoClass. All
+// entries carry library-qualified identities so callers can safely compare
+// interfaces originating in different referenced libraries.
+type CoClassInterfaceSet struct {
+	Default *TypeIdentity
+	Implemented []TypeIdentity
+	Sources []TypeIdentity
+}
+
+// ResolveCoClassInterfacesWithProvider resolves the CoClass default,
+// implemented, and source interfaces using the Type Library Provider.
+func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, provider Provider, name string) (CoClassInterfaceSet, error) {
+	var result CoClassInterfaceSet
+	if l == nil { return result, fmt.Errorf("type library is nil") }
+	if ctx == nil { return result, fmt.Errorf("CoClass resolution: context is nil") }
+	if provider == nil { return result, fmt.Errorf("CoClass resolution: provider is nil") }
+	coclass, ok := l.FindType(name)
+	if !ok { return result, fmt.Errorf("CoClass %q does not exist in type library %q", name, l.Identity.Key()) }
+	if coclass.Kind != KindCoClass { return result, fmt.Errorf("type %q is %s, not a CoClass", coclass.Name, coclass.Kind) }
+
+	resolve := func(reference TypeReference) (TypeIdentity, error) {
+		owner := l
+		if reference.Library != nil {
+			var err error
+			owner, err = loadReferencedLibrary(ctx, provider, l, *reference.Library)
+			if err != nil { return TypeIdentity{}, err }
+		}
+		_, typ, err := owner.ResolveTypeReferenceWithProvider(ctx, provider, reference.Name)
+		if err != nil { return TypeIdentity{}, err }
+		if typ == nil { return TypeIdentity{}, fmt.Errorf("interface %q was not found in library %q", reference.Name, owner.Identity.Key()) }
+		if typ.Kind != KindInterface && typ.Kind != KindDispatch {
+			return TypeIdentity{}, fmt.Errorf("CoClass interface %q resolves to %s, not an interface or dispatch type", reference.Name, typ.Kind)
+		}
+		// ResolveTypeReferenceWithProvider returns the terminal declaration.
+		// For an alias, determine its declaring library from the canonical key.
+		identity := typ.Identity(owner.Identity)
+		if identity.Key() != "" {
+			return identity, nil
+		}
+		return TypeIdentity{}, fmt.Errorf("could not determine identity for interface %q", reference.Name)
+	}
+
+	for _, implemented := range coclass.ImplementedInterfaces {
+		identity, err := resolve(implemented.Reference)
+		if err != nil { return result, fmt.Errorf("CoClass %q implemented interface %q: %w", coclass.Name, implemented.Reference.Name, err) }
+		result.Implemented = append(result.Implemented, identity)
+		if implemented.Default {
+			if result.Default != nil { return result, fmt.Errorf("CoClass %q has multiple default interfaces", coclass.Name) }
+			copy := identity
+			result.Default = &copy
+		}
+		if implemented.Source { result.Sources = append(result.Sources, identity) }
+	}
+	defaultReference := coclass.DefaultInterfaceRef
+	if defaultReference == nil && strings.TrimSpace(coclass.DefaultInterface) != "" {
+		defaultReference = &TypeReference{Name: coclass.DefaultInterface}
+	}
+	if defaultReference != nil {
+		identity, err := resolve(*defaultReference)
+		if err != nil { return result, fmt.Errorf("CoClass %q default interface: %w", coclass.Name, err) }
+		if result.Default != nil && result.Default.Key() != identity.Key() {
+			return result, fmt.Errorf("CoClass %q default interface identity conflicts with default implemented interface", coclass.Name)
+		}
+		if result.Default == nil { result.Default = &identity }
+	}
+	for _, reference := range coclass.SourceInterfaceRefs {
+		identity, err := resolve(reference)
+		if err != nil { return result, fmt.Errorf("CoClass %q source interface %q: %w", coclass.Name, reference.Name, err) }
+		result.Sources = append(result.Sources, identity)
+	}
+	for _, sourceName := range coclass.SourceInterfaces {
+		identity, err := resolve(TypeReference{Name: sourceName})
+		if err != nil { return result, fmt.Errorf("CoClass %q source interface %q: %w", coclass.Name, sourceName, err) }
+		result.Sources = append(result.Sources, identity)
+	}
+	return result, nil
+}
+
 // Registry is an in-memory Provider useful for tests, embedded libraries,
 // and adapters that populate metadata from another source.
 type Registry struct {
