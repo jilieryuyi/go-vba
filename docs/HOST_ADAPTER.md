@@ -177,3 +177,25 @@ _, updated, err := session.InvokePublicProcedureWithHostArguments(
 `InvokePublicProcedureWithHostArguments` 返回更新后的参数副本；`Reference` 仍指向调用方原始 Host 引用。普通 ByVal 参数无需设置 `Reference`；传入的 `Value` 为 `Missing()` 时按缺省参数语义处理。
 
 当前公开接口本轮先覆盖 Scalar ByRef。公开 Array metadata / Versioned Array 的类型映射与集成测试仍待后续提交；不能把当前 scalar API 描述为已完整公开全部内部 Host ByRef 能力。`Session` 仍须由调用方串行使用；多个 Session 共享 Host 存储时，Lease/version 协议必须由 Adapter 自己实现并保持跨 wrapper 一致。
+
+
+## 公开 Host Array ByRef 元数据接口
+
+根包新增 `HostArrayArgumentReference` 与 `HostArrayArgumentMetadata`。`ArrayMetadata` 返回当前声明和分配状态：`ElementDefault` 表示元素 Variant 子类型/声明载体，`Bounds` 使用闭区间，空 bounds 表示尚未分配的动态数组；`Fixed`、Enum/UDT `ElementTypeIdentity` 及对象元素类型身份用于声明校验。`Clone` 会复制 bounds 与 Value payload，桥接器还会验证元数据结构。
+
+当前此公开桥接先支持不额外声明 scalar Identity、Lease、TransactionIdentity 或 Versioned Scalar 能力的数组引用。数组与这些可选能力的组合桥接，以及公开 `ArrayStorageIdentity` / `VersionedArrayArgumentReference`，仍需后续实现；请勿在组合场景中通过多个 wrapper 假设能力会自动透传。并发修改数组时，Adapter 仍须自行保证 `ArrayMetadata` 与 `Read` 返回同一逻辑版本，`Write` 后同步更新 bounds。
+
+最小实现形态：
+
+```go
+type HostArray struct { Value govba.Value }
+func (a *HostArray) Read() (govba.Value, error) { return a.Value.Clone(), nil }
+func (a *HostArray) Write(v govba.Value) error { a.Value = v.Clone(); return nil }
+func (a *HostArray) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
+    bounds, err := a.Value.ArrayBounds()
+    if err != nil { return govba.HostArrayArgumentMetadata{}, err }
+    return govba.HostArrayArgumentMetadata{
+        ElementDefault: govba.Long(0), Bounds: bounds,
+    }, nil
+}
+```
