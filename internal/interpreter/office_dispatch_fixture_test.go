@@ -129,3 +129,54 @@ func TestOfficeDispatchFixtureRejectsInconsistentLCIDAndRetvalFlags(t *testing.T
 		})
 	}
 }
+
+
+func TestOfficeDispatchFixtureFlowsFromImportedTypeLibraryToRuntimeRequest(t *testing.T) {
+	descriptor := typelib.LibraryDescriptor{
+		Identity: typelib.Identity{GUID: "{OFFICE-FIXTURE}", Version: "1.0", LCID: "0"},
+		Name: "OfficeFixture",
+		Types: []typelib.TypeDescriptor{{
+			Name: "Documents", Kind: typelib.KindDispatch,
+			Members: []typelib.FunctionDescriptor{{
+				Name: "OpenDocument", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				DISPID: 0x100, HasDISPID: true, ReturnType: "IDispatch",
+				Parameters: []typelib.ParameterDescriptor{
+					{Name: "FileName", Type: "BSTR", Direction: typelib.DirectionIn},
+					{Name: "LocaleID", Type: "Long", Direction: typelib.DirectionIn,
+						ParamFlags: typelib.ParamFlagIn | typelib.ParamFlagLCID, HasParamFlags: true},
+					{Name: "Document", Type: "IDispatch", Direction: typelib.DirectionOut,
+						ParamFlags: typelib.ParamFlagOut | typelib.ParamFlagRetval, HasParamFlags: true},
+				},
+			}},
+		}},
+	}
+	library, err := typelib.ImportLibrary(descriptor)
+	if err != nil {
+		t.Fatalf("import Office-style Type Library descriptor: %v", err)
+	}
+	if len(library.Types) != 1 || len(library.Types[0].Members) != 1 {
+		t.Fatalf("unexpected imported Type Library shape: %#v", library.Types)
+	}
+	member := library.Types[0].Members[0]
+	bound := &semantic.BoundExternalMember{
+		LibraryIdentity: library.Identity.Key(), LibraryName: library.Name,
+		TypeName: library.Types[0].Name, Member: member,
+	}
+	slots := []semantic.BoundExternalArgument{
+		{Parameter: member.Parameters[0], Value: runtime.String("report.docx")},
+		{Parameter: member.Parameters[1], Missing: true},
+		{Parameter: member.Parameters[2], Missing: true},
+	}
+	request, err := BuildExternalDispatchRequest(bound, slots)
+	if err != nil {
+		t.Fatalf("build runtime request from imported metadata: %v", err)
+	}
+	if request.LibraryIdentity != library.Identity.Key() || request.TypeName != "Documents" ||
+		request.MemberName != "OpenDocument" || request.DISPID != 0x100 {
+		t.Fatalf("imported member identity was not preserved: %#v", request)
+	}
+	if !request.Arguments[1].IsLCID || !request.Arguments[1].Missing ||
+		!request.Arguments[2].IsRetval || !request.Arguments[2].Missing {
+		t.Fatalf("imported LCID/retval metadata was not projected: %#v", request.Arguments)
+	}
+}
