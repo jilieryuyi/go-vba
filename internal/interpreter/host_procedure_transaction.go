@@ -16,6 +16,10 @@ func hostTransactionPanicError(operation string, recovered any, outcomeUnknown b
 	message := fmt.Sprintf("Host transaction %s panicked", operation)
 	if outcomeUnknown {
 		message += "; outcome is unknown"
+		if cause, ok := recovered.(error); ok {
+			return fmt.Errorf("%w: %s: %w", runtime.ErrHostArgumentCommitOutcomeUnknown, message, cause)
+		}
+		return fmt.Errorf("%w: %s: %v", runtime.ErrHostArgumentCommitOutcomeUnknown, message, recovered)
 	}
 	if cause, ok := recovered.(error); ok {
 		return fmt.Errorf("%s: %w", message, cause)
