@@ -212,12 +212,14 @@ func oleDateToAutomationTime(value float64) (time.Time, error) {
 	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
 		return time.Time{}, fmt.Errorf("OLE DATE value %v is not supported", value)
 	}
-	epoch := time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
-	nanos := value * float64(24*time.Hour)
-	if nanos > float64(math.MaxInt64) {
-		return time.Time{}, fmt.Errorf("OLE DATE value %v exceeds time range", value)
+	wholeDays := math.Floor(value)
+	if wholeDays > float64(math.MaxInt32) {
+		return time.Time{}, fmt.Errorf("OLE DATE value %v exceeds supported calendar range", value)
 	}
-	return epoch.Add(time.Duration(math.Round(nanos))), nil
+	epoch := time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
+	date := epoch.AddDate(0, 0, int(wholeDays))
+	fraction := value - wholeDays
+	return date.Add(time.Duration(math.Round(fraction * float64(24*time.Hour)))), nil
 }
 
 func completeNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
