@@ -103,8 +103,16 @@ func TestParamArrayDeepCopiesNestedUDTAndRetainsEnumMetadata(t *testing.T) {
 	if got, _ := sourceCount.Int64(); got != 4 {
 		t.Fatalf("source nested UDT field = %d, want 4; ParamArray must deep-copy UDT payloads", got)
 	}
-	if name, identity, ok := sourceRecord.UserDefinedTypeIdentity(); !ok || name != "Record" || identity != "ModuleA.Record" {
-		t.Fatalf("source UDT identity = %q / %q / %t", name, identity, ok)
+	name, err := sourceRecord.UserDefinedTypeName()
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := sourceRecord.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "Record" || identity != "ModuleA.Record" {
+		t.Fatalf("source UDT identity = %q / %q", name, identity)
 	}
 
 	packedEnum, err := packed.Element(1)
