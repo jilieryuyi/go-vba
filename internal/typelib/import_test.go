@@ -1,0 +1,132 @@
+package typelib
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+func TestImportLibraryMapsFunctionAndImplementedTypeMetadata(t *testing.T) {
+	descriptor := LibraryDescriptor{
+		Identity: Identity{GUID: "{IMPORT-LIB}", Version: "1", LCID: "0"},
+		Name: "Imported",
+		Types: []TypeDescriptor{
+			{
+				Name: "IWidget", Kind: KindInterface, GUID: "{I-WIDGET}",
+				Members: []FunctionDescriptor{{
+					Name: "Open", Kind: MemberMethod, InvokeKind: InvokeMethod,
+					DISPID: 7, HasDISPID: true, ReturnType: "Long",
+					HelpString: "Open a widget",
+					Parameters: []ParameterDescriptor{{
+						Name: "path", Type: "String", Direction: DirectionIn,
+						Optional: true, HasDefault: true, Default: "",
+					}},
+				}},
+			},
+			{
+				Name: "Widget", Kind: KindCoClass,
+				ImplementedTypes: []ImplementedTypeDescriptor{
+					{Reference: TypeReference{Name: "IWidget"}, Flags: ImplTypeFlagDefault | ImplTypeFlagDefaultVTable},
+					{Reference: TypeReference{Name: "IEvents"}, Flags: ImplTypeFlagSource | ImplTypeFlagRestricted},
+				},
+			},
+			{Name: "IEvents", Kind: KindDispatch},
+		},
+	}
+	library, err := ImportLibrary(descriptor)
+	if err != nil {
+		t.Fatalf("ImportLibrary: %v", err)
+	}
+	widget, ok := library.FindType("Widget")
+	if !ok {
+		t.Fatal("CoClass not imported")
+	}
+	if widget.DefaultInterface != "IWidget" || widget.DefaultInterfaceRef == nil {
+		t.Fatalf("default interface = %#v / %#v", widget.DefaultInterface, widget.DefaultInterfaceRef)
+	}
+	if len(widget.ImplementedInterfaces) != 2 {
+		t.Fatalf("implemented interfaces = %d, want 2", len(widget.ImplementedInterfaces))
+	}
+	if !widget.ImplementedInterfaces[0].Default || !widget.ImplementedInterfaces[0].DefaultVTable {
+		t.Fatalf("default implementation flags lost: %#v", widget.ImplementedInterfaces[0])
+	}
+	if !widget.ImplementedInterfaces[1].Source || !widget.ImplementedInterfaces[1].Restricted {
+		t.Fatalf("source/restricted flags lost: %#v", widget.ImplementedInterfaces[1])
+	}
+	if len(widget.SourceInterfaceRefs) != 1 || widget.SourceInterfaceRefs[0].Name != "IEvents" {
+		t.Fatalf("source interface refs = %#v", widget.SourceInterfaceRefs)
+	}
+	if err := library.ValidateWithProvider(context.Background(), NewRegistry()); err != nil {
+		t.Fatalf("validate imported library: %v", err)
+	}
+	iface, _ := library.FindType("IWidget")
+	member, ok := iface.FindMember("Open")
+	if !ok || member.DISPID != 7 || member.ReturnType != "Long" || len(member.Parameters) != 1 {
+		t.Fatalf("imported method = %#v, %v", member, ok)
+	}
+	if !member.Parameters[0].Optional || !member.Parameters[0].HasDefault || member.Parameters[0].Direction != DirectionIn {
+		t.Fatalf("parameter flags lost: %#v", member.Parameters[0])
+	}
+}
+
+func TestImportLibraryClonesExternalImplementationIdentity(t *testing.T) {
+	external := Identity{GUID: "{EXTERNAL}", Version: "2", LCID: "0"}
+	library, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{LOCAL}", Version: "1", LCID: "0"},
+		Name: "Local",
+		References: []Identity{external},
+		Types: []TypeDescriptor{{
+			Name: "Widget", Kind: KindCoClass,
+			ImplementedTypes: []ImplementedTypeDescriptor{{
+				Reference: TypeReference{Name: "IExternal", Library: &external},
+				Flags: ImplTypeFlagDefault,
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	external.GUID = "{MUTATED}"
+	if got := library.Types[0].ImplementedInterfaces[0].Reference.Library.GUID; got != "{EXTERNAL}" {
+		t.Fatalf("import retained caller-owned identity pointer: %q", got)
+	}
+	library.Types[0].ImplementedInterfaces[0].Reference.Library.GUID = "{CHANGED}"
+	if got := library.DefaultInterfaceRef; got != nil {
+		t.Fatalf("unexpected default descriptor: %#v", got)
+	}
+}
+
+func TestImportLibraryRejectsConflictingDefaultInterfaces(t *testing.T) {
+	_, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{DUP}", Version: "1", LCID: "0"},
+		Name: "Duplicate",
+		Types: []TypeDescriptor{{
+			Name: "Widget", Kind: KindCoClass,
+			ImplementedTypes: []ImplementedTypeDescriptor{
+				{Reference: TypeReference{Name: "IFirst"}, Flags: ImplTypeFlagDefault},
+				{Reference: TypeReference{Name: "ISecond"}, Flags: ImplTypeFlagDefault},
+			},
+		}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "multiple default") {
+		t.Fatalf("error = %v, want multiple default interface error", err)
+	}
+}
+
+func TestImportLibraryRejectsUndeclaredExternalImplementedInterface(t *testing.T) {
+	external := Identity{GUID: "{NOT-DECLARED}", Version: "1", LCID: "0"}
+	_, err := ImportLibrary(LibraryDescriptor{
+		Identity: Identity{GUID: "{LOCAL}", Version: "1", LCID: "0"},
+		Name: "Local",
+		Types: []TypeDescriptor{{
+			Name: "Widget", Kind: KindCoClass,
+			ImplementedTypes: []ImplementedTypeDescriptor{{
+				Reference: TypeReference{Name: "IExternal", Library: &external},
+				Flags: ImplTypeFlagDefault,
+			}},
+		}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "undeclared type library") {
+		t.Fatalf("error = %v, want undeclared external library error", err)
+	}
+}
