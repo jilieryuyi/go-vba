@@ -240,7 +240,6 @@ func (tx *memoryHostTransaction) commit() error {
 		tx.store.values[key] = value
 	}
 	if len(tx.staged) > 0 {
-		tx.store.version++
 		for key := range tx.staged {
 			tx.store.locationVersions[key]++
 		}
