@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"encoding/binary"
 	"testing"
 	"unsafe"
 )
@@ -84,4 +85,37 @@ func TestBuildNativeDISPPARAMSRejectsNamedCountMismatch(t *testing.T) {
 	if _, err := BuildNativeAutomationDispatchParameters(call, &scope); err == nil {
 		t.Fatal("named DISPID count mismatch unexpectedly accepted")
 	}
+}
+
+
+type nativeDispatchByRefTestReference struct { value Variant }
+func (reference *nativeDispatchByRefTestReference) Read() (Variant, error) { return reference.value.Clone(), nil }
+func (reference *nativeDispatchByRefTestReference) Write(value Variant) error { reference.value = value.Clone(); return nil }
+func (reference *nativeDispatchByRefTestReference) DispatchReferenceIdentity() any { return "native-dispatch-byref-test" }
+
+func TestBuildNativeDISPPARAMSVariantByRefAndWriteback(t *testing.T) {
+	reference := &nativeDispatchByRefTestReference{value: Long(1)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "value", Value: Long(1), ByReference: true,
+			Reference: reference, AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	layout := &native.arguments.layouts[0]
+	if layout.vt != uint16(AutomationVTVariant|AutomationVTByRef) {
+		t.Fatalf("argument VARTYPE = %#x, want VT_VARIANT|VT_BYREF", layout.vt)
+	}
+	pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+	if pointer == 0 { t.Fatal("ByRef VARIANT pointer is NULL") }
+	cell := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	if cell.vt != uint16(AutomationVTI4) { t.Fatalf("initial pointed VARIANT VARTYPE = %#x, want VT_I4", cell.vt) }
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "COM updated"}, cell); err != nil { t.Fatal(err) }
+	if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+	if got, err := reference.value.Text(); err != nil || got != "COM updated" {
+		t.Fatalf("caller reference = %q, err=%v", got, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
