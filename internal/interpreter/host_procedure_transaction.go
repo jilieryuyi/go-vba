@@ -21,6 +21,7 @@ type hostArgumentTransactionScope struct {
 func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
 	descriptors := make(map[int]runtime.HostArgumentTransactionDescriptor)
 	var coordinatorID, domain string
+	coordinatorIdentityChecked := false
 	var locationByIdentity = make(map[string]runtime.HostArgumentTransactionLocation)
 	hasTransaction := false
 	for inputIndex, parameterIndex := range positions {
@@ -47,12 +48,15 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 			descriptor.Location.Identity == "" || isNilHostTransactionHandle(descriptor.Location.Handle) {
 			return nil, fmt.Errorf("%w: incomplete Host transaction descriptor for argument %d", ErrUnsupportedArgument, inputIndex+1)
 		}
-		coordinatorIdentity, identityErr := sampleHostTransactionCoordinatorIdentity(descriptor.Coordinator)
-		if identityErr != nil {
-			return nil, fmt.Errorf("sample Host transaction coordinator identity for argument %d: %w", inputIndex+1, identityErr)
-		}
-		if coordinatorIdentity != descriptor.CoordinatorID {
-			return nil, fmt.Errorf("%w: Host transaction coordinator identity mismatch for argument %d", ErrUnsupportedArgument, inputIndex+1)
+		if !coordinatorIdentityChecked {
+			coordinatorIdentity, identityErr := sampleHostTransactionCoordinatorIdentity(descriptor.Coordinator)
+			if identityErr != nil {
+				return nil, fmt.Errorf("sample Host transaction coordinator identity for argument %d: %w", inputIndex+1, identityErr)
+			}
+			if coordinatorIdentity != descriptor.CoordinatorID {
+				return nil, fmt.Errorf("%w: Host transaction coordinator identity mismatch for argument %d", ErrUnsupportedArgument, inputIndex+1)
+			}
+			coordinatorIdentityChecked = true
 		}
 		if len(parameters[parameterIndex].Dimensions) != 0 || parameters[parameterIndex].IsArray {
 			return nil, fmt.Errorf("%w: Host array transaction descriptors require the combined array transaction contract", ErrUnsupportedArgument)
