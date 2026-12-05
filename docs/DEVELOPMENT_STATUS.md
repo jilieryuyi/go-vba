@@ -10701,3 +10701,8 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 ### CI evidence for LSet primitive
 
 - Push workflow run `47535272541` (run 8101) concluded failure. Both Go 1.23 jobs returned `steps: null` and no log URL. The available evidence does not identify a failing test or establish whether the test commands executed; implementation tests remain unverified.
+
+## 2026-12-05 — Nested destination identity in LSet
+
+- Added a regression test proving that LSet byte reinterpretation preserves both the destination record identity and nested UDT declaration identity while updating nested field values.
+- Test commit: `85c6b5f`. This is Runtime-level coverage only; source-level `LSet` syntax and execution are not yet implemented. Test execution remains unverified pending usable CI logs.
