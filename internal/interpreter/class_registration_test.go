@@ -1337,6 +1337,17 @@ func TestRegisterClassModuleRejectsIncompatibleImplementsPropertySignatures(t *t
 				},
 			},
 		},
+		{
+			name: "Property Set object value type",
+			contractAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "FirstObject", IsObject: true}, Passing: ast.ByVal}},
+			},
+			actualAccessor: &ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IPropertyContract_Child",
+				Parameters: []*ast.Parameter{{Name: "replacement", Type: &ast.TypeReference{Name: "SecondObject", IsObject: true}, Passing: ast.ByVal}},
+			},
+		},
 	}
 
 	for _, test := range tests {
