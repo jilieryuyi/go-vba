@@ -1,3 +1,17 @@
+## 2026-12-05 — Transaction domains and nested invocation savepoints
+
+- Added test-only savepoint support to the in-memory transaction model. Savepoints snapshot the staged overlay while retaining the outer Begin snapshot.
+- Added `TestMemoryHostNestedInvocationRollbackPreservesOuterStaging`: an inner invocation stages a value then fails; after rollback-to-savepoint, the outer staged value remains, the inner value reverts to the Begin snapshot, and the outer call can continue and Commit.
+- Added `TestMemoryHostNestedInvocationSuccessReleasesSavepointAndKeepsWrites`: successful nested writes remain staged for the outer Commit.
+- Added a capability-negotiation model requiring every location to resolve to the same non-empty coordinator identity and transaction-domain identity before Begin; canonical aliases are deduplicated.
+- Added `TestMemoryHostTransactionRejectsCoordinatorAndDomainMismatch` for different coordinators, different domains, and missing domain identity; added `TestMemoryHostTransactionNegotiationDeduplicatesAliasesWithinOneDomain`.
+- Updated `docs/HOST_TRANSACTION_DESIGN.md` with all-or-nothing domain negotiation and a proposed nested policy: reuse the outer transaction/snapshot, use savepoints for nested error recovery, and commit only at the outermost boundary. This remains a design proposal pending validation against actual Session re-entrancy and VBA error-handler behavior.
+- Code commits: `8275f15cf269aa3485873625c4caba7812fd231a` (savepoint model) and `1398bf42a28453f238c3455b9198c5870bd30785` (domain negotiation tests); design doc commit: `4a83063d5c20596b1c1b49d3ff84e69f74b47220`.
+- Validation: not locally run; inspect Actions for runner allocation and logs. The model remains test-only and does not implement production coordinator integration.
+- Next: inspect Session/Host invocation re-entrancy and error-frame handling to determine where a transaction context stack/savepoint boundary can live; then add a public API conformance prototype without wiring it into production execution yet.
+
+---
+
 ## 2026-12-05 — Transaction begin/read/stage and alias fixture coverage
 
 - Added fault injection for Begin, Read, and Stage to the in-memory transaction model.
