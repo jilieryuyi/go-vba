@@ -133,9 +133,9 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"Trim":        builtinTrim(0),
 		"LTrim":       builtinTrim(-1),
 		"RTrim":       builtinTrim(1),
-		"InStr":       builtinInStr,
+		"InStr": func(args []runtime.Variant) (runtime.Variant, error) { return builtinInStr(args, c.Options.Compare) },
 		"StrComp": func(args []runtime.Variant) (runtime.Variant, error) { return builtinStrComp(args, c.Options.Compare) },
-		"Replace":     builtinReplace,
+		"Replace": func(args []runtime.Variant) (runtime.Variant, error) { return builtinReplace(args, c.Options.Compare) },
 		"Split":       builtinSplit,
 		"Join":        builtinJoin,
 		"StrReverse":  builtinStrReverse,
@@ -143,7 +143,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"String":      builtinStringRepeat,
 		"AscW":        builtinAscW,
 		"ChrW":        builtinChrW,
-		"InStrRev":    builtinInStrRev,
+		"InStrRev": func(args []runtime.Variant) (runtime.Variant, error) { return builtinInStrRev(args, c.Options.Compare) },
 		"Abs":         builtinMathUnary("Abs", math.Abs),
 		"Sgn":         builtinSgn,
 		"Int":         builtinMathUnary("Int", math.Floor),
@@ -589,12 +589,12 @@ func builtinStrComp(arguments []runtime.Variant, moduleMode semantic.CompareMode
 	}
 }
 
-func builtinInStr(arguments []runtime.Variant) (runtime.Variant, error) {
+func builtinInStr(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
 	if err := requireBuiltinArity("InStr", arguments, 2, 4); err != nil {
 		return runtime.Variant{}, err
 	}
 	start := int64(1)
-	compare := int64(0)
+	compare := int64(-1)
 	index := 0
 	if len(arguments) >= 3 {
 		var err error
@@ -622,8 +622,11 @@ func builtinInStr(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err != nil {
 		return runtime.Variant{}, err
 	}
+	if compare == -1 { compare = int64(moduleMode) }
 	if compare == 1 {
 		haystack, needle = strings.ToLower(haystack), strings.ToLower(needle)
+	} else if compare == 2 {
+		return runtime.Variant{}, ErrUnsupportedCompare
 	} else if compare != 0 {
 		return runtime.Variant{}, fmt.Errorf("InStr: unsupported compare mode %d", compare)
 	}
@@ -640,8 +643,8 @@ func builtinInStr(arguments []runtime.Variant) (runtime.Variant, error) {
 	return runtime.Long(int32(utf8.RuneCountInString(prefix) + utf8.RuneCountInString(tail[:found]) + 1)), nil
 }
 
-func builtinReplace(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Replace", arguments, 3, 7); err != nil {
+func builtinReplace(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Replace", arguments, 3, 6); err != nil {
 		return runtime.Variant{}, err
 	}
 	expression, err := builtinStringArgument("Replace", arguments[0])
@@ -656,7 +659,7 @@ func builtinReplace(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	start, count, compare := int64(1), int64(-1), int64(0)
+	start, count, compare := int64(1), int64(-1), int64(-1)
 	if len(arguments) > 3 {
 		start, err = builtinIntegerArgument("Replace", arguments[3])
 		if err != nil {
@@ -675,9 +678,11 @@ func builtinReplace(arguments []runtime.Variant) (runtime.Variant, error) {
 			return runtime.Variant{}, err
 		}
 	}
-	if start < 1 || count < -1 || (compare != 0 && compare != 1) {
+	if compare == -1 { compare = int64(moduleMode) }
+	if start < 1 || count < -1 || (compare != 0 && compare != 1 && compare != 2) {
 		return runtime.Variant{}, fmt.Errorf("Replace: invalid start, count, or compare argument")
 	}
+	if compare == 2 { return runtime.Variant{}, ErrUnsupportedCompare }
 	runes := []rune(expression)
 	if start > int64(len(runes))+1 {
 		return runtime.String(expression), nil
@@ -854,17 +859,19 @@ func builtinChrW(arguments []runtime.Variant) (runtime.Variant, error) {
 }
 
 // InStrRev searches backwards; the optional start argument precedes both strings.
-func builtinInStrRev(arguments []runtime.Variant) (runtime.Variant, error) {
+func builtinInStrRev(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
 	if err := requireBuiltinArity("InStrRev", arguments, 2, 4); err != nil { return runtime.Variant{}, err }
 	haystack, err := builtinStringArgument("InStrRev", arguments[0]); if err != nil { return runtime.Variant{}, err }
 	needle, err := builtinStringArgument("InStrRev", arguments[1]); if err != nil { return runtime.Variant{}, err }
-	start, compare := int64(-1), int64(0)
+	start, compare := int64(-1), int64(-1)
 	if len(arguments) >= 3 {
 		start, err = builtinIntegerArgument("InStrRev", arguments[2]); if err != nil { return runtime.Variant{}, err }
 	}
 	if len(arguments) == 4 {
 		compare, err = builtinIntegerArgument("InStrRev", arguments[3]); if err != nil { return runtime.Variant{}, err }
 	}
+	if compare == -1 { compare = int64(moduleMode) }
+	if compare == 2 { return runtime.Variant{}, ErrUnsupportedCompare }
 	if compare != 0 && compare != 1 { return runtime.Variant{}, fmt.Errorf("InStrRev: unsupported compare mode %d", compare) }
 	length := int64(utf8.RuneCountInString(haystack))
 	if start == -1 || start > length { start = length }
