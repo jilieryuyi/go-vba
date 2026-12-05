@@ -500,3 +500,38 @@ func TestLibraryValidatePropertyAccessorFamilyContracts(t *testing.T) {
 		})
 	}
 }
+
+
+func TestLibraryValidateRejectsMalformedPropertyAccessorDescriptors(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(*Library)
+		want string
+	}{
+		{
+			name: "put without value parameter",
+			edit: func(library *Library) {
+				library.Types[0].Members = []Member{{
+					Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+				}}
+			},
+			want: "must declare a final value parameter",
+		},
+		{
+			name: "property invoke kind on method",
+			edit: func(library *Library) {
+				library.Types[0].Members[0].InvokeKind = InvokePropertyGet
+			},
+			want: "but is not a property",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			library := sampleLibrary()
+			test.edit(library)
+			if err := library.Validate(); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("validation error = %v, want substring %q", err, test.want)
+			}
+		})
+	}
+}
