@@ -1,3 +1,13 @@
+## 2026-12-05 — Host transaction invocation-context propagation
+
+- Added an external-package Session conformance test proving the exact caller-supplied `context.Context` reaches the transaction coordinator's `Begin` and transaction `Read`, `Stage`, and `Commit` callbacks. The test carries a private request-scoped value and fails if any callback receives a replacement/background context.
+- The test executes a real VBA procedure through `Session.InvokePublicProcedureWithHostArgumentsContext`, commits the ByRef value, and checks the single Begin/Commit/Close lifecycle.
+- Code/test commit: `518086c194ddffe19d87c1e1c1e91c3b5b480d4a`.
+- GitHub Actions lookup for this exact push commit currently returns no workflow runs. No local Go test, gofmt, race, or vet result is available. The new test is committed but **unverified**; do not infer success from commit creation.
+- Next: obtain a usable Go 1.23 runner; then extend cancellation coverage to prove a canceled invocation does not publish staged Host writes and still closes/rolls back according to the transaction lifecycle.
+
+---
+
 ## 2026-12-05 — External mixed conflict and ByRef alias conformance
 
 - Added `TestExternalHostAdapterRejectsMixedScalarArrayConflictWithoutPartialCommit`: after staging a scalar update and an array value/metadata replacement, a competing Host writer changes the array version. Commit must reject the complete transaction; the scalar remains unchanged and the competing array value/metadata remain intact.
