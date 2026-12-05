@@ -198,3 +198,55 @@ func TestPlanHostProcedureArgumentPositionsSharesProcedureRules(t *testing.T) {
 		})
 	}
 }
+
+
+func TestSourceAndHostArgumentPlanningStayInLockstep(t *testing.T) {
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "optional", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}
+	tests := []struct {
+		name string
+		inputs []hostArgumentBindingInput
+		want []int
+		wantErr error
+	}{
+		{name: "mixed fixed and ParamArray", inputs: []hostArgumentBindingInput{{}, {}, {}}, want: []int{0, 1, -1}},
+		{name: "named fixed parameters", inputs: []hostArgumentBindingInput{{Name: "OPTIONAL"}, {Name: "first"}}, want: []int{1, 0}},
+		{name: "named ParamArray is rejected", inputs: []hostArgumentBindingInput{{Name: "tail"}}, wantErr: ErrUnsupportedArgument},
+		{name: "required argument omitted", inputs: []hostArgumentBindingInput{{Name: "optional"}}, wantErr: runtime.ErrArgumentNotOptional},
+		{name: "positional after named rejected", inputs: []hostArgumentBindingInput{{Name: "first"}, {}}, wantErr: runtime.ErrWrongNumberOfArguments},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			hostPositions, hostErr := planHostProcedureArgumentPositions(parameters, tc.inputs, 2, "Parity")
+			arguments := make([]*ast.Argument, len(tc.inputs))
+			for i, input := range tc.inputs {
+				value := ast.Expression(parseExpressionForContext("1"))
+				if input.Missing {
+					value = &ast.MissingExpression{}
+				}
+				arguments[i] = &ast.Argument{Name: input.Name, Value: value}
+			}
+			sourcePositions, sourceErr := planProcedureArgumentPositions(parameters, arguments, 2, "Parity")
+			if tc.wantErr != nil {
+				if !errors.Is(hostErr, tc.wantErr) || !errors.Is(sourceErr, tc.wantErr) {
+					t.Fatalf("source error = %v, host error = %v, want both to wrap %v", sourceErr, hostErr, tc.wantErr)
+				}
+				return
+			}
+			if hostErr != nil || sourceErr != nil {
+				t.Fatalf("source error = %v, host error = %v", sourceErr, hostErr)
+			}
+			if len(hostPositions) != len(tc.want) || len(sourcePositions) != len(tc.want) {
+				t.Fatalf("source positions = %v, host positions = %v, want %v", sourcePositions, hostPositions, tc.want)
+			}
+			for i := range tc.want {
+				if hostPositions[i] != tc.want[i] || sourcePositions[i] != tc.want[i] {
+					t.Fatalf("source positions = %v, host positions = %v, want %v", sourcePositions, hostPositions, tc.want)
+				}
+			}
+		})
+	}
+}
