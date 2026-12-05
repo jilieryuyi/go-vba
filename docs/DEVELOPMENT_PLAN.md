@@ -3362,3 +3362,6 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - [ ] Add Office-style TypeLib fixtures and end-to-end provider validation.
 - [ ] Run gofmt, tests, race, and vet on an allocated runner.
 - Commits: fada66b, 8b29d94, 7ad455a, fcdc2ca, 62d31fa, 7d07710, f9fad76, 7c16e02.
+
+
+Clarification on ByRef layering: the interpreter/runtime already contains substantial ByRef argument binding, alias grouping, Host argument leases/transactions, and array-reference handling (for example internal/interpreter/argument_binding_plan.go, internal/runtime/host_argument_lease.go, and internal/runtime/array_reference.go). The new TypeLib AutomationValue.ReferenceID is a portable metadata/snapshot identity field; it does not replace or reimplement those runtime reference and transaction mechanisms. The next integration step should connect imported COM parameter metadata to the existing runtime argument-binding contracts rather than build a second reference-cell subsystem.
