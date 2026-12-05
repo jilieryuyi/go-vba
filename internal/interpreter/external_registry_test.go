@@ -3686,3 +3686,24 @@ func TestChainedExternalPropertyByRefAndByValRemainDistinct(t *testing.T) {
 		t.Fatalf("document dispatch sequence = %#v, want Item Get then Item Put", document.requests)
 	}
 }
+
+
+func TestExternalPropertyReferenceIdentityIncludesTypeAndDISPID(t *testing.T) {
+	receiver := &struct{}{}
+	args := []semantic.ExternalArgument{{Name: "index", Value: runtime.Long(3)}}
+	first := &semantic.BoundExternalMember{TypeName: "IFirst", Member: typelib.Member{DISPID: 7, HasDISPID: true}}
+	equivalent := &semantic.BoundExternalMember{TypeName: "ifirst", Member: typelib.Member{DISPID: 7, HasDISPID: true}}
+	otherType := &semantic.BoundExternalMember{TypeName: "ISecond", Member: typelib.Member{DISPID: 7, HasDISPID: true}}
+	otherDISPID := &semantic.BoundExternalMember{TypeName: "IFirst", Member: typelib.Member{DISPID: 8, HasDISPID: true}}
+
+	identity := externalPropertyReferenceIdentity(receiver, first, "Item", args)
+	if identity != externalPropertyReferenceIdentity(receiver, equivalent, "item", args) {
+		t.Fatal("equivalent TypeLib property descriptors did not share reference identity")
+	}
+	if identity == externalPropertyReferenceIdentity(receiver, otherType, "Item", args) {
+		t.Fatal("same-named members on different TypeLib types shared reference identity")
+	}
+	if identity == externalPropertyReferenceIdentity(receiver, otherDISPID, "Item", args) {
+		t.Fatal("different DISPIDs shared reference identity")
+	}
+}
