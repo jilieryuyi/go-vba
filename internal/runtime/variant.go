@@ -251,6 +251,18 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 		// containing either) require graph validation before any write. Keep
 		// this ahead of scalar conversion so nested array declarations are
 		// never accidentally treated as ordinary Variant coercions.
+		if enumName, enumIdentity, isEnum := v.arrayDefault.EnumType(); isEnum && value.Kind() == LongKind {
+			if _, gotIdentity, tagged := value.EnumType(); tagged {
+				if gotIdentity != enumIdentity {
+					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+				}
+			} else {
+				value, err = value.WithEnumType(enumName, enumIdentity)
+				if err != nil {
+					return err
+				}
+			}
+		}
 		if hasDeclaredIdentity(*v.arrayDefault) {
 			if err := validateUDTIdentityGraph(*v.arrayDefault, value); err != nil {
 				return err
