@@ -24,6 +24,7 @@ type NativeAutomationByRefArgument struct {
 	cell *AutomationReferenceCell
 	base AutomationVARTYPE
 	pointer uintptr
+	variantCell bool
 	writeback func(Variant) error
 }
 
@@ -33,25 +34,26 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		return nil, fmt.Errorf("native ByRef builder requires a VT_BYREF reference descriptor")
 	}
 	base := value.VARTYPE &^ AutomationVTByRef
-	if !nativeAutomationByRefScalarSupported(base) {
+	if base != AutomationVTVariant && !nativeAutomationByRefScalarSupported(base) {
 		return nil, fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
 	}
 	initial, _, err := value.Reference.Read()
 	if err != nil { return nil, err }
 	if err := initial.Validate(); err != nil { return nil, err }
-	if initial.VARTYPE != base { return nil, fmt.Errorf("ByRef cell contains VARTYPE %#x, want %#x", initial.VARTYPE, base) }
-	// Allocate an eight-byte cell for every supported scalar. The pointed-to
-	// COM type still controls the bytes consumed; the extra tail keeps the
-	// common fixed-width encoder from writing beyond a narrow allocation.
+	if base != AutomationVTVariant && initial.VARTYPE != base { return nil, fmt.Errorf("ByRef cell contains VARTYPE %#x, want %#x", initial.VARTYPE, base) }
+	// VARIANT is 24 bytes on Windows/amd64; scalar cells use an eight-byte
+	// allocation to cover the largest supported scalar payload.
 	size := uintptr(8)
+	if base == AutomationVTVariant { size = unsafe.Sizeof(nativeVARIANTARGLayout{}) }
 	if err := procCoTaskMemAlloc.Find(); err != nil { return nil, err }
 	pointer, _, callErr := procCoTaskMemAlloc.Call(size)
 	if pointer == 0 {
 		if callErr != syscall.Errno(0) { return nil, fmt.Errorf("CoTaskMemAlloc: %w", callErr) }
 		return nil, fmt.Errorf("CoTaskMemAlloc returned NULL")
 	}
-	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer}
+	result := &NativeAutomationByRefArgument{cell:value.Reference, base:base, pointer:pointer, variantCell:base == AutomationVTVariant}
 	if err := result.writeNative(initial); err != nil {
+		if result.variantCell { _ = result.clearVariantCell() }
 		procCoTaskMemFree.Call(pointer)
 		return nil, err
 	}
@@ -74,6 +76,11 @@ func nativeAutomationByRefScalarSupported(value AutomationVARTYPE) bool {
 
 func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue) error {
 	if argument == nil || argument.pointer == 0 { return fmt.Errorf("native ByRef storage is closed") }
+	if argument.base == AutomationVTVariant {
+		if err := argument.clearVariantCell(); err != nil { return err }
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer))
+		return populateNativeAutomationVariantArg(value, layout)
+	}
 	if value.VARTYPE != argument.base { return fmt.Errorf("native ByRef storage expects VARTYPE %#x, got %#x", argument.base, value.VARTYPE) }
 	bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 	for i := range bytes { bytes[i] = 0 }
@@ -96,6 +103,9 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 
 func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, error) {
 	if argument == nil || argument.pointer == 0 { return AutomationValue{}, fmt.Errorf("native ByRef storage is closed") }
+	if argument.base == AutomationVTVariant {
+		return automationValueFromNativeVariant((*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer)))
+	}
 	bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 	value := AutomationValue{VARTYPE:argument.base}
 	switch argument.base {
@@ -144,9 +154,20 @@ func (argument *NativeAutomationByRefArgument) VARTYPE() AutomationVARTYPE {
 	return argument.base | AutomationVTByRef
 }
 
+func (argument *NativeAutomationByRefArgument) clearVariantCell() error {
+	if argument == nil || !argument.variantCell || argument.pointer == 0 { return nil }
+	if err := procVariantClear.Find(); err != nil { return err }
+	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer))
+	hr, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(layout)))
+	runtime.KeepAlive(argument)
+	if int32(uint32(hr)) < 0 { return fmt.Errorf("VariantClear ByRef VARIANT failed with HRESULT %#x", uint32(hr)) }
+	return nil
+}
+
 func (argument *NativeAutomationByRefArgument) Close() error {
 	if argument == nil || argument.pointer == 0 { return nil }
 	if err := procCoTaskMemFree.Find(); err != nil { return err }
+	if err := argument.clearVariantCell(); err != nil { return err }
 	pointer := argument.pointer
 	argument.pointer = 0
 	procCoTaskMemFree.Call(pointer)
