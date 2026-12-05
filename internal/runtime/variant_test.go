@@ -831,3 +831,69 @@ func TestSetArrayAtValidatesEnumIdentityThroughNestedUDTArrayFields(t *testing.T
 		t.Fatalf("missing nested Enum metadata error = %v, want ErrTypeMismatch", err)
 	}
 }
+
+func TestSetArrayAtValidatesDirectEnumIdentity(t *testing.T) {
+	enumDefault, err := Long(0).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 1}}, enumDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := Long(7)
+	if err := values.SetArrayAt([]int64{1}, plain); err == nil {
+		t.Fatal("array assignment accepted a Long value that lost its Enum declaration identity")
+	}
+	if got, _ := values.ArrayAt([]int64{1}); func() bool { n, _ := got.Int64(); return n != 0 }() {
+		t.Fatal("rejected untagged Enum assignment changed the array element")
+	}
+	foreign, err := Long(8).WithEnumType("Mode", "other-project.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{1}, foreign); !errors.Is(err, ErrTypeMismatch) {
+		t.Fatalf("foreign Enum assignment error = %v, want ErrTypeMismatch", err)
+	}
+	valid, err := Long(9).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := values.SetArrayAt([]int64{1}, valid); err != nil {
+		t.Fatalf("matching Enum assignment rejected: %v", err)
+	}
+}
+
+func TestSetArrayAtValidatesNestedArrayEnumIdentity(t *testing.T) {
+	enumDefault, err := Long(0).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	innerDefault := UnallocatedArrayWithDefault(enumDefault)
+	outer, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, innerDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	makeInner := func(value Variant) Variant {
+		inner, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inner
+	}
+	foreign, err := Long(2).WithEnumType("Mode", "other-project.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := outer.SetArrayAt([]int64{0}, makeInner(foreign)); !errors.Is(err, ErrTypeMismatch) {
+		t.Fatalf("nested foreign Enum assignment error = %v, want ErrTypeMismatch", err)
+	}
+	valid, err := Long(3).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := outer.SetArrayAt([]int64{0}, makeInner(valid)); err != nil {
+		t.Fatalf("nested matching Enum assignment rejected: %v", err)
+	}
+}
