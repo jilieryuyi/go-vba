@@ -989,19 +989,8 @@ func validateHostArrayReadSnapshot(parameter *ast.Parameter, value runtime.Varia
 	if parameter != nil && parameter.Name != "" {
 		name = parameter.Name
 	}
-	if value.Kind() != runtime.ArrayKind {
-		return fmt.Errorf("%w: Host ByRef array %s read returned %s", ErrUnsupportedArgument, name, value.Kind())
-	}
-	bounds, err := value.ArrayBounds()
-	if err != nil {
-		return fmt.Errorf("inspect Host array %s bounds: %w", name, err)
-	}
-	if !equalHostArrayBounds(bounds, metadata.Bounds) {
-		return fmt.Errorf("%w: Host array %s storage bounds differ from declared metadata", ErrUnsupportedArgument, name)
-	}
-	defaultValue, err := value.ArrayElementDefault()
-	if err != nil || !equalHostArrayElementDeclaration(metadata.ElementDefault, defaultValue) {
-		return fmt.Errorf("%w: Host array %s storage element declaration differs from declared metadata", ErrUnsupportedArgument, name)
+	if err := metadata.ValidateValue(value); err != nil {
+		return fmt.Errorf("%w: Host array %s snapshot does not match declaration metadata: %v", ErrUnsupportedArgument, name, err)
 	}
 	return nil
 }
