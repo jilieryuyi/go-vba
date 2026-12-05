@@ -362,6 +362,9 @@ func (l *Library) ResolveTypeReference(name string) (canonical string, resolved 
 		if target == "" {
 			return "", nil, fmt.Errorf("type alias %q has no base type", typ.Name)
 		}
+		if typ.BaseTypeLibrary != nil {
+			return "", nil, fmt.Errorf("type alias %q requires cross-library resolution", typ.Name)
+		}
 		current = target
 	}
 }
@@ -540,12 +543,40 @@ func sameAutomationTypeReference(library *Library, left, right string) bool {
 	if library == nil {
 		return strings.EqualFold(strings.TrimSpace(left), strings.TrimSpace(right))
 	}
+	// Validate() has no provider and therefore cannot resolve explicit
+	// cross-library aliases. Defer those comparisons to provider-aware
+	// validation rather than accidentally resolving a same-named local type.
+	if hasExternalAliasReference(library, left) || hasExternalAliasReference(library, right) {
+		return true
+	}
 	leftKey, _, leftErr := library.ResolveTypeReference(left)
 	rightKey, _, rightErr := library.ResolveTypeReference(right)
 	if leftErr != nil || rightErr != nil {
 		return false
 	}
 	return leftKey == rightKey
+}
+
+func hasExternalAliasReference(library *Library, name string) bool {
+	if library == nil {
+		return false
+	}
+	seen := make(map[string]bool)
+	for {
+		key := strings.ToLower(strings.TrimSpace(name))
+		if key == "" || seen[key] {
+			return false
+		}
+		seen[key] = true
+		typ, ok := library.FindType(name)
+		if !ok || typ.Kind != KindAlias {
+			return false
+		}
+		if typ.BaseTypeLibrary != nil {
+			return true
+		}
+		name = typ.BaseType
+	}
 }
 
 // sameAutomationPropertyIndexParameters ignores the final value parameter
