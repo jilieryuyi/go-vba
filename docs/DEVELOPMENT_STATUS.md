@@ -1,3 +1,12 @@
+## 2026-12-05 — Invalid Resume Label preserves pending recovery state
+
+- Fixed procedure-level `Execute` ordering: resolve a named Resume target before consuming saved nested, retry, or loop continuations. A missing target now returns its label-resolution error without discarding those pending recovery states or invoking the loop callback.
+- Added `TestInvalidResumeLabelPreservesPendingRecoveryState`, asserting nested Resume Next, plain Resume retry, and loop continuation state remain installed and the loop callback is not called.
+- Commits: runtime `292259bf15581e8ef5695f1fe1ae5c2a1966beb2`; regression `f41be387785804a418ba6757c8cd0444eda5a37f` / `886f3affc511513c1521f192408cb45af1308816`; handoff `2d646ebe60c70321bb08eacd868c5508bcfd1be9`; devlog `7b19c91da47665db6be4568aa75ab69a00185c9a`.
+- Validation: no push workflow run was returned for the latest commit at the time of this update. The regression test is committed but not executed; do not report it as passing.
+- Next: test invalid Resume targets with an active nested handler, then exercise faults in Do pre/post conditions and mixed For Each/Do continuation paths.
+---
+
 ## 2026-12-05 — Mixed enumerators, Do/While, and Resume Label tests
 
 - Added TestOnErrorResumeComposesNestedForEachEnumerators: nested host-object For Each loops fault in the inner loop, then Resume must preserve both enumerator instances. The test asserts each VBAForEach() factory is called exactly once.
