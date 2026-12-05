@@ -3,58 +3,88 @@
 package runtime
 
 import (
-    "encoding/binary"
-    "math"
-    "testing"
+	"encoding/binary"
+	"math"
+	"testing"
 	"time"
-    "unsafe"
+	"unsafe"
 )
 
 func TestNativeAutomationVariantArgABIShape(t *testing.T) {
-    if got := NativeAutomationVariantArgSize(); got != 24 { t.Fatalf("VARIANTARG size = %d, want 24", got) }
-    if got := unsafe.Offsetof(nativeVARIANTARGLayout{}.alignment); got != 8 { t.Fatalf("union payload offset = %d, want 8-byte union start", got) }
+	if got := NativeAutomationVariantArgSize(); got != 24 {
+		t.Fatalf("VARIANTARG size = %d, want 24", got)
+	}
+	if got := unsafe.Offsetof(nativeVARIANTARGLayout{}.alignment); got != 8 {
+		t.Fatalf("union payload offset = %d, want 8-byte union start", got)
+	}
 }
 
 func TestBuildNativeAutomationVariantArgScalarPayloads(t *testing.T) {
-    cases := []struct { name string; value AutomationValue; wantType uint16; check func([]byte) bool }{
-        {"i4", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(-123)}, uint16(AutomationVTI4), func(b []byte) bool { return int32(binary.LittleEndian.Uint32(b[:4])) == -123 }},
-        {"bool", AutomationValue{VARTYPE: AutomationVTBool, Value: true}, uint16(AutomationVTBool), func(b []byte) bool { return binary.LittleEndian.Uint16(b[:2]) == 0xffff }},
-        {"r8", AutomationValue{VARTYPE: AutomationVTR8, Value: float64(3.25)}, uint16(AutomationVTR8), func(b []byte) bool { return math.Float64frombits(binary.LittleEndian.Uint64(b[:])) == 3.25 }},
-    }
-    for _, test := range cases { t.Run(test.name, func(t *testing.T) {
-        var scope AutomationResourceScope
-        value, err := BuildNativeAutomationVariantArg(test.value, &scope)
-        if err != nil { t.Fatal(err) }
-        if value.VARTYPE() != test.wantType { t.Fatalf("VARTYPE = %#x, want %#x", value.VARTYPE(), test.wantType) }
-        if !test.check(value.layout.unionBytes()[:]) { t.Fatalf("unexpected native payload: %x", value.layout.unionBytes()) }
-        if err := scope.Close(); err != nil { t.Fatal(err) }
-    }) }
+	cases := []struct {
+		name     string
+		value    AutomationValue
+		wantType uint16
+		check    func([]byte) bool
+	}{
+		{"i4", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(-123)}, uint16(AutomationVTI4), func(b []byte) bool { return int32(binary.LittleEndian.Uint32(b[:4])) == -123 }},
+		{"bool", AutomationValue{VARTYPE: AutomationVTBool, Value: true}, uint16(AutomationVTBool), func(b []byte) bool { return binary.LittleEndian.Uint16(b[:2]) == 0xffff }},
+		{"r8", AutomationValue{VARTYPE: AutomationVTR8, Value: float64(3.25)}, uint16(AutomationVTR8), func(b []byte) bool { return math.Float64frombits(binary.LittleEndian.Uint64(b[:])) == 3.25 }},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			var scope AutomationResourceScope
+			value, err := BuildNativeAutomationVariantArg(test.value, &scope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if value.VARTYPE() != test.wantType {
+				t.Fatalf("VARTYPE = %#x, want %#x", value.VARTYPE(), test.wantType)
+			}
+			if !test.check(value.layout.unionBytes()[:]) {
+				t.Fatalf("unexpected native payload: %x", value.layout.unionBytes())
+			}
+			if err := scope.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 }
 
 func TestBuildNativeAutomationVariantArgTransfersBSTRToVariantClear(t *testing.T) {
-    var scope AutomationResourceScope
-    value, err := BuildNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "A\x00中🙂Z"}, &scope)
-    if err != nil { t.Fatal(err) }
-    pointer := uintptr(binary.LittleEndian.Uint64(value.layout.unionBytes()[:]))
-    if pointer == 0 { t.Fatal("BSTR pointer is NULL") }
-    length, _, _ := procSysStringLen.Call(pointer)
-    if length != uintptr(NewAutomationBSTR("A\x00中🙂Z").Len()) { t.Fatalf("BSTR length = %d", length) }
-    if err := scope.Close(); err != nil { t.Fatal(err) }
-    if value.VARTYPE() != uint16(AutomationVTEmpty) { t.Fatalf("VariantClear left VARTYPE %#x", value.VARTYPE()) }
+	var scope AutomationResourceScope
+	value, err := BuildNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "A\x00中🙂Z"}, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := uintptr(binary.LittleEndian.Uint64(value.layout.unionBytes()[:]))
+	if pointer == 0 {
+		t.Fatal("BSTR pointer is NULL")
+	}
+	length, _, _ := procSysStringLen.Call(pointer)
+	if length != uintptr(NewAutomationBSTR("A\x00中🙂Z").Len()) {
+		t.Fatalf("BSTR length = %d", length)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if value.VARTYPE() != uint16(AutomationVTEmpty) {
+		t.Fatalf("VariantClear left VARTYPE %#x", value.VARTYPE())
+	}
 }
 
 func TestBuildNativeAutomationVariantArgRejectsUnsupportedPayloadKinds(t *testing.T) {
-    cases := []AutomationValue{
-        {VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}},
-        {VARTYPE: AutomationVTDispatch, Value: nil},
-        {VARTYPE: AutomationVTDecimal, Value: "1/2"},
-    }
-    for _, value := range cases {
-        var scope AutomationResourceScope
-        if _, err := BuildNativeAutomationVariantArg(value, &scope); err == nil { t.Fatalf("unsupported VARTYPE %#x accepted", value.VARTYPE) }
-    }
+	cases := []AutomationValue{
+		{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}},
+		{VARTYPE: AutomationVTDispatch, Value: nil},
+		{VARTYPE: AutomationVTDecimal, Value: "1/2"},
+	}
+	for _, value := range cases {
+		var scope AutomationResourceScope
+		if _, err := BuildNativeAutomationVariantArg(value, &scope); err == nil {
+			t.Fatalf("unsupported VARTYPE %#x accepted", value.VARTYPE)
+		}
+	}
 }
-
 
 func TestNativeAutomationVariantArgBufferUsesContiguousABIStride(t *testing.T) {
 	values := []AutomationValue{
@@ -81,9 +111,7 @@ func TestNativeAutomationVariantArgBufferUsesContiguousABIStride(t *testing.T) {
 			t.Fatalf("argument %d offset = %d, want contiguous offset %d", i, got, want)
 		}
 	}
-	if buffer.layouts[0].vt != uint16(AutomationVTI4) ||
-		buffer.layouts[1].vt != uint16(AutomationVTBool) ||
-		buffer.layouts[2].vt != uint16(AutomationVTBSTR) {
+	if buffer.layouts[0].vt != uint16(AutomationVTI4) || buffer.layouts[1].vt != uint16(AutomationVTBool) || buffer.layouts[2].vt != uint16(AutomationVTBSTR) {
 		t.Fatalf("unexpected rgvarg VARTYPE sequence: %#v", buffer.layouts)
 	}
 	if err := scope.Close(); err != nil {
