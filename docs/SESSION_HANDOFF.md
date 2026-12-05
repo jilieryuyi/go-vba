@@ -1404,3 +1404,16 @@ Next:
 1. Check whether the latest Actions failure is still runner allocation (runner_id=0 / no steps) or an actual compile/test failure.
 2. Continue the alias declaration matrix with UDT identity and fixed-length String width only after confirming the Enum regression compiles.
 3. Preserve the rule that incompatible aliases are rejected before Host callbacks.
+
+
+## 2026-12-06 continuation — Host fixed-length String alias width
+
+- Added a regression for two fixed-length String ByRef parameters with different widths that share one stable Host storage identity.
+- The test asserts preflight rejection before either Host wrapper is read or written; width is part of the declaration contract, not merely the Variant String kind.
+- Commits: `c981d5e1` (test), `7495f68e` (import fix). Devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_FIXED_STRING_ALIAS_WIDTH.md`.
+- Actions runs for both commits failed with empty step summaries and unavailable logs. Do not treat this as a confirmed test failure or pass.
+
+Next:
+1. Verify whether fixed-length String width is included in `hostByRefParameterTypeKey`; if not, implement it and retain this regression.
+2. Extend the alias matrix to UDT declaration identity and object/interface declaration identity.
+3. Obtain a functioning Go 1.23 runner and execute the focused test, full suite, race tests, and vet.
