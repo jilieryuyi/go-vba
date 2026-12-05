@@ -55,8 +55,7 @@ func (value *NativeAutomationBSTR) AutomationBSTR() (AutomationBSTR, error) {
 	value.mu.Lock()
 	defer value.mu.Unlock()
 	if value.ptr == 0 { return AutomationBSTR{}, nil }
-	length, _, callErr := procSysStringLen.Call(value.ptr)
-	if callErr != syscall.Errno(0) { return AutomationBSTR{}, fmt.Errorf("SysStringLen: %w", callErr) }
+	length, _, _ := procSysStringLen.Call(value.ptr)
 	units := make([]uint16, int(length))
 	if length > 0 {
 		native := unsafe.Slice((*uint16)(unsafe.Pointer(value.ptr)), int(length))
@@ -77,12 +76,12 @@ func (value *NativeAutomationBSTR) Register(scope *AutomationResourceScope) erro
 // Close releases the BSTR with SysFreeString. Repeated calls are harmless.
 func (value *NativeAutomationBSTR) Close() error {
 	if value == nil { return nil }
+	if err := procSysFreeString.Find(); err != nil { return err }
 	value.mu.Lock()
 	ptr := value.ptr
 	value.ptr = 0
 	value.mu.Unlock()
 	if ptr == 0 { return nil }
-	if err := procSysFreeString.Find(); err != nil { return err }
 	procSysFreeString.Call(ptr)
 	return nil
 }
