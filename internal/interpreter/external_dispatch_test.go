@@ -112,3 +112,40 @@ func TestBuildExternalDispatchRequestAcceptsEmptyParamArray(t *testing.T) {
 		t.Fatalf("empty ParamArray slot not preserved: %#v", request.Arguments[0])
 	}
 }
+
+
+func TestExternalVariableDispatchReferencesExposeSharedCellIdentity(t *testing.T) {
+	sharedCell := &variable{name: "counter", value: runtime.Long(1)}
+	first := &externalVariableReference{cell: sharedCell}
+	second := &externalVariableReference{cell: sharedCell}
+	other := &externalVariableReference{cell: &variable{name: "other", value: runtime.Long(9)}}
+
+	firstIdentity, ok := any(first).(runtime.DispatchReferenceIdentity)
+	if !ok {
+		t.Fatal("external variable reference does not expose dispatch identity")
+	}
+	secondIdentity, ok := any(second).(runtime.DispatchReferenceIdentity)
+	if !ok {
+		t.Fatal("second external variable reference does not expose dispatch identity")
+	}
+	otherIdentity, ok := any(other).(runtime.DispatchReferenceIdentity)
+	if !ok {
+		t.Fatal("distinct external variable reference does not expose dispatch identity")
+	}
+	if firstIdentity.DispatchReferenceIdentity() != secondIdentity.DispatchReferenceIdentity() {
+		t.Fatal("separate wrappers for the same VBA variable must expose identical storage identity")
+	}
+	if firstIdentity.DispatchReferenceIdentity() == otherIdentity.DispatchReferenceIdentity() {
+		t.Fatal("different VBA variables must expose different storage identities")
+	}
+	if err := first.Write(runtime.Long(27)); err != nil {
+		t.Fatalf("write through first alias: %v", err)
+	}
+	value, err := second.Read()
+	if err != nil {
+		t.Fatalf("read through second alias: %v", err)
+	}
+	if got, _ := value.Int64(); got != 27 {
+		t.Fatalf("second alias read %v after first alias write, want 27", value)
+	}
+}
