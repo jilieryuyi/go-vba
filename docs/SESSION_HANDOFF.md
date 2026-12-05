@@ -1,3 +1,13 @@
+## 2026-12-05 — HostError/HRESULT dispatch handoff
+
+- Added end-to-end registered external dispatch tests for explicit HostError metadata and native HRESULT classification.
+- The HostError case checks `Err.Number`, `Description`, `Source`, `HelpFile`, and `HelpContext`; the HRESULT case checks `DISP_E_UNKNOWNNAME` maps to VBA error 438 and preserves the underlying cause text.
+- Commits: `9ccb0887b5d245b1c7713ff694d6f63a04994e6f`, `f4e258735d873104d7ad8053c06315c4fe2e65eb`.
+- Run #7058 was queued at handoff time; earlier recent jobs report failure without steps/logs. Validation remains unresolved.
+- Next: cover wrapped HRESULTs and HostError precedence, then check the full CI result.
+
+---
+
 ## 2026-12-05 — Runtime Err source and external dispatch integration handoff
 
 - Runtime failures without Host-provided `Source` now populate `Err.Source` from the EvaluationContext default (`GoVBA`); explicit Host source metadata is preserved.
