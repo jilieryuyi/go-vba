@@ -120,6 +120,32 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 	}
 	cellBytes := unsafe.Slice((*byte)(unsafe.Pointer(cell)), 8)
 	switch argument.vt {
+	case uint16(AutomationVTBSTR|AutomationVTByRef):
+		oldBSTR := uintptr(binary.LittleEndian.Uint64(cellBytes))
+		if oldBSTR != 0 {
+			if err := procSysFreeString.Find(); err != nil {
+				state.err = err
+				return nativeFixtureEFail
+			}
+			procSysFreeString.Call(oldBSTR)
+		}
+		bstr, err := AutomationValueToBSTR(state.replacement)
+		if err != nil {
+			state.err = err
+			return nativeFixtureEFail
+		}
+		native, err := AllocNativeAutomationBSTR(bstr)
+		if err != nil {
+			state.err = err
+			return nativeFixtureEFail
+		}
+		newBSTR, err := native.TransferToVariant()
+		if err != nil {
+			state.err = err
+			_ = native.Close()
+			return nativeFixtureEFail
+		}
+		binary.LittleEndian.PutUint64(cellBytes, uint64(newBSTR))
 	case uint16(AutomationVTVariant|AutomationVTByRef):
 		variantCell := (*nativeVARIANTARGLayout)(unsafe.Pointer(cell))
 		if err := procVariantClear.Find(); err != nil {
@@ -443,6 +469,46 @@ func TestNativeIDispatchInvokeFixtureWritesPureOutVariant(t *testing.T) {
 	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
 	if got, err := callerReference.value.Int64(); err != nil || got != 2468 {
 		t.Fatalf("caller VARIANT output = %v, err=%v; want 2468", callerReference.value, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
+
+// TestNativeIDispatchInvokeFixtureWritesPureOutBSTR exercises a real
+// BSTR* output through IDispatch::Invoke, including caller writeback.
+func TestNativeIDispatchInvokeFixtureWritesPureOutBSTR(t *testing.T) {
+	state := &nativeAutomationDispatchFixtureState{
+		replacement: AutomationValue{VARTYPE: AutomationVTBSTR, Value: "COM fixture BSTR"},
+	}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil { t.Fatal(err) }
+	callerReference := &nativeDispatchByRefTestReference{value: Long(999)}
+	call := AutomationInvokeCall{
+		DISPID: 77,
+		Flags: 1,
+		Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+			Name: "text",
+			Value: Empty(),
+			ByReference: true,
+			Reference: callerReference,
+			Direction: "out",
+			AutomationType: AutomationVTBSTR,
+		}}},
+	}
+	var scope AutomationResourceScope
+	if _, err := dispatch.Invoke(call, &scope); err != nil {
+		t.Fatalf("Invoke pure [out] BSTR*: %v (fixture: %v)", err, state.err)
+	}
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	if got, err := callerReference.value.Text(); err != nil || got != "COM fixture BSTR" {
+		t.Fatalf("caller BSTR output = %q, err=%v", got, err)
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 	if err := dispatch.Close(); err != nil { t.Fatal(err) }
