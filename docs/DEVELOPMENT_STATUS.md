@@ -1,3 +1,13 @@
+## 2026-12-05 — Transaction cleanup error aggregation
+
+- Added `TestExternalHostAdapterSessionAggregatesStageRollbackAndCloseErrors` to the external-package Session conformance suite.
+- The fixture injects independent Stage, Rollback, and Close sentinel errors. The test requires `errors.Is` to find all three from the invocation error, while confirming Host value/version are unchanged and lifecycle is Begin=1, Commit=0, Rollback=1, Close=1.
+- Added deterministic Stage failure injection to the conformance transaction fixture; Rollback now supports an independently injected cleanup error.
+- Commits: `35854a293ebb090234c4590ee217ec46573b1d40` (test) and `1b85efd36e4f61acfa27be02489b20ddc63c9a50` (Stage failure injection).
+- CI Run #7015 (ID `47488050443`) concluded failure; the Go 1.23 job again has `steps: null` and `logs_url: null`. No actionable compiler/test output and no local Go test result are available. The new test remains **unverified**.
+
+---
+
 ## 2026-12-05 — Cancellation during terminal Host Commit
 
 - Added `TestExternalHostAdapterSessionCancellationDuringCommitDoesNotRollbackOrRetry` to the external-package Session conformance suite.
