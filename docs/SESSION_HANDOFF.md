@@ -1,3 +1,9 @@
+## 2026-12-05 — Concurrent transaction overlap boundary
+
+- Added overlapping-transaction regression: both transactions start at one version, first commit succeeds, second stale commit conflicts, and the first value is preserved.
+- Added disjoint-transaction regression: independent location sets both commit; unrelated version changes do not cause whole-domain false conflicts.
+- API contract section 29 clarifies conflict granularity is the declared location set, not automatically the entire Host domain.
+- Current coverage is deterministic and uses a fake versioned coordinator. Production adapter concurrency/race/stress testing remains outstanding.
 ## 2026-12-05 — Snapshot isolation and mixed scalar/array transaction boundary
 
 - Fake coordinator captures a consistent Begin snapshot for scalar values, array values, array metadata, and version tokens.
