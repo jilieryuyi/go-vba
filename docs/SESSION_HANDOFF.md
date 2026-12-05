@@ -1,3 +1,13 @@
+## 2026-12-05 — Nested external HostError metadata regression coverage
+
+- Extended `TestNestedExternalDispatchErrorSkipsActiveMiddleHandler` to capture `Err.HelpFile` and `Err.HelpContext` in the outer inactive handler.
+- The test now checks that the complete user-visible HostError metadata set used by this path—Number, Source, Description, HelpFile, and HelpContext—survives unwinding past an active middle-procedure handler.
+- Commit: `bb25f1058a5ce9c9c8fc062fbcae553b3a2ffb9b`.
+- Test-only change; production dispatch and error-frame behavior are unchanged. No local Go test execution was performed, and CI has not yet been verified. Do not claim this test passed.
+- Next: add a complementary regression where the outer handler is also active/disabled or where no caller handler exists, then inspect whether the original HostError remains discoverable as a Go error after VBA handler processing.
+
+---
+
 ## 2026-12-05 — Panic-safe transaction cleanup and error aggregation (reference model)
 
 - Added test-only `runMemoryHostTransaction`: callback success -> Commit -> Close; callback error -> Rollback -> Close. Callback, rollback/commit, and close errors are joined so each cause remains discoverable.
