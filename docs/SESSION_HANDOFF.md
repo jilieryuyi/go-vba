@@ -1,3 +1,13 @@
+## 2026-12-05 — Clarify versioned CAS failure semantics under concurrency
+
+- 进一步审查测试适配器的冲突注入方式后，收紧措辞：`CompareAndWriteArray` 返回 error 必须保证**本次调用本身没有修改**值和元数据；这不排除其他并发写入者独立修改存储，解释器也不得通过补偿覆盖该并发结果。
+- 更新 `internal/runtime/array_reference.go` 与 `docs/HOST_ADAPTER.md`，避免把 CAS 失败原子性误写成“整个调用期间 Host 存储绝对不变”。
+- 修订提交：`bb2d237dd9be29f3be511ec51e061ec3c3682a0b`、`0ba8ecee337c7d4167b01d73ac1761a776c9de8b`。
+- 最近可诊断的 Go 1.23 CI 仍不可用：Run #6253（ID `47451419313`）失败，Job `145453872019` 未返回 steps/logs URL；未取得本地 Go 测试结果。后续必须取得日志或本地 Go 1.23 执行结果，不能把 CI failure 归因于代码，也不能声称测试通过。
+- 下一步：在测试中明确区分“CAS 调用失败且自身未修改”与“并发写入导致版本冲突”，继续检查多个 location 的回滚与冲突交互；同时解决 CI 诊断缺口。
+
+---
+
 ## 2026-12-05 — Define failure-atomic contract for versioned array CAS
 
 - 审查 `InvokePublicProcedureWithHostArguments` 的失败补偿分支后，确认解释器在 `CompareAndWriteArray` 返回任何 error 时都不会对当前 location 使用旧 token 再做回滚；只有先前已成功提交的 location 才按逆序补偿。
