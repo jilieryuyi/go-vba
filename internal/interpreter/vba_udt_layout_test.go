@@ -733,3 +733,60 @@ func TestVBAUDTLayoutRejectsForeignNestedDeclarationIdentity(t *testing.T) {
 	gotArrayIdentity, err := gotHomes.UserDefinedTypeIdentity()
 	if err != nil || gotArrayIdentity != child.TypeIdentity { t.Fatalf("decoded nested array identity = %q, err=%v", gotArrayIdentity, err) }
 }
+
+
+func TestVBAUDTFixedEnumArrayRetainsElementAssignmentConstraintAfterDecode(t *testing.T) {
+	enumValue, err := runtime.Long(1).WithEnumType("Color", "project:module:Color")
+	if err != nil { t.Fatal(err) }
+	foreignEnum, err := runtime.Long(2).WithEnumType("State", "project:module:State")
+	if err != nil { t.Fatal(err) }
+	layout, err := NewVBAUDTLayout("Palette", []VBAUDTFieldLayout{
+		{Name: "Colors", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.LongKind,
+			ElementEnumTypeName: "Color", ElementEnumTypeIdentity: "project:module:Color",
+			ArrayBounds: []runtime.ArrayBound{{Lower: 1, Upper: 2}}},
+	})
+	if err != nil { t.Fatal(err) }
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, enumValue)
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{1}, enumValue); err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{2}, enumValue); err != nil { t.Fatal(err) }
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Colors": array})
+	if err != nil { t.Fatal(err) }
+	decoded, err := layout.Decode(encoded)
+	if err != nil { t.Fatal(err) }
+	got := decoded["Colors"]
+	if err := got.SetArrayAt([]int64{1}, foreignEnum); err == nil {
+		t.Fatal("decoded fixed Enum array accepted an element from another Enum declaration")
+	}
+	if err := got.SetArrayAt([]int64{1}, enumValue); err != nil {
+		t.Fatalf("decoded fixed Enum array rejected a value of its declared Enum: %v", err)
+	}
+}
+
+func TestVBAUDTFixedNestedUDTArrayRetainsElementAssignmentConstraintAfterDecode(t *testing.T) {
+	child, err := NewVBAUDTLayout("Address", []VBAUDTFieldLayout{
+		{Name: "Zip", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil { t.Fatal(err) }
+	child.TypeIdentity = "project:moduleA:Address"
+	foreign := runtime.UserDefinedValueWithIdentity("Address", "project:moduleB:Address", map[string]runtime.Variant{"Zip": runtime.Long(2)})
+	local := runtime.UserDefinedValueWithIdentity("Address", child.TypeIdentity, map[string]runtime.Variant{"Zip": runtime.Long(1)})
+	layout, err := NewVBAUDTLayout("Directory", []VBAUDTFieldLayout{
+		{Name: "Entries", Kind: runtime.ArrayKind, Offset: 0, ElementKind: runtime.UserDefinedKind,
+			ArrayElementNested: &child, ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}},
+	})
+	if err != nil { t.Fatal(err) }
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, local)
+	if err != nil { t.Fatal(err) }
+	encoded, err := layout.Encode(map[string]runtime.Variant{"Entries": array})
+	if err != nil { t.Fatal(err) }
+	decoded, err := layout.Decode(encoded)
+	if err != nil { t.Fatal(err) }
+	got := decoded["Entries"]
+	if err := got.SetArrayAt([]int64{0}, foreign); err == nil {
+		t.Fatal("decoded fixed UDT array accepted an element from another declaration")
+	}
+	if err := got.SetArrayAt([]int64{0}, local); err != nil {
+		t.Fatalf("decoded fixed UDT array rejected its declared element type: %v", err)
+	}
+}
