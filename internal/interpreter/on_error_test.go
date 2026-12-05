@@ -1607,3 +1607,55 @@ func TestOnErrorResumeComposesForAndWhileContinuations(t *testing.T) {
 		}
 	}
 }
+
+
+func TestOnErrorResumeComposesNestedForEachEnumerators(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	outer := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	inner := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	for name, value := range map[string]runtime.Variant{
+		"outerItems": runtime.ObjectValue(outer),
+		"innerItems": runtime.ObjectValue(inner),
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"total": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"outerItem", "innerItem"} {
+		if err := ctx.DeclareVariable(name, runtime.Empty()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each outerItem In outerItems\n" +
+			"For Each innerItem In innerItems\n" +
+			"counter = counter + 1\n" +
+			"total = total + outerItem * innerItem / divisor\n" +
+			"Next innerItem\n" +
+			"Next outerItem\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should preserve both active For Each enumerators: %v", err)
+	}
+	for name, want := range map[string]int64{"counter": 4, "total": 9} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if outer.calls != 1 || inner.calls != 1 {
+		t.Fatalf("enumerator factories called outer=%d inner=%d; want exactly once each", outer.calls, inner.calls)
+	}
+}
