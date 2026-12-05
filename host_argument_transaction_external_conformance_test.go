@@ -28,6 +28,8 @@ type conformanceStore struct {
 	stageErr      error
 	stagePanic    any
 	readPanic     any
+	readArrayPanic any
+	stageArrayPanic any
 	rollbackErr   error
 	rollbackPanic any
 	closeErr      error
@@ -173,6 +175,7 @@ func (tx *conformanceTransaction) ReadArray(_ context.Context, location govba.Ho
 	if tx.closed || !tx.allowed[location.Identity()] {
 		return govba.Value{}, govba.HostArrayArgumentMetadata{}, fmt.Errorf("array read outside active transaction scope")
 	}
+	if tx.store.readArrayPanic != nil { panic(tx.store.readArrayPanic) }
 	if value, ok := tx.stagedArrays[location.Identity()]; ok {
 		return value.Clone(), tx.stagedMetadata[location.Identity()].Clone(), nil
 	}
@@ -183,6 +186,7 @@ func (tx *conformanceTransaction) StageArray(_ context.Context, location govba.H
 	if tx.closed || !tx.allowed[location.Identity()] {
 		return fmt.Errorf("array stage outside active transaction scope")
 	}
+	if tx.store.stageArrayPanic != nil { panic(tx.store.stageArrayPanic) }
 	tx.stagedArrays[location.Identity()] = value.Clone()
 	tx.stagedMetadata[location.Identity()] = metadata.Clone()
 	return nil
@@ -1161,5 +1165,136 @@ End Sub`
 	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
 		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+
+func TestExternalHostAdapterSessionContainsReadArrayPanic(t *testing.T) {
+	arrayPanic := errors.New("injected ReadArray panic")
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 1}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(5)},
+		versions: map[string]uint64{"doc:cell:A1": 1, "doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds}},
+		readArrayPanic: arrayPanic,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	scalarLocation, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	arrayLocation, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	scalarRef := &conformanceReference{coordinator: coordinator, domain: "document-1", location: scalarLocation}
+	arrayRef := &conformanceArrayReference{
+		conformanceReference: &conformanceReference{coordinator: coordinator, domain: "document-1", location: arrayLocation},
+		metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+	}
+	session := govba.NewSession()
+	source := `Public Sub ChangeBoth(ByRef scalar As Long, ByRef values() As Long)
+    scalar = 99
+    values(0) = 88
+End Sub`
+	if err := session.RegisterModule("ReadArrayPanic", source); err != nil { t.Fatalf("register module: %v", err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "ReadArrayPanic", "ChangeBoth", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: scalarRef}, {Value: govba.Empty(), Reference: arrayRef},
+	})
+	if err == nil || !strings.Contains(err.Error(), "ReadArray panicked") { t.Fatalf("invocation error = %v, want ReadArray panic", err) }
+	if !errors.Is(err, arrayPanic) { t.Errorf("invocation error %v does not preserve ReadArray panic identity", err) }
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	scalar, _ := store.values["doc:cell:A1"].Int64()
+	if scalar != 5 || store.versions["doc:cell:A1"] != 1 { t.Fatalf("scalar changed after ReadArray panic: %d, versions %#v", scalar, store.versions) }
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+func TestExternalHostAdapterSessionContainsStageArrayPanic(t *testing.T) {
+	arrayPanic := errors.New("injected StageArray panic")
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 1}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(10)); err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{1}, govba.Long(20)); err != nil { t.Fatal(err) }
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(5)},
+		versions: map[string]uint64{"doc:cell:A1": 1, "doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds}},
+		stageArrayPanic: arrayPanic,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	scalarLocation, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	arrayLocation, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	scalarRef := &conformanceReference{coordinator: coordinator, domain: "document-1", location: scalarLocation}
+	arrayRef := &conformanceArrayReference{
+		conformanceReference: &conformanceReference{coordinator: coordinator, domain: "document-1", location: arrayLocation},
+		metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+	}
+	session := govba.NewSession()
+	source := `Public Sub ChangeBoth(ByRef scalar As Long, ByRef values() As Long)
+    scalar = 99
+    ReDim Preserve values(0 To 2)
+    values(2) = 88
+End Sub`
+	if err := session.RegisterModule("StageArrayPanic", source); err != nil { t.Fatalf("register module: %v", err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "StageArrayPanic", "ChangeBoth", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: scalarRef}, {Value: govba.Empty(), Reference: arrayRef},
+	})
+	if err == nil || !strings.Contains(err.Error(), "StageArray panicked") { t.Fatalf("invocation error = %v, want StageArray panic", err) }
+	if !errors.Is(err, arrayPanic) { t.Errorf("invocation error %v does not preserve StageArray panic identity", err) }
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	scalar, _ := store.values["doc:cell:A1"].Int64()
+	currentArray := store.arrayValues["doc:array:B1"]
+	currentBounds, boundsErr := currentArray.ArrayBounds()
+	element, elementErr := currentArray.ArrayAt([]int64{1})
+	elementValue := int64(-1)
+	if elementErr == nil { elementValue, _ = element.Int64() }
+	if scalar != 5 || store.versions["doc:cell:A1"] != 1 { t.Fatalf("scalar changed after StageArray panic: %d, versions %#v", scalar, store.versions) }
+	if boundsErr != nil || len(currentBounds) != 1 || currentBounds[0] != (govba.ArrayBound{Lower: 0, Upper: 1}) || elementErr != nil || elementValue != 20 {
+		t.Fatalf("array state changed after StageArray panic: bounds=%#v (%v), element=%d (%v)", currentBounds, boundsErr, elementValue, elementErr)
+	}
+	if metadata := store.arrayMetadata["doc:array:B1"]; len(metadata.Bounds) != 1 || metadata.Bounds[0] != (govba.ArrayBound{Lower: 0, Upper: 1}) {
+		t.Fatalf("array metadata changed after StageArray panic: %#v", metadata.Bounds)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+func TestExternalHostAdapterSessionClosesPartialBeginHandleAfterClosePanic(t *testing.T) {
+	beginFailure := errors.New("injected Begin failure")
+	closePanic := errors.New("injected partial Begin Close panic")
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+		beginErr: beginFailure,
+		closePanic: closePanic,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	reference := &conformanceReference{coordinator: coordinator, domain: "document-1", location: location}
+	session := govba.NewSession()
+	source := `Public Sub ChangeValue(ByRef value As Long)
+    value = 99
+End Sub`
+	if err := session.RegisterModule("PartialBeginClosePanic", source); err != nil { t.Fatalf("register module: %v", err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "PartialBeginClosePanic", "ChangeValue", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, beginFailure) { t.Errorf("invocation error %v does not preserve Begin error", err) }
+	if !errors.Is(err, closePanic) { t.Errorf("invocation error %v does not preserve partial Close panic", err) }
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 10 || store.versions["doc:cell:A1"] != 1 { t.Fatalf("Host state changed after partial Begin failure: %d, versions %#v", value, store.versions) }
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/0/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
