@@ -829,3 +829,63 @@ func TestErrRaiseMixedOmittedAndExplicitOptionalArguments(t *testing.T) {
 		})
 	}
 }
+
+
+func TestErrRaiseUsesProjectIdentityWhenSourceIsNotAlreadySet(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity("Contoso.WordAutomation"); err != nil {
+		t.Fatalf("SetProjectIdentity: %v", err)
+	}
+	if err := ctx.DeclareVariable("capturedSource", runtime.String("")); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"Err.Raise 785\n" +
+			"capturedSource = Err.Source",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute Err.Raise without Source: %v", err)
+	}
+	value, err := ctx.Variables.Get("capturedSource")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "Contoso.WordAutomation" {
+		t.Fatalf("Err.Source = %q, want project identity", got)
+	}
+}
+
+func TestErrRaiseOptionalSourceReuseAndExplicitEmpty(t *testing.T) {
+	state := &errState{defaultSource: "Project.Default", source: ""}
+	object := &errObject{state: state}
+
+	_, raised := object.InvokeMember("Raise", []runtime.Variant{runtime.Long(785)})
+	if raised == nil {
+		t.Fatal("Err.Raise should return the raised runtime error")
+	}
+	if state.source != "Project.Default" {
+		t.Fatalf("default Err.Source = %q, want project identity", state.source)
+	}
+
+	state.source = "Existing.Component"
+	_, raised = object.InvokeMember("Raise", []runtime.Variant{
+		runtime.Long(786), runtime.Missing(),
+	})
+	if raised == nil {
+		t.Fatal("Err.Raise with Missing Source should raise")
+	}
+	if state.source != "Existing.Component" {
+		t.Fatalf("omitted Err.Source = %q, want preserved source", state.source)
+	}
+
+	_, raised = object.InvokeMember("Raise", []runtime.Variant{
+		runtime.Long(787), runtime.Empty(),
+	})
+	if raised == nil {
+		t.Fatal("Err.Raise with explicit Empty Source should raise")
+	}
+	if state.source != "" {
+		t.Fatalf("explicit Empty Err.Source = %q, want empty string", state.source)
+	}
+}
