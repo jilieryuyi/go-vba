@@ -11237,3 +11237,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - No runtime change was needed for this path after inspection; this commit establishes a cross-feature regression for the existing implementation.
 - Commits: `ae220bc7` (initial regression), `ca03c40b` (fixture conversion), `018d5d64` (helper cleanup), `c9fdbf5b` (development log).
 - Verification pending: CI runner allocation remains unavailable in recent runs; the new test has not been compiled or executed.
+
+
+## 2026-12-06 — Nothing through interface arrays and ByRef
+
+- Added `internal/interpreter/interface_nothing_byref_test.go` to cover direct Nothing assignment to an interface array element, clearing an interface array element through a ByRef interface parameter, and clearing a scalar interface variable through ByRef.
+- Assertions verify `Is Nothing` after clearing and confirm an independent alias remains bound to the original object.
+- Reviewed `runtime.ObjectIs` and array-element l-value write-back. No runtime change was required in this pass; the new tests establish coverage for the existing behavior.
+- Verification pending: current Actions jobs fail before runner allocation (runner ID 0, zero steps); the new tests have not been executed.
