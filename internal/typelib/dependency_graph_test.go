@@ -152,3 +152,57 @@ func TestBuildDependencyGraphHandlesDeepDependencyChainsIteratively(t *testing.T
 		t.Fatalf("deep graph validation: %v", err)
 	}
 }
+
+
+func BenchmarkBuildDependencyGraphDeepChain(b *testing.B) {
+	const depth = 1024
+	identities := make([]Identity, depth)
+	libraries := make(map[string]*Library, depth-1)
+	for i := range identities {
+		identities[i] = Identity{
+			GUID: fmt.Sprintf("{BENCH-DEEP-%04d}", i),
+			Version: "1",
+			LCID: "0",
+		}
+	}
+	for i := 1; i < depth; i++ {
+		var references []Identity
+		if i+1 < depth {
+			references = []Identity{identities[i+1]}
+		}
+		libraries[identities[i].Key()] = graphTestLibrary(identities[i].GUID, references...)
+	}
+	root := graphTestLibrary(identities[0].GUID, identities[1])
+	provider := &graphTestProvider{libraries: libraries}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := BuildDependencyGraph(context.Background(), provider, root); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkBuildDependencyGraphWideGraph(b *testing.B) {
+	const width = 1024
+	rootID := Identity{GUID: "{BENCH-WIDE-ROOT}", Version: "1", LCID: "0"}
+	references := make([]Identity, width)
+	libraries := make(map[string]*Library, width)
+	for i := range references {
+		references[i] = Identity{
+			GUID: fmt.Sprintf("{BENCH-WIDE-%04d}", i),
+			Version: "1",
+			LCID: "0",
+		}
+		libraries[references[i].Key()] = graphTestLibrary(references[i].GUID)
+	}
+	root := graphTestLibrary(rootID.GUID, references...)
+	provider := &graphTestProvider{libraries: libraries}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := BuildDependencyGraph(context.Background(), provider, root); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
