@@ -171,3 +171,77 @@ func resolvedExternalType(symbol *Symbol) (ResolvedType, error) {
 		ExternalType: symbol.ExternalType,
 	}, nil
 }
+
+var (
+	ErrInvalidArrayType = errors.New("invalid VBA array type declaration")
+)
+
+// ArrayDimension is one statically declared dimension of a VBA array.
+// Bounds are inclusive, matching VBA's lower-bound To upper-bound syntax.
+type ArrayDimension struct {
+	Lower int64
+	Upper int64
+}
+
+// ArrayTypeDescriptor records the language-level element type and shape of an
+// array declaration. Rank zero is reserved for a dynamic array whose rank is
+// not yet fixed by a ReDim statement.
+type ArrayTypeDescriptor struct {
+	Element ResolvedType
+	Rank    int
+	Bounds  []ArrayDimension
+	Dynamic bool
+}
+
+// Validate rejects inconsistent array metadata before it enters a declaration
+// registry. It does not allocate storage or evaluate source expressions.
+func (a ArrayTypeDescriptor) Validate() error {
+	if a.Element.Kind == InvalidType || normalizeName(a.Element.Name) == "" {
+		return fmt.Errorf("%w: missing element type", ErrInvalidArrayType)
+	}
+	if a.Rank < 0 {
+		return fmt.Errorf("%w: negative rank %d", ErrInvalidArrayType, a.Rank)
+	}
+	if len(a.Bounds) != 0 && len(a.Bounds) != a.Rank {
+		return fmt.Errorf("%w: rank %d has %d bound pairs", ErrInvalidArrayType, a.Rank, len(a.Bounds))
+	}
+	if !a.Dynamic && a.Rank == 0 {
+		return fmt.Errorf("%w: fixed array requires at least one dimension", ErrInvalidArrayType)
+	}
+	if a.Rank == 0 && len(a.Bounds) != 0 {
+		return fmt.Errorf("%w: rank-zero dynamic array cannot carry bounds", ErrInvalidArrayType)
+	}
+	for index, bound := range a.Bounds {
+		if bound.Upper < bound.Lower {
+			return fmt.Errorf("%w: dimension %d has invalid bounds %d To %d", ErrInvalidArrayType, index+1, bound.Lower, bound.Upper)
+		}
+	}
+	return nil
+}
+
+// CompatibleWith compares array declaration contracts. Element type identity
+// is always significant; known ranks must agree; and fixed shapes must match
+// every inclusive lower/upper bound. An unspecified dynamic rank may be
+// completed later by ReDim and therefore does not conflict with a known rank.
+func (a ArrayTypeDescriptor) CompatibleWith(other ArrayTypeDescriptor) bool {
+	if a.Validate() != nil || other.Validate() != nil {
+		return false
+	}
+	if a.Element.IdentityKey() != other.Element.IdentityKey() {
+		return false
+	}
+	if a.Rank != 0 && other.Rank != 0 && a.Rank != other.Rank {
+		return false
+	}
+	if !a.Dynamic && !other.Dynamic {
+		if len(a.Bounds) != len(other.Bounds) {
+			return false
+		}
+		for index := range a.Bounds {
+			if a.Bounds[index] != other.Bounds[index] {
+				return false
+			}
+		}
+	}
+	return true
+}
