@@ -1,3 +1,15 @@
+## 2026-12-05 — Windows native ParamArray and pure [out] ByRef boundary
+
+- Added a Windows/amd64 in-process IDispatch fixture case that receives the real DISPPARAMS built from a ParamArray call. It asserts native cArgs and the reverse COM VARTYPE sequence for expanded values followed by the fixed positional argument.
+- Fixed pure [out] ByRef marshaling: the native DISPPARAMS builder previously read caller storage unconditionally, overriding the interpreter's Empty initialization and leaking stale input values into an output-only parameter. It now avoids caller reads for Direction=out and initializes a correctly typed zero value for supported scalar, BSTR, dispatch, date, currency, and Variant cells.
+- Preserved alias semantics when one caller variable is passed to both [out] and [in,out] formals: input-bearing aliases are pre-read before native cell allocation, so argument order cannot cause an [out] slot to seed a shared cell with zero. Added Windows regressions for stale-value suppression/writeback and the out-first alias case.
+- Commits: 820d701e (native IDispatch ParamArray fixture), 375f2c9e / 529f6e21 (pure [out] initialization), fec7ce9d (pure [out] regression), 529f3cbf / d3610c43 (alias-safe initial cell), 5826c301 (alias regression), 0bbd6367 / 0c2911fd (imports and Variant fallback).
+- Windows tests and Go tests remain unexecuted in CI: latest jobs have runner_id=0 and steps=0. No test-pass claim is made.
+
+Next: extend the native fixture to validate actual scalar/BSTR argument payloads and ByRef out writeback through IDispatch::Invoke; then verify SAFEARRAY** [out] initialization and audit HRESULT failure writeback policy.
+ 
+---
+
 ## 2026-12-05 — ParamArray identity validation across argument slots
 
 - Moved case-insensitive duplicate-parameter validation ahead of ParamArray expansion so a ParamArray slot cannot bypass the same parameter-identity guard used by ordinary positional/named arguments.
