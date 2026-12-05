@@ -9718,3 +9718,8 @@
 - Added parsed-source integration coverage for a failing external `[out]` write handled by `On Error GoTo Handler` and `Resume Next`.
 - Handler captures Err.Number 13; resumed continuation executes and increments the original typed Long value; handler state is cleared.
 - Execution remains unverified due to GitHub Actions runner startup failures.
+## 2026-12-05 — HostError metadata through VBA error handler
+
+- Added parsed-source integration test for host-originated runtime.HostError metadata: Err.Number, Err.Description, and Err.Source are captured in an On Error GoTo handler.
+- The explicit host error number and source metadata are preserved, and Resume Next continues execution.
+- HelpFile/HelpContext and HRESULT-only mapping remain follow-up work; test execution is unverified due to runner startup failures.
