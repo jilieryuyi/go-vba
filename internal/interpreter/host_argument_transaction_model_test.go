@@ -37,6 +37,25 @@ const (
 	memoryHostTransactionClosed
 )
 
+func (s memoryHostTransactionState) String() string {
+	switch s {
+	case memoryHostTransactionActive:
+		return "Active"
+	case memoryHostTransactionCommitted:
+		return "Committed"
+	case memoryHostTransactionCommitFailed:
+		return "CommitFailed"
+	case memoryHostTransactionRolledBack:
+		return "RolledBack"
+	case memoryHostTransactionRollbackFailed:
+		return "RollbackFailed"
+	case memoryHostTransactionClosed:
+		return "Closed"
+	default:
+		return "Unknown"
+	}
+}
+
 type memoryHostTransaction struct {
 	store       *memoryHostTransactionStore
 	snapshot    map[string]int
@@ -1106,5 +1125,45 @@ func TestMemoryHostTransactionCommitAndRollbackFailuresHaveDistinctStates(t *tes
 	}
 	if rollbackTx.terminalState != memoryHostTransactionRollbackFailed {
 		t.Fatalf("closed rollback failure outcome = %v", rollbackTx.terminalState)
+	}
+}
+
+
+func TestMemoryHostTransactionCannotCloseBeforeTerminalOutcome(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	tx := store.begin()
+	if err := tx.close(); err == nil {
+		t.Fatal("Close on an active transaction unexpectedly succeeded")
+	}
+	if tx.state != memoryHostTransactionActive || tx.closed {
+		t.Fatalf("rejected active Close changed transaction state: state=%s closed=%v", tx.state, tx.closed)
+	}
+	if err := tx.stage("value", 2); err != nil {
+		t.Fatalf("transaction was not usable after rejected Close: %v", err)
+	}
+	if err := tx.rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMemoryHostTransactionCloseFailureStillRecordsClosedOutcome(t *testing.T) {
+	closeFailure := errors.New("resource release reported failure")
+	store := newMemoryHostTransactionStore(map[string]int{"value": 1})
+	store.failClose = closeFailure
+	tx := store.begin()
+	if err := tx.rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.close(); !errors.Is(err, closeFailure) {
+		t.Fatalf("Close error = %v, want original close failure", err)
+	}
+	if tx.state != memoryHostTransactionClosed || tx.terminalState != memoryHostTransactionRolledBack || !tx.resourceClosed {
+		t.Fatalf("Close failure lost lifecycle outcome: state=%s terminal=%s resourceClosed=%v", tx.state, tx.terminalState, tx.resourceClosed)
+	}
+	if err := tx.close(); err == nil {
+		t.Fatal("Close retry unexpectedly succeeded after a terminal Close attempt")
 	}
 }
