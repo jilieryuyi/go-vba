@@ -801,3 +801,12 @@ undefined
 
 - Latest workflow run `47573614141` targets regression commit `d8041a89` and failed before runner startup.
 - Both Go 1.23 jobs report `runner_id: 0`, empty `runner_name`, and no steps. Neither compilation nor tests ran; the new interface-projection regression remains unverified by CI.
+
+
+### Interface identity correction for UDT object-array replacement
+
+- While following the new interface-array regression, found an identity-model mismatch: an implementing object's `VBATypeIdentity` names its concrete Class, whereas the declaration identity on an interface-typed field names the interface contract. Comparing those strings directly incorrectly rejects a valid implementation.
+- Updated `validateObjectTypeIdentity` to receive the declared type name. Concrete class identity remains strict for class-typed references; for a value already accepted as an implementation of the declared interface (including typed interface views), concrete class identity is not compared to the interface declaration identity.
+- Updated the UDT aggregate array projection path to use the same interface-aware check.
+- Commits: `b733eb82` (identity semantics), `5a689205` (array-field call site).
+- This change specifically addresses interface declaration identity versus concrete class identity; CI runner availability remains unresolved.
