@@ -33,6 +33,20 @@ func (v *externalInterfaceView) ImplementsVBAType(name string) bool {
 	return ok && provider.ImplementsVBAType(name)
 }
 
+// VBATypeIdentity forwards concrete host type identity when the host exposes
+// it. The interface wrapper must not erase identity metadata used by typed
+// object assignments across interface views.
+func (v *externalInterfaceView) VBATypeIdentity() string {
+	if v == nil || v.instance == nil {
+		return ""
+	}
+	provider, ok := v.instance.(interface{ VBATypeIdentity() string })
+	if !ok {
+		return ""
+	}
+	return provider.VBATypeIdentity()
+}
+
 func (v *externalInterfaceView) VBAObjectIdentity() runtime.Object {
 	if v == nil || v.instance == nil {
 		return nil
