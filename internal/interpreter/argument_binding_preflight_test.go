@@ -22,7 +22,7 @@ func TestValidatePlannedRequiredParameters(t *testing.T) {
 		{name: "all required assigned", positions: []int{0, 2}},
 		{name: "missing trailing required", positions: []int{0}, wantErr: runtime.ErrArgumentNotOptional},
 		{name: "missing leading required", positions: []int{2}, wantErr: runtime.ErrArgumentNotOptional},
-		{name: "paramarray elements do not occupy fixed slots", positions: []int{0, -1, -1}, wantErr: runtime.ErrArgumentNotOptional},
+		{name: "variadic slots require ParamArray", positions: []int{0, -1, -1}, wantErr: ErrUnsupportedArgument},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,5 +57,27 @@ func TestValidatePlannedRequiredParametersRejectsInvalidPlan(t *testing.T) {
 	}
 	if err := validatePlannedRequiredParameters([]*ast.Parameter{nil}, nil, -1, "Example"); err == nil {
 		t.Fatal("expected nil parameter error")
+	}
+}
+
+func TestValidatePlannedRequiredParametersRejectsMalformedSlotContracts(t *testing.T) {
+	plain := []*ast.Parameter{{Name: "value", Passing: ast.ByVal}}
+	if err := validatePlannedRequiredParameters(plain, []int{-2}, -1, "Plain"); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("negative slot error = %v, want ErrUnsupportedArgument", err)
+	}
+	if err := validatePlannedRequiredParameters(plain, []int{-1}, -1, "Plain"); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("variadic slot error = %v, want ErrUnsupportedArgument", err)
+	}
+	if err := validatePlannedRequiredParameters(plain, []int{0, 0}, -1, "Plain"); !errors.Is(err, runtime.ErrWrongNumberOfArguments) {
+		t.Fatalf("duplicate slot error = %v, want ErrWrongNumberOfArguments", err)
+	}
+	paramArray := []*ast.Parameter{
+		{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant"}},
+	}
+	if err := validatePlannedRequiredParameters(paramArray, []int{0}, 0, "Collect"); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("direct ParamArray slot error = %v, want ErrUnsupportedArgument", err)
+	}
+	if err := validatePlannedRequiredParameters(paramArray, []int{-1}, -1, "Collect"); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("missing ParamArray index error = %v, want ErrUnsupportedArgument", err)
 	}
 }
