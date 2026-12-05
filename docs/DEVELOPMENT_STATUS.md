@@ -1,3 +1,10 @@
+## 2026-12-06 — Property setter required-index preflight
+
+- Added `TestPropertyLetMissingRequiredIndexDoesNotEvaluateSuppliedIndices` in `internal/interpreter/property_setter_binding_atomicity_test.go`.
+- A Property Let call omits its second required index while the first index expression has a visible side effect. The test requires preflight rejection before that expression executes.
+- Test commit: `83b215f3`; detailed record: `DEVLOG_2026-12-06_PROPERTY_REQUIRED_INDEX_PREFLIGHT.md`.
+- CI execution status is pending workflow inspection; no local test result is claimed.
+
 ## 2026-12-06 — Required-parameter preflight side effects
 
 - Added `TestMissingRequiredParameterDoesNotEvaluateSuppliedArguments` in `internal/interpreter/argument_binding_integration_test.go`.
