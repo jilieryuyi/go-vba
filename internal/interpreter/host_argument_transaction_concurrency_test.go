@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"reflect"
 	"sync"
 	"testing"
 )
@@ -44,7 +45,7 @@ func TestMemoryHostTransactionsConcurrentDisjointCommits(t *testing.T) {
 	if got, want := store.readAll(), map[string]int{
 		"sheet1!A1": 11,
 		"sheet1!B1": 22,
-	}; !equalIntMaps(got, want) {
+	}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("concurrent disjoint commits = %#v, want %#v", got, want)
 	}
 }
@@ -93,16 +94,4 @@ func TestMemoryHostTransactionsConcurrentOverlappingCommitsHaveSingleWinner(t *t
 	if store.locationVersions["sheet1!A1"] != 1 {
 		t.Fatalf("location version = %d, want exactly one committed version", store.locationVersions["sheet1!A1"])
 	}
-}
-
-func equalIntMaps(left, right map[string]int) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for key, value := range left {
-		if right[key] != value {
-			return false
-		}
-	}
-	return true
 }
