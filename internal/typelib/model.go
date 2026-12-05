@@ -122,6 +122,14 @@ func (i TypeIdentity) Key() string {
 	return i.Library.Key() + "|" + typeKey
 }
 
+// TypeReference identifies a named type and, optionally, the Type Library
+// that declares it. A nil Library means the declaring library or an intrinsic
+// Automation type; external libraries must be declared in Library.References.
+type TypeReference struct {
+	Name    string
+	Library *Identity
+}
+
 // Type describes one named type exported by a library.
 type Type struct {
 	Name              string
@@ -133,8 +141,14 @@ type Type struct {
 	// an intrinsic/unresolved Automation type.
 	BaseTypeLibrary   *Identity
 	DefaultInterface  string
-	SourceInterface   bool
-	SourceInterfaces  []string
+	// DefaultInterfaceRef is the qualified form of DefaultInterface. The
+	// legacy string remains available for existing providers.
+	DefaultInterfaceRef *TypeReference
+	SourceInterface     bool
+	SourceInterfaces    []string
+	// SourceInterfaceRefs carries qualified event/source-interface types.
+	// Legacy SourceInterfaces remains source-compatible.
+	SourceInterfaceRefs []TypeReference
 	Hidden            bool
 	Restricted        bool
 	Members           []Member
@@ -228,6 +242,42 @@ func (l *Library) Validate() error {
 			if _, declared := seenReferences[typ.BaseTypeLibrary.Key()]; !declared {
 				return fmt.Errorf("type library %q alias %q references undeclared type library %q", l.Name, name, typ.BaseTypeLibrary.Key())
 			}
+		}
+		if typ.DefaultInterfaceRef != nil {
+			if typ.Kind != KindCoClass {
+				return fmt.Errorf("type library %q type %q declares a default interface reference but is not a CoClass", l.Name, name)
+			}
+			if strings.TrimSpace(typ.DefaultInterfaceRef.Name) == "" {
+				return fmt.Errorf("CoClass %q has an empty default interface reference", name)
+			}
+			if typ.DefaultInterface != "" && !strings.EqualFold(strings.TrimSpace(typ.DefaultInterface), strings.TrimSpace(typ.DefaultInterfaceRef.Name)) {
+				return fmt.Errorf("CoClass %q default interface name %q conflicts with qualified reference %q", name, typ.DefaultInterface, typ.DefaultInterfaceRef.Name)
+			}
+			if typ.DefaultInterfaceRef.Library != nil {
+				if _, declared := seenReferences[typ.DefaultInterfaceRef.Library.Key()]; !declared {
+					return fmt.Errorf("CoClass %q default interface references undeclared type library %q", name, typ.DefaultInterfaceRef.Library.Key())
+				}
+			}
+		}
+		if len(typ.SourceInterfaceRefs) > 0 && typ.Kind != KindCoClass {
+			return fmt.Errorf("type library %q type %q declares qualified source interfaces but is not a CoClass", l.Name, name)
+		}
+		seenQualifiedSources := make(map[string]bool, len(typ.SourceInterfaceRefs))
+		for _, source := range typ.SourceInterfaceRefs {
+			if strings.TrimSpace(source.Name) == "" {
+				return fmt.Errorf("CoClass %q contains an empty qualified source interface name", name)
+			}
+			key := strings.ToLower(strings.TrimSpace(source.Name))
+			if source.Library != nil {
+				if _, declared := seenReferences[source.Library.Key()]; !declared {
+					return fmt.Errorf("CoClass %q source interface %q references undeclared type library %q", name, source.Name, source.Library.Key())
+				}
+				key = source.Library.Key() + "|" + key
+			}
+			if seenQualifiedSources[key] {
+				return fmt.Errorf("CoClass %q repeats qualified source interface %q", name, source.Name)
+			}
+			seenQualifiedSources[key] = true
 		}
 		if typ.SourceInterface && typ.Kind != KindInterface && typ.Kind != KindDispatch {
 			return fmt.Errorf("type library %q type %q marks a non-interface type as a source interface", l.Name, name)
