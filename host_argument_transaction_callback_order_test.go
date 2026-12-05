@@ -173,3 +173,139 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+func TestExternalSessionMixedArrayScalarCallbacksFollowReverseArgumentOrder(t *testing.T) {
+	stageFailure := errors.New("scalar stage rejected")
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(10)); err != nil { t.Fatal(err) }
+
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(5)},
+		versions: map[string]uint64{"doc:cell:A1": 1, "doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds}},
+		stageErr: stageFailure,
+	}
+	events := make([]string, 0, 8)
+	coordinator := &orderedCoordinator{inner: &conformanceCoordinator{store: store}, events: &events}
+	scalarLocation, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	arrayLocation, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	scalarRef := &orderedReference{
+		conformanceReference: &conformanceReference{coordinator: coordinator.inner, domain: "document-1", location: scalarLocation},
+		coordinator: coordinator,
+	}
+	arrayRef := &orderedArrayReference{
+		conformanceArrayReference: &conformanceArrayReference{
+			conformanceReference: &conformanceReference{coordinator: coordinator.inner, domain: "document-1", location: arrayLocation},
+			metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+		},
+		coordinator: coordinator,
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeBoth(ByRef values() As Long, ByRef scalar As Long)
+    values(0) = 88
+    scalar = 99
+End Sub`
+	if err := session.RegisterModule("ReverseMixedCallbackOrder", source); err != nil { t.Fatal(err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "ReverseMixedCallbackOrder", "ChangeBoth", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: arrayRef},
+		{Value: govba.Empty(), Reference: scalarRef},
+	})
+	if !errors.Is(err, stageFailure) { t.Fatalf("invocation error = %v, want scalar Stage failure", err) }
+
+	wantEvents := []string{
+		"Begin",
+		"ReadArray:doc:array:B1",
+		"Read:doc:cell:A1",
+		"StageArray:doc:array:B1",
+		"Stage:doc:cell:A1",
+		"Rollback",
+		"Close",
+	}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("adapter callback order = %#v, want %#v", events, wantEvents)
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	scalar, _ := store.values["doc:cell:A1"].Int64()
+	element, err := store.arrayValues["doc:array:B1"].ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	arrayElement, _ := element.Int64()
+	if scalar != 5 || arrayElement != 10 { t.Fatalf("partial Host publication: scalar=%d array[0]=%d, want 5 and 10", scalar, arrayElement) }
+	if store.versions["doc:cell:A1"] != 1 || store.versions["doc:array:B1"] != 1 { t.Fatalf("Host versions changed after failed mixed staging: %#v", store.versions) }
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+func TestExternalSessionMixedArrayScalarSuccessfulCommitPreservesCallbackOrder(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(10)); err != nil { t.Fatal(err) }
+
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(5)},
+		versions: map[string]uint64{"doc:cell:A1": 1, "doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds}},
+	}
+	events := make([]string, 0, 8)
+	coordinator := &orderedCoordinator{inner: &conformanceCoordinator{store: store}, events: &events}
+	scalarLocation, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	arrayLocation, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	scalarRef := &orderedReference{
+		conformanceReference: &conformanceReference{coordinator: coordinator.inner, domain: "document-1", location: scalarLocation},
+		coordinator: coordinator,
+	}
+	arrayRef := &orderedArrayReference{
+		conformanceArrayReference: &conformanceArrayReference{
+			conformanceReference: &conformanceReference{coordinator: coordinator.inner, domain: "document-1", location: arrayLocation},
+			metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+		},
+		coordinator: coordinator,
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub ChangeBoth(ByRef values() As Long, ByRef scalar As Long)
+    values(0) = 88
+    scalar = 99
+End Sub`
+	if err := session.RegisterModule("SuccessfulMixedCallbackOrder", source); err != nil { t.Fatal(err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "SuccessfulMixedCallbackOrder", "ChangeBoth", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: arrayRef},
+		{Value: govba.Empty(), Reference: scalarRef},
+	})
+	if err != nil { t.Fatalf("invoke mixed scalar/array transaction: %v", err) }
+
+	wantEvents := []string{
+		"Begin",
+		"ReadArray:doc:array:B1",
+		"Read:doc:cell:A1",
+		"StageArray:doc:array:B1",
+		"Stage:doc:cell:A1",
+		"Commit",
+		"Close",
+	}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("adapter callback order = %#v, want %#v", events, wantEvents)
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	scalar, _ := store.values["doc:cell:A1"].Int64()
+	element, err := store.arrayValues["doc:array:B1"].ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	arrayElement, _ := element.Int64()
+	if scalar != 99 || arrayElement != 88 { t.Fatalf("committed values: scalar=%d array[0]=%d, want 99 and 88", scalar, arrayElement) }
+	if store.versions["doc:cell:A1"] != 2 || store.versions["doc:array:B1"] != 2 { t.Fatalf("committed versions = %#v, want both locations at version 2", store.versions) }
+	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
