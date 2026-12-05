@@ -10400,3 +10400,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 实现提交：`94f045cc7302f9b9b70af67beff10495566c1e36`；深链测试：`506c3d0a7de771ae5e6c7e2b7ee186b31e9296c5`；属性测试：`0c9997d91039ea13f031549a66b3f05d550e4467`。
 - 最新 Actions Run #7733 已排队，尚未得到编译/测试结论。
 - 下一步：让传统 `ValidateWithProvider` 每次验证只构建一次依赖图，并把变量、方法参数/返回值、Alias、CoClass 和 Property Accessor 解析统一路由到该快照；随后增加宽依赖图与深依赖图基准。
+
+
+## 2026-12-05 — Provider validation now uses one dependency snapshot
+
+- 公共 `Library.ValidateWithProvider` 已改为先构建完整依赖闭包，再通过 `ValidateWithDependencyGraph` 执行原有验证逻辑。
+- 原验证实现收敛为内部 `validateWithProvider`，变量、Alias、方法签名、CoClass 接口和 Property Accessor 的跨库解析统一使用依赖图快照。
+- 增加共享传递依赖测试，确保 B/C 同时引用 D 时，验证过程对 B、C、D 各加载一次，不会在多次类型解析时反复访问 Provider。
+- 提交：`7be07556`、`a50adda`、`0cf95f76`、`23e82c66`。
+- Actions Run #7739 的两个 job 均报告 failure，但 GitHub 未提供步骤或日志 URL；无法据此判断代码失败还是运行环境异常。当前仍未获得有效测试验收。
+- 下一步：增加依赖图宽度/深度基准，并扩展 Automation Value 中 SAFEARRAY、嵌套 VARIANT 与 VT_BYREF 转换测试。
