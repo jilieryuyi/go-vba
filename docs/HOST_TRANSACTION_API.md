@@ -105,7 +105,7 @@ Until this suite passes on a functioning Go runner, the in-memory model remains 
 
 ## 11. Current implementation boundary
 
-The root package now defines the public descriptor/coordinator/transaction interfaces in `host_argument_transaction.go`, and an external-package compile/contract test demonstrates that an adapter outside the module can implement them. This is an API surface milestone, not yet Session integration: `Session.InvokePublicProcedureWithHostArguments` does not currently negotiate or execute this capability. Until that integration and its end-to-end atomicity tests land, callers must not expect the new interface to change invocation behavior.
+The root package now defines the public descriptor/coordinator/transaction interfaces in `host_argument_transaction.go`, and an external-package compile/contract test demonstrates that an adapter outside the module can implement them. This was the state when this section was first written. It has since been superseded by the Session integration described in Section 30: `Session.InvokePublicProcedureWithHostArguments` now preflights descriptors, begins one transaction for the deduplicated ByRef location set, reads and stages through that transaction, and commits once.
 
 
 ## 12. Descriptor construction and preflight helper
@@ -117,7 +117,7 @@ The root package now provides `NewHostArgumentLocation` and `DescribeHostArgumen
 - Descriptor callback panics and coordinator identity callback panics are converted to `ErrInvalidHostArgumentTransaction`.
 - The returned descriptor is a validated snapshot for adapter-side preflight; callers should not resample identity callbacks during the same invocation.
 
-This helper does **not** imply Session integration. The public Host ByRef invocation path still uses the existing Lease/versioned/compensation protocol and does not automatically call this helper or Begin a multi-location transaction.
+The helper itself remains a validation utility and does not begin a transaction. Separately, the Session invocation path now performs its own descriptor preflight and transaction negotiation as described in Section 30.
 
 
 ## 13. Batch descriptor preflight
@@ -144,7 +144,7 @@ The interpreter-facing `internal/runtime` package now defines package-local tran
 
 The bridge preserves opaque location handles and converts transaction values by cloning between public `Value` and internal `runtime.Variant`. It allows the interpreter to negotiate the capability through an optional runtime interface.
 
-This is a type and adapter bridge only. The current Session invocation pipeline does not yet call the runtime transaction interface, begin a transaction, route reads through its snapshot, stage writes, or commit atomically. Existing Lease/versioned/compensation behavior remains active until that execution integration and its end-to-end tests are complete.
+This paragraph records the bridge-only milestone at the time it was written. It has since been superseded by Section 30, which documents the completed Session execution integration.
 
 
 The current public-to-runtime bridge supports scalar Host references. A Host array reference that also advertises the transaction descriptor capability is rejected explicitly until the array adapter can preserve its metadata, versioned-array, and lease capabilities together with the transaction descriptor. It is not silently downgraded to the legacy path.
@@ -154,7 +154,7 @@ The current public-to-runtime bridge supports scalar Host references. A Host arr
 
 The public-to-runtime adapter trims coordinator and domain-local location identities before publishing the invocation descriptor. It rejects an empty coordinator identity, empty/whitespace domain, empty location identity, or nil opaque handle. The descriptor callback and coordinator identity callback execute inside the adapter's one-time snapshot boundary; a panic is cached as `ErrInvalidHostArgumentTransaction`.
 
-The runtime descriptor is therefore a normalized snapshot rather than a live view of mutable adapter metadata. This still does not activate Session transaction execution; it strengthens the boundary that a future execution plan will consume.
+The runtime descriptor is a normalized snapshot rather than a live view of mutable adapter metadata. Session execution consumes this descriptor during preflight; see Section 30.
 
 
 ## 17. Public adapter capability-combination guard
@@ -252,3 +252,21 @@ Regression coverage now includes `TestAtomicHostTransactionUsesBeginSnapshotAndR
 Two transactions whose declared location sets overlap may both begin from the same version, but after one publishes a write to the shared location, the other transaction's stale Commit must fail without overwriting the winner. Transactions whose declared location sets are disjoint must not conflict merely because another transaction committed elsewhere in the same Host domain; each must validate the versions of its own declared locations and both may commit successfully. This is the intended conflict granularity: location-set overlap, not whole-domain serialization. An adapter may use coarser locking internally, but its externally observable semantics should preserve independent progress where supported.
 
 Regression coverage: `TestAtomicHostTransactionsWithOverlappingLocationsRejectStaleCommit` begins two transactions against the same location and verifies first-writer-wins with stale-commit rejection. `TestAtomicHostTransactionsWithDisjointLocationsCanBothCommit` begins transactions against separate locations and verifies both commits succeed without a false conflict. These tests exercise a deterministic version-aware fake coordinator, not production adapter scheduling or race behavior.
+
+
+## 30. Session-level multi-location transaction execution
+
+The public Host ByRef invocation path now consumes the optional transaction capability end to end:
+
+1. It resolves argument binding and canonical ByRef aliases, then snapshots every participating transaction descriptor before Host value reads.
+2. If any non-Missing ByRef argument participates in a transaction, every non-Missing ByRef argument in that invocation must provide a compatible descriptor. Coordinator identity and transaction domain must match across the complete invocation.
+3. It deterministically deduplicates aliases and sorts the unique location identities before calling one coordinator `Begin`.
+4. Scalar values are read through the transaction snapshot. Array values and declaration metadata are read together through the optional array transaction capability.
+5. VBA executes against invocation-local staged cells. On successful execution, all modified scalar and array states are staged through the same transaction and one Commit publishes the batch.
+6. On execution or staging failure, the active transaction is rolled back and closed. A returned Commit error is terminal and is not followed by Rollback; a Commit panic is reported as an unknown outcome and is not retried. Close is attempted exactly once.
+
+The interpreter does not combine a transaction-enabled invocation with independent per-location leases, versioned CAS, or compensation writes. The coordinator owns the complete isolation and atomicity boundary. The legacy path remains available for invocations that do not negotiate transaction support.
+
+External adapter coverage is in `host_argument_transaction_external_conformance_test.go`: a public-package adapter is exercised through a Session invocation that updates two ByRef locations; direct coordinator tests cover read-your-writes, successful multi-location Commit, and stale-snapshot rejection without partial publication. Internal interpreter tests additionally cover mixed scalar/array atomicity, alias deduplication, overlapping/disjoint transactions, and lifecycle/error behavior.
+
+This integration is implemented in source, but local Go compilation, targeted test execution, race detection, and full-suite verification remain pending until a functioning Go 1.23 runner provides usable logs. Do not treat committed test source as evidence that the suite passed.
