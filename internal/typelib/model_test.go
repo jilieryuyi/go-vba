@@ -1034,3 +1034,50 @@ func TestValidateWithProviderResolvesPropertyIndexAliases(t *testing.T) {
 		t.Fatalf("different resolved index aliases error = %v", err)
 	}
 }
+
+
+func TestLibraryCloneDeepCopiesAutomationValuePayloads(t *testing.T) {
+	nested := AutomationValue{
+		Kind: VariantVariant,
+		Inner: &AutomationValue{
+			Kind: VariantArray, ElementKind: VariantVariant,
+			Bounds: []ArrayBound{{LowerBound: -1, Length: 1}},
+			Elements: []AutomationValue{{
+				Kind: VariantVariant,
+				Inner: &AutomationValue{Kind: VariantBSTR, Text: "original"},
+			}},
+		},
+	}
+	library := &Library{
+		Identity: Identity{GUID: "{CLONE-AUTOMATION}", Version: "1", LCID: "0"},
+		Name: "CloneAutomation",
+		Constants: []Member{{Name: "Global", Kind: MemberConstant, Value: nested}},
+		Variables: []Variable{{Name: "GlobalValue", Type: "Variant", Value: nested}},
+		Types: []Type{{
+			Name: "IClone", Kind: KindInterface,
+			Members: []Member{{
+				Name: "Echo", Kind: MemberMethod,
+				Value: nested,
+				Parameters: []Parameter{{Name: "value", Type: "Variant", Default: nested}},
+			}},
+		}},
+	}
+	clone := library.Clone()
+	clone.Constants[0].Value.(AutomationValue).Inner.Inner.Elements[0].Inner.Text = "changed-global"
+	clone.Variables[0].Value.(AutomationValue).Inner.Inner.Bounds[0].LowerBound = 99
+	clone.Types[0].Members[0].Value.(AutomationValue).Inner.Inner.Elements[0].Inner.Text = "changed-member"
+	clone.Types[0].Members[0].Parameters[0].Default.(AutomationValue).Inner.Inner.Elements[0].Inner.Text = "changed-default"
+
+	if got := library.Constants[0].Value.(AutomationValue).Inner.Inner.Elements[0].Inner.Text; got != "original" {
+		t.Fatalf("global constant payload mutated through clone: %q", got)
+	}
+	if got := library.Variables[0].Value.(AutomationValue).Inner.Inner.Bounds[0].LowerBound; got != -1 {
+		t.Fatalf("variable bounds mutated through clone: %d", got)
+	}
+	if got := library.Types[0].Members[0].Value.(AutomationValue).Inner.Inner.Elements[0].Inner.Text; got != "original" {
+		t.Fatalf("member payload mutated through clone: %q", got)
+	}
+	if got := library.Types[0].Members[0].Parameters[0].Default.(AutomationValue).Inner.Inner.Elements[0].Inner.Text; got != "original" {
+		t.Fatalf("parameter default mutated through clone: %q", got)
+	}
+}
