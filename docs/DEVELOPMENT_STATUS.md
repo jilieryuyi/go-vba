@@ -10996,4 +10996,4 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestQualifiedModuleOptionalByRefDefaultIsLocalAndSuppliedArgumentAliases`.
 - Through a real cross-module qualified call, an omitted Optional ByRef default is mutated locally (5 to 6) without changing caller module storage (20); a supplied ByRef argument aliases and writes caller storage back (20 to 21).
 - Code commit: `163f132a`; focused devlog added.
-- Actions run `47543912906` was still running/queued at inspection. No local Go test was run. Verification remains pending until the run completes and reports actionable job results.
+- Actions run `47543912906` completed with failure for both Go 1.23 and Windows Native Automation jobs, but both jobs returned `steps: null` and `logs_url: null`. This provides no actionable source-level test output. No local Go test was run; verification remains pending.
