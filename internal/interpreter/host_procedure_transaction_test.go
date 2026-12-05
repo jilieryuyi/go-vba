@@ -1644,6 +1644,61 @@ func (tx *atomicHostTransaction) Close() error {
 	return tx.owner.closeErr
 }
 
+type atomicHostTransactionLeaseReference struct {
+	*atomicHostTransactionReference
+	acquireCalls int
+	releaseCalls int
+}
+
+func (r *atomicHostTransactionLeaseReference) AcquireArgumentLease() (func() error, error) {
+	r.acquireCalls++
+	return func() error {
+		r.releaseCalls++
+		return nil
+	}, nil
+}
+
+func TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostAtomicTransactionOwnsIsolation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+	}
+	reference := &atomicHostTransactionLeaseReference{
+		atomicHostTransactionReference: &atomicHostTransactionReference{
+			coordinator: coordinator,
+			domain: "workbook-1",
+			location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+		},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostAtomicTransactionOwnsIsolation", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke transaction: %v", err)
+	}
+	if reference.acquireCalls != 0 || reference.releaseCalls != 0 {
+		t.Fatalf("independent lease lifecycle = %d/%d, want 0/0 when coordinator transaction owns isolation", reference.acquireCalls, reference.releaseCalls)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("coordinator lifecycle begin/commit/close = %d/%d/%d, want 1/1/1", coordinator.beginCalls, coordinator.commitCalls, coordinator.closeCalls)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+		t.Fatalf("committed Host value = %d, want 11", got)
+	}
+}
+
 func TestHostProcedureUsesOneAtomicTransactionForAllScalarByRefArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
 	module := &ast.Module{
