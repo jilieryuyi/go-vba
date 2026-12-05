@@ -1,3 +1,14 @@
+## 2026-12-05 — Multi-index setter preflight isolation
+
+- [x] Reject unknown named indices before evaluating any index or RHS expression.
+- [x] Reject positional arguments after named arguments before evaluation.
+- [x] Reject case-insensitive duplicate named arguments before evaluation.
+- [x] Verify malformed multi-index assignments never dispatch to Host.
+- [ ] Run focused and full Go tests on an allocated CI runner.
+- [ ] Expand mixed ByRef / ordinary multi-index alias coverage.
+
+---
+
 ## 2026-12-05 — Multi-index setter evaluation ordering
 
 - [x] Verify named index expressions execute once each in source order.
