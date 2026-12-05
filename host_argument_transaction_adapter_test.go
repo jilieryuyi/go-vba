@@ -23,12 +23,17 @@ func (r *bridgeTestReference) HostArgumentTransactionDescriptor() (HostArgumentT
 
 type bridgeTestCoordinator struct {
 	identityCalls int
+	identity string
 	transaction *bridgeTestTransaction
 	domain string
 	locations []HostArgumentLocation
 }
 
-func (c *bridgeTestCoordinator) Identity() string { c.identityCalls++; return "bridge-test" }
+func (c *bridgeTestCoordinator) Identity() string {
+	c.identityCalls++
+	if c.identity != "" { return c.identity }
+	return "bridge-test"
+}
 func (c *bridgeTestCoordinator) Begin(_ context.Context, domain string, locations []HostArgumentLocation) (HostArgumentTransaction, error) {
 	c.domain = domain
 	c.locations = append([]HostArgumentLocation(nil), locations...)
@@ -86,6 +91,9 @@ func TestPublicHostTransactionAdapterBridgesDescriptorAndValues(t *testing.T) {
 	if coordinator.identityCalls != 1 {
 		t.Fatalf("coordinator identity callback count = %d, want 1 during descriptor snapshot", coordinator.identityCalls)
 	}
+	// Even if the public adapter later changes its reported identity, the
+	// runtime descriptor must retain the value validated during preflight.
+	coordinator.identity = "changed-after-preflight"
 	for i := 0; i < 3; i++ {
 		if got := descriptor.Coordinator.Identity(); got != "bridge-test" {
 			t.Fatalf("cached coordinator identity = %q, want bridge-test", got)
