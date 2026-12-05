@@ -159,6 +159,49 @@ func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Pro
 }
 
  
+// memoizedTypeLibraryProvider shares successful and failed lookups across a
+// project graph resolution. Each caller receives its own structural snapshot.
+type memoizedTypeLibraryProvider struct {
+	provider typelib.Provider
+	loaded   map[string]bool
+	libraries map[string]*typelib.Library
+	errors   map[string]error
+}
+
+func newMemoizedTypeLibraryProvider(provider typelib.Provider) *memoizedTypeLibraryProvider {
+	return &memoizedTypeLibraryProvider{
+		provider: provider,
+		loaded: make(map[string]bool),
+		libraries: make(map[string]*typelib.Library),
+		errors: make(map[string]error),
+	}
+}
+
+func (p *memoizedTypeLibraryProvider) LoadTypeLibrary(ctx context.Context, identity typelib.Identity) (*typelib.Library, error) {
+	key := identity.Key()
+	if p.loaded[key] {
+		if err := p.errors[key]; err != nil {
+			return nil, err
+		}
+		if library := p.libraries[key]; library != nil {
+			return library.Clone(), nil
+		}
+		return nil, nil
+	}
+
+	library, err := p.provider.LoadTypeLibrary(ctx, identity)
+	p.loaded[key] = true
+	if err != nil {
+		p.errors[key] = err
+		return nil, err
+	}
+	if library != nil {
+		p.libraries[key] = library.Clone()
+		return library.Clone(), nil
+	}
+	return nil, nil
+}
+
 // ResolveTypeLibrariesGraph resolves type-library references for the complete
 // loaded project-reference graph. Every project's new library slice is staged
 // first; no Project is mutated unless every provider lookup and validation
@@ -173,6 +216,7 @@ func (p *Project) ResolveTypeLibrariesGraph(ctx context.Context, provider typeli
 	if provider == nil {
 		return fmt.Errorf("project type libraries: provider is nil")
 	}
+	cachedProvider := newMemoizedTypeLibraryProvider(provider)
 
 	type stagedProject struct {
 		project  *Project
@@ -221,7 +265,7 @@ func (p *Project) ResolveTypeLibrariesGraph(ctx context.Context, provider typeli
 			library := loaded[key]
 			if library == nil {
 				var err error
-				library, err = provider.LoadTypeLibrary(ctx, identity)
+				library, err = cachedProvider.LoadTypeLibrary(ctx, identity)
 				if err != nil {
 					return fmt.Errorf("project type libraries: project %q resolve %q (%s): %w", current.Name, reference.Name, reference.GUID, err)
 				}
@@ -257,7 +301,7 @@ func (p *Project) ResolveTypeLibrariesGraph(ctx context.Context, provider typeli
 	// dependencies before publishing any project in the graph.
 	resolvedProjects := make([]stagedProject, 0, len(staged))
 	for _, item := range staged {
-		resolved, err := resolveTypeLibraryClosure(ctx, provider, item.libraries)
+		resolved, err := resolveTypeLibraryClosure(ctx, cachedProvider, item.libraries)
 		if err != nil {
 			return fmt.Errorf("project %q: %w", item.project.Name, err)
 		}
