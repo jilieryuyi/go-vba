@@ -533,7 +533,14 @@ func decodeVBAUDTFixedArray(data []byte, field VBAUDTFieldLayout) (runtime.Varia
 		}
 		values = append(values, value)
 	}
-	array, err := runtime.ArrayWithBounds(field.ArrayBounds, runtime.Empty())
+	// A fixed array retains its declared element type after decoding.
+	// Using Empty as the array default would preserve per-element metadata
+	// initially but allow later assignments to replace Enum/UDT elements with
+	// unrelated values. Every fixed bound has at least one element.
+	if len(values) == 0 {
+		return runtime.Variant{}, fmt.Errorf("fixed array layout contains no elements")
+	}
+	array, err := runtime.ArrayWithBounds(field.ArrayBounds, values[0])
 	if err != nil {
 		return runtime.Variant{}, err
 	}
