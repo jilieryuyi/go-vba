@@ -54,6 +54,29 @@ type resumeSignal struct {
 	label string
 }
 
+// resumeContinuationError carries statements that follow a fault inside a
+// nested block. The procedure-level handler lives in an outer Execute loop,
+// so Resume Next must restore the nested tail before advancing that loop.
+type resumeContinuationError struct {
+	cause     error
+	remaining []ast.Statement
+}
+
+func (e *resumeContinuationError) Error() string {
+	if e == nil || e.cause == nil {
+		return "VBA nested execution continuation"
+	}
+	return e.cause.Error()
+}
+
+func (e *resumeContinuationError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
+}
+
+
 func (s *jumpSignal) Error() string {
 	return fmt.Sprintf("VBA jump to label: %s", s.label)
 }
@@ -85,6 +108,7 @@ type EvaluationContext struct {
 	errorLabel             string
 	handlerActive          bool
 	resumeIndex            int
+	resumeContinuation     []ast.Statement
 	executeDepth           int
 	procedures             map[string]*ast.ProcedureDeclaration
 	procedureModules       map[string]*moduleRuntime
@@ -2677,6 +2701,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	previousStaticLocals, previousProcedureStatic := c.currentStaticLocals, c.currentProcedureStatic
 	previousResumeNext, previousErrorLabel := c.resumeNext, c.errorLabel
 	previousHandlerActive, previousResumeIndex := c.handlerActive, c.resumeIndex
+	previousResumeContinuation := c.resumeContinuation
 	previousDepth := c.executeDepth
 	frameModule := ""
 	if moduleState != nil && moduleState.module != nil {
@@ -2699,6 +2724,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		c.Options = moduleState.options
 	}
 	c.resumeNext, c.errorLabel, c.handlerActive, c.resumeIndex = false, "", false, 0
+	c.resumeContinuation = nil
 	c.executeDepth = 0
 	c.callDepth++
 	// Keep the execution frame transactional. VBA runtime errors are returned
@@ -2722,6 +2748,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
 			c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
 			c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
+			c.resumeContinuation = previousResumeContinuation
 			c.executeDepth = previousDepth
 		}()
 		return c.Execute(procedure.Body)
@@ -3095,6 +3122,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		if c.errState != nil {
 			c.errState.clear()
 		}
+		c.resumeContinuation = nil
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
 			c.resumeNext, c.errorLabel, c.handlerActive = true, "", false
@@ -4444,6 +4472,8 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		}
 		var resume *resumeSignal
 		if errors.As(err, &resume) {
+			continuation := c.resumeContinuation
+			c.resumeContinuation = nil
 			if resume.label != "" {
 				target, ok := labels[strings.ToLower(resume.label)]
 				if !ok {
@@ -4451,6 +4481,15 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				}
 				pc = target
 			} else if resume.next {
+				if len(continuation) > 0 {
+					block := &ast.BlockStatement{Statements: continuation}
+					statements = append(statements[:pc+1], append([]ast.Statement{block}, statements[pc+1:]...)...)
+					for label, index := range labels {
+						if index > pc {
+							labels[label] = index + 1
+						}
+					}
+				}
 				pc = c.resumeIndex + 1
 			} else {
 				pc = c.resumeIndex
@@ -4460,6 +4499,10 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			}
 			c.handlerActive = false
 			continue
+		}
+		var nestedContinuation *resumeContinuationError
+		if errors.As(err, &nestedContinuation) {
+			err = nestedContinuation.cause
 		}
 		err = MapExecutionError(err)
 		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.projectExecution.snapshot())
@@ -4472,9 +4515,20 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			target, ok := labels[strings.ToLower(c.errorLabel)]
 			if !ok {
 				if c.executeDepth > 1 {
-					return err
+					remaining := append([]ast.Statement(nil), statements[pc+1:]...)
+					var nested *resumeContinuationError
+					if errors.As(err, &nested) {
+						if len(nested.remaining) > 0 {
+							remaining = append([]ast.Statement{&ast.BlockStatement{Statements: nested.remaining}}, remaining...)
+						}
+						err = nested.cause
+					}
+					return &resumeContinuationError{cause: err, remaining: remaining}
 				}
 				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.errorLabel, err)
+			}
+			if nestedContinuation != nil {
+				c.resumeContinuation = nestedContinuation.remaining
 			}
 			c.resumeIndex, c.handlerActive = pc, true
 			pc = target
