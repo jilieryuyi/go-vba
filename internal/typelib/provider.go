@@ -256,16 +256,24 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 		}
 	}
 
+	implementedSeen := make(map[string]bool)
+	sourceSeen := make(map[string]bool)
 	for _, implemented := range coclass.ImplementedInterfaces {
 		identity, err := resolve(implemented.Reference)
 		if err != nil { return result, fmt.Errorf("CoClass %q implemented interface %q: %w", coclass.Name, implemented.Reference.Name, err) }
-		result.Implemented = append(result.Implemented, identity)
+		if !implementedSeen[identity.Key()] {
+			result.Implemented = append(result.Implemented, identity)
+			implementedSeen[identity.Key()] = true
+		}
 		if implemented.Default {
 			if result.Default != nil { return result, fmt.Errorf("CoClass %q has multiple default interfaces", coclass.Name) }
 			copy := identity
 			result.Default = &copy
 		}
-		if implemented.Source { result.Sources = append(result.Sources, identity) }
+		if implemented.Source && !sourceSeen[identity.Key()] {
+			result.Sources = append(result.Sources, identity)
+			sourceSeen[identity.Key()] = true
+		}
 	}
 	defaultReference := coclass.DefaultInterfaceRef
 	if defaultReference == nil && strings.TrimSpace(coclass.DefaultInterface) != "" {
@@ -282,12 +290,18 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 	for _, reference := range coclass.SourceInterfaceRefs {
 		identity, err := resolve(reference)
 		if err != nil { return result, fmt.Errorf("CoClass %q source interface %q: %w", coclass.Name, reference.Name, err) }
-		result.Sources = append(result.Sources, identity)
+		if !sourceSeen[identity.Key()] {
+			result.Sources = append(result.Sources, identity)
+			sourceSeen[identity.Key()] = true
+		}
 	}
 	for _, sourceName := range coclass.SourceInterfaces {
 		identity, err := resolve(TypeReference{Name: sourceName})
 		if err != nil { return result, fmt.Errorf("CoClass %q source interface %q: %w", coclass.Name, sourceName, err) }
-		result.Sources = append(result.Sources, identity)
+		if !sourceSeen[identity.Key()] {
+			result.Sources = append(result.Sources, identity)
+			sourceSeen[identity.Key()] = true
+		}
 	}
 	return result, nil
 }
