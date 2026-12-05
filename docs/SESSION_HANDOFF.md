@@ -1,3 +1,14 @@
+## 2026-12-06 — Explicit array-index expression execution
+
+- Added an `ast.IndexExpression` branch to `evaluateExpression` in `internal/interpreter/expression.go`. It evaluates the array target and each index expression once, converts each index to VBA Long, then delegates rank/bounds validation and element retrieval to `Variant.ArrayAt`.
+- Errors are returned for missing targets/indices, nil index nodes, conversion errors, wrong rank, and out-of-range indices.
+- `internal/interpreter/expression_test.go` now covers multidimensional indexing with non-zero and negative lower bounds, exactly-once evaluation of target and index expressions, malformed shapes, rank mismatch, and bounds errors.
+- Commits: implementation `0689825d`; tests `e57f8b42`.
+- Actions run `47580178999` was queued at the last check. No local Go test, gofmt, or vet execution is claimed.
+- Next: connect the explicit IndexExpression path to parser-produced syntax where appropriate, then audit array lvalue/index reads for consistent Variant-to-Long conversion and VBA error mapping.
+
+---
+
 ## 2026-12-06 — UDT array index constant evaluation
 
 - In `internal/semantic/type_members.go`, resolve each UDT field's declared type using `resolveTypeReferenceInScope` when its `DeclarationScope` exists. This keeps `UDTFieldResolution.Type` consistent with `ArrayTypeDescriptor.Element` for imported UDT fields.
