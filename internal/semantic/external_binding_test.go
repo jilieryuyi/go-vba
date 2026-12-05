@@ -264,3 +264,36 @@ func TestBindExternalMemberRejectsMultipleRetvalParameters(t *testing.T) {
 		t.Fatalf("binding error = %v, want duplicate retval rejection", err)
 	}
 }
+
+
+func TestBindExternalMemberRejectsInvalidParameterDirection(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INVALID-DIRECTION}", Version: "1.0", LCID: "0"},
+		Name: "InvalidDirection",
+	}
+	typ := &typelib.Type{Name: "IExample", Kind: typelib.KindDispatch}
+	member := &typelib.Member{
+		Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		Parameters: []typelib.Parameter{{Name: "value", Type: "Long", Direction: typelib.ParameterDirection("output"), ByReference: true}},
+	}
+	symbol := &Symbol{Kind: ExternalMemberSymbol, ExternalLibrary: library, ExternalType: typ, ExternalMember: member}
+	if _, err := BindExternalMember(symbol); err == nil {
+		t.Fatal("expected invalid parameter direction to be rejected during semantic binding")
+	}
+}
+
+func TestBindExternalMemberAllowsUnspecifiedParameterDirection(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{UNSPECIFIED-DIRECTION}", Version: "1.0", LCID: "0"},
+		Name: "UnspecifiedDirection",
+	}
+	typ := &typelib.Type{Name: "IExample", Kind: typelib.KindDispatch}
+	member := &typelib.Member{
+		Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		Parameters: []typelib.Parameter{{Name: "value", Type: "Long"}},
+	}
+	symbol := &Symbol{Kind: ExternalMemberSymbol, ExternalLibrary: library, ExternalType: typ, ExternalMember: member}
+	if _, err := BindExternalMember(symbol); err != nil {
+		t.Fatalf("unspecified direction should remain compatible: %v", err)
+	}
+}
