@@ -1,3 +1,13 @@
+## 2026-12-05 — Mixed parameter binding and call recovery
+
+- Added `TestStandardProcedureMixedByRefByValFixedStringSameArgumentIsIsolated`: one caller `String * 5` is passed to both ByRef and ByVal parameters; the ByRef callee mutation is written back and ByVal-local mutation is isolated.
+- Added `TestStandardProcedureByRefBindingFailureDoesNotPoisonNextCall`: a failed second-argument ByRef binding is followed by a valid call; both pre- and post-call frame restoration are asserted.
+- Code commits: `0e912419` and `d858d155`.
+- Actions run `47539351163` for the mixed-parameter test concluded failure. Inspect jobs/logs before interpreting; no successful verification is established. No run was returned for the recovery test at inspection.
+- Next: diagnose CI infrastructure or test failure from actual logs, then broaden mixed alias coverage.
+
+---
+
 ## 2026-12-05 — Fixed-string ByVal isolation
 
 - Added `TestStandardProcedureByValFixedStringDoesNotWriteBack`: a `String * 5` caller value is passed ByVal, modified by RSet in the callee, and asserted unchanged in caller storage.
