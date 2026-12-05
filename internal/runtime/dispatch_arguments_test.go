@@ -219,7 +219,7 @@ func TestBuildAutomationDispatchParametersRejectsInvalidParamArrayShapes(t *test
         },
         {
             name:"ByRef ParamArray",
-            argument:DispatchArgument{Name:"rest", IsParamArray:true, ByReference:true, Reference:&testDispatchReference{}},
+            argument:DispatchArgument{Name:"rest", IsParamArray:true, ByReference:true},
         },
         {
             name:"Missing ParamArray element",
