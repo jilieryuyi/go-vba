@@ -1,3 +1,15 @@
+## 2026-12-06 — End-to-end Implements argument dispatch
+
+- Added `TestInterfaceDispatchPreservesByRefOptionalAndParamArrayArguments` to `internal/interpreter/class_registration_test.go`.
+- Registers the implementation before its interface through `RegisterClassModules`, declares the receiver as the interface type, and invokes the method through that interface.
+- The call omits an Optional argument while supplying two ParamArray values. The implementation adds the Optional default and both packed values to a ByRef caller variable; expected caller value is 22.
+- This exercises interface dispatch, implementation parameter-name remapping, Optional default binding, ParamArray indexing, and ByRef writeback in one runtime-level regression.
+- Test commit: `d06a2e69`. No local Go test was run; CI status is pending. Do not report as passing until runner output is available.
+- Next: add named-argument invocation through the interface, then split failures into focused tests if the broad end-to-end fixture exposes an unsupported syntax/runtime edge.
+- Devlog: `DEVLOG_2026-12-06_INTERFACE_DISPATCH_ARGUMENTS.md`.
+
+---
+
 ## 2026-12-06 — Positive Implements ParamArray compatibility
 
 - Added `TestRegisterClassModuleAcceptsMatchingParamArrayAndOptionalImplementsSignature`.
