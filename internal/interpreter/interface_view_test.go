@@ -1169,9 +1169,13 @@ func TestInterfaceViewDefaultIndexedPropertySetPreservesObjectIdentity(t *testin
 		t.Fatalf("execute default indexed interface Property Set: %v", err)
 	}
 	row, err := ctx.Variables.Get("row")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	rowValue, err := row.Int64()
-	if err != nil || rowValue != 2 { t.Fatalf("ByRef index after Property Set = %v, %v; want 2", row, err) }
+	if err != nil || rowValue != 2 {
+		t.Fatalf("ByRef index after Property Set = %v, %v; want 2", row, err)
+	}
 	result, err := ctx.Variables.Get("result")
 	if err != nil {
 		t.Fatal(err)
