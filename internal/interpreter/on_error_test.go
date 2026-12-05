@@ -1714,6 +1714,7 @@ func TestOnErrorResumeLabelDiscardsActiveLoopContinuation(t *testing.T) {
 		"divisor": runtime.Long(0),
 		"counter": runtime.Long(0),
 		"finished": runtime.Long(0),
+		"total": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
