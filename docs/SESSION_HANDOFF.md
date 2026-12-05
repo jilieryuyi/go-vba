@@ -252,3 +252,15 @@ undefined
 - Commit: `56039c70`.
 - Verification is pending; do not treat the test as passing until a real Go 1.23 test run is available.
 - Next: validate object Set through default-member assignment and AST-based VBA call paths, then inspect COM invocation-kind mapping and DISPIDs.
+
+
+---
+
+## 2026-12-06 — AST interface dispatch and object assignment
+
+- AST-level interface named-argument remapping now validates names against the static contract and rejects unknown names or incompatible implementation parameter slots.
+- Method invocation and indexed Property Let/Set AST paths now propagate remapping failures instead of silently forwarding unrecognized names.
+- Added regression tests for AST remapping and full VBA syntax object assignment: `Set slot.Value = payload`, followed by reading the same object through the interface.
+- Commits: `af595ce5`, `0c92d817`.
+- No test pass claimed; CI job metadata still lacks logs/steps and local Go tests were not run.
+- Next: extend the AST syntax coverage to indexed/default-member object assignment (`Set slot(index) = payload`), then map COM invocation kinds and DISPIDs against the host adapter contract.
