@@ -3,7 +3,7 @@
 - Added public Session conformance tests for ReadArray panic and StageArray panic, including a mixed scalar/array invocation to prove neither scalar values nor array values/bounds/default metadata are partially published.
 - Added partial-Begin cleanup coverage: Begin returns a usable transaction handle plus an error, then Close panics. The invocation preserves both the original Begin error and the Close panic via `errors.Is`; Close is attempted once and Rollback is not called.
 - Commit: `e4520d0ec31bae13eb46ef40aada73b5e5eb6490`.
-- GitHub Actions Run #7027 (ID `47488511349`) was queued at documentation time. No test pass is claimed until the Go 1.23 job completes with usable diagnostics.
+- GitHub Actions Run #7027 (ID `47488511349`) concluded `failure`; the Go 1.23 job again exposes `steps: null` and `logs_url: null`, so no compiler/test diagnostics are available. No test pass is claimed; a failed-job rerun was requested.
 
 ---
 
