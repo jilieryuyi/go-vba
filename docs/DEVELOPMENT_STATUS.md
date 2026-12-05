@@ -1,3 +1,11 @@
+## 2026-12-06 — Mixed ByRef/ByVal nested UDT array forwarding
+
+- Added `TestMixedByRefAndByValNestedUDTArrayForwardingAcrossFrames`: one nested UDT containing a dynamic UDT array is passed as ByRef and ByVal, forwarded across procedure frames, and checked for correct caller-visible ByRef writes and isolated ByVal writes.
+- Added `TestByValNestedUDTArrayParameterDoesNotShareNestedArrayStorage` to verify deep isolation of nested array element storage.
+- Both tests assert procedure-frame restoration. No production runtime changes.
+- Test commit: `4a481770`; cleanup: `2e7696b2`; devlog: `DEVLOG_2026-12-06_MIXED_UDT_BYREF_BYVAL_NESTED_ARRAY.md`.
+- Local tests not run; CI verification pending an allocated runner.
+
 ## 2026-12-06 — Distinct multidimensional nested UDT ByRef storage
 
 - Added `TestDistinctNestedUDTMultidimensionalArrayFieldsRemainSeparateByRef`: two different nested fields in one 2-D UDT array are passed ByRef through a forwarding procedure and mutated independently; expected values are 3 and 15.
