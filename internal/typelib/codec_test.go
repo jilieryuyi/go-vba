@@ -382,3 +382,17 @@ func TestAutomationArrayElementKindValidation(t *testing.T) {
 	missingKind.ElementKind = ""
 	if err := missingKind.Validate(); err == nil { t.Fatal("array without element VARTYPE validated") }
 }
+
+
+func TestAutomationDateRejectsValuesOutsideOLECalendarRange(t *testing.T) {
+	for _, value := range []float64{-657435, 2958467, math.NaN(), math.Inf(-1)} {
+		if err := (AutomationValue{Kind: VariantDate, Float64: value}).Validate(); err == nil {
+			t.Errorf("OLE DATE %v unexpectedly validated", value)
+		}
+	}
+	for _, value := range []float64{-657434, 0, 46000.5, 2958466} {
+		if err := (AutomationValue{Kind: VariantDate, Float64: value}).Validate(); err != nil {
+			t.Errorf("OLE DATE %v unexpectedly rejected: %v", value, err)
+		}
+	}
+}
