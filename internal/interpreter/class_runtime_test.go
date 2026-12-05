@@ -3208,3 +3208,75 @@ func TestClassPropertyGetAndLetRestoreCallerErrorHandlerFrame(t *testing.T) {
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+func TestClassPropertySetRestoresCallerHandlerAndObjectReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "PropertySetErrorFrame",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mObject", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Child",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set Child = mObject"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext(
+					"On Error GoTo SetterFailed\n" +
+						"Err.Raise 733, \"setter\", \"handled Property Set fault\"\n" +
+						"Set mObject = newValue\n" +
+						"Exit Property\n" +
+						"SetterFailed:\n" +
+						"Resume Next"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	child := runtime.ObjectValue(&testHostObject{})
+	if err := ctx.DeclareVariable("child", child); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New PropertySetErrorFrame"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo CallerFailed\n" +
+			"Set holder.Child = child\n" +
+			"GoTo Done\n" +
+			"CallerFailed:\n" +
+			"Err.Raise 734\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Property Set should handle its own error: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatalf("read assigned object: %v", err)
+	}
+	object, err := got.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := object.(*testHostObject); !ok {
+		t.Fatalf("Property Set stored object type %T, want *testHostObject", object)
+	}
+	if ctx.errorLabel != "CallerFailed" || ctx.resumeNext || ctx.handlerActive {
+		t.Fatalf("caller handler frame was not restored: ErrorLabel=%q ResumeNext=%t HandlerActive=%t",
+			ctx.errorLabel, ctx.resumeNext, ctx.handlerActive)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("Property Set leaked frames: callDepth=%d executeDepth=%d callStack=%#v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
