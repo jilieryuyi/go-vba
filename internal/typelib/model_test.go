@@ -350,3 +350,19 @@ func TestTypeLibraryRejectsConstantAsDefaultMember(t *testing.T) {
 		t.Fatalf("expected non-callable default member validation error, got %v", err)
 	}
 }
+
+
+func TestLibraryValidateRequiresByRefForOutputDirections(t *testing.T) {
+	for _, direction := range []ParameterDirection{DirectionOut, DirectionInOut} {
+		library := sampleLibrary()
+		library.Types[0].Members[0].Parameters[0].Direction = direction
+		library.Types[0].Members[0].Parameters[0].ByReference = false
+		if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "not ByRef") {
+			t.Fatalf("direction %q validation error = %v, want ByRef requirement", direction, err)
+		}
+		library.Types[0].Members[0].Parameters[0].ByReference = true
+		if err := library.Validate(); err != nil {
+			t.Fatalf("direction %q with ByRef should validate: %v", direction, err)
+		}
+	}
+}
