@@ -1,3 +1,14 @@
+## 2026-12-05 — Host lease acquisition panic cleanup contract
+
+- Extended `internal/interpreter/host_argument_lease_test.go` with `TestHostLeaseAcquisitionPanicCleansEarlierLeasesAndPreservesCleanupFailure`: a later alias/location panics during lease acquisition after an earlier lease was acquired; the earlier release is still attempted, the panic is wrapped as `HostArgumentLeaseAcquirePanicError`, and a cleanup panic remains discoverable through the error chain.
+- Added public API integration coverage in `govba_test.go` with `TestPublicSessionExposesLeaseAcquisitionPanicAndEarlierCleanupFailure`. It verifies the root-package error alias, acquisition key, original panic cause, earlier cleanup error, and exactly-once acquisition/release counts.
+- Commits: `6434981` (interpreter regression), `8330d44` (assertion refinement), `8417842` (public API integration), `da8dde9` (import formatting).
+- No production code changed: inspection confirmed acquisition panic cleanup already exists; this batch makes its behavior an explicit internal and public API contract.
+- Validation: not run locally. The environment has Go 1.23.2 but cannot resolve GitHub DNS to obtain a checkout. Check the Actions job for runner allocation; previous jobs frequently failed before runner assignment, so a workflow conclusion alone is not a source-test result.
+- Next: add public API coverage for a panic in the Host identity/transaction capability callbacks and for nil lease-release callbacks, then assess whether a first-class Host transaction capability is warranted beyond the current per-location leases and versioned CAS with compensating rollback.
+
+---
+
 ## 2026-12-05 — Class method-local recovery of nested Property Get errors
 
 - Added `TestClassMethodHandlesNestedPropertyGetErrorWithoutLeakingHandler` in `class_me_test.go`.
