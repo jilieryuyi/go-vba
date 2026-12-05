@@ -203,3 +203,76 @@ right.Value = 29
 		}
 	}
 }
+
+
+func TestImplementsIndexedPropertySetMapsIndexAndValueParameters(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	contract := &ast.Module{
+		Name: "IIndexedObjectStore",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				ReturnType: objectType,
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "value", Type: objectType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	implementation := &ast.Module{
+		Name: "IndexedObjectStore",
+		Kind: ast.ClassModule,
+		Implements: []string{"IIndexedObjectStore"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IIndexedObjectStore_Item",
+				ReturnType: objectType,
+				Parameters: []*ast.Parameter{{Name: "slot", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set _IIndexedObjectStore_Item = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IIndexedObjectStore_Item",
+				Parameters: []*ast.Parameter{
+					{Name: "position", Type: longType, Passing: ast.ByVal},
+					{Name: "newChild", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set mChild = newChild"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
+		t.Fatalf("register indexed object property implementation: %v", err)
+	}
+	child := runtime.ObjectValue(&testHostObject{})
+	if err := ctx.DeclareVariable("child", child); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim store As IIndexedObjectStore
+Set store = New IndexedObjectStore
+Set store.Item(index:=4) = child
+`)); err != nil {
+		t.Fatalf("assign indexed object property through interface: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("store.Item(index:=4)"))
+	if err != nil {
+		t.Fatalf("read indexed object property through interface: %v", err)
+	}
+	got, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := child.Object()
+	if got != want {
+		t.Fatalf("indexed Property Set reference = %T(%p), want %T(%p)", got, got, want, want)
+	}
+}
