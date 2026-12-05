@@ -1,3 +1,11 @@
+## 2026-12-06 — UDT array field semantic descriptors
+
+- Extended `UDTFieldResolution` with optional `ArrayTypeDescriptor`, preserving the element `ResolvedType` separately from array shape.
+- Fixed arrays expose rank and inclusive bounds; dynamic arrays retain rank zero. An unindexed array field cannot be traversed as an intermediate dotted field.
+- Tests cover a 2-D fixed `Long` array, implicit/explicit lower bounds, a dynamic `String` array, and invalid unindexed traversal.
+- Commits: implementation `f89c3c4e`, tests `9d3e6cbe`, devlog `9e70c22d`.
+- Go tests not run locally; CI verification pending.
+
 ## 2026-12-06 — Nested UDT field-path resolution
 
 - Added `UDTFieldResolution` and `ProjectScopes.ResolveUDTFieldPath` for finite dotted field paths, resolving each nested field in its owning declaration module.
