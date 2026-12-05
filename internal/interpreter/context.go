@@ -2878,6 +2878,33 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		}
 		_, err := c.builtinRandomize(arguments)
 		return err
+	case *ast.RSetStatement:
+		if node == nil || node.Target == nil || node.Value == nil {
+			return ErrInvalidAssignment
+		}
+		target, err := c.resolveLValue(node.Target)
+		if err != nil {
+			return err
+		}
+		destination, err := target.currentValue()
+		if err != nil {
+			return err
+		}
+		source, err := c.Evaluate(node.Value)
+		if err != nil {
+			return err
+		}
+		if destination.Kind() != runtime.StringKind || source.Kind() != runtime.StringKind {
+			return fmt.Errorf("RSet: source and destination must both be Strings")
+		}
+		if target.fixedStringLength < 1 {
+			return fmt.Errorf("RSet: destination must be a declared fixed-length String")
+		}
+		updated, err := RSetVBAStringValue(destination, source, target.fixedStringLength)
+		if err != nil {
+			return err
+		}
+		return target.assignValue(updated, ast.LetAssignment)
 	case *ast.LSetStatement:
 		if node == nil || node.Target == nil || node.Value == nil {
 			return ErrInvalidAssignment
