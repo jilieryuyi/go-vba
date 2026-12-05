@@ -1,3 +1,15 @@
+## 2026-12-05 — Native BSTR pointer ByRef
+
+- Added Windows/amd64 `VT_BSTR | VT_BYREF` storage. The native argument points to a BSTR* cell allocated with CoTaskMemAlloc; the initial counted UTF-16 BSTR is allocated with SysAllocStringLen through the existing NativeAutomationBSTR owner.
+- After Invoke, the adapter copies the final BSTR by its counted UTF-16 length into the Automation reference cell and writes the resulting VBA String back through the original DispatchReference.
+- Scope cleanup frees the final BSTR pointer with SysFreeString and then releases the pointer cell. The callee's [in,out] contract is expected to release the previous BSTR when replacing it; the adapter does not attempt to free a pointer that may already have been released by COM.
+- Added direct native-cell tests, including embedded NUL and non-BMP characters, and a DISPPARAMS integration-path test. Updated the unsupported-type test to retain coverage for VT_DISPATCH ByRef, which remains unsupported.
+- Commits: `025ce88e` (BSTR* implementation), `e26f6eb0` (native replacement test), `e9f8b65a` (DISPPARAMS writeback test).
+- Windows CI status must be checked; no test-pass claim is made in this handoff.
+
+Next: implement VT_DISPATCH | VT_BYREF with explicit IDispatch AddRef/Release ownership, then SAFEARRAY | VT_BYREF replacement and a local IDispatch test fixture. Confirm actual COM [in,out] ownership behavior on Windows before treating this adapter path as production-verified.
+
+
 
 ## 2026-12-05 — Transitive Type Library dependency closure
 
