@@ -40,12 +40,10 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	if err != nil { return nil, err }
 	if err := initial.Validate(); err != nil { return nil, err }
 	if initial.VARTYPE != base { return nil, fmt.Errorf("ByRef cell contains VARTYPE %#x, want %#x", initial.VARTYPE, base) }
+	// Allocate an eight-byte cell for every supported scalar. The pointed-to
+	// COM type still controls the bytes consumed; the extra tail keeps the
+	// common fixed-width encoder from writing beyond a narrow allocation.
 	size := uintptr(8)
-	switch base {
-	case AutomationVTUI1: size = 1
-	case AutomationVTI2, AutomationVTBool: size = 2
-	case AutomationVTI4, AutomationVTR4: size = 4
-	}
 	if err := procCoTaskMemAlloc.Find(); err != nil { return nil, err }
 	pointer, _, callErr := procCoTaskMemAlloc.Call(size)
 	if pointer == 0 {
