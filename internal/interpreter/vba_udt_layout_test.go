@@ -608,3 +608,91 @@ func TestVBAUDTLayoutMultidimensionalNestedUDTArrayRoundTrip(t *testing.T) {
 		t.Fatalf("multidimensional nested UDT array changed bytes: got %x, want %x", reencoded, encoded)
 	}
 }
+
+
+func TestVBAUDTLayoutCodecRevalidatesMutatedFieldOffsets(t *testing.T) {
+	layout, err := NewVBAUDTLayout("Mutable", []VBAUDTFieldLayout{
+		{Name: "First", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Second", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout.Fields[1].Offset = 2
+	values := map[string]runtime.Variant{
+		"First": runtime.Long(1), "Second": runtime.Long(2),
+	}
+	if _, err := layout.Encode(values); err == nil {
+		t.Fatal("Encode accepted overlapping fields after layout mutation")
+	}
+	if _, err := layout.Decode(make([]byte, layout.Size)); err == nil {
+		t.Fatal("Decode accepted overlapping fields after layout mutation")
+	}
+}
+
+func TestVBAUDTLayoutCodecRejectsMutatedRecordSizeAndPreservesTailPadding(t *testing.T) {
+	layout, err := NewVBAUDTLayout("MutableSize", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.ByteKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout.Size = 0
+	if _, err := layout.Encode(map[string]runtime.Variant{"Value": runtime.Byte(7)}); err == nil {
+		t.Fatal("Encode accepted zero record size after mutation")
+	}
+	if _, err := layout.Decode([]byte{7}); err == nil {
+		t.Fatal("Decode accepted zero record size after mutation")
+	}
+
+	padded, err := NewVBAUDTLayout("Padded", []VBAUDTFieldLayout{
+		{Name: "Value", Kind: runtime.ByteKind, Offset: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	padded.Size = 8
+	encoded, err := padded.Encode(map[string]runtime.Variant{"Value": runtime.Byte(9)})
+	if err != nil {
+		t.Fatalf("encode valid aggregate tail padding: %v", err)
+	}
+	if len(encoded) != 8 {
+		t.Fatalf("encoded size = %d, want 8 including aggregate tail padding", len(encoded))
+	}
+	decoded, err := padded.Decode(encoded)
+	if err != nil {
+		t.Fatalf("decode valid aggregate tail padding: %v", err)
+	}
+	value, _ := decoded["Value"].Uint64()
+	if value != 9 {
+		t.Fatalf("decoded Value = %d, want 9", value)
+	}
+}
+
+func TestVBAUDTLayoutCodecRevalidatesMutatedNestedLayout(t *testing.T) {
+	child, err := NewVBAUDTLayout("Child", []VBAUDTFieldLayout{
+		{Name: "Left", Kind: runtime.LongKind, Offset: 0},
+		{Name: "Right", Kind: runtime.LongKind, Offset: 4},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, err := NewVBAUDTLayout("Parent", []VBAUDTFieldLayout{
+		{Name: "Nested", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &child},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent.Fields[0].Nested.Fields[1].Offset = 2
+	value := runtime.UserDefinedValue("Parent", map[string]runtime.Variant{
+		"Nested": runtime.UserDefinedValue("Child", map[string]runtime.Variant{
+			"Left": runtime.Long(1), "Right": runtime.Long(2),
+		}),
+	})
+	if _, err := EncodeVBAUDTValue(parent, value); err == nil {
+		t.Fatal("nested layout mutation bypassed codec validation")
+	}
+	if _, err := parent.Decode(make([]byte, parent.Size)); err == nil {
+		t.Fatal("nested layout mutation bypassed decode validation")
+	}
+}
