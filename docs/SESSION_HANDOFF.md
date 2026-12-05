@@ -1,3 +1,14 @@
+## 2026-12-06 — Class Optional default shadowing integration
+
+- Added `TestClassOptionalDefaultResolvesInstanceFieldInsteadOfCallerShadow` in `internal/interpreter/class_arguments_test.go`.
+- Class field `seed=40` shadows caller `seed=7`; omitted Optional default `seed + 2` must resolve to 42, and caller `seed` must remain 7.
+- Existing related test: `TestClassMethodOptionalDefaultUsesInstanceScope`.
+- Code commit: `c80930b2`.
+- No Actions run was returned and no local Go test was run. New test remains unverified.
+- Next: inspect standard-module optional default invocation path and verify module ownership for defaults through a real module procedure call; do not infer correctness solely from helper-level tests.
+
+---
+
 ## 2026-12-06 — Optional default evaluation scope
 
 - Added `TestBindOptionalProcedureArgumentUsesOwnerModuleAndRestoresCaller`: owner module `seed=40` shadows caller `seed=7`; Optional default `seed + 2` must produce 42 and restore caller Variables/currentModule/Options.
