@@ -384,6 +384,41 @@ func (p *ProjectScopes) ResolveArrayTypeDescriptor(moduleName string, declaratio
 	return p.ResolveArrayTypeDescriptorInScope(moduleScope, moduleName, declaration)
 }
 
+// resolveTypeReferenceInScope first honors intrinsic types, then resolves
+// declarations visible in the supplied lexical scope before falling back to
+// the project/module resolver. This is necessary for imported declarations:
+// their source module may not be part of the consuming project's module map.
+func (p *ProjectScopes) resolveTypeReferenceInScope(scope *Scope, moduleName string, reference *ast.TypeReference) (ResolvedType, error) {
+	if p == nil || scope == nil || reference == nil {
+		return ResolvedType{}, ErrUnknownType
+	}
+	if reference.IsVariant || normalizeName(reference.Name) == "variant" ||
+		intrinsicTypeNames[normalizeName(reference.Name)] ||
+		normalizeName(reference.Name) == "object" ||
+		normalizeName(reference.Name) == "collection" ||
+		normalizeName(reference.Name) == "errobject" {
+		return p.ResolveTypeReference(moduleName, reference)
+	}
+	local := scope.LookupAll(reference.Name)
+	if len(local) > 0 {
+		for _, symbol := range local {
+			if symbol == nil {
+				continue
+			}
+			if symbol.Kind == ExternalTypeSymbol {
+				return resolvedExternalType(symbol)
+			}
+			switch symbol.Kind {
+			case EnumSymbol, UserTypeSymbol, ClassSymbol:
+				return resolvedDeclaredType(reference.Name, local)
+			default:
+				return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, reference.Name)
+			}
+		}
+	}
+	return p.ResolveTypeReference(moduleName, reference)
+}
+
 // ResolveArrayTypeDescriptorInScope resolves an array declaration using the
 // lexical scope in which it is declared. This permits procedure-local constants
 // to participate in fixed local array bounds while preserving module Option Base.
@@ -393,7 +428,7 @@ func (p *ProjectScopes) ResolveArrayTypeDescriptorInScope(scope *Scope, moduleNa
 	}
 	element := ResolvedType{Name: "Variant", Kind: VariantType}
 	if declaration.Type != nil {
-		resolved, err := p.ResolveTypeReference(moduleName, declaration.Type)
+		resolved, err := p.resolveTypeReferenceInScope(scope, moduleName, declaration.Type)
 		if err != nil {
 			return ArrayTypeDescriptor{}, fmt.Errorf("%w: element %q: %v", ErrInvalidArrayType, declaration.Type.Name, err)
 		}
