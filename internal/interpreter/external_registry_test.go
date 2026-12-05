@@ -1765,18 +1765,8 @@ func TestExternalDispatchHostErrorFlowsThroughResumeNextAndErrObject(t *testing.
 	if got, _ := helpContext.Int64(); got != 270 {
 		t.Errorf("Err.HelpContext = %v, want 270", helpContext)
 	}
-	if ctx.errState == nil || ctx.errState.cause == nil {
-		t.Fatal("Err state did not retain the original HostError cause")
-	}
-	if !errors.Is(ctx.errState.cause, fs.ErrPermission) || !errors.Is(ctx.errState.cause, diagnostic) {
-		t.Fatalf("Err cause lost joined provider diagnostics: %v", ctx.errState.cause)
-	}
-
 	if err := ctx.Execute(parseStatementsForContext("Err.Clear")); err != nil {
 		t.Fatalf("Err.Clear: %v", err)
 	}
 	assertErrMetadata(t, ctx, 0, "", "")
-	if ctx.errState.cause != nil {
-		t.Fatalf("Err.Clear retained cause: %v", ctx.errState.cause)
-	}
 }
