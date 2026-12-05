@@ -138,7 +138,7 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 		if len(value.Bounds) == 0 {
 			return Array(converted), nil
 		}
-		return ArrayWithBounds(value.Bounds, Empty()).WithAutomationElements(converted)
+		return Variant{kind: ArrayKind, array: converted, arrayBounds: append([]ArrayBound(nil), value.Bounds...), arrayDefault: variantPointer(Empty())}, nil
 	}
 	switch value.VARTYPE {
 	case AutomationVTEmpty: return Empty(), nil
