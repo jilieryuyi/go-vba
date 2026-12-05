@@ -1,3 +1,14 @@
+## 2026-12-06 — Implements property accessor dispatch
+
+- Added `internal/interpreter/class_interface_property_test.go`.
+- `TestImplementsIndexedPropertyGetAndLetDispatch` exercises indexed scalar Property Get/Let through an interface-typed variable. The interface declares index parameter `index`; implementation accessors rename it to `key`/`slot`. The caller uses `index:=3`; expected getter result is 42 after storing 39.
+- `TestImplementsObjectPropertySetPreservesReferenceIdentity` assigns a host object through interface Property Set and verifies Property Get returns the identical object reference.
+- Test commits: `9f53819d`, `2e89280f`; devlog: `DEVLOG_2026-12-06_INTERFACE_PROPERTY_DISPATCH.md`.
+- CI run `47549913317` failed but both jobs returned `steps: null` and `logs_url: null`; failed jobs were re-run. No local Go test was executed. Verification remains pending.
+- Next: add negative interface accessor coverage (missing or incompatible Property Get/Let/Set) and validate failed calls do not mutate state.
+
+---
+
 ## 2026-12-06 — Implements named-argument validation before mutation
 
 - Added `TestInterfaceDispatchRejectsInvalidNamedArgumentsBeforeByRefMutation`.
