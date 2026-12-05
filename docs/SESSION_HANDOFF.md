@@ -954,3 +954,18 @@ Next:
 - The regression asserts both the sentinel and original adapter error remain discoverable, Commit is attempted once, Rollback is never called, and Close runs exactly once.
 - Commit: 7a2c4d13 (regression).
 - Not yet executed on a Go runner; no passing status is claimed.
+
+
+## 2026-12-06 continuation — Per-descriptor coordinator identity validation
+
+- Found a validation gap in snapshotHostArgumentTransactions: it sampled Coordinator.Identity() only for the first ByRef descriptor, then trusted CoordinatorID strings on later descriptors. A later wrapper could therefore claim the first coordinator ID while carrying a coordinator object that identifies itself differently.
+- Changed preflight to sample and compare each descriptor's actual coordinator Identity() against its declared CoordinatorID before Begin. This keeps the invocation pinned to the first coordinator while rejecting inconsistent later descriptors.
+- Added TestSnapshotHostArgumentTransactionsValidatesEveryCoordinatorIdentity. It gives the second descriptor a coordinator whose Identity() differs while its descriptor claims the first coordinator's ID, and asserts rejection attributed to argument 2 before Begin.
+- Commits: 45e30111 (production fix), 8f2e5e88 (regression), 134331c4 (development plan).
+- No successful Go test run is confirmed yet.
+
+Next:
+1. Inspect Actions status for 8f2e5e88 and obtain job logs if a runner starts.
+2. Consider callback stability: coordinator Identity() is now sampled per descriptor; ensure this is consistent with the documented adapter purity contract.
+3. Add tests for Identity() panic on a later descriptor and verify rejection before Begin.
+4. Continue into snapshot descriptor immutability and concurrency behavior after the coordinator validation boundary is covered.
