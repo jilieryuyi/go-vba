@@ -1,3 +1,14 @@
+## 2026-12-05 — Panic-safe transaction cleanup and error aggregation (reference model)
+
+- Added test-only `runMemoryHostTransaction`: callback success -> Commit -> Close; callback error -> Rollback -> Close. Callback, rollback/commit, and close errors are joined so each cause remains discoverable.
+- Panic is not swallowed. The harness attempts Rollback and Close, then re-panics with `memoryHostTransactionPanicError`; its multi-error Unwrap preserves an error-valued original panic payload and cleanup failures.
+- Added four tests covering panic rollback, rollback/close failures during panic cleanup, callback+rollback+close error aggregation, and committed state preservation when Close fails.
+- Removed obsolete global baseVersion/store version bookkeeping; conflict validation is now exclusively per-location.
+- Commits: `90b9301433e947071f41ec9a81679cb92a159acc`, `74f576133ceb7a8e3789982984b8c17ff86a63b1`.
+- Test-only model. Go test execution is not yet verified; recent Actions runs still report failure without step/log details. Do not claim tests passed.
+
+---
+
 ## 2026-12-05 — Explicit transaction lifecycle state machine (reference model)
 
 - Added explicit test-model states: Active, Committed, CommitFailed, RolledBack, RollbackFailed, and Closed; Closed retains the pre-close outcome in terminalState.
