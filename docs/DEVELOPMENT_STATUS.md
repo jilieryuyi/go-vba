@@ -1,3 +1,13 @@
+## 2026-12-05 — Mixed Do / For Each Resume coverage
+
+- Added cross-loop recovery tests in both directions: For Each containing Do While, and Do While containing For Each. They assert that the current inner loop completes, the enclosing loop resumes at its next iteration, and body side effects are not duplicated.
+- Added `TestNestedForEachResumeHonorsInnerExitFor`: after a fault is repaired and Resume replays the interrupted inner body, Exit For must terminate only the inner enumerator while the outer For Each continues.
+- The earlier `executeForEach` continuation-composition fix remains in place; these tests exercise its interaction with Do continuations and resumed control-flow signals.
+- Commits: mixed-loop tests `cd8e2a9a14c24decf68316639650147535e0d32a`; Exit For regression `3e5070b63f24bddbc122fda1f14641028ae16a26`.
+- Validation: GitHub Actions continues to mark jobs failed almost immediately, with no step summaries or downloadable job logs exposed by the integration. The newest test commit triggered another run; source-level test outcomes remain unverified. Do not report tests as passing until a runner result or usable failure annotation is available.
+- Next: investigate the CI failure/runner availability, then add the corresponding mixed For + Do/For Each and Exit Do cases; review error-state cleanup when a resumed continuation raises a second fault.
+---
+
 ## 2026-12-05 — Nested For Each continuation composition
 
 - Fixed a continuation overwrite in `executeForEach`: it assigned `resumeLoopContinuation` directly, which could replace an inner For Each loop's saved enumerator continuation when an outer For Each handled the same propagated fault. It now uses `pushLoopContinuation`, preserving inner-to-outer recovery composition.
