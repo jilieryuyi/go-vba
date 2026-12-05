@@ -595,29 +595,14 @@ func (v *Variant) SetField(name string, value Variant) error {
 	}
 	for fieldName, expected := range v.fields {
 		if strings.EqualFold(fieldName, name) {
-			// A UDT field may itself contain a UDT or arbitrarily nested arrays
-			// of UDT values. Preserve the declaration identity at this mutation
-			// boundary just as SetArrayAt does for array elements.
-			if expected.Kind() == UserDefinedKind || expected.Kind() == ArrayKind {
-				coerced, err := coerceDeclaredValue(expected, value)
-				if err != nil {
-					return err
-				}
-				value = coerced
-			} else if enumName, enumIdentity, isEnum := expected.EnumType(); isEnum {
-				if value.Kind() != LongKind {
-					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
-				}
-				if gotName, gotIdentity, tagged := value.EnumType(); tagged && (gotIdentity != enumIdentity || !strings.EqualFold(gotName, enumName)) {
-					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
-				} else if !tagged {
-					var err error
-					value, err = value.WithEnumType(enumName, enumIdentity)
-					if err != nil {
-						return err
-					}
-				}
+			// Apply the declared field's assignment rules before mutation.
+			// This includes scalar conversion and recursive validation for
+			// nested UDTs, arrays, and Enum declarations.
+			coerced, err := coerceDeclaredValue(expected, value)
+			if err != nil {
+				return err
 			}
+			value = coerced
 			v.fields[fieldName] = value.Clone()
 			return nil
 		}
