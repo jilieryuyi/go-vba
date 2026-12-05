@@ -72,3 +72,68 @@ func TestImportLibraryRejectsConflictingDefaultInterfaceSources(t *testing.T) {
         t.Fatal("conflicting default-interface metadata must fail")
     }
 }
+
+
+func TestImportLibraryNormalizesKnownCallingConventionCodes(t *testing.T) {
+    cases := []struct {
+        code int32
+        want CallingConvention
+    }{
+        {0, CallConventionFastCall},
+        {1, CallConventionCDecl},
+        {2, CallConventionPascal},
+        {3, CallConventionMacro},
+        {4, CallConventionStdCall},
+        {5, CallConventionFPFastCall},
+        {6, CallConventionSysCall},
+        {7, CallConventionMPW},
+        {8, CallConventionMPWCDecl},
+        {9, CallConventionPPC},
+    }
+    for _, tc := range cases {
+        library, err := ImportLibrary(LibraryDescriptor{
+            Identity: Identity{GUID:"{CALLCONV}", Version:"1", LCID:"0"},
+            Types: []TypeDescriptor{{
+                Name:"IAutomation", Kind:KindInterface,
+                Members: []FunctionDescriptor{{
+                    Name:"Invoke", Kind:MemberMethod, InvokeKind:InvokeMethod,
+                    CallingConventionCode:tc.code, HasCallingConventionCode:true,
+                }},
+            }},
+        })
+        if err != nil { t.Fatalf("code %d: ImportLibrary: %v", tc.code, err) }
+        typ, _ := library.FindType("IAutomation")
+        member, _ := typ.FindMember("Invoke")
+        if member.CallingConvention != tc.want || !member.HasCallingConventionCode ||
+            member.CallingConventionCode != tc.code {
+            t.Fatalf("code %d: convention=%q raw=%d present=%v; want %q",
+                tc.code, member.CallingConvention, member.CallingConventionCode,
+                member.HasCallingConventionCode, tc.want)
+        }
+    }
+}
+
+func TestImportLibraryPreservesExplicitAndUnknownCallingConventionMetadata(t *testing.T) {
+    library, err := ImportLibrary(LibraryDescriptor{
+        Identity: Identity{GUID:"{CALLCONV-OVERRIDE}", Version:"1", LCID:"0"},
+        Types: []TypeDescriptor{{
+            Name:"IAutomation", Kind:KindInterface,
+            Members: []FunctionDescriptor{
+                {Name:"Explicit", Kind:MemberMethod, InvokeKind:InvokeMethod,
+                    CallingConvention:CallConventionStdCall, CallingConventionCode:1, HasCallingConventionCode:true},
+                {Name:"Future", Kind:MemberMethod, InvokeKind:InvokeMethod,
+                    CallingConventionCode:99, HasCallingConventionCode:true},
+            },
+        }},
+    })
+    if err != nil { t.Fatalf("ImportLibrary: %v", err) }
+    typ, _ := library.FindType("IAutomation")
+    explicit, _ := typ.FindMember("Explicit")
+    future, _ := typ.FindMember("Future")
+    if explicit.CallingConvention != CallConventionStdCall {
+        t.Fatalf("explicit convention overwritten: %q", explicit.CallingConvention)
+    }
+    if future.CallingConvention != "" || !future.HasCallingConventionCode || future.CallingConventionCode != 99 {
+        t.Fatalf("unknown raw convention not preserved: %#v", future)
+    }
+}
