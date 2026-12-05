@@ -8,8 +8,11 @@ import (
 func TestErrorCatalogIncludesArgumentAndObjectErrors(t *testing.T) {
 	cases := map[int]string{
 		424: "ObjectRequired",
-		448: "NamedArgumentNotFound",
+		430: "ClassDoesNotSupportAutomation",
 		438: "ObjectDoesNotSupportMember",
+		440: "AutomationError",
+		448: "NamedArgumentNotFound",
+		458: "VariableUsesAutomationTypeNotSupported",
 		449: "ArgumentNotOptional",
 		450: "WrongNumberOfArguments",
 	}
@@ -99,6 +102,9 @@ func TestVBAErrorNumberFromHRESULT(t *testing.T) {
 		{name: "VBA facility type mismatch", value: -2146828267, want: 21, ok: true}, // 0x800A0015
 		{name: "Automation type mismatch", value: -2147352571, want: 13, ok: true}, // 0x80020005
 		{name: "Automation overflow", value: -2147352566, want: 6, ok: true}, // 0x8002000A
+		{name: "Automation unknown interface", value: -2147352575, want: 430, ok: true}, // 0x80020001
+		{name: "Automation bad variant type", value: -2147352568, want: 458, ok: true}, // 0x80020008
+		{name: "Automation exception", value: -2147352567, want: 440, ok: true}, // 0x80020009
 		{name: "unknown HRESULT", value: -2147221503, want: 0, ok: false}, // 0x80040001 (vbObjectError + 1)
 		{name: "facility control with zero VBA number", value: -2146828288, want: 0, ok: false}, // 0x800A0000
 		{name: "positive value", value: 6, want: 0, ok: false},
