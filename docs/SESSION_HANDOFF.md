@@ -1,3 +1,13 @@
+## 2026-12-05 — Repeated Resume and nested loop exits
+
+- Added `TestNestedForEachRepeatedResumeFaultHonorsInnerExitFor`: repeated fault/retry in nested For Each followed by inner `Exit For`; asserts count=4, total=9, handlerCalls=2, and continuation cleanup.
+- Added `TestDoContainingForEachRepeatedResumeFaultHonorsExitDo`: repeated fault/retry inside For Each followed by enclosing `Exit Do`; asserts bodyCount=2, total=3, handlerCalls=2, and continuation cleanup.
+- Test commits: `ec981b6`, `c70364f`; devlog: `f58e307`.
+- Not executed locally; check Actions before claiming validation.
+- Next: inspect runner status, add Resume Next exit-interaction cases, and audit cleanup for Resume label, procedure return, and normal loop completion.
+
+---
+
 ## 2026-12-05 — Verify For Each outer iteration after nested recovery
 
 - Strengthened repeated Do precondition recovery tests inside For Each by accumulating each item into `visited` before the nested Do and asserting `visited == 3` for items [1, 2].
