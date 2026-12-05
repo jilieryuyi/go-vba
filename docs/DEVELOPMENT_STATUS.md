@@ -10171,3 +10171,14 @@ Next: investigate the failing CI runner/job without assuming a code failure; the
 - Property Set and Property Let/PutRef cross-comparisons remain intentionally separate pending a proper library-qualified Automation type identity model.
 - Added positive and negative regressions for mismatch, case-insensitive equality, incomplete metadata, and a distinct Set interface type.
 - Commits: `18a008090197b2fd5ce41edf07bea1e376a6a490` (implementation), `d91e5e89987e8718812281ca2c43bd584c7f45a0` (tests).
+
+
+## 2026-12-05 — Project-graph Type Library lookup memoization
+
+- `ResolveTypeLibrariesGraph` now uses a per-call memoizing provider for direct and transitive Type Library lookups. Shared dependencies are fetched once even when multiple project closures require them.
+- Cache entries preserve provider errors and nil results for the duration of one graph operation. Successful library snapshots are cloned for each consumer, so projects do not share mutable Type Library pointers.
+- Added an integration test covering two projects with different direct libraries and one common transitive dependency. The test checks one provider lookup per identity, correct per-project closure sizes, and independent snapshots.
+- Commits: implementation `d6673fc7756b0422f311efd4b8c90af53ed39aec`; regression `35e650b147ed0d054dabdc6cf2255b50ba890622`; formatting `831161827a2ca4ac756f51dcdb16aa5748359730`.
+- Verification is pending. The configured Go 1.23 workflow runs formatting, `go test ./...`, and `go vet ./...`; the current head has no reported check entries. No test-pass claim is made.
+
+Next: test conflicting duplicate Type Library identities and cancellation paths in graph resolution; then continue the host-neutral Type Library import pipeline. Platform-specific COM acquisition remains outside the VBA runtime and Office kernel.
