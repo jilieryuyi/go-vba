@@ -2573,3 +2573,84 @@ func TestExternalDispatchMapsAdditionalAutomationHRESULTsIntoVBAErrState(t *test
 		})
 	}
 }
+
+
+type aliasedByRefDispatchHost struct {
+	observedAlias bool
+}
+
+func (*aliasedByRefDispatchHost) VBATypeName() string { return "IAliasedByRefWidget" }
+
+func (host *aliasedByRefDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if request.MemberName != "Mutate" || len(request.Arguments) != 2 {
+		return runtime.Variant{}, fmt.Errorf("unexpected dispatch request: %#v", request)
+	}
+	first, ok := request.Arguments[0].Reference.(runtime.DispatchReferenceIdentity)
+	if !ok {
+		return runtime.Variant{}, errors.New("first ByRef argument has no identity capability")
+	}
+	second, ok := request.Arguments[1].Reference.(runtime.DispatchReferenceIdentity)
+	if !ok {
+		return runtime.Variant{}, errors.New("second ByRef argument has no identity capability")
+	}
+	if first.DispatchReferenceIdentity() != second.DispatchReferenceIdentity() {
+		return runtime.Variant{}, errors.New("same VBA variable was exposed as two different dispatch locations")
+	}
+	host.observedAlias = true
+	if err := request.Arguments[0].Reference.Write(runtime.Long(10)); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := request.Arguments[1].Reference.Read()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if got, _ := value.Int64(); got != 10 {
+		return runtime.Variant{}, fmt.Errorf("second alias read %v after first alias write, want 10", value)
+	}
+	if err := request.Arguments[1].Reference.Write(runtime.Long(20)); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Empty(), nil
+}
+
+func TestExternalDispatchPreservesAliasedByRefArgumentsEndToEnd(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-BYREF-ALIASES}", Version: "1.0", LCID: "0"},
+		Name: "ExternalByRefAliases",
+		Types: []typelib.Type{{
+			Name: "IAliasedByRefWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{
+					{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+					{Name: "second", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register external type library: %v", err)
+	}
+	host := &aliasedByRefDispatchHost{}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(1)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext("widget.Mutate counter, counter")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("invoke aliased ByRef parameters: %v", err)
+	}
+	if !host.observedAlias {
+		t.Fatal("host adapter did not observe shared ByRef identity")
+	}
+	value, err := ctx.Variables.Get("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 20 {
+		t.Fatalf("counter after aliased external dispatch = %v, want 20", value)
+	}
+}
