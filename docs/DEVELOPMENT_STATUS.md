@@ -10786,3 +10786,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This extends the reference-shape matrix to local storage across multiple procedure frames.
 - Commit: `1517264c`.
 - GitHub Actions run `47539144681` was queued at inspection time; results are pending. Do not mark this test passed until a runner completes it.
+
+
+## 2026-12-05 — Fixed-string ByVal isolation
+
+- Added `TestStandardProcedureByValFixedStringDoesNotWriteBack`.
+- The caller initializes a `String * 5` value to `keep `; the callee receives it as `ByVal target As String * 5` and performs `RSet target = source`.
+- The test asserts the caller's fixed-width storage remains `keep `, distinguishing ByVal local mutation from the ByRef alias cases above.
+- Code commit: `6ae23a94`.
+- No Actions run was returned for this commit at inspection time. The test is unverified pending a functioning runner.
