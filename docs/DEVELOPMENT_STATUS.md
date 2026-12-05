@@ -1,3 +1,11 @@
+## 2026-12-05 — External adapter conformance CI observation
+
+- Push workflow Run #6958 for `baeb5d554e87f077483fcfb31e9dbcbdda5d439f` completed with conclusion `failure`: https://github.com/jilieryuyi/go-vba/actions/runs/47485877574
+- The Go 1.23 job was marked failed, but GitHub returned `steps: null`; downloading job logs returned `BlobNotFound`. No compiler diagnostics or test output are available, so this cannot be classified as a source-level test failure or a passing run.
+- The external conformance test source was read back from `main` after the follow-up unlock correction. Go formatting, compilation, targeted execution, race detection, and full-suite verification remain outstanding.
+
+---
+
 ## 2026-12-05 — External Host adapter transaction conformance
 
 - Added a public-package external adapter conformance fixture in `host_argument_transaction_external_conformance_test.go`; it implements the exported coordinator, transaction, opaque location, and ByRef reference contracts without relying on interpreter-internal test doubles.
