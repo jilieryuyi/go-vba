@@ -701,3 +701,10 @@ undefined
 - This adds executable regression coverage for the object-array element l-value path, not a claim of a runtime implementation change.
 - Commit: `19b9efbf`.
 - Execution status: pending CI; no local Go test execution was available through the repository connection.
+
+
+### CI follow-up for object array element regression
+
+- Actions run `47572593578` (head commit `19b9efbf`) failed before job execution.
+- Both Go 1.23 jobs report `runner_id: 0` and `steps: []`; no compile or test output exists.
+- The object-array test remains unverified; the failure is runner provisioning evidence, not a code-level test result.
