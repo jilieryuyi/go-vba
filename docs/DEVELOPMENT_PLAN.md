@@ -3876,3 +3876,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Validate the actual Identity() returned by every descriptor's coordinator, rather than trusting only the first descriptor plus later CoordinatorID strings.
 - [x] Add a regression where the second ByRef descriptor claims the first coordinator ID while its coordinator reports a different identity; reject it before Begin.
 - [ ] Execute focused and full Go tests on a functioning runner.
+
+
+## 2026-12-06 — Coordinator identity callback contract
+
+- [x] Document that Host transaction Coordinator.Identity() must be stable, non-empty, side-effect-free, and safe to call during preflight.
+- [x] Add a regression proving a panic from a secondary coordinator's Identity() is converted into a preflight error attributed to that argument.
+- [ ] Execute focused and full Go tests on a functioning runner.
