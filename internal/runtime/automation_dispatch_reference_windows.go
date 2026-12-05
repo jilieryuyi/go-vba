@@ -73,6 +73,19 @@ func (reference *NativeAutomationDispatchReference) Invoke(call AutomationInvoke
 	return result, err
 }
 
+// Register ties this owned interface reference to an Automation call scope.
+// Scope closure releases it in reverse resource-registration order.
+func (reference *NativeAutomationDispatchReference) Register(scope *AutomationResourceScope) error {
+	if reference == nil {
+		return fmt.Errorf("nil IDispatch reference")
+	}
+	if scope == nil {
+		return fmt.Errorf("nil Automation resource scope")
+	}
+	_, err := scope.Own(reference.Close)
+	return err
+}
+
 // Pointer returns the currently owned pointer for diagnostics only. The
 // pointer must not be retained across Close or used for unsynchronized calls.
 func (reference *NativeAutomationDispatchReference) Pointer() uintptr {
