@@ -115,8 +115,12 @@ func safeArrayIndices(flat int, bounds []ArrayBound) []int32 {
 
 // TransferToVariant transfers destruction responsibility to VariantClear.
 func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
-	if array == nil || array.closed || array.pointer == 0 {
+	if array == nil || array.closed {
 		return 0, fmt.Errorf("SAFEARRAY is nil or closed")
+	}
+	if array.pointer == 0 {
+		array.closed = true
+		return 0, nil
 	}
 	if array.resource == nil {
 		return 0, fmt.Errorf("SAFEARRAY is not registered with an Automation resource scope")
