@@ -11778,3 +11778,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Test commit: `7473cc5e`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_TRANSACTION_CLOSE_PANIC.md`.
 - Previous CI failure remains undiagnosed: GitHub's job-log blob had expired/not found and job-step queries returned empty arrays.
 - Verification remains pending; no successful Go test output is confirmed.
+
+
+## 2026-12-06 — Rollback + Close panic cleanup
+
+- Added `TestHostProcedureRollbackPanicStillClosesAndPreservesExecutionError` for the scalar transaction path.
+- Verifies execution error + Rollback panic + Close panic aggregation, one attempted Rollback, exactly one Close, unchanged Host snapshot, and restored interpreter state.
+- Corrected the transaction test double's Rollback counter to count an attempted callback even when it panics.
+- Test commit: `96de6bfa`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_ROLLBACK_CLOSE_PANICS.md`.
+- Verification pending; no successful test result is confirmed.
