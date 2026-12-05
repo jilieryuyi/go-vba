@@ -88,34 +88,28 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 					if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
 				}
 			} else {
-				// [out] storage is write-only on entry. Do not read stale caller
-				// state. If this storage aliases an [in,out] argument, however,
-				// seed the shared native cell from that input before the call.
+				// A pure [out] slot must not read the caller. If an input-bearing
+				// alias exists, use its pre-snapshotted value for the shared cell.
+				aliasedInput := false
 				if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
 					identity := identified.DispatchReferenceIdentity()
 					if identity != nil && reflect.TypeOf(identity).Comparable() {
 						if initial, exists := initialByRefValues[identity]; exists {
 							variant = initial.Clone()
-						} else {
-							base := argument.AutomationType
-							if base == AutomationVTEmpty { base = AutomationVTVariant }
-							zero, err := zeroAutomationByRefVariant(base)
-							if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
-							variant = zero
+							aliasedInput = true
 						}
+					}
+				}
+				if !aliasedInput {
+					base := argument.AutomationType
+					if base == AutomationVTEmpty { base = AutomationVTVariant }
+					if base == AutomationVTArray|AutomationVTVariant {
+						variant, _ = ArrayWithBounds(nil, Empty())
 					} else {
-						base := argument.AutomationType
-						if base == AutomationVTEmpty { base = AutomationVTVariant }
 						zero, err := zeroAutomationByRefVariant(base)
 						if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
 						variant = zero
 					}
-				} else {
-					base := argument.AutomationType
-					if base == AutomationVTEmpty { base = AutomationVTVariant }
-					zero, err := zeroAutomationByRefVariant(base)
-					if err != nil { return nil, fmt.Errorf("initialize [out] ByRef argument %d: %w", i, err) }
-					variant = zero
 				}
 			}
 		}
@@ -152,20 +146,26 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			values[i] = AutomationValue{VARTYPE:AutomationVTEmpty}
 			native := nativeByCell[cell]
 			if native == nil {
-				native, err = BuildNativeAutomationByRefArgument(descriptor, scope)
-				if err != nil { return nil, fmt.Errorf("marshal ByRef argument %d: %w", i, err) }
-				if strings.EqualFold(strings.TrimSpace(argument.Direction), "out") {
+				pureOut := strings.EqualFold(strings.TrimSpace(argument.Direction), "out")
+				if pureOut {
 					if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
 						identity := identified.DispatchReferenceIdentity()
-						if identity == nil || !reflect.TypeOf(identity).Comparable() {
-							if err := native.InitializeOutput(); err != nil { return nil, fmt.Errorf("initialize pure [out] argument %d: %w", i, err) }
-						} else if _, hasInputAlias := initialByRefValues[identity]; !hasInputAlias {
-							if err := native.InitializeOutput(); err != nil { return nil, fmt.Errorf("initialize pure [out] argument %d: %w", i, err) }
+						if identity != nil && reflect.TypeOf(identity).Comparable() {
+							if _, hasInputAlias := initialByRefValues[identity]; hasInputAlias {
+								native, err = BuildNativeAutomationByRefArgument(descriptor, scope)
+							} else {
+								native, err = BuildNativeAutomationByRefArgumentUninitialized(descriptor, scope)
+							}
+						} else {
+							native, err = BuildNativeAutomationByRefArgumentUninitialized(descriptor, scope)
 						}
 					} else {
-						if err := native.InitializeOutput(); err != nil { return nil, fmt.Errorf("initialize pure [out] argument %d: %w", i, err) }
+						native, err = BuildNativeAutomationByRefArgumentUninitialized(descriptor, scope)
 					}
+				} else {
+					native, err = BuildNativeAutomationByRefArgument(descriptor, scope)
 				}
+				if err != nil { return nil, fmt.Errorf("marshal ByRef argument %d: %w", i, err) }
 				native.SetWriteback(argument.Reference.Write)
 				nativeByCell[cell] = native
 			}
