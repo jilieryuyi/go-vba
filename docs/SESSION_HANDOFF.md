@@ -1,3 +1,16 @@
+## 2026-12-05 — Expand external ParamArray into Automation arguments
+
+- Closed a runtime boundary gap: external ParamArray values were preserved in DispatchArgument.Variadic, but BuildAutomationDispatchParameters previously emitted only the slot's placeholder Value. Native IDispatch::Invoke therefore did not receive the actual variadic elements.
+- The platform-neutral DISPPARAMS builder now expands each ParamArray element into an ordinary positional DispatchArgument, then applies the standard reverse rgvarg ordering. An empty ParamArray contributes zero arguments.
+- Rejects named, Missing, or ByRef ParamArray containers; rejects Missing elements and variadic payloads attached to non-ParamArray slots. Each emitted element is cloned and carries no caller storage reference.
+- Added runtime-level ordering/empty/invalid-shape regressions and interpreter integration coverage from BoundExternalMember.BindArguments through BuildExternalDispatchRequest to BuildAutomationDispatchParameters.
+- Commits: 07fdf7d0 (implementation), c0371d3e (runtime tests), 17444675 (self-contained invalid-shape fixture), e2bbedab (interpreter integration), 971d87d9 and 9eff91f7 (correct Kind type assertions).
+- CI has not run any job steps because runners remain unassigned; compilation and tests remain unverified.
+
+Next: inspect optional Missing argument holes and named argument metadata end-to-end, then add a Windows native IDispatch fixture with multiple expanded ParamArray elements to assert actual DISPPARAMS.cArgs and rgvarg order.
+ 
+---
+
 ## 2026-12-05 — Automation named-argument binding hardening
 
 - `BuildAutomationDispatchParameters` now rejects duplicate parameter bindings case-insensitively across positional and named slots, duplicate resolved named DISPIDs, and ordinary named parameters attempting to use reserved `DISPID_PROPERTYPUT` (-3).
