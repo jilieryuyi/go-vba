@@ -1,3 +1,13 @@
+## 2026-12-05 — Nested Host transaction savepoint ordering (test model only)
+
+- [x] Enforce strict LIFO ordering for nested savepoint rollback/release; reject outer Commit while nested savepoints remain active.
+- [ ] Inspect Session/Host invocation re-entrancy and VBA error-frame boundaries; define a production transaction-context stack only after the execution semantics are proven.
+- [ ] Add public adapter conformance coverage for nested transaction success, handled inner failure, unhandled outer failure, and cleanup-error aggregation.
+
+The completed item is a test-only contract model, not a production transaction implementation. It does not change the current Host ByRef execution path.
+
+---
+
 ## 2026-12-05 — Nested Resume retry boundary clarified
 
 - Documentation now explicitly records a remaining semantic boundary: after an error in a nested block, plain `Resume` currently retries the enclosing AST statement. Exact source-line retry without replaying earlier side effects in the same nested block remains open. Do not claim this behavior is fully VBA-compatible until implemented and regression-tested.
