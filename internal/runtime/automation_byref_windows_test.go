@@ -39,13 +39,13 @@ func TestNativeAutomationByRefArgumentRoundTrip(t *testing.T) {
 }
 
 func TestNativeAutomationByRefRejectsUnsupportedTypes(t *testing.T) {
-	cell, err := NewAutomationReferenceCell("byref-string", AutomationValue{VARTYPE:AutomationVTBSTR, Value:"text"})
+	cell, err := NewAutomationReferenceCell("byref-dispatch", AutomationValue{VARTYPE:AutomationVTDispatch, Value:nil})
 	if err != nil { t.Fatal(err) }
-	descriptor, err := AutomationByRefValue(cell, AutomationVTBSTR)
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDispatch)
 	if err != nil { t.Fatal(err) }
 	var scope AutomationResourceScope
 	if _, err := BuildNativeAutomationByRefArgument(descriptor, &scope); err == nil {
-		t.Fatal("native ByRef builder accepted BSTR replacement semantics")
+		t.Fatal("native ByRef builder accepted unsupported dispatch replacement semantics")
 	}
 }
 
@@ -92,4 +92,48 @@ func TestNativeAutomationVariantByRefReplacesWholeVariant(t *testing.T) {
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 	if argument.Pointer() != 0 { t.Fatal("native VARIANT cell remains allocated after scope close") }
+}
+
+
+func TestNativeAutomationBSTRByRefReplacesPointerAndWritesBack(t *testing.T) {
+	initial := AutomationValue{VARTYPE: AutomationVTBSTR, Value: "old"}
+	cell, err := NewAutomationReferenceCell("bstr-byref-test", initial)
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTBSTR)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	var written Variant
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	argument.SetWriteback(func(value Variant) error { written = value.Clone(); return nil })
+	if argument.VARTYPE() != AutomationVTBSTR|AutomationVTByRef {
+		t.Fatalf("VARTYPE = %#x, want VT_BSTR|VT_BYREF", argument.VARTYPE())
+	}
+	cellPointer := argument.Pointer()
+	if cellPointer == 0 { t.Fatal("BSTR* cell pointer is NULL") }
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)), 8)
+	oldPointer := uintptr(binary.LittleEndian.Uint64(storage))
+	if oldPointer == 0 { t.Fatal("initial BSTR pointer is NULL") }
+
+	// A conforming [in,out] BSTR* callee releases the old string and stores
+	// a replacement allocation in the caller-provided pointer cell.
+	procSysFreeString.Call(oldPointer)
+	replacement, err := AllocNativeAutomationBSTR(NewAutomationBSTR("new\x00中🙂"))
+	if err != nil { t.Fatal(err) }
+	newPointer, err := replacement.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	binary.LittleEndian.PutUint64(storage, uint64(newPointer))
+
+	if err := argument.Sync(); err != nil { t.Fatal(err) }
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE != AutomationVTBSTR || value.Value.(string) != "new\x00中🙂" {
+		t.Fatalf("reference cell after replacement = %#v", value)
+	}
+	got, err := written.Text()
+	if err != nil || got != "new\x00中🙂" {
+		t.Fatalf("caller writeback = %q, err=%v", got, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if argument.Pointer() != 0 { t.Fatal("BSTR* cell remains allocated after scope close") }
 }
