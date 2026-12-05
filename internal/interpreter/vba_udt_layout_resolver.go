@@ -91,11 +91,15 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 				}
 				fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.StringKind, Size: int(length), Encoding: "ASCII"}
 			} else if kind, intrinsic := vbaUDTIntrinsicKind(fieldType); intrinsic || moduleDeclaresEnum(module.module, fieldType) {
-				// VBA Enum values occupy a 32-bit Long in UDT records.
-				// The enum declaration identity remains part of the runtime value;
-				// the ABI field itself stores only its underlying numeric value.
+				enumName, enumIdentity := "", ""
 				if !intrinsic {
 					kind = runtime.LongKind
+					enumDecl := moduleEnumDeclaration(module.module, fieldType)
+					enumName = enumDecl.Name
+					enumIdentity = normalizeIdentifier(moduleName) + "." + normalizeIdentifier(enumName)
+					projectID := strings.TrimSpace(module.projectIdentity)
+					if projectID == "" { projectID = strings.TrimSpace(c.projectIdentity) }
+					if projectID != "" { enumIdentity = projectID + "." + enumIdentity }
 				}
 				alignment = profile.FieldAlignment[kind]
 				if alignment == 0 {
@@ -124,9 +128,9 @@ func (c *EvaluationContext) BuildVBAUDTLayout(moduleName, typeName string, profi
 					if len(bounds) == 0 {
 						return VBAUDTLayout{}, 0, fmt.Errorf("VBA UDT %s.%s: array declaration has no dimensions", declaration.Name, field.Name)
 					}
-					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ElementKind: kind, ArrayBounds: bounds}
+					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: runtime.ArrayKind, ElementKind: kind, ArrayBounds: bounds, ElementEnumTypeName: enumName, ElementEnumTypeIdentity: enumIdentity}
 				} else {
-					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: kind}
+					fieldLayout = VBAUDTFieldLayout{Name: field.Name, Kind: kind, EnumTypeName: enumName, EnumTypeIdentity: enumIdentity}
 				}
 			} else {
 				nested, nestedAlignment, err := resolve(fieldType)
@@ -296,15 +300,15 @@ func isVBAUDTProfileFieldKind(kind runtime.Kind) bool {
 
 // moduleDeclaresEnum reports whether a name resolves to an Enum declared in
 // the module whose UDT layout is being built.
-func moduleDeclaresEnum(module *ast.Module, name string) bool {
-	if module == nil {
-		return false
-	}
+func moduleEnumDeclaration(module *ast.Module, name string) *ast.EnumDeclaration {
+	if module == nil { return nil }
 	for _, declaration := range module.Declarations {
 		enum, ok := declaration.(*ast.EnumDeclaration)
-		if ok && enum != nil && strings.EqualFold(enum.Name, name) {
-			return true
-		}
+		if ok && enum != nil && strings.EqualFold(enum.Name, name) { return enum }
 	}
-	return false
+	return nil
+}
+
+func moduleDeclaresEnum(module *ast.Module, name string) bool {
+	return moduleEnumDeclaration(module, name) != nil
 }
