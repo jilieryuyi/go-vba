@@ -1,3 +1,13 @@
+## 2026-12-05 — Fixed-string ByVal isolation
+
+- Added `TestStandardProcedureByValFixedStringDoesNotWriteBack`: a `String * 5` caller value is passed ByVal, modified by RSet in the callee, and asserted unchanged in caller storage.
+- Code commit: `6ae23a94`.
+- The preceding forwarded-local ByRef test is in `1517264c`; Actions run `47539144681` completed with both jobs failing before any steps/logs were available. No successful test evidence.
+- No workflow run was returned for `6ae23a94` at inspection time.
+- Next: validate the fixed-string ByVal case and then cover one procedure call containing both ByRef and ByVal parameters that receive the same source variable.
+
+---
+
 ## 2026-12-05 — Forwarded local fixed-string ByRef
 
 - Added `TestStandardProcedureForwardedByRefFixedStringLocalVariablePreservesWidth`.
