@@ -171,3 +171,44 @@ func TestInvokeProcedureDeclarationRejectsNonArrayParamArrayValue(t *testing.T) 
 		t.Fatalf("error = %v; want ErrUnsupportedArgument", err)
 	}
 }
+
+
+func TestValidateProcedureParametersRejectsDuplicateNamesCaseInsensitively(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	tests := []struct {
+		name string
+		parameters []*ast.Parameter
+	}{
+		{
+			name: "required parameters",
+			parameters: []*ast.Parameter{
+				{Name: "value", Type: longType, Passing: ast.ByVal},
+				{Name: "VALUE", Type: longType, Passing: ast.ByRef},
+			},
+		},
+		{
+			name: "optional and required parameters",
+			parameters: []*ast.Parameter{
+				{Name: "fallback", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("1")},
+				{Name: "Fallback", Type: longType, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("2")},
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, _, err := validateProcedureParameters(tc.parameters, true); !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("error = %v, want ErrUnsupportedArgument for duplicate case-insensitive parameter name", err)
+			}
+		})
+	}
+}
+
+func TestValidateProcedureParametersRejectsDefaultedParamArray(t *testing.T) {
+	parameters := []*ast.Parameter{{
+		Name: "values", Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+		Passing: ast.ByVal, ParamArray: true, Default: parseExpressionForContext("Array()"),
+	}}
+	if _, _, err := validateProcedureParameters(parameters, true); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument for a defaulted ParamArray", err)
+	}
+}
