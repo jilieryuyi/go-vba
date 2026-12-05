@@ -10370,3 +10370,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 实现提交：`673f68f69aa3965942b551e8289523f9f898dcbd`；测试提交：`0b21ee467be63a6d04214a0651d3bd70c3a806cd`。
 - 本轮尚未获得可用 CI 执行环境；测试结果保持未验证状态。
 - 下一步：用同一依赖图验证跨库别名链和 Property Get/Let/Set 类型身份；补充依赖图导出字段被外部修改后的完整性校验。
+
+
+## 2026-12-05 — Dependency graph integrity validation
+
+- 新增 `DependencyGraph.Validate`，检查 Order/Libraries 数量、重复身份、nil/身份错配节点、库自身结构、缺失依赖边、依赖优先顺序以及根节点位置。
+- `ValidateWithDependencyGraph` 现在先校验图完整性，避免公开 map/order 被外部修改后继续参与类型解析。
+- 新增/更新测试覆盖图节点被删除后的拒绝行为。
+- 提交：`c66deb709`（图完整性校验）、`4961c1a3`（验证入口保护）、`92ce41cf`（回归测试）。
+- Actions 仍未取得有效执行日志；Go 格式化、编译与测试保持未验证。
+- 下一步：补充跨库别名链、Property Get/Let/Set 在同一依赖快照中的验证，并评估深层依赖递归栈风险。
