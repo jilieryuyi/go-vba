@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -120,5 +121,59 @@ func TestStandardProcedureForwardedByRefFixedStringPreservesWidth(t *testing.T) 
 	actual, err := got.Text()
 	if err != nil || actual != "  abc" {
 		t.Fatalf("values(1) = %q, %v; want %q after forwarded ByRef RSet", actual, err, "  abc")
+	}
+}
+
+
+// A fixed-width ByRef parameter aliases caller storage, so accepting a
+// differently-sized (or variable-length) String would silently change the
+// caller's declared storage semantics. VBA requires a compatible ByRef type.
+func TestStandardProcedureByRefFixedStringRejectsMismatchedWidth(t *testing.T) {
+	tests := []struct {
+		name        string
+		declaration string
+		argument    string
+	}{
+		{
+			name:        "scalar fixed string",
+			declaration: "Private value As String * 4",
+			argument:    "value",
+		},
+		{
+			name:        "fixed string array element",
+			declaration: "Private values(0 To 1) As String * 4",
+			argument:    "values(1)",
+		},
+		{
+			name:        "variable length string",
+			declaration: "Private value As String",
+			argument:    "value",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			source := tc.declaration + "\n" +
+				"Private Sub Assign(ByRef target As String * 5)\nLSet target = \"abc\"\nEnd Sub"
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			module, parseDiagnostics := parser.New(tokens).ParseModule("FixedStringByRefMismatch", ast.StandardModule)
+			if len(parseDiagnostics) != 0 {
+				t.Fatalf("parser diagnostics: %+v", parseDiagnostics)
+			}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("RegisterModule: %v", err)
+			}
+			moduleState := ctx.modules[normalizeIdentifier(module.Name)]
+			previousVariables, previousModule := ctx.Variables, ctx.currentModule
+			ctx.Variables, ctx.currentModule = moduleState.variables, moduleState
+			defer func() { ctx.Variables, ctx.currentModule = previousVariables, previousModule }()
+			err := ctx.Execute(parseStatementsForContext("Assign " + tc.argument))
+			if !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("Execute error = %v; want ErrUnsupportedArgument", err)
+			}
+		})
 	}
 }
