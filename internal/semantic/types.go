@@ -389,22 +389,26 @@ func (p *ProjectScopes) ResolveArrayTypeDescriptor(moduleName string, declaratio
 	if descriptor.Dynamic {
 		return descriptor, descriptor.Validate()
 	}
+	moduleScope, ok := p.ModuleScope(moduleName)
+	if !ok {
+		return ArrayTypeDescriptor{}, fmt.Errorf("%w: unknown declaring module %q", ErrInvalidArrayType, moduleName)
+	}
 	options := p.ModuleOptions[normalizeName(moduleName)]
 	for index, dimension := range declaration.Dimensions {
-		if dimension == nil {
-			return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d is nil", ErrInvalidArrayType, index+1)
+		if dimension == nil || dimension.Upper == nil {
+			return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d is incomplete", ErrInvalidArrayType, index+1)
 		}
 		lower := int64(options.Base)
 		if dimension.Lower != nil {
-			value, ok := constantIntegerExpression(dimension.Lower)
-			if !ok {
-				return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d lower bound is not a constant integer", ErrInvalidArrayType, index+1)
+			value, evalErr := evaluateReDimInteger(dimension.Lower, moduleScope)
+			if evalErr != nil {
+				return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d lower bound: %v", ErrInvalidArrayType, index+1, evalErr)
 			}
 			lower = value
 		}
-		upper, ok := constantIntegerExpression(dimension.Upper)
-		if !ok {
-			return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d upper bound is not a constant integer", ErrInvalidArrayType, index+1)
+		upper, evalErr := evaluateReDimInteger(dimension.Upper, moduleScope)
+		if evalErr != nil {
+			return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d upper bound: %v", ErrInvalidArrayType, index+1, evalErr)
 		}
 		descriptor.Bounds = append(descriptor.Bounds, ArrayDimension{Lower: lower, Upper: upper})
 	}
