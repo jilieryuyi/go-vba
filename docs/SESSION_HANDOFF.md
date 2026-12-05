@@ -1,3 +1,14 @@
+## 2026-12-05 — Unhandled nested external HostError propagation
+
+- Added `TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError`.
+- The test enters a middle procedure's error handler, raises a second error through a nested external dispatch while that handler is active, and verifies the HostError escapes `Execute` when no inactive caller handler is available.
+- It checks the original provider description remains visible in the returned error and that procedure frames are restored after unwinding.
+- Commit: `b5b527a93841bdb3c371ef2d105b9e5357069632`.
+- Test has been committed but not run locally. CI result is pending; do not claim it passes.
+- Next: inspect the returned error with `errors.As` to verify the original typed HostError and wrapped provider diagnostic remain discoverable, then add tests for `On Error GoTo 0` and handler disable/re-enable transitions around nested calls.
+
+---
+
 ## 2026-12-05 — Nested external HostError metadata regression coverage
 
 - Extended `TestNestedExternalDispatchErrorSkipsActiveMiddleHandler` to capture `Err.HelpFile` and `Err.HelpContext` in the outer inactive handler.
