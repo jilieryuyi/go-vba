@@ -673,6 +673,10 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 					Name: "target",
 					Passing: ast.ByRef,
 					Type: &ast.TypeReference{Name: "Record"},
+				}, {
+					Name: "other",
+					Passing: ast.ByRef,
+					Type: &ast.TypeReference{Name: "Record"},
 				}},
 				Body: []ast.Statement{
 					&ast.AssignmentStatement{
@@ -688,6 +692,14 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 						Value: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "92"}},
 						Kind: ast.LetAssignment,
 					},
+					&ast.AssignmentStatement{
+						Target: &ast.IndexExpression{
+							Target: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "other"}, Name: "Values"},
+							Indices: []ast.Expression{&ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "2"}}},
+						},
+						Value: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "93"}},
+						Kind: ast.LetAssignment,
+					},
 				},
 			},
 			&ast.ProcedureDeclaration{
@@ -697,8 +709,12 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 					Name: "outer",
 					Passing: ast.ByRef,
 					Type: &ast.TypeReference{Name: "Record"},
+				}, {
+					Name: "outerAlias",
+					Passing: ast.ByRef,
+					Type: &ast.TypeReference{Name: "Record"},
 				}},
-				Body: parseStatementsForContext("ForwardSecond outer"),
+				Body: parseStatementsForContext("ForwardSecond outer, outerAlias"),
 			},
 			&ast.ProcedureDeclaration{
 				Name: "ForwardSecond",
@@ -707,8 +723,12 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 					Name: "forwarded",
 					Passing: ast.ByRef,
 					Type: &ast.TypeReference{Name: "Record"},
+				}, {
+					Name: "forwardedAlias",
+					Passing: ast.ByRef,
+					Type: &ast.TypeReference{Name: "Record"},
 				}},
-				Body: parseStatementsForContext("SetSecond forwarded"),
+				Body: parseStatementsForContext("SetSecond forwarded, forwardedAlias"),
 			},
 		},
 	}
@@ -739,14 +759,14 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 	if number, _ := value.Int64(); number != 91 {
 		t.Fatalf("record.Values(2) = %v, want 91", value)
 	}
-	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardThird record")); err != nil {
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardThird record, record")); err != nil {
 		t.Fatalf("invoke ByRef procedure with explicit indexed UDT field target: %v", err)
 	}
 	value, err = ctx.Evaluate(parseExpressionForContext("record.Values(2)"))
 	if err != nil {
 		t.Fatalf("read ByRef-updated UDT array field: %v", err)
 	}
-	if number, _ := value.Int64(); number != 92 {
-		t.Fatalf("record.Values(2) after ByRef procedure = %v, want 92", value)
+	if number, _ := value.Int64(); number != 93 {
+		t.Fatalf("record.Values(2) after ByRef procedure = %v, want 93", value)
 	}
 }
