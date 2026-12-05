@@ -11701,3 +11701,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Both cases execute with caller `Option Base 1` to guard the ParamArray zero-based rule at the argument-binding boundary.
 - Test commit: `b458f765`.
 - GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
+
+
+## 2026-12-06 — Passing a ParamArray value as one Variant argument
+
+- Added an end-to-end procedure-call regression: an outer procedure receives a ParamArray, then passes that ParamArray variable as one ordinary ByVal Variant argument to an inner function.
+- The inner function indexes the received Variant array and returns its first element; the test verifies the value survives both procedure frames.
+- This deliberately distinguishes passing the ParamArray array value as a single Variant argument from expanding its elements into another ParamArray. The latter is not assumed without a separately established VBA compatibility rule.
+- Test commit: `6e427fb2`.
+- GitHub Actions runner allocation remains unavailable (`runner_id=0`, `steps=0`); no CI test pass is claimed.
