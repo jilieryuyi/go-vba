@@ -1,4 +1,19 @@
 
+## 2026-12-05 — Qualified CoClass default and source interfaces
+
+- Added reusable `TypeReference{Name, Library}` metadata while retaining the legacy CoClass `DefaultInterface` and `SourceInterfaces` string fields for source compatibility.
+- Added `Type.DefaultInterfaceRef` and `Type.SourceInterfaceRefs` so default interfaces and outgoing event/source interfaces can identify their declaring Type Library explicitly.
+- Structural validation checks CoClass-only placement, non-empty names, consistency between the legacy default-interface name and its qualified descriptor, declared external dependencies, and duplicate qualified source-interface references.
+- Added `ResolveTypeReferenceDescriptor` as a shared resolver entry point for qualified type descriptors.
+- `ValidateWithProvider` now resolves CoClass default and source interfaces through the declared-reference graph and requires each target to resolve to Interface or Dispatch. This rejects missing targets and known non-interface types instead of accepting a same-named type from an unrelated library.
+- Deep cloning copies each descriptor and its optional Library identity.
+- Added tests for valid external default/event interfaces, a record incorrectly used as a default interface, a missing source interface, and clone isolation.
+- Commits: `9982524fc5440ff4b6bd9e8898bb2f6ac812bd48` (model), `7d998725273422b4770172eb88869547958d35c6` (clone), `5f2561b636483148a7eabf942906aa9c7c2bd204` (resolver/validation), `2a2fdec8ab61bce63cce03f57625700db34a7825` (tests).
+- Test and CI status must be checked after the final documentation commit; no test-pass claim is made here.
+
+Next: reconcile legacy and qualified CoClass metadata in importers, add explicit source-interface flags/association semantics where provider metadata exposes them, and audit all import/export paths so the new descriptors are populated consistently rather than only supported by the normalized model.
+
+
 ## 2026-12-05 — Explicit external type references on method signatures
 
 - Added `Member.ReturnTypeLibrary *Identity` and `Parameter.TypeLibrary *Identity`. Existing string-only signatures remain source-compatible and continue to represent local, intrinsic, or unresolved Automation names.
