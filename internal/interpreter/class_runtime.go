@@ -378,8 +378,8 @@ func validatePropertyAccessorContracts(context *EvaluationContext, contract *cla
 						return fmt.Errorf("property %s getter return type differs from Property Let value type", propertyName)
 					}
 				case ast.PropertySetProcedure:
-					getterIsVariant := resolveVBATypeKind(getter.ReturnType, context, contract.module) == vbaTypeVariant
-					setterIsVariant := resolveVBATypeKind(valueParameter.Type, context, contract.module) == vbaTypeVariant
+					getterIsVariant := getter.ReturnType != nil && (getter.ReturnType.IsVariant || strings.EqualFold(getter.ReturnType.Name, "Variant"))
+					setterIsVariant := valueParameter.Type != nil && (valueParameter.Type.IsVariant || strings.EqualFold(valueParameter.Type.Name, "Variant"))
 					getterIsObjectValue := getterIsVariant || isPropertySetReferenceType(getter.ReturnType, context, contract.module)
 					if !getterIsObjectValue {
 						return fmt.Errorf("property %s getter return type is not compatible with Property Set", propertyName)
