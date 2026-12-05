@@ -9667,3 +9667,8 @@
 - Invalid output conversion returns an error and leaves the caller's previous value unchanged.
 - Clarified `runtime.DispatchReference` immediate-write and caller-declared assignment contract.
 - Execution remains unverified pending a usable Go 1.23 runner.
+## 2026-12-05 — Optional external [out] omission semantics
+
+- Omitted and explicit `Missing` Optional `[out]` parameters both remain Missing and expose no caller reference.
+- Supplied Optional `[out] ByRef` parameters receive Empty on entry and retain their output reference.
+- Regression tests committed; Go 1.23 execution remains unverified because Actions did not allocate a runner.
