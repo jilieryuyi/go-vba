@@ -66,6 +66,15 @@ type DispatchReference interface {
 	Write(Variant) error
 }
 
+// DispatchReferenceIdentity is an optional capability for identifying aliases
+// among DispatchReference wrappers. The returned value must be comparable and
+// stable for the lifetime of one dispatch call. Adapters can use it to ensure
+// repeated ByRef arguments that refer to the same VBA storage location retain
+// aliasing semantics even when each argument has a distinct wrapper object.
+type DispatchReferenceIdentity interface {
+	DispatchReferenceIdentity() any
+}
+
 
 // AutomationEventReferenceIdentity is an optional adapter contract for event
 // argument references. Distinct Go wrapper objects that expose the same
