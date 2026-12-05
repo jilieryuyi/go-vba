@@ -571,3 +571,25 @@ func TestParseOnErrorGoToMinusOne(t *testing.T) {
 		t.Fatal("On Error GoTo -1 span must include the signed line number")
 	}
 }
+
+
+func TestParseLSetStatement(t *testing.T) {
+	statements := parseStatements(t, "LSet destination = source")
+	if len(statements) != 1 { t.Fatalf("got %d statements, want 1", len(statements)) }
+	stmt, ok := statements[0].(*ast.LSetStatement)
+	if !ok { t.Fatalf("statement = %T, want *ast.LSetStatement", statements[0]) }
+	target, ok := stmt.Target.(*ast.IdentifierExpression)
+	if !ok || target.Name != "destination" { t.Fatalf("LSet target = %#v", stmt.Target) }
+	value, ok := stmt.Value.(*ast.IdentifierExpression)
+	if !ok || value.Name != "source" { t.Fatalf("LSet value = %#v", stmt.Value) }
+	if !stmt.GetSpan().IsValid() { t.Fatalf("invalid span: %#v", stmt.GetSpan()) }
+}
+
+func TestParseLSetMemberTarget(t *testing.T) {
+	statements := parseStatements(t, "LSet record.Point = source.Point")
+	if len(statements) != 1 { t.Fatalf("got %d statements, want 1", len(statements)) }
+	stmt, ok := statements[0].(*ast.LSetStatement)
+	if !ok { t.Fatalf("statement = %T, want *ast.LSetStatement", statements[0]) }
+	if _, ok := stmt.Target.(*ast.MemberExpression); !ok { t.Fatalf("target = %T", stmt.Target) }
+	if _, ok := stmt.Value.(*ast.MemberExpression); !ok { t.Fatalf("value = %T", stmt.Value) }
+}
