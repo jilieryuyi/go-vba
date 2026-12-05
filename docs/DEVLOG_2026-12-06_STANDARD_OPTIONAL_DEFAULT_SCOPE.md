@@ -2,7 +2,10 @@
 
 ## Change
 
-Added `TestStandardProcedureOptionalDefaultUsesDeclaringModuleVariableScope` to `internal/interpreter/standard_procedure_argument_integration_test.go`.
+Added two integration tests to `internal/interpreter/standard_procedure_argument_integration_test.go`:
+
+- `TestStandardProcedureOptionalDefaultUsesDeclaringModuleVariableScope` verifies successful evaluation against a module-level variable when the caller has a same-named root variable.
+- `TestStandardProcedureOptionalDefaultErrorRestoresCallerScope` forces a default-expression resolution error and verifies that `Variables` and `currentModule` return to the caller state.
 
 The test exercises a real standard-module procedure call rather than invoking the binding helper directly:
 
@@ -16,8 +19,8 @@ This complements the existing constant-scope test and the class-instance Optiona
 
 ## Verification
 
-- Commit: `5395a17141489202aba1d4e4df75332e160042dd`.
-- Actions run `47540878066` for the test commit completed with `failure`; both job summaries returned `steps=null`, so there is no compiler or test output to diagnose. The test has not been verified as executed.
+- Code commits: `5395a17141489202aba1d4e4df75332e160042dd` (module-variable scope) and `cb285536dec65e0f133f38c1004abbc5ee639a46` (error-path restoration).
+- Actions run `47540878066` for the first test commit completed with `failure`; both job summaries returned `steps=null`, so there is no compiler or test output to diagnose. No run was returned yet for the follow-up error-path test commit. Neither test has been verified as executed.
 - No local `go test` execution was available in this workflow; do not report the new test as passing until CI actually runs it.
 - Recent Actions runs show the same pre-execution failure pattern (jobs without step summaries; earlier runs explicitly reported `runner_id=0`). Treat this as an infrastructure/runner blocker, not evidence of a Go compile or assertion failure.
 
