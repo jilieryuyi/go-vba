@@ -696,3 +696,37 @@ func TestVBAUDTLayoutCodecRevalidatesMutatedNestedLayout(t *testing.T) {
 		t.Fatal("nested layout mutation bypassed decode validation")
 	}
 }
+
+
+func TestVBAUDTLayoutRejectsForeignNestedDeclarationIdentity(t *testing.T) {
+	child, err := NewVBAUDTLayout("Address", []VBAUDTFieldLayout{
+		{Name: "Zip", Kind: runtime.LongKind, Offset: 0},
+	})
+	if err != nil { t.Fatal(err) }
+	child.TypeIdentity = "project.module.address"
+	parent, err := NewVBAUDTLayout("Person", []VBAUDTFieldLayout{
+		{Name: "Home", Kind: runtime.UserDefinedKind, Offset: 0, Nested: &child},
+		{Name: "Homes", Kind: runtime.ArrayKind, Offset: 4, ElementKind: runtime.UserDefinedKind,
+			ArrayElementNested: &child, ArrayBounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}},
+	})
+	if err != nil { t.Fatal(err) }
+	foreign := runtime.UserDefinedValueWithIdentity("Address", "other.module.address", map[string]runtime.Variant{"Zip": runtime.Long(10001)})
+	homes, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, foreign)
+	if err != nil { t.Fatal(err) }
+	if _, err := parent.Encode(map[string]runtime.Variant{"Home": foreign, "Homes": homes}); err == nil {
+		t.Fatal("encoder accepted a same-named nested UDT from another declaration")
+	}
+	local := runtime.UserDefinedValueWithIdentity("Address", child.TypeIdentity, map[string]runtime.Variant{"Zip": runtime.Long(10001)})
+	localHomes, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, local)
+	if err != nil { t.Fatal(err) }
+	encoded, err := parent.Encode(map[string]runtime.Variant{"Home": local, "Homes": localHomes})
+	if err != nil { t.Fatalf("encoder rejected matching nested UDT identities: %v", err) }
+	decoded, err := parent.Decode(encoded)
+	if err != nil { t.Fatal(err) }
+	gotHome, err := decoded["Home"].UserDefinedTypeIdentity()
+	if err != nil || gotHome != child.TypeIdentity { t.Fatalf("decoded nested identity = %q, err=%v", gotHome, err) }
+	gotHomes, err := decoded["Homes"].ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	gotArrayIdentity, err := gotHomes.UserDefinedTypeIdentity()
+	if err != nil || gotArrayIdentity != child.TypeIdentity { t.Fatalf("decoded nested array identity = %q, err=%v", gotArrayIdentity, err) }
+}
