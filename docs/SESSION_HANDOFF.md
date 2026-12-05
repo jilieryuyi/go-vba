@@ -1,3 +1,19 @@
+## 2026-12-06 — Three-level interface and Variant-object forwarding
+
+- Added `TestThreeLevelMixedByValByRefInterfaceForwardingKeepsSlotBoundaries` in `internal/interpreter/byval_byref_three_level_interface_forwarding_test.go`.
+  - Caller interface view → outer ByVal → middle ByRef → inner ByVal.
+  - Inner clear is isolated; middle clear aliases and clears the outer ByVal slot; caller keeps the original implementation identity.
+  - Test commit: `f926b957`.
+- Added `TestThreeLevelMixedByValByRefVariantObjectForwardingKeepsSlotBoundaries` in `internal/interpreter/byval_byref_three_level_variant_object_forwarding_test.go`.
+  - Caller Variant → outer ByVal Variant → middle ByRef → inner ByVal Variant.
+  - Inner call mutates shared object Value 30→31 and clears only its own slot; middle clears the outer local slot; caller Variant retains the object.
+  - Test commit: `0ffc9b77`.
+- Devlog: `docs/devlog/DEVLOG_2026-12-06_THREE_LEVEL_INTERFACE_VARIANT_FORWARDING.md` (commit `acf12a55`).
+- Both tests are committed but unexecuted. No local Go test, gofmt, or vet execution is available. Do not claim pass status.
+- Next: add three-level Variant-held interface view coverage, then inspect argument-binding failure and error-unwind paths for frame/alias cleanup. Restore actual test execution as a priority.
+
+---
+
 ## 2026-12-06 — Three-level mixed ByVal/ByRef object forwarding
 
 - Added `TestThreeLevelMixedByValByRefObjectForwardingKeepsSlotBoundaries` in `internal/interpreter/byval_byref_three_level_object_forwarding_test.go`.
