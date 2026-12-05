@@ -8390,3 +8390,13 @@
 - Commit: `6e0ead2c3a92c821b5341919b09d27c68b73683f`.
 - Test committed; Go execution remains unverified while Actions jobs fail before runner steps.
 - Next: add negative preflight cases for empty/mismatched array storage identity and verify no Begin/Read/Write occurs before rejection.
+
+
+## 2026-12-05 — Invalid array identity rejected before transaction Begin
+
+- Added `TestExternalSessionRejectsInvalidArrayStorageIdentityBeforeTransaction` with empty and mismatched `ArrayStorageIdentity` cases.
+- Both cases must fail during preflight, before any coordinator callback; the test asserts no Begin/Commit/Rollback/Close, no callback events, and unchanged Host array value/version.
+- Commit: `452fceca1321c842d986f9f7ed6ae7418b04dea8`.
+- Also added distinct-wrapper alias coverage in commit `6e0ead2c3a92c821b5341919b09d27c68b73683f`.
+- Tests remain committed but unverified: GitHub Actions jobs continue to fail with missing runner steps/logs, and no local Go toolchain execution is available.
+- Next: verify array identity callbacks are sampled once and panic-safe; then cover metadata consistency across aliased declarations with different VBA element types/bounds.
