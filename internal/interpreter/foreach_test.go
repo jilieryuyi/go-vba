@@ -756,3 +756,48 @@ func TestDoContainingForEachResumeNextPreservesBothLoopLevels(t *testing.T) {
 		if got, valueErr := value.Int64(); valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
 	}
 }
+
+
+func TestForEachContainingDoResumeNextPreservesBothLoopLevels(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2)}),
+		"innerCount": runtime.Long(0),
+		"divisor": runtime.Long(0),
+		"count": runtime.Long(0),
+		"hits": runtime.Long(0),
+		"total": runtime.Long(0),
+		"lastErrNumber": runtime.Long(0),
+		"afterErrNumber": runtime.Long(-1),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil { t.Fatal(err) }
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"  innerCount = 0\n" +
+			"  Do While innerCount < 2\n" +
+			"    innerCount = innerCount + 1\n" +
+			"    count = count + 1\n" +
+			"    total = total + item / divisor\n" +
+			"    total = total + 10\n" +
+			"  Loop\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"hits = hits + 1\n" +
+			"lastErrNumber = Err.Number\n" +
+			"Resume Next\n" +
+			"Done:\n" +
+			"afterErrNumber = Err.Number",
+	)
+	if err := ctx.Execute(program); err != nil { t.Fatalf("For Each/Do Resume Next: %v", err) }
+	for name, want := range map[string]int64{"innerCount": 2, "count": 4, "hits": 4, "total": 40, "lastErrNumber": runtime.ErrNumberDivisionByZero, "afterErrNumber": 0} {
+		value, err := ctx.Resolve(name)
+		if err != nil { t.Fatal(err) }
+		if got, valueErr := value.Int64(); valueErr != nil || got != want { t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want) }
+	}
+}
