@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/lexer"
+	"github.com/jilieryuyi/go-vba/internal/parser"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
