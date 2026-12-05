@@ -3489,6 +3489,7 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Represent VT_BYREF as an explicit AutomationValue descriptor holding a reference cell rather than an inline copied payload.
 - [x] Support typed scalar ByRef descriptors, VT_BYREF|VT_VARIANT type changes, and Variant SAFEARRAY ByRef descriptors while preserving array bounds.
 - [x] Add a multi-cell AutomationReferenceTransaction with alias deduplication, read-your-writes, staged isolation, stale-snapshot conflict detection, rollback, and atomic commit.
+- [x] Verify all-or-none rejection when the final location in deterministic identity order becomes stale after earlier locations have been staged; assert exactly one Commit attempt, no publication, no Rollback, and one Close (`b00f89e`).
 - [x] Enforce typed ByRef storage contracts and reject duplicate identities assigned to distinct cells.
 - [x] Add regressions for alias identity, current-value reads, typed/Variant ByRef behavior, array bounds, transaction commit/rollback, and all-or-none conflict handling.
 - [ ] Run gofmt, focused tests, full suite, race, and vet using a functioning Go 1.23 runner; current execution environment cannot resolve github.com for local checkout.
