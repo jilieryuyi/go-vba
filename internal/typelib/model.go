@@ -319,6 +319,38 @@ func (l *Library) Validate() error {
 			}
 			seenQualifiedSources[key] = true
 		}
+		if len(typ.ImplementedInterfaces) > 0 && typ.Kind != KindCoClass {
+			return fmt.Errorf("type library %q type %q declares implemented interfaces but is not a CoClass", l.Name, name)
+		}
+		seenImplemented := make(map[string]bool, len(typ.ImplementedInterfaces))
+		defaultImplemented := ""
+		for _, implemented := range typ.ImplementedInterfaces {
+			reference := implemented.Reference
+			if strings.TrimSpace(reference.Name) == "" {
+				return fmt.Errorf("CoClass %q contains an implemented interface with an empty name", name)
+			}
+			key := strings.ToLower(strings.TrimSpace(reference.Name))
+			if reference.Library != nil {
+				if _, declared := seenReferences[reference.Library.Key()]; !declared {
+					return fmt.Errorf("CoClass %q implemented interface %q references undeclared type library %q", name, reference.Name, reference.Library.Key())
+				}
+				key = reference.Library.Key() + "|" + key
+			}
+			if seenImplemented[key] {
+				return fmt.Errorf("CoClass %q repeats implemented interface %q", name, reference.Name)
+			}
+			seenImplemented[key] = true
+			if implemented.Default {
+				if defaultImplemented != "" {
+					return fmt.Errorf("CoClass %q declares multiple default implemented interfaces %q and %q", name, defaultImplemented, reference.Name)
+				}
+				defaultImplemented = reference.Name
+			}
+		}
+		if defaultImplemented != "" && typ.DefaultInterfaceRef != nil &&
+			(!strings.EqualFold(defaultImplemented, typ.DefaultInterfaceRef.Name)) {
+			return fmt.Errorf("CoClass %q implemented default interface %q conflicts with default interface reference %q", name, defaultImplemented, typ.DefaultInterfaceRef.Name)
+		}
 		if typ.SourceInterface && typ.Kind != KindInterface && typ.Kind != KindDispatch {
 			return fmt.Errorf("type library %q type %q marks a non-interface type as a source interface", l.Name, name)
 		}
