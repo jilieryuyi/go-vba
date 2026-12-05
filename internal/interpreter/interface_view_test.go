@@ -1237,3 +1237,69 @@ func TestInterfaceViewDefaultMemberRejectsUnknownNamedIndexInVBA(t *testing.T) {
 		t.Fatalf("unknown named default-member index error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+
+func TestInterfaceViewOptionalPropertyIndexDefaultIsApplied(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	makeOptionalIndex := func(name string) *ast.Parameter {
+		return &ast.Parameter{
+			Name: name, Type: longType, Passing: ast.ByVal,
+			Optional: true, Default: parseExpressionForContext("5"),
+		}
+	}
+	contract := &ast.Module{
+		Name: "IOptionalIndexedValue", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{makeOptionalIndex("index")},
+				ReturnType: longType,
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{
+					makeOptionalIndex("index"),
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatalf("register Optional interface: %v", err)
+	}
+	implementation := &ast.Module{
+		Name: "OptionalIndexedValue", Kind: ast.ClassModule, Implements: []string{"IOptionalIndexedValue"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IOptionalIndexedValue_Value",
+				Parameters: []*ast.Parameter{makeOptionalIndex("position")},
+				ReturnType: longType,
+				Body: parseStatementsForContext("_IOptionalIndexedValue_Value = stored + position"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyLetProcedure, Name: "_IOptionalIndexedValue_Value",
+				Parameters: []*ast.Parameter{
+					makeOptionalIndex("position"),
+					{Name: "replacement", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("stored = replacement + position"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatalf("register Optional interface implementation: %v", err)
+	}
+	source := "Dim slot As IOptionalIndexedValue\nSet slot = New OptionalIndexedValue\nslot.Value = 10\nDim result As Long\nresult = slot.Value()"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("execute Optional interface property access: %v", err)
+	}
+	result, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := result.Int64(); convErr != nil || got != 20 {
+		t.Fatalf("Optional interface property result = %v, %v; want 20 (setter and getter each apply default 5)", result, convErr)
+	}
+}
