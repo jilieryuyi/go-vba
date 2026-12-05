@@ -1,3 +1,11 @@
+## 2026-12-05 — CI check after duplicate declaration fix
+
+- 修复提交 `b76493d97b62468c02dff7daabbb62800158ee5c` 对应 Go 1.23 Run #6277（ID `47452939015`）仍为 failure；Job `145459094277` 没有 steps/logs URL，日志下载接口不可用。当前无法确定该 failure 是否仍由测试文件其他编译/测试问题引起，或来自 runner/checkout 阶段。
+- 本轮补充明确 `HostArgumentLeaseReleaseError.WritesCommitted` 语义：只有全部 staged Host writes 成功完成才为 true；写回中途失败时即使已有部分位置提交也为 false。部分提交风险必须结合 `HostArgumentWriteError.RollbackErrors` 与 `StorageMayBeInconsistent()` 判断。代码注释提交 `df04df552d6625e36b14bee677f61d214daa3e4b`，Host Adapter 文档提交 `1c0389fb61a81fe858c814bff0a54e3e651e658e`。
+- 当前 main HEAD：`1c0389fb61a81fe858c814bff0a54e3e651e658e`。未取得可诊断 CI 日志或本地 Go 测试结果，不能宣称本轮通过验收。
+
+---
+
 ## 2026-12-05 — Remove duplicate Host lease aggregation test declaration
 
 - 检查测试文件时发现 `internal/interpreter/host_argument_lease_test.go` 中 `TestHostProcedureAggregatesWriteRollbackAndLeaseReleaseFailures` 已存在一个更完整的版本（覆盖两个 rollback 错误及两个 lease release 错误），后续追加时又出现同名函数声明，会导致 Go 编译阶段报重复声明。
