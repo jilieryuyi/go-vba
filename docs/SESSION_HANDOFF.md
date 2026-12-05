@@ -1,3 +1,14 @@
+## 2026-12-05 — Repeated Do condition fault recovery
+
+- Hardened Do precondition and postcondition continuations: when a condition retry itself faults, the same continuation is re-armed before the error is redispatched.
+- Plain Resume retries the failed condition phase; Resume Next skips the failed condition phase without replaying the completed body.
+- Added `TestOnErrorResumeRearmsDoPreConditionAfterRepeatedFault` and `TestOnErrorResumeRearmsDoPostConditionAfterRepeatedFault`.
+- Implementation commit: `f0952b4`; regression tests: `7998076`; devlog: `8fea3b6`.
+- Tests remain unverified locally; recent Actions runs failed before runner allocation (`runner_id=0`, no steps). Do not mark tests passing without an actual runner execution.
+- Next: inspect nested loop continuation composition when a Do condition retry faults inside an outer loop, then consider extracting common condition-retry machinery.
+
+---
+
 ## 2026-12-05 — Repeated While condition fault regression
 
 - Added `TestOnErrorResumeRearmsWhileConditionAfterRepeatedFault`: first retry faults again, the handler is re-entered, and the second retry succeeds without losing the loop condition continuation; body executes once.
