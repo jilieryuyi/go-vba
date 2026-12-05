@@ -567,6 +567,8 @@ func builtinStrComp(arguments []runtime.Variant, moduleMode semantic.CompareMode
 			mode = semantic.CompareBinary
 		case 1:
 			mode = semantic.CompareText
+		case 2:
+			mode = semantic.CompareDatabase
 		default:
 			return runtime.Variant{}, fmt.Errorf("StrComp: unsupported compare mode %d", explicit)
 		}
