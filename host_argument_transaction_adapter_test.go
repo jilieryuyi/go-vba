@@ -122,3 +122,33 @@ func TestPublicHostTransactionAdapterCachesDescriptorPanic(t *testing.T) {
 		t.Fatalf("descriptor callback count = %d, want 1", reference.calls)
 	}
 }
+
+type bridgeInvalidCoordinator struct { identity string }
+func (c bridgeInvalidCoordinator) Identity() string { return c.identity }
+func (bridgeInvalidCoordinator) Begin(context.Context, string, []HostArgumentLocation) (HostArgumentTransaction, error) {
+	return externalTransaction{}, nil
+}
+
+func TestPublicHostTransactionAdapterRejectsIncompleteDescriptorIdentity(t *testing.T) {
+	location, err := NewHostArgumentLocation("sheet!A1", "opaque")
+	if err != nil { t.Fatal(err) }
+	cases := []struct {
+		name string
+		coordinator HostArgumentTransactionCoordinator
+		domain string
+	}{
+		{name: "empty coordinator identity", coordinator: bridgeInvalidCoordinator{}, domain: "workbook"},
+		{name: "whitespace domain", coordinator: bridgeInvalidCoordinator{identity: "coordinator"}, domain: "   "},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			reference := &externalTransactionReference{coordinator: test.coordinator, domain: test.domain, location: location}
+			adapted, err := adaptPublicHostArgumentReference(reference)
+			if err != nil { t.Fatalf("adapt reference: %v", err) }
+			_, err = adapted.(runtime.HostArgumentTransactionReference).HostArgumentTransactionDescriptor()
+			if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+				t.Fatalf("descriptor error = %v, want ErrInvalidHostArgumentTransaction", err)
+			}
+		})
+	}
+}
