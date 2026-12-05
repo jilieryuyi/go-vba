@@ -11263,3 +11263,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added regression tests for nested projection, normalized names, cyclic chains, and disposed inner views.
 - Commits: `7be4a5a7` (runtime fix), `0d0dd439` (tests), with a detailed entry in `docs/DEVLOG_2026-12-06_NESTED_EXTERNAL_INTERFACE_PROJECTION.md`.
 - Verification pending: GitHub Actions runner allocation has failed before steps begin; tests have not been compiled or executed.
+
+
+## 2026-12-06 — External interface dispatch integration
+
+- Added `internal/interpreter/external_interface_dispatch_test.go` to exercise registered Type Library members through a queried external interface view.
+- Covers method invocation with live ByRef writeback, Property Get returning `Nothing`, and Property PutRef assigning `Nothing`.
+- Verifies dispatch metadata uses the queried interface name (`IWidget`) even though the host object's concrete VBA type name differs.
+- No runtime change was necessary for these covered paths; the test validates the integration of external view forwarding, registered member lookup, and dispatch references.
+- Commit: `54c898cf`; detailed record: `docs/DEVLOG_2026-12-06_EXTERNAL_INTERFACE_DISPATCH.md`.
+- Verification pending: Actions runner allocation fails before any steps start; test compilation/execution remains unverified.
