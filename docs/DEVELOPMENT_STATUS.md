@@ -1,3 +1,12 @@
+## 2026-12-05 — CI recheck for public transaction API
+
+- Latest Run #6762 for `b8489bb2f65a06c42a9c5c6c666e6c8bcf70ba16`: https://github.com/jilieryuyi/go-vba/actions/runs/47476980938
+- Job `Test (Go 1.23)` terminated before runner allocation (`runner_id=0`, empty runner name, `steps=[]`). This does not establish a compile or test failure.
+- The new external-package API tests have not yet executed on a functioning runner; no local Go toolchain was run.
+- Do not claim the public transaction API is integrated into Session. The interfaces are implemented and externally implementable, but runtime negotiation/atomic commit remains the next implementation phase.
+
+---
+
 ## 2026-12-05 — Public Host transaction interfaces
 
 - Added root-package `host_argument_transaction.go` with an opaque `HostArgumentLocation`, constructor validation, optional `HostArgumentTransactionReference`, `HostArgumentTransactionCoordinator`, and lifecycle interface `HostArgumentTransaction`.
