@@ -11401,3 +11401,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The call must fail; the caller's original implementing object reference must remain unchanged.
 - Test commit: `1b0e46b1`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_BYREF_INVALID_REPLACEMENT.md`.
 - No local Go execution was performed. Verification remains pending until CI provides actual runner steps and test logs.
+
+## 2026-12-06 — Interface-valued Property Get ByRef write-back
+
+- Added `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter`.
+- The test passes a writable interface-valued Property Get to a ByRef helper, replaces the object, and verifies that the matching Property Set publishes the new concrete object.
+- Test commit: `aabd5766`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_PROPERTY_BYREF_WRITEBACK.md`.
+- No local Go test execution was performed; CI verification is pending.
