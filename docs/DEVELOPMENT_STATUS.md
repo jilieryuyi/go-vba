@@ -1,3 +1,12 @@
+## 2026-12-06 — Imported UDT fixed-array field scope
+
+- Fixed `ResolveUDTFieldPath` to resolve fixed-array bounds using the UDT field's `DeclarationScope` when available. This preserves the declaring project's constant environment for imported UDTs instead of incorrectly looking for the source module in the consumer project's module table.
+- Added `TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope`: an imported public UDT field uses a source-module constant plus arithmetic and resolves to the expected fixed bounds.
+- Implementation: `a08edb00`; regression test: `82b2eb4c`.
+- Verification pending: Actions run `47579545112` failed before runner allocation; jobs expose no steps or logs. No local Go test/gofmt/vet execution is claimed.
+
+---
+
 ## 2026-12-06 — Fixed array declaration constant expressions
 
 - Unified fixed-array bound resolution with the shared semantic constant evaluator used by ReDim.
