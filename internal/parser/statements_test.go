@@ -557,3 +557,18 @@ func TestParseErrorStatementRequiresNumber(t *testing.T) {
 		t.Fatal("expected diagnostic for missing Error number")
 	}
 }
+
+
+func TestParseOnErrorGoToMinusOne(t *testing.T) {
+	statements := parseStatements(t, "On Error GoTo -1")
+	if len(statements) != 1 {
+		t.Fatalf("got %d statements, want 1", len(statements))
+	}
+	got, ok := statements[0].(*ast.OnErrorStatement)
+	if !ok || got.Mode != ast.OnErrorDisable {
+		t.Fatalf("statement = %#v, want OnErrorDisable", statements[0])
+	}
+	if got.GetSpan().Empty() {
+		t.Fatal("On Error GoTo -1 span must include the signed line number")
+	}
+}
