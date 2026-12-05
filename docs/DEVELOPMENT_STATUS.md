@@ -1,3 +1,11 @@
+## 2026-12-06 — Dynamic array shape transitions
+
+- Added immutable `ArrayTypeDescriptor.ReDim` and `Erase` semantic transitions.
+- `Preserve` requires an allocated dynamic array, preserves rank and all lower bounds, and permits only the final dimension's upper bound to change. Fixed arrays reject ReDim; Erase deallocates dynamic shape but retains fixed declaration bounds.
+- Added regression tests for allocation, valid/invalid Preserve, rank and lower-bound rules, immutable descriptors, and Erase semantics.
+- Commits: implementation `e705ff69`, tests `38082016`, devlog `035e9a3d`.
+- Go tests not run locally; CI verification pending.
+
 ## 2026-12-06 — Indexed UDT array field paths
 
 - Added `ResolveUDTArrayFieldPath` for paths such as `Order.Products(2).Code`, connecting array field shape with nested element-type field lookup.
