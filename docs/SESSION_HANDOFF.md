@@ -1,3 +1,14 @@
+## 2026-12-05 — COM activation HRESULT handoff
+
+- Added `E_NOINTERFACE` → VBA 430 and `REGDB_E_CLASSNOTREG` → VBA 429, including error catalog metadata.
+- Runtime conversion tests and end-to-end external dispatch tests now cover both values; the VBA handler reads `Err.Number` and `Err.Description`.
+- Test HRESULTs use signed decimal values so the constants are representable as Go `int32`.
+- Commits: `43cfe168427f494652658a1e2e2fe521897c80a7`, `02202914f23584299ea245ac921b92efc0ec8dab`, `1f80db43158ec42216d4a87ea150953dc49e947e`, `2fea1bfe817ecf5b787a460dbacd2dc296141dfd`, `4cb39cdd8e998dd61ea1919e3022424b83654f9d`.
+- GitHub Actions still exposes failed jobs with no steps/logs; validation is unresolved.
+- Next: continue external dispatch ByRef/property semantics and obtain a functioning test run.
+
+---
+
 ## 2026-12-05 — Automation HRESULT end-to-end handoff
 
 - Added VBA `On Error GoTo` integration coverage for HRESULT mappings 430 (`DISP_E_UNKNOWNINTERFACE`), 458 (`DISP_E_BADVARTYPE`), and 440 (`DISP_E_EXCEPTION`), including `Err.Number` and `Err.Description` reads.
