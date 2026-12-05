@@ -8,6 +8,90 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
+
+ // resolveTypeLibraryClosure loads the transitive dependency graph for a set of
+ // root libraries. It stages all snapshots before provider-aware validation,
+ // so cycles and forward references are supported without partial publication.
+func resolveTypeLibraryClosure(ctx context.Context, provider typelib.Provider, roots []*typelib.Library) ([]*typelib.Library, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("project type libraries: context is nil")
+	}
+	if provider == nil {
+		return nil, fmt.Errorf("project type libraries: provider is nil")
+	}
+	loaded := make(map[string]*typelib.Library)
+	ordered := make([]*typelib.Library, 0, len(roots))
+	visiting := make(map[string]bool)
+	var visit func(*typelib.Library) error
+	visit = func(library *typelib.Library) error {
+		if library == nil {
+			return fmt.Errorf("project type libraries: dependency provider returned a nil library")
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := library.Validate(); err != nil {
+			return fmt.Errorf("project type libraries: invalid library %q: %w", library.Name, err)
+		}
+		key := library.Identity.Key()
+		if _, exists := loaded[key]; exists {
+			return nil
+		}
+		snapshot := library.Clone()
+		loaded[key] = snapshot
+		ordered = append(ordered, snapshot)
+		visiting[key] = true
+		for _, dependency := range snapshot.References {
+			dependencyKey := dependency.Key()
+			if _, exists := loaded[dependencyKey]; exists {
+				continue
+			}
+			if visiting[dependencyKey] {
+				continue
+			}
+			target, err := provider.LoadTypeLibrary(ctx, dependency)
+			if err != nil {
+				return fmt.Errorf("project type libraries: load dependency %q of %q: %w", dependencyKey, snapshot.Name, err)
+			}
+			if target == nil {
+				return fmt.Errorf("project type libraries: provider returned nil dependency %q", dependencyKey)
+			}
+			if target.Identity.Key() != dependencyKey {
+				return fmt.Errorf("project type libraries: provider identity mismatch for dependency %q", dependencyKey)
+			}
+			if err := visit(target); err != nil {
+				return err
+			}
+		}
+		delete(visiting, key)
+		return nil
+	}
+	for _, root := range roots {
+		if err := visit(root); err != nil {
+			return nil, err
+		}
+	}
+	registry := typelib.NewRegistry()
+	for _, library := range ordered {
+		if err := registry.Register(library); err != nil {
+			return nil, fmt.Errorf("project type libraries: register dependency snapshot %q: %w", library.Name, err)
+		}
+	}
+	for _, library := range ordered {
+		if err := library.ValidateWithProvider(ctx, registry); err != nil {
+			return nil, fmt.Errorf("project type libraries: validate dependency graph at %q: %w", library.Name, err)
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	result := make([]*typelib.Library, len(ordered))
+	for i, library := range ordered {
+		result[i] = library.Clone()
+	}
+	return result, nil
+}
+
 // ResolveTypeLibraries loads every GUID-backed type-library reference into a
 // staging slice and publishes the result only if all provider calls succeed.
 // Published libraries are structural snapshots owned by this Project.
@@ -66,10 +150,11 @@ func (p *Project) ResolveTypeLibraries(ctx context.Context, provider typelib.Pro
 		seen[key] = struct{}{}
 		staged = append(staged, library.Clone())
 	}
-	if err := ctx.Err(); err != nil {
+	resolved, err := resolveTypeLibraryClosure(ctx, provider, staged)
+	if err != nil {
 		return err
 	}
-	p.TypeLibraries = staged
+	p.TypeLibraries = resolved
 	return nil
 }
 
@@ -168,10 +253,20 @@ func (p *Project) ResolveTypeLibrariesGraph(ctx context.Context, provider typeli
 	if err := stage(p); err != nil {
 		return err
 	}
+	// Resolve and validate each staged project's transitive Type Library
+	// dependencies before publishing any project in the graph.
+	resolvedProjects := make([]stagedProject, 0, len(staged))
+	for _, item := range staged {
+		resolved, err := resolveTypeLibraryClosure(ctx, provider, item.libraries)
+		if err != nil {
+			return fmt.Errorf("project %q: %w", item.project.Name, err)
+		}
+		resolvedProjects = append(resolvedProjects, stagedProject{project: item.project, libraries: resolved})
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	for _, item := range staged {
+	for _, item := range resolvedProjects {
 		item.project.TypeLibraries = item.libraries
 	}
 	return nil
