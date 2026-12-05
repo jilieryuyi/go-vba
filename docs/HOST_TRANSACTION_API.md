@@ -377,3 +377,6 @@ Host transaction descriptors are sampled once per ByRef argument during invocati
 
 
 When multiple ByRef arguments describe the same logical location, the interpreter deduplicates the location passed to Begin. The first argument in call order supplies the canonical opaque Handle; subsequent aliases use that canonical transaction location for reads and staging. Adapter implementations must therefore ensure all handles for a shared Identity refer to the same underlying storage location. Regression coverage: `TestExternalHostAdapterAliasedDescriptorsUseFirstArgumentOpaqueHandle`.
+
+
+For UDT array parameters, matching `ElementTypeIdentity`, UDT name, and value identity is necessary but not sufficient. The Host-provided `ElementDefault` must also match the declared UDT field set and each field's Variant kind; field names are compared case-insensitively. Nested UDT fields are checked recursively. This catches incomplete or incompatible adapter defaults during preflight, before Host storage is read or a transaction begins.
