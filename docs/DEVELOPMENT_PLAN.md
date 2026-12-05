@@ -3460,3 +3460,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add a shared-transitive-dependency regression proving each external library is loaded once during validation.
 - [ ] Verify gofmt, compilation, focused/full tests, race, and vet on a runner with accessible job logs.
 - Next: add dependency graph benchmarks and expand SAFEARRAY/VARIANT/VT_BYREF conversion coverage in the Automation value layer.
+
+
+## 2026-12-05 — Dependency graph performance baselines
+
+- [x] Add deep-chain benchmark (1,024 libraries) with allocation reporting.
+- [x] Add wide-fanout benchmark (1,024 direct dependencies) with allocation reporting.
+- [ ] Execute benchmarks and record Go version, CPU, ns/op, B/op, and allocs/op on a functioning runner.
+- Next: profile graph construction and validation; use measured results to decide whether to optimize cloning, sorting, or validation passes.
