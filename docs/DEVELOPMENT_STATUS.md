@@ -1,3 +1,13 @@
+## 2026-12-05 — Native SAFEARRAY(VARIANT) pointer ByRef
+
+- Added Windows/amd64 `VT_ARRAY | VT_VARIANT | VT_BYREF` support using a `SAFEARRAY**` pointer cell. Initial array contents/bounds use the existing SAFEARRAY(VARIANT) builder; after Invoke, readback copies the final array while retaining pointer ownership in the ByRef cell until scope cleanup.
+- Scope cleanup destroys the final non-null SAFEARRAY with `SafeArrayDestroy` and then frees the pointer cell. Null pointers map to an empty unallocated array. Readback does not destroy the array; this is deliberate so the caller-owned final pointer remains valid until resource-scope close.
+- Added native tests for replacement, non-zero lower bounds, element writeback, repeated Sync, null/empty handling, and DISPPARAMS integration.
+- Commits: `da4ffc81` (implementation), `2b15c9d2` and `33af82a3` (ownership corrections), `0f1195a5` (replacement/null tests), `d06242a7` (array accessor test fix), `f5f9ddfd` (DISPPARAMS integration), `c9109695` (devlog).
+- Limitation: only SAFEARRAY(VARIANT) is supported; real COM pointer replacement has not yet been exercised with an in-process IDispatch fixture.
+- GitHub Actions run `47524353746` failed before runner allocation: both jobs report `runner_id=0`, empty runner name, and no steps. Windows tests remain unexecuted; no pass claim is made.
+- Detailed notes: `DEVLOG_2026-12-05_NATIVE_SAFEARRAY_BYREF.md`.
+
 ## 2026-12-05 — Final IDispatch ByRef review
 
 - Corrected AddRef result declaration, preserved the original dispatch wrapper in both cleanup paths, and retained the native pointer cell if releasing an unchanged temporary AddRef fails.
