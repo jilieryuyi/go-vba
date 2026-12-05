@@ -158,3 +158,85 @@ func TestBuildAutomationDispatchParametersRejectsConflictingCaseFoldedDISPIDMap(
         t.Fatal("conflicting case-insensitive DISPID entries must be rejected")
     }
 }
+
+
+func TestBuildAutomationDispatchParametersExpandsParamArrayInReverseCOMOrder(t *testing.T) {
+    request := DispatchRequest{
+        InvokeKind:DispatchInvokeMethod,
+        Arguments:[]DispatchArgument{
+            {Name:"prefix", Value:Long(1)},
+            {Name:"rest", Value:Empty(), IsParamArray:true, Variadic:[]Variant{String("a"), Long(2), Boolean(true)}},
+        },
+    }
+    got, err := BuildAutomationDispatchParameters(request, nil)
+    if err != nil { t.Fatal(err) }
+    if len(got.Arguments) != 4 || len(got.NamedDISPIDs) != 0 {
+        t.Fatalf("expanded DISPPARAMS = %#v", got)
+    }
+    want := []struct{name string; kind VariantKind}{
+        {"rest", BooleanKind},
+        {"rest", LongKind},
+        {"rest", StringKind},
+        {"prefix", LongKind},
+    }
+    for i, expected := range want {
+        if got.Arguments[i].Name != expected.name || got.Arguments[i].Value.Kind() != expected.kind {
+            t.Fatalf("rgvarg[%d] = %#v, want %s/%s", i, got.Arguments[i], expected.name, expected.kind)
+        }
+        if got.Arguments[i].ByReference || got.Arguments[i].Reference != nil {
+            t.Fatalf("ParamArray element %d unexpectedly became ByRef: %#v", i, got.Arguments[i])
+        }
+    }
+}
+
+func TestBuildAutomationDispatchParametersOmitsEmptyParamArrayContainer(t *testing.T) {
+    request := DispatchRequest{
+        InvokeKind:DispatchInvokeMethod,
+        Arguments:[]DispatchArgument{
+            {Name:"prefix", Value:Long(1)},
+            {Name:"rest", Value:Empty(), IsParamArray:true},
+        },
+    }
+    got, err := BuildAutomationDispatchParameters(request, nil)
+    if err != nil { t.Fatal(err) }
+    if len(got.Arguments) != 1 || got.Arguments[0].Name != "prefix" {
+        t.Fatalf("empty ParamArray should contribute zero DISPPARAMS arguments: %#v", got.Arguments)
+    }
+}
+
+func TestBuildAutomationDispatchParametersRejectsInvalidParamArrayShapes(t *testing.T) {
+    tests := []struct{
+        name string
+        argument DispatchArgument
+    }{
+        {
+            name:"named ParamArray",
+            argument:DispatchArgument{Name:"rest", Named:true, IsParamArray:true, Value:Empty()},
+        },
+        {
+            name:"Missing ParamArray",
+            argument:DispatchArgument{Name:"rest", IsParamArray:true, Missing:true, Value:Missing()},
+        },
+        {
+            name:"ByRef ParamArray",
+            argument:DispatchArgument{Name:"rest", IsParamArray:true, ByReference:true, Reference:&testDispatchReference{}},
+        },
+        {
+            name:"Missing ParamArray element",
+            argument:DispatchArgument{Name:"rest", IsParamArray:true, Value:Empty(), Variadic:[]Variant{Long(1), Missing()}},
+        },
+        {
+            name:"variadic values on ordinary parameter",
+            argument:DispatchArgument{Name:"value", Value:Long(1), Variadic:[]Variant{Long(2)}},
+        },
+    }
+    for _, test := range tests {
+        t.Run(test.name, func(t *testing.T) {
+            _, err := BuildAutomationDispatchParameters(
+                DispatchRequest{InvokeKind:DispatchInvokeMethod, Arguments:[]DispatchArgument{test.argument}},
+                nil,
+            )
+            if err == nil { t.Fatal("expected invalid argument shape to be rejected") }
+        })
+    }
+}
