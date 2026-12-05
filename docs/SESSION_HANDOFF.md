@@ -3,7 +3,7 @@
 - Added `TestQualifiedModuleOptionalByRefDefaultIsLocalAndSuppliedArgumentAliases` in `internal/interpreter/module_optional_default_integration_test.go`.
 - A real qualified call from a caller standard module to an owner module checks that omitted Optional ByRef uses a local default (5 -> 6, caller counter stays 20), while an explicit supplied ByRef argument writes back (20 -> 21).
 - Code commit: `163f132a`; development status and focused devlog updated.
-- Actions run `47543912906` was queued/running at inspection; no local Go test was run. Check the run's final result before marking verification complete.
+- Actions run `47543912906` completed with both jobs failed, but both expose `steps: null` and `logs_url: null`; no actionable logs are available. No local Go test was run. Treat the test as unverified, not as a confirmed source failure.
 
 ---
 
