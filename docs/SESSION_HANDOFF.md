@@ -8363,3 +8363,10 @@
 - Commit: `19f764e476ec8defa4e9b4dae042d90792af70b5`.
 - Both tests are committed but not yet verified by an executing Go 1.23 job; check Actions for actual steps/logs before claiming a pass.
 - Next: cover aliasing across mixed scalar/array locations and ensure duplicate aliases do not cause duplicate Stage callbacks or version increments; then inspect CI runner diagnostics.
+
+
+## 2026-12-05 — CI retry for mixed callback-order tests
+
+- The push workflow for test commit `19f764e476ec8defa4e9b4dae042d90792af70b5` failed before creating a runner: job payload had no steps, runner_id=0, and the job-log endpoint returned BlobNotFound.
+- Requested a rerun of the failed Go 1.23 job. This is an infrastructure retry, not a test result.
+- Latest documentation commits are `f45c3ea57376ddf238e2801184470b3465a6a751` and `e0ce9f129f75d80b9bf2ebe2af7ef3bd510d2aff`.
