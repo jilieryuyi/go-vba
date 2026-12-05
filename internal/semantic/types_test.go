@@ -241,3 +241,43 @@ func TestResolveImportedEnumMembersAndUDTFields(t *testing.T) {
 		t.Fatalf("Enum used as UDT error = %v", err)
 	}
 }
+
+
+func TestResolvedTypeIdentityKeyUsesDeclarationProvenance(t *testing.T) {
+	first := ResolvedType{Name: "Point", Kind: UserDefinedType, ProjectIdentity: "{PROJECT-A}", ModuleName: "Geometry"}
+	equivalent := ResolvedType{Name: "point", Kind: UserDefinedType, ProjectIdentity: "{PROJECT-A}", ModuleName: "geometry"}
+	otherModule := ResolvedType{Name: "Point", Kind: UserDefinedType, ProjectIdentity: "{PROJECT-A}", ModuleName: "Graphics"}
+	otherProject := ResolvedType{Name: "Point", Kind: UserDefinedType, ProjectIdentity: "{PROJECT-B}", ModuleName: "Geometry"}
+	otherKind := ResolvedType{Name: "Point", Kind: EnumType, ProjectIdentity: "{PROJECT-A}", ModuleName: "Geometry"}
+
+	if first.IdentityKey() != equivalent.IdentityKey() {
+		t.Fatal("case-insensitive equivalent UDT descriptors produced different identities")
+	}
+	for label, candidate := range map[string]ResolvedType{
+		"other module": otherModule,
+		"other project": otherProject,
+		"other declaration kind": otherKind,
+	} {
+		if first.IdentityKey() == candidate.IdentityKey() {
+			t.Errorf("%s incorrectly shared UDT identity", label)
+		}
+	}
+}
+
+func TestResolvedTypeIdentityKeyCanonicalizesBuiltinsAndSeparatesExternalLibraries(t *testing.T) {
+	longUpper := ResolvedType{Name: "Long", Kind: IntrinsicType}
+	longLower := ResolvedType{Name: "long", Kind: IntrinsicType}
+	if longUpper.IdentityKey() != longLower.IdentityKey() {
+		t.Fatal("intrinsic type identity must be case-insensitive")
+	}
+
+	firstExternal := ResolvedType{Name: "IRecord", Kind: ExternalLibraryType, ProjectIdentity: "{LIB-A}", ModuleName: "Records"}
+	equivalentExternal := ResolvedType{Name: "irecord", Kind: ExternalLibraryType, ProjectIdentity: "{LIB-A}", ModuleName: "records"}
+	otherExternal := ResolvedType{Name: "IRecord", Kind: ExternalLibraryType, ProjectIdentity: "{LIB-B}", ModuleName: "Records"}
+	if firstExternal.IdentityKey() != equivalentExternal.IdentityKey() {
+		t.Fatal("equivalent external type descriptors produced different identities")
+	}
+	if firstExternal.IdentityKey() == otherExternal.IdentityKey() {
+		t.Fatal("same-named external types from different libraries shared identity")
+	}
+}
