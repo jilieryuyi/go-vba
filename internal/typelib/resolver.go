@@ -164,6 +164,15 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 				return err
 			}
 		}
+		for _, implemented := range typ.ImplementedInterfaces {
+			identity, err := l.ResolveTypeReferenceDescriptor(ctx, provider, implemented.Reference)
+			if err != nil {
+				return fmt.Errorf("CoClass %q implemented interface: %w", typ.Name, err)
+			}
+			if identity.Kind != KindInterface && identity.Kind != KindDispatch {
+				return fmt.Errorf("implemented type %q on CoClass %q resolves to %s, want interface or dispatch", implemented.Reference.Name, typ.Name, identity.Kind)
+			}
+		}
 		for _, source := range typ.SourceInterfaceRefs {
 			identity, err := l.ResolveTypeReferenceDescriptor(ctx, provider, source)
 			if err != nil {
