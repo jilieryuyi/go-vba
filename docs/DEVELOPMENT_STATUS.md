@@ -6,6 +6,7 @@
 - Removed obsolete global baseVersion/store version bookkeeping; conflict validation is now exclusively per-location.
 - Commits: `90b9301433e947071f41ec9a81679cb92a159acc`, `74f576133ceb7a8e3789982984b8c17ff86a63b1`.
 - Test-only model. Go test execution is not yet verified; recent Actions runs still report failure without step/log details. Do not claim tests passed.
+- Additional coverage: `TestRunMemoryHostTransactionAggregatesCommitAndCloseFailures` verifies that failed Commit and subsequent Close failure remain independently discoverable and that no staged value is published.
 
 ---
 
