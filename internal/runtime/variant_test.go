@@ -901,3 +901,103 @@ func TestSetArrayAtValidatesNestedArrayEnumIdentity(t *testing.T) {
 		t.Fatalf("nested matching Enum assignment rejected: %v", err)
 	}
 }
+
+func TestSetArrayAtCoercesNestedTypedArrayElements(t *testing.T) {
+	innerDefault, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, innerDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := inner.SetArrayAt([]int64{0}, String("42")); err != nil {
+		t.Fatalf("initial inner array coercion: %v", err)
+	}
+	if err := outer.SetArrayAt([]int64{0}, inner); err != nil {
+		t.Fatalf("assign nested typed array: %v", err)
+	}
+	stored, err := outer.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := stored.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, err := element.Int64(); err != nil || value != 42 {
+		t.Fatalf("nested typed array element = %v, %v; want Long 42", element, err)
+	}
+}
+
+func TestSetArrayAtRejectsInvalidScalarInNestedTypedArrayAtomically(t *testing.T) {
+	innerDefault, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, innerDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalid, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, String("not numeric"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := outer.SetArrayAt([]int64{0}, invalid); err == nil {
+		t.Fatal("nested typed array accepted a non-convertible scalar element")
+	}
+	stored, err := outer.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := stored.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, err := element.Int64(); err != nil || value != 0 {
+		t.Fatalf("failed nested array assignment mutated stored element to %v, %v; want 0", element, err)
+	}
+}
+
+func TestSetFieldCoercesNestedArrayAndUDTScalarFields(t *testing.T) {
+	nestedDefault, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{
+		"Values": nestedDefault,
+		"Count": Long(0),
+	})
+	incoming, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, String("17"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parent.SetField("Values", incoming); err != nil {
+		t.Fatalf("assign nested array field: %v", err)
+	}
+	if err := parent.SetField("Count", String("23")); err != nil {
+		t.Fatalf("assign convertible scalar UDT field: %v", err)
+	}
+	values, err := parent.Field("Values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := values.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Int64(); err != nil || got != 17 {
+		t.Fatalf("nested array field element = %v, %v; want 17", value, err)
+	}
+	count, err := parent.Field("Count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := count.Int64(); err != nil || got != 23 {
+		t.Fatalf("UDT Count = %v, %v; want 23", count, err)
+	}
+}
