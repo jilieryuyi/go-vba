@@ -12,4 +12,5 @@ This is an execution-level regression test for module-option isolation and conte
 
 - Test commit: `2e4c3e29668f923e8b57f780a21744955356983d`.
 - CI status is recorded in the development status after workflow inspection.
+- A failed-job retry of workflow `47542309149` also failed before runner allocation: both jobs still report runner ID 0 and zero steps.
 - No local test run is claimed.
