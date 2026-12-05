@@ -1,3 +1,13 @@
+## 2026-12-05 — Concurrent commit tests use the atomic coordinator test double
+
+- Reworked `internal/interpreter/host_argument_transaction_concurrency_test.go` to exercise the repository's existing `atomicHostTransactionCoordinator` and `atomicHostTransaction` test double; removed references to a nonexistent memory store.
+- Added concurrent disjoint-location commits (both must succeed) and overlapping-location commits (exactly one succeeds; the stale snapshot is rejected).
+- Serialized the fake coordinator's Commit critical section with a mutex so its version check and publication are atomic under concurrent callers. This is test-double synchronization, not a production adapter implementation.
+- The two tests use a start barrier and assert final values and per-location versions after both goroutines complete.
+- Verification remains pending: this environment cannot run Go tooling, and no successful Actions run has been observed. Run `gofmt`, `go test ./internal/interpreter -run 'TestAtomicHostTransactionsConcurrent' -count=100`, `go test -race ./internal/interpreter -run 'TestAtomicHostTransactionsConcurrent' -count=20`, then `go test ./...`.
+
+---
+
 ## 2026-12-05 — Overlapping and disjoint transaction concurrency
 
 - Added `TestAtomicHostTransactionsWithOverlappingLocationsRejectStaleCommit`: two transactions begin from the same location version; the first commit publishes, and the second stale commit is rejected without overwriting the first result.
