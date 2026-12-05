@@ -1894,6 +1894,8 @@ func TestNestedExternalDispatchErrorSkipsActiveMiddleHandler(t *testing.T) {
 		"outerNumber": runtime.Long(0),
 		"outerSource": runtime.String(""),
 		"outerDescription": runtime.String(""),
+		"outerHelpFile": runtime.String(""),
+		"outerHelpContext": runtime.Long(0),
 		"afterNestedCall": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
@@ -1905,7 +1907,7 @@ func TestNestedExternalDispatchErrorSkipsActiveMiddleHandler(t *testing.T) {
 		procedure("NestedDispatchMiddle", ast.SubProcedure, nil, nil,
 			"On Error GoTo MiddleFailed\nErr.Raise 715, \"middle.initial\", \"middle initial failure\"\nExit Sub\nMiddleFailed:\nmiddleHandled = 1\nNestedDispatchLeaf\nResume Next"),
 		procedure("NestedDispatchOuter", ast.SubProcedure, nil, nil,
-			"On Error GoTo OuterFailed\nNestedDispatchMiddle\nafterNestedCall = 1\nExit Sub\nOuterFailed:\nouterNumber = Err.Number\nouterSource = Err.Source\nouterDescription = Err.Description\nResume Next"),
+			"On Error GoTo OuterFailed\nNestedDispatchMiddle\nafterNestedCall = 1\nExit Sub\nOuterFailed:\nouterNumber = Err.Number\nouterSource = Err.Source\nouterDescription = Err.Description\nouterHelpFile = Err.HelpFile\nouterHelpContext = Err.HelpContext\nResume Next"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register procedures: %v", err)
@@ -1929,6 +1931,7 @@ func TestNestedExternalDispatchErrorSkipsActiveMiddleHandler(t *testing.T) {
 	for name, want := range map[string]string{
 		"outerSource": "Office.Widget.Refresh",
 		"outerDescription": "Nested provider failure",
+		"outerHelpFile": "nested-help.chm",
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext(name))
 		if err != nil {
@@ -1937,6 +1940,13 @@ func TestNestedExternalDispatchErrorSkipsActiveMiddleHandler(t *testing.T) {
 		if got, _ := value.Text(); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
+	}
+	helpContext, err := ctx.Evaluate(parseExpressionForContext("outerHelpContext"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := helpContext.Int64(); got != 520 {
+		t.Errorf("outerHelpContext = %v, want 520", helpContext)
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
