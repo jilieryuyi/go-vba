@@ -138,7 +138,7 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 				if err != nil {
 					return fmt.Errorf("type %q property %q Property Set value type %q: %w", typ.Name, member.Name, valueType, err)
 				}
-				if resolved.Name == "" {
+				if resolved.Kind == "" {
 					continue // Unresolved intrinsic/generic Automation type.
 				}
 				if resolved.Kind != KindInterface && resolved.Kind != KindDispatch && resolved.Kind != KindCoClass {
