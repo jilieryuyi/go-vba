@@ -208,7 +208,7 @@
 - [x] Assert Commit is attempted exactly once, Rollback is never called, Close runs once, and Host state/version remain unchanged for a definitive adapter cancellation error.
 - [x] Assert no automatic Commit retry after the terminal callback has begun.
 - [ ] Specify and test definitive Commit failure versus unknown Commit outcome (panic/transport interruption); never retry an unknown outcome.
-- [ ] Test cancellation combined with Rollback/Close cleanup failures and preserve all error identities.
+- [x] Test cancellation combined with Rollback/Close cleanup failures: preserve `context.Canceled`, Rollback and Close error identities; Commit remains unattempted and cleanup runs once (`89ae66a`; CI pending).
 - [ ] Obtain Go 1.23 CI/local results; run gofmt, focused tests, `go test ./...`, race detector, and `go vet ./...`.
 
 ---
