@@ -11,6 +11,13 @@ import (
 // transaction location without a stable, non-empty identity.
 var ErrInvalidHostArgumentLocation = errors.New("govba: invalid Host argument transaction location")
 
+// ErrHostArgumentCommitOutcomeUnknown indicates that a Host adapter cannot
+// determine whether a Commit operation took effect (for example, a transport
+// interruption after the request may have reached the storage engine). Such
+// outcomes must not be retried automatically. Adapters should wrap this error
+// when they cannot prove that Commit published nothing.
+var ErrHostArgumentCommitOutcomeUnknown = runtime.ErrHostArgumentCommitOutcomeUnknown
+
 // HostArgumentLocation is an opaque reference to one Host-owned storage
 // location. Its identity is scoped to one coordinator and transaction domain.
 // The handle is interpreted only by the adapter-owned coordinator; GoVBA does
