@@ -2456,3 +2456,35 @@ func TestHostProcedureEquivalentArrayAliasesUseSemanticRank(t *testing.T) {
 		t.Fatalf("Host snapshots = first %d, second %d; want canonical first wrapper only", first.snapshotCalls, second.snapshotCalls)
 	}
 }
+
+
+func TestHostProcedureUDTAliasesAcceptSameDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostUDTSameDeclarationIdentity",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "RecordValue", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "RecordValue"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "RecordValue"}, Passing: ast.ByRef},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	first := &typedAliasHostScalarReference{identity: "one-udt-storage-location", value: runtime.Empty()}
+	second := &typedAliasHostScalarReference{identity: "one-udt-storage-location", value: runtime.Empty()}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Touch", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("same UDT declaration aliases were rejected: %v", err)
+	}
+	if first.reads != 1 || second.reads != 0 {
+		t.Fatalf("Host reads = first %d, second %d; want canonical first wrapper only", first.reads, second.reads)
+	}
+}
