@@ -1,3 +1,13 @@
+## 2026-12-05 — Array cancellation handoff
+
+- Added Session-level cancellation tests for ReadArray and StageArray. Both cancel the original invocation context during the adapter callback and verify errors.Is(context.Canceled), no partial scalar/array publication, and Rollback/Close cleanup exactly once.
+- Fake adapter now checks context cancellation before returning array data or accepting staged array data.
+- Inspected CI YAML: no unusual workflow logic; Go 1.23 setup, formatting, tests, vet. Run #7039 reports failed with missing job steps/logs, so cause remains unknown.
+- Commit: `4370766749a05d68a4caa25d6664c186bfccb457`.
+- Next: mixed multi-argument failures, cancellation between the final Stage and Commit boundary, and diagnose why Actions job payloads have no steps/logs.
+
+---
+
 ## 2026-12-05 — Partial-Begin and array isolation handoff
 
 - Added partial Begin + Close returned-error test. It asserts both errors are preserved, Close once, Rollback never, Host state unchanged.
