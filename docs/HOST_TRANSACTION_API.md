@@ -136,3 +136,12 @@ The helper returns validated descriptors only. It does not call `Begin`, read Ho
 ## 14. Canonical location validation
 
 A descriptor is normalized through `NewHostArgumentLocation` before it is returned. This ensures that descriptor implementations cannot bypass the public location constructor by returning a zero-value location or an identity containing only whitespace. Leading/trailing whitespace is removed before the descriptor is used for batch deduplication or passed to a coordinator.
+
+
+## 15. Runtime bridge boundary
+
+The interpreter-facing `internal/runtime` package now defines package-local transaction descriptor, coordinator, location, and transaction contracts. The public `govba` adapter translates these contracts without making the interpreter depend on public package types.
+
+The bridge preserves opaque location handles and converts transaction values by cloning between public `Value` and internal `runtime.Variant`. It allows the interpreter to negotiate the capability through an optional runtime interface.
+
+This is a type and adapter bridge only. The current Session invocation pipeline does not yet call the runtime transaction interface, begin a transaction, route reads through its snapshot, stage writes, or commit atomically. Existing Lease/versioned/compensation behavior remains active until that execution integration and its end-to-end tests are complete.
