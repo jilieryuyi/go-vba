@@ -7130,3 +7130,14 @@
 - 代码提交：`35a3e834bf4421daccc538e2f8e5d0babb413bef`；测试提交：`2b11e51e17729d792076d847d761d9925ce54e3d`、`9b3dea3f6435db04b77e93e661dfcde9efd63cf0`；文档提交：`1024e7ede415b8ad84b12f5fefb390cec3e1c059`、`81387fd8d834507471d3d4aff396f60a5932a600`。
 - 新代码提交对应 Go 1.23 Run #6296（ID `47454615441`）仍在 runner 分配前失败：Job `145464803140` 的 `runner_id=0`、`steps=[]`，约 2 秒结束。没有执行 gofmt/编译/测试步骤；不能据此判断新代码正确或错误，也不能宣称测试通过。本地 Go 工具链不可用，当前仍缺真实测试执行结果。
 - 下一步：先补齐 public Array metadata / Versioned Array adapter（包含深拷贝转换和声明身份字段），再加入独立外部调用者视角测试；之后扩展 public failure/rollback/alias concurrency 矩阵。
+
+
+## 2026-12-05 — Public Host Array metadata added
+
+- 新增根包 `host_array_argument.go`：公开 `HostArrayArgumentMetadata`（元素默认值、Fixed、闭区间 Bounds、Enum/UDT 元素声明身份、对象元素类型身份）与 `HostArrayArgumentReference`；转换时复制 Value/bounds 并通过 runtime metadata validation。
+- `host_argument.go` 增加对纯数组引用的 metadata bridge；新增 `TestPublicSessionInvokesProcedureWithHostOwnedArrayByRef`，覆盖 VBA `ByRef values() As Long` 写入宿主数组、Read/Write 计数及返回参数快照。
+- 更新 `docs/HOST_ADAPTER.md`，新增 `docs/DEVLOG_2026-12-05_PUBLIC_HOST_ARRAY_METADATA.md`。
+- 当前明确限制：本轮 Array bridge 暂不与 scalar Identity、Lease、TransactionIdentity、Versioned Scalar 组合透传；公开 ArrayStorageIdentity / VersionedArray 也未完成。下一轮必须重构 capability method-set composition，避免嵌入接口时静默丢失能力，再公开数组 CAS。
+- 代码提交：`95ad40470e2d948f6ecceb0bc76073c6803ae7f9`、`603671c9c619c85aaa55199ac6996ab45a99aa0f`、`3f77d9e8a23de945e64d5ec424f03654c2203549`；文档提交：`9619f89e6172b98c01eb6071140f98a1cddcf751`、`de81be9dc0706593e62044b943c09e298def10ef`。
+- 新测试提交对应 Go 1.23 Run #6302（ID `47455000591`）仍在 Runner 分配前失败：Job `145466091085` 的 `runner_id=0`、`steps=[]`，约 2 秒结束。未运行 gofmt/编译/测试；本地无 Go 工具链，不能宣称通过。
+- 下一步：重构 public capability adapter composition，随后公开 `ArrayStorageIdentity` 和 `VersionedArrayArgumentReference`，并补 ReDim/Preserve、rollback、CAS conflict 与多 wrapper alias 集成测试。
