@@ -1,3 +1,11 @@
+## 2026-12-06 — Provider-backed Enum constant resolution
+
+- Added `Library.ResolveEnumValueWithProvider(ctx, provider, enumName, memberName)` for Enum names that resolve through explicitly declared external Type Library aliases.
+- Resolution uses canonical `TypeIdentity`, validates provider snapshots through the existing provider boundary, and confirms the resolved Enum identity is present in its declaring library before reading the member value.
+- Shared local and provider-backed member validation; added external alias-chain and non-Enum target regression tests.
+- Commits: `fbce8d4e` (shared lookup), `2b8f2fd4` (provider resolver), `3f65703b` (local resolver refactor), `4414bfea` (provider tests).
+- Go tests not run locally; latest GitHub Actions runs have failed without exposing logs or steps, so runtime verification remains pending.
+
 ## 2026-12-06 — Enum constant lookup through local aliases
 
 - Added `Library.ResolveEnumValue(enumName, memberName)` for host-neutral lookup of enum constants.
