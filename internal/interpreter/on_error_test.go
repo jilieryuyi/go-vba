@@ -2208,3 +2208,57 @@ func TestOnErrorResumeRearmsDoPreConditionInsideForEachAfterRepeatedFault(t *tes
 		t.Fatal("repeated nested Do recovery left a stale loop continuation")
 	}
 }
+
+
+func TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	items := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(items),
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"handlerCalls": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"Do While 10 / divisor > 1\n" +
+			"counter = counter + 1\n" +
+			"Loop\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCalls = handlerCalls + 1\n" +
+			"If handlerCalls = 1 Then\n" +
+			"Resume\n" +
+			"Else\n" +
+			"Resume Next\n" +
+			"End If\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should skip the repeatedly failing Do precondition and finish For Each: %v", err)
+	}
+	for name, want := range map[string]int64{"counter": 0, "handlerCalls": 2} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if items.calls != 1 {
+		t.Fatalf("For Each enumerator factory called %d times; want 1", items.calls)
+	}
+	if ctx.resumeLoopContinuation != nil {
+		t.Fatal("Resume Next after repeated Do fault left a stale loop continuation")
+	}
+}
