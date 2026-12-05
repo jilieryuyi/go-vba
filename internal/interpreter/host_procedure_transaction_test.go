@@ -1540,6 +1540,8 @@ func (r *atomicHostTransactionReference) HostArgumentTransactionDescriptor() (ru
 
 type atomicHostTransactionCoordinator struct {
 	values map[string]runtime.Variant
+	arrayValues map[string]runtime.Variant
+	arrayMetadata map[string]runtime.ArrayArgumentMetadata
 	commitErr error
 	beginCalls int
 	commitCalls int
@@ -1559,13 +1561,15 @@ func (c *atomicHostTransactionCoordinator) Begin(_ context.Context, domain strin
 		allowed[location.Identity] = true
 		c.lastLocations = append(c.lastLocations, location.Identity)
 	}
-	return &atomicHostTransaction{owner:c, allowed:allowed, staged:staged}, nil
+	return &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata)}, nil
 }
 
 type atomicHostTransaction struct {
 	owner *atomicHostTransactionCoordinator
 	allowed map[string]bool
 	staged map[string]runtime.Variant
+	stagedArrays map[string]runtime.Variant
+	stagedArrayMetadata map[string]runtime.ArrayArgumentMetadata
 }
 
 func (tx *atomicHostTransaction) Read(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
@@ -1578,15 +1582,28 @@ func (tx *atomicHostTransaction) Stage(_ context.Context, location runtime.HostA
 	tx.staged[location.Identity] = value.Clone()
 	return nil
 }
+func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
+	if !tx.allowed[location.Identity] { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("undeclared location %q", location.Identity) }
+	return tx.owner.arrayValues[location.Identity].Clone(), tx.owner.arrayMetadata[location.Identity].Clone(), nil
+}
+func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
+	tx.stagedArrays[location.Identity] = value.Clone()
+	tx.stagedArrayMetadata[location.Identity] = metadata.Clone()
+	return nil
+}
 func (tx *atomicHostTransaction) Commit(context.Context) error {
 	tx.owner.commitCalls++
 	if tx.owner.commitErr != nil { return tx.owner.commitErr }
 	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone() }
+	for identity, value := range tx.stagedArrays { tx.owner.arrayValues[identity] = value.Clone(); tx.owner.arrayMetadata[identity] = tx.stagedArrayMetadata[identity].Clone() }
 	return nil
 }
 func (tx *atomicHostTransaction) Rollback(context.Context) error {
 	tx.owner.rollbackCalls++
 	tx.staged = make(map[string]runtime.Variant)
+	tx.stagedArrays = make(map[string]runtime.Variant)
+	tx.stagedArrayMetadata = make(map[string]runtime.ArrayArgumentMetadata)
 	return nil
 }
 func (tx *atomicHostTransaction) Close() error { tx.owner.closeCalls++; return nil }
@@ -1687,4 +1704,64 @@ func TestHostProcedureRollsBackStagedValuesWhenAtomicCommitFails(t *testing.T) {
 		t.Fatalf("transaction lifecycle begin/commit/rollback/close = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 	if got,_ := coordinator.values["cell-A1"].Int64(); got != 9 { t.Fatalf("Host value after failed commit = %d, want 9", got) }
+}
+
+
+type atomicHostArrayTransactionReference struct {
+	*atomicHostTransactionReference
+	metadata runtime.ArrayArgumentMetadata
+}
+func (r *atomicHostArrayTransactionReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+func (r *atomicHostArrayTransactionReference) ArrayStorageIdentity() string {
+	return r.location.Identity
+}
+var _ runtime.ArrayArgumentReferenceIdentity = (*atomicHostArrayTransactionReference)(nil)
+
+func TestHostProcedureUsesAtomicTransactionForArrayValueAndMetadata(t *testing.T) {
+	const moduleName = "HostAtomicArrayTransaction"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:moduleName, Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Resize", ast.SubProcedure, []*ast.Parameter{
+				{Name:"values", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(-1 To 3): values(3) = 44"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	bounds := []runtime.ArrayBound{{Lower:0, Upper:1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	_ = value.SetArrayAt([]int64{0}, runtime.Long(10))
+	_ = value.SetArrayAt([]int64{1}, runtime.Long(20))
+	coordinator := &atomicHostTransactionCoordinator{
+		arrayValues:map[string]runtime.Variant{"array-A1":value},
+		arrayMetadata:map[string]runtime.ArrayArgumentMetadata{
+			"array-A1":{ElementDefault:runtime.Long(0), Bounds:bounds},
+		},
+	}
+	reference := &atomicHostArrayTransactionReference{
+		atomicHostTransactionReference:&atomicHostTransactionReference{
+			coordinator:coordinator, domain:"workbook-1",
+			location:runtime.HostArgumentTransactionLocation{Identity:"array-A1", Handle:"opaque:array-A1"},
+		},
+		metadata:runtime.ArrayArgumentMetadata{ElementDefault:runtime.Long(0), Bounds:bounds},
+	}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Resize", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if err != nil { t.Fatalf("invoke array transaction: %v", err) }
+	wantBounds := []runtime.ArrayBound{{Lower:-1, Upper:3}}
+	gotBounds, err := coordinator.arrayValues["array-A1"].ArrayBounds()
+	if err != nil || !reflect.DeepEqual(gotBounds, wantBounds) { t.Fatalf("committed array bounds = %#v, %v; want %#v", gotBounds, err, wantBounds) }
+	if !reflect.DeepEqual(coordinator.arrayMetadata["array-A1"].Bounds, wantBounds) { t.Fatalf("committed metadata bounds = %#v, want %#v", coordinator.arrayMetadata["array-A1"].Bounds, wantBounds) }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	valueAtThree, err := coordinator.arrayValues["array-A1"].ArrayAt([]int64{3})
+	if err != nil { t.Fatal(err) }
+	if got, _ := valueAtThree.Int64(); got != 44 { t.Fatalf("array(3) = %v, want 44", valueAtThree) }
+	if len(updated) != 1 { t.Fatalf("updated args = %d, want 1", len(updated)) }
 }
