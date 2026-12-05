@@ -840,3 +840,76 @@ func TestValidateWithProviderHonorsCanceledContext(t *testing.T) {
 		t.Fatal("expected canceled-context error")
 	}
 }
+
+
+func TestValidateWithProviderResolvesQualifiedMethodTypes(t *testing.T) {
+	externalID := Identity{GUID: "{METHOD-TYPES-B}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: externalID, Name: "MethodTypes",
+		Types: []Type{
+			{Name: "IRequest", Kind: KindInterface, GUID: "{I-REQUEST}"},
+			{Name: "IResponse", Kind: KindDispatch, GUID: "{I-RESPONSE}"},
+		},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(external); err != nil {
+		t.Fatal(err)
+	}
+	library := &Library{
+		Identity: Identity{GUID: "{METHOD-TYPES-A}", Version: "1.0", LCID: "0"},
+		Name: "MethodHost", References: []Identity{externalID},
+		Types: []Type{{Name: "IHost", Kind: KindDispatch, Members: []Member{{
+			Name: "Execute", Kind: MemberMethod, ReturnType: "IResponse",
+			ReturnTypeLibrary: &externalID,
+			Parameters: []Parameter{{Name: "request", Type: "IRequest", TypeLibrary: &externalID}},
+		}}}},
+	}
+	if err := library.ValidateWithProvider(context.Background(), registry); err != nil {
+		t.Fatalf("qualified method signature rejected: %v", err)
+	}
+	library.Types[0].Members[0].ReturnType = "MissingResponse"
+	if err := library.ValidateWithProvider(context.Background(), registry); err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("missing return type error = %v", err)
+	}
+	library.Types[0].Members[0].ReturnType = "IResponse"
+	library.Types[0].Members[0].Parameters[0].TypeLibrary = nil
+	if err := library.ValidateWithProvider(context.Background(), registry); err != nil {
+		t.Fatalf("unqualified intrinsic/local parameter should remain valid: %v", err)
+	}
+}
+
+func TestValidateRejectsUndeclaredMemberTypeLibraries(t *testing.T) {
+	externalID := Identity{GUID: "{UNDECLARED-MEMBER}", Version: "1.0", LCID: "0"}
+	library := &Library{
+		Identity: Identity{GUID: "{MEMBER-HOST}", Version: "1.0", LCID: "0"},
+		Name: "Host",
+		Types: []Type{{Name: "IHost", Kind: KindDispatch, Members: []Member{{
+			Name: "Call", Kind: MemberMethod, ReturnType: "IExternal",
+			ReturnTypeLibrary: &externalID,
+		}}}},
+	}
+	if err := library.Validate(); err == nil || !strings.Contains(err.Error(), "undeclared return type library") {
+		t.Fatalf("validation error = %v, want undeclared member type library", err)
+	}
+}
+
+func TestLibraryCloneCopiesMemberTypeLibraryIdentities(t *testing.T) {
+	externalID := Identity{GUID: "{CLONE-MEMBER}", Version: "1.0", LCID: "0"}
+	library := &Library{
+		Identity: Identity{GUID: "{CLONE-HOST}", Version: "1.0", LCID: "0"}, Name: "Host",
+		References: []Identity{externalID},
+		Types: []Type{{Name: "IHost", Kind: KindDispatch, Members: []Member{{
+			Name: "Call", Kind: MemberMethod, ReturnType: "IResult",
+			ReturnTypeLibrary: &externalID,
+			Parameters: []Parameter{{Name: "input", Type: "IInput", TypeLibrary: &externalID}},
+		}}}},
+	}
+	clone := library.Clone()
+	member := &clone.Types[0].Members[0]
+	member.ReturnTypeLibrary.GUID = "{CHANGED-RETURN}"
+	member.Parameters[0].TypeLibrary.GUID = "{CHANGED-PARAM}"
+	if library.Types[0].Members[0].ReturnTypeLibrary.GUID != "{CLONE-MEMBER}" ||
+		library.Types[0].Members[0].Parameters[0].TypeLibrary.GUID != "{CLONE-MEMBER}" {
+		t.Fatal("mutating cloned member references changed original library")
+	}
+}
