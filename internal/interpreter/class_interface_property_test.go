@@ -59,11 +59,11 @@ func TestImplementsIndexedPropertyGetAndLetDispatch(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext(`
 Dim store As IIndexedStore
 Set store = New IndexedStore
-store.Item(3) = 39
+store.Item(index:=3) = 39
 `)); err != nil {
 		t.Fatalf("write indexed property through interface: %v", err)
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("store.Item(3)"))
+	value, err := ctx.Evaluate(parseExpressionForContext("store.Item(index:=3)"))
 	if err != nil {
 		t.Fatalf("read indexed property through interface: %v", err)
 	}
