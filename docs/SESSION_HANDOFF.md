@@ -1,3 +1,16 @@
+## 2026-12-05 — Pure [out] VARIANT* through native IDispatch Invoke
+
+- Extended the in-process Windows IDispatch fixture to handle `VT_VARIANT | VT_BYREF`: it clears the output VARIANT cell, writes a replacement Automation value into the native cell, and returns the configured HRESULT.
+- Added `TestNativeIDispatchInvokeFixtureWritesPureOutVariant`. The caller starts with a stale BSTR while the formal is pure `[out] VARIANT*`; the real Invoke path receives an empty native VARIANT, the fixture writes VT_I4(2468), and the original caller reference receives 2468 after synchronization.
+- This complements the existing real-fixture SAFEARRAY** and IDispatch** replacement tests and the BSTR* direct native-cell regression. It does not yet prove BSTR* replacement through the fixture.
+- Commit: e50026cf.
+- HRESULT policy observed in current implementation: `SyncByReferences` is attempted after Invoke regardless of HRESULT, and writeback errors are joined with the Invoke exception. The existing IDispatch** E_FAIL fixture regression explicitly exercises this best-effort output publication behavior. Do not change this policy without a dedicated compatibility decision and regression coverage.
+- CI has not executed: latest observed Actions jobs were runner_id=0 / steps=0. Windows tests remain unverified.
+
+Next: add real-fixture BSTR* replacement, then test SAFEARRAY** replacement with HRESULT failure and define/lock down partial output publication and ownership on failure.
+ 
+---
+
 ## 2026-12-05 — SAFEARRAY [out] regression strengthened
 
 - Updated the pure `[out] SAFEARRAY**` Windows regression so the caller's existing value is deliberately a BSTR, not an array. Dispatch construction must still succeed and expose a NULL native SAFEARRAY pointer, proving the old caller value is neither read nor marshaled.
