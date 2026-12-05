@@ -16,7 +16,10 @@ type conformanceStore struct {
 	mu       sync.Mutex
 	values   map[string]govba.Value
 	versions   map[string]uint64
-	beginCalls int
+	beginCalls   int
+	commitCalls  int
+	rollbackCalls int
+	closeCalls   int
 }
 
 type conformanceCoordinator struct {
@@ -94,17 +97,24 @@ func (tx *conformanceTransaction) Commit(_ context.Context) error {
 		tx.store.values[id] = value
 		tx.store.versions[id]++
 	}
+	tx.store.commitCalls++
 	tx.closed = true
 	return nil
 }
 
 func (tx *conformanceTransaction) Rollback(context.Context) error {
+	tx.store.mu.Lock()
+	defer tx.store.mu.Unlock()
+	tx.store.rollbackCalls++
 	tx.staged = make(map[string]govba.Value)
 	tx.closed = true
 	return nil
 }
 
 func (tx *conformanceTransaction) Close() error {
+	tx.store.mu.Lock()
+	defer tx.store.mu.Unlock()
+	tx.store.closeCalls++
 	tx.closed = true
 	return nil
 }
@@ -270,5 +280,54 @@ func TestExternalHostAdapterConformanceReadYourWritesAndAtomicCommit(t *testing.
 	}
 	if store.beginCalls != 1 {
 		t.Fatalf("Begin calls = %d, want 1", store.beginCalls)
+	}
+}
+
+func TestExternalHostAdapterSessionRollsBackWhenVBAExecutionFails(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{
+			"doc:cell:A1": govba.Long(10),
+			"doc:cell:B1": govba.Long(20),
+		},
+		versions: map[string]uint64{
+			"doc:cell:A1": 1,
+			"doc:cell:B1": 1,
+		},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	locationA, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	locationB, err := govba.NewHostArgumentLocation("doc:cell:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	refA := &conformanceReference{coordinator: coordinator, domain: "document-1", location: locationA}
+	refB := &conformanceReference{coordinator: coordinator, domain: "document-1", location: locationB}
+
+	session := govba.NewSession()
+	source := `Public Sub FailAfterLocalChanges(ByRef leftValue As Long, ByRef rightValue As Long)
+    leftValue = 110
+    Err.Raise 5
+    rightValue = 220
+End Sub`
+	if err := session.RegisterModule("ExternalRollback", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "ExternalRollback", "FailAfterLocalChanges", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: refA},
+		{Value: govba.Empty(), Reference: refB},
+	})
+	if err == nil {
+		t.Fatal("invocation succeeded; want VBA runtime error")
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	left, _ := store.values["doc:cell:A1"].Int64()
+	right, _ := store.values["doc:cell:B1"].Int64()
+	if left != 10 || right != 20 {
+		t.Fatalf("Host values after failed invocation = %d/%d, want original 10/20", left, right)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
