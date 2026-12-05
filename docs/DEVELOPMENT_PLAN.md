@@ -1,3 +1,15 @@
+## 2026-12-05 — Host Location Registry foundation
+
+- [x] Centralize per-invocation Host ByRef location canonicalization.
+- [x] Use the same canonical location key for lease grouping and staging.
+- [x] Keep identity-less references isolated and registry lifetime scoped to one invocation.
+- [x] Add registry aliasing and scope tests.
+- [ ] Add a public API-level regression test for the exported re-entrancy error.
+- [ ] Obtain a trustworthy CI/local test result; GitHub Actions currently exposes no step/log diagnostics.
+- [ ] Design a Session-level transaction coordinator and explicit transaction-domain identity; do not confuse it with the invocation-local registry.
+
+---
+
 ## 2026-12-05 — Re-entrancy guard cleanup
 
 - [x] Verify same-context Host re-entry is rejected before nested Host callbacks.
