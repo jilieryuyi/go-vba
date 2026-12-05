@@ -1030,3 +1030,38 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 		t.Fatalf("call stack leaked: %+v", ctx.callStack)
 	}
 }
+
+
+func TestOnErrorGoToMinusOneClearsAndDisablesCurrentHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("capturedNumber", runtime.Long(-1)); err != nil {
+		t.Fatal(err)
+	}
+	statements := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"missing = 1\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"On Error GoTo -1\n" +
+			"capturedNumber = Err.Number\n" +
+			"secondMissing = 2\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(statements); !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("second error = %v, want unhandled unknown identifier", err)
+	}
+	value, err := ctx.Variables.Get("capturedNumber")
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, err := value.Int64()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number != 0 {
+		t.Fatalf("Err.Number after On Error GoTo -1 = %d, want 0", number)
+	}
+	if ctx.errorLabel != "" || ctx.handlerActive || ctx.resumeNext {
+		t.Fatalf("error policy after GoTo -1 = label %q, active=%t resumeNext=%t; want disabled", ctx.errorLabel, ctx.handlerActive, ctx.resumeNext)
+	}
+}
