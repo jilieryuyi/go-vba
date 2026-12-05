@@ -508,3 +508,44 @@ func TestResolveUDTArrayFieldDescriptor(t *testing.T) {
 		t.Fatalf("array intermediate path error = %v, want ErrInvalidUDTFieldPath", err)
 	}
 }
+
+
+func TestResolveIndexedUDTArrayFieldPath(t *testing.T) {
+	intLiteral := func(value string) ast.Expression {
+		return &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: value}}
+	}
+	model, _ := project.New("IndexedUDTArray")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Records", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Product", Fields: []*ast.VariableDeclarator{
+				{Name: "Code", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Order", Fields: []*ast.VariableDeclarator{
+				{Name: "Products", Type: &ast.TypeReference{Name: "Product"}, IsArray: true, Dimensions: []*ast.ArrayBound{
+					{Lower: intLiteral("1"), Upper: intLiteral("4")},
+				}},
+			}},
+		},
+	}, "Records.bas")
+	if err != nil { t.Fatal(err) }
+	_, err = model.AddModule(&ast.Module{Name: "Consumer", Kind: ast.StandardModule}, "Consumer.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+
+	got, err := scopes.ResolveUDTArrayFieldPath("Consumer", "Order", "Products", []ast.Expression{intLiteral("2")}, "Code")
+	if err != nil { t.Fatal(err) }
+	if got.Field == nil || got.Field.Name != "Code" || got.Type.Kind != IntrinsicType || normalizeName(got.Type.Name) != "long" {
+		t.Fatalf("indexed nested field = %#v, want Product.Code As Long", got)
+	}
+	if _, err := scopes.ResolveUDTArrayFieldPath("Consumer", "Order", "Products", []ast.Expression{intLiteral("0")}, "Code"); !errors.Is(err, ErrInvalidUDTArrayIndex) {
+		t.Fatalf("out-of-bounds index error = %v, want ErrInvalidUDTArrayIndex", err)
+	}
+	if _, err := scopes.ResolveUDTArrayFieldPath("Consumer", "Order", "Products", []ast.Expression{intLiteral("1"), intLiteral("2")}); !errors.Is(err, ErrInvalidUDTArrayIndex) {
+		t.Fatalf("wrong-rank index error = %v, want ErrInvalidUDTArrayIndex", err)
+	}
+	if _, err := scopes.ResolveUDTArrayFieldPath("Consumer", "Order", "Products", nil); !errors.Is(err, ErrInvalidUDTArrayIndex) {
+		t.Fatalf("missing index error = %v, want ErrInvalidUDTArrayIndex", err)
+	}
+}
