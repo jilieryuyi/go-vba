@@ -1,3 +1,15 @@
+## 2026-12-05 — Array transaction cancellation
+
+- [x] Cancel context during ReadArray and verify rollback/no publication.
+- [x] Cancel context during StageArray and verify rollback/no publication.
+- [x] Verify context.Canceled identity and exactly-once cleanup.
+- [x] Inspect CI workflow definition; no abnormal job steps found in YAML.
+- [ ] Add mixed multi-argument cleanup tests.
+- [ ] Cover cancellation after final Stage and immediately before Commit.
+- [ ] Obtain actual Go 1.23 job logs; current Actions API payload has no steps/log URL.
+
+---
+
 ## 2026-12-05 — Partial-Begin and array isolation
 
 - [x] Verify partial Begin handle + Close returned error aggregation.
