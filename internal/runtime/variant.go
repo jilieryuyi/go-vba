@@ -394,15 +394,10 @@ func EqualUDTDeclarationShape(expected, actual Variant) bool {
 		if expectedErr != nil || actualErr != nil || !EqualUDTDeclarationShape(expectedDefault, actualDefault) {
 			return false
 		}
-		expectedBounds, expectedBoundsErr := expected.ArrayBounds()
-		actualBounds, actualBoundsErr := actual.ArrayBounds()
+		expectedBounds, _ := expected.ArrayBounds()
+		actualBounds, _ := actual.ArrayBounds()
 		// Two unallocated dynamic arrays carry no rank/bounds yet. An
 		// allocated and an unallocated field are different declarations.
-		if expectedBoundsErr != nil || actualBoundsErr != nil {
-			return expectedBoundsErr != nil && actualBoundsErr != nil &&
-				errors.Is(expectedBoundsErr, ErrArrayNotAllocated) &&
-				errors.Is(actualBoundsErr, ErrArrayNotAllocated)
-		}
 		if len(expectedBounds) != len(actualBounds) {
 			return false
 		}
