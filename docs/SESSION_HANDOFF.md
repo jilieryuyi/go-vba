@@ -1,3 +1,13 @@
+## 2026-12-06 — Class and property argument planning
+
+- `classInstance.invokeCall` delegates to `bindPlannedProcedureArguments` and supplies `bindOptionalClassProcedureArgument` as its Optional strategy, preserving instance-scope defaults.
+- `invokePropertySetter` now delegates caller-visible index layout to `planArgumentPositions`; it still binds the final Property Let/Set value parameter separately and retains host ByRef reference conversion.
+- Regression test covers positional-after-named property index rejection before mutation. Existing class suites cover ByRef, Optional defaults, ParamArray, and indexed setters.
+- No local Go execution was available; inspect CI results, and do not claim tests passed without runner evidence.
+- Devlog: `DEVLOG_2026-12-06_CLASS_PROPERTY_ARGUMENT_PLANNING.md`.
+
+---
+
 ## 2026-12-06 — Shared procedure argument execution binder
 
 - `context.go` now delegates planned source-call argument execution to `bindPlannedProcedureArguments` in `argument_binding_execute.go`.
