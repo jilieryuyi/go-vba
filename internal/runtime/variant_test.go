@@ -1081,3 +1081,88 @@ func TestSetFieldCoercesScalarFieldsInsideUDTArray(t *testing.T) {
 		t.Fatalf("failed nested UDT assignment changed Child.Count to %v, %v; want 31", count, err)
 	}
 }
+
+func TestEqualUDTDeclarationShapeChecksFieldsRecursively(t *testing.T) {
+	expected := UserDefinedValueWithIdentity("Record", "project.record", map[string]Variant{
+		"Count": Long(0),
+		"Name": String(""),
+	})
+	matching := UserDefinedValueWithIdentity("record", "project.record", map[string]Variant{
+		"name": String("sample"),
+		"count": Long(42),
+	})
+	if !EqualUDTDeclarationShape(expected, matching) {
+		t.Fatal("matching UDT declaration shape was rejected")
+	}
+
+	cases := []struct {
+		name string
+		value Variant
+	}{
+		{
+			name: "missing field",
+			value: UserDefinedValueWithIdentity("Record", "project.record", map[string]Variant{"Count": Long(0)}),
+		},
+		{
+			name: "extra field",
+			value: UserDefinedValueWithIdentity("Record", "project.record", map[string]Variant{
+				"Count": Long(0), "Name": String(""), "Extra": Long(0),
+			}),
+		},
+		{
+			name: "wrong field subtype",
+			value: UserDefinedValueWithIdentity("Record", "project.record", map[string]Variant{
+				"Count": String("0"), "Name": String(""),
+			}),
+		},
+		{
+			name: "foreign nested identity",
+			value: UserDefinedValueWithIdentity("Record", "project.record", map[string]Variant{
+				"Child": UserDefinedValueWithIdentity("Child", "project.other-child", map[string]Variant{"Value": Long(0)}),
+			}),
+		},
+	}
+	nestedExpected := UserDefinedValueWithIdentity("Nested", "project.nested", map[string]Variant{
+		"Child": UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{"Value": Long(0)}),
+	})
+	cases[3].value = UserDefinedValueWithIdentity("Nested", "project.nested", map[string]Variant{
+		"Child": UserDefinedValueWithIdentity("Child", "project.other-child", map[string]Variant{"Value": Long(0)}),
+	})
+	if EqualUDTDeclarationShape(nestedExpected, cases[3].value) {
+		t.Fatal("nested UDT with foreign declaration identity was accepted")
+	}
+	for _, tc := range cases[:3] {
+		t.Run(tc.name, func(t *testing.T) {
+			if EqualUDTDeclarationShape(expected, tc.value) {
+				t.Fatal("incompatible UDT declaration shape was accepted")
+			}
+		})
+	}
+}
+
+func TestEqualUDTDeclarationShapeRecursesThroughArrayFields(t *testing.T) {
+	expectedChild := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{"Value": Long(0)})
+	actualChild := UserDefinedValueWithIdentity("Child", "project.child", map[string]Variant{"Value": Long(99)})
+	expectedArray, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, expectedChild)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actualArray, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 2}}, actualChild)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{"Children": expectedArray})
+	actual := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{"children": actualArray})
+	if !EqualUDTDeclarationShape(expected, actual) {
+		t.Fatal("matching nested UDT array element declarations were rejected")
+	}
+	foreignChild := UserDefinedValueWithIdentity("Child", "project.foreign", map[string]Variant{"Value": Long(0)})
+	foreignArray, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, foreignChild)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign := UserDefinedValueWithIdentity("Parent", "project.parent", map[string]Variant{"Children": foreignArray})
+	if EqualUDTDeclarationShape(expected, foreign) {
+		t.Fatal("nested UDT array with foreign element identity was accepted")
+	}
+}
