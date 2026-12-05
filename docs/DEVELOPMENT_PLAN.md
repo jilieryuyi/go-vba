@@ -3858,3 +3858,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Execute the focused regression and full Go 1.23 suite on an allocated runner; current Actions jobs have not provided executable step logs.
 
 - [x] Add paired Commit-panic regression with outcome-unknown classification and cleanup assertions.
+
+
+## 2026-12-06 — Internal Host transaction contract alignment
+
+- [x] Align internal runtime coordinator documentation with the public adapter contract for partial Begin handles.
+- [x] Explicitly define Commit errors as definitive no-publication failures unless they wrap ErrHostArgumentCommitOutcomeUnknown.
+- [x] State that every Commit invocation is terminal: no automatic Rollback or retry after Commit returns an error or panics.
+- [x] State that Close releases resources and must not alter the established transaction outcome.
+- [ ] Run focused Host transaction tests and the full Go 1.23 suite on a functioning runner.
