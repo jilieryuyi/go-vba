@@ -38,3 +38,10 @@ Windows-only tests were added but not executed locally. Recent GitHub Actions ru
 1. Add a real in-process IDispatch fixture to validate non-null AddRef/Release and pointer replacement.
 2. Implement `VT_ARRAY | VT_BYREF` with SAFEARRAY ownership transfer and VariantClear rules.
 3. Revisit native ByRef writeback across multiple independent caller references and partial Invoke failures.
+
+
+## Concurrency hardening
+
+- Added `NativeAutomationDispatchReference.AddRefPointer`, which checks the closed state and performs AddRef while holding the same mutex used by Close.
+- Updated ByRef marshalling to use this atomic acquire operation, closing the race where a pointer could be released between Pointer() and AddRef.
+- Commits: `5ee24708` (atomic AddRef API), `71f168f8` (use it in ByRef marshalling).
