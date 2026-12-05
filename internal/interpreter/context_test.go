@@ -1175,3 +1175,47 @@ func TestExecuteRSetFixedLengthStringFromVBASource(t *testing.T) {
 	actual, err := got.Text()
 	if err != nil || actual != "  abc" { t.Fatalf("destination = %q, %v; want %q", actual, err, "  abc") }
 }
+
+
+func TestExecuteFixedLengthStringLSetAndRSetFromModuleDeclarations(t *testing.T) {
+	for _, tc := range []struct {
+		name, statement, want string
+	}{
+		{name: "LSet", statement: "LSet destination = source", want: "abc  "},
+		{name: "RSet", statement: "RSet destination = source", want: "  abc"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "Private destination As String * 5\nPrivate source As String\n"
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 { t.Fatalf("module lexer diagnostics: %+v", lexDiagnostics) }
+			module, parseDiagnostics := parser.New(tokens).ParseModule("FixedStringModule", ast.StandardModule)
+			if len(parseDiagnostics) != 0 { t.Fatalf("module parser diagnostics: %+v", parseDiagnostics) }
+
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterModule(module); err != nil { t.Fatalf("RegisterModule: %v", err) }
+			moduleRuntime := ctx.modules[normalizeIdentifier(module.Name)]
+			if moduleRuntime == nil { t.Fatal("registered module runtime is missing") }
+			destination, err := moduleRuntime.variables.findVariable("destination")
+			if err != nil { t.Fatal(err) }
+			if destination.fixedStringLength != 5 {
+				t.Fatalf("module destination fixed length = %d, want 5", destination.fixedStringLength)
+			}
+			if err := moduleRuntime.variables.Assign("source", runtime.String("abc"), ast.LetAssignment); err != nil { t.Fatal(err) }
+
+			previousVariables, previousModule := ctx.Variables, ctx.currentModule
+			ctx.Variables, ctx.currentModule = moduleRuntime.variables, moduleRuntime
+			defer func() { ctx.Variables, ctx.currentModule = previousVariables, previousModule }()
+
+			statementTokens, statementLexDiagnostics := lexer.New(tc.statement).Scan()
+			if len(statementLexDiagnostics) != 0 { t.Fatalf("statement lexer diagnostics: %+v", statementLexDiagnostics) }
+			statements, statementParseDiagnostics := parser.New(statementTokens).ParseStatements()
+			if len(statementParseDiagnostics) != 0 { t.Fatalf("statement parser diagnostics: %+v", statementParseDiagnostics) }
+			if len(statements) != 1 { t.Fatalf("got %d statements, want 1", len(statements)) }
+			if err := ctx.ExecuteStatement(statements[0]); err != nil { t.Fatalf("execute %s: %v", tc.name, err) }
+			got, err := moduleRuntime.variables.Get("destination")
+			if err != nil { t.Fatal(err) }
+			actual, err := got.Text()
+			if err != nil || actual != tc.want { t.Fatalf("destination = %q, %v; want %q", actual, err, tc.want) }
+		})
+	}
+}
