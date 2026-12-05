@@ -167,3 +167,40 @@ func (c *EvaluationContext) snapshotHostArrayArgumentMetadata(requests []hostArr
 	}
 	return metadataByInput, identityByInput, nil
 }
+
+
+// validateHostArgumentAliasShapes prevents one Host storage identity from
+// entering the same VBA call frame through incompatible scalar/array views.
+// The interpreter allocates different cell representations for arrays and
+// scalars, so accepting such an alias would make write-back order-dependent.
+func validateHostArgumentAliasShapes(parameters []*ast.Parameter, positions []int, identities map[int]string) error {
+	type aliasShape struct {
+		inputIndex int
+		isArray    bool
+		name       string
+	}
+	seen := make(map[string]aliasShape)
+	for inputIndex, parameterIndex := range positions {
+		if parameterIndex < 0 || parameterIndex >= len(parameters) || parameters[parameterIndex] == nil {
+			continue
+		}
+		identity := identities[inputIndex]
+		if identity == "" {
+			continue
+		}
+		parameter := parameters[parameterIndex]
+		shape := aliasShape{
+			inputIndex: inputIndex,
+			isArray:    parameter.IsArray || len(parameter.Dimensions) > 0,
+			name:       parameter.Name,
+		}
+		if previous, exists := seen[identity]; exists && previous.isArray != shape.isArray {
+			return fmt.Errorf("%w: Host ByRef arguments %d (%s) and %d (%s) alias storage %q through incompatible scalar/array views",
+				ErrUnsupportedArgument, previous.inputIndex+1, previous.name, inputIndex+1, shape.name, identity)
+		}
+		if _, exists := seen[identity]; !exists {
+			seen[identity] = shape
+		}
+	}
+	return nil
+}
