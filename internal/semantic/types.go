@@ -250,6 +250,63 @@ func (a ArrayTypeDescriptor) CompatibleWith(other ArrayTypeDescriptor) bool {
 }
 
 
+// ErrInvalidReDim describes an invalid ReDim shape transition.
+var ErrInvalidReDim = errors.New("invalid ReDim operation")
+
+// ReDim returns the new shape of a dynamic array without mutating the original
+// descriptor. Bounds are inclusive and must already have been evaluated by
+// the caller. Fixed arrays cannot be resized.
+func (a ArrayTypeDescriptor) ReDim(bounds []ArrayDimension, preserve bool) (ArrayTypeDescriptor, error) {
+	if err := a.Validate(); err != nil {
+		return ArrayTypeDescriptor{}, fmt.Errorf("%w: %v", ErrInvalidReDim, err)
+	}
+	if !a.Dynamic {
+		return ArrayTypeDescriptor{}, fmt.Errorf("%w: fixed arrays cannot be resized", ErrInvalidReDim)
+	}
+	if len(bounds) == 0 {
+		return ArrayTypeDescriptor{}, fmt.Errorf("%w: at least one dimension is required", ErrInvalidReDim)
+	}
+	next := ArrayTypeDescriptor{
+		Element: a.Element,
+		Rank: len(bounds),
+		Bounds: append([]ArrayDimension(nil), bounds...),
+		Dynamic: true,
+	}
+	if err := next.Validate(); err != nil {
+		return ArrayTypeDescriptor{}, fmt.Errorf("%w: %v", ErrInvalidReDim, err)
+	}
+	if preserve {
+		if a.Rank == 0 {
+			return ArrayTypeDescriptor{}, fmt.Errorf("%w: Preserve requires an allocated array shape", ErrInvalidReDim)
+		}
+		if a.Rank != next.Rank {
+			return ArrayTypeDescriptor{}, fmt.Errorf("%w: Preserve cannot change rank from %d to %d", ErrInvalidReDim, a.Rank, next.Rank)
+		}
+		for index := 0; index < a.Rank; index++ {
+			oldBound, newBound := a.Bounds[index], next.Bounds[index]
+			if oldBound.Lower != newBound.Lower || (index < a.Rank-1 && oldBound.Upper != newBound.Upper) {
+				return ArrayTypeDescriptor{}, fmt.Errorf("%w: Preserve may change only the upper bound of the last dimension", ErrInvalidReDim)
+			}
+		}
+	}
+	return next, nil
+}
+
+// Erase returns the post-Erase shape. Erasing a dynamic array deallocates it;
+// erasing a fixed array resets its elements but leaves its declared bounds.
+func (a ArrayTypeDescriptor) Erase() (ArrayTypeDescriptor, error) {
+	if err := a.Validate(); err != nil {
+		return ArrayTypeDescriptor{}, err
+	}
+	next := a
+	next.Bounds = append([]ArrayDimension(nil), a.Bounds...)
+	if a.Dynamic {
+		next.Rank = 0
+		next.Bounds = nil
+	}
+	return next, nil
+}
+
 // ResolveArrayTypeDescriptor resolves an AST array declaration into a
 // host-neutral semantic contract. Fixed bounds must be compile-time integer
 // literals; an omitted lower bound uses the declaring module's Option Base.
