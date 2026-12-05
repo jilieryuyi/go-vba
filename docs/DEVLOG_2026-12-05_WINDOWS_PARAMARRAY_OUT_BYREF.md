@@ -82,3 +82,9 @@ Commit: bed569a5. This proves the observable writeback path; exact native SAFEAR
 Reviewed the native SAFEARRAY ByRef path. `automationValueFromNativeSafeArray` copies bounds and elements into the portable value model and does not own/destroy the incoming pointer. The ByRef cell retains native destruction responsibility until the call resource scope closes. This allows repeat synchronization without transferring or double-freeing the native array. A new regression verifies that a NULL SAFEARRAY** output maps to an unallocated Array Variant with no bounds.
 
 Commits: c87aea26 (NULL output regression); see bed569a5 for failed-HRESULT SAFEARRAY output publication.
+
+## Follow-up: intrinsic TypeLib types drive native ByRef VARTYPE
+
+The interpreter's external dispatch request builder now maps unambiguous intrinsic parameter names to runtime Automation VARTYPEs. This closes a gap where the type name was preserved for diagnostics but the native Windows builder could not distinguish a typed `[out] Long` from a Variant output. The mapping covers Variant, Integer, Long, LongLong, Byte, Boolean, Single, Double, Currency, Date, String, Object, and IDispatch. Explicitly qualified and unknown/user-defined types remain unresolved to avoid guessing; alias and imported type resolution is the next step.
+
+Commits: 301a955a, d1711f85, 1c05a9be.
