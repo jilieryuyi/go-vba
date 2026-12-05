@@ -1,3 +1,12 @@
+## 2026-12-05 — Loop-aware Resume and CI runner diagnosis
+
+- Confirmed loop Resume gap in `executeFor`, `executeForEach`, `executeDo`, and `executeWhile`: nested continuation errors bubble out of the loop, so procedure-level Resume/Resume Next does not restore the active iteration. Do not fake this with a cloned loop header; that can re-evaluate bounds/collection and replay side effects.
+- Next implementation: explicit loop execution frame carrying evaluated For bounds/step/current variable, For Each enumerator/current item, Do/While condition phase, body continuation, and Exit state. Integrate a resumable action/cursor into the procedure-level handler; cover both retry and skip semantics for nested loops.
+- CI diagnosis: Run #6433 job #145487820878 has `runner_id: 0`, empty runner name, zero steps, and a 404 for logs. The workflow never started on a runner. Treat test status as unknown, not passed or failed by source.
+- Latest commits: nested retry `80af052b98f612cbe38887788a215b636c38f653`; regression `813e65857f6b1ac7d7a429ebcd8c00d8e9ce6895`; formatting `38ae1d251b8d664d8106377044d5ed0c8dcc389e`; status `da875e5337604c55373e5eeaeafe339b7a8dd976`.
+
+---
+
 ## 2026-12-05 — Nested plain Resume retry continuation
 
 - Implemented a distinct retry continuation for nested statement lists. Plain \`Resume\` now replays the nested faulting statement and its remaining nested-list tail instead of restarting the enclosing If and repeating preceding side effects.
