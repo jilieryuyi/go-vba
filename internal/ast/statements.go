@@ -400,3 +400,13 @@ type LSetStatement struct {
 }
 
 func (*LSetStatement) statementNode() {}
+
+
+// RSetStatement right-aligns a source string in a fixed-length String target.
+type RSetStatement struct {
+	NodeBase
+	Target Expression
+	Value  Expression
+}
+
+func (*RSetStatement) statementNode() {}
