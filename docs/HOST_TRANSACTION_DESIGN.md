@@ -195,6 +195,17 @@ type HostArgumentSnapshot struct {
 - `TestRunMemoryHostTransactionAggregatesCallbackCommitAndCloseErrors`
 - `TestRunMemoryHostTransactionCloseFailureDoesNotRetryCommittedWork`
 
+## 8.5 Phase B 参考模型补充：释放 Savepoint 不等于提交
+
+新增 `TestMemoryHostOuterRollbackDiscardsReleasedNestedWrites`，明确嵌套事务的合并语义：
+
+- 内层调用成功并释放 Savepoint 后，其 staged writes 合并进父事务的 staged overlay。
+- Release 不会向 Host storage 发布数据，也不会建立独立提交边界。
+- 最外层事务随后 Rollback 时，父事务此前的写入和已释放 Savepoint 的内层写入必须一起丢弃。
+- 只有最外层 Commit 才能发布这些合并后的写入。
+
+这条规则防止适配器把 Savepoint Release 错误实现成局部 Commit，从而破坏最外层 Host ByRef 调用的原子性。测试仍属于 Phase B 内存参考模型，不是生产 API 行为的实现证明。
+
 ## 9. 实施前必须回答的问题
 
 1. 公共 API 是由 Session 注册一个 coordinator，还是由每个 Host reference 暴露 coordinator capability？
