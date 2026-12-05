@@ -4380,6 +4380,21 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 		}
 
 		if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, func() error {
+			// The current iteration's precondition has already been evaluated.
+			// Resume after the body must evaluate only the postcondition before
+			// beginning another iteration.
+			if statement.PostCondition != nil {
+				matched, conditionErr := c.evaluateLoopCondition(statement.PostCondition)
+				if conditionErr != nil {
+					return conditionErr
+				}
+				if statement.PostUntil {
+					matched = !matched
+				}
+				if !matched {
+					return nil
+				}
+			}
 			return c.executeDo(statement)
 		}); err != nil {
 			return err
