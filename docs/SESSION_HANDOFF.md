@@ -8900,3 +8900,5 @@
 - Verification remains pending a GitHub Actions runner that exposes usable Go test steps/logs; no test-pass claim is made.
 
 - Alias-identity hardening: the key now also includes the resolved TypeLib type name and the member's DISPID-presence/value pair. This prevents same-named members on distinct imported interfaces of one host object from being merged accidentally. Fix commit: `cebd314f47ef9f95c5ffd7ada716107618a20041`.
+
+- Further alias-key hardening scopes identity to the resolved TypeLib type name and the member's DISPID presence/value, preventing same-named members on distinct interfaces from being merged. The key builder treats `ExternalArgument.Value` as the semantic layer's opaque `any`, cloning it only when it is a `runtime.Variant`. Added focused tests for equivalent descriptors, case-insensitive member names, different TypeLib types, and different DISPIDs. Commits: scope `cebd314f47ef9f95c5ffd7ada716107618a20041`; value-type correction `4ef53f72ca27b69c51af049d5d32f01f22fd352f`, `21f3773c9bea05f0bbcef3584d199b92d9ee3481`; regression `01bea3ab640e8790c2cc2009dd2e4121a57746d1`.
