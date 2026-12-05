@@ -165,7 +165,7 @@ func (r *publicHostArgumentTransactionReferenceAdapter) snapshotDescriptor() (ru
 			return
 		}
 		r.descriptor = runtime.HostArgumentTransactionDescriptor{
-			Coordinator: &publicHostArgumentTransactionCoordinatorAdapter{coordinator: coordinator},
+			Coordinator: &publicHostArgumentTransactionCoordinatorAdapter{coordinator: coordinator, identity: coordinatorID},
 			CoordinatorID: coordinatorID,
 			DomainIdentity: domain,
 			Location: runtime.HostArgumentTransactionLocation{Identity: identity, Handle: location.Handle()},
@@ -190,10 +190,14 @@ func (r *publicHostArgumentTransactionReferenceAdapter) HostArgumentTransactionD
 
 type publicHostArgumentTransactionCoordinatorAdapter struct {
 	coordinator HostArgumentTransactionCoordinator
+	identity    string
 }
 
+// Identity returns the value sampled during descriptor preflight. Calling the
+// public callback again here would violate the once-per-invocation snapshot
+// contract and could observe a different identity or panic after validation.
 func (c *publicHostArgumentTransactionCoordinatorAdapter) Identity() string {
-	return c.coordinator.Identity()
+	return c.identity
 }
 
 func (c *publicHostArgumentTransactionCoordinatorAdapter) Begin(ctx context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
