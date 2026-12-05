@@ -1,3 +1,10 @@
+## 2026-12-06 — Nested module calls inside Optional defaults
+
+- Added an integration test proving that an omitted Optional default resumes in its declaring module after invoking a procedure in another standard module.
+- The default expression combines the nested module's value (2) with the declaring module's value (40), while the caller has a shadowing root value (7); expected result is 42 and caller storage remains unchanged.
+- Test commit: `9df0997f`; detailed notes: `DEVLOG_2026-12-06_OPTIONAL_DEFAULT_NESTED_MODULE_CALL.md`.
+- CI execution must be checked before claiming a pass; no local test execution is claimed.
+
 ## 2026-12-05 — IDispatch ByRef replacement with failing HRESULT
 
 - Extended the IDispatch fixture test so the callee replaces `IDispatch**) and then returns `E_FAIL`. The test expects Invoke to report the HRESULT failure while confirming the new object was still written back and reference counts remain balanced.
