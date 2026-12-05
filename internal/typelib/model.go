@@ -131,6 +131,15 @@ type TypeReference struct {
 }
 
 // Type describes one named type exported by a library.
+// ImplementedInterface preserves one COM IMPLEMENTEDTYPE relationship.
+type ImplementedInterface struct {
+	Reference     TypeReference
+	Default       bool
+	Source        bool
+	Restricted    bool
+	DefaultVTable bool
+}
+
 type Type struct {
 	Name              string
 	Kind              TypeKind
@@ -149,6 +158,9 @@ type Type struct {
 	// SourceInterfaceRefs carries qualified event/source-interface types.
 	// Legacy SourceInterfaces remains source-compatible.
 	SourceInterfaceRefs []TypeReference
+	// ImplementedInterfaces preserves CoClass IMPLTYPEFLAGS, including flags
+	// that cannot be represented by the legacy default/source convenience fields.
+	ImplementedInterfaces []ImplementedInterface
 	Hidden            bool
 	Restricted        bool
 	Members           []Member
@@ -172,6 +184,16 @@ func (t *Type) Clone() *Type {
 	}
 	if t.SourceInterfaces != nil {
 		clone.SourceInterfaces = append([]string(nil), t.SourceInterfaces...)
+	}
+	if t.ImplementedInterfaces != nil {
+		clone.ImplementedInterfaces = make([]ImplementedInterface, len(t.ImplementedInterfaces))
+		for i, implemented := range t.ImplementedInterfaces {
+			clone.ImplementedInterfaces[i] = implemented
+			if implemented.Reference.Library != nil {
+				identity := *implemented.Reference.Library
+				clone.ImplementedInterfaces[i].Reference.Library = &identity
+			}
+		}
 	}
 	if t.SourceInterfaceRefs != nil {
 		clone.SourceInterfaceRefs = make([]TypeReference, len(t.SourceInterfaceRefs))
