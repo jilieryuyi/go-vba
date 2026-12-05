@@ -1,3 +1,16 @@
+## 2026-12-05 — FUNCDESC calling-convention normalization
+
+- The host-neutral importer now derives the normalized `CallingConvention` from the raw FUNCDESC `CALLCONV` code when the descriptor does not already provide a normalized value.
+- Known codes 0–9 map to the portable FastCall, CDecl, Pascal, Macro, StdCall, FPFastCall, SysCall, MPW, MPWCDecl, and PPC values. The raw code and presence bit are always retained.
+- Explicit normalized values take precedence over derived values. Unknown future codes remain available through `CallingConventionCode` without inventing a normalized interpretation.
+- Added table-driven regressions for all known codes, explicit-value precedence, and unknown-code preservation.
+- Commits: `190fe99a1919a7ce4736282cb6c787cdf62581c3` (importer), `e0b50c8a638d3b2ae379b5020e71369a1a5d492f` (tests).
+- CI remains blocked before runner allocation; no test-pass claim is made.
+
+Next: extend the same importer audit to VARDESC/VARFLAGS and optional/default parameter metadata, then verify Type Library import/export round trips and project-level shared dependency/cycle handling.
+ 
+---
+
 ## 2026-12-05 — Host-neutral importer implemented-interface regression coverage
 
 - Added `internal/typelib/import_implemented_type_regression_test.go` to cover the end-to-end projection of `TYPEATTR` source-interface metadata and `IMPLTYPEFLAGS` relationships through `ImportLibrary`.
