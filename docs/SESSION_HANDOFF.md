@@ -1,3 +1,14 @@
+## 2026-12-05 — Commit-boundary cancellation semantics
+
+- Added `TestExternalHostAdapterSessionCancellationDuringCommitDoesNotRollbackOrRetry`.
+- The external adapter cancels the invocation context during its single Commit callback and returns `context.Canceled` without publishing. Assertions: Commit attempts=1, Rollback attempts=0, Close=1, Host value/version unchanged.
+- The interpreter's transaction scope marks CommitAttempted before invoking the adapter. The finish path therefore closes the transaction but does not issue Rollback or retry after a terminal Commit attempt.
+- Commit: `7e22058b2d6d3296ee9d5e51c1d55cac70cd1606`.
+- Not yet validated by CI or local Go tooling. Previous Go 1.23 Actions runs #6997/#7002 exposed no steps or logs; no test pass is claimed.
+- Next: formalize a public Commit outcome contract: a returned error must be definitive all-or-none failure; a panic/transport interruption can have unknown outcome. Add tests for both and for cleanup error aggregation.
+
+---
+
 ## 2026-12-05 — Cancellation-before-Commit rollback conformance
 
 - Added `TestExternalHostAdapterSessionCancellationBeforeCommitRollsBackAndCloses`.
