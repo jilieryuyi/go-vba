@@ -2,6 +2,7 @@ package govba
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -96,5 +97,28 @@ func TestPublicHostTransactionAdapterBridgesDescriptorAndValues(t *testing.T) {
 	if got, _ := transaction.staged.Int64(); got != 99 { t.Fatalf("staged public value = %v, want 99", transaction.staged) }
 	if transaction.readLocation.Handle() != handle || transaction.stageLocation.Handle() != handle {
 		t.Fatal("transaction location handle changed during value conversion")
+	}
+}
+
+type bridgePanicReference struct { calls int }
+func (*bridgePanicReference) Read() (Value, error) { return Long(1), nil }
+func (*bridgePanicReference) Write(Value) error { return nil }
+func (r *bridgePanicReference) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
+	r.calls++
+	panic("descriptor failure")
+}
+
+func TestPublicHostTransactionAdapterCachesDescriptorPanic(t *testing.T) {
+	reference := &bridgePanicReference{}
+	adapted, err := adaptPublicHostArgumentReference(reference)
+	if err != nil { t.Fatalf("adapt reference: %v", err) }
+	identity := adapted.(runtime.ArgumentReferenceIdentity).ArgumentReferenceIdentity()
+	if identity != "" { t.Fatalf("identity after descriptor panic = %q, want empty", identity) }
+	_, err = adapted.(runtime.HostArgumentTransactionReference).HostArgumentTransactionDescriptor()
+	if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("descriptor error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+	if reference.calls != 1 {
+		t.Fatalf("descriptor callback count = %d, want 1", reference.calls)
 	}
 }
