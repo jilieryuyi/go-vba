@@ -854,3 +854,16 @@ Next:
 2. Add a regression for class method/Property invocation context restoration on binding/runtime errors if a concrete gap is found.
 3. Validate the newly added class IsMissing and Host callback tests on an actual Go runner; do not claim they pass without output.
 4. Continue one end-to-end behavior slice (test + implementation when needed), not docs-only work.
+
+
+## 2026-12-06 continuation — Host invocation context restoration
+
+- Added `TestHostProcedureRestoresModuleAndInvocationStateAfterReadFailure`. A failing Host ByRef Read must restore the previous module context, clear the reentrancy guard, and never call Write.
+- Existing Host transaction identity tests already verify exactly-once transaction identity callbacks and typed-nil rejection before capability callbacks.
+- Commits: `3b5e65c6` (test), `52351268` (devlog), `6ce40961` (development status).
+
+Next:
+1. Add corresponding context restoration coverage for Host adapter panic (not only returned error), including lease cleanup.
+2. Verify context and guard restoration after write-back failure and transaction Commit/Rollback/Close errors.
+3. Continue inspecting Host transaction identity and location alias callback sampling for a concrete gap before changing production code.
+4. Run focused tests and the full Go suite on a working Go runner; no successful run is confirmed yet.
