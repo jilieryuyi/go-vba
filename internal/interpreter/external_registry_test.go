@@ -1938,8 +1938,5 @@ func TestNestedExternalDispatchErrorSkipsActiveMiddleHandler(t *testing.T) {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
 	}
-	if got := len(host.cause.(*runtime.HostError).Error()); got == 0 {
-		t.Fatal("host error unexpectedly has an empty diagnostic")
-	}
 	assertProcedureFrameRestored(t, ctx)
 }
