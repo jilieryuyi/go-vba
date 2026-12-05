@@ -1,3 +1,12 @@
+## 2026-12-05 — Nested handler Resume dispatch
+
+- A `Resume` statement inside a nested block of the error-handler section now propagates its control-flow signal to the procedure-level Execute loop. This prevents the nested block's local program counter from consuming a procedure-scoped resume target.
+- Added `TestResumeInsideNestedHandlerBlockReturnsToProcedureExecutionLoop`.
+- Commits: `f288a5264f3cdd96b1f93be1f06940fc4b447461`, `74c98206af95ced2ce0f726fb3ab21039e5c33c2`; devlog update `57846488cb049a55f899609b1d7ceaed68e326fd`.
+- CI/local test status remains unverified; workflow logs are unavailable.
+
+---
+
 ## 2026-12-05 — Resume Next restores nested block continuation
 
 - Fixed a same-procedure nested-block recovery gap: when a procedure-level `On Error GoTo label` handles an error raised inside nested executable blocks, each unwinding block now preserves its remaining statements. `Resume Next` reinserts the continuation at the original fault boundary in inner-to-outer order, then proceeds with the enclosing procedure.
