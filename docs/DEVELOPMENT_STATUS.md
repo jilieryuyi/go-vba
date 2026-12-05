@@ -1,3 +1,14 @@
+## 2026-12-06 — Shared array subscript evaluation
+
+- Extracted `evaluateArrayIndexExpressions` in `internal/interpreter/arrays.go` as the single implementation for evaluating array subscripts and converting each result to VBA Long.
+- Parser-produced `CallExpression` array access now validates positional arguments then delegates to the shared evaluator. Explicit `ast.IndexExpression` reads use the same helper, so both paths share evaluation-once behavior, nil-subscript checks, Long conversion, and subscript-indexed conversion errors.
+- Added tests for negative and positive index values, exactly-once subscript evaluation, nil subscript rejection, and non-numeric Long conversion failure.
+- Runtime `Variant.ReDim` was audited: it already enforces unchanged rank and lower bounds, unchanged upper bounds for all dimensions except the final one, validates source storage before allocation, and copies overlapping row-major segments while preserving typed element coercion. Existing runtime tests cover growth, shrinkage, invalid dimension changes, nested UDT identity, and no-alias behavior; no redundant change was made there.
+- Commits: shared helper `f032d74d`; explicit evaluator integration `b8e0994a`; tests `b55e6fd0`.
+- Actions status is checked separately. No local Go test, gofmt, or vet execution is claimed.
+
+---
+
 ## 2026-12-06 — Explicit indexed-member lvalue resolution
 
 - Reworked the `ast.IndexExpression` branch in `resolveLValue` to normalize it to the existing indexed `CallExpression` path instead of requiring an identifier-only array target.
