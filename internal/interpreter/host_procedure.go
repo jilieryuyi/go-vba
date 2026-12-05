@@ -27,21 +27,72 @@ func isNilHostArgumentReference(reference runtime.ArgumentReference) bool {
 	}
 }
 
+// HostArgumentCapabilityPanicError preserves a panic raised by an optional
+// Host identity callback. These callbacks run before staging or during
+// capability negotiation; converting the panic to an error keeps adapter
+// failures inside the normal invocation/lease-cleanup path.
+type HostArgumentCapabilityPanicError struct {
+	Capability string
+	Value      any
+}
+
+func (e *HostArgumentCapabilityPanicError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("Host ByRef %s callback panicked: %v", e.Capability, e.Value)
+}
+
+func (e *HostArgumentCapabilityPanicError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	cause, _ := e.Value.(error)
+	return cause
+}
+
+func sampleHostArgumentIdentity(reference runtime.ArgumentReference) (identity string, err error) {
+	identified, ok := reference.(runtime.ArgumentReferenceIdentity)
+	if !ok {
+		return "", nil
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = &HostArgumentCapabilityPanicError{Capability: "identity", Value: recovered}
+		}
+	}()
+	return identified.ArgumentReferenceIdentity(), nil
+}
+
+func sampleHostArgumentTransactionIdentity(reference runtime.ArgumentReference) (identity string, err error) {
+	identified, ok := reference.(runtime.HostArgumentTransactionIdentity)
+	if !ok {
+		return "", fmt.Errorf("%w: Host transaction identity capability is missing", ErrUnsupportedArgument)
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = &HostArgumentCapabilityPanicError{Capability: "transaction identity", Value: recovered}
+		}
+	}()
+	return identified.HostArgumentTransactionIdentity(), nil
+}
+
 // hostArgumentTransactionIdentitiesMatch samples each capability exactly
 // once. Adapter identity methods are callbacks and must not be invoked twice
 // merely to validate one transaction boundary.
-func hostArgumentTransactionIdentitiesMatch(leaseReference, versionedReference runtime.ArgumentReference) bool {
+func hostArgumentTransactionIdentitiesMatch(leaseReference, versionedReference runtime.ArgumentReference) (bool, error) {
 	if isNilHostArgumentReference(leaseReference) || isNilHostArgumentReference(versionedReference) {
-		return false
+		return false, nil
 	}
-	leaseIdentity, leaseOK := leaseReference.(runtime.HostArgumentTransactionIdentity)
-	versionedIdentity, versionedOK := versionedReference.(runtime.HostArgumentTransactionIdentity)
-	if !leaseOK || !versionedOK {
-		return false
+	leaseTransaction, err := sampleHostArgumentTransactionIdentity(leaseReference)
+	if err != nil {
+		return false, err
 	}
-	leaseTransaction := leaseIdentity.HostArgumentTransactionIdentity()
-	versionedTransaction := versionedIdentity.HostArgumentTransactionIdentity()
-	return leaseTransaction != "" && leaseTransaction == versionedTransaction
+	versionedTransaction, err := sampleHostArgumentTransactionIdentity(versionedReference)
+	if err != nil {
+		return false, err
+	}
+	return leaseTransaction != "" && leaseTransaction == versionedTransaction, nil
 }
 
 // ErrHostArgumentVersionConflict is the runtime sentinel re-exported for
@@ -265,9 +316,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 			supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
 			continue
 		}
-		if identified, ok := supplied[inputIndex].Reference.(runtime.ArgumentReferenceIdentity); ok {
-			argumentIdentity[inputIndex] = identified.ArgumentReferenceIdentity()
+		identity, identityErr := sampleHostArgumentIdentity(supplied[inputIndex].Reference)
+		if identityErr != nil {
+			return runtime.Variant{}, updated, fmt.Errorf("sample Host ByRef identity for argument %d: %w", inputIndex+1, identityErr)
 		}
+		argumentIdentity[inputIndex] = identity
 	}
 
 	// Optional Host leases are acquired before metadata sampling and remain
@@ -485,7 +538,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						}
 					}
 					if leaseProvider != nil {
-						if !hostArgumentTransactionIdentitiesMatch(leaseProvider, candidate) {
+						matches, identityErr := hostArgumentTransactionIdentitiesMatch(leaseProvider, candidate)
+						if identityErr != nil {
+							return runtime.Variant{}, updated, fmt.Errorf("validate Host lease/versioned array transaction identity for %q: %w", identity, identityErr)
+						}
+						if !matches {
 							return runtime.Variant{}, updated, fmt.Errorf("%w: Host lease and versioned array provider for ByRef identity %q must expose the same non-empty transaction identity", ErrUnsupportedArgument, identity)
 						}
 					}
@@ -561,7 +618,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 						}
 					}
 					if leaseProvider != nil {
-						if !hostArgumentTransactionIdentitiesMatch(leaseProvider, candidate) {
+						matches, identityErr := hostArgumentTransactionIdentitiesMatch(leaseProvider, candidate)
+						if identityErr != nil {
+							return runtime.Variant{}, updated, fmt.Errorf("validate Host lease/versioned scalar transaction identity for %q: %w", identity, identityErr)
+						}
+						if !matches {
 							return runtime.Variant{}, updated, fmt.Errorf("%w: Host lease and versioned scalar provider for ByRef identity %q must expose the same non-empty transaction identity", ErrUnsupportedArgument, identity)
 						}
 					}
