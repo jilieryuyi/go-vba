@@ -1,3 +1,10 @@
+## 2026-12-06 — Distinct multidimensional nested UDT ByRef storage
+
+- Added `TestDistinctNestedUDTMultidimensionalArrayFieldsRemainSeparateByRef`: two different nested fields in one 2-D UDT array are passed ByRef through a forwarding procedure and mutated independently; expected values are 3 and 15.
+- Complements duplicate-location alias coverage: same location aliases, distinct locations remain separate.
+- Test commits: `6f28dbf7`, fixture correction `86489144`; devlog: `DEVLOG_2026-12-06_NESTED_UDT_MULTIDIMENSIONAL_DISTINCT_BYREF.md`.
+- No production code change. Local Go tests not run. Latest Actions jobs `47560338663` failed with zero steps and no runner allocation; verification remains pending.
+
 ## 2026-12-06 — Multidimensional nested UDT array ByRef aliases
 
 - Added `TestDuplicateNestedUDTMultidimensionalArrayFieldByRefAliasesSurviveForwarding`.
