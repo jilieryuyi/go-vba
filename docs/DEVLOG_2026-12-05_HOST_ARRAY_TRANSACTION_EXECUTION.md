@@ -44,3 +44,16 @@ A transaction that does not implement the optional array capability is rejected 
 - Add failure injection for ReadArray and StageArray, including panic conversion and cleanup.
 - Add Context-aware Session invocation so Begin/Read/Stage/Commit/Rollback receive the caller's cancellation and deadline.
 - Verify with Go 1.23 formatting, targeted tests, the complete test suite, and vet. The current Actions failures have been occurring before runner allocation (runner_id=0, no steps), so they do not constitute source-level test results.
+
+
+## Context-aware invocation follow-up
+
+Added `EvaluationContext.InvokePublicProcedureWithHostArgumentsContext` while retaining the original context-free method as a compatibility wrapper.
+
+- The caller context is passed to transaction Begin, scalar/array Read, scalar/array Stage, and Commit.
+- An already-canceled context is rejected before opening a transaction.
+- If cancellation occurs after staging, Commit receives the canceled context and the invocation enters the normal rollback path.
+- Rollback uses `context.WithoutCancel` while retaining context values, so cancellation does not prevent cleanup. Close remains unconditional and context-free under the transaction interface.
+- Regression tests cover context-value propagation, pre-canceled invocation, and cancellation between Stage and Commit with successful detached rollback.
+
+This context-aware method is currently on the internal interpreter EvaluationContext API. A future public Session-level context API should forward to it rather than duplicate transaction handling.
