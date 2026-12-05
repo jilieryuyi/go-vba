@@ -10651,3 +10651,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added an external-package regression combining cancellation after successful Stage with independent Rollback and Close failures. All three error identities remain discoverable; Commit is skipped and cleanup callbacks execute once.
 - Commits: `89ae66a` (test), `aa17e9edd97fce8674edd2c50f17e608d411d87b` (plan), `cc1b020dd739e2177df4714df0453f318591048c` (devlog).
 - CI pending; no test pass is claimed.
+
+
+## 2026-12-05 — Host Commit outcome classification
+
+- Exposed `ErrHostArgumentCommitOutcomeUnknown` for ambiguous Commit outcomes. Definitive Commit errors are contractually atomic no-publication failures; Commit panics are classified as unknown and preserve error identity. All Commit attempts remain terminal, with no automatic retry or Rollback.
+- Commits: `4471969`, `1f4e98c`, `32b25b8`, `77fc36d`, `e4ef76c` (public API contract), `a3ec2bada60d1696f29a5696139b8c4111d01e04` (plan), `02158f845a20951afe788d048e94333ec2afe3d5` (devlog).
+- CI pending; no test pass is claimed.
