@@ -3854,3 +3854,61 @@ func TestStandardModuleHostByRefScalarArrayIdentityCollisionRejectsBeforeRead(t 
 			scalar.reads, scalar.writes, arrayRef.reads, arrayRef.writes)
 	}
 }
+
+
+// Module variables must be visible while evaluating an omitted Optional
+// default, even when the caller has a same-named root variable.
+func TestStandardProcedureOptionalDefaultUsesDeclaringModuleVariableScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "OptionalDefaultOwnerModule",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "seed", Type: &ast.TypeReference{Name: "Long"},
+			}}},
+			procedure("SetSeed", ast.SubProcedure, []*ast.Parameter{{
+				Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"},
+			}}, nil, "seed = value"),
+			procedure("ReadSeed", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Long"}, "ReadSeed = seed"),
+			procedure("DefaultValue", ast.FunctionProcedure, []*ast.Parameter{{
+				Name: "fallback", Passing: ast.ByVal, Optional: true,
+				Default: parseExpressionForContext("seed + 2"),
+				Type: &ast.TypeReference{Name: "Long"},
+			}}, &ast.TypeReference{Name: "Long"}, "DefaultValue = fallback"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.DeclareVariable("seed", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("SetSeed 40")); err != nil {
+		t.Fatalf("initialize declaring module variable: %v", err)
+	}
+
+	result, err := ctx.Evaluate(parseExpressionForContext("DefaultValue()"))
+	if err != nil {
+		t.Fatalf("invoke standard procedure with omitted Optional: %v", err)
+	}
+	if got, convErr := result.Int64(); convErr != nil || got != 42 {
+		t.Fatalf("Optional default = %v, %v; want 42 from declaring module seed", result, convErr)
+	}
+
+	callerSeed, err := ctx.Resolve("seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := callerSeed.Int64(); convErr != nil || got != 7 {
+		t.Fatalf("caller seed = %v, %v; want 7 after owner-scope evaluation", callerSeed, convErr)
+	}
+	moduleSeed, err := ctx.Evaluate(parseExpressionForContext("ReadSeed()"))
+	if err != nil {
+		t.Fatalf("read declaring module variable after invocation: %v", err)
+	}
+	if got, convErr := moduleSeed.Int64(); convErr != nil || got != 40 {
+		t.Fatalf("declaring module seed = %v, %v; want 40", moduleSeed, convErr)
+	}
+}
