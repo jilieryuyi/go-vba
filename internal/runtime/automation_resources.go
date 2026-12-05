@@ -15,6 +15,8 @@ type AutomationResourceScope struct {
 	mu sync.Mutex
 	resources []*AutomationResource
 	closed bool
+	closeDone chan struct{}
+	closeErr error
 }
 
 // AutomationResource represents one cleanup obligation. Close releases the
@@ -51,10 +53,17 @@ func (s *AutomationResourceScope) Close() error {
 	if s == nil { return nil }
 	s.mu.Lock()
 	if s.closed {
+		done := s.closeDone
 		s.mu.Unlock()
-		return nil
+		<-done
+		s.mu.Lock()
+		err := s.closeErr
+		s.mu.Unlock()
+		return err
 	}
 	s.closed = true
+	s.closeDone = make(chan struct{})
+	done := s.closeDone
 	resources := append([]*AutomationResource(nil), s.resources...)
 	s.resources = nil
 	s.mu.Unlock()
@@ -65,6 +74,10 @@ func (s *AutomationResourceScope) Close() error {
 			result = errors.Join(result, fmt.Errorf("Automation resource %d cleanup: %w", i, err))
 		}
 	}
+	s.mu.Lock()
+	s.closeErr = result
+	close(done)
+	s.mu.Unlock()
 	return result
 }
 
