@@ -10644,3 +10644,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added external-package coverage proving zero Commit attempts, unchanged Host value/version, and exactly-once Begin/Rollback/Close lifecycle.
 - Commits: `dddaf88` (runtime), `3023148` (conformance test), `5b865b17f3d9635f893f081f9c6d3b7cba2faede` (devlog), `4b9f07a37b1dee1d559de2b271a0b5c9e63e6387` (plan).
 - CI pending; no test pass is claimed.
+
+
+## 2026-12-05 — Cancellation cleanup error aggregation
+
+- Added an external-package regression combining cancellation after successful Stage with independent Rollback and Close failures. All three error identities remain discoverable; Commit is skipped and cleanup callbacks execute once.
+- Commits: `89ae66a` (test), `aa17e9edd97fce8674edd2c50f17e608d411d87b` (plan), `cc1b020dd739e2177df4714df0453f318591048c` (devlog).
+- CI pending; no test pass is claimed.
