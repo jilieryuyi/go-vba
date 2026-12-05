@@ -9448,3 +9448,12 @@
 
 - Workflow for `19f764e476ec8defa4e9b4dae042d90792af70b5` concluded failure in approximately two seconds; its job had no steps, runner_id=0, and no downloadable logs (BlobNotFound).
 - Requested a rerun of that failed Go 1.23 job. This does not validate or invalidate the new tests; execution evidence is still absent.
+
+
+## 2026-12-05 — External Host array alias conformance
+
+- Added a public Session regression for two VBA ByRef array parameters backed by one identity-bearing Host array location.
+- Verified intended shared alias semantics: first parameter increments element 0, second parameter sees that increment and increments again; committed value is 12 from initial 10.
+- Recording adapter verifies ReadArray and StageArray each occur once, alongside one Begin/Commit/Close lifecycle; location version advances exactly once.
+- Commit: `a3800806b37d85f4eac2534dd289ff4f662f1ccc`.
+- Verification pending: current GitHub Actions failures have been occurring before runner steps; no passing test result is claimed.
