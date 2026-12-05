@@ -15,4 +15,6 @@ Implementation: `internal/interpreter/office_dispatch_fixture_test.go`.
 
 - [x] Exercise the fixture through imported `LibraryDescriptor` / `ImportLibrary` metadata and project the resulting member into a runtime dispatch request.
 - [ ] Add adapter contract tests for named property-put value ordering, LCID omission, retval normalization, and returned object identity.
+- [x] Reject Missing on required parameters while preserving Optional Missing and reserved LCID/retval slots.
+- [x] Reject variadic payloads on non-ParamArray parameters and Missing on ParamArray; represent an empty ParamArray with an empty variadic list.
 - [ ] Run focused tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a functioning Go 1.23 runner. Do not mark verification complete while Actions jobs fail before producing steps/logs.
