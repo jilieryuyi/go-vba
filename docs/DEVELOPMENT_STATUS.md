@@ -9483,3 +9483,11 @@
 - Both failure cases assert rejection before transaction callbacks and unchanged Host values/versions.
 - Commits: implementation `b0bd2a4`; panic regression `8c18755`; incompatible declaration regression `5cbee89`.
 - Verification remains pending; GitHub Actions jobs still fail before executable steps.
+
+
+## 2026-12-05 — Array rank and fallback identity hardening
+
+- Added a public Session regression rejecting a shared rank-1 Host array passed to rank-1 and rank-2 VBA ByRef declarations. The test asserts pre-Begin rejection and unchanged Host value/version.
+- Removed an unguarded fallback invocation of `ArgumentReferenceIdentity` in array metadata preflight; it now uses the shared panic-safe identity sampler.
+- Commits: `be6475a`, `d7c4567`.
+- Verification pending: Actions runner failures still occur before test steps; no passing result is claimed.
