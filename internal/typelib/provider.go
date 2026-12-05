@@ -115,9 +115,10 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 	}
 	rootLibrary := l
 	if reference.Library != nil {
-		rootLibrary, _ = loadReferencedLibrary(ctx, provider, l, *reference.Library)
-		if rootLibrary == nil {
-			return nil, fmt.Errorf("interface %q: referenced library %q could not be loaded", reference.Name, reference.Library.Key())
+		var err error
+		rootLibrary, err = loadReferencedLibrary(ctx, provider, l, *reference.Library)
+		if err != nil {
+			return nil, fmt.Errorf("interface %q: %w", reference.Name, err)
 		}
 	}
 	chain := make([]TypeIdentity, 0)
@@ -128,13 +129,43 @@ func (l *Library) ResolveInterfaceInheritanceWithProvider(ctx context.Context, p
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		typ, ok := owner.FindType(name)
-		if !ok {
-			return fmt.Errorf("interface %q does not exist in type library %q", name, owner.Identity.Key())
+		currentLibrary := owner
+		currentName := strings.TrimSpace(name)
+		aliasPath := make(map[string]bool)
+		var typ *Type
+		for {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			var ok bool
+			typ, ok = currentLibrary.FindType(currentName)
+			if !ok {
+				return fmt.Errorf("interface %q does not exist in type library %q", currentName, currentLibrary.Identity.Key())
+			}
+			aliasIdentity := typ.Identity(currentLibrary.Identity)
+			if aliasPath[aliasIdentity.Key()] {
+				return fmt.Errorf("type alias cycle at %s.%s", currentLibrary.Identity.Key(), typ.Name)
+			}
+			aliasPath[aliasIdentity.Key()] = true
+			if typ.Kind != KindAlias {
+				break
+			}
+			target := strings.TrimSpace(typ.BaseType)
+			if target == "" {
+				return fmt.Errorf("type alias %q has no base type", typ.Name)
+			}
+			if typ.BaseTypeLibrary == nil {
+				currentName = target
+				continue
+			}
+			loaded, err := loadReferencedLibrary(ctx, provider, currentLibrary, *typ.BaseTypeLibrary)
+			if err != nil {
+				return fmt.Errorf("resolve interface alias %q: %w", typ.Name, err)
+			}
+			currentLibrary = loaded
+			currentName = target
 		}
-		if typ.Kind == KindAlias {
-			return fmt.Errorf("interface reference %q resolves to alias; resolve the alias before traversing interface inheritance", name)
-		}
+		owner = currentLibrary
 		if typ.Kind != KindInterface && typ.Kind != KindDispatch {
 			return fmt.Errorf("type %q in library %q is %s, not an interface or dispatch type", typ.Name, owner.Identity.Key(), typ.Kind)
 		}
