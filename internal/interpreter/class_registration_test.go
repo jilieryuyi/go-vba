@@ -842,3 +842,50 @@ func TestClassRegistrySupportsExactProjectIdentityLookup(t *testing.T) {
 		t.Fatal("failed duplicate registration left a partial identity entry")
 	}
 }
+
+
+func TestRegisterClassModuleRejectsDuplicatePropertyAccessorParameterNames(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	tests := []struct {
+		name string
+		declarations []ast.Declaration
+	}{
+		{
+			name: "getter duplicate names",
+			declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{
+					Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+					ReturnType: longType,
+					Parameters: []*ast.Parameter{
+						{Name: "index", Type: longType, Passing: ast.ByVal},
+						{Name: "INDEX", Type: longType, Passing: ast.ByVal},
+					},
+				},
+			},
+		},
+		{
+			name: "setter index and value duplicate names",
+			declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{
+					Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+					Parameters: []*ast.Parameter{
+						{Name: "index", Type: longType, Passing: ast.ByVal},
+						{Name: "INDEX", Type: longType, Passing: ast.ByVal},
+					},
+				},
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{Name: "InvalidPropertySignature", Kind: ast.ClassModule, Declarations: tc.declarations}
+			if err := ctx.RegisterClassModule(module); err == nil {
+				t.Fatal("accepted duplicate Property accessor parameter names")
+			}
+			if _, exists := ctx.classes["invalidpropertysignature"]; exists {
+				t.Fatal("failed registration mutated the class registry")
+			}
+		})
+	}
+}
