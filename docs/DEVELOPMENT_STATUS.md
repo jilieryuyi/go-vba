@@ -1,3 +1,15 @@
+## 2026-12-05 — Nested Host transaction savepoint ordering
+
+- Extended the test-only memory transaction fixture with strict LIFO savepoint ordering and an active-savepoint Commit guard.
+- Added nested success/failure regression scenarios. Rejected out-of-order release/rollback leaves the staged overlay intact; inner rollback restores the state at its own savepoint; successful inner release retains its writes for the outer transaction.
+- Code commit: af807de83b8d28f41d288f73df2072ba1cb898ea.
+- Production status is unchanged: multi-location transaction coordination is still a design proposal; Session/Host invocation re-entrancy has not yet been integrated with a transaction context.
+- Validation: Actions Run #6613 (ID 47470581073) was queued when this record was written. No local test, gofmt, race, or vet result is claimed.
+- Current registered task completion: 734/1194 (61.47%), computed from Markdown task checkboxes in DEVELOPMENT_PLAN.md after adding this batch's completed model task and two pending follow-ups. This is task-list delivery completion, not VBA compatibility or Office compatibility.
+- Next: inspect the real nested invocation/error-frame path and decide whether the savepoint boundary belongs in Session, EvaluationContext, or the Host adapter call context. No production API should be introduced until that boundary is demonstrated by integration tests.
+
+---
+
 ## 2026-12-05 — Reverse nested Resume Next and Err.Clear history
 
 - Added `TestForEachContainingDoResumeNextPreservesBothLoopLevels`: a For Each outer loop contains a Do While loop; each inner iteration raises division-by-zero, the handler executes Resume Next, and execution must continue through the remaining body and both loop levels.
