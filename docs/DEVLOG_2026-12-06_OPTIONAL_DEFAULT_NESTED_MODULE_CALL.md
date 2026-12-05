@@ -25,3 +25,9 @@ This specifically covers a re-entrant module transition during default-expressio
 - Extend equivalent coverage to nested class-instance calls and referenced-project procedure calls.
 - Audit restoration of module options and execution state across successful, failing, and panicking default evaluation.
 - Continue implementing the VBA runtime independently of the existing Go Office kernel; Office integration remains an adapter-layer responsibility.
+
+## CI follow-up
+
+- Actions runs `47541087061`, `47541105539`, and `47541125181` were checked.
+- Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` report `runner_id=0`, an empty runner name, and no steps.
+- The jobs failed before runner allocation. The new Go test did not execute, so neither a pass nor a compiler/assertion failure can be inferred from these runs.
