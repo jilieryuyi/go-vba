@@ -1,3 +1,11 @@
+## 2026-12-06 — Coordinator admission ordering
+
+- [x] Move shared project-frame admission ahead of persistent Static-local allocation.
+- [ ] Add a deterministic regression test for coordinator admission failure without persistent Static mutation.
+- [ ] Verify nested project calls and panic unwinding with actual Go runner logs.
+
+---
+
 ## 2026-12-06 — Static frame setup follow-up
 
 - [x] Attach persistent Static storage only after return-slot validation.
