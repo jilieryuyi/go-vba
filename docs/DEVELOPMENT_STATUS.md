@@ -1,3 +1,11 @@
+## 2026-12-05 — Deterministic transaction location declaration
+
+- Added `TestBeginHostArgumentTransactionSortsAndDeduplicatesLocations` to verify that Begin receives a sorted, unique location set; aliases select the opaque handle from the lowest input index; and every alias maps back to that canonical descriptor.
+- This protects transaction negotiation from Go map iteration order and makes adapter Begin requests reproducible.
+- Tests not yet executed in a functioning Go runner.
+
+---
+
 ## 2026-12-05 — Successful Commit followed by Close failure
 
 - Added `TestHostProcedurePreservesCommittedHostValuesWhenCloseFails`: a Close error after successful Commit is surfaced, while the committed Host value remains published; Rollback is not attempted.
