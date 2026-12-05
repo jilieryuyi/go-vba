@@ -275,3 +275,14 @@ undefined
 - Commit: `390d7a2b`.
 - No passing test result claimed; Actions currently provides no usable step/log details and local Go tests were not run.
 - Next: add named index and named assigned-value arguments to the same default-member path, then validate default Property Get/Set error and ByRef propagation before extending Automation metadata coverage.
+
+
+---
+
+## 2026-12-06 — Named default-member index argument
+
+- The default indexed object assignment regression now exercises `Set slot(index:=1) = payload` and `Set result = slot(index:=1)`, rather than positional-only syntax.
+- Public interface parameter `index` maps to implementation parameter `position` for both Property Set and Property Get; object identity remains the assertion target.
+- Commit: `f4d9faeb`.
+- Verification pending; no local Go test execution and no actionable Actions logs are available.
+- Next: add an AST-level negative test proving an unknown named default-member index is rejected before reaching the implementation, then broaden named-argument coverage to optional/default and ByRef index parameters.
