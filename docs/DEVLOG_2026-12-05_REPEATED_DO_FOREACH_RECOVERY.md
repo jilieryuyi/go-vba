@@ -26,3 +26,11 @@ The current implementation composes closures through `pushLoopContinuation`. Rep
 ## Next
 
 Audit all continuation registration and consumption points, especially how nested continuation closures are composed and cleared on successful Resume, Resume Next, GoTo, procedure return, and a second error-handler entry. Introduce typed frames only after those lifecycle invariants are captured by tests.
+
+## Additional mixed Resume / Resume Next coverage
+
+Added `TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach`.
+
+The first handler invocation uses plain Resume and deliberately leaves the divisor invalid, forcing the retried Do precondition to fault again. The second handler invocation uses Resume Next. The test checks that the failed inner Do is skipped, the outer For Each finishes without restarting its object enumerator, no Do body side effect occurs, and no stale loop continuation remains.
+
+Test commit: `3ebeb80`. This test is committed but not locally executed.
