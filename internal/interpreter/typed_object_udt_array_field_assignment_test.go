@@ -35,7 +35,6 @@ func TestTypedObjectUDTArrayFieldWholeAssignmentValidatesElements(t *testing.T) 
 				{Name: "validItems", Type: expectedType, IsArray: true},
 			}},
 		},
-		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
