@@ -727,3 +727,15 @@ undefined
 - Actions run `47572725423` (head commit `31a93151`) completed as failure before execution.
 - Both jobs have `runner_id: 0` and `steps: []`; no Go compiler or test process ran.
 - The new typed-object-array regression remains unverified. This infrastructure failure is not a code-level test failure.
+
+
+---
+
+## 2026-12-06 — Nested forwarding of typed object-array element references
+
+- Extended `TestTypedObjectArrayElementByRefRejectsIncompatibleObjectAtomically` so the typed array element is first passed to `ForwardReplaceWithWrongType`, whose ByRef parameter forwards it again to `ReplaceWithWrongType`.
+- This checks that the proxy Cell produced by `arrayElementCellFromBase` retains `declaredObjectType` and `declaredObjectIdentity` through `Environment.BindReference` and a second procedure boundary.
+- The test still requires `ErrObjectTypeMismatch` and verifies the original array element remains an instance of `ExpectedArrayElementObject`.
+- Implementation inspection: `arrayElementCellFromBase` copies array element object type and identity onto the proxy Cell; procedure ByRef binding checks these fields before `BindReference`. No production-code change was justified by this trace, so this batch strengthens the regression boundary rather than claiming a runtime fix.
+- Test extension commit: `1d9a91f6`.
+- Execution status: pending CI; no Go test result is available yet.
