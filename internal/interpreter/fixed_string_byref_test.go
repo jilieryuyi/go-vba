@@ -302,3 +302,19 @@ func TestStandardProcedureForwardedByRefFixedStringLocalVariablePreservesWidth(t
 		t.Fatalf("result = %q, %v; want %q after forwarded local ByRef RSet", actual, err, "  abc")
 	}
 }
+
+
+func TestStandardProcedureByValFixedStringDoesNotWriteBack(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "FixedStringByValIsolation",
+		"Private value As String * 5\nPrivate source As String\n"+
+			"Private Sub Assign(ByVal target As String * 5)\nRSet target = source\nEnd Sub",
+		"value = \"keep\": Assign value")
+	got, err := module.variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "keep " {
+		t.Fatalf("caller value = %q, %v; want unchanged fixed-width value %q after ByVal mutation", actual, err, "keep ")
+	}
+}
