@@ -432,7 +432,7 @@ func TestExternalParamArrayFlowsIntoAutomationDISPPARAMS(t *testing.T) {
     parametersLayout, err := runtime.BuildAutomationDispatchParameters(request, nil)
     if err != nil { t.Fatalf("build DISPPARAMS: %v", err) }
 
-    want := []struct{name string; kind runtime.VariantKind}{
+    want := []struct{name string; kind runtime.Kind}{
         {"rest", runtime.BooleanKind},
         {"rest", runtime.LongKind},
         {"rest", runtime.StringKind},
