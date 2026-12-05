@@ -9513,3 +9513,10 @@
 - Host UDT array metadata now validates more than declaration identity: element defaults must match the declared UDT field names and Variant kinds, with case-insensitive names and recursive nested UDT validation.
 - Added regression cases for missing, extra, and wrongly typed fields, plus a valid case-insensitive field-name case.
 - Commits: `2c11e19` implementation; `43804de` tests. Execution remains unverified pending a functioning Go test runner.
+
+
+## 2026-12-05 — Nested UDT array shape checks
+
+- UDT field-shape validation now recurses through array-valued fields using their declared element defaults, and preserves nested UDT identity and enum annotation checks.
+- Added regression coverage for valid nested UDT array defaults, foreign nested declaration identities, and incompatible element kinds.
+- Commits: `3778c27` implementation; `5b7dc28` regression. CI execution remains unverified.
