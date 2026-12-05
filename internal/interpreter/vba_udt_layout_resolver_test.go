@@ -387,3 +387,43 @@ func TestBuildVBAUDTLayoutUsesLongStorageForEnumFieldsAndArrays(t *testing.T) {
 	}
 	if layout.Size != 16 { t.Fatalf("record size = %d, want 16", layout.Size) }
 }
+func TestVBAUDTEnumFieldRoundTripPreservesDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	module := &ast.Module{Name: "EnumRoundTrip", Declarations: []ast.Declaration{
+		&ast.EnumDeclaration{Name: "State", Access: ast.PrivateAccess, Members: []*ast.EnumMember{{Name: "Ready"}, {Name: "Done"}}},
+		&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+			udtField("Current", "State"),
+			{Name: "History", Type: udtType("State"), IsArray: true, Dimensions: []*ast.ArrayBound{{Upper: resolverInteger("1")}}},
+		}},
+	}}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	layout, err := ctx.BuildVBAUDTLayout("EnumRoundTrip", "Record", VBAUDTLayoutProfile{StructAlignment: 4, FieldAlignment: map[runtime.Kind]int{runtime.LongKind: 4}})
+	if err != nil { t.Fatal(err) }
+	identity := layout.Fields[0].EnumTypeIdentity
+	if identity == "" || identity != layout.Fields[1].ElementEnumTypeIdentity { t.Fatalf("Enum identities are missing or inconsistent: %#v", layout.Fields) }
+	current, err := runtime.Long(1).WithEnumType("State", identity)
+	if err != nil { t.Fatal(err) }
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, current)
+	if err != nil { t.Fatal(err) }
+	second, err := runtime.Long(2).WithEnumType("State", identity)
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{1}, second); err != nil { t.Fatal(err) }
+	value := runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{"Current": current, "History": array})
+	encoded, err := EncodeVBAUDTValue(layout, value)
+	if err != nil { t.Fatal(err) }
+	decoded, err := DecodeVBAUDTValue(layout, encoded)
+	if err != nil { t.Fatal(err) }
+	gotCurrent, err := decoded.Field("Current")
+	if err != nil { t.Fatal(err) }
+	name, gotIdentity, ok := gotCurrent.EnumType()
+	if !ok || name != "State" || gotIdentity != identity { t.Fatalf("decoded scalar Enum = %q/%q/%v", name, gotIdentity, ok) }
+	gotArray, err := decoded.Field("History")
+	if err != nil { t.Fatal(err) }
+	gotElement, err := gotArray.ArrayAt([]int64{1})
+	if err != nil { t.Fatal(err) }
+	name, gotIdentity, ok = gotElement.EnumType()
+	if !ok || name != "State" || gotIdentity != identity { t.Fatalf("decoded array Enum = %q/%q/%v", name, gotIdentity, ok) }
+	if _, err := EncodeVBAUDTValue(layout, runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{"Current": runtime.Long(1), "History": array}))); err == nil { t.Fatal("encoder accepted untagged Long for Enum field") }
+	foreign, _ := runtime.Long(1).WithEnumType("State", "foreign.state")
+	if _, err := EncodeVBAUDTValue(layout, runtime.UserDefinedValueWithIdentity("Record", layout.TypeIdentity, map[string]runtime.Variant{"Current": foreign, "History": array})); err == nil { t.Fatal("encoder accepted foreign Enum declaration identity") }
+}
