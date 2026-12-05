@@ -1031,7 +1031,6 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 	}
 }
 
-
 func TestOnErrorGoToMinusOneClearsAndDisablesCurrentHandler(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("capturedNumber", runtime.Long(-1)); err != nil {
