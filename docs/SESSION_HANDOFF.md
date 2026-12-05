@@ -1,3 +1,15 @@
+## 2026-12-05 — Host-neutral importer implemented-interface regression coverage
+
+- Added `internal/typelib/import_implemented_type_regression_test.go` to cover the end-to-end projection of `TYPEATTR` source-interface metadata and `IMPLTYPEFLAGS` relationships through `ImportLibrary`.
+- The regression checks the legacy default/source-interface fields, qualified `DefaultInterfaceRef` / `SourceInterfaceRefs`, complete implemented-interface flags, and rejection of conflicting default-interface declarations.
+- This closes a gap in importer coverage: the normalized model and validation already supported qualified CoClass references, but the importer regression suite did not assert that every convenience and qualified representation stayed synchronized.
+- Commit: `47dacf741e04b4bc3ef8dee5ad21a3f972c6cb0d`.
+- CI has not yet been verified for this commit. No Go test-pass claim is made.
+ 
+Next: inspect importer/exporter round trips for VARDESC/VARFLAGS and FUNCDESC calling-convention / optional-parameter metadata; add graph-level project tests for shared transitive dependencies and dependency cycles; then run the focused typelib suite and full repository suite when an Actions runner actually allocates.
+ 
+---
+
 
 ## 2026-12-05 — Transitive Type Library dependency closure
 
