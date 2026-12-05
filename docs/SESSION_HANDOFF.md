@@ -1,3 +1,13 @@
+## 2026-12-05 — Resume Next at Do postcondition inside For Each
+
+- Added `TestOnErrorResumeNextSkipsDoPostConditionInsideForEach`: a Do postcondition faults after the body completes inside For Each; Resume Next skips the failed Do phase and allows the enumerator to process the next item.
+- Assertions cover two completed body executions, two handler entries, one enumerator factory call, and no stale loop continuation.
+- Test commit: `2e93cc8`; devlog: `b1ea0b5`.
+- Test is committed but not locally executed; CI must be inspected for runner allocation before drawing conclusions.
+- Next: exercise repeated inner condition-retry faults while outer For Each continuation is suspended, then audit continuation ordering and cleanup.
+
+---
+
 ## 2026-12-05 — Do precondition inside For Each
 
 - Added `TestOnErrorResumeRetriesDoPreConditionInsideForEach`: plain Resume retries the failed inner Do precondition and preserves the active For Each enumerator.
