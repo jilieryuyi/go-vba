@@ -921,3 +921,41 @@ func TestErrClearPreservesErrorFunctionAfterHandledRuntimeError(t *testing.T) {
 		t.Errorf("Error() after Err.Clear = %q, %v; want last raised division error", got, textErr)
 	}
 }
+
+
+func TestRecordLastDllErrorExposesHostValueAndErrClearResetsIt(t *testing.T) {
+	first := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	second := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	first.RecordLastDllError(1234)
+	first.RecordLastDllError(-2147024891) // HRESULT-shaped signed DWORD value.
+	for ctx, want := range map[*EvaluationContext]int64{
+		first:  -2147024891,
+		second: 0,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Err.LastDllError"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != want {
+			t.Errorf("Err.LastDllError = %d, %v; want %d", got, err, want)
+		}
+	}
+
+	if err := first.Execute(parseStatementsForContext("Err.Clear")); err != nil {
+		t.Fatalf("Err.Clear: %v", err)
+	}
+	value, err := first.Evaluate(parseExpressionForContext("Err.LastDllError"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 0 {
+		t.Fatalf("Err.LastDllError after Clear = %d, want 0", got)
+	}
+}
+
+func TestRecordLastDllErrorIsSafeOnNilContext(t *testing.T) {
+	var ctx *EvaluationContext
+	ctx.RecordLastDllError(5)
+}
