@@ -645,3 +645,16 @@ undefined
 - Commit: `d3b7baa9`.
 - No passing test claim; local Go tests have not been run.
 - Next: cover explicit named Optional arguments through the interface view, then add direct signature-compatibility tests for ParamArray and ByRef metadata so interface registration rejects incompatible implementations before invocation.
+
+
+---
+
+## 2026-12-06 — CI runner startup investigation
+
+- Investigated Actions run `47572172203` after the nested ByVal object-forwarding test.
+- Both Linux and Windows jobs completed in approximately two seconds with `runner_id: 0` and `steps: []`; neither reached checkout, Go setup, formatting, tests, vet, or artifact upload.
+- The workflow YAML uses ordinary GitHub-hosted runners. Current evidence indicates job/runner provisioning failure, not a source-level test failure. No workflow command change is justified by this run.
+- Recorded details in `docs/DEVLOG_2026-12-06_CI_RUNNER_STARTUP.md`.
+- Documentation commit: `e2bb94dd`.
+- Verification remains unavailable. Retry after a subsequent push/manual dispatch and inspect actual job logs if a runner is allocated.
+- Next implementation direction remains the nested ByVal object/reference semantics matrix; do not claim passing tests until Go 1.23 actually executes.
