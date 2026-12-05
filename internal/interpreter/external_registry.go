@@ -283,7 +283,10 @@ func (reference *externalVariableReference) Write(value runtime.Variant) error {
 	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
 		kind = ast.SetAssignment
 	}
-	return reference.cell.assignValue(value, kind)
+	if err := reference.cell.assignValue(value, kind); err != nil {
+		return fmt.Errorf("%w: variable %s: %w", runtime.ErrDispatchReferenceWrite, reference.cell.name, err)
+	}
+	return nil
 }
 
 // DispatchReferenceIdentity exposes the underlying variable cell rather than
