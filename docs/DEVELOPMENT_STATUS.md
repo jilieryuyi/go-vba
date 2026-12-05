@@ -1,3 +1,11 @@
+## 2026-12-05 — Commit-attempt marker finalized
+
+- Follow-up implementation commit `2162a787f400000cb0e26d64536506f263dc0ae1` now sets `commitAttempted` immediately before the adapter Commit callback. The prior structural commit `8fe7af2f9c348e87abacd17ce99c8d07d669fcc1` introduced the state field and Rollback guard; this follow-up completes the state transition.
+- Verified the current source contains the assignment before the callback and the Rollback guard checks `commitAttempted`. The regression test expects Commit failure -> Close, with no Rollback.
+- Latest observed Go 1.23 Actions run #6896 (for the earlier change) failed with an empty job step list; this does not establish a source/test failure. No workflow run was returned yet for `2162a787...`; no local Go toolchain was run.
+
+---
+
 ## 2026-12-05 — Treat failed Host transaction Commit as terminal
 
 - Fixed `hostArgumentTransactionScope`: it now records `commitAttempted` before invoking the adapter. Rollback is skipped after any Commit attempt, including a returned error.
