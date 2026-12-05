@@ -3,7 +3,7 @@
 - `classInstance.invokeCall` delegates to `bindPlannedProcedureArguments` and supplies `bindOptionalClassProcedureArgument` as its Optional strategy, preserving instance-scope defaults.
 - `invokePropertySetter` now delegates caller-visible index layout to `planArgumentPositions`; it still binds the final Property Let/Set value parameter separately and retains host ByRef reference conversion.
 - Regression test covers positional-after-named property index rejection before mutation. Existing class suites cover ByRef, Optional defaults, ParamArray, and indexed setters.
-- No local Go execution was available; inspect CI results, and do not claim tests passed without runner evidence.
+- Go 1.23.2 is installed, but repository checkout failed because outbound DNS/network access to github.com is unavailable. Actions run `47545865954` failed before runner assignment (`runner_id: 0`, `steps: []`); no test step ran. Verification remains pending.
 - Devlog: `DEVLOG_2026-12-06_CLASS_PROPERTY_ARGUMENT_PLANNING.md`.
 
 ---
