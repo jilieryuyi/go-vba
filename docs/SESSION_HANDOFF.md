@@ -1,3 +1,13 @@
+## 2026-12-05 — Isolate Host transaction identity pairing contract tests
+
+- 新增 `internal/interpreter/host_transaction_identity_test.go`，将 Lease/versioned provider 事务身份配对规则独立成单元测试。
+- 覆盖相同身份、不同身份、任一侧为空、双方为空、缺少身份能力接口，以及 typed-nil versioned reference。
+- 验证成功配对时两侧 identity callback 各执行一次；缺少能力接口或 typed-nil 引用时，在调用任何 identity callback 前拒绝。
+- 测试提交：`05f447546467a575745c442cb544413b90d51240`。
+- 本轮未执行本地 Go 测试；等待该提交对应的 GitHub Actions 结果，不将测试代码提交视为验收通过。
+
+---
+
 ## 2026-12-05 — CI rerun still fails without diagnostic logs
 
 - 针对 transaction identity single-sample 测试提交 `050cd1a66d1a6de9d3d210a1a76dfbc897f4343e` 的 Go 1.23 Run #6240（ID `47450377142`）执行了失败 job 单独重跑。
