@@ -286,3 +286,14 @@ undefined
 - Commit: `f4d9faeb`.
 - Verification pending; no local Go test execution and no actionable Actions logs are available.
 - Next: add an AST-level negative test proving an unknown named default-member index is rejected before reaching the implementation, then broaden named-argument coverage to optional/default and ByRef index parameters.
+
+
+---
+
+## 2026-12-06 — ByRef default-member index aliasing
+
+- Expanded the named default-index interface test to exercise ByRef aliasing end to end. The interface parameter `index` maps to implementation parameter `position`; the implementation increments it, and the caller's `row` must reflect the change.
+- The same test continues to verify that the assigned object is returned unchanged by the default Property Get.
+- Commits: `44c1eed0`, `bde8e47e`, `395f7b59`.
+- No test pass claimed; local Go tests were not run and Actions diagnostics remain unavailable.
+- Next: add the matching negative case for an unknown named argument in a real default-member call, then test Optional index omission/default evaluation through an interface view.
