@@ -12,14 +12,14 @@
 - Duplicate Get/Let/Set entries of the same accessor kind are now rejected.
 - Property Get/Let value type comparison checks explicit external Type Library identities, in addition to local alias-resolved types.
 - Property index argument parity uses the same identity-aware type comparison.
-- Tests cover valid Get/Let family discovery, mismatched DISPIDs, duplicate Get, and external same-name/different-library value types.
+- Tests cover valid Get/Let family discovery, mismatched DISPIDs, duplicate Get, and external same-name/different-library value and index types.
 
 ## Commits
 
 - PARAMDESC model/import: `3c11c4ea`, `3094fa5e`
 - PARAMDESC tests: `6f3c5eb1`, `e48c6560`
 - Duplicate accessor validation/tests: `e46ecff6`, `d3d9cad2`
-- Qualified property type comparison/tests: `b931c3f6`, `fa7e7365`
+- Qualified property type comparison/tests: `b931c3f6`, `fa7e7365`, `3a44c29b`
 
 ## Verification
 
