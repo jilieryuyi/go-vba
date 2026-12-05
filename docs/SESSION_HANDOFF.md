@@ -1,4 +1,15 @@
 
+## 2026-12-06 — Duplicate interface-valued ByRef aliases
+
+- Added `TestDuplicateInterfaceByRefArgumentsShareReferenceReplacement`.
+- The same interface-typed caller variable is passed to two ByRef parameters. The callee replaces the object through one parameter, observes that replacement through the other alias, and replaces it again.
+- Reviewed the runtime binding path: `bindProcedureArgumentValue` retains the resolved caller `*variable`, and `invokeProcedureDeclaration` binds each ByRef parameter to that reference using `frame.BindReference`. No production runtime change was needed for this path in this pass.
+- Test commit: `5cbd40f0`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_DUPLICATE_BYREF_ALIAS.md`.
+- No local Go test execution was performed; CI verification is pending.
+
+---
+
+
 ## 2026-12-06 — Nested forwarding of duplicate ByRef aliases
 
 - Added `TestDuplicateByRefAliasesSurviveNestedProcedureForwarding`.
