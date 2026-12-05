@@ -24,6 +24,7 @@ type NativeAutomationByRefArgument struct {
 	cell *AutomationReferenceCell
 	base AutomationVARTYPE
 	pointer uintptr
+	writeback func(Variant) error
 }
 
 func BuildNativeAutomationByRefArgument(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationByRefArgument, error) {
@@ -121,7 +122,18 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
 	value, err := argument.readNative()
 	if err != nil { return err }
-	return argument.cell.Write(value)
+	if err := argument.cell.Write(value); err != nil { return err }
+	if argument.writeback != nil {
+		converted, err := AutomationValueToVariant(value)
+		if err != nil { return err }
+		return argument.writeback(converted)
+	}
+	return nil
+}
+
+// SetWriteback attaches the original VBA storage writer to this native cell.
+func (argument *NativeAutomationByRefArgument) SetWriteback(write func(Variant) error) {
+	if argument != nil { argument.writeback = write }
 }
 
 func (argument *NativeAutomationByRefArgument) Pointer() uintptr {
