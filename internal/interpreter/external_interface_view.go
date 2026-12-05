@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -85,14 +86,16 @@ func (c *EvaluationContext) QueryExternalInterface(value runtime.Variant, interf
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	if view, ok := object.(*externalInterfaceView); ok {
-		if view == nil || view.instance == nil {
-			return runtime.Variant{}, ErrObjectDisposed
-		}
-		if strings.EqualFold(view.interfaceName, interfaceName) {
-			return value.Clone(), nil
-		}
-		object = view.instance
+	interfaceName = strings.TrimSpace(interfaceName)
+	if interfaceName == "" {
+		return runtime.Variant{}, ErrInvalidInterfaceImplementation
+	}
+	if view, ok := object.(*externalInterfaceView); ok && view != nil && strings.EqualFold(view.interfaceName, interfaceName) {
+		return value.Clone(), nil
+	}
+	object, err = unwrapExternalInterfaceViews(object)
+	if err != nil {
+		return runtime.Variant{}, err
 	}
 	provider, ok := object.(runtime.ObjectInterfaceProvider)
 	if !ok || !provider.ImplementsVBAType(interfaceName) {
@@ -100,6 +103,6 @@ func (c *EvaluationContext) QueryExternalInterface(value runtime.Variant, interf
 	}
 	return runtime.ObjectValue(&externalInterfaceView{
 		instance:      object,
-		interfaceName: strings.TrimSpace(interfaceName),
+		interfaceName: interfaceName,
 	}), nil
 }
