@@ -306,3 +306,15 @@ The conformance suite covers Read + Rollback + Close panics and Stage panic. Arr
 
 ---
 
+
+
+## 34. Array callback panic and partial Begin cleanup
+
+The array transaction capability is subject to the same panic containment and cleanup guarantees as scalar callbacks. A panic from ReadArray or StageArray becomes an invocation error; an error-valued panic payload retains its identity through `errors.Is` / `errors.As`. In a mixed scalar/array invocation, failure during array staging must not publish earlier scalar stages, array values, or array declaration metadata.
+
+Begin may return both a transaction handle and an error when resource acquisition was only partially completed. In that case the runtime does not call Rollback, because the transaction never entered the active state; it attempts Close exactly once. If Close also panics, the final error retains both the original Begin error and the cleanup panic.
+
+External Session conformance coverage now includes ReadArray panic, StageArray panic with mixed scalar/array staged state, and partial Begin + Close panic. These tests are committed but must not be considered passed until a functioning Go 1.23 CI/local run completes.
+
+---
+
