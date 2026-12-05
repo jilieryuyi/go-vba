@@ -9337,3 +9337,19 @@ Next:
 
 
 Clarification on ByRef layering: the interpreter/runtime already contains substantial ByRef argument binding, alias grouping, Host argument leases/transactions, and array-reference handling (for example internal/interpreter/argument_binding_plan.go, internal/runtime/host_argument_lease.go, and internal/runtime/array_reference.go). The new TypeLib AutomationValue.ReferenceID is a portable metadata/snapshot identity field; it does not replace or reimplement those runtime reference and transaction mechanisms. The next integration step should connect imported COM parameter metadata to the existing runtime argument-binding contracts rather than build a second reference-cell subsystem.
+
+
+## 2026-12-05 — Parameter metadata and clone handoff
+
+Current changes:
+- Library.Validate now checks raw PARAMFLAGS against normalized parameter fields when HasParamFlags is true. The F_IN/F_OUT combination must agree with Direction; F_OPT, F_HASDEFAULT, F_RETVAL, and F_LCID must agree with Optional, HasDefault, IsRetval, and IsLCID. A default without Optional and Optional ParamArray are rejected.
+- Import tests cover [in,out], Optional+default, [out,retval], LCID, and conflicting raw/normalized metadata.
+- Library.Clone now deep-copies AutomationValue payloads in member values, variable values, and parameter defaults, including nested Variant pointers and SAFEARRAY storage. Other opaque payloads retain the provider-owned copy policy.
+- Regression test proves clone mutation does not leak into the original TypeLib snapshot.
+- Commits: cd5b856, d7e7300, 7528299, 8a23fc0, f930e10.
+- Latest Actions jobs fail at runner allocation (runner_id=0, steps=0); no Go command has run, so do not mark tests passed.
+
+Next:
+1. Map imported Automation parameter metadata into the existing host procedure binding path without duplicating the runtime ByRef alias/lease/transaction model.
+2. Add compatibility fixtures for common Office dispatch signatures, including LCID and retval projection.
+3. Obtain a functioning runner and run gofmt, focused tests, full tests, race, and vet.
