@@ -7,7 +7,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/semantic"\n\t"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func TestFixedLengthStringArrayReDimPreserveAndEraseLifecycle(t *testing.T) {
@@ -637,5 +637,62 @@ codes(0) = "LONG"
 	}
 	if got, err := newValue.Text(); err != nil || got != "   " {
 		t.Fatalf("new preserved element = %q, %v; want three spaces", got, err)
+	}
+}
+
+
+func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Base: 1})
+	module := &ast.Module{
+		Name: "ExplicitUDTArrayFieldIndex",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{
+					{
+						Name: "Values",
+						Type: &ast.TypeReference{Name: "Long"},
+						IsArray: true,
+						Dimensions: []*ast.ArrayBound{{
+							Lower: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1"}},
+							Upper: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "2"}},
+						}},
+					},
+				},
+			},
+			&ast.VariableDeclaration{
+				Variables: []*ast.VariableDeclarator{{
+					Name: "record",
+					Type: &ast.TypeReference{Name: "Record"},
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	expression := &ast.IndexExpression{
+		Target: &ast.MemberExpression{
+			Receiver: &ast.IdentifierExpression{Name: "record"},
+			Name: "Values",
+		},
+		Indices: []ast.Expression{
+			&ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "2"}},
+		},
+	}
+	cell, err := ctx.resolveLValue(expression)
+	if err != nil {
+		t.Fatalf("resolve explicit UDT array field lvalue: %v", err)
+	}
+	if err := cell.assignValue(runtime.Long(91), ast.LetAssignment); err != nil {
+		t.Fatalf("assign UDT array field element: %v", err)
+	}
+	value, err := ctx.Evaluate(expression)
+	if err != nil {
+		t.Fatalf("read explicit UDT array field index: %v", err)
+	}
+	if number, _ := value.Int64(); number != 91 {
+		t.Fatalf("record.Values(2) = %v, want 91", value)
 	}
 }
