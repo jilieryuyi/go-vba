@@ -358,7 +358,6 @@ func TestRegisterExternalTypeLibraryRejectsUnsupportedConstantAtomically(t *test
 	}
 }
 
-
 type coclassFactoryTestObject struct {
 	typeName string
 }
@@ -465,7 +464,6 @@ func TestTypeLibraryCoClassFactoryRejectsObjectWithoutDefaultInterface(t *testin
 	}
 }
 
-
 func TestGetObjectUsesHostReferenceResolverWithoutCreating(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	existing := &coclassFactoryTestObject{typeName: "IWidget"}
@@ -529,7 +527,6 @@ func TestGetObjectResolverCanBeRegisteredOnlyOnce(t *testing.T) {
 		t.Fatal("second GetObject resolver registration must fail")
 	}
 }
-
 
 type externalInterfaceQueryTestObject struct {
 	typeName string
@@ -600,7 +597,6 @@ func TestQueryExternalInterfaceRejectsUnsupportedAndPreservesNothing(t *testing.
 		t.Fatal("empty interface name must fail")
 	}
 }
-
 
 func TestTypedObjectAssignmentAutomaticallyCreatesExternalInterfaceView(t *testing.T) {
 	env := NewEnvironment()
@@ -689,7 +685,6 @@ func TestTypedObjectAssignmentRetargetsExternalInterfaceView(t *testing.T) {
 	}
 }
 
-
 func TestForcedByValExternalInterfaceArgumentCreatesTypedView(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.RegisterClassModule(&ast.Module{Name: "IWidgetAdvanced", Kind: ast.ClassModule}); err != nil {
@@ -729,7 +724,6 @@ func TestForcedByValExternalInterfaceArgumentCreatesTypedView(t *testing.T) {
 	}
 }
 
-
 func TestRegisterExternalTypeLibraryRejectsCollisionWithVBAClassAtomically(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{TYPE-COLLISION}", Version: "1.0", LCID: "0"},
@@ -753,7 +747,6 @@ func TestRegisterExternalTypeLibraryRejectsCollisionWithVBAClassAtomically(t *te
 		t.Fatal("failed type-library registration partially committed member binding")
 	}
 }
-
 
 type collisionRegistrationHost struct{}
 func (*collisionRegistrationHost) VBATypeName() string { return "IExistingClass" }
@@ -808,7 +801,6 @@ func TestTypeLibraryInterfaceTypeSupportsTypedByRefProcedureParameter(t *testing
 	}
 }
 
-
 func TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	enumLibrary := &typelib.Library{
@@ -838,7 +830,6 @@ func TestRegisterExternalObjectTypeRejectsRegisteredEnumCollisionAtomically(t *t
 		t.Fatal("Enum collision partially committed external member")
 	}
 }
-
 
 type derivedInterfaceRegistrationHost struct{}
 func (*derivedInterfaceRegistrationHost) VBATypeName() string { return "IDerivedWidget" }
@@ -891,7 +882,6 @@ func TestRegisterExternalTypeLibraryRejectsCyclicInterfaceInheritanceAtomically(
 	}
 }
 
-
 type defaultInterfaceCoClassHost struct{}
 func (*defaultInterfaceCoClassHost) VBATypeName() string { return "WidgetClass" }
 func (*defaultInterfaceCoClassHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
@@ -918,7 +908,6 @@ func TestExternalCoClassUsesDefaultInterfaceMembers(t *testing.T) {
 		t.Fatalf("CoClass default interface member = %#v, want IWidget.Refresh", bound)
 	}
 }
-
 
 func TestExternalCoClassRegistersSourceInterfaces(t *testing.T) {
 	library := &typelib.Library{
@@ -968,7 +957,6 @@ func TestExternalCoClassRejectsInvalidSourceInterfaceAtomically(t *testing.T) {
 	}
 }
 
-
 func TestExternalTypeDefinitionReturnsSourceInterfaceSignatureSnapshot(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{SOURCE-INTERFACE-SIGNATURE}", Version: "1.0", LCID: "0"},
@@ -1010,7 +998,6 @@ func TestExternalTypeDefinitionReturnsSourceInterfaceSignatureSnapshot(t *testin
 		t.Fatal("mutating returned definition changed the registered signature")
 	}
 }
-
 
 func TestExternalWithEventsHandlerSignatureValidation(t *testing.T) {
 	library := &typelib.Library{
@@ -1065,7 +1052,6 @@ func TestExternalWithEventsHandlerSignatureValidation(t *testing.T) {
 		t.Fatal("expected handler for undeclared source event to be rejected")
 	}
 }
-
 
 type defaultAutomationCollection struct {
 	requests []runtime.DispatchRequest
@@ -1150,7 +1136,6 @@ func TestExternalDefaultMemberCallAndIndexedAssignment(t *testing.T) {
 	}
 }
 
-
 type defaultAutomationItem struct{ id string }
 
 func (*defaultAutomationItem) VBATypeName() string { return "IItem" }
@@ -1221,7 +1206,6 @@ func TestExternalDefaultMemberPropertySetPreservesObjectIdentity(t *testing.T) {
 	}
 }
 
-
 func TestExternalWriteOnlyDefaultPropertyCanBeAssigned(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{DEFAULT-WRITE-ONLY}", Version: "1.0", LCID: "0"},
@@ -1280,7 +1264,6 @@ func TestExternalWriteOnlyDefaultPropertyCanBeAssigned(t *testing.T) {
 	}
 }
 
-
 func TestExternalWriteOnlyDefaultPropertyLetAssignment(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{DEFAULT-WRITE-ONLY-PUT}", Version: "1.0", LCID: "0"},
@@ -1311,7 +1294,6 @@ func TestExternalWriteOnlyDefaultPropertyLetAssignment(t *testing.T) {
 	if got, _ := request.Arguments[0].Value.Int64(); got != 9 { t.Fatalf("index = %v, want 9", request.Arguments[0].Value) }
 	if got, _ := request.Arguments[1].Value.Int64(); got != 11 { t.Fatalf("value = %v, want 11", request.Arguments[1].Value) }
 }
-
 
 func TestExternalDefaultPropertyNamedIndexAndOptionalParameter(t *testing.T) {
 	library := &typelib.Library{
@@ -1353,7 +1335,6 @@ func TestExternalDefaultPropertyNamedIndexAndOptionalParameter(t *testing.T) {
 		t.Fatalf("rhs = %v, want 11", request.Arguments[2].Value)
 	}
 }
-
 
 type byRefDefaultPropertyHost struct {
 	requests []runtime.DispatchRequest
@@ -1413,7 +1394,6 @@ func TestExternalDefaultPropertyByRefIndexWritesBack(t *testing.T) {
 	}
 }
 
-
 func TestExternalDefaultPropertyExplicitMissingOptionalIndex(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{DEFAULT-EXPLICIT-MISSING}", Version: "1.0", LCID: "0"},
@@ -1455,7 +1435,6 @@ func TestExternalDefaultPropertyExplicitMissingOptionalIndex(t *testing.T) {
 	}
 }
 
-
 func TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{DEFAULT-PUT-PARAMARRAY}", Version: "1.0", LCID: "0"},
@@ -1488,7 +1467,6 @@ func TestExternalDefaultPropertyPutRejectsParamArrayAsValueSlot(t *testing.T) {
 		t.Fatalf("unsupported ParamArray setter dispatched %d times", len(host.requests))
 	}
 }
-
 
 func TestExternalArgumentSlotsAreEvaluatedIntoFinalParameterOrder(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
@@ -1592,7 +1570,6 @@ func TestExternalArgumentPreflightRejectsMalformedCallsBeforeEvaluation(t *testi
 	}
 }
 
-
 func TestExternalIndexedSetterEvaluatesIndicesBeforeRHS(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{EXTERNAL-SETTER-EVAL-ORDER}", Version: "1.0", LCID: "0"},
@@ -1633,7 +1610,6 @@ func TestExternalIndexedSetterEvaluatesIndicesBeforeRHS(t *testing.T) {
 		t.Fatalf("setter evaluation order: index=%d rhs=%d, want index=1 rhs=2", index, value)
 	}
 }
-
 
 func TestExternalIndexedSetterPreflightRejectsBeforeIndexAndRHS(t *testing.T) {
 	library := &typelib.Library{
@@ -1686,7 +1662,6 @@ func TestExternalIndexedSetterPreflightRejectsBeforeIndexAndRHS(t *testing.T) {
 		})
 	}
 }
-
 
 type failingDispatchHost struct {
 	cause error
@@ -1770,7 +1745,6 @@ func TestExternalDispatchHostErrorFlowsThroughResumeNextAndErrObject(t *testing.
 	}
 	assertErrMetadata(t, ctx, 0, "", "")
 }
-
 
 type failingPropertyDispatchHost struct {
 	requests []runtime.DispatchRequest
@@ -1866,7 +1840,6 @@ func TestExternalPropertyGetAndPutErrorsFlowThroughResumeNext(t *testing.T) {
 	}
 }
 
-
 // A HostError raised by an external dispatch call in a nested procedure must
 // unwind an active middle-procedure handler and reach the inactive caller
 // handler, preserving the original HostError metadata.
@@ -1951,7 +1924,6 @@ func TestNestedExternalDispatchErrorSkipsActiveMiddleHandler(t *testing.T) {
 	assertProcedureFrameRestored(t, ctx)
 }
 
-
 // When every caller handler is already active, a nested HostError must escape
 // Execute instead of being consumed by a handler that cannot be re-entered.
 func TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError(t *testing.T) {
@@ -2003,7 +1975,6 @@ func TestNestedExternalDispatchErrorWithoutAvailableCallerHandlerReturnsError(t 
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
-
 
 // On Error GoTo 0 in a callee handler disables only that procedure's handler.
 // A later external HostError must therefore continue to the caller's handler.
@@ -2545,7 +2516,6 @@ func TestExternalDispatchMapsHRESULTIntoVBAErrState(t *testing.T) {
 		t.Fatalf("Err.Description = %q, want original HRESULT cause", got)
 	}
 }
-
 
 func TestExternalDispatchMapsAdditionalAutomationHRESULTsIntoVBAErrState(t *testing.T) {
 	tests := []struct {
