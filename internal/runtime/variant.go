@@ -282,6 +282,17 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 // validateUDTIdentityGraph checks declaration identity recursively through
 // nested UDT fields and arrays. Scalar field values are intentionally not
 // compared here: this is a type-identity check, not value equality.
+func hasDeclaredIdentity(value Variant) bool {
+	if value.Kind() == UserDefinedKind || value.Kind() == ArrayKind {
+		return true
+	}
+	if value.Kind() == LongKind {
+		_, _, isEnum := value.EnumType()
+		return isEnum
+	}
+	return false
+}
+
 func validateUDTIdentityGraph(expected, actual Variant) error {
 	mismatch := func() error {
 		return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
@@ -316,7 +327,7 @@ func validateUDTIdentityGraph(expected, actual Variant) error {
 			// Recurse through every array layer. A UDT array nested inside
 			// another array field must retain its declaration identity just as
 			// a directly declared UDT field does.
-			if expectedField.Kind() == UserDefinedKind || expectedField.Kind() == ArrayKind {
+			if hasDeclaredIdentity(expectedField) {
 				if err := validateUDTIdentityGraph(expectedField, actualField); err != nil {
 					return err
 				}
@@ -333,7 +344,7 @@ func validateUDTIdentityGraph(expected, actual Variant) error {
 		if actual.Kind() != ArrayKind {
 			return mismatch()
 		}
-		if expected.arrayDefault != nil && (expected.arrayDefault.Kind() == UserDefinedKind || expected.arrayDefault.Kind() == ArrayKind) {
+		if expected.arrayDefault != nil && hasDeclaredIdentity(*expected.arrayDefault) {
 			if actual.arrayDefault == nil {
 				return mismatch()
 			}
@@ -542,7 +553,7 @@ func (v *Variant) SetField(name string, value Variant) error {
 				if value.Kind() != LongKind {
 					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
 				}
-				if gotName, gotIdentity, tagged := value.EnumType(); tagged && gotIdentity != enumIdentity {
+				if gotName, gotIdentity, tagged := value.EnumType(); tagged && (gotIdentity != enumIdentity || !strings.EqualFold(gotName, enumName)) {
 					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
 				} else if !tagged {
 					var err error
