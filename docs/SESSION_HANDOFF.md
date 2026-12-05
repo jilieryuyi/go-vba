@@ -1,3 +1,15 @@
+## 2026-12-06 — Shared array subscript evaluation
+
+- Added `evaluateArrayIndexExpressions` in `internal/interpreter/arrays.go`. Both parser-produced `CallExpression` array arguments and explicit `IndexExpression` nodes now use this shared evaluator after their syntax-specific argument validation.
+- Each subscript expression is evaluated once, converted once through VBA Long conversion, and conversion failures identify the one-based subscript position. Nil and empty subscript lists are rejected.
+- Added regression coverage for positive/negative values, exactly-once evaluation, nil nodes, and nonnumeric values.
+- Audited `Variant.ReDim`: Preserve constraints and row-major overlap copying were already implemented and covered, including multidimensional growth/shrink, unchanged non-final bounds, nested UDT identity, and deep-copy behavior.
+- Commits: `f032d74d`, `b8e0994a`, `b55e6fd0`.
+- No local Go test, gofmt, or vet execution is claimed. Check the latest Actions run before claiming CI verification.
+- Next: add end-to-end ByRef coverage for explicit indexed UDT array fields, including forwarding across procedure frames; continue reviewing Host array metadata/writeback behavior for ReDim through ByRef parameters.
+
+---
+
 ## 2026-12-06 — Explicit indexed-member lvalue resolution
 
 - `resolveLValue` now normalizes `ast.IndexExpression` to the existing `ast.CallExpression` indexed-target path. This avoids a separate implementation and allows member targets to reuse module-member and UDT-field storage resolution.
