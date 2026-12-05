@@ -37,3 +37,8 @@ The coordinator admission regression was extended to restore capacity and invoke
 ## Follow-up: rejected admission must not freeze the project graph
 
 Inspection found that `ProjectExecutionCoordinator.enter` sealed the project-reference graph before checking the depth limit. A rejected admission therefore froze configuration despite admitting no frame. The check now runs first; the graph is frozen only after admission succeeds. The regression test asserts that rejected admission leaves the graph unfrozen and that the subsequent successful invocation freezes it. Production fix: `d7ddd118`; regression test: `8a80e099`.
+
+
+## Follow-up: panic unwinding preserves Static storage
+
+Added `TestStaticFunctionPanicUnwindsFrameAndPreservesStaticLocals`. A one-shot host-registered builtin deliberately panics after a Static Function increments its Static local. The test recovers the host panic, checks procedure-frame restoration, then invokes the same function again and expects the Static local to continue from its prior value. This exercises the deferred cleanup path for an unexpected Go panic rather than a normal VBA error. Test commit: `f7605ead` (with runtime import in `07219760`). Execution remains pending.
