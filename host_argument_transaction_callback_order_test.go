@@ -756,3 +756,77 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+func TestExternalSessionRejectsAliasedArrayRankMismatchBeforeTransaction(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 1}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(61)); err != nil {
+		t.Fatal(err)
+	}
+	store := &conformanceStore{
+		versions: map[string]uint64{"doc:array:R1": 6},
+		arrayValues: map[string]govba.Value{"doc:array:R1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{
+			"doc:array:R1": {ElementDefault: govba.Long(0), Bounds: bounds},
+		},
+	}
+	events := make([]string, 0, 4)
+	coordinator := &orderedCoordinator{inner: &conformanceCoordinator{store: store}, events: &events}
+	location, err := govba.NewHostArgumentLocation("doc:array:R1", "opaque-array-R1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeReference := func() *orderedIdentityArrayReference {
+		base := &conformanceArrayReference{
+			conformanceReference: &conformanceReference{
+				coordinator: coordinator.inner,
+				domain: "document-1",
+				location: location,
+			},
+			metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+		}
+		return &orderedIdentityArrayReference{
+			orderedArrayReference: &orderedArrayReference{
+				conformanceArrayReference: base,
+				coordinator: coordinator,
+			},
+		}
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub ConflictingArrayRanks(ByRef values() As Long, ByRef matrix(,) As Long)
+    values(0) = values(0) + 1
+End Sub`
+	if err := session.RegisterModule("ArrayRankConflict", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "ArrayRankConflict", "ConflictingArrayRanks", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: makeReference()},
+		{Value: govba.Empty(), Reference: makeReference()},
+	})
+	if err == nil {
+		t.Fatal("invocation succeeded with one rank-1 array aliased to rank-2 parameter")
+	}
+	if len(events) != 0 {
+		t.Fatalf("adapter callbacks after rank mismatch = %#v, want none", events)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	element, err := store.arrayValues["doc:array:R1"].ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := element.Int64()
+	if value != 61 || store.versions["doc:array:R1"] != 6 {
+		t.Fatalf("Host array changed after rank mismatch: value=%d version=%d", value, store.versions["doc:array:R1"])
+	}
+	if store.beginCalls != 0 || store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 0 {
+		t.Fatalf("transaction lifecycle after rank mismatch = Begin:%d Commit:%d Rollback:%d Close:%d, want all zero",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
