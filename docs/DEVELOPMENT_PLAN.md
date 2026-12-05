@@ -3571,3 +3571,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Verify module registration carries the declared width into the runtime variable cell.
 - [x] Execute both `LSet` and `RSet` against module variables without manually mutating private runtime metadata.
 - [ ] Extend the same declaration-driven coverage to procedure locals, UDT fields, and fixed-length String arrays.
+
+## 2026-12-05 — Local and UDT fixed-length String coverage
+
+- [x] Verify `Dim destination As String * 5` installs fixed-width metadata through local declaration execution.
+- [x] Execute both LSet and RSet against a locally declared fixed-length String.
+- [x] Add a module-source UDT field declared as `Name As String * 5` and exercise `RSet record.Name = source`.
+- [ ] Extend UDT field coverage to LSet, nested UDTs, and fixed-length String array fields.
+- [ ] Verify these paths through an executable local Go test run or usable CI logs.
