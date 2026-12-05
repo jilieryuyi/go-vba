@@ -3579,3 +3579,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add a module-source UDT field declared as `Name As String * 5` and exercise `RSet record.Name = source`.
 - [ ] Extend UDT field coverage to LSet, nested UDTs, and fixed-length String array fields.
 - [ ] Verify these paths through an executable local Go test run or usable CI logs.
+
+
+## 2026-12-05 — Fixed-string ByRef reference-shape coverage
+
+- [x] Cover direct fixed-string ByRef mutation of a UDT field.
+- [x] Cover direct fixed-string ByRef mutation of a UDT array element field.
+- [x] Cover forwarded fixed-string ByRef mutation of a UDT array element field across two procedure frames.
+- [ ] Add nested UDT-field and procedure-local fixed-string ByRef coverage.
+- [ ] Run focused tests, `go test ./...`, race, and vet on a functioning Go 1.23 runner.
