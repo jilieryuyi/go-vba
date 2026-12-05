@@ -8898,3 +8898,5 @@
 - The current argument binder already evaluates ByRef l-values and ByVal values through separate paths; this batch locks the behavior with an integration test rather than introducing a second argument-binding mechanism.
 - Test commit: `58eb1cf939fc487120112042d9ecc8abc4cee82d`.
 - Verification remains pending a GitHub Actions runner that exposes usable Go test steps/logs; no test-pass claim is made.
+
+- Alias-identity hardening: the key now also includes the resolved TypeLib type name and the member's DISPID-presence/value pair. This prevents same-named members on distinct imported interfaces of one host object from being merged accidentally. Fix commit: `cebd314f47ef9f95c5ffd7ada716107618a20041`.
