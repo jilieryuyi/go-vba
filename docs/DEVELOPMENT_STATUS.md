@@ -1,3 +1,10 @@
+## 2026-12-06 — Required-parameter preflight side effects
+
+- Added `TestMissingRequiredParameterDoesNotEvaluateSuppliedArguments` in `internal/interpreter/argument_binding_integration_test.go`.
+- A call missing its second required parameter supplies a side-effecting first expression. The integration test expects `runtime.ErrArgumentNotOptional` and verifies that the expression was never evaluated.
+- Test commit: `994d0128`; detailed record: `DEVLOG_2026-12-06_REQUIRED_ARGUMENT_PREFLIGHT_SIDE_EFFECTS.md`.
+- Test execution is pending; no local Go test execution is claimed.
+
 ## 2026-12-06 — Class Optional-default error-path restoration
 
 - Extended `TestClassOptionalDefaultRestoresInstanceAfterNestedMethodCall` with a default expression that fails after a nested class method call (`ReadSeed() / 0`).
