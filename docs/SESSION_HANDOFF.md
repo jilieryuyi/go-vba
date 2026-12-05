@@ -1,3 +1,14 @@
+## 2026-12-06 — ByVal local slot forwarded to nested ByRef
+
+- Added `TestNestedByRefRebindingOfForwardedByValObjectKeepsCallerReference` in `internal/interpreter/byval_object_nested_byref_forwarding_test.go`.
+- This is distinct from direct mixed ByVal/ByRef calls and nested ByVal forwarding: the outer procedure receives an object ByVal, then forwards that local parameter storage to an inner ByRef procedure which assigns `Nothing`.
+- Expected contract: the inner ByRef assignment may rebind the outer procedure's local ByVal slot, but must not replace the caller's original variable. The test checks the caller still references the original object and its field remains 41.
+- Devlog: `docs/devlog/DEVLOG_2026-12-06_BYVAL_TO_BYREF_NESTED_FORWARDING.md`.
+- Commits: test `c0c78d97`, devlog `0819cc54`. No local Go tests were run; test remains unverified.
+- Next: inspect CI for the test commit; if Actions starts runners, run formatting, full tests, and vet. If jobs again have no runner assignment or steps, record infrastructure status and continue semantic review without asserting test success.
+
+---
+
 ## 2026-12-06 — CI retry after runner-startup failure
 
 - Re-inspected run `47572172203`: both initial jobs had `steps: null` and `logs_url: null`; this provides no evidence of a Go formatting, test, or vet failure.
