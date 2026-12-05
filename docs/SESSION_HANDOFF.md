@@ -1,3 +1,14 @@
+## 2026-12-05 — Class Property Get/Let error-frame isolation
+
+- Added `TestClassPropertyGetAndLetRestoreCallerErrorHandlerFrame` in `class_runtime_test.go`.
+- The class Property Let configures a local GoTo handler, raises a controlled error, resumes at the following assignment, and updates its backing field. Property Get independently configures Resume Next, handles its own raised error, and returns the expected value.
+- The caller has its own named error handler configured before both accessor invocations. The test asserts the accessor-local modes do not leak, the caller's handler configuration is restored, the result is correct, and call/execution stacks are empty afterward.
+- Test commit: `798902e`. This adds regression coverage only; existing `invokeProcedure` frame save/restore remains the implementation boundary.
+- Validation remains unconfirmed: this session has no local Go execution, and recent Actions jobs expose no steps/logs despite reporting failure.
+- Next: add equivalent Property Set/object-reference accessor coverage, then class method -> nested accessor -> caller error propagation tests. Do not refactor frame state until these cases run under a working Go 1.23 CI job.
+
+---
+
 ## 2026-12-05 — Recursive procedure handler-frame isolation
 
 - Added `TestCalleeRestoresCallersPendingResumeContinuations` in `procedure_error_state_test.go`: seeds caller statement/retry/loop continuation state, runs a callee that configures `On Error Resume Next` and handles its own error, then asserts all caller continuation identities and caller error mode are restored. Test commit: `2fa2478`.
