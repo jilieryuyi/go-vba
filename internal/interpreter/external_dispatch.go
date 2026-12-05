@@ -22,6 +22,11 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 	if len(slots) != len(member.Parameters) {
 		return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: member %s expects %d bound parameter slots, got %d", member.Name, len(member.Parameters), len(slots))
 	}
+	if strings.TrimSpace(bound.TypeIdentity.Library.GUID) != "" &&
+		bound.TypeIdentity.Library.Key() != bound.LibraryIdentity {
+		return runtime.DispatchRequest{}, fmt.Errorf("external dispatch: declaring type identity belongs to library %q, binding belongs to %q",
+			bound.TypeIdentity.Library.Key(), bound.LibraryIdentity)
+	}
 
 	invokeKind, err := dispatchInvokeKind(member.InvokeKind)
 	if err != nil {
@@ -55,6 +60,9 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 		HasDISPID:                  member.HasDISPID,
 		InvokeKind:                 invokeKind,
 		Arguments:                  make([]runtime.DispatchArgument, len(slots)),
+	}
+	if strings.TrimSpace(bound.TypeIdentity.Library.GUID) != "" {
+		request.TypeIdentity = bound.TypeIdentity.Key()
 	}
 	for i, slot := range slots {
 		parameter := member.Parameters[i]
