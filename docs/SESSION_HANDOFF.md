@@ -780,3 +780,9 @@ undefined
 - Added `validateObjectArrayElementTypes` and invoke it before replacing a UDT object-array field. Every allocated element is checked against the declared object type and project identity; `Nothing` remains valid, consistent with object-reference semantics. The field is only updated after validation succeeds.
 - Added `TestTypedObjectUDTArrayFieldWholeAssignmentValidatesElements`: incompatible whole-array replacement is rejected without mutating the original field, while a compatible array replacement succeeds.
 - Production fix commit: `d40df794`; regression test commits: `79309342` and syntax-fixture correction `369ae091`.
+
+
+### CI follow-up — whole-array UDT object field assignment
+
+- Actions run `47573417494` for regression fixture commit `369ae091` failed before runner startup.
+- Both jobs report `runner_id: 0` and empty `steps`; no Go compilation or tests ran. The new regression is therefore not yet verified by CI.
