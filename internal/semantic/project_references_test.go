@@ -1086,6 +1086,31 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 		children.Array.Element.Name != "Child" || children.Array.Element.ProjectIdentity != library.Identity() {
 		t.Fatalf("imported UDT array element = %#v, want library Child type", children.Array)
 	}
+	if children.Type.Kind != UserDefinedType || children.Type.Name != "Child" ||
+		children.Type.ProjectIdentity != library.Identity() {
+		t.Fatalf("imported UDT field type = %#v, want library Child type", children.Type)
+	}
+
+	validEnumIndex := &ast.BinaryExpression{
+		Left: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "Limits"}, Name: "Max"},
+		Operator: token.Token{Lexeme: "-"},
+		Right: integer("1"),
+	}
+	if _, err := analysis.Scopes.ResolveUDTArrayFieldPath("Main", "Record", "EnumItems", []ast.Expression{validEnumIndex}); err != nil {
+		t.Fatalf("resolve imported UDT array with in-range constant Enum index: %v", err)
+	}
+	invalidEnumIndex := &ast.BinaryExpression{
+		Left: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "Limits"}, Name: "Max"},
+		Operator: token.Token{Lexeme: "+"},
+		Right: integer("2"),
+	}
+	if _, err := analysis.Scopes.ResolveUDTArrayFieldPath("Main", "Record", "EnumItems", []ast.Expression{invalidEnumIndex}); err == nil {
+		t.Fatal("expected out-of-range imported Enum constant index to be rejected")
+	}
+	// Non-constant indices are intentionally deferred to runtime bounds checks.
+	if _, err := analysis.Scopes.ResolveUDTArrayFieldPath("Main", "Record", "EnumItems", []ast.Expression{&ast.IdentifierExpression{Name: "runtimeIndex"}}); err != nil {
+		t.Fatalf("runtime-dependent index should be deferred: %v", err)
+	}
 	if got := children.Array.Bounds[0]; got != (ArrayDimension{Lower: 0, Upper: 4}) {
 		t.Fatalf("Children bounds = %#v, want 0 To 4", got)
 	}
