@@ -1,3 +1,13 @@
+## 2026-12-05 — Mixed loop continuation and Resume Label coverage
+
+- Added nested host-object For Each recovery test; both enumerator factories must be called exactly once across Resume.
+- Added Do While containing While/Wend recovery coverage.
+- Added Resume Label test asserting Resume Done abandons the active loop callback and does not continue the loop.
+- Commits: 43c6561d750afc1b75ff45bd056a31336e8d0f80, 9d6468a16c1dc0479b0fa8ce8f310def6c9b5492, 0ee27cb81f50218bca51ae8ff058d007503b2985, 4ac3b03ab412cef1d92f437d95f7d3fd66994a27, 05403885b377ae98034228bf0b342064dca179c5.
+- Validation pending: no actual Go test execution has been confirmed; recent Actions job records lack logs.
+- Next: test Resume Label cleanup of error and retry state, errors in Do pre/post conditions, and For Each nested under Do.
+---
+
 ## 2026-12-05 — Repeated Resume Next and mixed-loop coverage
 
 - Added a repeated Resume Next scenario where the restored tail faults a second time, requiring a second handler invocation while retaining the active For-loop continuation.
