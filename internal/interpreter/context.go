@@ -4326,7 +4326,7 @@ func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault boo
 				// behind that newly registered inner continuation.
 				rearmed := c.resumeLoopContinuation
 				if rearmed != nil {
-					c.resumeLoopContinuation = nil
+					c.resumeLoopContinuation = rearmed
 					c.pushLoopContinuation(continuation)
 				}
 				return err
