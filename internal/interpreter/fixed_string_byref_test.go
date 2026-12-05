@@ -58,3 +58,46 @@ func TestStandardProcedureByRefFixedStringArrayElementPreservesWidth(t *testing.
 		t.Fatalf("values(1) = %q, %v; want %q", actual, err, "abc  ")
 	}
 }
+
+
+func TestStandardProcedureByRefFixedStringUDTFieldPreservesWidth(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "FixedStringByRefUDTField",
+		"Private Type Record\nName As String * 5\nEnd Type\nPrivate record As Record\nPrivate source As String\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nLSet target = source\nEnd Sub",
+		"Assign record.Name")
+	record, err := module.variables.Get("record")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := record.Field("Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "abc  " {
+		t.Fatalf("record.Name = %q, %v; want %q", actual, err, "abc  ")
+	}
+}
+
+func TestStandardProcedureByRefFixedStringFieldOnUDTArrayElementPreservesWidth(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "FixedStringByRefUDTArrayField",
+		"Private Type Record\nName As String * 5\nEnd Type\nPrivate records(0 To 1) As Record\nPrivate source As String\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nLSet target = source\nEnd Sub",
+		"Assign records(1).Name")
+	records, err := module.variables.Get("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := records.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := record.Field("Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "abc  " {
+		t.Fatalf("records(1).Name = %q, %v; want %q", actual, err, "abc  ")
+	}
+}
