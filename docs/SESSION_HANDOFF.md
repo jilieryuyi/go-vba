@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index ByRef setter write-back
+
+- Added a two-index default Property Put regression test. Both index arguments are ByRef and are supplied by name in reverse order.
+- Host-side writes through both references are asserted against the original VBA variables; dispatch order and RHS placement are also checked.
+- Commit: `c1bf1b4cea1a018160fb0007a037e8f49787ab39`.
+- CI must still be treated as unverified unless Go test steps execute on a runner.
+- Next: multi-index side-effect expression evaluation order and exactly-once semantics.
+
+---
+
 ## 2026-12-05 — Multi-index default setter coverage
 
 - Added a write-only default-property test with two named indices, intentionally supplied in reverse order.
