@@ -2244,6 +2244,9 @@ func TestExternalDispatchContainsHostPanicAndPreservesErrorIdentity(t *testing.T
 	if !errors.Is(err, panicCause) {
 		t.Fatalf("dispatch error = %v, want original panic cause to remain discoverable", err)
 	}
+	if !strings.Contains(err.Error(), "IPanicDispatch.Ping") || !strings.Contains(err.Error(), "method") {
+		t.Fatalf("dispatch error = %v, want type/member and invocation context", err)
+	}
 }
 
 func TestExternalDispatchContainsNonErrorHostPanic(t *testing.T) {
@@ -2275,6 +2278,9 @@ func TestExternalDispatchContainsNonErrorHostPanic(t *testing.T) {
 	if !strings.Contains(err.Error(), "host panic value") {
 		t.Fatalf("dispatch error = %v, want panic payload in diagnostic", err)
 	}
+	if !strings.Contains(err.Error(), "IPanicDispatch.Ping") || !strings.Contains(err.Error(), "method") {
+		t.Fatalf("dispatch error = %v, want type/member and invocation context", err)
+	}
 }
 
 func TestExternalPropertyGetContainsHostPanic(t *testing.T) {
@@ -2305,6 +2311,9 @@ func TestExternalPropertyGetContainsHostPanic(t *testing.T) {
 	if !strings.Contains(err.Error(), "getter panic") {
 		t.Fatalf("property getter error = %v, want panic payload", err)
 	}
+	if !strings.Contains(err.Error(), "IPanicProperty.Caption") || !strings.Contains(err.Error(), "property-get") {
+		t.Fatalf("property getter error = %v, want type/member and invocation context", err)
+	}
 }
 
 func TestExternalPropertyPutContainsHostPanic(t *testing.T) {
@@ -2334,5 +2343,8 @@ func TestExternalPropertyPutContainsHostPanic(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "setter panic") {
 		t.Fatalf("property setter error = %v, want panic payload", err)
+	}
+	if !strings.Contains(err.Error(), "IPanicProperty.Caption") || !strings.Contains(err.Error(), "property-put") {
+		t.Fatalf("property setter error = %v, want type/member and invocation context", err)
 	}
 }
