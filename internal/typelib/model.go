@@ -435,11 +435,15 @@ func validatePropertyAccessorFamilies(typ *Type) error {
 func sameAutomationPropertyIndexParameters(left, right *Member) bool {
 	leftParameters, rightParameters := visibleAutomationPropertyParameters(left), visibleAutomationPropertyParameters(right)
 	if left.InvokeKind == InvokePropertyPut || left.InvokeKind == InvokePropertyPutRef {
-		if len(leftParameters) == 0 { return false }
+		if len(leftParameters) == 0 {
+			return false
+		}
 		leftParameters = leftParameters[:len(leftParameters)-1]
 	}
 	if right.InvokeKind == InvokePropertyPut || right.InvokeKind == InvokePropertyPutRef {
-		if len(rightParameters) == 0 { return false }
+		if len(rightParameters) == 0 {
+			return false
+		}
 		rightParameters = rightParameters[:len(rightParameters)-1]
 	}
 	if len(leftParameters) != len(rightParameters) {
