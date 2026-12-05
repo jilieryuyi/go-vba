@@ -4378,6 +4378,25 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 		if statement.PreCondition != nil {
 			matched, err := c.evaluateLoopCondition(statement.PreCondition)
 			if err != nil {
+				// A precondition fault occurs before this iteration's body.
+				// Resume retries the condition; Resume Next skips the Do
+				// statement. Do not re-enter executeDo and evaluate it twice.
+				c.pushLoopContinuation(func(skipFault bool) error {
+					if skipFault {
+						return nil
+					}
+					retried, retryErr := c.evaluateLoopCondition(statement.PreCondition)
+					if retryErr != nil {
+						return retryErr
+					}
+					if statement.PreUntil {
+						retried = !retried
+					}
+					if !retried {
+						return nil
+					}
+					return c.executeDoIteration(statement)
+				})
 				return err
 			}
 			if statement.PreUntil {
@@ -4387,52 +4406,21 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 				return nil
 			}
 		}
-
-		if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, true, func() error {
-			// The current iteration's precondition has already been evaluated.
-			// Resume after the body must evaluate only the postcondition before
-			// beginning another iteration.
-			if statement.PostCondition != nil {
-				matched, conditionErr := c.evaluateLoopCondition(statement.PostCondition)
-				if conditionErr != nil {
-					return conditionErr
-				}
-				if statement.PostUntil {
-					matched = !matched
-				}
-				if !matched {
-					return nil
-				}
-			}
-			return c.executeDo(statement)
-		}); err != nil {
+		if err := c.executeDoIteration(statement); err != nil {
 			return err
 		}
+	}
+}
 
+// executeDoIteration executes one iteration after its precondition has
+// succeeded. Keeping this separate lets Resume retry a failed precondition
+// without evaluating it twice or replaying earlier loop work.
+func (c *EvaluationContext) executeDoIteration(statement *ast.DoStatement) error {
+	if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, true, func() error {
 		if statement.PostCondition != nil {
-			matched, err := c.evaluateLoopCondition(statement.PostCondition)
-			if err != nil {
-				// The body has already completed. Resume must retry the
-				// postcondition, not restart the whole Do statement and execute
-				// the body a second time. Resume Next treats the failed
-				// postcondition as skipped and leaves the loop.
-				c.pushLoopContinuation(func(skipFault bool) error {
-					if skipFault {
-						return nil
-					}
-					retried, retryErr := c.evaluateLoopCondition(statement.PostCondition)
-					if retryErr != nil {
-						return retryErr
-					}
-					if statement.PostUntil {
-						retried = !retried
-					}
-					if !retried {
-						return nil
-					}
-					return c.executeDo(statement)
-				})
-				return err
+			matched, conditionErr := c.evaluateLoopCondition(statement.PostCondition)
+			if conditionErr != nil {
+				return conditionErr
 			}
 			if statement.PostUntil {
 				matched = !matched
@@ -4441,7 +4429,44 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 				return nil
 			}
 		}
+		return c.executeDo(statement)
+	}); err != nil {
+		return err
 	}
+
+	if statement.PostCondition != nil {
+		matched, err := c.evaluateLoopCondition(statement.PostCondition)
+		if err != nil {
+			// The body has already completed. Resume must retry the
+			// postcondition, not restart the whole Do statement and execute
+			// the body a second time. Resume Next treats the failed
+			// postcondition as skipped and leaves the loop.
+			c.pushLoopContinuation(func(skipFault bool) error {
+				if skipFault {
+					return nil
+				}
+				retried, retryErr := c.evaluateLoopCondition(statement.PostCondition)
+				if retryErr != nil {
+					return retryErr
+				}
+				if statement.PostUntil {
+					retried = !retried
+				}
+				if !retried {
+					return nil
+				}
+				return c.executeDo(statement)
+			})
+			return err
+		}
+		if statement.PostUntil {
+			matched = !matched
+		}
+		if !matched {
+			return nil
+		}
+	}
+	return nil
 }
 
 func (c *EvaluationContext) evaluateLoopCondition(expression ast.Expression) (bool, error) {
