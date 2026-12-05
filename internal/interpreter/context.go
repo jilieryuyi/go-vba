@@ -2878,6 +2878,38 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		}
 		_, err := c.builtinRandomize(arguments)
 		return err
+	case *ast.LSetStatement:
+		if node == nil || node.Target == nil || node.Value == nil {
+			return ErrInvalidAssignment
+		}
+		target, err := c.resolveLValue(node.Target)
+		if err != nil {
+			return err
+		}
+		destination, err := target.currentValue()
+		if err != nil {
+			return err
+		}
+		source, err := c.Evaluate(node.Value)
+		if err != nil {
+			return err
+		}
+		if destination.Kind() != runtime.UserDefinedKind || source.Kind() != runtime.UserDefinedKind {
+			return fmt.Errorf("LSet: current implementation requires source and destination UDT values")
+		}
+		destinationLayout, ok := c.registeredVBAUDTLayout(destination)
+		if !ok {
+			return fmt.Errorf("LSet: destination UDT has no explicitly registered byte layout")
+		}
+		sourceLayout, ok := c.registeredVBAUDTLayout(source)
+		if !ok {
+			return fmt.Errorf("LSet: source UDT has no explicitly registered byte layout")
+		}
+		updated, err := LSetVBAUDTValue(destinationLayout, destination, sourceLayout, source)
+		if err != nil {
+			return err
+		}
+		return target.assignValue(updated, ast.LetAssignment)
 	case *ast.AssignmentStatement:
 		if handled, assignErr := c.tryAssignRegisteredExternalExpression(node.Target, node.Value, node.Kind); handled {
 			return assignErr
