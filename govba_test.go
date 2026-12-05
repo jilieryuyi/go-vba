@@ -879,8 +879,8 @@ End Sub`
 	if n, err := got.Int64(); err != nil || n != 0 {
 		t.Fatalf("array element after compensation = %d, err=%v; want original 0", n, err)
 	}
-	if scalarCell.writes != 1 {
-		t.Fatalf("scalar failed write calls = %d; want 1", scalarCell.writes)
+	if scalarCell.writes != 2 {
+		t.Fatalf("scalar failed write/compensation calls = %d; want 2", scalarCell.writes)
 	}
 	if arrayCell.leases != 0 {
 		t.Fatalf("array lease count after compensation = %d; want released", arrayCell.leases)
