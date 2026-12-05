@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -306,6 +307,97 @@ func (r *hostArgumentLocationRegistry) forInput(inputIndex int) *hostArgumentLoc
 	return r.byInput[inputIndex]
 }
 
+
+// hostArgumentTransactionPlan is the invocation-local, complete transaction
+// location set. It is created before any Host value read.
+type hostArgumentTransactionPlan struct {
+	coordinator runtime.HostArgumentTransactionCoordinator
+	domain string
+	locations []runtime.HostArgumentTransactionLocation
+	byInput map[int]runtime.HostArgumentTransactionLocation
+}
+
+func snapshotHostArgumentTransactionPlan(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int, identities map[int]string) (*hostArgumentTransactionPlan, bool, error) {
+	plan := &hostArgumentTransactionPlan{byInput: make(map[int]runtime.HostArgumentTransactionLocation)}
+	hasCapability := false
+	for inputIndex, parameterIndex := range positions {
+		if parameterIndex < 0 || parameterIndex >= len(parameters) || parameters[parameterIndex] == nil ||
+			parameters[parameterIndex].Passing != ast.ByRef || inputIndex >= len(supplied) ||
+			supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
+		if _, ok := supplied[inputIndex].Reference.(runtime.HostArgumentTransactionReference); ok {
+			hasCapability = true
+		}
+	}
+	if !hasCapability {
+		return nil, false, nil
+	}
+
+	plan.locations = make([]runtime.HostArgumentTransactionLocation, 0, len(supplied))
+	seen := make(map[string]struct{}, len(supplied))
+	for inputIndex, parameterIndex := range positions {
+		if parameterIndex < 0 || parameterIndex >= len(parameters) || parameters[parameterIndex] == nil ||
+			parameters[parameterIndex].Passing != ast.ByRef || inputIndex >= len(supplied) ||
+			supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
+		if parameters[parameterIndex].IsArray || len(parameters[parameterIndex].Dimensions) != 0 {
+			return nil, true, fmt.Errorf("%w: Host transaction bridge currently supports scalar ByRef parameters only", ErrUnsupportedArgument)
+		}
+		provider, ok := supplied[inputIndex].TransactionReference.(runtime.HostArgumentTransactionReference)
+		if !ok || provider == nil {
+			return nil, true, fmt.Errorf("%w: every participating scalar ByRef argument must provide a transaction descriptor when any argument opts in", ErrUnsupportedArgument)
+		}
+		descriptor, err := safeHostArgumentTransactionDescriptor(provider)
+		if err != nil {
+			return nil, true, fmt.Errorf("describe Host transaction location for argument %d: %w", inputIndex+1, err)
+		}
+		if descriptor.Coordinator == nil || descriptor.CoordinatorID == "" || descriptor.DomainIdentity == "" ||
+			descriptor.Location.Identity == "" || isNilHostTransactionHandle(descriptor.Location.Handle) {
+			return nil, true, fmt.Errorf("%w: incomplete Host transaction descriptor for argument %d", ErrUnsupportedArgument, inputIndex+1)
+		}
+		if identities[inputIndex] != descriptor.Location.Identity {
+			return nil, true, fmt.Errorf("%w: transaction location identity for argument %d does not match the invocation alias identity", ErrUnsupportedArgument, inputIndex+1)
+		}
+		if plan.coordinator == nil {
+			plan.coordinator = descriptor.Coordinator
+			plan.domain = descriptor.DomainIdentity
+		} else if descriptor.CoordinatorID != plan.coordinator.Identity() || descriptor.DomainIdentity != plan.domain {
+			return nil, true, fmt.Errorf("%w: all Host ByRef transaction locations must share one coordinator and domain", ErrUnsupportedArgument)
+		}
+		plan.byInput[inputIndex] = descriptor.Location
+		if _, exists := seen[descriptor.Location.Identity]; !exists {
+			seen[descriptor.Location.Identity] = struct{}{}
+			plan.locations = append(plan.locations, descriptor.Location)
+		}
+	}
+	if len(plan.locations) == 0 {
+		return nil, true, fmt.Errorf("%w: transaction capability supplied without participating ByRef locations", ErrUnsupportedArgument)
+	}
+	return plan, true, nil
+}
+
+func safeHostArgumentTransactionDescriptor(provider runtime.HostArgumentTransactionReference) (descriptor runtime.HostArgumentTransactionDescriptor, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("transaction descriptor callback panicked: %v", recovered)
+		}
+	}()
+	return provider.HostArgumentTransactionDescriptor()
+}
+
+func isNilHostTransactionHandle(handle any) bool {
+	if handle == nil { return true }
+	value := reflect.ValueOf(handle)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
+
 // InvokePublicProcedureWithHostArguments invokes a public standard-module
 // procedure from a host adapter. Unlike InvokePublicProcedure, this entry point
 // accepts host-owned ByRef locations and applies their updates transactionally.
@@ -380,6 +472,11 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	argumentIdentity, locationRegistry, identityErr := snapshotHostArgumentLocations(parameters, supplied, positions)
 	if identityErr != nil {
 		return runtime.Variant{}, updated, identityErr
+	}
+
+	transactionPlan, transactionRequested, transactionPlanErr := snapshotHostArgumentTransactionPlan(parameters, supplied, positions, argumentIdentity)
+	if transactionPlanErr != nil {
+		return runtime.Variant{}, updated, transactionPlanErr
 	}
 
 	// Optional Host leases are acquired before metadata sampling and remain
@@ -496,6 +593,29 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		}
 	}
 
+	var hostTransaction runtime.HostArgumentTransaction
+	transactionCommitted := false
+	if transactionRequested {
+		var beginErr error
+		hostTransaction, beginErr = transactionPlan.coordinator.Begin(context.Background(), transactionPlan.domain, transactionPlan.locations)
+		if beginErr != nil {
+			return runtime.Variant{}, updated, fmt.Errorf("begin Host ByRef transaction: %w", beginErr)
+		}
+		if isNilHostArgumentTransaction(hostTransaction) {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: coordinator returned a nil transaction", ErrUnsupportedArgument)
+		}
+		defer func() {
+			if !transactionCommitted {
+				if rollbackErr := hostTransaction.Rollback(context.Background()); rollbackErr != nil {
+					err = errors.Join(err, fmt.Errorf("rollback Host ByRef transaction: %w", rollbackErr))
+				}
+			}
+			if closeErr := hostTransaction.Close(); closeErr != nil {
+				err = errors.Join(err, fmt.Errorf("close Host ByRef transaction: %w", closeErr))
+			}
+		}()
+	}
+
 	type hostStage struct {
 		reference runtime.ArgumentReference
 		original runtime.Variant
@@ -508,6 +628,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 		arrayVersion string
 		arrayMetadata runtime.ArrayArgumentMetadata
 		originalArrayMetadata runtime.ArrayArgumentMetadata
+		transactionLocation runtime.HostArgumentTransactionLocation
 	}
 	stages := make([]*hostStage, 0)
 	stageByKey := make(map[string]*hostStage)
@@ -640,6 +761,14 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 					inputIndex: inputIndex, arrayVersioned: candidate, arrayVersion: arrayVersion,
 					arrayMetadata: arrayMetadata.Clone(), originalArrayMetadata: arrayMetadata.Clone(),
 				}
+			} else if hostTransaction != nil {
+				transactionLocation := transactionPlan.byInput[inputIndex]
+				var readErr error
+				value, readErr = hostTransaction.Read(context.Background(), transactionLocation)
+				if readErr != nil {
+					return runtime.Variant{}, updated, fmt.Errorf("read transactional ByRef argument %s: %w", parameter.Name, readErr)
+				}
+				stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, transactionLocation: transactionLocation}
 			} else {
 				candidate, hasVersionedReference := input.Reference.(runtime.VersionedArgumentReference)
 				identity := argumentIdentity[inputIndex]
@@ -730,6 +859,22 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 	result, err = c.InvokePublicProcedure(moduleName, procedureName, projectArguments)
 	if err != nil {
 		return result, updated, err
+	}
+	if hostTransaction != nil {
+		for _, stage := range stages {
+			if stageErr := hostTransaction.Stage(context.Background(), stage.transactionLocation, stage.value.Clone()); stageErr != nil {
+				return result, updated, fmt.Errorf("stage transactional Host ByRef argument %d: %w", stage.inputIndex+1, stageErr)
+			}
+		}
+		if commitErr := hostTransaction.Commit(context.Background()); commitErr != nil {
+			return result, updated, fmt.Errorf("commit Host ByRef transaction: %w", commitErr)
+		}
+		transactionCommitted = true
+		hostWritesCommitted = true
+		for inputIndex, stage := range inputStage {
+			updated[inputIndex].Value = stage.value.Clone()
+		}
+		return result, updated, nil
 	}
 	for i, stage := range stages {
 		var writeErr error
@@ -995,6 +1140,17 @@ func equalHostArrayMetadata(left, right runtime.ArrayArgumentMetadata) bool {
 // snapshotHostArgumentLocations resolves each participating ByRef location
 // exactly once. The returned identity map and registry are invocation-local;
 // callers must not invoke adapter identity callbacks again during this call.
+func isNilHostArgumentTransaction(transaction runtime.HostArgumentTransaction) bool {
+	if transaction == nil { return true }
+	value := reflect.ValueOf(transaction)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
+
 func snapshotHostArgumentLocations(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int) (map[int]string, *hostArgumentLocationRegistry, error) {
 	identities := make(map[int]string, len(supplied))
 	registry := newHostArgumentLocationRegistry(len(supplied))
