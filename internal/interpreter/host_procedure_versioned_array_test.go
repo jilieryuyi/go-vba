@@ -2206,3 +2206,73 @@ func TestHostProcedureRejectsScalarArrayAliasBeforeHostReadsOrMetadata(t *testin
 			array.metadataCalls, array.snapshotCalls, array.legacyReads, array.compareCalls)
 	}
 }
+
+
+type typedAliasHostScalarReference struct {
+	identity string
+	value runtime.Variant
+	reads int
+	writes int
+}
+
+func (r *typedAliasHostScalarReference) ArgumentReferenceIdentity() string { return r.identity }
+func (r *typedAliasHostScalarReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+func (r *typedAliasHostScalarReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func TestHostProcedureScalarAliasesRequireMatchingDeclarations(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		firstType string
+		secondType string
+		wantErr bool
+	}{
+		{name: "same Long declaration", firstType: "Long", secondType: "Long"},
+		{name: "Integer versus Long", firstType: "Integer", secondType: "Long", wantErr: true},
+		{name: "Variant versus Long", firstType: "Variant", secondType: "Long", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const moduleName = "HostScalarAliasDeclarations"
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: moduleName,
+				Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+						{Name: "first", Type: &ast.TypeReference{Name: tc.firstType}, Passing: ast.ByRef},
+						{Name: "second", Type: &ast.TypeReference{Name: tc.secondType}, Passing: ast.ByRef},
+					}, nil, "first = first"),
+				},
+			}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			reference := &typedAliasHostScalarReference{identity: "one-host-scalar", value: runtime.Long(7)}
+			_, _, err := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Touch", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: reference},
+				{Value: runtime.Empty(), Reference: reference},
+			})
+			if tc.wantErr {
+				if err == nil || !errors.Is(err, ErrUnsupportedArgument) {
+					t.Fatalf("invocation error = %v, want ErrUnsupportedArgument", err)
+				}
+				if reference.reads != 0 || reference.writes != 0 {
+					t.Fatalf("Host reads/writes = %d/%d, want 0/0 for incompatible aliases", reference.reads, reference.writes)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("matching scalar aliases rejected: %v", err)
+			}
+			if reference.reads != 1 {
+				t.Fatalf("Host reads = %d, want one canonical read for the shared identity", reference.reads)
+			}
+		})
+	}
+}
