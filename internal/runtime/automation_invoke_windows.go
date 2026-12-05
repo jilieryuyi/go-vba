@@ -82,17 +82,22 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	runtime.KeepAlive(iidNull)
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(scope)
+	byRefErr := parameters.SyncByReferences()
 	fillErr := completeNativeEXCEPINFO(&exception)
 	if int32(uint32(hr)) < 0 {
 		info, copyErr := copyNativeEXCEPINFO(&exception)
 		cleanupErr := clearNativeEXCEPINFO(&exception)
 		invokeErr := NewAutomationExceptionError(int32(uint32(hr)), info)
-		combined := errors.Join(invokeErr, fillErr, copyErr, cleanupErr)
+		combined := errors.Join(invokeErr, byRefErr, fillErr, copyErr, cleanupErr)
 		hresult := uint32(hr)
 		if hresult == 0x80020005 || hresult == 0x80020004 {
 			return Variant{}, fmt.Errorf("IDispatch::Invoke failed at argument index %d: %w", argumentError, combined)
 		}
 		return Variant{}, combined
+	}
+	if byRefErr != nil {
+		_ = clearNativeEXCEPINFO(&exception)
+		return Variant{}, fmt.Errorf("write back successful Invoke ByRef arguments: %w", byRefErr)
 	}
 	if fillErr != nil {
 		_ = clearNativeEXCEPINFO(&exception)
