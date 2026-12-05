@@ -126,7 +126,7 @@ func TestPublicHostTransactionAdapterCachesDescriptorPanic(t *testing.T) {
 type bridgeInvalidCoordinator struct { identity string }
 func (c bridgeInvalidCoordinator) Identity() string { return c.identity }
 func (bridgeInvalidCoordinator) Begin(context.Context, string, []HostArgumentLocation) (HostArgumentTransaction, error) {
-	return externalTransaction{}, nil
+	return &bridgeTestTransaction{}, nil
 }
 
 func TestPublicHostTransactionAdapterRejectsIncompleteDescriptorIdentity(t *testing.T) {
@@ -219,9 +219,7 @@ func TestPublicHostTransactionAdapterCachesCoordinatorIdentityPanic(t *testing.T
 	if err != nil { t.Fatal(err) }
 	coordinator := &bridgeCoordinatorIdentityPanic{}
 	reference := &bridgeTestReference{coordinator: &bridgeTestCoordinator{transaction: &bridgeTestTransaction{}}, location: location}
-	_ = coordinator
 	referenceWithPanic := &bridgeCoordinatorPanicReference{bridgeTestReference: reference, coordinator: coordinator}
-	_ = reference
 	adapted, err := adaptPublicHostArgumentReference(referenceWithPanic)
 	if err != nil { t.Fatalf("adapt reference: %v", err) }
 	provider := adapted.(runtime.HostArgumentTransactionReference)
