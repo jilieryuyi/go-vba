@@ -8902,3 +8902,14 @@
 - Alias-identity hardening: the key now also includes the resolved TypeLib type name and the member's DISPID-presence/value pair. This prevents same-named members on distinct imported interfaces of one host object from being merged accidentally. Fix commit: `cebd314f47ef9f95c5ffd7ada716107618a20041`.
 
 - Further alias-key hardening scopes identity to the resolved TypeLib type name and the member's DISPID presence/value, preventing same-named members on distinct interfaces from being merged. The key builder treats `ExternalArgument.Value` as the semantic layer's opaque `any`, cloning it only when it is a `runtime.Variant`. Added focused tests for equivalent descriptors, case-insensitive member names, different TypeLib types, and different DISPIDs. Commits: scope `cebd314f47ef9f95c5ffd7ada716107618a20041`; value-type correction `4ef53f72ca27b69c51af049d5d32f01f22fd352f`, `21f3773c9bea05f0bbcef3584d199b92d9ee3481`; regression `01bea3ab640e8790c2cc2009dd2e4121a57746d1`.
+
+
+## 2026-12-05 — Automation property alias identity boundary matrix
+
+- Added `TestExternalPropertyReferenceIdentitySeparatesDISPIDPresenceAndArgumentShape` to protect the final TypeLib-scoped property alias key.
+- The regression distinguishes absent DISPID from explicitly-present DISPID zero, and verifies that case-insensitive equivalent names share identity while different index names, values, or Missing state do not.
+- This complements the existing TypeLib type/DISPID-value and cloned-Variant coverage; it does not broaden identity to transient ByRef wrapper addresses.
+- Test commit: `d8c80b78647b217b2de17420e63fb1f6088796c9`.
+- Verification: latest push workflow for the preceding head (`71fbb597`) completed as failure before usable test evidence was available; this new test is committed but not claimed as executed or passing. Re-run on a functioning Go 1.23 runner.
+
+Next implementation batch: exercise the same identity contract through the end-to-end chained indexed-property ByRef path, including absent-vs-present DISPID metadata and two independently-created proxies over one logical location. Then return to the outstanding Host array declaration identity matrix (UDT/Enum nested element identity and bounds/rank conflicts), while keeping Go test/race/vet status explicitly unverified until Actions executes real steps.
