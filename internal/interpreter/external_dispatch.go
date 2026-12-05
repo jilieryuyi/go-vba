@@ -83,7 +83,9 @@ func BuildExternalDispatchRequest(bound *semantic.BoundExternalMember, slots []s
 			Named:                         slot.Named,
 			IsPropertyValue:               i == propertyValueIndex,
 			Missing:                       slot.Missing || parameter.IsLCID || parameter.IsRetval,
-			ByReference:                   parameter.ByReference,
+			// An omitted Optional ByRef parameter has no caller storage; it must
+			// be marshaled as the Missing sentinel, not as an invalid ByRef slot.
+			ByReference:                   parameter.ByReference && !slot.Missing,
 			Direction:                     string(parameter.Direction),
 			Optional:                      parameter.Optional,
 			HasDefault:                    parameter.HasDefault,
