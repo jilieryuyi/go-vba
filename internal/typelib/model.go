@@ -87,10 +87,12 @@ const (
 	CallConventionFastCall CallingConvention = "fastcall"
 	CallConventionCDecl   CallingConvention = "cdecl"
 	CallConventionPascal  CallingConvention = "pascal"
-	CallConventionMacro   CallingConvention = "macro"
-	CallConventionStdCall CallingConvention = "stdcall"
-	CallConvention市      CallingConvention = "syscall"
-	CallConventionMPW     CallingConvention = "mpw"
+	CallConventionMacro     CallingConvention = "macro"
+	CallConventionStdCall   CallingConvention = "stdcall"
+	CallConventionSysCall   CallingConvention = "syscall"
+	CallConventionMPW       CallingConvention = "mpw"
+	CallConventionMPWCDecl  CallingConvention = "mpw-cdecl"
+	CallConventionFPFastCall CallingConvention = "fpfastcall"
 	CallConventionPPC     CallingConvention = "ppc"
 )
 
@@ -101,7 +103,7 @@ const (
 	CallingConvention CallingConvention
 	FunctionFlags uint16
 	OptionalParameterCount int16
-	VTableOffset uint32
+	VTableOffset int16
 	HasVTableOffset bool
 	DISPID     int32
 	HasDISPID  bool
