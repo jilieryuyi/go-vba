@@ -1,3 +1,13 @@
+## 2026-12-05 — External dispatch panic diagnostics handoff
+
+- Panic diagnostics now identify the Type Library type/member and invoke kind, with DISPID included when the registered request has one.
+- Method, Property Get, and Property Put regression cases assert both panic containment and operation context.
+- Commits: `84dc8917ec6b8c312fa7c002a1ef49510f0b6fd0` (contextual error) and `2455d6a77caa77849d9e8adcd902df831791617e` (tests).
+- No successful Go 1.23 execution is available; recent Actions failures expose no executed steps/logs.
+- Next: check latest workflow diagnostics; then continue HostError/Err propagation coverage and validate the entire external dispatch path on a functioning runner.
+
+---
+
 ## 2026-12-05 — Mixed scalar/array cleanup handoff
 
 - Added failure-injection coverage for a mixed ByRef call: scalar Stage succeeds, StageArray returns an error, then Rollback and Close both return errors.
