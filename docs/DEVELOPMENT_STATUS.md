@@ -1,3 +1,10 @@
+## 2026-12-06 — Coordinator admission ordering
+
+- [x] Reserve the shared project-execution frame before allocating persistent Static-local storage.
+- This prevents a rejected coordinator entry from leaving newly allocated Static state behind.
+- Commit: `1d4795ac`.
+- Local Go tests were not executed; Actions has not provided actionable runner-step diagnostics.
+
 ## 2026-12-06 — Static frame setup validation follow-up
 
 - Corrected the Static environment attachment point: it now occurs in `invokeProcedureDeclaration` only after Function/Property Get return-slot validation; `ExecuteModule` remains unchanged.
