@@ -2706,8 +2706,12 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			var returnType *ast.TypeReference
+			if test.procedureKind == ast.FunctionProcedure || test.procedureKind == ast.PropertyGetProcedure {
+				returnType = &ast.TypeReference{Name: "Long"}
+			}
 			module := &ast.Module{Name: "ExitSignalMatrix", Declarations: []ast.Declaration{
-				procedure("CheckExit", test.procedureKind, nil, nil, test.statement),
+				procedure("CheckExit", test.procedureKind, nil, returnType, test.statement),
 			}}
 			if err := ctx.RegisterModule(module); err != nil {
 				t.Fatalf("register module: %v", err)
