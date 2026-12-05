@@ -75,6 +75,9 @@ func (value AutomationValue) validateDepth(depth int) error {
 		}
 		return current.Validate()
 	}
+	if value.Reference != nil {
+		return fmt.Errorf("non-ByRef Automation value must not carry a reference cell")
+	}
 	if value.VARTYPE&AutomationVTArray != 0 {
 		if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
 			return fmt.Errorf("unsupported Automation SAFEARRAY VARTYPE %#x", value.VARTYPE)
