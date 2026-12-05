@@ -9571,3 +9571,4 @@
 - Added tests for nested numeric-string conversion, rejection of non-convertible nested elements without mutation, and UDT field coercion.
 - CI has not yet reported a passing run for this change; local Go tests were not executed in this environment.
 - Additional regression: assigning an array of UDTs now verifies and coerces scalar fields inside each UDT element; an invalid nested scalar rejects the whole field assignment without mutating the previously stored array.
+- ReDim Preserve regression coverage now exercises recursive coercion of nested typed-array leaves and verifies that a failed conversion leaves the source array unchanged.
