@@ -27,8 +27,10 @@ func TestDifferentInterfaceViewsRetainIdentityThroughNestedByRefForwarding(t *te
 					{Name: "right", Type: &ast.TypeReference{Name: "INestedRightView", IsObject: true}, Passing: ast.ByRef},
 				},
 				Body: parseStatementsForContext(
-					"If Not (left Is right) Then\n" +
-						"    Err.Raise 5\n" +
+					"If left Is right Then\n" +
+						"    Set left = right\n" +
+						"Else\n" +
+						"    Set left = Nothing\n" +
 						"End If",
 				),
 			},
