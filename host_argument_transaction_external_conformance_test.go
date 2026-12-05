@@ -683,3 +683,45 @@ func TestExternalHostAdapterRejectsMixedScalarArrayConflictWithoutPartialCommit(
 		t.Fatalf("lifecycle = Commit:%d Rollback:%d Close:%d, want 0/0/1 after conflict", store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+type conformanceIdentityReference struct { *conformanceReference }
+
+func (r *conformanceIdentityReference) ArgumentReferenceIdentity() string {
+	return r.location.Identity()
+}
+
+func TestExternalHostAdapterSessionDeduplicatesAliasedByRefLocation(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(10)},
+		versions: map[string]uint64{"doc:cell:A1": 1},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	base := &conformanceReference{coordinator: coordinator, domain: "document-1", location: location}
+	alias := &conformanceIdentityReference{conformanceReference: base}
+
+	session := govba.NewSession()
+	source := `Public Sub IncrementAliases(ByRef firstValue As Long, ByRef secondValue As Long)
+    firstValue = firstValue + 1
+    secondValue = secondValue + 1
+End Sub`
+	if err := session.RegisterModule("ExternalAlias", source); err != nil { t.Fatalf("register module: %v", err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "ExternalAlias", "IncrementAliases", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: alias},
+		{Value: govba.Empty(), Reference: alias},
+	})
+	if err != nil { t.Fatalf("invoke aliased ByRef procedure: %v", err) }
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, _ := store.values["doc:cell:A1"].Int64()
+	if value != 12 { t.Fatalf("aliased location value = %d, want 12", value) }
+	if store.versions["doc:cell:A1"] != 2 {
+		t.Fatalf("aliased location version = %d, want one increment", store.versions["doc:cell:A1"])
+	}
+	if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/1/0/1",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
