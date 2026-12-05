@@ -335,3 +335,46 @@ func TestStandardProcedureMixedByRefByValFixedStringSameArgumentIsIsolated(t *te
 		t.Fatalf("caller value = %q, %v; want ByRef write-back %q with ByVal alias isolated", actual, err, "  abc")
 	}
 }
+
+
+func TestStandardProcedureMixedFixedStringArrayElementAliasesAndByValSnapshot(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "MixedFixedStringArrayElementAliases",
+		"Private values(0 To 1) As String * 5\nPrivate source As String\n"+
+			"Private Sub Mutate(ByRef first As String * 5, ByRef second As String * 5, ByVal snapshot As String * 5)\n"+
+			"LSet first = source\nRSet second = \"xy\"\nRSet snapshot = \"zzzz\"\nEnd Sub",
+		"Mutate values(1), values(1), values(1)")
+	values, err := module.variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := values.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "   xy" {
+		t.Fatalf("values(1) = %q, %v; want %q after aliased ByRef writes and isolated ByVal write", actual, err, "   xy")
+	}
+}
+
+func TestStandardProcedureForwardedMixedFixedStringArrayElementAliasesAndByValSnapshot(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "ForwardedMixedFixedStringArrayElementAliases",
+		"Private values(0 To 1) As String * 5\nPrivate source As String\n"+
+			"Private Sub Mutate(ByRef first As String * 5, ByRef second As String * 5, ByVal snapshot As String * 5)\n"+
+			"LSet first = source\nRSet second = \"xy\"\nRSet snapshot = \"zzzz\"\nEnd Sub\n"+
+			"Private Sub Forward(ByRef first As String * 5, ByRef second As String * 5, ByVal snapshot As String * 5)\n"+
+			"Mutate first, second, snapshot\nEnd Sub",
+		"Forward values(1), values(1), values(1)")
+	values, err := module.variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := values.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "   xy" {
+		t.Fatalf("values(1) = %q, %v; want %q after forwarded aliased ByRef writes and isolated ByVal write", actual, err, "   xy")
+	}
+}
