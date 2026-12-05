@@ -3637,3 +3637,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Exercise the parameter topology through an intermediate procedure frame.
 - [ ] Obtain actionable CI output and a successful focused/full Go 1.23 run.
 - [ ] Add equivalent coverage for fixed-width String array elements and nested UDT fields.
+
+
+## 2026-12-06 — Fixed-width String array-element mixed binding
+
+- [x] Add direct mixed ByRef-alias/ByVal-snapshot coverage for a fixed-width String array element.
+- [x] Add multi-frame forwarding coverage for the same array-element identity.
+- [ ] Obtain actionable CI output and successful focused/full Go 1.23 test results.
+- [ ] Combine named/optional arguments with mixed ByRef/ByVal array-element binding.
