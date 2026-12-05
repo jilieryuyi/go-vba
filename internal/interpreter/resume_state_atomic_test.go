@@ -39,3 +39,37 @@ func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 		t.Fatal("invalid Resume label executed the pending loop continuation")
 	}
 }
+
+func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.handlerActive = true
+	ctx.resumeIndex = 0
+
+	pending := ast.Statement(&ast.OnErrorStatement{Mode: ast.OnErrorResumeNext})
+	ctx.resumeContinuation = []ast.Statement{pending}
+	ctx.resumeRetryContinuation = []ast.Statement{pending}
+	loopContinuationCalled := false
+	ctx.resumeLoopContinuation = func(bool) error {
+		loopContinuationCalled = true
+		return nil
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Resume RecoveryComplete\nRecoveryComplete:")); err != nil {
+		t.Fatalf("Resume to a valid label: %v", err)
+	}
+	if len(ctx.resumeContinuation) != 0 {
+		t.Fatalf("Resume label retained %d nested continuation statements", len(ctx.resumeContinuation))
+	}
+	if len(ctx.resumeRetryContinuation) != 0 {
+		t.Fatalf("Resume label retained %d retry continuation statements", len(ctx.resumeRetryContinuation))
+	}
+	if ctx.resumeLoopContinuation != nil {
+		t.Fatal("Resume label retained a pending loop continuation")
+	}
+	if loopContinuationCalled {
+		t.Fatal("Resume label executed a loop continuation instead of jumping to its target")
+	}
+	if ctx.handlerActive {
+		t.Fatal("successful Resume label left the error handler active")
+	}
+}
