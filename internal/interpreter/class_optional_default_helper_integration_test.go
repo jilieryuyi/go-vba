@@ -11,18 +11,14 @@ func TestClassOptionalDefaultCanCallPrivateHelperInDeclaringClass(t *testing.T) 
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 
+	helper := procedure("GetSeed", ast.FunctionProcedure, nil, longType, "GetSeed = 40")
+	helper.Access = ast.PrivateAccess
 	classModule := &ast.Module{
 		Name: "OptionalDefaultService",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			procedure("GetSeed", ast.FunctionProcedure, nil, longType, "GetSeed = 40"),
-			{
-				// A class-local default expression may call another member of
-				// the declaring class, including a Private helper.
-			},
-		},
-	}
-	classModule.Declarations[1] = &ast.ProcedureDeclaration{
+			helper,
+			&ast.ProcedureDeclaration{
 		Access: ast.PublicAccess,
 		Kind: ast.FunctionProcedure,
 		Name: "DefaultValue",
