@@ -558,7 +558,6 @@ func TestParseErrorStatementRequiresNumber(t *testing.T) {
 	}
 }
 
-
 func TestParseOnErrorGoToMinusOne(t *testing.T) {
 	statements := parseStatements(t, "On Error GoTo -1")
 	if len(statements) != 1 {
