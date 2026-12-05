@@ -1659,3 +1659,50 @@ func TestOnErrorResumeComposesNestedForEachEnumerators(t *testing.T) {
 		t.Fatalf("enumerator factories called outer=%d inner=%d; want exactly once each", outer.calls, inner.calls)
 	}
 }
+
+
+func TestOnErrorResumeComposesDoAndWhileContinuations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"total": runtime.Long(0),
+		"i": runtime.Long(0),
+		"j": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Do While i < 2\n" +
+			"i = i + 1\n" +
+			"While j < 2\n" +
+			"j = j + 1\n" +
+			"counter = counter + 1\n" +
+			"total = total + i * j / divisor\n" +
+			"Wend\n" +
+			"j = 0\n" +
+			"Loop\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 1\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should compose Do and While continuations: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 4, "total": 9, "i": 2, "j": 0,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
