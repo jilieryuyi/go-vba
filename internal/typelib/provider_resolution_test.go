@@ -125,3 +125,22 @@ func TestResolveTypeReferenceWithProviderRejectsInvalidLoadedLibrary(t *testing.
 		t.Fatalf("invalid library error = %v, want invalid-library error", err)
 	}
 }
+
+
+func TestResolveTypeReferenceWithProviderRejectsStructurallyInvalidLoadedLibrary(t *testing.T) {
+	requested := Identity{GUID: "{INVALID-STRUCTURE}", Version: "1.0", LCID: "0"}
+	root := &Library{
+		Identity: Identity{GUID: "{ROOT-INVALID-STRUCTURE}", Version: "1.0", LCID: "0"},
+		Name: "Root", References: []Identity{requested},
+		Types: []Type{{Name: "ExternalAlias", Kind: KindAlias, BaseType: "IThing", BaseTypeLibrary: &requested}},
+	}
+	invalid := &Library{
+		Identity: requested, Name: "Broken",
+		Types: []Type{{Name: "IThing", Kind: KindInterface}, {Name: "IThing", Kind: KindDispatch}},
+	}
+	_, _, err := root.ResolveTypeReferenceWithProvider(context.Background(),
+		fixedLibraryProvider{library: invalid}, "ExternalAlias")
+	if err == nil || !strings.Contains(err.Error(), "provider returned invalid type library") {
+		t.Fatalf("invalid provider library error = %v, want structural validation failure", err)
+	}
+}
