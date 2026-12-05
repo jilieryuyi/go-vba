@@ -177,3 +177,48 @@ End Sub`
 		t.Fatalf("committed versions = %#v, want both locations incremented once", store.versions)
 	}
 }
+
+func TestExternalHostAdapterConformanceRejectsStaleMultiLocationCommitWithoutPartialWrite(t *testing.T) {
+	store := &conformanceStore{
+		values: map[string]govba.Value{
+			"doc:cell:A1": govba.Long(10),
+			"doc:cell:B1": govba.Long(20),
+		},
+		versions: map[string]uint64{
+			"doc:cell:A1": 1,
+			"doc:cell:B1": 1,
+		},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	locationA, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	locationB, err := govba.NewHostArgumentLocation("doc:cell:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+
+	tx, err := coordinator.Begin(context.Background(), "document-1", []govba.HostArgumentLocation{locationA, locationB})
+	if err != nil { t.Fatalf("begin: %v", err) }
+	if err := tx.Stage(context.Background(), locationA, govba.Long(110)); err != nil { t.Fatalf("stage A1: %v", err) }
+	if err := tx.Stage(context.Background(), locationB, govba.Long(220)); err != nil { t.Fatalf("stage B1: %v", err) }
+
+	// Simulate an independent Host writer changing one member of the snapshot.
+	store.mu.Lock()
+	store.values["doc:cell:A1"] = govba.Long(999)
+	store.versions["doc:cell:A1"]++
+	store.mu.Unlock()
+
+	if err := tx.Commit(context.Background()); err == nil {
+		t.Fatal("stale multi-location Commit succeeded; want transaction conflict")
+	}
+	if err := tx.Close(); err != nil { t.Fatalf("close: %v", err) }
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	left, _ := store.values["doc:cell:A1"].Int64()
+	right, _ := store.values["doc:cell:B1"].Int64()
+	if left != 999 || right != 20 {
+		t.Fatalf("values after rejected commit = %d/%d, want competing A1=999 and untouched B1=20", left, right)
+	}
+	if store.versions["doc:cell:A1"] != 2 || store.versions["doc:cell:B1"] != 1 {
+		t.Fatalf("versions after rejected commit = %#v, want A1=2 and B1=1", store.versions)
+	}
+}
