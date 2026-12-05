@@ -2910,3 +2910,70 @@ func TestExternalNamedIndexedPutRefBindsNamedAndOptionalArguments(t *testing.T) 
 		}
 	}
 }
+
+
+func TestExternalDefaultMultiIndexPutAndPutRefPreserveDeclaredSlotOrder(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-MULTI-INDEX-SETTERS}", Version: "1.0", LCID: "0"},
+		Name: "DefaultMultiIndexSetters",
+		Types: []typelib.Type{
+			{Name: "IChild", Kind: typelib.KindDispatch},
+			{Name: "ICollection", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+					DefaultMember: true, DISPID: 0, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
+					}},
+			}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &defaultAutomationCollection{}
+	child := &defaultAutomationItem{id: "multi-index-child"}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(child)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("items(column:=3, row:=2) = 99")); err != nil {
+		t.Fatalf("multi-index Property Put: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set items(column:=5, row:=4) = child")); err != nil {
+		t.Fatalf("multi-index Property PutRef: %v", err)
+	}
+	if len(host.requests) != 2 { t.Fatalf("dispatch count = %d, want 2", len(host.requests)) }
+	for i, want := range []struct{ kind runtime.DispatchInvokeKind; row, column int64 }{
+		{runtime.DispatchInvokePropertyPut, 2, 3},
+		{runtime.DispatchInvokePropertyPutRef, 4, 5},
+	} {
+		request := host.requests[i]
+		if request.MemberName != "Item" || request.InvokeKind != want.kind || len(request.Arguments) != 3 {
+			t.Fatalf("dispatch %d = %#v", i, request)
+		}
+		if got, _ := request.Arguments[0].Value.Int64(); got != want.row {
+			t.Fatalf("dispatch %d row = %d, want %d", i, got, want.row)
+		}
+		if got, _ := request.Arguments[1].Value.Int64(); got != want.column {
+			t.Fatalf("dispatch %d column = %d, want %d", i, got, want.column)
+		}
+		if i == 0 {
+			if got, _ := request.Arguments[2].Value.Int64(); got != 99 {
+				t.Fatalf("Property Put RHS = %d, want 99", got)
+			}
+		} else {
+			got, err := request.Arguments[2].Value.Object()
+			if err != nil || got != child {
+				t.Fatalf("Property PutRef RHS = %p, err=%v; want %p", got, err, child)
+			}
+		}
+	}
+}
