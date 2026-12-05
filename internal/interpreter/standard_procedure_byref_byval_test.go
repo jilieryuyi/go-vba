@@ -929,3 +929,61 @@ func TestStandardProcedureByRefBindingFailureDoesNotPoisonNextCall(t *testing.T)
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+// Two ByRef aliases and one ByVal snapshot may all receive the same array.
+// Writes through either alias must reach the caller, while writes through the
+// ByVal parameter remain confined to its independent array value.
+func TestStandardProcedureMixedByRefAliasesAndByValArraySnapshot(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "MixedByRefAliasesAndByValArraySnapshot",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Mutate",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+					{Name: "snapshot", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Dimensions: []*ast.ArrayBound{{}}},
+				},
+				Body: parseStatementsForContext(
+					"first(0) = first(0) + 1\n" +
+						"second(1) = second(1) + 2\n" +
+						"snapshot(0) = snapshot(0) + 100\n" +
+						"snapshot(1) = snapshot(1) + 200",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register standard module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim values() As Long\n" +
+			"ReDim values(0 To 1)\n" +
+			"values(0) = 10\n" +
+			"values(1) = 20",
+	)); err != nil {
+		t.Fatalf("initialize caller array: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Mutate values, values, values")); err != nil {
+		t.Fatalf("invoke with two ByRef aliases and one ByVal snapshot: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"values(0)": 11,
+		"values(1)": 22,
+		"LBound(values)": 0,
+		"UBound(values)": 1,
+	} {
+		got, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s after mixed parameter call: %v", expression, err)
+		}
+		if number, numberErr := got.Int64(); numberErr != nil || number != want {
+			t.Fatalf("%s = %v, %v; want %d after ByRef aliases and isolated ByVal snapshot", expression, got, numberErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
