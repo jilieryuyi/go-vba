@@ -82,3 +82,10 @@ A follow-up review found that the descriptor preflight still rejected repeated s
 - The transaction scope continues to route every alias through the canonical location selected by the first input argument.
 - Added an end-to-end interpreter invocation test with two ByRef wrappers for one Host cell and distinct opaque handles. It verifies that Begin receives one canonical handle and the aliased mutation commits once through one transaction.
 - The test is committed but has not yet been run in a functioning CI runner.
+
+## Atomic dynamic-array Erase coverage
+
+- Added an end-to-end Host transaction test for a dynamic Long array passed ByRef and erased inside VBA.
+- The test checks that the transaction commits the array value and declaration metadata together: the stored array remains an Array Variant but becomes unallocated, bounds become empty, Fixed remains false, and the Long element default is preserved.
+- It also checks the returned ByRef value and transaction lifecycle (one Begin, one Commit, no Rollback, one Close).
+- This is regression coverage for the existing interpreter Erase implementation; it does not claim new Erase semantics for fixed arrays or multi-target Erase.
