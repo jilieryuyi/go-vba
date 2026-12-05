@@ -1,3 +1,11 @@
+## 2026-12-06 — Multidimensional nested UDT array ByRef aliases
+
+- Added `TestDuplicateNestedUDTMultidimensionalArrayFieldByRefAliasesSurviveForwarding`.
+- Covers the same nested UDT field passed twice ByRef from a two-dimensional array element with lower bounds 1 and -1, forwarded through a second procedure, and mutated through both aliases.
+- No production change: existing one-dimensional behavior is extended with a focused regression before altering storage-proxy code.
+- Test commit: `6288db90`; devlog: `DEVLOG_2026-12-06_NESTED_UDT_MULTIDIMENSIONAL_BYREF_ALIAS.md`.
+- Local Go tests were not executed. Previous Actions runs fail before runner allocation (`runner_id=0`, zero steps); verification remains pending.
+
 ## 2026-12-06 — Interface ByRef / ByVal reference semantics
 
 - Added interface-typed parameter runtime test for ByRef reassignment, ByVal local reassignment isolation, and ByVal echo identity preservation.
