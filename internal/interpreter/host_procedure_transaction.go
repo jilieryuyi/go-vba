@@ -41,6 +41,7 @@ type hostArgumentTransactionScope struct {
 	ctx context.Context
 	transaction runtime.HostArgumentTransaction
 	locations map[int]runtime.HostArgumentTransactionLocation
+	stagedLocations map[string]bool
 	state hostArgumentTransactionState
 	closeAttempted bool
 }
@@ -168,7 +169,7 @@ func beginHostArgumentTransaction(ctx context.Context, descriptors map[int]runti
 	if isNilHostArgumentTransaction(tx) {
 		return nil, fmt.Errorf("%w: Host transaction coordinator returned nil transaction", ErrUnsupportedArgument)
 	}
-	scope := &hostArgumentTransactionScope{ctx: ctx, transaction: tx, locations: make(map[int]runtime.HostArgumentTransactionLocation, len(descriptors))}
+	scope := &hostArgumentTransactionScope{ctx: ctx, transaction: tx, locations: make(map[int]runtime.HostArgumentTransactionLocation, len(descriptors)), stagedLocations: make(map[string]bool, len(byIdentity))}
 	for inputIndex, descriptor := range descriptors {
 		// Every alias must use the exact location descriptor declared to Begin,
 		// not merely the same identity with a wrapper-specific opaque handle.
@@ -224,6 +225,19 @@ func (s *hostArgumentTransactionScope) readArray(inputIndex int) (value runtime.
 	return value, metadata, err
 }
 
+func (s *hostArgumentTransactionScope) reserveStage(location runtime.HostArgumentTransactionLocation, inputIndex int) error {
+	if s.stagedLocations == nil {
+		s.stagedLocations = make(map[string]bool)
+	}
+	if s.stagedLocations[location.Identity] {
+		return fmt.Errorf("%w: Host transaction location %q was staged more than once (argument %d)", ErrUnsupportedArgument, location.Identity, inputIndex+1)
+	}
+	// Reserve before invoking adapter code: even a panic must not permit a
+	// second Stage call against the same location in this transaction.
+	s.stagedLocations[location.Identity] = true
+	return nil
+}
+
 func (s *hostArgumentTransactionScope) stageArray(inputIndex int, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (err error) {
 	if err := s.ensureActive("stage array"); err != nil { return err }
 	if err := metadata.ValidateValue(value); err != nil {
@@ -231,6 +245,7 @@ func (s *hostArgumentTransactionScope) stageArray(inputIndex int, value runtime.
 	}
 	location, ok := s.locations[inputIndex]
 	if !ok { return fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
+	if err := s.reserveStage(location, inputIndex); err != nil { return err }
 	arrayTransaction, ok := s.transaction.(runtime.HostArgumentArrayTransaction)
 	if !ok || isNilHostArrayTransaction(arrayTransaction) {
 		return fmt.Errorf("%w: Host transaction does not support atomic array staging", ErrUnsupportedArgument)
@@ -245,6 +260,7 @@ func (s *hostArgumentTransactionScope) stage(inputIndex int, value runtime.Varia
 	if err := s.ensureActive("stage"); err != nil { return err }
 	location, ok := s.locations[inputIndex]
 	if !ok { return fmt.Errorf("Host transaction has no location for argument %d", inputIndex+1) }
+	if err := s.reserveStage(location, inputIndex); err != nil { return err }
 	defer func() {
 		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("Stage", recovered, false) }
 	}()
