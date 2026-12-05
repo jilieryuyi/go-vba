@@ -2421,7 +2421,10 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 				// runtime bounds to inspect yet.
 				if bounds, boundsErr := argument.value.ArrayBounds(); boundsErr != nil {
 					return runtime.Variant{}, fmt.Errorf("%w: inspect ByRef array parameter %s: %v", ErrUnsupportedArgument, parameter.Name, boundsErr)
-				} else if len(parameter.Dimensions) > 0 && len(bounds) != len(parameter.Dimensions) {
+				} else if len(bounds) > 0 && len(parameter.Dimensions) > 0 && len(bounds) != len(parameter.Dimensions) {
+					// An unallocated dynamic array has no runtime rank yet. It
+					// may bind to a ByRef array parameter so the callee can ReDim
+					// it; once allocated, the declared parameter rank is enforced.
 					return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires %d dimensions, got %d", ErrUnsupportedArgument, parameter.Name, len(parameter.Dimensions), len(bounds))
 				}
 				if parameter.Type != nil {
