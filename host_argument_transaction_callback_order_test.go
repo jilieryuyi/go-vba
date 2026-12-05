@@ -830,3 +830,90 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+type countedDescriptorReference struct {
+	*orderedReference
+	calls int
+	panicOnDescribe bool
+}
+
+func (r *countedDescriptorReference) HostArgumentTransactionDescriptor() (govba.HostArgumentTransactionCoordinator, string, govba.HostArgumentLocation, error) {
+	r.calls++
+	if r.panicOnDescribe {
+		panic("descriptor callback failure")
+	}
+	return r.coordinator, r.domain, r.location, nil
+}
+
+func TestExternalSessionSamplesTransactionDescriptorOnceAndContainsPanic(t *testing.T) {
+	for _, panicOnDescribe := range []bool{false, true} {
+		name := "success"
+		if panicOnDescribe {
+			name = "panic"
+		}
+		t.Run(name, func(t *testing.T) {
+			store := &conformanceStore{
+				values: map[string]govba.Value{"doc:cell:DESC": govba.Long(12)},
+				versions: map[string]uint64{"doc:cell:DESC": 2},
+			}
+			events := make([]string, 0, 4)
+			coordinator := &orderedCoordinator{inner: &conformanceCoordinator{store: store}, events: &events}
+			location, err := govba.NewHostArgumentLocation("doc:cell:DESC", "opaque-DESC")
+			if err != nil {
+				t.Fatal(err)
+			}
+			base := &orderedReference{
+				conformanceReference: &conformanceReference{coordinator: coordinator.inner, domain: "document-1", location: location},
+				coordinator: coordinator,
+			}
+			reference := &countedDescriptorReference{orderedReference: base, panicOnDescribe: panicOnDescribe}
+
+			session := govba.NewSession()
+			source := `Public Sub Increment(ByRef value As Long)
+    value = value + 1
+End Sub`
+			if err := session.RegisterModule("DescriptorSampling", source); err != nil {
+				t.Fatal(err)
+			}
+			_, _, invokeErr := session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "DescriptorSampling", "Increment", []govba.HostProcedureArgument{
+				{Value: govba.Empty(), Reference: reference},
+			})
+			if reference.calls != 1 {
+				t.Fatalf("transaction descriptor callback calls = %d, want exactly one", reference.calls)
+			}
+			if panicOnDescribe {
+				if invokeErr == nil {
+					t.Fatal("invocation succeeded after descriptor callback panic")
+				}
+				if len(events) != 0 {
+					t.Fatalf("transaction callbacks after descriptor panic = %#v, want none", events)
+				}
+				store.mu.Lock()
+				defer store.mu.Unlock()
+				value, _ := store.values["doc:cell:DESC"].Int64()
+				if value != 12 || store.versions["doc:cell:DESC"] != 2 {
+					t.Fatalf("Host value/version changed after descriptor panic: %d/%d", value, store.versions["doc:cell:DESC"])
+				}
+				if store.beginCalls != 0 || store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 0 {
+					t.Fatalf("transaction lifecycle after descriptor panic = %d/%d/%d/%d, want all zero",
+						store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+				}
+				return
+			}
+			if invokeErr != nil {
+				t.Fatalf("invoke: %v", invokeErr)
+			}
+			store.mu.Lock()
+			defer store.mu.Unlock()
+			value, _ := store.values["doc:cell:DESC"].Int64()
+			if value != 13 || store.versions["doc:cell:DESC"] != 3 {
+				t.Fatalf("committed Host value/version = %d/%d, want 13/3", value, store.versions["doc:cell:DESC"])
+			}
+			if store.beginCalls != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+				t.Fatalf("transaction lifecycle = %d/%d/%d/%d, want 1/1/0/1",
+					store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+			}
+		})
+	}
+}
