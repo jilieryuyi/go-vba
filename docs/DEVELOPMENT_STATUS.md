@@ -1,3 +1,13 @@
+## 2026-12-05 — Exercise CAS failure atomicity and compensation conflict matrix
+
+- 扩展 `internal/interpreter/host_procedure_versioned_array_test.go` 的测试 Adapter，支持注入指定 CAS 调用的普通错误；新增 `TestHostProcedureVersionedArrayCASReturnedErrorDoesNotMutateLocation`，验证普通非冲突 error 返回时本次 CAS 不改变 Host 数组值、元数据和版本 token。
+- 新增 `TestHostProcedureReportsInconsistentStorageWhenArrayCompensationConflicts`：先提交版本化数组，再让后续 scalar CAS 因外部更新而冲突，随后让数组补偿 CAS 再次遇到外部版本冲突；断言 `HostArgumentWriteError.StorageMayBeInconsistent()` 为 true、只记录一个 rollback error，并保留外部数组/标量数据。
+- 测试提交：`ef5ff097dc094edeabdb231e85aefbb9c879e557`。
+- Go 1.23 Run #6260（ID `47451753235`）仍为 failure；Job `145455025313` 的 Jobs API 返回空 steps、无 logs URL，日志下载返回 `404 BlobNotFound`。本地尝试 `git clone` 时运行环境无法解析 `github.com`，因此无法拉取仓库运行 `gofmt`、`go test ./...` 或 `go vet ./...`。目前不能确认失败原因，也不能宣称测试通过。
+- 下一步：在可执行 Go 1.23 的环境取得可诊断结果；继续补充多个 Host location 的提交顺序、panic/unknown outcome、lease release 失败组合测试。不得将失败归因于代码或 CI runner，除非取得对应证据。
+
+---
+
 ## 2026-12-05 — Clarify versioned CAS failure semantics under concurrency
 
 - 进一步审查测试适配器的冲突注入方式后，收紧措辞：`CompareAndWriteArray` 返回 error 必须保证**本次调用本身没有修改**值和元数据；这不排除其他并发写入者独立修改存储，解释器也不得通过补偿覆盖该并发结果。
