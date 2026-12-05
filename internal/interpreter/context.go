@@ -3116,7 +3116,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return nil
 	case *ast.ResumeStatement:
 		if !c.handlerActive {
-			return fmt.Errorf("%w: Resume used outside an active error handler", ErrUnsupportedStatement)
+			return runtime.ErrResumeWithoutError
 		}
 		return &resumeSignal{next: node.Mode == ast.ResumeNextStatement, label: node.Label}
 	case *ast.ExitStatement:
