@@ -185,7 +185,7 @@ _, updated, err := session.InvokePublicProcedureWithHostArguments(
 
 当前已公开 `HostArrayArgumentReferenceIdentity`（要求 `ArrayStorageIdentity()` 与 ByRef identity 为同一个非空值）和 `VersionedHostArrayArgumentReference`。后者通过 `ReadArrayWithMetadataAndVersion` 原子读取值、元数据与版本 token，并通过 `CompareAndWriteArray` 原子替换；token 必须非空，任何非 nil 错误都必须保证本次调用未修改值与元数据。数组基础能力、数组身份、数组版本快照/CAS 已在数组专用适配器中组合，且保留内部解释器所需的接口方法集。
 
-本轮尚未完成 Array 能力与 scalar Lease、TransactionIdentity、Versioned Scalar 的跨类型组合；此类组合不能假设自动透传。若 Adapter 需要这些能力同时生效，应暂时拆分适配层，避免把未实现的可选接口暴露给 GoVBA。并发修改数组时，Adapter 仍须保证 `ArrayMetadata` 与 `Read` 返回同一逻辑版本；实现版本化接口时则必须保证值与元数据原子快照及 CAS。
+本轮尚未完成 Array 能力与 scalar Lease、TransactionIdentity、Versioned Scalar 的跨类型组合。为避免静默丢失接口能力，公开入口会对这些尚未支持的混合接口组合返回明确错误，而不是把它降级成普通 scalar 引用。数组 identity 必须通过 `HostArrayArgumentReferenceIdentity` 一并提供；单独实现 scalar `HostArgumentReferenceIdentity` 不足以声明数组 metadata 可跨 wrapper 共享。并发修改数组时，Adapter 仍须保证 `ArrayMetadata` 与 `Read` 返回同一逻辑版本；实现版本化接口时则必须保证值与元数据原子快照及 CAS。
 
 最小实现形态：
 
