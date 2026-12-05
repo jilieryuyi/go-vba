@@ -3283,3 +3283,15 @@ CI Run `46673619710`、`46674351048`、本轮最终 Run `46677120565`：gofmt、
 - 更新 `docs/HOST_ADAPTER.md` 明确事务身份方法的单次采样契约。
 - 实现提交：`57701a1170c315599e821a8b637af8cb2ff6b35a`；测试提交：`050cd1a66d1a6de9d3d210a1a76dfbc897f4343e`；契约文档提交：`2b3ec72af7e5bc9cedcbb09315ffa706c4f28fb6`。
 - 未执行本地 Go 测试；CI 待核实。
+
+
+## 2026-12-05 — P10 Type Library property index alias identity
+
+- [x] Resolve source-visible index parameter types for each Property Get/Let/Set family during provider-aware validation.
+- [x] Compare canonical library-qualified identities after local and cross-library alias resolution.
+- [x] Accept distinct local aliases that resolve to the same external type.
+- [x] Reject accessor index parameters that resolve to different external types.
+- [ ] Add fixture-based import round trips for TYPEATTR/FUNCDESC/PARAMDESC/VARDESC metadata.
+- [ ] Run gofmt, focused Type Library tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` on an allocated runner.
+- Implementation: `06ab1319f4ce5d794f4a0d189b8c7fa6ec585e86`; tests: `2e2db58bd58c60d30f20834a7560e847dfe631bf`.
+- Actions run #7584 is queued; no verification pass is claimed.
