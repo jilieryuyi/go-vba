@@ -1,3 +1,13 @@
+## 2026-12-05 — Snapshot isolation and mixed scalar/array atomicity
+
+- Upgraded the fake atomic coordinator to capture scalar values, array values, array metadata, and per-location versions at Begin. Transaction reads now use that immutable snapshot and preserve read-your-writes for staged scalar and array data.
+- Added `TestAtomicHostTransactionUsesBeginSnapshotAndReadYourWrites` to prove a competing write after Begin does not leak into the transaction's read snapshot, while the transaction sees its own staged scalar value.
+- Added `TestAtomicHostTransactionConflictDoesNotPartiallyPublishScalarAndArray` to stage both a scalar and a resized array/metadata pair, then introduce a competing scalar write. Commit rejects the entire transaction; the competing scalar value survives and the original array value and bounds metadata remain unchanged.
+- Documented the cross-type atomicity and snapshot-isolation contract in section 28 of `HOST_TRANSACTION_API.md`.
+- These are deterministic fake-coordinator contract tests. Production adapter concurrency and race behavior remain to be validated. GitHub Actions has not yet supplied usable test-step output.
+
+---
+
 ## 2026-12-05 — Multi-location optimistic conflict regression
 
 - Extended the atomic transaction test coordinator with adapter-owned per-location versions and a pre-Commit competing-writer hook.
