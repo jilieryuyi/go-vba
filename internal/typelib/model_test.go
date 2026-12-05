@@ -426,6 +426,75 @@ func TestFindPropertyAccessorsReportsMissingAccessors(t *testing.T) {
 }
 
 
+func TestTypeIdentityIsLibraryQualified(t *testing.T) {
+	first := &Library{Identity: Identity{GUID: "{LIB-A}", Version: "1.0", LCID: "0"}, Types: []Type{
+		{Name: "IShared", Kind: KindInterface, GUID: "{TYPE-SHARED}"},
+	}}
+	second := &Library{Identity: Identity{GUID: "{LIB-B}", Version: "1.0", LCID: "0"}, Types: []Type{
+		{Name: "IShared", Kind: KindInterface, GUID: "{TYPE-SHARED}"},
+	}}
+	left, _ := first.FindType("IShared")
+	right, _ := second.FindType("IShared")
+	if left.Identity(first.Identity).Key() == right.Identity(second.Identity).Key() {
+		t.Fatal("same-named types from different libraries must have distinct identities")
+	}
+}
+
+func TestLibraryResolveTypeReferenceFollowsAliasChains(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{ALIAS-RESOLUTION}", Version: "1.0", LCID: "0"},
+		Types: []Type{
+			{Name: "IValue", Kind: KindInterface, GUID: "{I-VALUE}"},
+			{Name: "ValueAlias", Kind: KindAlias, BaseType: "IValue"},
+			{Name: "ValueAlias2", Kind: KindAlias, BaseType: "ValueAlias"},
+		},
+	}
+	canonical, resolved, err := library.ResolveTypeReference("valuealias2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := library.FindType("IValue")
+	if resolved != want || canonical != want.Identity(library.Identity).Key() {
+		t.Fatalf("resolved=(%q, %#v), want identity %q and target %#v", canonical, resolved, want.Identity(library.Identity).Key(), want)
+	}
+}
+
+func TestLibraryResolveTypeReferenceReportsAliasCyclesAndMissingTargets(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{ALIAS-CYCLE}", Version: "1.0", LCID: "0"},
+		Types: []Type{
+			{Name: "AliasA", Kind: KindAlias, BaseType: "AliasB"},
+			{Name: "AliasB", Kind: KindAlias, BaseType: "AliasA"},
+			{Name: "BrokenAlias", Kind: KindAlias},
+		},
+	}
+	if _, _, err := library.ResolveTypeReference("AliasA"); err == nil || !strings.Contains(err.Error(), "cycle") {
+		t.Fatalf("cycle error = %v, want alias cycle", err)
+	}
+	if _, _, err := library.ResolveTypeReference("BrokenAlias"); err == nil || !strings.Contains(err.Error(), "no base type") {
+		t.Fatalf("missing target error = %v, want missing base type", err)
+	}
+}
+
+func TestPropertyGetLetTypeCompatibilityResolvesAliases(t *testing.T) {
+	library := &Library{
+		Identity: Identity{GUID: "{PROPERTY-ALIAS-TYPES}", Version: "1.0", LCID: "0"},
+		Name: "PropertyAliasTypes",
+		Types: []Type{
+			{Name: "IValue", Kind: KindInterface, GUID: "{I-VALUE}"},
+			{Name: "ValueAlias", Kind: KindAlias, BaseType: "IValue"},
+			{Name: "IWidget", Kind: KindDispatch, Members: []Member{
+				{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyGet, ReturnType: "IValue"},
+				{Name: "Value", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+					Parameters: []Parameter{{Name: "rhs", Type: "ValueAlias"}}},
+			}},
+		},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatalf("alias-equivalent Property Get/Let types rejected: %v", err)
+	}
+}
+
 func TestLibraryValidatePropertyAccessorFamilyContracts(t *testing.T) {
 	base := func() *Library {
 		return &Library{
