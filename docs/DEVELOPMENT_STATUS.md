@@ -10389,3 +10389,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 增加依赖顺序被篡改、Order 指向的节点被删除时的完整性测试。
 - 测试提交：`d7353ff94c9827f36bc72747d349a4f9210a56f7`。CI 尚未取得可用执行日志，未宣称通过。
 - 下一步：补齐跨库 Property Get/Let/Set 类型身份 Fixture，并将依赖图 DFS 改为显式栈，降低极深依赖链的递归风险。
+
+
+## 2026-12-05 — Iterative dependency traversal and graph-backed property validation
+
+- `BuildDependencyGraph` 已从递归 DFS 改为显式 frame stack；保留确定性排序、依赖优先输出、循环路径诊断、共享依赖去重、取消检查和 Provider 身份校验。
+- 新增 4,096 层依赖链测试，覆盖深层依赖图构建及图完整性验证。
+- 新增 graph-backed Property Get/Let 跨库 Alias 身份一致性测试，覆盖匹配和不匹配两种情况。
+- 新增 graph-backed Property Set 测试：接口类型允许，Record 类型拒绝。
+- 实现提交：`94f045cc7302f9b9b70af67beff10495566c1e36`；深链测试：`506c3d0a7de771ae5e6c7e2b7ee186b31e9296c5`；属性测试：`0c9997d91039ea13f031549a66b3f05d550e4467`。
+- 最新 Actions Run #7733 已排队，尚未得到编译/测试结论。
+- 下一步：让传统 `ValidateWithProvider` 每次验证只构建一次依赖图，并把变量、方法参数/返回值、Alias、CoClass 和 Property Accessor 解析统一路由到该快照；随后增加宽依赖图与深依赖图基准。
