@@ -1,3 +1,13 @@
+## 2026-12-06 — Procedure parameter signature validation
+
+- Production code: `internal/interpreter/argument_parameter_validation.go` rejects duplicate parameter names case-insensitively and rejects default expressions on ParamArray declarations.
+- Tests: `internal/interpreter/argument_parameter_validation_test.go` covers duplicate required names, duplicate Optional names, and defaulted ParamArray.
+- Commits: `fee97664` and `47081c9e`.
+- CI run `47544188358` marks both Go 1.23 jobs failed but returns no steps/log URLs. No local Go execution was available. Verification remains pending; do not claim pass or source-level failure.
+- Devlog: `DEVLOG_2026-12-06_PARAMETER_SIGNATURE_VALIDATION.md`.
+
+---
+
 ## 2026-12-06 — Qualified module Optional ByRef binding
 
 - Added `TestQualifiedModuleOptionalByRefDefaultIsLocalAndSuppliedArgumentAliases` in `internal/interpreter/module_optional_default_integration_test.go`.
