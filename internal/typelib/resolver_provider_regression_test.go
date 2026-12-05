@@ -19,7 +19,7 @@ func TestResolveTypeReferenceRejectsInvalidProviderSnapshots(t *testing.T) {
 	target.Types = []Type{{Name: "IService", Kind: KindInterface, GUID: "{RESOLVER-I-SERVICE}"}}
 
 	tests := []struct {
-		name string
+		name    string
 		resolve func(*Library, Provider) error
 	}{
 		{
@@ -40,9 +40,9 @@ func TestResolveTypeReferenceRejectsInvalidProviderSnapshots(t *testing.T) {
 
 	for _, test := range tests {
 		for _, providerCase := range []struct {
-			name string
+			name     string
 			provider Provider
-			want string
+			want     string
 		}{
 			{
 				name: "nil snapshot",
