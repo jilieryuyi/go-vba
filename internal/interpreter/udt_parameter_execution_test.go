@@ -910,3 +910,79 @@ func TestByRefVariantUDTFieldCanBeReassignedToScalar(t *testing.T) {
 		t.Fatalf("caller Variant field = %d, %v; want 123", got, err)
 	}
 }
+
+
+// A typed UDT array can be forwarded as two aliases and one ByVal snapshot.
+// The nested procedure must mutate the caller through both aliases while
+// keeping the ByVal array's field updates local to the callee.
+func TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	arrayParameter := func(name string, passing ast.ParameterPassing) *ast.Parameter {
+		return &ast.Parameter{
+			Name: name, Passing: passing, Type: &ast.TypeReference{Name: "Record"},
+			IsArray: true, Dimensions: []*ast.ArrayBound{{}},
+		}
+	}
+	module := &ast.Module{
+		Name: "MixedUDTArrayParameterForwarding",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: &ast.TypeReference{Name: "Record"}, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{
+					Lower: parseExpressionForContext("1"),
+					Upper: parseExpressionForContext("2"),
+				}},
+			}}},
+			procedure("MutateInner", ast.SubProcedure,
+				[]*ast.Parameter{
+					arrayParameter("left", ast.ByRef),
+					arrayParameter("right", ast.ByRef),
+					arrayParameter("snapshot", ast.ByVal),
+				}, nil,
+				"left(1).Count = left(1).Count + 1: " +
+					"right(2).Count = right(2).Count + 2: " +
+					"snapshot(1).Count = snapshot(1).Count + 100: " +
+					"snapshot(2).Count = snapshot(2).Count + 200"),
+			procedure("Forward", ast.SubProcedure,
+				[]*ast.Parameter{
+					arrayParameter("first", ast.ByRef),
+					arrayParameter("second", ast.ByRef),
+					arrayParameter("copy", ast.ByVal),
+				}, nil, "MutateInner first, second, copy"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"records(1).Count = 10\n" +
+			"records(2).Count = 20\n" +
+			"Forward records, records, records",
+	)); err != nil {
+		t.Fatalf("forward mixed UDT array parameters: %v", err)
+	}
+	records, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, want := range map[int64]int64{1: 11, 2: 22} {
+		record, err := records.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatalf("read records(%d): %v", index, err)
+		}
+		count, err := record.Field("Count")
+		if err != nil {
+			t.Fatalf("read records(%d).Count: %v", index, err)
+		}
+		if got, err := count.Int64(); err != nil || got != want {
+			t.Fatalf("records(%d).Count = %v, %v; want %d after mixed UDT array forwarding", index, got, err, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
