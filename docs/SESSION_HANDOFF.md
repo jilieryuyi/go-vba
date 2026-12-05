@@ -1,3 +1,12 @@
+## 2026-12-05 — Handler re-entry while replaying nested continuation
+
+- Fixed a recovery-tail loss: synthetic `BlockStatement` now executes its children through the normal `EvaluationContext.Execute` statement-list loop. If a later statement in the saved nested continuation fails, the new execution frame captures its remaining suffix and propagates it to the procedure-level handler.
+- Added `TestOnErrorResumeNextReentersHandlerForFailureInSavedContinuation`: two failures in the nested execution/recovery path must activate the handler twice; the second `Resume Next` must preserve and execute the remaining inner/outer statements.
+- Commits: `79cf64480c8df68f399945c815db0b51386f3e26`, `73067eabe3561dc80ff7b1d1c99b6991da029579`; docs `425c00f80c1caea20ac359cd6763214fefb2b793`, `9bc214217e1291ca52226a446e5d7b1ee4c3b5bd`.
+- Local gofmt/compile/test/race/vet and CI verification remain unavailable; do not treat this change as validated until a Go runner executes the suite.
+
+---
+
 ## 2026-12-05 — Nested handler Resume dispatch
 
 - A `Resume` statement inside a nested block of the error-handler section now propagates its control-flow signal to the procedure-level Execute loop. This prevents the nested block's local program counter from consuming a procedure-scoped resume target.
