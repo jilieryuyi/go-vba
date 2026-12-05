@@ -189,7 +189,7 @@ func (*bridgeVersionedTransactionReference) CompareAndWrite(string, Value) (stri
 type bridgeTransactionIdentityReference struct { *bridgeTestReference }
 func (*bridgeTransactionIdentityReference) HostArgumentTransactionIdentity() string { return "lock-domain" }
 
-func TestPublicHostTransactionAdapterRejectsUnpreservedOptionalCapabilities(t *testing.T) {
+func TestPublicHostTransactionAdapterPreservesSingleOptionalCapabilities(t *testing.T) {
 	handle := &struct{ id string }{id: "cell-A1"}
 	location, err := NewHostArgumentLocation("sheet1!A1", handle)
 	if err != nil { t.Fatal(err) }
@@ -202,17 +202,32 @@ func TestPublicHostTransactionAdapterRejectsUnpreservedOptionalCapabilities(t *t
 	cases := []struct {
 		name string
 		reference HostArgumentReference
+		check func(t *testing.T, adapted runtime.ArgumentReference)
 	}{
-		{name: "lease", reference: &bridgeLeaseTransactionReference{newBase()}},
-		{name: "versioned", reference: &bridgeVersionedTransactionReference{newBase()}},
-		{name: "transaction identity", reference: &bridgeTransactionIdentityReference{newBase()}},
+		{name: "lease", reference: &bridgeLeaseTransactionReference{newBase()}, check: func(t *testing.T, adapted runtime.ArgumentReference) {
+			provider, ok := adapted.(runtime.HostArgumentLease)
+			if !ok { t.Fatal("lease capability was lost") }
+			if _, err := provider.AcquireArgumentLease(); err != nil { t.Fatalf("acquire lease: %v", err) }
+		}},
+		{name: "versioned", reference: &bridgeVersionedTransactionReference{newBase()}, check: func(t *testing.T, adapted runtime.ArgumentReference) {
+			provider, ok := adapted.(runtime.VersionedArgumentReference)
+			if !ok { t.Fatal("versioned capability was lost") }
+			value, version, err := provider.ReadWithVersion()
+			if err != nil { t.Fatalf("read with version: %v", err) }
+			if got, _ := value.Int64(); got != 7 || version != "v1" { t.Fatalf("read = %v/%q", value, version) }
+		}},
+		{name: "transaction identity", reference: &bridgeTransactionIdentityReference{newBase()}, check: func(t *testing.T, adapted runtime.ArgumentReference) {
+			provider, ok := adapted.(runtime.HostArgumentTransactionIdentity)
+			if !ok || provider.HostArgumentTransactionIdentity() != "lock-domain" { t.Fatal("transaction identity capability was lost") }
+		}},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := adaptPublicHostArgumentReference(test.reference)
-			if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
-				t.Fatalf("adapt error = %v, want ErrInvalidHostArgumentTransaction", err)
-			}
+			adapted, err := adaptPublicHostArgumentReference(test.reference)
+			if err != nil { t.Fatalf("adapt reference: %v", err) }
+			if _, ok := adapted.(runtime.HostArgumentTransactionReference); !ok { t.Fatal("transaction descriptor capability was lost") }
+			if _, ok := adapted.(runtime.ArgumentReferenceIdentity); !ok { t.Fatal("canonical reference identity was lost") }
+			test.check(t, adapted)
 		})
 	}
 }
