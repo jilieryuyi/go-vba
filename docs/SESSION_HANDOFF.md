@@ -1,3 +1,12 @@
+## 2026-12-05 — Add alias-provided Lease concurrency regression
+
+- 新增 `TestHostProcedureLeaseProtectsLocationWhenOnlyAliasProvidesLease`：同一 Host location 由两个不同 wrapper 表示，第一个 wrapper 只提供 legacy Read/Write，第二个 wrapper 提供 Lease；多个独立 EvaluationContext 并发调用同一 ByRef 位置，验证解释器能从别名集合中选出 Lease provider，并让该 Lease 覆盖首个 staging wrapper 的读取、执行与写回，最终计数无 lost update。
+- 测试提交：`f8000af31531683a527205fd3a1d573408fc0ff2`；随后修正测试 fixture，使 legacy wrapper 不再意外实现 Lease 接口，修正提交：`00c36be14d4a1f770f3c269256cf7cd4b77c07d9`。当前测试文件扫描到 56 个 Test 函数名，无重复名称。
+- 更新 `docs/HOST_ADAPTER.md`，新增 Scalar/Versioned Scalar/Array/Versioned Array/Lease/Capability composition/Concurrency/Failure aggregation 一致性验收矩阵，并明确当前测试验证内部协议；第三方直接复用同一套测试函数仍需要将 ByRef Reference/Lease/Versioned 接口提升为稳定公开 API，不能让外部包依赖 `internal/runtime`。
+- 尚未收到新测试提交的 CI 结果；本地 Go 工具链不可用，不能宣称测试通过。
+
+---
+
 ## 2026-12-05 — CI check after duplicate declaration fix
 
 - 修复提交 `b76493d97b62468c02dff7daabbb62800158ee5c` 对应 Go 1.23 Run #6277（ID `47452939015`）仍为 failure；Job `145459094277` 没有 steps/logs URL，日志下载接口不可用。当前无法确定该 failure 是否仍由测试文件其他编译/测试问题引起，或来自 runner/checkout 阶段。
