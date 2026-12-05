@@ -1,3 +1,17 @@
+
+## 2026-12-05 — Library-qualified Automation type identity and alias resolution
+
+- Added `TypeIdentity`, whose key includes the declaring Type Library identity and prefers a type GUID, falling back to the type name and kind. Same-named types from separate libraries therefore do not collapse into one identity.
+- Added `Library.ResolveTypeReference` to follow local `KindAlias` chains through `Type.BaseType`, returning a library-qualified terminal identity for locally declared types and a normalized terminal name for intrinsic/external references.
+- Alias cycles and aliases without a base type produce explicit errors. Unresolved terminal names remain supported because a snapshot may not contain every referenced library or intrinsic type.
+- Property Get / Let compatibility now compares resolved identities, allowing a local alias and its target interface/record to match without accepting unrelated local types.
+- Added tests for cross-library identity separation, alias chains, cycles, missing alias targets, and alias-equivalent Get/Let signatures.
+- Implementation: `47734d54028e61de011dea09d559864b280342c5`.
+- Tests: `ef687d7ed35d770f8feaea4613b5a8e5d6ba143e`.
+- No test-pass claim: CI must execute the Go test steps on an allocated runner.
+
+Next: introduce an explicit cross-library type-reference form or resolver context so aliases can target types in referenced libraries, then apply that resolver to Property Set interface compatibility. Preserve support for intrinsic and incomplete metadata.
+
 ## 2026-12-05 — Mixed ByRef/value multi-index coverage
 
 - Added a mixed signature regression: first index is ByRef, second index is a side-effecting ordinary expression, and the assigned value is another side-effecting expression.
