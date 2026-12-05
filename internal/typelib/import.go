@@ -14,6 +14,23 @@ const (
 	ImplTypeFlagDefaultVTable uint16 = 0x8
 )
 
+// VARFLAGS values from OLE Automation. Raw bits are also retained on Variable.
+const (
+	VarFlagReadOnly       uint16 = 0x0001
+	VarFlagSource         uint16 = 0x0002
+	VarFlagBindable       uint16 = 0x0004
+	VarFlagRequestEdit    uint16 = 0x0008
+	VarFlagDisplayBind    uint16 = 0x0010
+	VarFlagDefaultBind    uint16 = 0x0020
+	VarFlagHidden         uint16 = 0x0040
+	VarFlagRestricted     uint16 = 0x0080
+	VarFlagDefaultCollelem uint16 = 0x0100
+	VarFlagUIDefault      uint16 = 0x0200
+	VarFlagNonBrowsable   uint16 = 0x0400
+	VarFlagReplaceable    uint16 = 0x0800
+	VarFlagImmediateBind  uint16 = 0x1000
+)
+
 // LibraryDescriptor is the host-neutral input to the Type Library importer.
 // A Windows adapter may populate it from ITypeLib/ITypeInfo; tests and other
 // hosts can construct it directly without COM dependencies.
