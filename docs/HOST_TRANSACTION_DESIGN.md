@@ -104,6 +104,9 @@ type HostArgumentSnapshot struct {
 
 ## 8. 与现有实现的关系
 
+当前生产调用路径已引入 invocation-local `hostArgumentLocationRegistry`：在一次 Host ByRef 调用中，将非空 `ArgumentReferenceIdentity` 归一为一个 canonical location，并为每个输入参数保留反向映射；无身份引用仍按参数位置隔离。该注册表集中生成 Lease 分组键和 staging key，避免两套独立字符串规则逐渐漂移。注册表不跨调用存活，也不代表跨 Session 的事务域或全局 Host Location Registry。
+
+
 | 现有能力 | 保留方式 | 事务路径中的职责 |
 |---|---|---|
 | Location identity | 保留 | 去重与 alias 解析 |
