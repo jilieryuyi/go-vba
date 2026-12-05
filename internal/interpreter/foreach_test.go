@@ -105,9 +105,11 @@ func TestForEachRejectsNonArrayCollection(t *testing.T) {
 type testForEachCollection struct {
 	values []runtime.Variant
 	err    error
+	calls  int
 }
 
 func (c *testForEachCollection) VBAForEach() (runtime.Enumerator, error) {
+	c.calls++
 	return &testForEachEnumerator{values: c.values, err: c.err}, nil
 }
 
@@ -181,5 +183,101 @@ func TestForEachHostObjectPropagatesEnumeratorError(t *testing.T) {
 	_ = ctx.DeclareVariable("item", runtime.Empty())
 	if err := ctx.Execute(parseStatementsForContext("For Each item In items\nNext")); !errors.Is(err, expected) {
 		t.Fatalf("enumeration error = %v, want %v", err, expected)
+	}
+}
+
+
+func TestForEachResumeRetriesCurrentItemWithoutRestartingEnumerator(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"divisor": runtime.Long(0),
+		"count": runtime.Long(0),
+		"total": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"count = count + 1\n" +
+			"total = total + item / divisor\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 1\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should continue the active For Each enumerator: %v", err)
+	}
+	for name, want := range map[string]int64{"count": 3, "total": 6} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach called %d times, want exactly once", collection.calls)
+	}
+}
+
+func TestForEachResumeNextSkipsFaultAndPreservesEnumeratorPosition(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"divisor": runtime.Long(0),
+		"count": runtime.Long(0),
+		"total": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"count = count + 1\n" +
+			"total = total + item / divisor\n" +
+			"total = total + item\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 1\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should continue the active For Each enumerator: %v", err)
+	}
+	for name, want := range map[string]int64{"count": 3, "total": 6} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach called %d times, want exactly once", collection.calls)
 	}
 }
