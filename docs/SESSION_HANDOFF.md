@@ -1,3 +1,13 @@
+## 2026-12-05 — Nested UDT and local fixed-string ByRef coverage
+
+- Added `TestStandardProcedureByRefFixedStringNestedUDTFieldPreservesWidth`: `record.Details.Name` is passed ByRef and updated by LSet.
+- Added `TestStandardProcedureByRefFixedStringLocalVariablePreservesWidth`: a procedure-local `String * 5` is passed ByRef and updated by RSet.
+- Commit: `c138ba34`.
+- No local Go tests were run, and no Actions run was returned for this commit at inspection time. Treat both tests as unverified.
+- Next: add local-variable forwarding through multiple procedures, then obtain actual Go 1.23 test output. Do not claim Office compatibility without differential testing.
+
+---
+
 ## 2026-12-05 — Follow-up correction to forwarded UDT ByRef fixture
 
 - Corrected the newly added Go test fixture's embedded VBA source separators from literal backslash sequences to actual newlines.
