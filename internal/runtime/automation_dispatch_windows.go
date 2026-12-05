@@ -144,7 +144,9 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				if err != nil { return nil, err }
 			}
 			baseType := argument.AutomationType
-			if baseType == AutomationVTEmpty { baseType = encoded.VARTYPE }
+			if baseType == AutomationVTEmpty {
+				if encoded.VARTYPE == AutomationVTEmpty { baseType = AutomationVTVariant } else { baseType = encoded.VARTYPE }
+			}
 			descriptor, err := AutomationByRefValue(cell, baseType)
 			if err != nil { return nil, fmt.Errorf("prepare ByRef argument %d: %w", i, err) }
 			values[i] = AutomationValue{VARTYPE:AutomationVTEmpty}
@@ -222,32 +224,32 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 
 
 func zeroAutomationByRefVariant(base AutomationVARTYPE) (Variant, error) {
-    switch base {
-    case AutomationVTVariant:
-        return Empty(), nil
-    case AutomationVTBSTR:
-        return String(""), nil
-    case AutomationVTDispatch:
-        return Nothing(), nil
-    case AutomationVTI2:
-        return Integer(0), nil
-    case AutomationVTI4:
-        return Long(0), nil
-    case AutomationVTI8:
-        return LongLong(0), nil
-    case AutomationVTUI1:
-        return Byte(0), nil
-    case AutomationVTBool:
-        return Boolean(false), nil
-    case AutomationVTR4:
-        return Single(0), nil
-    case AutomationVTR8:
-        return Double(0), nil
-    case AutomationVTDate:
-        return Date(time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)), nil
-    case AutomationVTCurrency:
-        return Currency(0), nil
-    default:
-        return Variant{}, fmt.Errorf("no typed zero value for ByRef VARTYPE %#x", base)
-    }
+	switch base {
+	case AutomationVTVariant:
+		return Empty(), nil
+	case AutomationVTBSTR:
+		return String(""), nil
+	case AutomationVTDispatch:
+		return Nothing(), nil
+	case AutomationVTI2:
+		return Integer(0), nil
+	case AutomationVTI4:
+		return Long(0), nil
+	case AutomationVTI8:
+		return LongLong(0), nil
+	case AutomationVTUI1:
+		return Byte(0), nil
+	case AutomationVTBool:
+		return Boolean(false), nil
+	case AutomationVTR4:
+		return Single(0), nil
+	case AutomationVTR8:
+		return Double(0), nil
+	case AutomationVTDate:
+		return Date(time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)), nil
+	case AutomationVTCurrency:
+		return Currency(0), nil
+	default:
+		return Variant{}, fmt.Errorf("no typed zero value for ByRef VARTYPE %#x", base)
+	}
 }
