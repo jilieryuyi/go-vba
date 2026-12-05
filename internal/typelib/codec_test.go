@@ -191,7 +191,7 @@ func TestLibrarySnapshotRoundTripPreservesAutomationVariantValues(t *testing.T) 
 		{Kind: VariantBSTR, Text: "Automation"},
 		{Kind: VariantError, ErrorCode: -2147352571},
 		{
-			Kind: VariantArray,
+			Kind: VariantArray, ElementKind: VariantVariant,
 			Bounds: []ArrayBound{{LowerBound: -2, Length: 2}, {LowerBound: 5, Length: 2}},
 			Elements: []AutomationValue{
 				{Kind: VariantI2, Int64: 1},
@@ -352,11 +352,33 @@ func TestLibrarySnapshotRoundTripPreservesByRefAndNestedVariant(t *testing.T) {
 func TestAutomationValueValidatesByRefAndNestedVariantSemantics(t *testing.T) {
 	valid := AutomationValue{
 		Kind: VariantArray, ByRef: true, ReferenceID: "array-ref",
-		Referent: &AutomationValue{Kind: VariantArray, Bounds: []ArrayBound{{LowerBound: 1, Length: 2}}, Elements: []AutomationValue{{Kind: VariantI2, Int64: 3}, {Kind: VariantI2, Int64: 4}}},
+		Referent: &AutomationValue{Kind: VariantArray, ElementKind: VariantI2, Bounds: []ArrayBound{{LowerBound: 1, Length: 2}}, Elements: []AutomationValue{{Kind: VariantI2, Int64: 3}, {Kind: VariantI2, Int64: 4}}},
 	}
 	if err := valid.Validate(); err != nil { t.Fatalf("valid VT_BYREF|VT_ARRAY rejected: %v", err) }
 	if err := (AutomationValue{Kind: VariantVariant}).Validate(); err == nil { t.Fatal("empty VT_VARIANT unexpectedly validated") }
 	if err := (AutomationValue{Kind: VariantI4, ByRef: true, Referent: &AutomationValue{Kind: VariantI4, Int64: 1}}).Validate(); err == nil { t.Fatal("VT_BYREF without reference ID unexpectedly validated") }
 	if err := (AutomationValue{Kind: VariantI4, ByRef: true, ReferenceID: "wrong-kind", Referent: &AutomationValue{Kind: VariantI2, Int64: 1}}).Validate(); err == nil { t.Fatal("mismatched VT_BYREF referent unexpectedly validated") }
 	if err := (AutomationValue{Kind: VariantR8, Float64: math.Inf(1)}).Validate(); err == nil { t.Fatal("infinite R8 unexpectedly validated") }
+}
+
+
+func TestAutomationArrayElementKindValidation(t *testing.T) {
+	homogeneous := AutomationValue{
+		Kind: VariantArray, ElementKind: VariantI2,
+		Bounds: []ArrayBound{{LowerBound: 0, Length: 2}},
+		Elements: []AutomationValue{{Kind: VariantI2, Int64: 10}, {Kind: VariantI2, Int64: 20}},
+	}
+	if err := homogeneous.Validate(); err != nil { t.Fatalf("homogeneous typed array rejected: %v", err) }
+	mismatch := homogeneous
+	mismatch.Elements = []AutomationValue{{Kind: VariantI2, Int64: 10}, {Kind: VariantBSTR, Text: "wrong"}}
+	if err := mismatch.Validate(); err == nil { t.Fatal("homogeneous array with mismatched element type validated") }
+	variantArray := AutomationValue{
+		Kind: VariantArray, ElementKind: VariantVariant,
+		Bounds: []ArrayBound{{LowerBound: 1, Length: 2}},
+		Elements: []AutomationValue{{Kind: VariantI2, Int64: 1}, {Kind: VariantBSTR, Text: "two"}},
+	}
+	if err := variantArray.Validate(); err != nil { t.Fatalf("SAFEARRAY(VARIANT) rejected: %v", err) }
+	missingKind := homogeneous
+	missingKind.ElementKind = ""
+	if err := missingKind.Validate(); err == nil { t.Fatal("array without element VARTYPE validated") }
 }
