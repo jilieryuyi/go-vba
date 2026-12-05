@@ -1081,3 +1081,35 @@ func TestLibraryCloneDeepCopiesAutomationValuePayloads(t *testing.T) {
 		t.Fatalf("parameter default mutated through clone: %q", got)
 	}
 }
+
+
+func TestIdentityKeyNormalizesGUIDBracesAndCase(t *testing.T) {
+	withBraces := Identity{GUID: " {A1B2-C3D4} ", Version: "1.0", LCID: "0"}
+	withoutBraces := Identity{GUID: "a1b2-c3d4", Version: "1.0", LCID: "0"}
+	if withBraces.Key() != withoutBraces.Key() {
+		t.Fatalf("equivalent GUID keys differ: %q != %q", withBraces.Key(), withoutBraces.Key())
+	}
+	if withBraces.Key() == (Identity{GUID: "{A1B2-C3D4}", Version: "2.0", LCID: "0"}).Key() {
+		t.Fatal("different type library versions must remain distinct")
+	}
+	if withBraces.Key() == (Identity{GUID: "{A1B2-C3D4}", Version: "1.0", LCID: "1033"}).Key() {
+		t.Fatal("different LCIDs must remain distinct")
+	}
+}
+
+func TestRegistryLoadsIdentityWithoutGUIDBraces(t *testing.T) {
+	registry := NewRegistry()
+	library := sampleLibrary()
+	if err := registry.Register(library); err != nil {
+		t.Fatal(err)
+	}
+	got, err := registry.LoadTypeLibrary(context.Background(), Identity{
+		GUID: "lib-guid", Version: "1.0", LCID: "0",
+	})
+	if err != nil {
+		t.Fatalf("load with unbraced GUID: %v", err)
+	}
+	if got.Name != library.Name {
+		t.Fatalf("loaded library = %q, want %q", got.Name, library.Name)
+	}
+}
