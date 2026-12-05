@@ -1,3 +1,13 @@
+## 2026-12-05 — Adapter panic containment and error identity
+
+- Added external Session conformance tests for Read panic with simultaneous Rollback/Close panics, and Stage panic with successful rollback/close.
+- The tests verify panic diagnostics, Host state/version preservation, exact cleanup counts, and errors.Is identity for error-valued panic payloads.
+- Updated `internal/interpreter/host_procedure_transaction.go`: all transaction callback panic conversions now preserve error-valued panic payloads through `%w`; Commit panic retains the explicit unknown-outcome diagnostic.
+- Commits: `7ed1bcc2a9adfc733d23e0acfdf0722a51bf387f` (panic fixtures/tests), `cdf877acd3ec83f5f81a9291367940d7e1b50cf1` (Stage panic test), `fd7b259ec05ceb38b121e4300ed0aa3341da16da` (runtime panic identity fix).
+- GitHub Actions Run #7021 (ID `47488265485`) was queued at the time of this update. No test pass is claimed pending completion and inspection of job logs.
+
+---
+
 ## 2026-12-05 — Transaction cleanup error aggregation
 
 - Added `TestExternalHostAdapterSessionAggregatesStageRollbackAndCloseErrors` to the external-package Session conformance suite.
