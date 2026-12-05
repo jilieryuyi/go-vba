@@ -64,7 +64,7 @@ An adapter that advertises the transaction capability promises all-or-nothing Co
 ## 7. Interaction with existing capabilities
 
 - ArgumentReferenceIdentity continues to define aliasing of ByRef wrappers.
-- Lease may protect a location for the transaction lifetime, but must not be acquired twice for aliases. The coordinator may own locking internally; duplicate lock acquisition must be avoided.
+- A coordinator transaction owns the isolation boundary for its complete declared location set. GoVBA does not additionally acquire independent per-location Host Leases on that path; this avoids double-locking when `Begin` obtains the same storage locks internally. Lease acquisition remains active for legacy invocations that do not negotiate a coordinator transaction.
 - Versioned CAS remains available to the legacy path. A transaction path must not mix per-location CAS writes with a multi-location Commit.
 - Array value and ArrayArgumentMetadata must be read/staged/committed as one logical location state.
 - Existing compensation remains a fallback mechanism only; it is not a substitute for transaction Rollback.
@@ -171,3 +171,10 @@ This guard is deliberately conservative: it prevents a transaction-enabled refer
 The public adapter samples `Coordinator.Identity()` while validating the transaction descriptor and stores the normalized value in the runtime descriptor. The runtime coordinator adapter's `Identity()` method returns that stored value; it does not call back into the public coordinator.
 
 This keeps coordinator identity stable for the invocation and guarantees that one descriptor snapshot does not invoke an adapter callback again during later coordinator negotiation. It also prevents a stateful or panicking public identity callback from changing the coordinator identity after preflight.
+
+
+## 19. Coordinator transaction takes precedence over per-location leases
+
+When an invocation successfully negotiates a complete coordinator transaction, the coordinator owns the concurrency/isolation boundary for the declared location set. GoVBA therefore does not also acquire optional per-location `HostArgumentLease` callbacks for those same locations. This avoids acquiring the same underlying lock twice when the coordinator's `Begin` implementation uses those locks to establish its snapshot. The legacy Lease protocol remains unchanged for invocations that do not negotiate a coordinator transaction.
+
+Regression coverage: `TestHostProcedureCoordinatorTransactionDoesNotAcquireDuplicateHostLease` verifies a reference that advertises both capabilities enters Begin/Commit/Close without invoking its independent Lease callback.
