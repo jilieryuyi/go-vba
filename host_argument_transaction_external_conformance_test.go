@@ -1337,3 +1337,73 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+func TestExternalHostAdapterArrayTransactionClonesValuesAndMetadataAtBoundaries(t *testing.T) {
+	initialBounds := []govba.ArrayBound{{Lower: 0, Upper: 1}}
+	initial, err := govba.ArrayWithBounds(initialBounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := initial.SetArrayAt([]int64{0}, govba.Long(10)); err != nil { t.Fatal(err) }
+	if err := initial.SetArrayAt([]int64{1}, govba.Long(20)); err != nil { t.Fatal(err) }
+	store := &conformanceStore{
+		values: map[string]govba.Value{},
+		versions: map[string]uint64{"doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": initial},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{
+			"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: initialBounds},
+		},
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	tx, err := coordinator.Begin(context.Background(), "document-1", []govba.HostArgumentLocation{location})
+	if err != nil { t.Fatalf("begin: %v", err) }
+	arrayTx, ok := tx.(govba.HostArgumentArrayTransaction)
+	if !ok { t.Fatal("transaction does not implement array capability") }
+
+	// Mutating a ReadArray result must not mutate the transaction snapshot.
+	readValue, readMetadata, err := arrayTx.ReadArray(context.Background(), location)
+	if err != nil { t.Fatalf("read array: %v", err) }
+	if err := readValue.SetArrayAt([]int64{0}, govba.Long(111)); err != nil { t.Fatal(err) }
+	readMetadata.Bounds[0].Upper = 99
+	again, againMetadata, err := arrayTx.ReadArray(context.Background(), location)
+	if err != nil { t.Fatalf("read array again: %v", err) }
+	element, err := again.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if value, _ := element.Int64(); value != 10 { t.Fatalf("snapshot element after mutating read result = %v, want 10", element) }
+	if len(againMetadata.Bounds) != 1 || againMetadata.Bounds[0].Upper != 1 {
+		t.Fatalf("snapshot metadata after mutating read result = %#v, want upper bound 1", againMetadata.Bounds)
+	}
+
+	stagedBounds := []govba.ArrayBound{{Lower: -1, Upper: 2}}
+	stagedValue, err := govba.ArrayWithBounds(stagedBounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := stagedValue.SetArrayAt([]int64{2}, govba.Long(77)); err != nil { t.Fatal(err) }
+	stagedMetadata := govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: stagedBounds}
+	if err := arrayTx.StageArray(context.Background(), location, stagedValue, stagedMetadata); err != nil {
+		t.Fatalf("stage array: %v", err)
+	}
+	// Mutate caller-owned inputs after StageArray; the staged overlay must be isolated.
+	if err := stagedValue.SetArrayAt([]int64{2}, govba.Long(888)); err != nil { t.Fatal(err) }
+	stagedBounds[0].Upper = 100
+	stagedMetadata.Bounds[0].Upper = 200
+	if err := tx.Commit(context.Background()); err != nil { t.Fatalf("commit: %v", err) }
+	if err := tx.Close(); err != nil { t.Fatalf("close: %v", err) }
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	committed := store.arrayValues["doc:array:B1"]
+	bounds, err := committed.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	got, err := committed.ArrayAt([]int64{2})
+	if err != nil { t.Fatal(err) }
+	if value, _ := got.Int64(); value != 77 { t.Fatalf("committed array(2) = %v, want 77", got) }
+	if len(bounds) != 1 || bounds[0] != (govba.ArrayBound{Lower: -1, Upper: 2}) {
+		t.Fatalf("committed bounds = %#v, want original staged bounds", bounds)
+	}
+	metadata := store.arrayMetadata["doc:array:B1"]
+	if len(metadata.Bounds) != 1 || metadata.Bounds[0] != (govba.ArrayBound{Lower: -1, Upper: 2}) {
+		t.Fatalf("committed metadata = %#v, want original staged metadata", metadata.Bounds)
+	}
+	if store.versions["doc:array:B1"] != 2 { t.Fatalf("array version = %d, want 2", store.versions["doc:array:B1"]) }
+}
