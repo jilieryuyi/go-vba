@@ -3939,3 +3939,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Pass the same nested field to two ByRef parameters and one ByVal parameter, then forward all three through an intermediate procedure frame.
 - [x] Assert both ByRef aliases observe each other's writes while the ByVal snapshot remains isolated.
 - [ ] Run the focused regression and full Go 1.23 suite on a functioning runner; do not infer test success from a queued or runner-allocation-failed workflow.
+
+
+## 2026-12-06 — Host Enum alias declaration identity
+
+- [x] Add a Host invocation regression where two distinct Enum declarations are bound to the same stable Host ByRef identity.
+- [x] Assert the invocation rejects the incompatible alias declarations before either Host reference is read or written.
+- [ ] Execute the focused and complete Go 1.23 test suites on a functioning runner; this test is committed but not yet verified.
