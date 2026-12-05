@@ -1,3 +1,9 @@
+## CI observation — explicit AST alias test commit `bea1cb6d`
+
+- Actions run `47581558043` completed with both Go 1.23 jobs marked failed.
+- Job records again expose `steps=null` and `logs_url=null`; no diagnostic evidence is available to classify the failure.
+- Source-level test status remains unverified until a run with accessible logs or a local test execution is available.
+
 ## 2026-12-06 — Explicit AST indexed UDT aliases across three procedure frames
 
 - Strengthened `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue`: the terminal procedure now accepts two ByRef UDT parameters and performs two writes using explicit `ast.IndexExpression` LValues against each parameter's array field.
