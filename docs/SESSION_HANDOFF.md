@@ -720,3 +720,10 @@ undefined
 - This targets the metadata handoff in `resolveLValue` / `arrayElementCellFromBase`: the proxy cell must preserve the array element's declared object type while forwarding writes.
 - Commit: `31a93151`.
 - Execution status: pending CI; no test result is claimed until a runner executes the Go test job.
+
+
+### CI follow-up for typed object-array ByRef test
+
+- Actions run `47572725423` (head commit `31a93151`) completed as failure before execution.
+- Both jobs have `runner_id: 0` and `steps: []`; no Go compiler or test process ran.
+- The new typed-object-array regression remains unverified. This infrastructure failure is not a code-level test failure.
