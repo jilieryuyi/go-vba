@@ -733,8 +733,10 @@ func validatePropertyAccessorFamilies(library *Library, typ *Type) error {
 			getterType := strings.TrimSpace(family.get.ReturnType)
 			putParameters := visibleAutomationPropertyParameters(family.put)
 			if getterType != "" && len(putParameters) > 0 {
-				putType := strings.TrimSpace(putParameters[len(putParameters)-1].Type)
-				if putType != "" && !sameAutomationTypeReference(library, getterType, putType) {
+				putValue := putParameters[len(putParameters)-1]
+				putType := strings.TrimSpace(putValue.Type)
+				if putType != "" && !sameAutomationTypeIdentity(library,
+					getterType, family.get.ReturnTypeLibrary, putType, putValue.TypeLibrary) {
 					return fmt.Errorf("property %q Property Get return type %q differs from Property Let value type %q",
 						family.name, getterType, putType)
 				}
@@ -760,7 +762,7 @@ func validatePropertyAccessorFamilies(library *Library, typ *Type) error {
 				return fmt.Errorf("property %q accessors have different DISPIDs (%d and %d)",
 					family.name, canonical.DISPID, member.DISPID)
 			}
-			if !sameAutomationPropertyIndexParameters(accessors[0], member) {
+			if !sameAutomationPropertyIndexParameters(library, accessors[0], member) {
 				return fmt.Errorf("property %q accessor %s has an incompatible index parameter contract",
 					family.name, member.InvokeKind)
 			}
@@ -790,6 +792,18 @@ func sameAutomationTypeReference(library *Library, left, right string) bool {
 	return leftKey == rightKey
 }
 
+// sameAutomationTypeIdentity compares both the textual type and any explicit
+// external Type Library qualification. An explicit qualifier on only one
+// side is a real identity mismatch, even when the short names are equal.
+func sameAutomationTypeIdentity(library *Library, leftName string, leftLibrary *Identity, rightName string, rightLibrary *Identity) bool {
+	if leftLibrary != nil || rightLibrary != nil {
+		return leftLibrary != nil && rightLibrary != nil &&
+			leftLibrary.Key() == rightLibrary.Key() &&
+			strings.EqualFold(strings.TrimSpace(leftName), strings.TrimSpace(rightName))
+	}
+	return sameAutomationTypeReference(library, leftName, rightName)
+}
+
 func hasExternalAliasReference(library *Library, name string) bool {
 	if library == nil {
 		return false
@@ -816,7 +830,7 @@ func hasExternalAliasReference(library *Library, name string) bool {
 // of Put/PutRef and metadata-only LCID/retval slots. The value types of Put
 // and PutRef are intentionally not compared: COM providers may expose
 // distinct scalar/reference assignment descriptors for one logical property.
-func sameAutomationPropertyIndexParameters(left, right *Member) bool {
+func sameAutomationPropertyIndexParameters(library *Library, left, right *Member) bool {
 	leftParameters, rightParameters := visibleAutomationPropertyParameters(left), visibleAutomationPropertyParameters(right)
 	if left.InvokeKind == InvokePropertyPut || left.InvokeKind == InvokePropertyPutRef {
 		if len(leftParameters) == 0 {
@@ -839,7 +853,7 @@ func sameAutomationPropertyIndexParameters(left, right *Member) bool {
 		// contract: named arguments are resolved against the selected
 		// accessor, so a getter/setter family must expose the same names.
 		if !strings.EqualFold(strings.TrimSpace(l.Name), strings.TrimSpace(r.Name)) ||
-			!strings.EqualFold(strings.TrimSpace(l.Type), strings.TrimSpace(r.Type)) ||
+			!sameAutomationTypeIdentity(library, l.Type, l.TypeLibrary, r.Type, r.TypeLibrary) ||
 			l.Direction != r.Direction ||
 			l.ByReference != r.ByReference ||
 			l.Optional != r.Optional ||
