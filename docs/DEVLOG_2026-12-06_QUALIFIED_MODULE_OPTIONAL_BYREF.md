@@ -16,5 +16,5 @@ This covers the real qualified module dispatch path, not just the argument-bindi
 ## Verification
 
 - Code commit: `163f132a`.
-- GitHub Actions run `47543912906` was queued/running at the time of this note; its final result must be checked before calling the test verified.
+- GitHub Actions run `47543912906` completed with both jobs failed, but job metadata exposes `steps: null` and `logs_url: null`. This does not identify a source-level failure. No local Go test execution was available; the test remains unverified.
 - No local Go test execution was available in this session.
