@@ -66,6 +66,10 @@ type DispatchRequest struct {
 	LibraryIdentity            string
 	LibraryName                string
 	TypeName                   string
+	// TypeIdentity is the canonical library-qualified identity of the
+	// interface/dispatch type declaring MemberName. Empty preserves the
+	// legacy name-only contract for source-level or manually built requests.
+	TypeIdentity               string
 	MemberName                 string
 	ReturnType                 string
 	// ReturnTypeLibraryIdentity qualifies ReturnType when it is declared by
