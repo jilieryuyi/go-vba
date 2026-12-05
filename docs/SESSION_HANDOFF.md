@@ -7188,3 +7188,12 @@
 - 新增 `TestPublicSessionPreservesHostArrayVersionConflictSentinel`：Host adapter 返回 `ErrHostArrayVersionConflict`，公开 Session 错误链保留 sentinel，数组值保持原样。
 - Run #6329（ID `47455993022`）对应 Job `145469478336` 仍在 Runner 分配前失败：`runner_id=0`、`steps=[]`，没有执行 Go 测试。
 - 当前 public Host Array 正向覆盖：单 wrapper 的 Lease + Versioned CAS + transaction identity；跨两个 alias wrapper 分别提供 Lease 与 Versioned CAS；transaction identity 不匹配时在版本快照前拒绝；空 token 与 CAS conflict sentinel。后续重点是 metadata drift、版本化快照与 metadata 不一致、CAS 后续写入失败的跨位置补偿，以及静态格式/编译检查。
+
+
+### Metadata drift and cross-type compensation regression coverage
+
+- 新增 `TestPublicSessionRejectsHostArrayMetadataDriftBeforeExecution`：预检 metadata bounds 为 `[0,1]`，版本化原子快照 metadata bounds 为 `[0,2]`；要求在进入 VBA 和 CAS 之前拒绝，Host 原值不变。
+- 新增 `TestPublicSessionCompensatesVersionedHostArrayWhenLaterScalarWriteFails`：数组先成功执行 Versioned CAS，后续 scalar Host `Write` 失败；解释器尝试恢复失败的 legacy scalar 引用，并对已提交数组执行反向 Versioned CAS。验证数组值与 metadata 回到原状态、版本 token 经 forward + compensation 两次 CAS 前进、Lease 释放。
+- Legacy scalar `Write` 不具备 failure-atomic 契约，失败位置会被 best-effort 再写一次原值；测试按两次调用计数，不把它误称为强原子回滚。
+- 代码提交：`8f1b0d7ce4d685d7ae8e5a13ec08c537eb4e93ed`（metadata drift）和 `4c7d86637797ea5efa910cb81bc385017d6e75d4`（mixed scalar/array compensation），修正测试断言提交 `4151fdd671b13cfe94259eb4f5ab5f6998587d05`。
+- 尚未在本地执行 gofmt/compile/test/race/vet；需在 CI 能分配 Runner 后验证。下一步关注 rollback errors 暴露、CAS compensation 冲突和多数组 stage 的部分提交行为。
