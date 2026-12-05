@@ -1,3 +1,11 @@
+## 2026-12-06 — Enum constant lookup through local aliases
+
+- Added `Library.ResolveEnumValue(enumName, memberName)` for host-neutral lookup of enum constants.
+- Follows local alias chains and uses VBA-style case-insensitive name matching.
+- Rejects missing enum types/members, non-enum targets, non-constant members, and constants without values; external aliases remain provider-qualified and are not guessed.
+- Commits: implementation `c0867c49`; tests `cfdb3387`; devlog `b3c4aac9`.
+- Go tests not run locally; CI verification pending.
+
 ## 2026-12-06 — Validate provider snapshots before alias resolution
 
 - `loadResolvedTypeLibrary` now runs structural `Library.Validate()` after provider identity verification and before resolving names from the returned snapshot.
