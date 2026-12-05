@@ -11,4 +11,5 @@ This verifies that required-slot validation is performed before evaluating suppl
 ## Verification
 
 - Test commit: `994d01285a57f0e6b8414d51e904f8417955378c`.
-- No local test execution is claimed. GitHub Actions status is checked separately.
+- Latest test workflow: `47541802582`; both jobs failed before runner allocation (`runner_id=0`, zero steps).
+- No local test execution is claimed.
