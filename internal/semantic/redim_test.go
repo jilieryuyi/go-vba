@@ -76,13 +76,13 @@ func TestResolveReDimBoundsEvaluatesDeclaredConstants(t *testing.T) {
 	}
 	bounds, err := scopes.ResolveReDimBoundsInScope(scope, "Main", []*ast.ArrayBound{{
 		Lower: &ast.IdentifierExpression{Name: "LowerLimit"},
-		Upper: &ast.IdentifierExpression{Name: "UpperLimit"},
+		Upper: &ast.BinaryExpression{Left: &ast.IdentifierExpression{Name: "UpperLimit"}, Operator: token.Token{Kind: token.Operator, Lexeme: "+"}, Right: redimInteger("2")},
 	}})
 	if err != nil {
 		t.Fatalf("resolve constant bounds: %v", err)
 	}
-	if len(bounds) != 1 || bounds[0] != (ArrayDimension{Lower: -3, Upper: 12}) {
-		t.Fatalf("resolved bounds = %#v, want [-3 To 12]", bounds)
+	if len(bounds) != 1 || bounds[0] != (ArrayDimension{Lower: -3, Upper: 14}) {
+		t.Fatalf("resolved bounds = %#v, want [-3 To 14]", bounds)
 	}
 }
 
