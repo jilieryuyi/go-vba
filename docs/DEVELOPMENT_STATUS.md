@@ -1,3 +1,12 @@
+## 2026-12-05 — External mixed scalar/array transaction conformance
+
+- Extended the external public-package conformance adapter to implement `HostArgumentArrayTransaction` with snapshot reads and atomic staging of array values plus declaration metadata.
+- Added `TestExternalHostAdapterSessionCommitsScalarAndArrayValueMetadataAtomically`: one Session procedure updates a scalar ByRef argument, performs `ReDim Preserve` on an array ByRef argument, and writes an array element. The adapter asserts one Begin/Commit/Close lifecycle, both location versions advance once, and the array value and bounds metadata agree after publication.
+- Updated the Host transaction API coverage notes. This exercises the public adapter boundary and Session invocation path, complementing existing interpreter-level mixed scalar/array conflict tests.
+- Test source is committed but remains unexecuted in this environment; CI jobs have so far returned failure without step or log metadata.
+
+---
+
 ## 2026-12-05 — Preserve and close partial transaction handles from Begin
 
 - Fixed the public Host transaction bridge in `host_argument.go`: when an external coordinator returns both a non-nil transaction handle and a Begin error, the bridge now returns the adapted handle alongside the original error instead of discarding it.
