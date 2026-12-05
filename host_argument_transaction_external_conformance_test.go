@@ -30,6 +30,7 @@ type conformanceStore struct {
 	readPanic     any
 	readArrayPanic any
 	stageArrayPanic any
+	stageArrayErr error
 	rollbackErr   error
 	rollbackPanic any
 	closeErr      error
@@ -191,6 +192,7 @@ func (tx *conformanceTransaction) StageArray(ctx context.Context, location govba
 		return fmt.Errorf("array stage outside active transaction scope")
 	}
 	if tx.store.stageArrayPanic != nil { panic(tx.store.stageArrayPanic) }
+	if tx.store.stageArrayErr != nil { return tx.store.stageArrayErr }
 	if tx.store.cancelStageArray != nil { tx.store.cancelStageArray(); return ctx.Err() }
 	if err := ctx.Err(); err != nil { return err }
 	tx.stagedArrays[location.Identity()] = value.Clone()
@@ -1498,6 +1500,61 @@ End Sub`
 	if elementErr == nil { arrayElement, _ = element.Int64() }
 	if scalar != 5 || arrayElement != 10 || store.versions["doc:cell:A1"] != 1 || store.versions["doc:array:B1"] != 1 {
 		t.Fatalf("Host state published after StageArray cancellation: scalar=%d array=%d versions=%#v", scalar, arrayElement, store.versions)
+	}
+	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
+
+func TestExternalHostAdapterSessionAggregatesMixedScalarArrayStageAndCleanupErrors(t *testing.T) {
+	stageFailure := errors.New("injected array stage failure")
+	rollbackFailure := errors.New("injected mixed rollback failure")
+	closeFailure := errors.New("injected mixed close failure")
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(10)); err != nil { t.Fatal(err) }
+	store := &conformanceStore{
+		values: map[string]govba.Value{"doc:cell:A1": govba.Long(5)},
+		versions: map[string]uint64{"doc:cell:A1": 1, "doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds}},
+		stageArrayErr: stageFailure,
+		rollbackErr: rollbackFailure,
+		closeErr: closeFailure,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	scalarLocation, err := govba.NewHostArgumentLocation("doc:cell:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	arrayLocation, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	scalarRef := &conformanceReference{coordinator: coordinator, domain: "document-1", location: scalarLocation}
+	arrayRef := &conformanceArrayReference{
+		conformanceReference: &conformanceReference{coordinator: coordinator, domain: "document-1", location: arrayLocation},
+		metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+	}
+	session := govba.NewSession()
+	source := `Public Sub ChangeBoth(ByRef scalar As Long, ByRef values() As Long)
+    scalar = 99
+    values(0) = 88
+End Sub`
+	if err := session.RegisterModule("MixedStageFailures", source); err != nil { t.Fatal(err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "MixedStageFailures", "ChangeBoth", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: scalarRef}, {Value: govba.Empty(), Reference: arrayRef},
+	})
+	for _, expected := range []error{stageFailure, rollbackFailure, closeFailure} {
+		if !errors.Is(err, expected) { t.Errorf("invocation error %v does not preserve %v", err, expected) }
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	scalar, _ := store.values["doc:cell:A1"].Int64()
+	currentArray := store.arrayValues["doc:array:B1"]
+	element, elementErr := currentArray.ArrayAt([]int64{0})
+	arrayElement := int64(-1)
+	if elementErr == nil { arrayElement, _ = element.Int64() }
+	if scalar != 5 || arrayElement != 10 || store.versions["doc:cell:A1"] != 1 || store.versions["doc:array:B1"] != 1 {
+		t.Fatalf("Host state partially published: scalar=%d array=%d versions=%#v", scalar, arrayElement, store.versions)
 	}
 	if store.beginCalls != 1 || store.commitCalls != 0 || store.rollbackCalls != 1 || store.closeCalls != 1 {
 		t.Fatalf("lifecycle = Begin:%d Commit:%d Rollback:%d Close:%d, want 1/0/1/1", store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
