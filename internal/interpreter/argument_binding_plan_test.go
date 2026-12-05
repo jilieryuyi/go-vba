@@ -274,3 +274,46 @@ func TestPlanArgumentPositionsRejectsNilParameterBeforePositionalBinding(t *test
 		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+func TestPlanArgumentPositionsValidatesParamArrayDeclarationContract(t *testing.T) {
+	base := []*ast.Parameter{
+		{Name: "head", Passing: ast.ByVal},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}
+	cases := []struct {
+		name string
+		parameters []*ast.Parameter
+		paramArrayIndex int
+	}{
+		{name: "index points to ordinary parameter", parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}}, paramArrayIndex: 0},
+		{name: "declaration omitted from index", parameters: base, paramArrayIndex: -1},
+		{name: "index supplied without declaration", parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal}}, paramArrayIndex: 0},
+		{name: "multiple declarations", parameters: []*ast.Parameter{{Name: "a", ParamArray: true}, {Name: "b", ParamArray: true}}, paramArrayIndex: 1},
+		{name: "ParamArray is not final", parameters: []*ast.Parameter{{Name: "tail", ParamArray: true}, {Name: "later", Passing: ast.ByVal}}, paramArrayIndex: 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := planProcedureArgumentPositions(tc.parameters, nil, tc.paramArrayIndex, "InvalidParamArray")
+			if !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+			}
+		})
+	}
+}
+
+func TestPlanArgumentPositionsAcceptsMatchingFinalParamArray(t *testing.T) {
+	parameters := []*ast.Parameter{
+		{Name: "head", Passing: ast.ByVal},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}
+	positions, err := planProcedureArgumentPositions(parameters, []*ast.Argument{
+		{Value: parseExpressionForContext("1")},
+		{Value: parseExpressionForContext("2")},
+	}, 1, "Collect")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(positions) != 2 || positions[0] != 0 || positions[1] != -1 {
+		t.Fatalf("positions = %v, want [0 -1]", positions)
+	}
+}
