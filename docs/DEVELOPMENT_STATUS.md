@@ -10065,3 +10065,11 @@ Next: investigate the failing CI runner/job without assuming a code failure; the
 - ByRef array parameter binding now distinguishes an unallocated dynamic array from an allocated array with an incompatible rank. The former may be passed ByRef so a callee can allocate it; the latter continues to be rejected before procedure execution.
 - Added an end-to-end regression covering callee-side `ReDim`, caller-visible bounds and element values, rank locking after successful allocation, and non-mutating rejection of a subsequent rank change.
 - CI verification is unresolved: workflow run #7431 failed without job steps or downloadable logs. Do not report this batch as test-passing until a usable Go 1.23 run completes `gofmt`, `go test ./...`, and `go vet ./...`.
+
+
+## 2026-12-05 — Expanded ByRef array regression matrix
+
+- Added integration coverage for nested ByRef forwarding of an unallocated dynamic array and for two ByRef parameters aliasing the same unallocated caller array.
+- The tests verify innermost ReDim allocation, caller-visible non-zero/negative bounds and element writes, alias visibility, and procedure-frame restoration.
+- No additional runtime semantics changed in this batch. CI for the preceding implementation remains unresolved because Go 1.23 workflow #7435 exposes no steps or logs.
+- Next engineering focus: audit Host array argument leases for parity with local ByRef semantics, especially unallocated arrays, aliases, and commit behavior.
