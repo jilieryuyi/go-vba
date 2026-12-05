@@ -98,7 +98,7 @@ type FunctionDescriptor struct {
 	Kind              MemberKind
 	InvokeKind        InvokeKind
 	CallingConvention CallingConvention
-	CallingConventionCode int16
+	CallingConventionCode int32
 	HasCallingConventionCode bool
 	FunctionFlags uint16
 	OptionalParameterCount int16
