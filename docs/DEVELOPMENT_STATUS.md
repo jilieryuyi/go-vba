@@ -11317,3 +11317,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added identity-key and registry-load regressions, including version/LCID separation.
 - Commits: `10c607da` (implementation), `bfed0910` (tests).
 - Verification pending; no local Go test execution is claimed.
+
+
+## 2026-12-06 — Normalize COM type GUID identity keys
+
+- Extracted shared GUID normalization and applied it to both Type Library `Identity.Key` and per-type `TypeIdentity.Key`.
+- Braced/unbraced and case-varied type GUIDs now produce the same type identity within the same library.
+- Types without a per-type GUID continue to fall back to name + kind, qualified by the declaring library identity.
+- Added regressions for GUID equivalence, distinct type GUIDs, and same-named fallback types across different libraries.
+- Commits: `14fdb08d` (implementation), `3bb84959` (tests).
+- Verification pending; no local Go test execution is claimed.
