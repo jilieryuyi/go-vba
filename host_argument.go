@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"sync"
 
 	"github.com/jilieryuyi/go-vba/internal/interpreter"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -129,27 +130,49 @@ func (r *publicHostArgumentTransactionIdentityAdapter) HostArgumentTransactionId
 type publicHostArgumentTransactionReferenceAdapter struct {
 	runtime.ArgumentReference
 	reference HostArgumentTransactionReference
+	once sync.Once
+	descriptor runtime.HostArgumentTransactionDescriptor
+	descriptorErr error
+}
+
+func (r *publicHostArgumentTransactionReferenceAdapter) snapshotDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
+	r.once.Do(func() {
+		coordinator, domain, location, err := r.reference.HostArgumentTransactionDescriptor()
+		if err != nil {
+			r.descriptorErr = err
+			return
+		}
+		if isNilInterface(coordinator) {
+			r.descriptorErr = fmt.Errorf("%w: nil coordinator", ErrInvalidHostArgumentTransaction)
+			return
+		}
+		identity := location.Identity()
+		if identity == "" || isNilInterface(location.Handle()) {
+			r.descriptorErr = fmt.Errorf("%w: invalid location", ErrInvalidHostArgumentTransaction)
+			return
+		}
+		r.descriptor = runtime.HostArgumentTransactionDescriptor{
+			Coordinator: &publicHostArgumentTransactionCoordinatorAdapter{coordinator: coordinator},
+			CoordinatorID: coordinator.Identity(),
+			DomainIdentity: domain,
+			Location: runtime.HostArgumentTransactionLocation{Identity: identity, Handle: location.Handle()},
+		}
+	})
+	return r.descriptor, r.descriptorErr
+}
+
+// ArgumentReferenceIdentity reuses the transaction location identity so the
+// invocation alias registry and transaction location set share one canonical key.
+func (r *publicHostArgumentTransactionReferenceAdapter) ArgumentReferenceIdentity() string {
+	descriptor, err := r.snapshotDescriptor()
+	if err != nil {
+		return ""
+	}
+	return descriptor.Location.Identity
 }
 
 func (r *publicHostArgumentTransactionReferenceAdapter) HostArgumentTransactionDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
-	coordinator, domain, location, err := r.reference.HostArgumentTransactionDescriptor()
-	if err != nil {
-		return runtime.HostArgumentTransactionDescriptor{}, err
-	}
-	if isNilInterface(coordinator) {
-		return runtime.HostArgumentTransactionDescriptor{}, fmt.Errorf("%w: nil coordinator", ErrInvalidHostArgumentTransaction)
-	}
-	identity := location.Identity()
-	if identity == "" || isNilInterface(location.Handle()) {
-		return runtime.HostArgumentTransactionDescriptor{}, fmt.Errorf("%w: invalid location", ErrInvalidHostArgumentTransaction)
-	}
-	coordinatorAdapter := &publicHostArgumentTransactionCoordinatorAdapter{coordinator: coordinator}
-	return runtime.HostArgumentTransactionDescriptor{
-		Coordinator: coordinatorAdapter,
-		CoordinatorID: coordinator.Identity(),
-		DomainIdentity: domain,
-		Location: runtime.HostArgumentTransactionLocation{Identity: identity, Handle: location.Handle()},
-	}, nil
+	return r.snapshotDescriptor()
 }
 
 type publicHostArgumentTransactionCoordinatorAdapter struct {
