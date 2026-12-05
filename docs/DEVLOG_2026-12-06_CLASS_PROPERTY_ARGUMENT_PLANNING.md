@@ -12,7 +12,7 @@ This removes the duplicated class-method loop for explicit arguments, ByRef cell
 
 Property Let/Set calls now send their caller-visible index arguments through the shared `planArgumentPositions` slot planner. The final setter value parameter remains reserved and is still bound independently. The property-specific Missing rule is preserved: a Missing placeholder requests the Optional index's default (including typed Optional defaults), while Missing for a required index remains an error.
 
-The existing host-member binder continues to construct ByRef cells from Automation references and apply class-specific value conversion.
+The host-facing class procedure path now also uses `planHostProcedureArgumentPositions` for named/positional slot allocation. It still retains its specialized ByRef alias identity checks, one-read/one-write staging, rollback, and adapter write-back; host Missing placeholders continue to request typed Optional defaults.
 
 ## Regression coverage
 
