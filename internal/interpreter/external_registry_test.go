@@ -3220,3 +3220,107 @@ func TestExternalMultiIndexSetterMixedByRefAndValueArguments(t *testing.T) {
 		t.Fatalf("ordinary index and RHS evaluation count = %v, want 2", sequence)
 	}
 }
+
+
+type chainedAutomationRoot struct {
+	document *chainedAutomationDocument
+	requests []runtime.DispatchRequest
+}
+
+func (*chainedAutomationRoot) VBATypeName() string { return "IChainedRoot" }
+
+func (host *chainedAutomationRoot) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	if request.MemberName == "Document" && request.InvokeKind == runtime.DispatchInvokePropertyGet {
+		return runtime.ObjectValue(host.document), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unexpected root dispatch %s/%s", request.MemberName, request.InvokeKind)
+}
+
+type chainedAutomationDocument struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*chainedAutomationDocument) VBATypeName() string { return "IChainedDocument" }
+
+func (host *chainedAutomationDocument) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	if request.MemberName == "Item" && request.InvokeKind == runtime.DispatchInvokePropertyGet {
+		return runtime.Long(21), nil
+	}
+	if request.MemberName == "Item" && request.InvokeKind == runtime.DispatchInvokePropertyPut {
+		return runtime.Empty(), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unexpected document dispatch %s/%s", request.MemberName, request.InvokeKind)
+}
+
+func TestChainedExternalObjectIndexedPropertyAssignment(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{CHAINED-EXTERNAL-PROPERTY}", Version: "1.0", LCID: "0"},
+		Name: "ChainedExternalProperty",
+		Types: []typelib.Type{
+			{
+				Name: "IChainedRoot", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{{
+					Name: "Document", Kind: typelib.MemberProperty,
+					InvokeKind: typelib.InvokePropertyGet, ReturnType: "Object",
+				}},
+			},
+			{
+				Name: "IChainedDocument", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{
+					{
+						Name: "Item", Kind: typelib.MemberProperty,
+						InvokeKind: typelib.InvokePropertyGet, ReturnType: "Long",
+						Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}},
+					},
+					{
+						Name: "Item", Kind: typelib.MemberProperty,
+						InvokeKind: typelib.InvokePropertyPut,
+						Parameters: []typelib.Parameter{
+							{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+							{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+						},
+					},
+				},
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register chained Automation library: %v", err)
+	}
+	document := &chainedAutomationDocument{}
+	root := &chainedAutomationRoot{document: document}
+	if err := ctx.DeclareVariable("application", runtime.ObjectValue(root)); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("application.Document.Item(2)"))
+	if err != nil {
+		t.Fatalf("read chained indexed property: %v", err)
+	}
+	if got, _ := value.Int64(); got != 21 {
+		t.Fatalf("chained property get = %v, want 21", value)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("application.Document.Item(3) = 99")); err != nil {
+		t.Fatalf("assign chained indexed property: %v", err)
+	}
+	if len(document.requests) != 2 {
+		t.Fatalf("document dispatch count = %d, want getter + setter", len(document.requests))
+	}
+	setter := document.requests[1]
+	if setter.MemberName != "Item" || setter.InvokeKind != runtime.DispatchInvokePropertyPut || len(setter.Arguments) != 2 {
+		t.Fatalf("chained property setter = %#v", setter)
+	}
+	if got, _ := setter.Arguments[0].Value.Int64(); got != 3 {
+		t.Fatalf("chained property index = %v, want 3", setter.Arguments[0].Value)
+	}
+	if got, _ := setter.Arguments[1].Value.Int64(); got != 99 {
+		t.Fatalf("chained property value = %v, want 99", setter.Arguments[1].Value)
+	}
+	if len(root.requests) != 2 {
+		t.Fatalf("root Document getter count = %d, want one for read and one for assignment", len(root.requests))
+	}
+}
