@@ -341,3 +341,97 @@ func TestNestedForEachResumeComposesEnumerators(t *testing.T) {
 		t.Errorf("inner VBAForEach calls = %d, want 2 (once per outer iteration)", inner.calls)
 	}
 }
+
+
+func TestForEachContainingDoResumeRestoresBothLoopLevels(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items":       runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2)}),
+		"divisor":     runtime.Long(0),
+		"innerCount":  runtime.Long(0),
+		"bodyCount":   runtime.Long(0),
+		"total":       runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.DeclareVariable("outerItem", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each outerItem In items\n" +
+			"  innerCount = 0\n" +
+			"  Do While innerCount < 2\n" +
+			"    innerCount = innerCount + 1\n" +
+			"    bodyCount = bodyCount + 1\n" +
+			"    total = total + outerItem / divisor\n" +
+			"  Loop\n" +
+			"Next outerItem\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 1\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("For Each containing Do Resume: %v", err)
+	}
+	for name, want := range map[string]int64{"bodyCount": 4, "total": 6} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
+
+func TestDoContainingForEachResumeRestoresBothLoopLevels(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items":      runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)}),
+		"divisor":    runtime.Long(0),
+		"round":      runtime.Long(0),
+		"bodyCount":  runtime.Long(0),
+		"total":      runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.DeclareVariable("innerItem", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Do While round < 2\n" +
+			"  round = round + 1\n" +
+			"  For Each innerItem In items\n" +
+			"    bodyCount = bodyCount + 1\n" +
+			"    total = total + round * innerItem / divisor\n" +
+			"  Next innerItem\n" +
+			"Loop\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 1\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Do containing For Each Resume: %v", err)
+	}
+	for name, want := range map[string]int64{"bodyCount": 6, "total": 18} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
