@@ -421,6 +421,11 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 						return fmt.Errorf("assign UDT array field %s: %w", name, err)
 					}
 				}
+				if objectType := c.declaredObjectType(declaredType); objectType != "" {
+					if err := validateObjectArrayElementTypes(value, objectType, c.declaredObjectIdentity(declaredType)); err != nil {
+						return fmt.Errorf("assign object array field %s: %w", name, err)
+					}
+				}
 				converted = value.Clone()
 			} else {
 				converted, err = c.convertUDTFieldValue(declaredType, value)
@@ -562,4 +567,31 @@ func (c *EvaluationContext) convertUDTFieldValue(reference *ast.TypeReference, v
 		return runtime.String(utf16.Decode(units)), nil
 	}
 	return runtime.Convert(value, kind)
+}
+
+
+// validateObjectArrayElementTypes enforces a UDT field's declared object
+// element contract when the entire array value is replaced. Element-cell
+// assignment already applies these checks through variable.assignValue; the
+// aggregate field write path must not become a type-safety bypass.
+func validateObjectArrayElementTypes(array runtime.Variant, typeName, expectedIdentity string) error {
+	if array.Kind() != runtime.ArrayKind {
+		return fmt.Errorf("%w: expected array of %s, got %s", ErrObjectTypeMismatch, typeName, array.Kind())
+	}
+	if !array.IsArrayAllocated() {
+		return nil
+	}
+	elements, err := array.Elements()
+	if err != nil {
+		return err
+	}
+	for index, element := range elements {
+		if err := validateObjectType(element, typeName); err != nil {
+			return fmt.Errorf("array element %d: %w", index, err)
+		}
+		if err := validateObjectTypeIdentity(element, expectedIdentity); err != nil {
+			return fmt.Errorf("array element %d: %w: %v", index, ErrObjectTypeMismatch, err)
+		}
+	}
+	return nil
 }
