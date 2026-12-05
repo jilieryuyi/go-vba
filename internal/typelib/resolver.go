@@ -80,6 +80,46 @@ func resolveTypeReference(ctx context.Context, provider Provider, library *Libra
 }
 
 
+
+// ResolveTypeReferenceInLibrary resolves a named type whose declaring library
+// is explicitly supplied by member metadata. A nil reference means the
+// current library; a non-nil reference must appear in Library.References.
+func (l *Library) ResolveTypeReferenceInLibrary(ctx context.Context, provider Provider, reference *Identity, name string) (TypeIdentity, error) {
+	if l == nil {
+		return TypeIdentity{}, fmt.Errorf("type library is nil")
+	}
+	if reference == nil {
+		return l.ResolveTypeReferenceWithProvider(ctx, provider, name)
+	}
+	if ctx == nil {
+		return TypeIdentity{}, fmt.Errorf("type reference resolver: context is nil")
+	}
+	if err := ctx.Err(); err != nil {
+		return TypeIdentity{}, err
+	}
+	declared := false
+	for _, candidate := range l.References {
+		if candidate.Key() == reference.Key() {
+			declared = true
+			break
+		}
+	}
+	if !declared {
+		return TypeIdentity{}, fmt.Errorf("type reference %q uses undeclared type library %q", name, reference.Key())
+	}
+	if provider == nil {
+		return TypeIdentity{}, fmt.Errorf("type reference %q requires type library provider for %q", name, reference.Key())
+	}
+	targetLibrary, err := provider.LoadTypeLibrary(ctx, *reference)
+	if err != nil {
+		return TypeIdentity{}, fmt.Errorf("load type library %q for type %q: %w", reference.Key(), name, err)
+	}
+	if _, exists := targetLibrary.FindType(name); !exists {
+		return TypeIdentity{}, fmt.Errorf("type %q is missing from referenced library %q", name, reference.Key())
+	}
+	return resolveTypeReference(ctx, provider, targetLibrary, name, make(map[string]bool))
+}
+
 // ValidateWithProvider performs structural validation and then resolves every
 // explicitly external alias. It also rechecks Property Get/Let value types
 // using canonical identities across Type Libraries. Property Set is validated
@@ -105,6 +145,18 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 			}
 		}
 		for _, member := range typ.Members {
+			if member.ReturnTypeLibrary != nil && strings.TrimSpace(member.ReturnType) != "" {
+				if _, err := l.ResolveTypeReferenceInLibrary(ctx, provider, member.ReturnTypeLibrary, member.ReturnType); err != nil {
+					return fmt.Errorf("type %q member %q return type: %w", typ.Name, member.Name, err)
+				}
+			}
+			for _, parameter := range member.Parameters {
+				if parameter.TypeLibrary != nil && strings.TrimSpace(parameter.Type) != "" {
+					if _, err := l.ResolveTypeReferenceInLibrary(ctx, provider, parameter.TypeLibrary, parameter.Type); err != nil {
+						return fmt.Errorf("type %q member %q parameter %q: %w", typ.Name, member.Name, parameter.Name, err)
+					}
+				}
+			}
 			if member.InvokeKind != InvokePropertyGet && member.InvokeKind != InvokePropertyPut &&
 				member.InvokeKind != InvokePropertyPutRef {
 				continue
@@ -117,8 +169,8 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 				if getterType != "" && len(parameters) > 0 {
 					valueType := strings.TrimSpace(parameters[len(parameters)-1].Type)
 					if valueType != "" {
-						left, leftErr := l.ResolveTypeReferenceWithProvider(ctx, provider, getterType)
-						right, rightErr := l.ResolveTypeReferenceWithProvider(ctx, provider, valueType)
+						left, leftErr := l.ResolveTypeReferenceInLibrary(ctx, provider, get.ReturnTypeLibrary, getterType)
+						right, rightErr := l.ResolveTypeReferenceInLibrary(ctx, provider, parameters[len(parameters)-1].TypeLibrary, valueType)
 						if leftErr != nil || rightErr != nil {
 							return fmt.Errorf("type %q property %q cannot resolve Property Get/Let types %q and %q: %v %v",
 								typ.Name, member.Name, getterType, valueType, leftErr, rightErr)
@@ -139,7 +191,7 @@ func (l *Library) ValidateWithProvider(ctx context.Context, provider Provider) e
 				if valueType == "" {
 					continue
 				}
-				resolved, err := l.ResolveTypeReferenceWithProvider(ctx, provider, valueType)
+				resolved, err := l.ResolveTypeReferenceInLibrary(ctx, provider, parameters[len(parameters)-1].TypeLibrary, valueType)
 				if err != nil {
 					return fmt.Errorf("type %q property %q Property Set value type %q: %w", typ.Name, member.Name, valueType, err)
 				}
