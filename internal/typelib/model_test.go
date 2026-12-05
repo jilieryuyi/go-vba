@@ -987,3 +987,50 @@ func TestLibraryCloneCopiesCoClassInterfaceReferences(t *testing.T) {
 		t.Fatal("mutating cloned CoClass references changed original library")
 	}
 }
+
+
+func TestValidateWithProviderResolvesPropertyIndexAliases(t *testing.T) {
+	externalID := Identity{GUID: "{PROPERTY-INDEX-LIB}", Version: "1.0", LCID: "0"}
+	external := &Library{
+		Identity: externalID, Name: "PropertyIndexTypes",
+		Types: []Type{
+			{Name: "IRow", Kind: KindInterface, GUID: "{I-ROW}"},
+			{Name: "IColumn", Kind: KindInterface, GUID: "{I-COLUMN}"},
+		},
+	}
+	registry := NewRegistry()
+	if err := registry.Register(external); err != nil {
+		t.Fatal(err)
+	}
+	newLibrary := func(putIndexType string) *Library {
+		return &Library{
+			Identity: Identity{GUID: "{PROPERTY-INDEX-HOST}", Version: "1.0", LCID: "0"},
+			Name: "PropertyIndexHost", References: []Identity{externalID},
+			Types: []Type{
+				{Name: "RowAlias", Kind: KindAlias, BaseType: "IRow", BaseTypeLibrary: &externalID},
+				{Name: "ColumnAlias", Kind: KindAlias, BaseType: "IColumn", BaseTypeLibrary: &externalID},
+				{Name: "IGrid", Kind: KindDispatch, Members: []Member{
+					{
+						Name: "Cell", Kind: MemberProperty, InvokeKind: InvokePropertyGet,
+						ReturnType: "Long",
+						Parameters: []Parameter{{Name: "row", Type: "RowAlias", Direction: DirectionIn}},
+					},
+					{
+						Name: "Cell", Kind: MemberProperty, InvokeKind: InvokePropertyPut,
+						Parameters: []Parameter{
+							{Name: "row", Type: putIndexType, Direction: DirectionIn},
+							{Name: "value", Type: "Long", Direction: DirectionIn},
+						},
+					},
+				}},
+			},
+		}
+	}
+	if err := newLibrary("RowAlias").ValidateWithProvider(context.Background(), registry); err != nil {
+		t.Fatalf("same resolved index alias rejected: %v", err)
+	}
+	if err := newLibrary("ColumnAlias").ValidateWithProvider(context.Background(), registry); err == nil ||
+		!strings.Contains(err.Error(), "incompatible resolved index parameter") {
+		t.Fatalf("different resolved index aliases error = %v", err)
+	}
+}
