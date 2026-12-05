@@ -1,3 +1,15 @@
+## 2026-12-05 — Development continuation: nested Resume retry and CI evidence
+
+- Reconciled README phase/status with the active P10 Host Adapter hardening and current error-handling work.
+- Latest observed main commit before this status update: `9291bfc0831a782c362723138dcf3a2f1114d4bb`; README synchronization: `c811f4e3bff4bd0f50bb820133ff4d70a49f65f2`.
+- Go 1.23 Actions Run #6426 (ID `47460719560`) completed as failure, but its only job (`145485313788`) exposes neither steps nor logs URL. This does not establish a compile/test failure. No local Go execution evidence is available; do not claim gofmt, go test, race, or vet passed.
+- Next implementation target: replace procedure-level-only Resume retry positioning with an execution cursor that can represent the exact nested fault statement and its enclosing execution path. Preserve loop iteration and block continuation semantics; do not identify a statement by source span alone because repeated loop executions can share a span.
+- Required regression cases before claiming completion: (1) a side effect before the fault inside an If is not repeated by plain Resume; (2) Resume Next continues after the inner fault and then through each enclosing block; (3) nested loops resume in the correct iteration; (4) errors raised by called procedures resume at the caller's call statement; (5) a second error during resumed execution re-enters the enabled handler without losing the remaining continuation.
+- Specification references: Microsoft VBA Resume statement and [MS-VBAL] error handling. Keep the known gap explicit until these tests run successfully on Go 1.23.
+- Architecture remains unchanged: independent Go VBA interpreter/runtime first; existing Go Office kernel integration later through Host Adapter.
+
+---
+
 ## 2026-12-05 — Nested Resume retry boundary clarified
 
 - Documentation now explicitly records a remaining semantic boundary: after an error in a nested block, plain `Resume` currently retries the enclosing AST statement. Exact source-line retry without replaying earlier side effects in the same nested block remains open. Do not claim this behavior is fully VBA-compatible until implemented and regression-tested.
