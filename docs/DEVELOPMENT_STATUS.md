@@ -10352,3 +10352,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 提交：`c6c11b0cb8e83245d9038a4b4073ba9e7eb9f595`。
 - 计划已登记本批回归和后续 fixture/serialization 工作；CI 需以该提交后的真实 Actions 执行结果为准。本轮尚未运行本地 Go 工具链，不宣称测试通过。
 - 下一步：增加 transitive dependency graph 的 cycle/shared-dependency 跨项目测试；补齐 Office 来源 fixture 的 import → snapshot round-trip → provider-aware validation；再逐项审计导入/导出路径的 TYPEATTR/FUNCDESC/IMPLTYPEFLAGS 元数据填充。
+
+
+## 2026-12-05 — Type Library dependency graph implementation
+
+- 新增 `internal/typelib/dependency_graph.go`：实现显式引用依赖闭包加载、确定性依赖优先顺序、共享依赖去重、循环路径诊断、Provider 身份校验和独立快照访问。
+- 新增 `internal/typelib/dependency_graph_test.go`：覆盖共享依赖只加载一次、依赖顺序、循环路径、Provider 返回身份不匹配、nil/cancel 输入和加载失败不发布半成品图。
+- 代码提交：`a381fba5e8318ef037dfa13a64005ee438b89ee6`；测试提交：`647949157277d808e40864930a40f6edd462ca94`。
+- 本轮未在本地执行 Go 工具链；CI 结果出来前不标记测试验收通过。
+- 后续：让 ValidateWithProvider 复用依赖图中的快照，减少同一依赖在一次验证中重复加载；补充深层依赖/中途取消测试。
