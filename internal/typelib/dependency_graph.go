@@ -125,6 +125,67 @@ func dependencyCycleError(stack []Identity, repeated Identity) error {
 	return fmt.Errorf("type library dependency cycle: %s", strings.Join(path, " -> "))
 }
 
+
+ 
+// Validate checks the public graph snapshot for structural consistency. The
+// graph's fields are exported for inspection and serialization, so callers
+// may mutate them; consumers must not assume that a previously built graph
+// remains trustworthy forever.
+func (g *DependencyGraph) Validate() error {
+	if g == nil {
+		return fmt.Errorf("type library dependency graph is nil")
+	}
+	if len(g.Order) == 0 {
+		return fmt.Errorf("type library dependency graph has no ordered libraries")
+	}
+	if len(g.Order) != len(g.Libraries) {
+		return fmt.Errorf("type library dependency graph order contains %d entries but snapshot contains %d libraries", len(g.Order), len(g.Libraries))
+	}
+	positions := make(map[string]int, len(g.Order))
+	for index, identity := range g.Order {
+		key := identity.Key()
+		if _, exists := positions[key]; exists {
+			return fmt.Errorf("type library dependency graph repeats identity %q in order", key)
+		}
+		library, exists := g.Libraries[key]
+		if !exists || library == nil {
+			return fmt.Errorf("type library dependency graph order references missing library %q", key)
+		}
+		if library.Identity.Key() != key {
+			return fmt.Errorf("type library dependency graph key %q contains library identity %q", key, library.Identity.Key())
+		}
+		if err := library.Validate(); err != nil {
+			return fmt.Errorf("type library dependency graph library %q is invalid: %w", key, err)
+		}
+		positions[key] = index
+	}
+	for key, library := range g.Libraries {
+		if library == nil {
+			return fmt.Errorf("type library dependency graph contains nil library at %q", key)
+		}
+		if _, exists := positions[key]; !exists {
+			return fmt.Errorf("type library dependency graph contains unordered library %q", key)
+		}
+		if library.Identity.Key() != key {
+			return fmt.Errorf("type library dependency graph key %q contains library identity %q", key, library.Identity.Key())
+		}
+		for _, reference := range library.References {
+			dependencyKey := reference.Key()
+			dependencyPosition, exists := positions[dependencyKey]
+			if !exists {
+				return fmt.Errorf("type library dependency graph library %q has missing dependency %q", key, dependencyKey)
+			}
+			if dependencyPosition >= positions[key] {
+				return fmt.Errorf("type library dependency graph order places dependency %q after dependent %q", dependencyKey, key)
+			}
+		}
+	}
+	if g.Order[len(g.Order)-1].Key() != g.Root.Key() {
+		return fmt.Errorf("type library dependency graph root %q is not the final dependency-first entry", g.Root.Key())
+	}
+	return nil
+}
+
 // Library returns an independent snapshot for the requested identity.
 func (g *DependencyGraph) Library(identity Identity) (*Library, bool) {
 	if g == nil {
