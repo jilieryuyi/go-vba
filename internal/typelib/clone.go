@@ -15,7 +15,6 @@ func (l *Library) Clone() *Library {
 	clone.Types = make([]Type, len(l.Types))
 	for i := range l.Types {
 		clone.Types[i] = *l.Types[i].Clone()
-	clone.Types[i].Variables = cloneVariables(l.Types[i].Variables)
 	}
 	clone.Constants = cloneMembers(l.Constants)
 	clone.Variables = cloneVariables(l.Variables)
