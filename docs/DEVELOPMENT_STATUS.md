@@ -10636,3 +10636,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added a regression test proving cleanup is at-most-once even when the first Adapter release callback returns an error. The first error is surfaced; subsequent cleanup calls do not retry the external callback.
 - Commits: `d90f6b70c66a40e01924451946e8579e435c912b` (test), `cdffd375e9d90715dd9a6128aed874e8bd1771be` (devlog).
 - CI execution remains pending; recent Go 1.23 Actions jobs provide no step/log payload.
+
+
+## 2026-12-05 — Pre-Commit cancellation boundary
+
+- Added a context check before Host transaction Commit transitions to its terminal attempted state. Cancellation after the final successful Stage now follows Rollback + Close without invoking Commit.
+- Added external-package coverage proving zero Commit attempts, unchanged Host value/version, and exactly-once Begin/Rollback/Close lifecycle.
+- Commits: `dddaf88` (runtime), `3023148` (conformance test), `5b865b17f3d9635f893f081f9c6d3b7cba2faede` (devlog), `4b9f07a37b1dee1d559de2b271a0b5c9e63e6387` (plan).
+- CI pending; no test pass is claimed.
