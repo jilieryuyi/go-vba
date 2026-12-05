@@ -959,3 +959,28 @@ func TestRecordLastDllErrorIsSafeOnNilContext(t *testing.T) {
 	var ctx *EvaluationContext
 	ctx.RecordLastDllError(5)
 }
+
+
+func TestErrRaiseAndNumberAssignmentPreserveLastDllError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.RecordLastDllError(-2147024891)
+
+	program := parseStatementsForContext("On Error Resume Next\nErr.Raise 70001\nErr.Number = 9")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute handled Err.Raise and Err.Number assignment: %v", err)
+	}
+
+	for member, want := range map[string]int64{
+		"Err.Number":       9,
+		"Err.LastDllError": -2147024891,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(member))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", member, err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != want {
+			t.Errorf("%s = %d, %v; want %d", member, got, err, want)
+		}
+	}
+}
