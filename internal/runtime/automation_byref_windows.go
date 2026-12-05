@@ -233,8 +233,10 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 	if argument.base == AutomationVTDispatch {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		dispatch := uintptr(binary.LittleEndian.Uint64(bytes))
-		binary.LittleEndian.PutUint64(bytes, 0)
-		if dispatch != 0 { if err := releaseNativeAutomationDispatch(dispatch); err != nil { return err } }
+		if dispatch != 0 {
+			if err := releaseNativeAutomationDispatch(dispatch); err != nil { return err }
+			binary.LittleEndian.PutUint64(bytes, 0)
+		}
 	}
 	if argument.base == AutomationVTBSTR {
 		if err := procSysFreeString.Find(); err != nil { return err }
