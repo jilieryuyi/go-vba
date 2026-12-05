@@ -14,7 +14,7 @@
 
 ## 回归测试
 
-新增 `TestOnErrorResumeNextContinuesInsideNestedBlocks`：在两层嵌套 If 的最内层触发错误，handler 执行 `Resume Next` 后，验证 inner、middle、outer 后续语句均执行，并验证 handler 已退出。
+新增 `TestOnErrorResumeNextContinuesInsideNestedBlocks`：在两层嵌套 If 的最内层触发错误，handler 执行 `Resume Next` 后，验证 inner、middle、outer 后续语句均执行，并验证 handler 已退出。新增 `TestResumeInsideNestedHandlerBlockReturnsToProcedureExecutionLoop`，验证 handler 自身位于 If 块中时 Resume 仍由过程级执行循环处理。
 
 ## 规范参考
 
@@ -26,6 +26,8 @@ Microsoft VBA Resume 文档说明：同一过程发生错误时，Resume Next �
 - Nested-block regression test: `2d02a83efb40ad59de614393247ef87b626fb68e`
 - Fault-position insertion correction: `a74701323905381ba1edb1d5c133a8f1d675a803`
 - Continuation unwind correction: `f4df07ca330aa52b7b6716536541e624a5b44aea`
+- Nested handler Resume routing: `f288a5264f3cdd96b1f93be1f06940fc4b447461`
+- Nested handler Resume test: `74c98206af95ced2ce0f726fb3ab21039e5c33c2`
 - Error mapping docs: `2201c02c1a8139b116666f8d859b455bb2b38b13`
 - Go 1.23 workflow Runs #6400–#6403 reported failure. Jobs API returned no steps and no logs URL; the log endpoint returned no retrievable artifact. This does not establish whether the failure is checkout/setup, compilation, or a regression test. No local Go test result is available, so this change is not marked verified.
 
