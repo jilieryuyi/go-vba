@@ -2388,3 +2388,47 @@ func TestPushLoopContinuationPreservesMiddleAndOuterAfterInnerRearms(t *testing.
 	}
 }
 
+
+
+func TestPushLoopContinuationPropagatesResumeNextAfterRearm(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var skipValues []bool
+	innerCalls := 0
+	var inner func(bool) error
+	inner = func(skipFault bool) error {
+		innerCalls++
+		skipValues = append(skipValues, skipFault)
+		if innerCalls == 1 {
+			ctx.pushLoopContinuation(inner)
+			return errors.New("inner retry fault")
+		}
+		return nil
+	}
+	ctx.pushLoopContinuation(inner)
+	ctx.pushLoopContinuation(func(skipFault bool) error {
+		skipValues = append(skipValues, skipFault)
+		return nil
+	})
+	first := ctx.resumeLoopContinuation
+	ctx.resumeLoopContinuation = nil
+	if err := first(false); err == nil {
+		t.Fatal("first execution should fault")
+	}
+	second := ctx.resumeLoopContinuation
+	if second == nil {
+		t.Fatal("re-armed continuation chain is nil")
+	}
+	ctx.resumeLoopContinuation = nil
+	if err := second(true); err != nil {
+		t.Fatalf("Resume Next continuation: %v", err)
+	}
+	want := []bool{false, true, true}
+	if len(skipValues) != len(want) {
+		t.Fatalf("skipFault values = %v; want %v", skipValues, want)
+	}
+	for i := range want {
+		if skipValues[i] != want[i] {
+			t.Fatalf("skipFault values = %v; want %v", skipValues, want)
+		}
+	}
+}
