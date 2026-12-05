@@ -385,3 +385,40 @@ func TestParamArrayIsAlwaysZeroBasedAndUsesEmptyElementDefault(t *testing.T) {
 		t.Fatalf("ParamArray first element = %v, want defensive copy 10", first)
 	}
 }
+
+
+func TestParamArrayDeepClonesNestedArraysAndPreservesObjectIdentity(t *testing.T) {
+	nested := Array([]Variant{Long(7)})
+	object := &identityTestObject{value: 42}
+	packed := ParamArray([]Variant{nested, ObjectValue(object)})
+
+	// ParamArray owns a deep copy of nested language arrays.
+	if err := nested.SetArrayAt([]int64{0}, Long(99)); err != nil {
+		t.Fatal(err)
+	}
+	packedNested, err := packed.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	packedFirst, err := packedNested.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := packedFirst.Int64(); got != 7 {
+		t.Fatalf("nested ParamArray element = %d, want isolated value 7", got)
+	}
+
+	// Object Variants are references: cloning the containing Variant array
+	// must preserve the underlying VBA object identity, not duplicate objects.
+	packedObject, err := packed.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := ObjectIs(packedObject, ObjectValue(object))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := same.Bool(); !got {
+		t.Fatal("ParamArray object element lost its original object identity")
+	}
+}
