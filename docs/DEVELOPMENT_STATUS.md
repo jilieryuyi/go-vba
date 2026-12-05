@@ -1,3 +1,13 @@
+## 2026-12-06 — ByRef forwarding into explicit indexed UDT array fields
+
+- Extended the explicit indexed UDT array field regression to exercise a real procedure call: a ByRef UDT parameter is passed into a procedure whose AST assignment target is an explicit `IndexExpression` over `target.Values(2)`.
+- The test first verifies direct indexed-field lvalue write-through, then invokes the procedure and confirms the caller's `record.Values(2)` receives the callee's write.
+- This covers the full path from procedure argument binding through the new IndexExpression-to-CallExpression lvalue normalization and back to caller-owned UDT storage.
+- Test commit: `9ded8a59`.
+- Actions run is checked separately. No local Go test, gofmt, or vet execution is claimed.
+
+---
+
 ## 2026-12-06 — Shared array subscript evaluation
 
 - Extracted `evaluateArrayIndexExpressions` in `internal/interpreter/arrays.go` as the single implementation for evaluating array subscripts and converting each result to VBA Long.
