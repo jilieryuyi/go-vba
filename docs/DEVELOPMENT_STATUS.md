@@ -1,3 +1,11 @@
+## 2026-12-06 — Interface property isolation and indexed Property Set
+
+- Added runtime coverage for same-named properties on two implemented interfaces, ensuring dispatch remains interface-qualified and values do not cross.
+- Added indexed Property Set through an interface with renamed implementation parameters; verifies the object reference returned by Property Get is identical to the assigned reference.
+- Strengthened registration mismatch coverage using complete Property Get/Set accessor pairs and registry-atomicity assertion.
+- Commits: `7c84b255`, `12054a79`, `866aed25`, `422bad7a`; devlog: `DEVLOG_2026-12-06_INTERFACE_PROPERTY_ISOLATION.md`.
+- CI run not yet visible for latest test commit; no local Go test result. Verification pending.
+
 ## 2026-12-06 — Implements property signature validation
 
 - Added negative interface registration tests for Property Get return type, indexed Get parameter type, Property Let value type, indexed Let value type, and Property Set object value type mismatches. All assert failed registration leaves no class entry.
