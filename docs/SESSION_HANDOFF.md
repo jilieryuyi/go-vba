@@ -1,3 +1,20 @@
+## 2026-12-05 — Executable model for Host multi-location transactions
+
+- Added `internal/interpreter/host_argument_transaction_model_test.go`, a test-only in-memory model of the proposed transaction contract; it does not add or imply a production API.
+- Coverage:
+  - staged writes remain invisible before Commit and all locations publish under one lock boundary;
+  - Rollback discards every staged write and rejects later Stage;
+  - injected Commit failure publishes no staged location;
+  - a transaction reads from one Begin snapshot and observes its own staged writes;
+  - a stale snapshot is rejected atomically when an external write changes the store version;
+  - concurrent observers only see complete old or complete new snapshots.
+- Test commits: `eaa8bd9` (initial model), `5d7c56a` (snapshot read-your-writes), `84716b1` (stale snapshot conflict), and `d07f0c0` (formatting).
+- The fixture deliberately models optimistic snapshot validation with a store-wide version. It is a contract prototype, not a claim that the current Host ByRef pipeline already offers these semantics.
+- Validation: no local source checkout, gofmt, compile, test, or race run. CI must be checked; previous jobs have frequently failed before exposing runner steps.
+- Next: add model coverage for transaction lifecycle state and rollback/commit failure interactions, review whether store-wide versioning is too coarse compared with per-location versions, then use the fixture to settle transaction ownership and nested invocation semantics. Only after that should a production API be proposed.
+
+---
+
 ## 2026-12-05 — Host multi-location transaction design boundary
 
 - Added `docs/HOST_TRANSACTION_DESIGN.md`, a proposal for an optional coordinator + per-invocation transaction object. It defines the atomicity requirement, lifecycle, all-or-nothing capability negotiation, failure/error states, compatibility with current leases/CAS/compensation, and staged implementation phases.
