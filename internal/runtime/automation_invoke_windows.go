@@ -4,6 +4,7 @@ package runtime
 
 import (
     "encoding/binary"
+    "errors"
     "fmt"
     "math"
     "runtime"
@@ -66,16 +67,20 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
     runtime.KeepAlive(&argumentError)
     runtime.KeepAlive(iidNull)
     runtime.KeepAlive(dispatch)
+    fillErr := completeNativeEXCEPINFO(&exception)
     if int32(uint32(hr)) < 0 {
         info, copyErr := copyNativeEXCEPINFO(&exception)
         cleanupErr := clearNativeEXCEPINFO(&exception)
-        if copyErr != nil || cleanupErr != nil {
-            return Variant{}, errorsJoin3(NewAutomationExceptionError(int32(uint32(hr)), info), copyErr, cleanupErr)
-        }
+        invokeErr := NewAutomationExceptionError(int32(uint32(hr)), info)
+        combined := errors.Join(invokeErr, fillErr, copyErr, cleanupErr)
         if argumentError != 0 {
-            return Variant{}, fmt.Errorf("IDispatch::Invoke failed: %w (argument index %d)", NewAutomationExceptionError(int32(uint32(hr)), info), argumentError)
+            return Variant{}, fmt.Errorf("IDispatch::Invoke failed at argument index %d: %w", argumentError, combined)
         }
-        return Variant{}, NewAutomationExceptionError(int32(uint32(hr)), info)
+        return Variant{}, combined
+    }
+    if fillErr != nil {
+        _ = clearNativeEXCEPINFO(&exception)
+        return Variant{}, fmt.Errorf("complete successful Invoke EXCEPINFO: %w", fillErr)
     }
     if err := clearNativeEXCEPINFO(&exception); err != nil { return Variant{}, fmt.Errorf("clear successful Invoke EXCEPINFO: %w", err) }
     value, err := automationValueFromNativeVariant(&result.layout)
@@ -137,7 +142,7 @@ func copyNativeEXCEPINFO(value *nativeEXCEPINFOLayout) (*AutomationExceptionInfo
     description, descriptionErr := copyNativeBSTR(value.bstrDescription)
     helpFile, helpErr := copyNativeBSTR(value.bstrHelpFile)
     if sourceErr != nil || descriptionErr != nil || helpErr != nil {
-        return nil, errorsJoin3(sourceErr, descriptionErr, helpErr)
+        return nil, errors.Join(sourceErr, descriptionErr, helpErr)
     }
     return &AutomationExceptionInfo{
         Code: value.wCode,
@@ -154,7 +159,7 @@ func clearNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
     var result error
     for _, pointer := range []uintptr{value.bstrHelpFile, value.bstrDescription, value.bstrSource} {
         if pointer == 0 { continue }
-        if err := procSysFreeString.Find(); err != nil { result = errorsJoin3(result, err, nil); continue }
+        if err := procSysFreeString.Find(); err != nil { result = errors.Join(result, err); continue }
         procSysFreeString.Call(pointer)
     }
     value.bstrSource = 0
@@ -171,8 +176,16 @@ func oleDateToAutomationTime(value float64) (time.Time, error) {
     return epoch.Add(time.Duration(math.Round(nanos))), nil
 }
 
-func errorsJoin3(first, second, third error) error {
-    if first == nil { first = second } else if second != nil { first = fmt.Errorf("%w; %v", first, second) }
-    if third != nil { if first == nil { first = third } else { first = fmt.Errorf("%w; %v", first, third) } }
-    return first
+func completeNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
+    if value == nil || value.pfnDeferredFillIn == 0 {
+        return nil
+    }
+    callback := value.pfnDeferredFillIn
+    value.pfnDeferredFillIn = 0
+    hr, _, _ := syscall.SyscallN(callback, uintptr(unsafe.Pointer(value)))
+    runtime.KeepAlive(value)
+    if int32(uint32(hr)) < 0 {
+        return fmt.Errorf("EXCEPINFO deferred fill-in failed with HRESULT %#x", uint32(hr))
+    }
+    return nil
 }
