@@ -1,3 +1,11 @@
+## 2026-12-05 — Coordinator mismatch and Begin failure coverage
+
+- Added `TestMemoryHostCoordinatorRejectsForeignCoordinatorAndBeginFailure`: a valid-looking location from another coordinator instance is rejected before Begin, and an injected Begin failure returns the original error without producing a transaction or changing Host state.
+- Commit: `6a05611a4b126c1a5233691358feb464a714e180`.
+- Workflow run `47472025243` for this commit was queued at the time of inspection; prior runs still expose no diagnostic step/log metadata. No test result is claimed.
+
+---
+
 ## 2026-12-05 — Scoped transaction coordinator reference model
 
 - Extended `internal/interpreter/host_argument_transaction_model_test.go` with a test-only `memoryHostTransactionCoordinator` and `beginForLocations`.
