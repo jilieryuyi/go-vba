@@ -374,8 +374,22 @@ func evaluateReDimInteger(expression ast.Expression, scope *Scope) (int64, error
 // host-neutral semantic contract. Fixed bounds must be compile-time integer
 // literals; an omitted lower bound uses the declaring module's Option Base.
 func (p *ProjectScopes) ResolveArrayTypeDescriptor(moduleName string, declaration *ast.VariableDeclarator) (ArrayTypeDescriptor, error) {
-	if p == nil || declaration == nil || !declaration.IsArray {
-		return ArrayTypeDescriptor{}, fmt.Errorf("%w: declaration is not an array", ErrInvalidArrayType)
+	if p == nil {
+		return ArrayTypeDescriptor{}, fmt.Errorf("%w: missing project scopes", ErrInvalidArrayType)
+	}
+	moduleScope, ok := p.ModuleScope(moduleName)
+	if !ok {
+		return ArrayTypeDescriptor{}, fmt.Errorf("%w: unknown declaring module %q", ErrInvalidArrayType, moduleName)
+	}
+	return p.ResolveArrayTypeDescriptorInScope(moduleScope, moduleName, declaration)
+}
+
+// ResolveArrayTypeDescriptorInScope resolves an array declaration using the
+// lexical scope in which it is declared. This permits procedure-local constants
+// to participate in fixed local array bounds while preserving module Option Base.
+func (p *ProjectScopes) ResolveArrayTypeDescriptorInScope(scope *Scope, moduleName string, declaration *ast.VariableDeclarator) (ArrayTypeDescriptor, error) {
+	if p == nil || scope == nil || declaration == nil || !declaration.IsArray {
+		return ArrayTypeDescriptor{}, fmt.Errorf("%w: scope and array declaration are required", ErrInvalidArrayType)
 	}
 	element := ResolvedType{Name: "Variant", Kind: VariantType}
 	if declaration.Type != nil {
@@ -389,10 +403,6 @@ func (p *ProjectScopes) ResolveArrayTypeDescriptor(moduleName string, declaratio
 	if descriptor.Dynamic {
 		return descriptor, descriptor.Validate()
 	}
-	moduleScope, ok := p.ModuleScope(moduleName)
-	if !ok {
-		return ArrayTypeDescriptor{}, fmt.Errorf("%w: unknown declaring module %q", ErrInvalidArrayType, moduleName)
-	}
 	options := p.ModuleOptions[normalizeName(moduleName)]
 	for index, dimension := range declaration.Dimensions {
 		if dimension == nil || dimension.Upper == nil {
@@ -400,13 +410,13 @@ func (p *ProjectScopes) ResolveArrayTypeDescriptor(moduleName string, declaratio
 		}
 		lower := int64(options.Base)
 		if dimension.Lower != nil {
-			value, evalErr := evaluateReDimInteger(dimension.Lower, moduleScope)
+			value, evalErr := evaluateReDimInteger(dimension.Lower, scope)
 			if evalErr != nil {
 				return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d lower bound: %v", ErrInvalidArrayType, index+1, evalErr)
 			}
 			lower = value
 		}
-		upper, evalErr := evaluateReDimInteger(dimension.Upper, moduleScope)
+		upper, evalErr := evaluateReDimInteger(dimension.Upper, scope)
 		if evalErr != nil {
 			return ArrayTypeDescriptor{}, fmt.Errorf("%w: dimension %d upper bound: %v", ErrInvalidArrayType, index+1, evalErr)
 		}
