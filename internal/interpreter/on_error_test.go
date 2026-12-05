@@ -1748,3 +1748,80 @@ func TestOnErrorResumeLabelDiscardsActiveLoopContinuation(t *testing.T) {
 		t.Fatal("Resume label left a stale loop continuation")
 	}
 }
+
+
+func TestOnErrorResumeRetriesWhilePreConditionBeforeExecutingBody(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"afterLoop": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\\n" +
+			"While 10 / divisor > 1\\n" +
+			"counter = counter + 1\\n" +
+			"divisor = 20\\n" +
+			"Wend\\n" +
+			"afterLoop = 1\\n" +
+			"GoTo Done\\n" +
+			"Handler:\\n" +
+			"divisor = 2\\n" +
+			"Resume\\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should retry the failed While condition: %v", err)
+	}
+	for name, want := range map[string]int64{"counter": 1, "afterLoop": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
+
+func TestOnErrorResumeNextSkipsWhileAfterPreConditionFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"handlerCalls": runtime.Long(0),
+		"afterLoop": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\\n" +
+			"While 10 / divisor > 1\\n" +
+			"counter = counter + 1\\n" +
+			"Wend\\n" +
+			"afterLoop = 1\\n" +
+			"GoTo Done\\n" +
+			"Handler:\\n" +
+			"handlerCalls = handlerCalls + 1\\n" +
+			"Resume Next\\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should skip the failed While statement: %v", err)
+	}
+	for name, want := range map[string]int64{"counter": 0, "handlerCalls": 1, "afterLoop": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
