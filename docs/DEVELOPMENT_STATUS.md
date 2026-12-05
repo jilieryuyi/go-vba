@@ -1,3 +1,11 @@
+## 2026-12-06 — StrComp inherits active Option Compare
+
+- Implemented the `StrComp` intrinsic with module-option inheritance, explicit Binary/Text/Database selection, Null propagation, and a Database collation extension boundary.
+- Added regression tests for explicit comparison modes, ordering, Null, Database limitation, nested module option use, and root-option restoration.
+- Implementation: `f1010b0f`, `11d0e14d`; tests: `816122ca`, `a3b2f4f9`.
+- Details: `DEVLOG_2026-12-06_STRComp_OPTION_COMPARE.md`.
+- CI status pending; no local test run is claimed.
+
 ## CI retry note — Option Compare nested module isolation
 
 - Workflow `47542537785` was retried; both Go 1.23 jobs again failed before runner allocation (runner ID 0, zero steps). The new regression test has not executed in CI.
