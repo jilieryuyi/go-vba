@@ -2325,3 +2325,61 @@ func TestHostProcedureErasesDynamicArrayValueAndMetadataAtomically(t *testing.T)
 		t.Fatalf("returned ByRef array after Erase = %#v; want unallocated array", updated)
 	}
 }
+
+
+func TestHostProcedureErasesFixedArrayWithoutDroppingBounds(t *testing.T) {
+	const moduleName = "HostAtomicFixedArrayErase"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:moduleName, Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("ClearValues", ast.SubProcedure, []*ast.Parameter{
+				{Name:"values", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{},{}}},
+			}, nil, "Erase values"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	bounds := []runtime.ArrayBound{{Lower:-2, Upper:1}, {Lower:3, Upper:4}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := value.SetArrayAt([]int64{-2, 3}, runtime.Long(12)); err != nil { t.Fatal(err) }
+	if err := value.SetArrayAt([]int64{1, 4}, runtime.Long(99)); err != nil { t.Fatal(err) }
+	coordinator := &atomicHostTransactionCoordinator{
+		arrayValues:map[string]runtime.Variant{"array-fixed-A1":value},
+		arrayMetadata:map[string]runtime.ArrayArgumentMetadata{
+			"array-fixed-A1":{ElementDefault:runtime.Long(0), Fixed:true, Bounds:bounds},
+		},
+	}
+	reference := &atomicHostArrayTransactionReference{
+		atomicHostTransactionReference:&atomicHostTransactionReference{
+			coordinator:coordinator, domain:"workbook-1",
+			location:runtime.HostArgumentTransactionLocation{Identity:"array-fixed-A1", Handle:"opaque:array-fixed-A1"},
+		},
+		metadata:runtime.ArrayArgumentMetadata{ElementDefault:runtime.Long(0), Fixed:true, Bounds:bounds},
+	}
+	_, updated, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "ClearValues", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if err != nil { t.Fatalf("invoke fixed-array Erase transaction: %v", err) }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	stored := coordinator.arrayValues["array-fixed-A1"]
+	gotBounds, err := stored.ArrayBounds()
+	if err != nil || !reflect.DeepEqual(gotBounds, bounds) {
+		t.Fatalf("fixed Host array bounds after Erase = %#v, %v; want %#v", gotBounds, err, bounds)
+	}
+	for _, index := range [][]int64{{-2, 3}, {1, 4}} {
+		got, getErr := stored.ArrayAt(index)
+		if getErr != nil { t.Fatalf("read reset element %v: %v", index, getErr) }
+		number, numberErr := got.Int64()
+		if numberErr != nil || number != 0 { t.Fatalf("element %v after Erase = %v, %v; want 0", index, number, numberErr) }
+	}
+	metadata := coordinator.arrayMetadata["array-fixed-A1"]
+	if !metadata.Fixed || !reflect.DeepEqual(metadata.Bounds, bounds) {
+		t.Fatalf("fixed Host metadata after Erase = %#v; want fixed bounds %#v", metadata, bounds)
+	}
+	if len(updated) != 1 || !updated[0].Value.IsArrayAllocated() {
+		t.Fatalf("returned fixed ByRef array after Erase = %#v; want allocated array", updated)
+	}
+}
