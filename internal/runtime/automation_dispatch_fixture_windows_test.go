@@ -27,6 +27,7 @@ type nativeAutomationDispatchFixtureObject struct {
 
 type nativeAutomationDispatchFixtureState struct {
 	replacement AutomationValue
+	expectedArguments []AutomationVARTYPE
 	invoked     bool
 	err         error
 	invokeResult uintptr
@@ -93,6 +94,20 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 		return nativeFixtureEFail
 	}
 	params := (*nativeDISPPARAMSLayout)(unsafe.Pointer(parameters))
+	if state.expectedArguments != nil {
+		if params.cArgs != uint32(len(state.expectedArguments)) || params.rgvarg == 0 && params.cArgs != 0 {
+			state.err = fmt.Errorf("fixture expected %d arguments, got cArgs=%d", len(state.expectedArguments), params.cArgs)
+			return nativeFixtureEFail
+		}
+		for index, expected := range state.expectedArguments {
+			argument := (*nativeVARIANTARGLayout)(unsafe.Pointer(params.rgvarg + uintptr(index)*unsafe.Sizeof(nativeVARIANTARGLayout{})))
+			if AutomationVARTYPE(argument.vt) != expected {
+				state.err = fmt.Errorf("fixture rgvarg[%d] VARTYPE = %#x, want %#x", index, argument.vt, expected)
+				return nativeFixtureEFail
+			}
+		}
+		return nativeFixtureSOK
+	}
 	if params.cArgs != 1 || params.rgvarg == 0 {
 		state.err = fmt.Errorf("fixture expected one argument, got cArgs=%d", params.cArgs)
 		return nativeFixtureEFail
@@ -340,4 +355,43 @@ func TestNativeIDispatchInvokeFixtureReplacesDispatchByRef(t *testing.T) {
 	runtime.KeepAlive(serverReference)
 	runtime.KeepAlive(replacementReference)
 	runtime.KeepAlive(initialReference)
+}
+
+
+func TestNativeIDispatchInvokeFixtureReceivesExpandedParamArray(t *testing.T) {
+    state := &nativeAutomationDispatchFixtureState{
+        expectedArguments: []AutomationVARTYPE{AutomationVTBool, AutomationVTI4, AutomationVTBSTR, AutomationVTI4},
+    }
+    object := newNativeAutomationDispatchFixture(state)
+    objectPointer := uintptr(unsafe.Pointer(object))
+    defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+
+    dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+    if err != nil { t.Fatal(err) }
+    request := DispatchRequest{
+        MemberName:"Collect",
+        InvokeKind:DispatchInvokeMethod,
+        Arguments:[]DispatchArgument{
+            {Name:"prefix", Value:Long(10)},
+            {Name:"rest", Value:Empty(), IsParamArray:true, Variadic:[]Variant{String("first"), Long(20), Boolean(true)}},
+        },
+    }
+    parameters, err := BuildAutomationDispatchParameters(request, nil)
+    if err != nil { t.Fatal(err) }
+    call := AutomationInvokeCall{
+        DISPID:77,
+        Flags:1,
+        Parameters:parameters,
+    }
+    var scope AutomationResourceScope
+    if _, err := dispatch.Invoke(call, &scope); err != nil {
+        t.Fatalf("Invoke with expanded ParamArray: %v (fixture: %v)", err, state.err)
+    }
+    if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+    if object.invocations != 1 { t.Fatalf("Invoke count = %d, want 1", object.invocations) }
+    if err := scope.Close(); err != nil { t.Fatal(err) }
+    if err := dispatch.Close(); err != nil { t.Fatal(err) }
+    if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
+    runtime.KeepAlive(dispatch)
+    runtime.KeepAlive(object)
 }
