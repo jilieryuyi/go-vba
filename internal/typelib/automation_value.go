@@ -32,6 +32,7 @@ const (
 	VariantBSTR     VariantKind = "bstr"
 	VariantError    VariantKind = "error"
 	VariantArray    VariantKind = "array"
+	VariantVariant  VariantKind = "variant"
 )
 
 // ArrayBound describes one SAFEARRAY dimension. LowerBound is signed because
@@ -55,22 +56,55 @@ type AutomationValue struct {
 	ErrorCode  int32
 	Bounds     []ArrayBound
 	Elements   []AutomationValue
+	// ByRef marks a VT_BYREF modifier on the underlying VARIANT type.
+	// ReferenceID identifies the shared reference cell within one invocation.
+	ByRef       bool
+	ReferenceID string
+	Referent    *AutomationValue
+	// Inner stores the contained value for VT_VARIANT.
+	Inner       *AutomationValue
 }
 
 // Validate checks the payload fields relevant to the selected VARIANT kind.
 func (v AutomationValue) Validate() error {
+	return v.validateDepth(0)
+}
+
+func (v AutomationValue) validateDepth(depth int) error {
+	if depth > 128 {
+		return fmt.Errorf("Automation VARIANT nesting exceeds 128 levels")
+	}
+	if v.ByRef {
+		if v.ReferenceID == "" || v.Referent == nil {
+			return fmt.Errorf("VT_BYREF requires a reference ID and referent")
+		}
+		if v.Inner != nil || v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 ||
+			v.Text != "" || v.ErrorCode != 0 || len(v.Bounds) != 0 || len(v.Elements) != 0 {
+			return fmt.Errorf("VT_BYREF wrapper must not carry an inline payload")
+		}
+		if v.Referent.Kind != v.Kind || v.Referent.ByRef {
+			return fmt.Errorf("VT_BYREF referent kind must match the base kind and cannot itself be by-reference")
+		}
+		return v.Referent.validateDepth(depth + 1)
+	}
+	if v.ReferenceID != "" || v.Referent != nil {
+		return fmt.Errorf("reference metadata requires VT_BYREF")
+	}
+	if v.Kind != VariantVariant && v.Inner != nil {
+		return fmt.Errorf("nested value is only valid for VT_VARIANT")
+	}
 	switch v.Kind {
 	case VariantEmpty, VariantNull, VariantMissing:
-		if v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 ||
+		if v.Inner != nil || v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 ||
 			v.Text != "" || v.ErrorCode != 0 || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant %q must not carry a payload", v.Kind)
 		}
 	case VariantBool:
-		if hasNumericOrTextPayload(v) {
+		if v.Inner != nil || hasNumericOrTextPayload(v) {
 			return fmt.Errorf("variant bool carries an unrelated payload")
 		}
 	case VariantI1, VariantI2, VariantI4, VariantI8:
-		if v.Uint64 != 0 || v.Float64 != 0 || v.Text != "" || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
+		if v.Inner != nil || v.Uint64 != 0 || v.Float64 != 0 || v.Text != "" || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant %q carries an unrelated payload", v.Kind)
 		}
 		if v.Kind == VariantI1 && (v.Int64 < -128 || v.Int64 > 127) ||
@@ -79,7 +113,7 @@ func (v AutomationValue) Validate() error {
 			return fmt.Errorf("variant %q integer is out of range", v.Kind)
 		}
 	case VariantUI1, VariantUI2, VariantUI4, VariantUI8:
-		if v.Int64 != 0 || v.Float64 != 0 || v.Text != "" || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
+		if v.Inner != nil || v.Int64 != 0 || v.Float64 != 0 || v.Text != "" || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant %q carries an unrelated payload", v.Kind)
 		}
 		if v.Kind == VariantUI1 && v.Uint64 > 255 ||
@@ -88,15 +122,18 @@ func (v AutomationValue) Validate() error {
 			return fmt.Errorf("variant %q integer is out of range", v.Kind)
 		}
 	case VariantR4, VariantR8, VariantDate:
-		if v.Int64 != 0 || v.Uint64 != 0 || v.Text != "" || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
+		if v.Inner != nil || v.Int64 != 0 || v.Uint64 != 0 || v.Text != "" || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant %q carries an unrelated payload", v.Kind)
+		}
+		if math.IsNaN(v.Float64) || math.IsInf(v.Float64, 0) {
+			return fmt.Errorf("variant %q requires a finite floating-point value", v.Kind)
 		}
 		if v.Kind == VariantR4 && (v.Float64 > math.MaxFloat32 || v.Float64 < -math.MaxFloat32 ||
 			float64(float32(v.Float64)) != v.Float64) {
 			return fmt.Errorf("variant r4 value is not exactly representable as float32")
 		}
 	case VariantCurrency, VariantDecimal, VariantBSTR:
-		if v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
+		if v.Inner != nil || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.ErrorCode != 0 || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant %q carries an unrelated payload", v.Kind)
 		}
 		if v.Kind == VariantCurrency {
@@ -110,11 +147,11 @@ func (v AutomationValue) Validate() error {
 			}
 		}
 	case VariantError:
-		if v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.Text != "" || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
+		if v.Inner != nil || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.Text != "" || v.Bool || len(v.Bounds) != 0 || len(v.Elements) != 0 {
 			return fmt.Errorf("variant error carries an unrelated payload")
 		}
 	case VariantArray:
-		if v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.Text != "" || v.ErrorCode != 0 {
+		if v.Inner != nil || v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 || v.Text != "" || v.ErrorCode != 0 {
 			return fmt.Errorf("variant array carries an unrelated scalar payload")
 		}
 		if len(v.Bounds) == 0 {
@@ -137,9 +174,20 @@ func (v AutomationValue) Validate() error {
 			return fmt.Errorf("variant array bounds describe %d elements, got %d", count, len(v.Elements))
 		}
 		for i := range v.Elements {
-			if err := v.Elements[i].Validate(); err != nil {
+			if err := v.Elements[i].validateDepth(depth + 1); err != nil {
 				return fmt.Errorf("variant array element %d: %w", i, err)
 			}
+		}
+	case VariantVariant:
+		if v.Inner == nil {
+			return fmt.Errorf("VT_VARIANT requires an inner value")
+		}
+		if v.Bool || v.Int64 != 0 || v.Uint64 != 0 || v.Float64 != 0 ||
+			v.Text != "" || v.ErrorCode != 0 || len(v.Bounds) != 0 || len(v.Elements) != 0 {
+			return fmt.Errorf("VT_VARIANT wrapper must not carry an inline payload")
+		}
+		if err := v.Inner.validateDepth(depth + 1); err != nil {
+			return fmt.Errorf("nested VT_VARIANT: %w", err)
 		}
 	default:
 		return fmt.Errorf("unsupported Automation VARIANT kind %q", v.Kind)
