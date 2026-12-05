@@ -3547,3 +3547,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Implement fixed-length String LSet left alignment and its UTF-16 code-unit rules.
 - [ ] Confirm Microsoft VBA behavior for unequal UDT lengths and implement the correct compatibility behavior.
 - [ ] Run focused tests, full Go suite, race, and vet on a functioning runner.
+
+## 2026-12-05 — Fixed-length String LSet
+
+- [x] Add a fixed-length String LSet runtime helper with UTF-16 code-unit width, right-space padding, and right-side truncation.
+- [x] Route source-level `LSet` String operands through the fixed-length destination cell metadata.
+- [x] Add runtime helper tests and a source-to-interpreter execution test.
+- [ ] Verify exact VBA behavior for truncation at surrogate-pair boundaries and non-BMP text against Office.
+- [ ] Add module-declaration integration tests for fixed-length String UDT fields and local variables.
