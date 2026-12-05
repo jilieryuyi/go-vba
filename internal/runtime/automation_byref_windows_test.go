@@ -55,3 +55,41 @@ func TestNativeAutomationByRefNilGuards(t *testing.T) {
 	if err := argument.Sync(); err == nil { t.Fatal("nil argument Sync succeeded") }
 	if err := argument.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationVariantByRefReplacesWholeVariant(t *testing.T) {
+	initial := AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)}
+	cell, err := NewAutomationReferenceCell("variant-byref-test", initial)
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	var written Variant
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	argument.SetWriteback(func(value Variant) error { written = value.Clone(); return nil })
+	if argument.VARTYPE() != AutomationVTVariant|AutomationVTByRef {
+		t.Fatalf("VARTYPE = %#x, want VT_VARIANT|VT_BYREF", argument.VARTYPE())
+	}
+	if got := unsafe.Sizeof(nativeVARIANTARGLayout{}); got != 24 {
+		t.Fatalf("native VARIANT cell size = %d, want 24", got)
+	}
+
+	// Simulate COM replacing the complete VARIANT with a newly allocated BSTR.
+	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "replacement"}, layout); err != nil {
+		t.Fatal(err)
+	}
+	if err := argument.Sync(); err != nil { t.Fatal(err) }
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE != AutomationVTBSTR || value.Value.(string) != "replacement" {
+		t.Fatalf("cell after COM replacement = %#v", value)
+	}
+	text, err := written.Text()
+	if err != nil || text != "replacement" {
+		t.Fatalf("caller writeback = %q, err=%v", text, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if argument.Pointer() != 0 { t.Fatal("native VARIANT cell remains allocated after scope close") }
+}
