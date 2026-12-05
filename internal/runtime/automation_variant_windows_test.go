@@ -6,6 +6,7 @@ import (
     "encoding/binary"
     "math"
     "testing"
+	"time"
     "unsafe"
 )
 
@@ -52,4 +53,61 @@ func TestBuildNativeAutomationVariantArgRejectsUnsupportedPayloadKinds(t *testin
         var scope AutomationResourceScope
         if _, err := BuildNativeAutomationVariantArg(value, &scope); err == nil { t.Fatalf("unsupported VARTYPE %#x accepted", value.VARTYPE) }
     }
+}
+
+
+func TestNativeAutomationVariantArgBufferUsesContiguousABIStride(t *testing.T) {
+	values := []AutomationValue{
+		{VARTYPE: AutomationVTI4, Value: int32(11)},
+		{VARTYPE: AutomationVTBool, Value: true},
+		{VARTYPE: AutomationVTBSTR, Value: "buffer"},
+	}
+	var scope AutomationResourceScope
+	buffer, err := BuildNativeAutomationVariantArgBuffer(values, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if buffer.Len() != len(values) {
+		t.Fatalf("buffer length = %d, want %d", buffer.Len(), len(values))
+	}
+	if buffer.Pointer() == 0 {
+		t.Fatal("non-empty rgvarg buffer has NULL pointer")
+	}
+	base := uintptr(unsafe.Pointer(&buffer.layouts[0]))
+	for i := range buffer.layouts {
+		got := uintptr(unsafe.Pointer(&buffer.layouts[i])) - base
+		want := uintptr(i) * NativeAutomationVariantArgSize()
+		if got != want {
+			t.Fatalf("argument %d offset = %d, want contiguous offset %d", i, got, want)
+		}
+	}
+	if buffer.layouts[0].vt != uint16(AutomationVTI4) ||
+		buffer.layouts[1].vt != uint16(AutomationVTBool) ||
+		buffer.layouts[2].vt != uint16(AutomationVTBSTR) {
+		t.Fatalf("unexpected rgvarg VARTYPE sequence: %#v", buffer.layouts)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNativeAutomationVariantArgBufferCleansPartialBuild(t *testing.T) {
+	values := []AutomationValue{
+		{VARTYPE: AutomationVTBSTR, Value: "allocated before failure"},
+		{VARTYPE: AutomationVTDispatch, Value: nil},
+	}
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationVariantArgBuffer(values, &scope); err == nil {
+		t.Fatal("unsupported dispatch value unexpectedly marshalled")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutomationTimeToOLEDateRejectsPreEpoch(t *testing.T) {
+	value := time.Date(1899, time.December, 29, 12, 0, 0, 0, time.UTC)
+	if _, err := automationTimeToOLEDate(value); err == nil {
+		t.Fatal("pre-epoch OLE DATE unexpectedly accepted")
+	}
 }
