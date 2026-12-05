@@ -9526,3 +9526,9 @@
 - Added regression coverage proving Enum declaration identity survives recursive UDT field-shape validation through multiple nested array element defaults.
 - The test accepts matching Enum identity, rejects a same-named Enum from another project, and rejects a Host default that drops the Enum annotation.
 - Commit: pending in this development batch. Execution remains unverified until a Go 1.23 runner exposes actionable test results.
+
+## 2026-12-05 — Runtime nested-array UDT identity enforcement
+
+- Fixed validateUDTIdentityGraph to recurse through arbitrarily nested array-valued UDT fields, rather than recognizing only a directly UDT-typed array element default.
+- Added a runtime assignment regression: matching nested UDT identities are accepted; a same-named child UDT from another project is rejected when nested two array layers deep.
+- Commits: implementation and regression test in this batch. Go 1.23 CI must complete with usable logs before validation is claimed.
