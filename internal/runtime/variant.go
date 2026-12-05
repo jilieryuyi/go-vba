@@ -322,6 +322,13 @@ func validateUDTIdentityGraph(expected, actual Variant) error {
 				}
 			}
 		}
+	case LongKind:
+		if wantName, wantIdentity, isEnum := expected.EnumType(); isEnum {
+			gotName, gotIdentity, tagged := actual.EnumType()
+			if !tagged || gotIdentity != wantIdentity || !strings.EqualFold(gotName, wantName) {
+				return mismatch()
+			}
+		}
 	case ArrayKind:
 		if actual.Kind() != ArrayKind {
 			return mismatch()
@@ -530,6 +537,19 @@ func (v *Variant) SetField(name string, value Variant) error {
 			if expected.Kind() == UserDefinedKind || expected.Kind() == ArrayKind {
 				if err := validateUDTIdentityGraph(expected, value); err != nil {
 					return err
+				}
+			} else if enumName, enumIdentity, isEnum := expected.EnumType(); isEnum {
+				if value.Kind() != LongKind {
+					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+				}
+				if gotName, gotIdentity, tagged := value.EnumType(); tagged && gotIdentity != enumIdentity {
+					return conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+				} else if !tagged {
+					var err error
+					value, err = value.WithEnumType(enumName, enumIdentity)
+					if err != nil {
+						return err
+					}
 				}
 			}
 			v.fields[fieldName] = value.Clone()
