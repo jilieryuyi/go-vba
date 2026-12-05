@@ -1,3 +1,15 @@
+## 2026-12-05 — ByRef output publication on failed Invoke is now explicit
+
+- Added Windows IDispatch fixture regressions for pure `[out] BSTR*` and `[out] VARIANT*` when the server writes output storage and then returns E_FAIL.
+- Both tests assert that Invoke returns an error while the caller reference still receives the output value. This matches the current `InvokeNativeAutomationDispatch` policy: synchronize ByRef cells after the native call regardless of HRESULT, then combine the HRESULT exception with any synchronization/EXCEPINFO errors.
+- This policy is now covered for BSTR*, VARIANT*, and IDispatch** (existing replacement failure regression). It is best-effort publication, not transactional rollback. SAFEARRAY** failure publication remains to be covered.
+- Commit: 97d94570.
+- CI remains unexecuted: latest Actions jobs have runner_id=0 / steps=0.
+
+Next: add SAFEARRAY** E_FAIL replacement coverage and verify cleanup/ownership when a failed call replaces an existing output pointer. Then consolidate duplicated fixture test setup without obscuring per-VARTYPE assertions.
+ 
+---
+
 ## 2026-12-05 — Pure [out] BSTR* through native IDispatch Invoke
 
 - Extended the Windows in-process IDispatch fixture with a `VT_BSTR | VT_BYREF` case. It frees the incoming BSTR pointer if present, allocates the configured replacement BSTR, and stores the replacement pointer into the caller-provided BSTR* cell.
