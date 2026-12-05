@@ -1,3 +1,16 @@
+## 2026-12-06 — Named argument mapping through Implements interface
+
+- Added `TestInterfaceDispatchMapsNamedArgumentsUsingContractParameterNames`.
+- The interface exposes parameter names `target` and `amount`; the Private implementation deliberately uses `destination` and `increment`.
+- The caller invokes the interface in reverse named-argument order: `service.Apply(amount:=7, target:=counter)`.
+- The implementation adds the Optional argument to the ByRef target; expected caller value is 17 from initial value 10.
+- This directly checks that named-argument resolution uses the interface contract's public parameter names and still forwards values to renamed implementation parameters.
+- Test commit: `77ebb345`. No local Go execution was run; CI must be checked for this commit and tests remain unverified until runner output is available.
+- Devlog: `DEVLOG_2026-12-06_INTERFACE_NAMED_ARGUMENTS.md`.
+- Next: verify interface named-argument failures (unknown name, duplicate binding, positional-after-named) do not enter the implementation or mutate ByRef arguments.
+
+---
+
 ## 2026-12-06 — End-to-end Implements argument dispatch
 
 - Added `TestInterfaceDispatchPreservesByRefOptionalAndParamArrayArguments` to `internal/interpreter/class_registration_test.go`.
