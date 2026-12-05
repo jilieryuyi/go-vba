@@ -3762,3 +3762,87 @@ func TestExternalPropertyReferenceIdentitySeparatesReceiversAndArgumentOrder(t *
 		t.Fatal("case-insensitive equivalent member and argument names did not share identity")
 	}
 }
+
+
+type identityAwareExternalHost struct {
+	libraryGUID string
+	typeGUID    string
+}
+func (*identityAwareExternalHost) VBATypeName() string { return "ISharedName" }
+func (h *identityAwareExternalHost) VBATypeIdentity() string {
+	return typelib.TypeIdentity{
+		Library: typelib.Identity{GUID: h.libraryGUID, Version: "1.0", LCID: "0"},
+		GUID: h.typeGUID, Name: "ISharedName", Kind: typelib.KindDispatch,
+	}.Key()
+}
+func (*identityAwareExternalHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	return runtime.String(request.LibraryName), nil
+}
+
+func TestExternalMemberRegistrationDisambiguatesSameTypeNameAcrossLibraries(t *testing.T) {
+	makeLibrary := func(guid, name, typeGUID string) *typelib.Library {
+		return &typelib.Library{
+			Identity: typelib.Identity{GUID: guid, Version: "1.0", LCID: "0"},
+			Name: name,
+			Types: []typelib.Type{{
+				Name: "ISharedName", GUID: typeGUID, Kind: typelib.KindDispatch,
+				Members: []typelib.Member{{Name: "Identify", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}},
+			}},
+		}
+	}
+	first := makeLibrary("{LIBRARY-ONE}", "LibraryOne", "{TYPE-ONE}")
+	second := makeLibrary("{LIBRARY-TWO}", "LibraryTwo", "{TYPE-TWO}")
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	for _, library := range []*typelib.Library{first, second} {
+		symbol := &semantic.Symbol{
+			Name: "Identify", Kind: semantic.ExternalMemberSymbol,
+			ExternalLibrary: library, ExternalType: &library.Types[0],
+			ExternalMember: &library.Types[0].Members[0],
+		}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register %s: %v", library.Name, err)
+		}
+	}
+	for _, tc := range []struct {
+		host *identityAwareExternalHost
+		want string
+	}{
+		{&identityAwareExternalHost{libraryGUID: "{LIBRARY-ONE}", typeGUID: "{TYPE-ONE}"}, "LibraryOne"},
+		{&identityAwareExternalHost{libraryGUID: "{LIBRARY-TWO}", typeGUID: "{TYPE-TWO}"}, "LibraryTwo"},
+	} {
+		bound := ctx.registeredExternalMember(tc.host, "Identify", typelib.InvokeMethod)
+		if bound == nil || bound.LibraryName != tc.want {
+			t.Fatalf("identity-aware lookup returned %#v, want %s", bound, tc.want)
+		}
+	}
+}
+
+func TestExternalMemberRegistrationRejectsAmbiguousNameOnlyHost(t *testing.T) {
+	makeLibrary := func(guid, name, typeGUID string) *typelib.Library {
+		return &typelib.Library{
+			Identity: typelib.Identity{GUID: guid, Version: "1.0", LCID: "0"},
+			Name: name,
+			Types: []typelib.Type{{
+				Name: "ISharedName", GUID: typeGUID, Kind: typelib.KindDispatch,
+				Members: []typelib.Member{{Name: "Identify", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}},
+			}},
+		}
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	for _, library := range []*typelib.Library{
+		makeLibrary("{LIBRARY-THREE}", "LibraryThree", "{TYPE-THREE}"),
+		makeLibrary("{LIBRARY-FOUR}", "LibraryFour", "{TYPE-FOUR}"),
+	} {
+		symbol := &semantic.Symbol{
+			Name: "Identify", Kind: semantic.ExternalMemberSymbol,
+			ExternalLibrary: library, ExternalType: &library.Types[0],
+			ExternalMember: &library.Types[0].Members[0],
+		}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register %s: %v", library.Name, err)
+		}
+	}
+	if bound := ctx.registeredExternalMember(&batchRegistrationHost{}, "Identify", typelib.InvokeMethod); bound != nil {
+		t.Fatalf("name-only host must not choose an arbitrary library binding: %#v", bound)
+	}
+}
