@@ -1,0 +1,159 @@
+package runtime
+
+import (
+	"errors"
+	"testing"
+)
+
+type automationDispatchReferenceStub struct {
+	identity any
+	value *Variant
+	reads int
+	writes int
+	failWrite bool
+}
+
+func (r *automationDispatchReferenceStub) Read() (Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *automationDispatchReferenceStub) Write(value Variant) error {
+	r.writes++
+	if r.failWrite {
+		return errors.New("write rejected")
+	}
+	*r.value = value.Clone()
+	return nil
+}
+
+func (r *automationDispatchReferenceStub) DispatchReferenceIdentity() any {
+	return r.identity
+}
+
+func TestBindAutomationDispatchReferencesSharesAliasedCell(t *testing.T) {
+	storage := Long(10)
+	first := &automationDispatchReferenceStub{identity: "sheet/A1", value: &storage}
+	alias := &automationDispatchReferenceStub{identity: "sheet/A1", value: &storage}
+	args := []DispatchArgument{
+		{Name: "left", ByReference: true, Reference: first},
+		{Name: "right", ByReference: true, Reference: alias},
+	}
+	set, err := BindAutomationDispatchReferences(args, []AutomationVARTYPE{AutomationVTI4, AutomationVTI4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(set.Bindings()) != 1 {
+		t.Fatalf("unique bindings = %d, want 1", len(set.Bindings()))
+	}
+	if set.ByArgument[0] != set.ByArgument[1] {
+		t.Fatal("aliased argument slots do not share one binding")
+	}
+	if first.reads != 1 || alias.reads != 0 {
+		t.Fatalf("alias reads = (%d, %d), want (1, 0)", first.reads, alias.reads)
+	}
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := set.WriteBack(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := storage.Int64(); got != 42 {
+		t.Fatalf("shared caller storage = %d, want 42", got)
+	}
+	if first.writes != 1 || alias.writes != 0 {
+		t.Fatalf("alias writes = (%d, %d), want (1, 0)", first.writes, alias.writes)
+	}
+}
+
+func TestBindAutomationDispatchReferencesValidatesTypeAndReference(t *testing.T) {
+	value := Long(1)
+	ref := &automationDispatchReferenceStub{identity: "typed", value: &value}
+	_, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "x", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTBSTR},
+	)
+	if err == nil {
+		t.Fatal("incompatible declared VARTYPE unexpectedly accepted")
+	}
+	_, err = BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "x", ByReference: true}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err == nil {
+		t.Fatal("ByRef argument without a reference unexpectedly accepted")
+	}
+}
+
+func TestAutomationDispatchReferenceSetDiscardDoesNotWriteBack(t *testing.T) {
+	value := Long(3)
+	ref := &automationDispatchReferenceStub{identity: "discard", value: &value}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "x", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(99)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := set.Discard(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 3 || ref.writes != 0 {
+		t.Fatalf("discard changed caller value to %d or wrote %d times", got, ref.writes)
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("WriteBack after Discard unexpectedly succeeded")
+	}
+}
+
+func TestAutomationDispatchReferenceSetCompensatesEarlierWrites(t *testing.T) {
+	firstValue, secondValue := Long(1), Long(2)
+	first := &automationDispatchReferenceStub{identity: "first", value: &firstValue}
+	second := &automationDispatchReferenceStub{identity: "second", value: &secondValue, failWrite: true}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(100 + binding.ArgumentIndex)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("WriteBack unexpectedly succeeded after adapter write failure")
+	}
+	if got, _ := firstValue.Int64(); got != 1 {
+		t.Fatalf("first write was not compensated: got %d, want 1", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("failing write changed second value: got %d, want 2", got)
+	}
+	if first.writes != 2 {
+		t.Fatalf("first reference writes = %d, want initial write and compensation", first.writes)
+	}
+}
+
+func TestBindAutomationDispatchReferencesRejectsAliasVARTYPEConflict(t *testing.T) {
+	storage := Long(1)
+	first := &automationDispatchReferenceStub{identity: "same-location", value: &storage}
+	second := &automationDispatchReferenceStub{identity: "same-location", value: &storage}
+	_, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "a", ByReference: true, Reference: first},
+			{Name: "b", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTVariant},
+	)
+	if err == nil {
+		t.Fatal("aliased arguments with incompatible VARTYPE contracts unexpectedly accepted")
+	}
+}
