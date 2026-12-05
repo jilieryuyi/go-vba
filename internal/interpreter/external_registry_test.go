@@ -2756,3 +2756,61 @@ func TestExternalDispatchByRefWritesRemainVisibleAfterHostFailure(t *testing.T) 
 		})
 	}
 }
+
+
+type writeOnlyPropertyHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*writeOnlyPropertyHost) VBATypeName() string { return "IWriteOnlyProperty" }
+func (host *writeOnlyPropertyHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	host.requests = append(host.requests, request)
+	return runtime.Empty(), nil
+}
+
+func TestExternalNamedWriteOnlyPropertyUsesMatchingSetterWithoutGetter(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{NAMED-WRITE-ONLY}", Version: "1.0", LCID: "0"},
+		Name: "NamedWriteOnlyAutomation",
+		Types: []typelib.Type{
+			{Name: "IChild", Kind: typelib.KindDispatch},
+			{Name: "IWriteOnlyProperty", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Count", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					Parameters: []typelib.Parameter{{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+				{Name: "Child", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+					Parameters: []typelib.Parameter{{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn}}},
+			}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register write-only properties: %v", err)
+	}
+	host := &writeOnlyPropertyHost{}
+	child := &defaultAutomationItem{id: "named-write-only"}
+	if err := ctx.DeclareVariable("widget", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(child)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("widget.Count = 23")); err != nil {
+		t.Fatalf("assign write-only Property Let: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set widget.Child = child")); err != nil {
+		t.Fatalf("assign write-only Property Set: %v", err)
+	}
+	if len(host.requests) != 2 {
+		t.Fatalf("dispatch count = %d, want 2", len(host.requests))
+	}
+	if host.requests[0].MemberName != "Count" || host.requests[0].InvokeKind != runtime.DispatchInvokePropertyPut {
+		t.Fatalf("Property Let dispatch = %#v", host.requests[0])
+	}
+	if got, _ := host.requests[0].Arguments[0].Value.Int64(); got != 23 {
+		t.Fatalf("Property Let value = %v, want 23", host.requests[0].Arguments[0].Value)
+	}
+	if host.requests[1].MemberName != "Child" || host.requests[1].InvokeKind != runtime.DispatchInvokePropertyPutRef {
+		t.Fatalf("Property Set dispatch = %#v", host.requests[1])
+	}
+	got, err := host.requests[1].Arguments[0].Value.Object()
+	if err != nil || got != child {
+		t.Fatalf("Property Set object identity = %p, err=%v; want %p", got, err, child)
+	}
+}
