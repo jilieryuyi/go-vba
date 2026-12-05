@@ -10286,3 +10286,14 @@ Next: fixture-based import round trips and additional property index parameter e
 - Unsupported opaque Go values fail explicitly instead of being silently degraded. Malformed tagged payloads, unknown schema/value tags, and trailing JSON are rejected.
 - Implementation: `6dad2d8de9211bb1764ecac067730082ae6a7784`; hardening: `1830e43c1ca3b741e4821a66b78db05cd981db46`; tests: `fed485399152b56bc25001b16ee4aa794b8e2d2b` and `32c55aae3ced1caa3fcc213e68b3509cafc087a8`.
 - CI remains unavailable: latest jobs terminate with `runner_id=0` and `steps=[]`; no Go test result is claimed.
+
+
+## 2026-12-05 — Portable Automation VARIANT values
+
+- Added `AutomationValue` and `VariantKind` as platform-neutral payload types for Empty, Null, Missing, Bool, signed/unsigned integer widths, R4/R8, OLE Date, Currency, Decimal, BSTR, HRESULT/Error, and SAFEARRAY.
+- Currency and Decimal retain decimal text rather than converting through binary floating point. SAFEARRAY retains each dimension's signed lower bound and length plus flattened, recursively typed elements.
+- Snapshot codec now tags and round-trips `AutomationValue`; unsupported opaque Go/COM values remain explicit errors.
+- Validation checks scalar-kind payload consistency, integer width ranges, exact R4 representability, SAFEARRAY element counts, dimension bounds, and nested element values.
+- Tests cover round trips across every represented kind, a multidimensional SAFEARRAY with non-zero/negative lower bounds, invalid payloads, and numeric/bounds overflow.
+- Commits: `a408fb5` (model), `b7203d5` (codec), `8c14d4f` (validation), `a7cf875` and `749e3ce` (tests).
+- CI runner allocation is still failing before steps start; no test pass is claimed.
