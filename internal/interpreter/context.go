@@ -22,6 +22,7 @@ var (
 	ErrUnsupportedStatement           = errors.New("unsupported VBA statement")
 	ErrUnsupportedMember              = errors.New("unsupported VBA host member")
 	ErrInvalidForStep                 = errors.New("VBA For loop step cannot be zero")
+	ErrInvalidExitTarget              = errors.New("VBA Exit statement has no matching construct in the current procedure")
 	ErrDuplicateProcedure             = errors.New("VBA procedure already registered")
 	ErrAmbiguousProcedure             = errors.New("ambiguous VBA procedure reference")
 	ErrAmbiguousIdentifier            = errors.New("ambiguous VBA identifier reference")
@@ -2769,6 +2770,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			}
 			if signal.target == ast.ExitFunction && procedure.Kind == ast.FunctionProcedure || signal.target == ast.ExitProperty && procedure.Kind == ast.PropertyGetProcedure {
 				err = nil
+			} else if signal.target == ast.ExitFor || signal.target == ast.ExitDo {
+				// Loop exits are consumed by the loop that owns them. If one
+				// reaches this boundary, it escaped its procedure and must not
+				// accidentally terminate a caller's loop.
+				return runtime.Variant{}, ErrInvalidExitTarget
 			}
 		}
 		if err != nil {
