@@ -1,3 +1,16 @@
+## 2026-12-06 — Class and property argument planning
+
+- [x] Route class method execution through the shared planned binder with a class-specific Optional default strategy.
+- [x] Route Property Let/Set caller-visible index planning through the shared slot planner.
+- [x] Preserve the final property value parameter as a separately bound slot.
+- [x] Preserve property setter Missing semantics and Automation ByRef reference binding.
+- [x] Add preflight regression coverage for invalid positional-after-named property indexes.
+- [ ] Run focused/full Go tests, race detector, and vet on a functioning Go runner.
+- [ ] Investigate CI failures if jobs expose actionable logs.
+- [ ] Review remaining Host Automation procedure binding for opportunities to reuse the shared executor without losing runtime references.
+
+---
+
 ## 2026-12-06 — Shared procedure argument execution binder
 
 - [x] Extract source-call execution binding into a dedicated planned binder.
