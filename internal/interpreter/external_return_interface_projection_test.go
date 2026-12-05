@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -22,6 +23,14 @@ func (*returnedChildHost) InvokeDispatch(request runtime.DispatchRequest) (runti
 	return runtime.Long(73), nil
 }
 
+type unsupportedReturnedChildHost struct{}
+
+func (*unsupportedReturnedChildHost) VBATypeName() string { return "ConcreteUnsupportedChild" }
+func (*unsupportedReturnedChildHost) ImplementsVBAType(name string) bool { return false }
+func (*unsupportedReturnedChildHost) InvokeDispatch(runtime.DispatchRequest) (runtime.Variant, error) {
+	return runtime.Variant{}, ErrUnsupportedMember
+}
+
 type returningWidgetHost struct {
 	child runtime.Object
 }
@@ -38,6 +47,8 @@ func (host *returningWidgetHost) InvokeDispatch(request runtime.DispatchRequest)
 		return runtime.Nothing(), nil
 	case strings.EqualFold(request.MemberName, "Child"):
 		return runtime.ObjectValue(host.child), nil
+	case strings.EqualFold(request.MemberName, "GetInvalidChild"):
+		return runtime.ObjectValue(&unsupportedReturnedChildHost{}), nil
 	default:
 		return runtime.Variant{}, ErrUnsupportedMember
 	}
@@ -54,6 +65,7 @@ func TestExternalDispatchProjectsObjectReturnToDeclaredInterface(t *testing.T) {
 				Members: []typelib.Member{
 					{Name: "GetChild", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "IChild"},
 					{Name: "GetOptionalChild", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "IChild"},
+					{Name: "GetInvalidChild", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "IChild"},
 					{Name: "Child", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "IChild"},
 					{Name: "OptionalChild", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "IChild"},
 				},
@@ -115,5 +127,8 @@ func TestExternalDispatchProjectsObjectReturnToDeclaredInterface(t *testing.T) {
 	}
 	if got, _ := isNothing.Bool(); !got {
 		t.Fatalf("typed interface return of Nothing = %v, want true", isNothing)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set child = widget.GetInvalidChild()")); !errors.Is(err, ErrInvalidInterfaceImplementation) {
+		t.Fatalf("invalid declared interface return error = %v, want ErrInvalidInterfaceImplementation", err)
 	}
 }
