@@ -47,6 +47,8 @@ func (host *returningWidgetHost) InvokeDispatch(request runtime.DispatchRequest)
 		return runtime.Nothing(), nil
 	case strings.EqualFold(request.MemberName, "Child"):
 		return runtime.ObjectValue(host.child), nil
+	case strings.EqualFold(request.MemberName, "InvalidChild"):
+		return runtime.ObjectValue(&unsupportedReturnedChildHost{}), nil
 	case strings.EqualFold(request.MemberName, "GetInvalidChild"):
 		return runtime.ObjectValue(&unsupportedReturnedChildHost{}), nil
 	default:
@@ -68,6 +70,7 @@ func TestExternalDispatchProjectsObjectReturnToDeclaredInterface(t *testing.T) {
 					{Name: "GetInvalidChild", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "IChild"},
 					{Name: "Child", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "IChild"},
 					{Name: "OptionalChild", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "IChild"},
+					{Name: "InvalidChild", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "IChild"},
 				},
 			},
 			{
@@ -129,6 +132,9 @@ func TestExternalDispatchProjectsObjectReturnToDeclaredInterface(t *testing.T) {
 		t.Fatalf("typed interface return of Nothing = %v, want true", isNothing)
 	}
 	if err := ctx.Execute(parseStatementsForContext("Set child = widget.GetInvalidChild()")); !errors.Is(err, ErrInvalidInterfaceImplementation) {
-		t.Fatalf("invalid declared interface return error = %v, want ErrInvalidInterfaceImplementation", err)
+		t.Fatalf("invalid declared interface method return error = %v, want ErrInvalidInterfaceImplementation", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set child = widget.InvalidChild")); !errors.Is(err, ErrInvalidInterfaceImplementation) {
+		t.Fatalf("invalid declared interface Property Get return error = %v, want ErrInvalidInterfaceImplementation", err)
 	}
 }
