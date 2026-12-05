@@ -242,3 +242,50 @@ func TestBuildVBAUDTLayoutRejectsNonLiteralArrayBoundsAndUnprofiledStrings(t *te
 		})
 	}
 }
+
+
+func TestBuildVBAUDTLayoutRejectsNonStorageKindsInABIProfile(t *testing.T) {
+	for _, kind := range []runtime.Kind{runtime.EmptyKind, runtime.ArrayKind, runtime.UserDefinedKind} {
+		t.Run(kind.String(), func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			if err := ctx.RegisterModule(&ast.Module{
+				Name: "InvalidProfileKind",
+				Declarations: []ast.Declaration{
+					&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+						udtField("Value", "Long"),
+					}},
+				},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := ctx.BuildVBAUDTLayout("InvalidProfileKind", "Record", VBAUDTLayoutProfile{
+				StructAlignment: 4,
+				FieldAlignment: map[runtime.Kind]int{
+					runtime.LongKind: 4,
+					kind:             4,
+				},
+			})
+			if err == nil || !strings.Contains(err.Error(), "not a supported scalar or fixed String") {
+				t.Fatalf("error = %v, want unsupported profile kind rejection", err)
+			}
+		})
+	}
+}
+
+func TestIsVBAUDTProfileFieldKindMatchesFixedRecordCodec(t *testing.T) {
+	for _, kind := range []runtime.Kind{
+		runtime.ByteKind, runtime.IntegerKind, runtime.BooleanKind,
+		runtime.LongKind, runtime.SingleKind, runtime.ErrorKind,
+		runtime.DecimalKind, runtime.LongLongKind, runtime.CurrencyKind,
+		runtime.DoubleKind, runtime.DateKind, runtime.StringKind,
+	} {
+		if !isVBAUDTProfileFieldKind(kind) {
+			t.Errorf("kind %s should be accepted by the explicit layout profile", kind)
+		}
+	}
+	for _, kind := range []runtime.Kind{runtime.EmptyKind, runtime.ArrayKind, runtime.UserDefinedKind} {
+		if isVBAUDTProfileFieldKind(kind) {
+			t.Errorf("kind %s should not be accepted as a profile key", kind)
+		}
+	}
+}
