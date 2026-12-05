@@ -1,3 +1,15 @@
+## 2026-12-05 — Semantic validation for Automation property accessors
+
+- Hardened `semantic.BindExternalMember` so property members accept only the three Automation accessor kinds: Property Get, Property Put, and Property PutRef. Previously, an arbitrary non-method invocation kind could pass direct semantic binding when Type Library validation was bypassed.
+- Property Put/PutRef bindings now require a source-visible assigned-value parameter. Hidden LCID/retval slots are skipped; a final ParamArray cannot be mistaken for the assigned value.
+- Property Get remains valid with zero source parameters, supporting scalar properties.
+- Added negative tests for unknown accessor kinds, setter signatures with only hidden slots, and ParamArray-as-value; added positive tests for all three valid accessor forms.
+- Commits: `67bc3ab679d305cb9936a2e80db94194468dab9f` (implementation), `472f9aeb845edeb138661e4dbc77902f1bd0a470` (tests).
+- Verification: not run locally; CI runner allocation remains unreliable, so no test pass is claimed.
+- Next: exercise this validation through public registration and end-to-end Let/Set assignment tests, including indexed properties and default members.
+
+---
+
 ## 2026-12-05 — Explicit Automation property accessor lookup
 
 - Added `Type.FindMemberByInvokeKind(name, invokeKind)` to resolve Property Get, Property Let, and Property Set independently while preserving case-insensitive VBA name matching.
