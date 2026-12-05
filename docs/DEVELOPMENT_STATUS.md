@@ -11070,3 +11070,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestRemapHostInterfaceArgumentsValidatesAndPreservesArguments` covering reordered named arguments, positional arguments, input immutability, unknown names, and incompatible implementation signatures.
 - Commits: `b3547744` (refactor), `51b52bec` (test).
 - Verification remains pending: GitHub Actions in this repository has repeatedly failed with no job steps or logs exposed by the integration. No local Go test run was available.
+
+
+## 2026-12-06 — Interface Property Set object assignment coverage
+
+- Added an end-to-end HostObject regression test for named interface Property Set using an Object-typed value.
+- The test creates a typed interface view and a separate payload class instance, assigns the payload through `AssignPropertyWithNamedArguments(..., ast.SetAssignment)`, then reads the property back and verifies object identity is preserved.
+- Commit: `56039c70`.
+- This adds coverage, not a claim of successful execution: the repository's Actions jobs have continued failing without exposed step/log metadata, and no local Go test run was available.
