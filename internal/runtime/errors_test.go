@@ -79,7 +79,6 @@ func TestMapErrorCopiesCallStack(t *testing.T) {
 	}
 }
 
-
 func TestInvalidProcedureCallMapsToVBARuntimeErrorFive(t *testing.T) {
 	definition, ok := ErrorDefinitionFor(5)
 	if !ok || definition.Name != "InvalidProcedureCall" {
@@ -155,7 +154,6 @@ func TestMapErrorUsesPreservedHRESULTAtRuntimeBoundary(t *testing.T) {
 	}
 }
 
-
 func TestMapErrorHostWrapperCopiesNestedCallStack(t *testing.T) {
 	nested := &RuntimeError{
 		Number: 13, Description: "Type mismatch",
@@ -171,7 +169,6 @@ func TestMapErrorHostWrapperCopiesNestedCallStack(t *testing.T) {
 		t.Fatalf("mapping host-wrapped error mutated nested call stack: %#v", nested.CallStack)
 	}
 }
-
 
 func TestMapErrorNestedHostWrappersMergeMetadataOuterWins(t *testing.T) {
 	nested := &RuntimeError{
@@ -198,7 +195,6 @@ func TestMapErrorNestedHostWrappersMergeMetadataOuterWins(t *testing.T) {
 	}
 }
 
-
 func TestMapErrorHostNumberOverrideRefreshesCanonicalDescription(t *testing.T) {
 	nested := &RuntimeError{
 		Number: 13, Description: "Type mismatch", Source: "runtime.source",
@@ -219,7 +215,6 @@ func TestMapErrorHostNumberOverrideRefreshesCanonicalDescription(t *testing.T) {
 		t.Fatalf("mapping mutated nested RuntimeError: %+v", nested)
 	}
 }
-
 
 func TestMapErrorUnknownHostNumberDoesNotKeepNestedDescription(t *testing.T) {
 	nested := &RuntimeError{
@@ -244,7 +239,6 @@ func TestMapErrorUnknownHostNumberDoesNotKeepNestedDescription(t *testing.T) {
 	}
 }
 
-
 func TestMapErrorResumeWithoutErrorUsesVBAError20(t *testing.T) {
 	mapped := MapError(ErrResumeWithoutError)
 	if mapped == nil {
@@ -257,7 +251,6 @@ func TestMapErrorResumeWithoutErrorUsesVBAError20(t *testing.T) {
 		t.Fatalf("mapped error does not preserve ErrResumeWithoutError cause: %v", mapped)
 	}
 }
-
 
 func TestMapErrorClassifiesAdditionalAutomationHRESULTs(t *testing.T) {
 	tests := []struct {
