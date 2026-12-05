@@ -998,3 +998,17 @@ Next:
 2. Add a regression for a descriptor provider whose returned descriptor is mutated after sampling; ensure invocation uses the captured descriptor values rather than re-querying the provider.
 3. Consider whether alias arguments with incompatible declared types should be rejected during preflight or validated at each conversion boundary; inspect current argument binding/conversion code before choosing.
 4. Continue version-conflict and array/scalar overlapping-location coverage.
+
+
+## 2026-12-06 continuation — Descriptor mutation isolation
+
+- Added `TestHostArgumentTransactionDescriptorIsCapturedBeforeProviderMutation`.
+- The test samples a descriptor, mutates the provider's stored CoordinatorID/domain/location identity/Handle, and then begins from the captured descriptor map. It asserts Begin still receives the original location and original opaque handle.
+- Commit: `078780ad`.
+- No successful Go test execution is confirmed.
+
+Next:
+1. Inspect typed argument binding/conversion for alias references declared with different VBA types. Preserve conversion at each parameter boundary while ensuring the shared storage identity remains canonical.
+2. Add scalar/array alias collision tests and verify optional array transaction capability behavior.
+3. Expand transaction version-conflict coverage for atomic multi-location commit: if any location is stale, none of the staged values may publish.
+4. Recheck CI runner allocation status before reporting validation.
