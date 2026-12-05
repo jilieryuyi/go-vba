@@ -106,3 +106,15 @@ Until this suite passes on a functioning Go runner, the in-memory model remains 
 ## 11. Current implementation boundary
 
 The root package now defines the public descriptor/coordinator/transaction interfaces in `host_argument_transaction.go`, and an external-package compile/contract test demonstrates that an adapter outside the module can implement them. This is an API surface milestone, not yet Session integration: `Session.InvokePublicProcedureWithHostArguments` does not currently negotiate or execute this capability. Until that integration and its end-to-end atomicity tests land, callers must not expect the new interface to change invocation behavior.
+
+
+## 12. Descriptor construction and preflight helper
+
+The root package now provides `NewHostArgumentLocation` and `DescribeHostArgumentTransactionReference`.
+
+- `NewHostArgumentLocation` trims the domain-local identity and rejects an empty/whitespace identity or nil (including typed-nil) opaque handle.
+- `DescribeHostArgumentTransactionReference` samples the adapter descriptor once and validates that the coordinator is non-nil, its identity is non-empty, the transaction domain is non-empty, and the location has a valid identity and handle.
+- Descriptor callback panics and coordinator identity callback panics are converted to `ErrInvalidHostArgumentTransaction`.
+- The returned descriptor is a validated snapshot for adapter-side preflight; callers should not resample identity callbacks during the same invocation.
+
+This helper does **not** imply Session integration. The public Host ByRef invocation path still uses the existing Lease/versioned/compensation protocol and does not automatically call this helper or Begin a multi-location transaction.
