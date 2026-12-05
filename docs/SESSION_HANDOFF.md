@@ -219,3 +219,14 @@ undefined
 - Commits: `49efad78`, `4e779816`, `8a93e2c8`.
 - CI run `47547395046` failed before creating job steps; both jobs expose `steps: null` and no logs. No local Go test was run. Treat the change as unverified until an actual Go 1.23 run is available.
 - Next: complete parity tests for interface-view named Property Let/Set and ByRef write-back, then obtain actionable CI output before expanding Automation dispatch behavior.
+
+
+---
+
+## 2026-12-06 — Interface Host argument validation follow-up
+
+- `InvokeMemberWithNamedArguments` now rejects unknown named arguments against the static interface declaration instead of forwarding them to the implementation binder.
+- Added regression coverage for unknown method names and named interface Property Get ByRef write-back with interface-to-implementation parameter-name translation.
+- Commits: `7088bd86`, `7f9ae1dd`, `453855ef`.
+- Latest Actions run `47547583817` failed with both jobs lacking steps/log URLs. A failed-job rerun was requested; inspect its result before treating verification as complete. No local Go tests were run.
+- Next: validate interface Property Set and object assignment semantics; then consolidate parameter remapping into one helper to avoid drift among method, getter, and setter host entry points. Obtain a real Go 1.23 test result before claiming the implementation is verified.
