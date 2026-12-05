@@ -742,3 +742,41 @@ func TestSetFieldRejectsForeignUDTThroughNestedArrayFields(t *testing.T) {
 		t.Fatalf("failed SetField mutated stored child identity to %q, %v", identity, err)
 	}
 }
+
+func TestSetFieldPreservesAndValidatesEnumDeclarationIdentity(t *testing.T) {
+	enumDefault, err := Long(0).WithEnumType("Mode", "project.module.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := UserDefinedValueWithIdentity("Settings", "project.settings", map[string]Variant{
+		"Mode": enumDefault,
+	})
+
+	// A plain numeric assignment is legal for an Enum-backed Long field and
+	// inherits the field's declaration identity.
+	if err := parent.SetField("Mode", Long(3)); err != nil {
+		t.Fatalf("plain Long assignment to Enum field rejected: %v", err)
+	}
+	got, err := parent.Field("Mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, identity, ok := got.EnumType(); !ok || name != "Mode" || identity != "project.module.mode" {
+		t.Fatalf("Enum field metadata = %q, %q, %v", name, identity, ok)
+	}
+
+	foreign, err := Long(4).WithEnumType("Mode", "other-project.mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parent.SetField("Mode", foreign); !errors.Is(err, ErrTypeMismatch) {
+		t.Fatalf("foreign Enum assignment error = %v, want ErrTypeMismatch", err)
+	}
+	got, err = parent.Field("Mode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, err := got.Int64(); err != nil || value != 3 {
+		t.Fatalf("failed Enum assignment changed field to %d, %v; want 3", value, err)
+	}
+}
