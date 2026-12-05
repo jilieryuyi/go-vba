@@ -76,3 +76,9 @@ Commit: 97d94570.
 Added a Windows in-process IDispatch regression where the fixture creates a replacement SAFEARRAY(VARIANT), writes it to the pure `[out] SAFEARRAY**` cell, and then returns E_FAIL. The test verifies the caller receives a copied array preserving a negative lower bound and mixed I4/BSTR elements, even though Invoke reports failure. The call scope is closed and the fixture IDispatch reference count is checked afterward.
 
 Commit: bed569a5. This proves the observable writeback path; exact native SAFEARRAY destruction under all replacement and decode-error cases remains a separate ownership audit.
+
+## Follow-up: SAFEARRAY output ownership and NULL semantics
+
+Reviewed the native SAFEARRAY ByRef path. `automationValueFromNativeSafeArray` copies bounds and elements into the portable value model and does not own/destroy the incoming pointer. The ByRef cell retains native destruction responsibility until the call resource scope closes. This allows repeat synchronization without transferring or double-freeing the native array. A new regression verifies that a NULL SAFEARRAY** output maps to an unallocated Array Variant with no bounds.
+
+Commits: c87aea26 (NULL output regression); see bed569a5 for failed-HRESULT SAFEARRAY output publication.
