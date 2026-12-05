@@ -10320,3 +10320,6 @@ Next: fixture-based import round trips and additional property index parameter e
 - Tests cover ByRef and nested Variant round trips, ByRef arrays, typed/mixed SAFEARRAYs, mismatched element types, and OLE DATE boundaries.
 - Commits: fada66b (ByRef/nested Variant), 8b29d94 (tests), 7ad455a (SAFEARRAY element type), fcdc2ca (tests), 62d31fa (validation hardening), 7d07710 (overflow test), f9fad76 (OLE DATE range), 7c16e02 (tests).
 - Latest Actions job still reports runner_id=0 and steps=[]; Go formatting, compilation, and tests have not been executed by CI.
+
+
+Clarification on ByRef layering: the interpreter/runtime already contains substantial ByRef argument binding, alias grouping, Host argument leases/transactions, and array-reference handling (for example internal/interpreter/argument_binding_plan.go, internal/runtime/host_argument_lease.go, and internal/runtime/array_reference.go). The new TypeLib AutomationValue.ReferenceID is a portable metadata/snapshot identity field; it does not replace or reimplement those runtime reference and transaction mechanisms. The next integration step should connect imported COM parameter metadata to the existing runtime argument-binding contracts rather than build a second reference-cell subsystem.
