@@ -424,3 +424,79 @@ func TestFindPropertyAccessorsReportsMissingAccessors(t *testing.T) {
 		t.Fatalf("nil receiver should return nil accessors: %v %v %v", get, let, set)
 	}
 }
+
+
+func TestLibraryValidatePropertyAccessorFamilyContracts(t *testing.T) {
+	base := func() *Library {
+		return &Library{
+			Identity: Identity{GUID: "{PROPERTY-FAMILY-CONTRACT}", Version: "1.0", LCID: "0"},
+			Name: "PropertyFamilyContract",
+			Types: []Type{{
+				Name: "IWidget", Kind: KindDispatch,
+				Members: []Member{
+					{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyGet, DISPID: 7, HasDISPID: true, ReturnType: "Variant",
+						Parameters: []Parameter{{Name: "row", Type: "Long", Direction: DirectionIn}}},
+					{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyPut, DISPID: 7, HasDISPID: true,
+						Parameters: []Parameter{{Name: "row", Type: "Long", Direction: DirectionIn}, {Name: "rhs", Type: "Variant", Direction: DirectionIn}}},
+					{Name: "Item", Kind: MemberProperty, InvokeKind: InvokePropertyPutRef, DISPID: 7, HasDISPID: true,
+						Parameters: []Parameter{{Name: "row", Type: "Long", Direction: DirectionIn}, {Name: "rhs", Type: "Object", Direction: DirectionIn}}},
+				},
+			}},
+		}
+	}
+	tests := []struct {
+		name string
+		edit func(*Library)
+		want string
+	}{
+		{
+			name: "valid get put putref family",
+			edit: func(*Library) {},
+		},
+		{
+			name: "DISPID mismatch",
+			edit: func(library *Library) { library.Types[0].Members[2].DISPID = 8 },
+			want: "different DISPIDs",
+		},
+		{
+			name: "index count mismatch",
+			edit: func(library *Library) { library.Types[0].Members[1].Parameters = library.Types[0].Members[1].Parameters[1:] },
+			want: "incompatible index parameter contract",
+		},
+		{
+			name: "index type mismatch",
+			edit: func(library *Library) { library.Types[0].Members[2].Parameters[0].Type = "String" },
+			want: "incompatible index parameter contract",
+		},
+		{
+			name: "index direction mismatch",
+			edit: func(library *Library) { library.Types[0].Members[1].Parameters[0].Direction = DirectionInOut },
+			want: "incompatible index parameter contract",
+		},
+		{
+			name: "index optional mismatch",
+			edit: func(library *Library) { library.Types[0].Members[2].Parameters[0].Optional = true },
+			want: "incompatible index parameter contract",
+		},
+		{
+			name: "put and putref value types may differ",
+			edit: func(library *Library) {
+				library.Types[0].Members[1].Parameters[1].Type = "Long"
+				library.Types[0].Members[2].Parameters[1].Type = "Object"
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			library := base()
+			test.edit(library)
+			err := library.Validate()
+			if test.want == "" && err != nil {
+				t.Fatalf("unexpected validation error: %v", err)
+			}
+			if test.want != "" && (err == nil || !strings.Contains(err.Error(), test.want)) {
+				t.Fatalf("validation error = %v, want substring %q", err, test.want)
+			}
+		})
+	}
+}
