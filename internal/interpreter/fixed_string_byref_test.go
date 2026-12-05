@@ -101,3 +101,24 @@ func TestStandardProcedureByRefFixedStringFieldOnUDTArrayElementPreservesWidth(t
 		t.Fatalf("records(1).Name = %q, %v; want %q", actual, err, "abc  ")
 	}
 }
+
+
+func TestStandardProcedureForwardedByRefFixedStringPreservesWidth(t *testing.T) {
+	module := executeFixedStringByRefModule(t, "ForwardedFixedStringByRef",
+		"Private values(0 To 1) As String * 5\nPrivate source As String\n"+
+			"Private Sub Assign(ByRef target As String * 5)\nRSet target = source\nEnd Sub\n"+
+			"Private Sub Forward(ByRef target As String * 5)\nAssign target\nEnd Sub",
+		"Forward values(1)")
+	values, err := module.variables.Get("values")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := values.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := got.Text()
+	if err != nil || actual != "  abc" {
+		t.Fatalf("values(1) = %q, %v; want %q after forwarded ByRef RSet", actual, err, "  abc")
+	}
+}
