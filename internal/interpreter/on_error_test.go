@@ -1416,3 +1416,47 @@ func TestOnErrorResumeNextContinuesWhileWendLoop(t *testing.T) {
 		}
 	}
 }
+
+
+func TestOnErrorResumeComposesNestedForLoopContinuations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+		"total": runtime.Long(0),
+		"quotient": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For i = 1 To 2\n" +
+			"For j = 1 To 2\n" +
+			"counter = counter + 1\n" +
+			"quotient = 10 / divisor\n" +
+			"total = total + i * j\n" +
+			"Next j\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 2\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume should unwind and continue nested For loops: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"counter": 4, "total": 9, "quotient": 5, "i": 3, "j": 3,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
