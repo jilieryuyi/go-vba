@@ -242,3 +242,13 @@ undefined
 - Commits: `b3547744`, `51b52bec`.
 - No successful Go test evidence yet; latest CI runs have failed before producing step/log metadata. Do not mark this change verified until a real Go 1.23 run completes.
 - Next: inspect interface Property Set semantics and add end-to-end object assignment coverage; continue Automation dispatch mapping after interface behavior is validated.
+
+
+---
+
+## 2026-12-06 — Property Set object assignment regression
+
+- Added `TestHostObjectNamedPropertySetThroughInterfaceView`: a typed interface Property Set receives a named Object argument, stores it in the implementation, and returns the same object identity through Property Get.
+- Commit: `56039c70`.
+- Verification is pending; do not treat the test as passing until a real Go 1.23 test run is available.
+- Next: validate object Set through default-member assignment and AST-based VBA call paths, then inspect COM invocation-kind mapping and DISPIDs.
