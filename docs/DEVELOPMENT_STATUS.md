@@ -11464,3 +11464,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Inspected `resolveLValue`: array-element proxies read and write through the original base cell on each access, rather than retaining a detached array snapshot. This pass adds focused regression coverage; no production change is claimed without a failing reproduction.
 - Test commit: `17e78679`; devlog: `docs/devlog/DEVLOG_2026-12-06_ARRAY_ELEMENT_DUPLICATE_BYREF_ALIAS.md`.
 - No local Go test execution was performed; CI verification is pending.
+
+## 2026-12-06 — Nested UDT field ByRef alias forwarding
+
+- Added `TestDuplicateNestedUDTFieldByRefAliasesSurviveForwarding`: the same nested UDT field (`source.Payload.Value`) is passed twice ByRef and forwarded through an outer procedure to an inner procedure; writes through either alias must affect the same field.
+- Inspected `resolveUDTFieldParent` and `udtFieldCell`: nested field proxies re-read and write back through their parent cells, composing the storage path recursively. No production runtime change is claimed without a failing reproduction.
+- Also corrected the missing composite-literal closing brace in the preceding array-element alias test.
+- Test commit: `0b25e50c`; array test correction: `538e659b`; devlog: `docs/devlog/DEVLOG_2026-12-06_NESTED_UDT_FIELD_BYREF_ALIAS.md`.
+- CI run `47557379126` failed but runner steps/logs must be inspected; no local Go test execution was performed.
