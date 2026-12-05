@@ -9546,3 +9546,11 @@
 - Extended recursive UDT graph validation to verify Enum metadata in nested fields instead of silently accepting a missing or foreign Enum marker.
 - Added direct regression coverage for plain numeric Enum assignment, foreign Enum rejection, and atomic preservation after a rejected write.
 - CI has not provided usable logs; execution remains unverified.
+
+## 2026-12-05 — Recursive Enum identity validation
+
+- Unified recursive declaration detection for UDTs, arrays, and Enum-tagged Long values.
+- Nested Enum declarations are now checked through arbitrarily nested array defaults and UDT fields; a foreign Enum identity or a lost Enum annotation is rejected.
+- Tightened direct SetField Enum assignment: untagged numeric Long values inherit the declared Enum identity, while a foreign tagged Enum is rejected.
+- Added regression coverage for direct Enum field assignment and nested Enum identities inside UDT array fields.
+- CI remains unverified because the GitHub Actions job reports failure without exposing step logs.
