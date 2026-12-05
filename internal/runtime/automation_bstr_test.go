@@ -8,9 +8,15 @@ import (
 func TestAutomationBSTRPreservesCountedUTF16Payload(t *testing.T) {
 	input := "A\x00中🙂Z"
 	value := NewAutomationBSTR(input)
-	if got := value.String(); got != input { t.Fatalf("decoded=%q want %q", got, input) }
-	if value.Len() != 6 { t.Fatalf("UTF-16 length=%d want 6", value.Len()) }
-	if value.Units[1] != 0 { t.Fatal("embedded NUL was not preserved") }
+	if got := value.String(); got != input {
+		t.Fatalf("decoded=%q want %q", got, input)
+	}
+	if value.Len() != 6 {
+		t.Fatalf("UTF-16 length=%d want 6", value.Len())
+	}
+	if value.Units[1] != 0 {
+		t.Fatal("embedded NUL was not preserved")
+	}
 }
 
 func TestAutomationBSTRCloneOwnsIndependentStorage(t *testing.T) {
@@ -25,7 +31,9 @@ func TestAutomationBSTRCloneOwnsIndependentStorage(t *testing.T) {
 func TestAutomationBSTRAutomationValueRoundTrip(t *testing.T) {
 	input := "BSTR\x00内容"
 	encoded, err := AutomationValueToBSTR(AutomationValue{VARTYPE: AutomationVTBSTR, Value: input})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	decoded := BSTRToAutomationValue(encoded)
 	if decoded.VARTYPE != AutomationVTBSTR || decoded.Value != input {
 		t.Fatalf("decoded=%#v", decoded)
@@ -41,18 +49,30 @@ func TestAutomationBSTRAutomationValueRoundTrip(t *testing.T) {
 func TestAutomationBSTRClonePreservesEmptyAndNilShape(t *testing.T) {
 	var nilValue AutomationBSTR
 	emptyValue := NewAutomationBSTR("")
-	if nilValue.Len() != 0 || emptyValue.Len() != 0 { t.Fatal("empty BSTR length must be zero") }
-	if !reflect.DeepEqual(nilValue.Clone().Units, []uint16(nil)) { t.Fatal("nil payload clone should remain nil") }
-	if emptyValue.Clone().Units == nil { t.Fatal("constructed empty payload should preserve allocated empty slice") }
+	if nilValue.Len() != 0 || emptyValue.Len() != 0 {
+		t.Fatal("empty BSTR length must be zero")
+	}
+	if !reflect.DeepEqual(nilValue.Clone().Units, []uint16(nil)) {
+		t.Fatal("nil payload clone should remain nil")
+	}
+	if emptyValue.Clone().Units == nil {
+		t.Fatal("constructed empty payload should preserve allocated empty slice")
+	}
 }
 
 func TestVariantAutomationBSTRRoundTrip(t *testing.T) {
 	input := String("Excel\x00对象🙂")
 	bstr, err := VariantToAutomationBSTR(input)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	decoded := AutomationBSTRToVariant(bstr)
 	got, err := decoded.Text()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	want, _ := input.Text()
-	if got != want { t.Fatalf("decoded=%q want %q", got, want) }
+	if got != want {
+		t.Fatalf("decoded=%q want %q", got, want)
+	}
 }
