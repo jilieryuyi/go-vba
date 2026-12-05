@@ -11283,3 +11283,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `internal/interpreter/external_return_interface_projection_test.go`, covering a returned child object dispatched through its declared interface and a typed-interface return of `Nothing`.
 - Runtime commit: `c8a2d150`; test commit: `4afe080c`; detail: `docs/DEVLOG_2026-12-06_DECLARED_RETURN_INTERFACE_PROJECTION.md`.
 - Verification pending: Actions runner allocation failure prevents actual test execution in this environment.
+
+
+## 2026-12-06 — Property Get declared-interface return projection coverage
+
+- Expanded `internal/interpreter/external_return_interface_projection_test.go` to cover actual Type Library Property Get accessors in addition to method returns.
+- `widget.Child` returns a concrete host object that is projected to declared `IChild`; the caller invokes `child.Ping()` through the declared interface.
+- `widget.OptionalChild` returns `Nothing` and is verified with `Is Nothing`. Existing method-return cases remain covered.
+- Commits: `e81848a9` (test), `fe53f167` (detailed development log).
+- Verification pending: GitHub Actions runner allocation has repeatedly failed before job startup; this expanded test has not been compiled or executed here.
