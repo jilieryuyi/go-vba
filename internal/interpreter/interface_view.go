@@ -132,6 +132,48 @@ func (v *classInterfaceView) ReadMember(name string) (runtime.Variant, error) {
 	return v.instance.invoke(actual, nil)
 }
 
+// ReadMemberWithNamedArguments exposes a typed interface Property Get to
+// host adapters. Named parameters are resolved against the interface contract,
+// then translated to the private implementation's parameter names.
+func (v *classInterfaceView) ReadMemberWithNamedArguments(name string, supplied []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error) {
+	updated := make([]runtime.NamedArgument, len(supplied))
+	for i, argument := range supplied {
+		updated[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
+	}
+	required, actual, err := v.contractMember(name, ast.PropertyGetProcedure)
+	if err != nil {
+		return runtime.Variant{}, updated, err
+	}
+	forwarded := make([]HostCallArgument, len(supplied))
+	for i, argument := range supplied {
+		forwarded[i] = HostCallArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
+		if strings.TrimSpace(argument.Name) == "" {
+			continue
+		}
+		found := false
+		for parameterIndex, parameter := range required.Parameters {
+			if parameter != nil && strings.EqualFold(parameter.Name, argument.Name) {
+				if parameterIndex >= len(actual.Parameters) || actual.Parameters[parameterIndex] == nil {
+					return runtime.Variant{}, updated, fmt.Errorf("%w: incompatible interface parameter %s", ErrInvalidInterfaceImplementation, parameter.Name)
+				}
+				forwarded[i].Name = actual.Parameters[parameterIndex].Name
+				found = true
+				break
+			}
+		}
+		if !found {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: unknown named argument %s", ErrUnsupportedArgument, argument.Name)
+		}
+	}
+	value, returned, err := v.instance.invokeNamedProcedure(actual, forwarded)
+	for i := range updated {
+		if i < len(returned) {
+			updated[i].Value = returned[i].Value.Clone()
+		}
+	}
+	return value, updated, err
+}
+
 func (v *classInterfaceView) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
 	_, actual, err := v.contractMember(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
 	if err != nil {
