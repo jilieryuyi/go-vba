@@ -11743,3 +11743,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - These tests protect the existing shared planner-before-binder architecture; no speculative production behavior change was made in this batch.
 - Test commits: `78bed811`, `4e6d4044`, `f4ab1d1d`; devlog: `docs/devlog/DEVLOG_2026-12-06_ISMISSING_CLASS_AND_BYREF_PREFLIGHT.md`.
 - Verification remains pending: no local Go test execution or successful CI run is confirmed.
+
+
+## 2026-12-06 — Host named-argument callback preflight
+
+- Added Host invocation coverage for duplicate and unknown named arguments when an earlier argument contains a ByRef reference.
+- Asserted rejected calls do not invoke Host reference identity, Read, or Write callbacks; the shared slot planner must reject the call first.
+- Reviewed existing Property Let/Set atomicity suites; they already cover ByRef value-binding failure, required-index preflight, and multi-index non-writeback. Avoided duplicating those tests.
+- Test commit: `fb4cee70`; devlog: `docs/devlog/DEVLOG_2026-12-06_HOST_NAMED_PREFLIGHT_CALLBACKS.md`.
+- Verification remains pending: no local Go test output or successful CI run is confirmed.
