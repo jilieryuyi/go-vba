@@ -17,9 +17,9 @@ This complements the existing constant-scope test and the class-instance Optiona
 ## Verification
 
 - Commit: `5395a17141489202aba1d4e4df75332e160042dd`.
-- GitHub Actions must be checked for this commit.
+- Actions run `47540878066` for the test commit completed with `failure`; both job summaries returned `steps=null`, so there is no compiler or test output to diagnose. The test has not been verified as executed.
 - No local `go test` execution was available in this workflow; do not report the new test as passing until CI actually runs it.
-- Recent Actions runs have failed before job execution: jobs report no runner allocation and no steps. This is an infrastructure blocker, not evidence of a Go compile or assertion failure.
+- Recent Actions runs show the same pre-execution failure pattern (jobs without step summaries; earlier runs explicitly reported `runner_id=0`). Treat this as an infrastructure/runner blocker, not evidence of a Go compile or assertion failure.
 
 ## Next
 
