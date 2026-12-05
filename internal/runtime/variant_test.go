@@ -842,11 +842,15 @@ func TestSetArrayAtValidatesDirectEnumIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := Long(7)
-	if err := values.SetArrayAt([]int64{1}, plain); err == nil {
-		t.Fatal("array assignment accepted a Long value that lost its Enum declaration identity")
+	if err := values.SetArrayAt([]int64{1}, plain); err != nil {
+		t.Fatalf("plain Long assignment to Enum array rejected: %v", err)
 	}
-	if got, _ := values.ArrayAt([]int64{1}); func() bool { n, _ := got.Int64(); return n != 0 }() {
-		t.Fatal("rejected untagged Enum assignment changed the array element")
+	assigned, err := values.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, identity, ok := assigned.EnumType(); !ok || name != "Mode" || identity != "project.module.mode" {
+		t.Fatalf("plain Long assignment did not inherit Enum identity: %q, %q, %v", name, identity, ok)
 	}
 	foreign, err := Long(8).WithEnumType("Mode", "other-project.mode")
 	if err != nil {
