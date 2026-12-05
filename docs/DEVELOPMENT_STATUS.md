@@ -1,3 +1,12 @@
+## 2026-12-05 — Multi-location optimistic conflict regression
+
+- Extended the atomic transaction test coordinator with adapter-owned per-location versions and a pre-Commit competing-writer hook.
+- Added `TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot`: after two ByRef locations are staged, a competing Host write advances one location's version. Commit rejects the stale snapshot; the other location remains unchanged, the competing value remains published, and Rollback/Close each run once.
+- This verifies all-or-nothing conflict handling through the public procedure invocation path using a version-aware fake coordinator. It does not yet prove real concurrent behavior of a production Host adapter.
+- Tests are committed but GitHub Actions has not provided usable test-step output.
+
+---
+
 ## 2026-12-05 — Deterministic transaction location declaration
 
 - Added `TestBeginHostArgumentTransactionSortsAndDeduplicatesLocations` to verify that Begin receives a sorted, unique location set; aliases select the opaque handle from the lowest input index; and every alias maps back to that canonical descriptor.
