@@ -1,3 +1,12 @@
+## 2026-12-05 — Do postcondition Resume retries condition, not body
+
+- When a Do Loop postcondition fails after its body has run, the interpreter now saves a loop continuation. Plain `Resume` retries the postcondition first and starts the next iteration only if required; `Resume Next` skips the failed postcondition and leaves the Do statement. This avoids replaying body side effects on Resume.
+- Added regressions for both Resume modes using a zero divisor in the postcondition and a body counter.
+- Commits: runtime `79dc34d6ca717066ae8fdd1952688b7c8c9919a5`; tests `4ec6ce8951403f7b23c0974a7c74f36fee3b6ef4`; handoff `f20ffc116d7bd5137949847d488e655e86ca3c32`.
+- Validation remains pending: no Go test run has been confirmed; parser compatibility of the test programs is not yet verified.
+- Next: Do precondition error semantics, combined nested loop continuations, and resumed Exit Do behavior.
+---
+
 ## 2026-12-05 — Invalid Resume Label preserves pending recovery state
 
 - Fixed procedure-level `Execute` ordering: resolve a named Resume target before consuming saved nested, retry, or loop continuations. A missing target now returns its label-resolution error without discarding those pending recovery states or invoking the loop callback.
