@@ -139,6 +139,50 @@ func TestInvokePublicProcedurePreservesPublicUDTIdentityAcrossProjects(t *testin
 	}
 }
 
+func TestInvokePublicProcedureRejectsReferencesOutsideNonMissingByRef(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("ConsumeValue", ast.SubProcedure, []*ast.Parameter{{Name: "value", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}}}, nil, ""),
+		procedure("ConsumeOptional", ast.SubProcedure, []*ast.Parameter{{Name: "value", Passing: ast.ByRef, Optional: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}}, nil, ""),
+		procedure("ConsumeMany", ast.SubProcedure, []*ast.Parameter{{Name: "items", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}}}, nil, ""),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.DeclareVariable("value", runtime.Long(17)); err != nil {
+		t.Fatal(err)
+	}
+	reference, err := caller.ReferenceVariable("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name string
+		procedure string
+		arguments []ProjectProcedureArgument
+	}{
+		{name: "ByVal", procedure: "ConsumeValue", arguments: []ProjectProcedureArgument{{Value: runtime.Long(99), Reference: reference}}},
+		{name: "MissingOptional", procedure: "ConsumeOptional", arguments: []ProjectProcedureArgument{{Missing: true, Reference: reference}}},
+		{name: "ParamArrayElement", procedure: "ConsumeMany", arguments: []ProjectProcedureArgument{{Value: runtime.Long(17), Reference: reference}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := target.InvokePublicProcedure("Api", tc.procedure, tc.arguments); !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("InvokePublicProcedure error = %v, want ErrUnsupportedArgument", err)
+			}
+		}
+		)
+	}
+	value, err := caller.Variables.Get("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 17 {
+		t.Fatalf("caller value = %d after rejected calls, want 17", got)
+	}
+}
+
 func TestInvokePublicProcedureRejectsPrivateProcedureAndInvalidByRef(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
