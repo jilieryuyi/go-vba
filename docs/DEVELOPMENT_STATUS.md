@@ -1,3 +1,13 @@
+## 2026-12-05 — Re-dispatch repeated faults during loop Resume
+
+- A runtime fault raised while replaying a saved loop continuation is now fed back into the procedure-level `Execute` error-dispatch path instead of being returned immediately.
+- The resumable loop-body helper now reschedules the remaining/retry statements when replay itself produces another `resumeContinuationError`. This preserves a fresh loop continuation for a subsequent `Resume` or `Resume Next`.
+- Added `TestOnErrorResumeReentersHandlerForFaultDuringLoopContinuation`: two distinct faults in one loop body must invoke the handler twice, recover on the second Resume, and avoid repeating the loop's earlier counter side effect.
+- Commits: `a65fd735bc15d59ed8b6fc63f296d9b3f2c51e8a`, `170079c0590f24663a5c687bab476eb3fb6888ef`, `499a6d4de22f7fa5f8368c73a6a5afe3d3db9951`.
+- This is an implementation and regression-test addition, not a verified pass: CI runner execution/logs remain unavailable in the latest observed workflow runs. Local tests have not been run.
+- Follow-up: cover repeated `Resume Next`, mixed nested loop types, error-handler label jumps, and verify handler/error-state behavior under procedure calls.
+---
+
 ## 2026-12-05 — Explicit loop exit policy and nested For regression
 
 - Replaced the synthetic `ast.ExitTarget(255)` sentinel used by the While recovery path with an explicit `allowExit` policy in the shared resumable loop-body helper. Do loops recognize `Exit Do`; While/Wend does not accidentally consume a loop-exit signal.
