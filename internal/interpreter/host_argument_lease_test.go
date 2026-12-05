@@ -3355,8 +3355,8 @@ func TestHostArgumentTransactionIdentityValidationSamplesEachCallbackOnce(t *tes
 
 
 type panickingHostIdentityReference struct {
-	panicValue error
-	identityCalls int
+	panicValue       error
+	identityCalls    int
 	transactionCalls int
 }
 
