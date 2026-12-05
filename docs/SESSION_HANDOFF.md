@@ -816,3 +816,14 @@ undefined
 
 - Latest run `47573756623` targets `5a689205` and failed before runner startup.
 - Both Go 1.23 jobs have `runner_id: 0`, empty runner names, and no steps. No compilation or test execution occurred; all interface-array changes remain unverified by CI.
+
+
+---
+
+## 2026-12-06 — Next implementation boundary: argument binding transaction
+
+- Reviewed the latest development status and the repeated Go 1.23 Actions failures. The current latest documented source work is interface-aware object identity validation; the recorded CI jobs failed before runner allocation, so no compile/test conclusion is available.
+- Selected the next bounded semantic slice: Optional Variant Missing-vs-Empty-vs-Nothing behavior and atomic failure handling for named/optional argument mapping.
+- Added explicit acceptance criteria to `docs/DEVELOPMENT_PLAN.md`: normalize names before duplicate detection; validate the complete argument map before committing ByRef aliases; restore execution context after mapping/default-evaluation failures; preserve caller storage on failure.
+- Do not implement speculative behavior before tracing the shared argument planner and existing `IsMissing`/Missing representation. First identify all call paths (standard procedures, class methods, Property Get/Let/Set), then add a minimal failing regression at the shared boundary.
+- CI remains a separate blocker. Retry acceptance alone is not evidence of runner execution; require non-empty job steps and actual Go test output before recording a pass.
