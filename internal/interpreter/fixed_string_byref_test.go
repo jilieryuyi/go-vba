@@ -149,6 +149,11 @@ func TestStandardProcedureByRefFixedStringRejectsMismatchedWidth(t *testing.T) {
 			declaration: "Private value As String",
 			argument:    "value",
 		},
+		{
+			name:        "UDT fixed string field",
+			declaration: "Private Type Record\nName As String * 4\nEnd Type\nPrivate record As Record",
+			argument:    "record.Name",
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -184,6 +189,8 @@ func TestStandardProcedureByRefFixedStringRejectsMismatchedWidth(t *testing.T) {
 			name := tc.argument
 			if tc.name == "fixed string array element" {
 				name = "values"
+			} else if tc.name == "UDT fixed string field" {
+				name = "record"
 			}
 			got, getErr := moduleState.variables.Get(name)
 			if getErr != nil {
@@ -193,6 +200,11 @@ func TestStandardProcedureByRefFixedStringRejectsMismatchedWidth(t *testing.T) {
 				got, getErr = got.ArrayAt([]int64{1})
 				if getErr != nil {
 					t.Fatalf("read array element: %v", getErr)
+				}
+			} else if name == "record" {
+				got, getErr = got.Field("Name")
+				if getErr != nil {
+					t.Fatalf("read UDT field: %v", getErr)
 				}
 			}
 			actual, textErr := got.Text()
