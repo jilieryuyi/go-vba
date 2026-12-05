@@ -1,3 +1,13 @@
+## 2026-12-05 — Multi-index default setter coverage
+
+- Added a write-only default-property test with two named indices, intentionally supplied in reverse order.
+- Covers both scalar Property Put and object Property PutRef, checking dispatch order follows the declared signature and that the object reference is preserved.
+- Commit: `95d8ce5862cf8444fe9b57d32a3c0a3df587a823`.
+- CI remains blocked before test execution (`runner_id=0`, zero steps); no test-pass claim.
+- Next: multi-index ByRef index semantics and side-effect evaluation ordering, then full suite verification.
+
+---
+
 ## 2026-12-05 — Indexed Property PutRef coverage
 
 - Added named and positional index execution cases for a non-default write-only Property PutRef, including an omitted Optional parameter.
