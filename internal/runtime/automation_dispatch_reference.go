@@ -160,7 +160,13 @@ func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatc
 	return fmt.Errorf("%w; compensation failures: %w", cause, errors.Join(rollbackErrors...))
 }
 
-func dispatchReferenceIdentity(reference DispatchReference) (any, error) {
+func dispatchReferenceIdentity(reference DispatchReference) (identity any, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			identity = nil
+			err = fmt.Errorf("DispatchReference identity callback panicked: %v", recovered)
+		}
+	}()
 	if identified, ok := reference.(DispatchReferenceIdentity); ok {
 		identity := identified.DispatchReferenceIdentity()
 		if identity == nil {
