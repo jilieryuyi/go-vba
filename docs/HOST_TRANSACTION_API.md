@@ -102,3 +102,7 @@ Before code is added, the exact Go method signatures still require one focused A
 - Savepoint release does not publish writes; outer Rollback discards released nested writes; stale handles and out-of-order operations are rejected.
 
 Until this suite passes on a functioning Go runner, the in-memory model remains a specification fixture and must not be presented as production transaction support.
+
+## 11. Current implementation boundary
+
+The root package now defines the public descriptor/coordinator/transaction interfaces in `host_argument_transaction.go`, and an external-package compile/contract test demonstrates that an adapter outside the module can implement them. This is an API surface milestone, not yet Session integration: `Session.InvokePublicProcedureWithHostArguments` does not currently negotiate or execute this capability. Until that integration and its end-to-end atomicity tests land, callers must not expect the new interface to change invocation behavior.
