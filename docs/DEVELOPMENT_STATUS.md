@@ -10757,3 +10757,6 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestExecuteRSetUDTFixedLengthStringField`, which parses and registers a module containing a UDT field declared `Name As String * 5`, then executes `RSet record.Name = source` and checks right-aligned storage.
 - These tests exercise existing declaration and UDT field lvalue metadata paths; no production implementation change was needed in this increment.
 - UDT LSet, nested UDT fixed strings, and fixed-length String array fields remain untested.
+### CI evidence for local and UDT fixed-string tests
+
+- Push workflow run `47537364884` (run 8137) concluded failure. Both Go 1.23 jobs returned `steps: null` and `logs_url: null`. There is no compiler or test output available, so the new tests remain unverified by CI.
