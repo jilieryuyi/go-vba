@@ -11980,3 +11980,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added regression assertions for exact declaring type identity and library qualification.
 - Commits: `b01f5668` (implementation), `1463fd13` (test), development log: `docs/devlog/DEVLOG_2026-12-06_EXTERNAL_BINDING_DECLARING_TYPE_IDENTITY.md`.
 - Verification is pending; no local Go test/gofmt/vet/race run or successful CI execution is claimed.
+
+
+## 2026-12-06 — Dispatch preserves declaring type identity
+
+- Extended `runtime.DispatchRequest` with `TypeIdentity`, the canonical library-qualified identity of the interface/dispatch type declaring the member. `BuildExternalDispatchRequest` now forwards the identity retained by `semantic.BoundExternalMember` to the Host Adapter boundary.
+- Added validation that the declaring type identity belongs to the same Type Library as `BoundExternalMember.LibraryIdentity`; legacy/manual requests without a qualified identity remain supported.
+- Added regression coverage for forwarding the canonical identity and rejecting mismatched declaring-library metadata.
+- Commits: `2565ecd3` (runtime contract), `d391c878` (interpreter forwarding/validation), `827afb79` (tests); devlog: `docs/devlog/DEVLOG_2026-12-06_DISPATCH_DECLARING_TYPE_IDENTITY.md`.
+- Verification pending; the repository CI workflow is configured for Linux and Windows, but no completed run for this change is confirmed.
