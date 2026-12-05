@@ -61,7 +61,7 @@ func TestValidateWithDependencyGraphRejectsWrongRootAndMissingDependency(t *test
 	}
 	delete(emptyGraph.Libraries, dependency.Key())
 	if err := root.ValidateWithDependencyGraph(context.Background(), emptyGraph); err == nil ||
-		!strings.Contains(err.Error(), "not present in dependency graph") {
+		!strings.Contains(err.Error(), "missing dependency") {
 		t.Fatalf("missing-dependency error = %v", err)
 	}
 }
