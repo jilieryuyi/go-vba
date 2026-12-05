@@ -104,13 +104,13 @@ func (value *NativeAutomationVariantArg) VARTYPE() uint16 {
 func (value *NativeAutomationVariantArg) Clear() error {
     if value == nil { return nil }
     value.mu.Lock()
-    if !value.initialized { value.mu.Unlock(); return nil }
-    value.initialized = false
-    value.mu.Unlock()
+    defer value.mu.Unlock()
+    if !value.initialized { return nil }
     if err := procVariantClear.Find(); err != nil { return err }
     hr, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&value.layout)))
     runtime.KeepAlive(value)
     if int32(hr) < 0 { return fmt.Errorf("VariantClear failed with HRESULT %#x", uint32(hr)) }
+    value.initialized = false
     return nil
 }
 
@@ -122,8 +122,8 @@ func NativeAutomationVariantArgSize() uintptr { return unsafe.Sizeof(nativeVARIA
 // covered by dedicated compatibility tests.
 func automationTimeToOLEDate(value time.Time) (float64, error) {
     year, month, day := value.Date()
-    epoch := time.Date(1899, time.December, 30, 0, 0, 0, 0, value.Location())
-    date := time.Date(year, month, day, 0, 0, 0, 0, value.Location())
+    epoch := time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
+    date := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
     if date.Before(epoch) { return 0, fmt.Errorf("OLE DATE before 1899-12-30 is not yet supported") }
     days := date.Sub(epoch).Hours() / 24
     fraction := float64(value.Hour()*3600+value.Minute()*60+value.Second())/86400 + float64(value.Nanosecond())/86400e9
