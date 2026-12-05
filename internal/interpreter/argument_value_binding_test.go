@@ -87,3 +87,66 @@ func TestBindOptionalProcedureArgument(t *testing.T) {
 		t.Fatalf("optional Variant = %#v, want Missing", missing)
 	}
 }
+
+
+func TestBindOptionalProcedureArgumentUsesOwnerModuleAndRestoresCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("seed", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "OptionalDefaultOwner",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "seed", Type: &ast.TypeReference{Name: "Long"},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	owner := ctx.modules[normalizeIdentifier(module.Name)]
+	if err := owner.variables.Assign("seed", runtime.Long(40), ast.LetAssignment); err != nil {
+		t.Fatal(err)
+	}
+
+	callerVariables, callerModule, callerOptions := ctx.Variables, ctx.currentModule, ctx.Options
+	parameter := &ast.Parameter{
+		Name: "fallback", Passing: ast.ByVal, Optional: true,
+		Default: parseExpressionForContext("seed + 2"),
+	}
+	bound, err := bindOptionalProcedureArgumentInModule(ctx, owner, parameter)
+	if err != nil {
+		t.Fatalf("evaluate default in declaring module: %v", err)
+	}
+	if got, err := bound.value.Int64(); err != nil || got != 42 {
+		t.Fatalf("default = %v, %v; want owner-module value 42", bound.value, err)
+	}
+	if ctx.Variables != callerVariables || ctx.currentModule != callerModule || ctx.Options != callerOptions {
+		t.Fatal("caller execution environment was not restored after successful default evaluation")
+	}
+}
+
+func TestBindOptionalProcedureArgumentRestoresCallerAfterDefaultError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("callerOnly", runtime.Long(9)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Name: "OptionalDefaultErrorOwner"}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	owner := ctx.modules[normalizeIdentifier(module.Name)]
+	callerVariables, callerModule, callerOptions := ctx.Variables, ctx.currentModule, ctx.Options
+
+	_, err := bindOptionalProcedureArgumentInModule(ctx, owner, &ast.Parameter{
+		Name: "fallback", Passing: ast.ByVal, Optional: true,
+		Default: parseExpressionForContext("callerOnly + 1"),
+	})
+	if err == nil {
+		t.Fatal("expected owner-module default evaluation to fail for caller-only name")
+	}
+	if ctx.Variables != callerVariables || ctx.currentModule != callerModule || ctx.Options != callerOptions {
+		t.Fatal("caller execution environment was not restored after default evaluation error")
+	}
+}
