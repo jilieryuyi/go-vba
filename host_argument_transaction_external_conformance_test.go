@@ -1831,6 +1831,9 @@ func TestExternalHostTransactionConflictOnOneLocationPublishesNone(t *testing.T)
 	if commitErr == nil || !strings.Contains(commitErr.Error(), "transaction conflict") {
 		t.Fatalf("Commit error = %v, want a version conflict", commitErr)
 	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("Close after conflict: %v", err)
+	}
 	store.mu.Lock()
 	defer store.mu.Unlock()
 	a1, _ := store.values["doc:cell:A1"].Int64()
@@ -1841,7 +1844,7 @@ func TestExternalHostTransactionConflictOnOneLocationPublishesNone(t *testing.T)
 	if store.versions["doc:cell:A1"] != 1 || store.versions["doc:cell:B1"] != 2 {
 		t.Fatalf("versions after conflict = %#v, want A1:1 B1:2 (only external B1 change)", store.versions)
 	}
-	if store.commitAttempts != 1 || store.commitCalls != 0 {
-		t.Fatalf("commit attempts/successes = %d/%d, want 1/0", store.commitAttempts, store.commitCalls)
+	if store.commitAttempts != 1 || store.commitCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("commit attempts/successes/closes = %d/%d/%d, want 1/0/1", store.commitAttempts, store.commitCalls, store.closeCalls)
 	}
 }
