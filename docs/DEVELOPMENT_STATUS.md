@@ -1,3 +1,10 @@
+## 2026-12-05 — Additional Automation HRESULT end-to-end coverage
+
+- Added an external Type Library dispatch integration test that raises `DISP_E_UNKNOWNINTERFACE`, `DISP_E_BADVARTYPE`, and `DISP_E_EXCEPTION`; each is handled by VBA `On Error GoTo`, and the test reads `Err.Number` and `Err.Description` before `Resume Next`.
+- Commits: `2a6ad9ef594b3911e5cb3b2597baf5868a7dfc09` (end-to-end coverage), `dcc86e20d343c4fd0ed342e727b461e4d0743bcb` (formatting).
+- Inspected `.github/workflows/ci.yml`: it checks out source, installs Go 1.23, runs gofmt validation, `go test ./...`, and `go vet ./...`. Recent GitHub Actions jobs fail with `steps: null` and no logs, so failure appears before workflow steps become observable; the workflow itself provides no diagnosis. Tests remain unverified.
+- Next: obtain a functioning runner or another reproducible execution environment; then validate the new tests and continue the HRESULT/HostError boundary work.
+
 ## 2026-12-05 — Additional Automation HRESULT classifications
 
 - Extended `VBAErrorNumberFromHRESULT` with three standard Automation mappings: `DISP_E_UNKNOWNINTERFACE` → VBA 430, `DISP_E_BADVARTYPE` → VBA 458, and `DISP_E_EXCEPTION` → VBA 440.
