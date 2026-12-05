@@ -1,3 +1,14 @@
+## 2026-12-05 — Host callback re-entrancy safety
+
+- [x] Reject synchronous Host ByRef re-entry through the same EvaluationContext before any Host callback executes.
+- [x] Export `ErrHostArgumentInvocationReentrant` through the public root package.
+- [x] Add regression coverage for re-entry from a Host Read callback and outer-call cleanup.
+- [ ] Add public API and panic/early-error guard-reset coverage.
+- [ ] Diagnose GitHub Actions immediate failure and obtain a trustworthy Go test result.
+- [ ] Design a transaction context stack only after defining supported cross-context Host re-entrancy.
+
+---
+
 ## 2026-12-05 — Host transaction boundary and VBA error semantics
 
 - [x] Add Host ByRef regression tests for handled and unhandled errors in nested VBA Procedure calls.
