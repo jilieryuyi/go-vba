@@ -3378,3 +3378,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Add Office dispatch signature fixtures and retval/LCID projection tests.
 - [ ] Run gofmt, focused/full tests, race, and vet on a functioning runner.
 - Commits: cd5b856, d7e7300, 7528299, 8a23fc0, f930e10.
+
+
+## 2026-12-05 — Runtime Dispatch metadata fidelity
+
+- [x] Carry qualified return TypeLib identity into DispatchRequest.
+- [x] Carry raw function flags, calling convention/code, and optional parameter count.
+- [x] Carry qualified parameter TypeLib identity and raw PARAMFLAGS into DispatchArgument.
+- [x] Validate normalized parameter fields against raw PARAMFLAGS at dispatch request construction.
+- [x] Add propagation and mismatch regression tests.
+- [ ] Add Office Dispatch signature fixtures and adapter-side LCID/retval/property-put tests.
+- [ ] Run gofmt, focused/full tests, race, and vet on a functioning runner.
+- Commits: c3665e9, 1c98d03, 883a12c, 3bcb02f, 5577e81.
