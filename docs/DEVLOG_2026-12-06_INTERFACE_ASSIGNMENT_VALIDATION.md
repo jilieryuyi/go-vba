@@ -19,7 +19,7 @@ This protects an important runtime invariant: interface compatibility must be ch
 
 ## Verification
 
-The change has been committed to `main`. No local Go test execution is claimed. GitHub Actions status must be checked before treating the regression as verified.
+The change has been committed to `main`. No local Go test execution is claimed. GitHub Actions run `47551503673` failed before either job started: both jobs report `runner_id: 0`, empty runner names, and no steps. This matches the repository's existing runner-allocation failure pattern; it does not establish whether the new test passes or fails. Verification remains pending until a runner executes the workflow.
 
 ## Next work
 
