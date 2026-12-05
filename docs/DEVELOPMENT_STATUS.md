@@ -10194,3 +10194,16 @@ Next: test conflicting duplicate Type Library identities and cancellation paths 
 - Added regressions: `TestProjectRejectsConflictingExistingTypeLibraryIdentity` and `TestProjectGraphRejectsConflictingTypeLibraryIdentityAcrossProjects`.
 - Commits: `375e5e80`, `36e393bc`, `2493a744`, `0684a715`, `9156e016`, `7436dab1`.
 - CI run `47508987383` ended with failure but returned no steps or logs. Execution of `gofmt`, `go test ./...`, and `go vet ./...` is unverified; do not classify it as a source failure or a passing run.
+
+
+## 2026-12-05 — Host-neutral Type Library import builder
+
+- Added `internal/typelib/import.go` with `ImportLibrary(LibraryDescriptor)`, a host-neutral import boundary for TYPEATTR/FUNCDESC/PARAMDESC/IMPLTYPEFLAGS projections.
+- Preserved type/member identity, DISPIDs, invoke kinds, parameter directions and flags, explicit external type identities, help strings, hidden/restricted flags, constants, CoClass implemented interfaces, interface inheritance, and all modeled IMPLTYPEFLAGS bits.
+- Added `ImplementedInterface` to retain Default, Source, Restricted, and DefaultVTable flags. Unknown bits, duplicate relationships, invalid default declarations, and undeclared external library references are rejected.
+- Added provider-aware validation for imported implemented-interface targets and clone isolation for external identity pointers.
+- Tests: importer mapping, interface inheritance, non-interface target rejection, duplicate defaults, undeclared external library, unknown flag bits, and clone isolation.
+- Commits: `9b0e0410`, `c4d0140f`, `8722b8c5`, `8a3bb246`, `24f2fe60`, `aae3cbe7`, `7384133a`, `945e6605`, `1f40894c`, `6d9b9a93`.
+- Verification pending: Actions run `47509448488` failed but returned no steps or logs. The workflow's gofmt/test/vet execution is unverified; no pass is claimed.
+
+Next: introduce explicit VARDESC import descriptors and fixtures, then add broader FUNCDESC and parameter/retval mapping tests. Platform-specific COM acquisition remains outside the portable runtime.
