@@ -647,13 +647,12 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 		Name: "ExplicitUDTArrayFieldIndex",
 		Declarations: []ast.Declaration{
 			&ast.UserTypeDeclaration{
-				Name: "Record",
-				Fields: []*ast.VariableDeclarator{
-					{
-						Name: "Values",
-						Type: &ast.TypeReference{Name: "Long"},
-						IsArray: true,
-						Dimensions: []*ast.ArrayBound{
+				Name: "LeafRecord",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Values",
+					Type: &ast.TypeReference{Name: "Long"},
+					IsArray: true,
+					Dimensions: []*ast.ArrayBound{
 						{
 							Lower: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1"}},
 							Upper: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1"}},
@@ -663,8 +662,14 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 							Upper: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "0"}},
 						},
 					},
-					},
-				},
+				}},
+			},
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Payload",
+					Type: &ast.TypeReference{Name: "LeafRecord"},
+				}},
 			},
 			&ast.VariableDeclaration{
 				Variables: []*ast.VariableDeclarator{{
@@ -688,7 +693,10 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 					&ast.AssignmentStatement{
 						Target: &ast.IndexExpression{
 							Target: &ast.MemberExpression{
-								Receiver: &ast.IdentifierExpression{Name: "target"},
+								Receiver: &ast.MemberExpression{
+									Receiver: &ast.IdentifierExpression{Name: "target"},
+									Name: "Payload",
+								},
 								Name: "Values",
 						},
 							Indices: []ast.Expression{
@@ -701,7 +709,10 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 					},
 					&ast.AssignmentStatement{
 						Target: &ast.IndexExpression{
-							Target: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "other"}, Name: "Values"},
+							Target: &ast.MemberExpression{
+								Receiver: &ast.MemberExpression{Receiver: &ast.IdentifierExpression{Name: "other"}, Name: "Payload"},
+								Name: "Values",
+							},
 							Indices: []ast.Expression{
 							&ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "1"}},
 							&ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "0"}},
@@ -748,7 +759,10 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 
 	expression := &ast.IndexExpression{
 		Target: &ast.MemberExpression{
-			Receiver: &ast.IdentifierExpression{Name: "record"},
+			Receiver: &ast.MemberExpression{
+				Receiver: &ast.IdentifierExpression{Name: "record"},
+				Name: "Payload",
+			},
 			Name: "Values",
 		},
 		Indices: []ast.Expression{
@@ -768,16 +782,16 @@ func TestExplicitIndexExpressionResolvesUDTArrayFieldLValue(t *testing.T) {
 		t.Fatalf("read explicit UDT array field index: %v", err)
 	}
 	if number, _ := value.Int64(); number != 91 {
-		t.Fatalf("record.Values(1, 0) = %v, want 91", value)
+		t.Fatalf("record.Payload.Values(1, 0) = %v, want 91", value)
 	}
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardThird record, record")); err != nil {
 		t.Fatalf("invoke ByRef procedure with explicit indexed UDT field target: %v", err)
 	}
-	value, err = ctx.Evaluate(parseExpressionForContext("record.Values(1, 0)"))
+	value, err = ctx.Evaluate(parseExpressionForContext("record.Payload.Values(1, 0)"))
 	if err != nil {
 		t.Fatalf("read ByRef-updated UDT array field: %v", err)
 	}
 	if number, _ := value.Int64(); number != 93 {
-		t.Fatalf("record.Values(1, 0) after ByRef procedure = %v, want 93", value)
+		t.Fatalf("record.Payload.Values(1, 0) after ByRef procedure = %v, want 93", value)
 	}
 }
