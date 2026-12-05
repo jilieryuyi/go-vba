@@ -63,6 +63,17 @@ func (l *Library) ResolveTypeReferenceWithProvider(ctx context.Context, provider
 			continue
 		}
 		expected := *typ.BaseTypeLibrary
+		declared := false
+		for _, reference := range currentLibrary.References {
+			if reference.Key() == expected.Key() {
+				declared = true
+				break
+			}
+		}
+		if !declared {
+			return "", nil, fmt.Errorf("resolve alias %q: referenced type library %q is not declared by %q",
+				typ.Name, expected.Key(), currentLibrary.Identity.Key())
+		}
 		loaded, err := provider.LoadTypeLibrary(ctx, expected)
 		if err != nil {
 			return "", nil, fmt.Errorf("resolve alias %q through type library %q: %w", typ.Name, expected.Key(), err)
@@ -72,6 +83,9 @@ func (l *Library) ResolveTypeReferenceWithProvider(ctx context.Context, provider
 		}
 		if loaded.Identity.Key() != expected.Key() {
 			return "", nil, fmt.Errorf("resolve alias %q: provider returned type library %q, want %q", typ.Name, loaded.Identity.Key(), expected.Key())
+		}
+		if err := loaded.Validate(); err != nil {
+			return "", nil, fmt.Errorf("resolve alias %q: referenced type library %q is invalid: %w", typ.Name, expected.Key(), err)
 		}
 		if _, exists := loaded.FindType(target); !exists {
 			return "", nil, fmt.Errorf("resolve alias %q: type %q does not exist in referenced library %q", typ.Name, target, expected.Key())
