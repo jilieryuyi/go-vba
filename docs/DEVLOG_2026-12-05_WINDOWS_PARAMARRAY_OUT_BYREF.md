@@ -26,3 +26,11 @@ When a reference identity is shared by [out] and [in,out] formals, the builder p
 - 0bbd63677096fa1092a5dc8c3bbd3344bcb17185, 0c2911fdbbe8b0c8e9b24be4d548936a7cc5a66a — import cleanup and Variant fallback.
 
 CI has not allocated runners; tests remain unverified.
+
+## Follow-up: output pointer ownership
+
+Pure [out] BSTR* cells must begin as NULL, not an allocated empty BSTR, because the callee may replace the pointer. NativeAutomationByRefArgument.InitializeOutput now releases the initial empty BSTR and zeros the pointer cell. It also provides corresponding reset behavior for interface pointers, SAFEARRAY pointers, VARIANT cells, and scalar storage. The reset is skipped when the same caller storage aliases an [in,out] formal.
+
+A Windows regression verifies null BSTR* initialization, simulated COM assignment, and caller writeback.
+
+Commits: 98426a6c (cell reset), a4b21f24 (dispatch integration), af502bfb (BSTR regression).
