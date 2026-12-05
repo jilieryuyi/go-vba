@@ -3737,3 +3737,7 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Verify the test on a functioning Go 1.23 runner.
 - [ ] Continue reviewing Optional default expression legality against Microsoft VBA's constant-expression restrictions before treating arbitrary runtime expressions as a compatibility guarantee.
 - [ ] Audit default binding for class methods, standard modules, Property Get, Property Let, and Property Set through shared semantics.
+
+
+- [x] Route implicit Property Get member reads through the shared source-call planner/executor.
+- [x] Add regression coverage for typed Optional defaults on implicit Property Get.
