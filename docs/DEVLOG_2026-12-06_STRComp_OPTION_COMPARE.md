@@ -20,4 +20,5 @@ Added tests for explicit Binary/Text modes, ordering in both directions, Null pr
 
 - Implementation commits: `f1010b0f`, `11d0e14d`.
 - Test commits: `816122ca`, `a3b2f4f9`.
-- No local test run is claimed; CI status is recorded separately.
+- Workflow `47542809662` and its failed-job retry both failed before runner allocation: Go 1.23 and Windows Automation jobs report runner ID 0 and zero steps.
+- No local test run is claimed.
