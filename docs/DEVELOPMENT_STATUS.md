@@ -1,3 +1,11 @@
+## 2026-12-06 — Property Get/Set value-type compatibility
+
+- Corrected class registration to reject Property Set contracts whose matching Property Get returns a scalar or a different concrete object type.
+- Variant remains compatible with object-valued Property Set; exact non-Variant types must match.
+- Added registry-atomicity regression tests for invalid scalar/object and mismatched object accessor pairs.
+- Runtime: `443e91f5`, `0c6a115e`; tests: `a07020ae`, `1b1cc7e5`; devlog: `DEVLOG_2026-12-06_PROPERTY_SET_CONTRACT_VALIDATION.md`.
+- CI `47550235724` failed without step/log metadata; failed jobs were re-run. No local Go execution; verification pending.
+
 ## 2026-12-06 — Implements property accessor dispatch
 
 - Added end-to-end interface-typed indexed Property Get/Let coverage, including named index mapping between contract and differently named implementation parameters.
