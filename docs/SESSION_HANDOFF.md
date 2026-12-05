@@ -1,3 +1,13 @@
+## 2026-12-06 — Fixed-width String array-element mixed binding
+
+- Added `TestStandardProcedureMixedFixedStringArrayElementAliasesAndByValSnapshot`: one `String * 5` array element is supplied as two ByRef aliases and one ByVal snapshot; the two ByRef writes are retained and the ByVal write is isolated.
+- Added `TestStandardProcedureForwardedMixedFixedStringArrayElementAliasesAndByValSnapshot`: same case forwarded through `Forward`.
+- Code commit: `e31b6767`.
+- No Actions run was returned for this commit at inspection time and no local Go test was run. Treat both tests as unverified.
+- Next: combine named/optional argument binding with mixed array-element parameters, then obtain actionable CI diagnostics.
+
+---
+
 ## 2026-12-06 — Mixed typed UDT-array parameter identity
 
 - Added `TestMixedByRefUDTArrayAliasesAndByValSnapshotAcrossFrames` in `internal/interpreter/udt_parameter_execution_test.go`.
