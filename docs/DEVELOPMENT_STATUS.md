@@ -11112,3 +11112,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The setter increments its index argument. The VBA caller passes a variable through `Set slot(index:=row) = payload`, and the test asserts the caller's `row` is updated, while also checking object identity through the subsequent getter.
 - Commits: `44c1eed0` (coverage), `bde8e47e` (fixture correction), `395f7b59` (formatting).
 - Verification pending: no local Go test run; Actions has not provided actionable logs.
+
+
+## 2026-12-06 — Reject unknown named arguments on AST default-member calls
+
+- Added `TestInterfaceViewDefaultMemberRejectsUnknownNamedIndexInVBA`, which executes an actual typed-interface default-member read using `slot(unknownIndex:=1)`.
+- The interface exposes only the `index` parameter; the implementation uses `position`. The test requires the call to fail with `ErrUnsupportedArgument`, proving the AST dispatch path enforces the public interface contract rather than accepting implementation-private or arbitrary names.
+- Commit: `799fc0ed`.
+- Verification is pending; no local Go test run was performed.
