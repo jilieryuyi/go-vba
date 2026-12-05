@@ -55,13 +55,12 @@ func TestExecuteLSetAndRSetFixedLengthStringArrayElements(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			values := executeFixedStringArrayModule(t, "FixedStringArray"+tc.name,
 				"Private values(0 To 1) As String * 5", tc.statement)
-			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-			got, err := values.ArrayGet([]int{0})
+			got, err := values.ArrayAt([]int64{0})
 			if err != nil {
 				t.Fatalf("read array element: %v", err)
 			}
 			if tc.name == "RSet" {
-				got, err = values.ArrayGet([]int{1})
+				got, err = values.ArrayAt([]int64{1})
 				if err != nil {
 					t.Fatalf("read array element: %v", err)
 				}
@@ -70,7 +69,6 @@ func TestExecuteLSetAndRSetFixedLengthStringArrayElements(t *testing.T) {
 			if err != nil || actual != tc.want {
 				t.Fatalf("array element = %q, %v; want %q", actual, err, tc.want)
 			}
-			_ = ctx
 		})
 	}
 }
