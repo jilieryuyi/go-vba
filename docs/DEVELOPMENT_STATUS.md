@@ -10717,3 +10717,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 ### CI evidence for source-level UDT LSet
 
 - Push workflow run `47535891112` (run 8112) concluded failure. Both Go 1.23 jobs returned `steps: null` and `logs_url: null`; the available evidence does not reveal whether compilation or tests ran. Do not interpret this as a confirmed code/test failure or a passing test result.
+
+## 2026-12-05 — Fixed-length String LSet
+
+- `LSetVBAStringValue` now left-aligns source text, pads with spaces, and truncates using the declared fixed width measured in UTF-16 code units.
+- Interpreter `LSet` dispatch now supports fixed-length String destinations as well as the existing UDT byte-layout path. A variable-length String destination is rejected rather than silently treated as fixed-length.
+- Added helper tests for padding, truncation, non-BMP UTF-16 width, and invalid operands; added a parser-to-execution test that checks the destination becomes `abc  `.
+- This implementation is a compatibility baseline; surrogate-pair boundary behavior still requires verification against Microsoft VBA.
