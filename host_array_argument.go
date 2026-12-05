@@ -2,8 +2,6 @@ package govba
 
 import (
 	"fmt"
-	"reflect"
-	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -38,72 +36,8 @@ func (m HostArrayArgumentMetadata) Validate() error {
 // snapshot. It checks allocation bounds and element declaration identity;
 // it does not mutate either argument.
 func (m HostArrayArgumentMetadata) ValidateValue(value Value) error {
-	if err := m.Validate(); err != nil {
-		return fmt.Errorf("govba: invalid Host array metadata: %w", err)
-	}
-	if value.inner.Kind() != runtime.ArrayKind {
-		return fmt.Errorf("govba: Host array value has kind %s, want Array", value.inner.Kind())
-	}
-	actualBounds, err := value.inner.ArrayBounds()
-	if err != nil {
-		return fmt.Errorf("govba: read Host array bounds: %w", err)
-	}
-	expectedBounds := make([]runtime.ArrayBound, len(m.Bounds))
-	for i, bound := range m.Bounds {
-		expectedBounds[i] = runtime.ArrayBound{Lower: bound.Lower, Upper: bound.Upper}
-	}
-	if !reflect.DeepEqual(actualBounds, expectedBounds) {
-		return fmt.Errorf("govba: Host array value bounds do not match declaration metadata")
-	}
-	actualDefault, err := value.inner.ArrayElementDefault()
-	if err != nil {
-		return fmt.Errorf("govba: read Host array element declaration: %w", err)
-	}
-	if actualDefault.Kind() != m.ElementDefault.inner.Kind() {
-		return fmt.Errorf("govba: Host array element default kind is %s, metadata requires %s", actualDefault.Kind(), m.ElementDefault.inner.Kind())
-	}
-	if m.ElementDefault.inner.Kind() == runtime.UserDefinedKind {
-		wantName, wantNameErr := m.ElementDefault.inner.UserDefinedTypeName()
-		gotName, gotNameErr := actualDefault.UserDefinedTypeName()
-		wantIdentity, wantIdentityErr := m.ElementDefault.inner.UserDefinedTypeIdentity()
-		gotIdentity, gotIdentityErr := actualDefault.UserDefinedTypeIdentity()
-		if wantNameErr != nil || gotNameErr != nil || wantIdentityErr != nil || gotIdentityErr != nil ||
-			!strings.EqualFold(wantName, gotName) || wantIdentity != gotIdentity {
-			return fmt.Errorf("govba: Host array value UDT element declaration does not match metadata")
-		}
-	}
-	if m.ElementDefault.inner.Kind() == runtime.UserDefinedKind &&
-		!runtime.EqualUDTDeclarationShape(m.ElementDefault.inner, actualDefault) {
-		return fmt.Errorf("govba: Host array value UDT element field structure does not match metadata")
-	}
-	if wantName, wantIdentity, isEnum := m.ElementDefault.inner.EnumType(); isEnum {
-		gotName, gotIdentity, gotEnum := actualDefault.EnumType()
-		if !gotEnum || !strings.EqualFold(wantName, gotName) || wantIdentity != gotIdentity {
-			return fmt.Errorf("govba: Host array value Enum element declaration does not match metadata")
-		}
-	}
-	if m.ElementTypeIdentity != "" {
-		identity := ""
-		switch actualDefault.Kind() {
-		case runtime.UserDefinedKind:
-			identity, err = actualDefault.UserDefinedTypeIdentity()
-		default:
-			if _, enumIdentity, isEnum := actualDefault.EnumType(); isEnum {
-				identity = enumIdentity
-			}
-		}
-		if err != nil || identity != m.ElementTypeIdentity {
-			return fmt.Errorf("govba: Host array value element identity does not match metadata")
-		}
-	}
-	// Scalar defaults are part of the declaration contract. Object and UDT
-	// defaults are reference/declaration values and are validated through
-	// their type identity above rather than Variant.Equal.
-	if actualDefault.Kind() != runtime.UserDefinedKind && actualDefault.Kind() != runtime.ObjectKind {
-		defaultsEqual, compareErr := m.ElementDefault.inner.Equal(actualDefault)
-		if compareErr != nil || !defaultsEqual {
-			return fmt.Errorf("govba: Host array value element default does not match metadata")
-		}
+	if err := m.toRuntime().ValidateValue(value.inner); err != nil {
+		return fmt.Errorf("govba: Host array value does not match metadata: %w", err)
 	}
 	return nil
 }
