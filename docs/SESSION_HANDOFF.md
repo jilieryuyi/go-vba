@@ -933,3 +933,16 @@ Next:
 1. Inspect the workflow run for f2f94eb3 and its job metadata.
 2. Clarify the public HostArgumentTransaction contract for ambiguous Commit outcomes and prohibit automatic rollback/retry after Commit is entered.
 3. Once a functioning Go 1.23 runner is available, run both focused tests, the complete suite, race detector, and vet.
+
+
+## 2026-12-06 continuation — Internal/public transaction contract alignment
+
+- Reviewed the actual invocation flow: Host transaction scope is installed with deferred finish; Commit moves the scope to CommitAttempted before adapter invocation; rollback is permitted only while Active; finish always attempts Close once. Therefore a Commit error/panic is intentionally not followed by Rollback.
+- Aligned internal/runtime/host_argument_transaction.go comments with the public host_argument_transaction.go contract: partial Begin handles are Close-only; ordinary Commit errors guarantee no publication; ambiguous errors wrap ErrHostArgumentCommitOutcomeUnknown; every Commit attempt is terminal; Close must not alter the established outcome.
+- Commits: 83cdb66e (runtime contract), 18d4dace (development plan).
+- No Go test execution has been confirmed. The recent Actions jobs expose runner_id=0 and empty step arrays, so their failure is not evidence of a code/test failure.
+
+Next:
+1. Review alias handling for duplicate descriptors and opaque-handle consistency; decide whether same identity with different handles is valid and document/test the canonical-first rule.
+2. Add transaction conformance tests for a definitive Commit error versus an ambiguous Commit error that wraps ErrHostArgumentCommitOutcomeUnknown.
+3. Obtain a functioning Go 1.23 runner and run focused, full, race, and vet checks.
