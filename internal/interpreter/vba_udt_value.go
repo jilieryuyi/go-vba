@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -402,4 +403,29 @@ func LSetVBAUDTValue(destinationLayout VBAUDTLayout, destination runtime.Variant
 		return runtime.Variant{}, fmt.Errorf("VBA LSet: source codec emitted %d bytes; destination requires %d", len(data), destinationLayout.Size)
 	}
 	return decodeVBAUDTInto(destinationLayout, destination, data)
+}
+
+
+// LSetVBAStringValue applies fixed-length VBA LSet semantics to a String
+// destination: the source is left-aligned, truncated to the declared UTF-16
+// code-unit length, or padded on the right with U+0020 spaces.
+func LSetVBAStringValue(destination, source runtime.Variant, fixedLength int) (runtime.Variant, error) {
+	if destination.Kind() != runtime.StringKind || source.Kind() != runtime.StringKind {
+		return runtime.Variant{}, fmt.Errorf("VBA LSet: string assignment requires String source and destination")
+	}
+	if fixedLength < 1 {
+		return runtime.Variant{}, fmt.Errorf("VBA LSet: fixed string length must be positive")
+	}
+	text, err := source.Text()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	units := utf16.Encode([]rune(text))
+	if len(units) > fixedLength {
+		units = units[:fixedLength]
+	}
+	for len(units) < fixedLength {
+		units = append(units, uint16(' '))
+	}
+	return runtime.String(string(utf16.Decode(units))), nil
 }
