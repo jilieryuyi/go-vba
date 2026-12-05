@@ -190,3 +190,48 @@ func TestValidateProjectSemanticsAcceptsValidProject(t *testing.T) {
 		}
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsRejectsInvalidArrayBounds(t *testing.T) {
+	model, err := project.New("InvalidArray")
+	if err != nil { t.Fatal(err) }
+	module := &ast.Module{
+		Name: "Module1", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"},
+				Dimensions: []*ast.ArrayBound{{Upper: &ast.IdentifierExpression{Name: "Limit"}}},
+			}}},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	found := false
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM018" { found = true }
+	}
+	if !found { t.Fatalf("expected SEM018 array diagnostic, got %#v", analysis.Diagnostics) }
+	if _, err := ValidateProjectSemantics(model); err == nil {
+		t.Fatal("invalid array declaration must fail project validation")
+	}
+}
+
+func TestAnalyzeProjectSemanticsAcceptsDynamicArrayDeclaration(t *testing.T) {
+	model, err := project.New("DynamicArray")
+	if err != nil { t.Fatal(err) }
+	module := &ast.Module{
+		Name: "Module1", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "items", IsArray: true, Type: &ast.TypeReference{Name: "Long"},
+			}}},
+		},
+	}
+	if _, err := model.AddModule(module, "Module1.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM018" { t.Fatalf("dynamic array rejected: %#v", diagnostic) }
+	}
+}
