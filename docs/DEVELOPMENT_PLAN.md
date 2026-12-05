@@ -3555,3 +3555,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add runtime helper tests and a source-to-interpreter execution test.
 - [ ] Verify exact VBA behavior for truncation at surrogate-pair boundaries and non-BMP text against Office.
 - [ ] Add module-declaration integration tests for fixed-length String UDT fields and local variables.
+
+## 2026-12-05 — Fixed-length String RSet
+
+- [x] Add `RSetStatement` and parse `RSet target = source` for identifiers and member expressions.
+- [x] Implement right-aligned fixed-width String assignment with left padding and rightmost-code-unit truncation.
+- [x] Integrate RSet with the interpreter's fixed-length destination metadata.
+- [x] Add Runtime, Parser, and source-to-execution tests.
+- [ ] Verify truncation and surrogate-pair edge behavior against Microsoft VBA.
+- [ ] Add declaration-driven tests for module variables, procedure locals, and fixed-length String UDT fields.
