@@ -19,3 +19,9 @@ Added `TestInvalidFunctionReturnTypeDoesNotAllocateStaticEnvironment`:
 ## Verification
 
 Local tests were not executed in this environment. CI result for this commit is pending; do not interpret workflow status as test success without runner step logs.
+
+
+## Follow-up: coordinator reservation precedes Static allocation
+
+The invocation setup now reserves the shared project-execution frame before creating or attaching persistent Static-local storage. If the shared coordinator rejects frame entry, the target procedure's Static storage is not created. This keeps coordinator admission ahead of the first persistent mutation. The change is in commit `1d4795ac`.
+
