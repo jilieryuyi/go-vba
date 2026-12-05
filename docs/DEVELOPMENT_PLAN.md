@@ -3508,3 +3508,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [ ] Integrate the native Invoke wrapper with the interpreter adapter, panic-safe scope cleanup, transactional ByRef writeback, and object-result wrappers.
 - [ ] Run gofmt, Windows/amd64 tests, focused tests, full suite, race, and vet using a functioning Go 1.23 runner.
 - Next: add native VT_BYREF pointer-cell storage and SAFEARRAY ownership, then connect the Windows adapter to the existing external dispatch contract.
+
+## 2026-12-05 — Fixed UDT array element type retention
+- [x] Preserve Enum element identity constraints after fixed-array UDT decoding.
+- [x] Preserve nested UDT declaration identity constraints after fixed-array UDT decoding.
+- [x] Verify matching element assignments remain accepted after decode.
+- [ ] Run focused UDT tests, `go test ./...`, race, and vet on a functioning Go runner.
