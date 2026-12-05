@@ -10672,3 +10672,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Strengthened the mixed Scalar + Array stale-snapshot regression to assert one Commit attempt versus zero published commits, zero Rollback callbacks, and exactly one Close. Existing checks preserve scalar state and competing array value/bounds/metadata/version.
 - Commits: `5b0ebf7f0f977a97f39fe82791730e4cd9f1b7a8` (test), `2f7fd46db284f26b380f792e4f6405545506ab10` (plan), `5eb3265444dacb32ddc4c1f237d8f680d17bf99d` (devlog).
 - CI pending; no test pass is claimed.
+
+## 2026-12-05 — Decoded fixed UDT array declaration constraints
+- Fixed-array decoding now initializes the runtime array's declared element default from the first decoded element instead of `Empty`.
+- This preserves element assignment constraints after byte decoding: Enum arrays continue rejecting values from other Enum declarations, and nested UDT arrays continue rejecting same-named values from foreign declarations.
+- Added regressions for post-decode writes to fixed Enum and nested UDT arrays, including acceptance of matching declared values.
+- Commits: `1bd7a50` (runtime fix), `4aa5aac` (regressions).
+- GitHub CI status has not yet been verified; no test-pass claim is made.
