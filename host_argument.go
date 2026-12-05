@@ -8,6 +8,12 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+// ErrHostArgumentInvocationReentrant is returned when a Host adapter callback
+// attempts to recursively invoke the same Session's Host ByRef entry point.
+// A Session is single-execution-context state and does not support re-entrant
+// Host procedure invocation.
+var ErrHostArgumentInvocationReentrant = interpreter.ErrHostArgumentInvocationReentrant
+
 // HostArgumentReference exposes a host-owned value to a VBA ByRef parameter.
 // Read and Write must address the same logical storage location.
 type HostArgumentReference interface {
