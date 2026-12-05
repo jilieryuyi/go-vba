@@ -1,3 +1,13 @@
+## 2026-12-05 — Named indexed setter argument binding
+
+- [x] Cover named external indexed Property Put with a named index argument.
+- [x] Cover the same setter with a positional index argument.
+- [x] Verify omitted Optional index-adjacent parameter maps to Missing and RHS remains in the final signature slot.
+- [ ] Add equivalent indexed Property PutRef coverage and multi-index combinations.
+- [ ] Run focused and full Go test suites on an allocated CI runner.
+
+---
+
 ## 2026-12-05 — Named write-only property runtime coverage
 
 - [x] Add interpreter test for named write-only Property Put without getter.
