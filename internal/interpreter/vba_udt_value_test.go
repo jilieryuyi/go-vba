@@ -573,3 +573,28 @@ func TestLSetVBAUDTValuePreservesNestedDestinationDeclarationIdentity(t *testing
 		if intErr != nil || actual != want { t.Fatalf("Point.%s = %d, %v; want %d", field, actual, intErr, want) }
 	}
 }
+
+
+func TestLSetVBAStringValueLeftAlignsPadsAndTruncates(t *testing.T) {
+	for _, tc := range []struct{name, source, want string; length int}{
+		{name:"pads", source:"ab", want:"ab   ", length:5},
+		{name:"truncates", source:"abcdef", want:"abc", length:3},
+		{name:"utf16 length", source:"A😀B", want:"A😀", length:3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := LSetVBAStringValue(runtime.String("old"), runtime.String(tc.source), tc.length)
+			if err != nil { t.Fatal(err) }
+			text, err := got.Text()
+			if err != nil || text != tc.want { t.Fatalf("got %q, %v; want %q", text, err, tc.want) }
+		})
+	}
+}
+
+func TestLSetVBAStringValueRejectsInvalidOperands(t *testing.T) {
+	if _, err := LSetVBAStringValue(runtime.String(""), runtime.Long(1), 4); err == nil {
+		t.Fatal("expected non-string source rejection")
+	}
+	if _, err := LSetVBAStringValue(runtime.String(""), runtime.String("x"), 0); err == nil {
+		t.Fatal("expected invalid fixed length rejection")
+	}
+}
