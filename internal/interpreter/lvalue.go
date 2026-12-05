@@ -377,6 +377,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		}
 	}
 	var arrayElementDefault runtime.Variant
+	arrayElementObjectType, arrayElementObjectIdentity := "", ""
 	if declaredArray {
 		fieldValue, fieldErr := current.Field(name)
 		if fieldErr != nil {
@@ -386,9 +387,15 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		if err != nil {
 			return nil, fmt.Errorf("UDT array field %s element type: %w", name, err)
 		}
+		// Object array declarations are represented by Nothing element
+		// defaults, so their VBA class/interface contract must travel beside
+		// the Variant default just as it does for ordinary declared arrays.
+		arrayElementObjectType = c.declaredObjectType(declaredType)
+		arrayElementObjectIdentity = c.declaredObjectIdentity(declaredType)
 	}
 	return &variable{
 		name: name, declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
+		arrayElementObjectType: arrayElementObjectType, arrayElementObjectIdentity: arrayElementObjectIdentity,
 		fixedStringLength: func() int { if fixedField && !declaredArray { return fixedFieldLength }; return 0 }(),
 		arrayElementFixedStringLength: func() int { if fixedField && declaredArray { return fixedFieldLength }; return 0 }(),
 		arrayDeclared: declaredArray, arrayFixed: declaredFixed,
