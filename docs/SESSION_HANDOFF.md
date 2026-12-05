@@ -1,3 +1,12 @@
+## 2026-12-05 — Resume without active error maps to VBA Error 20
+
+- Added `runtime.ErrResumeWithoutError`, VBA error catalog entry 20, and MapError classification. Executing Resume outside an active handler now raises VBA runtime error 20 instead of the generic unsupported-statement sentinel.
+- Added interpreter regression tests for the error number/description and for `On Error Resume Next` handling error 20; added runtime mapping coverage.
+- Implementation commits: `6025a70a3113450bbeb954585b574b543ddad991`, `5b610a36ac58a82e69e52553466b043bfcb73c9a`; tests: `104b6e4bee1ca131d969e47e41542e2e9ba5c0a1`, `54e2b98b44c3800e4b1fb36167cad0bbc83ecca8`; docs: `b974b92b35e2022890f672c375dbd8392632dedc`, `fcd264775602591018f7c1804cd8d738228378c6`.
+- Reference: Microsoft VBA Resume statement and Error 20 documentation. Full test/format/race/vet status remains unverified until a usable Go runner is available.
+
+---
+
 # 2026-12-05 开发增量：支持 On Error GoTo -1
 
 ## 实现范围
