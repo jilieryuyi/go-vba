@@ -55,6 +55,7 @@ var VBAErrorCatalog = map[int]ErrorDefinition{
 	430: {Number: 430, Name: "ClassDoesNotSupportAutomation", Description: "Class does not support Automation or does not support expected interface"},
 	440: {Number: 440, Name: "AutomationError", Description: "Automation error"},
 	424: {Number: 424, Name: "ObjectRequired", Description: "Object required"},
+	429: {Number: 429, Name: "ActiveXComponentCantCreateObject", Description: "ActiveX component can't create object or return reference to object"},
 	438: {Number: 438, Name: "ObjectDoesNotSupportMember", Description: "Object doesn't support this property or method"},
 	448: {Number: 448, Name: "NamedArgumentNotFound", Description: "Named argument not found"},
 	449: {Number: 449, Name: "ArgumentNotOptional", Description: "Argument not optional"},
@@ -160,6 +161,10 @@ func VBAErrorNumberFromHRESULT(value int64) (int, bool) {
 		return number, true
 	}
 	switch hresult {
+	case 0x80004002: // E_NOINTERFACE
+		return 430, true
+	case 0x80040154: // REGDB_E_CLASSNOTREG
+		return 429, true
 	case 0x80020001: // DISP_E_UNKNOWNINTERFACE
 		return 430, true
 	case 0x80020003, // DISP_E_MEMBERNOTFOUND
