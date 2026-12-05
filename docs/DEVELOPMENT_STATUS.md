@@ -10081,3 +10081,11 @@ Next: investigate the failing CI runner/job without assuming a code failure; the
 - Added mismatch rejection and case-insensitive acceptance tests.
 - Commits: `6725e359381769e127b3c02d28fbc298a9d84875` (implementation), `46f3f3582524231b43a22e704c441f23f120f486` (tests).
 - CI verification is pending runner allocation; test code is committed but not reported as executed.
+
+
+## 2026-12-05 — Property Get / Let value-type compatibility
+
+- Property Get return type is now compared with Property Let's final value parameter type when both are specified; matching is case-insensitive and incomplete metadata is tolerated.
+- Property Set and Property Let/PutRef cross-comparisons remain intentionally separate pending a proper library-qualified Automation type identity model.
+- Added positive and negative regressions for mismatch, case-insensitive equality, incomplete metadata, and a distinct Set interface type.
+- Commits: `18a008090197b2fd5ce41edf07bea1e376a6a490` (implementation), `d91e5e89987e8718812281ca2c43bd584c7f45a0` (tests).
