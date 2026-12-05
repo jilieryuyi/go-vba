@@ -283,3 +283,38 @@ func TestBuildNativeDISPPARAMSSharedByRefUsesInputValueWhenOutComesFirst(t *test
     }
     if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSOutBSTRStartsWithNullPointer(t *testing.T) {
+    reference := &nativeDispatchByRefTestReference{value:String("stale caller text")}
+    call := AutomationInvokeCall{Parameters:AutomationDispatchParameters{
+        Arguments:[]DispatchArgument{{
+            Name:"text",
+            Value:Empty(),
+            ByReference:true,
+            Reference:reference,
+            Direction:"out",
+            AutomationType:AutomationVTBSTR,
+        }},
+    }}
+    var scope AutomationResourceScope
+    native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+    if err != nil { t.Fatal(err) }
+    layout := &native.arguments.layouts[0]
+    cellPointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+    if cellPointer == 0 { t.Fatal("BSTR* cell pointer is NULL") }
+    cell := unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)), 8)
+    if got := binary.LittleEndian.Uint64(cell); got != 0 {
+        t.Fatalf("pure [out] BSTR cell starts at %#x, want NULL", got)
+    }
+    replacement, err := AllocNativeAutomationBSTR(NewAutomationBSTR("COM output"))
+    if err != nil { t.Fatal(err) }
+    replacementPointer, err := replacement.TransferToVariant()
+    if err != nil { t.Fatal(err) }
+    binary.LittleEndian.PutUint64(cell, uint64(replacementPointer))
+    if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+    if got, err := reference.value.Text(); err != nil || got != "COM output" {
+        t.Fatalf("caller BSTR = %q, err=%v", got, err)
+    }
+    if err := scope.Close(); err != nil { t.Fatal(err) }
+}
