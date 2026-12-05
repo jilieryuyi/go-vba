@@ -1543,6 +1543,10 @@ type atomicHostTransactionCoordinator struct {
 	arrayValues map[string]runtime.Variant
 	arrayMetadata map[string]runtime.ArrayArgumentMetadata
 	commitErr error
+	readErr error
+	stageErr error
+	rollbackErr error
+	closeErr error
 	readArrayErr error
 	stageArrayErr error
 	contextValues []any
@@ -1582,12 +1586,14 @@ type atomicHostTransaction struct {
 
 func (tx *atomicHostTransaction) Read(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
+	if tx.owner.readErr != nil { return runtime.Variant{}, tx.owner.readErr }
 	if !tx.allowed[location.Identity] { return runtime.Variant{}, fmt.Errorf("undeclared location %q", location.Identity) }
 	if value, ok := tx.staged[location.Identity]; ok { return value.Clone(), nil }
 	return tx.owner.values[location.Identity].Clone(), nil
 }
 func (tx *atomicHostTransaction) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
+	if tx.owner.stageErr != nil { return tx.owner.stageErr }
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
 	tx.staged[location.Identity] = value.Clone()
 	if tx.owner.cancelAfterStage != nil { tx.owner.cancelAfterStage(); tx.owner.cancelAfterStage = nil }
@@ -1620,9 +1626,9 @@ func (tx *atomicHostTransaction) Rollback(ctx context.Context) error {
 	tx.staged = make(map[string]runtime.Variant)
 	tx.stagedArrays = make(map[string]runtime.Variant)
 	tx.stagedArrayMetadata = make(map[string]runtime.ArrayArgumentMetadata)
-	return nil
+	return tx.owner.rollbackErr
 }
-func (tx *atomicHostTransaction) Close() error { tx.owner.closeCalls++; return nil }
+func (tx *atomicHostTransaction) Close() error { tx.owner.closeCalls++; return tx.owner.closeErr }
 
 func TestHostProcedureUsesOneAtomicTransactionForAllScalarByRefArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
@@ -2019,5 +2025,68 @@ func TestHostProcedureCancellationAfterStageUsesDetachedRollbackContext(t *testi
 	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
 		t.Fatalf("canceled transaction published value %d, want original 10", got)
+	}
+}
+
+
+func TestHostProcedureReadFailureStillClosesTransaction(t *testing.T) {
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:"HostTransactionReadFailure", Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
+	readFailure := errors.New("transaction read failed")
+	coordinator := &atomicHostTransactionCoordinator{
+		values:map[string]runtime.Variant{"cell-A1":runtime.Long(10)},
+		readErr:readFailure,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque:cell-A1"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments("HostTransactionReadFailure", "Increment", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if !errors.Is(err, readFailure) { t.Fatalf("invoke error = %v, want read failure", err) }
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = Begin %d, Commit %d, Rollback %d, Close %d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
+
+func TestHostProcedureJoinsStageRollbackAndCloseFailures(t *testing.T) {
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name:"HostTransactionCleanupFailures", Kind:ast.StandardModule,
+		Declarations:[]ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
+	stageFailure := errors.New("stage failed")
+	rollbackFailure := errors.New("rollback failed")
+	closeFailure := errors.New("close failed")
+	coordinator := &atomicHostTransactionCoordinator{
+		values:map[string]runtime.Variant{"cell-A1":runtime.Long(10)},
+		stageErr:stageFailure, rollbackErr:rollbackFailure, closeErr:closeFailure,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator:coordinator, domain:"workbook-1",
+		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque:cell-A1"},
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments("HostTransactionCleanupFailures", "Increment", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	for _, want := range []error{stageFailure, rollbackFailure, closeFailure} {
+		if !errors.Is(err, want) { t.Errorf("invoke error %v does not preserve %v", err, want) }
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle = Begin %d, Commit %d, Rollback %d, Close %d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
