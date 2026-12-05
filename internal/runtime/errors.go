@@ -52,12 +52,15 @@ var VBAErrorCatalog = map[int]ErrorDefinition{
 	91:  {Number: 91, Name: "ObjectNotSet", Description: "Object variable or With block variable not set"},
 	92:  {Number: 92, Name: "ForLoopNotInitialized", Description: "For loop not initialized"},
 	94:  {Number: 94, Name: "InvalidUseOfNull", Description: "Invalid use of Null"},
+	430: {Number: 430, Name: "ClassDoesNotSupportAutomation", Description: "Class does not support Automation or does not support expected interface"},
+	440: {Number: 440, Name: "AutomationError", Description: "Automation error"},
 	424: {Number: 424, Name: "ObjectRequired", Description: "Object required"},
 	438: {Number: 438, Name: "ObjectDoesNotSupportMember", Description: "Object doesn't support this property or method"},
 	448: {Number: 448, Name: "NamedArgumentNotFound", Description: "Named argument not found"},
 	449: {Number: 449, Name: "ArgumentNotOptional", Description: "Argument not optional"},
 	450: {Number: 450, Name: "WrongNumberOfArguments", Description: "Wrong number of arguments or invalid property assignment"},
 	451: {Number: 451, Name: "PropertyLetNotDefined", Description: "Property let procedure not defined and property get procedure did not return an object"},
+	458: {Number: 458, Name: "VariableUsesAutomationTypeNotSupported", Description: "Variable uses an Automation type not supported in Visual Basic"},
 }
 
 // HRESULTError preserves a native Automation/COM HRESULT at the host boundary.
@@ -157,6 +160,8 @@ func VBAErrorNumberFromHRESULT(value int64) (int, bool) {
 		return number, true
 	}
 	switch hresult {
+	case 0x80020001: // DISP_E_UNKNOWNINTERFACE
+		return 430, true
 	case 0x80020003, // DISP_E_MEMBERNOTFOUND
 		0x80020006: // DISP_E_UNKNOWNNAME
 		return 438, true
@@ -172,8 +177,12 @@ func VBAErrorNumberFromHRESULT(value int64) (int, bool) {
 		return 450, true
 	case 0x8002000f: // DISP_E_PARAMNOTOPTIONAL
 		return 449, true
+	case 0x80020009: // DISP_E_EXCEPTION
+		return 440, true
 	case 0x80020012: // DISP_E_DIVBYZERO
 		return 11, true
+	case 0x80020008: // DISP_E_BADVARTYPE
+		return 458, true
 	default:
 		return 0, false
 	}
