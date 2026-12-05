@@ -96,7 +96,8 @@ result, err := client.InvokeReferencedPublicProcedure(
 - 如果获取或释放回调 panic，解释器会尽可能清理此前已获取的 Lease。Adapter 应优先返回 error，而不是使用 panic 表示可预期的失败。
 - release 返回错误或 panic 表示资源清理状态可能不完整；调用方应检查结构化错误，而不能假定 Host 状态已完全恢复。
 - acquisition panic 被包装为 `HostArgumentLeaseAcquirePanicError`；invocation 期间 panic 且 Lease 清理也失败时，被包装为 `HostArgumentInvocationPanicError`。当原始 panic payload 是 `error` 时，`errors.Is` / `errors.As` 可同时遍历原始 panic cause 与 cleanup cause；原始 payload 始终可从错误的 `Value` 字段读取。
-- 正常调用完成后发生的 Lease release failure 会作为 `HostArgumentLeaseReleaseError` 返回。其 `WritesCommitted` 字段用于区分 Host 写回已经提交还是尚未完成。
+- 正常调用完成后发生的 Lease release failure 会作为 `HostArgumentLeaseReleaseError` 返回。`WritesCommitted == true` 仅表示本次调用的全部 staged Host writes 均已成功完成；它不是“至少写过一个 location”的标志，也不表示多个 location 具备底层全局原子性。
+- 如果写回中途失败，即使前面已有 location 成功写入，`WritesCommitted` 仍为 `false`；部分提交和补偿是否失败，应检查 `HostArgumentWriteError`、`RollbackErrors` 与 `StorageMayBeInconsistent()`。因此，`WritesCommitted == false` 不能单独推出 Host storage 未发生变化或已恢复原状。
 
 Lease 只保证遵守同一逻辑 Host location 的协作式互斥；它不自动构成多个 Host location 之间的全局原子事务。Adapter 必须确保同一 location 的别名共享一致的 Lease 互斥域，并避免在持有 Lease 时从其他路径绕过该互斥协议修改底层存储。
 
