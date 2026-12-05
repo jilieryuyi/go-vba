@@ -101,7 +101,10 @@ func (tx *conformanceTransaction) Stage(_ context.Context, location govba.HostAr
 	if tx.closed || !tx.allowed[location.Identity()] {
 		return fmt.Errorf("stage outside active transaction scope")
 	}
-	tx.staged[location.Identity()] = value
+	if tx.store.stageErr != nil {
+		return tx.store.stageErr
+	}
+	tx.staged[location.Identity()] = value.Clone()
 	return nil
 }
 
