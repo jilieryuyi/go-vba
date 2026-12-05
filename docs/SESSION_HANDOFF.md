@@ -1,3 +1,13 @@
+## 2026-12-06 — Three-frame explicit indexed UDT array ByRef forwarding
+
+- Extended the explicit indexed UDT array-field regression through three procedure frames: `ForwardThird` forwards its ByRef UDT parameter to `ForwardSecond`, which forwards to `SetSecond`; the final procedure writes `target.Values(2)` using an explicit `IndexExpression`.
+- The caller verifies the updated array element after all frames return. This tests repeated ByRef parameter-cell forwarding and write-through to the original UDT array field.
+- Test commits: `5ed9f3b2`, `973a64bb`.
+- Actions lookup for `973a64bb` returned no run yet. No local Go test, gofmt, or vet execution is claimed.
+- Next: test multi-frame forwarding with nested UDT array fields and duplicate aliased element parameters; review Host adapter versioned-array + lease negotiation for consistent array metadata under concurrent writes.
+
+---
+
 ## 2026-12-06 — ByRef forwarding into explicit indexed UDT array fields
 
 - Extended `TestExplicitIndexExpressionResolvesUDTArrayFieldLValue` with a procedure whose ByRef UDT parameter is modified through an explicit `IndexExpression` target (`target.Values(2)`). The caller is verified to observe the updated element after the procedure returns.
