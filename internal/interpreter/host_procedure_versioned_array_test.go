@@ -2488,3 +2488,35 @@ func TestHostProcedureUDTAliasesAcceptSameDeclarationIdentity(t *testing.T) {
 		t.Fatalf("Host reads = first %d, second %d; want canonical first wrapper only", first.reads, second.reads)
 	}
 }
+
+
+func TestHostProcedureEnumAliasesAcceptMatchingDeclarationIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostEnumAliasMatchingDeclaration",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "RunState"},
+			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "RunState"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "RunState"}, Passing: ast.ByRef},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	first := &typedAliasHostScalarReference{identity: "one-enum-storage-location", value: runtime.Long(1)}
+	second := &typedAliasHostScalarReference{identity: "one-enum-storage-location", value: runtime.Long(2)}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(module.Name, "Touch", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("same Enum declaration aliases were rejected: %v", err)
+	}
+	if first.reads != 1 || first.writes != 0 || second.reads != 0 || second.writes != 0 {
+		t.Fatalf("Host reads/writes = first %d/%d, second %d/%d; want canonical read only", first.reads, first.writes, second.reads, second.writes)
+	}
+}
