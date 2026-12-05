@@ -1,10 +1,11 @@
-## 2026-12-05 — External adapter conformance test scope correction
+## 2026-12-05 — Corrected review: Session transaction integration is present
 
-- Follow-up review found that the initial Session test name and status wording overstated what it proved: the current public Session invocation path does not negotiate `HostArgumentTransactionDescriptor` or call coordinator `Begin`. The test has been renamed to state this explicitly and now asserts that no transaction was begun during the legacy Session write-back path.
-- Added a separate direct coordinator conformance test for snapshot staging, read-your-writes, one multi-location Commit, and resulting version increments.
-- The stale-snapshot rejection test remains a direct transaction-contract test; it does not claim Session-level transaction integration.
-- This distinction matches `docs/HOST_TRANSACTION_API.md`: external transaction interfaces and adapter contract tests exist, but Session execution integration is still outstanding.
-- No Go test execution or formatting verification has been obtained in this environment.
+- A source-level follow-up inspected `internal/interpreter/host_procedure.go` and confirmed that Session integration is already implemented: descriptor preflight occurs before Host reads; `beginHostArgumentTransaction` begins one deduplicated location set; scalar/array reads and writes use the transaction; successful execution stages all changes and commits once.
+- The previous entry incorrectly concluded from stale documentation that Session did not negotiate transactions. That conclusion was wrong and has been superseded.
+- Renamed the external end-to-end test to `TestExternalHostAdapterSessionByRefInvocationUsesOneAtomicMultiLocationTransaction`; it now asserts exactly one coordinator Begin for the two-location VBA call.
+- Added a separate direct coordinator test for read-your-writes and atomic multi-location Commit. The stale-snapshot test separately verifies no partial publication after conflict.
+- Updated `docs/HOST_TRANSACTION_API.md` to describe current Session integration and explicitly mark local compilation, test execution, race detection, and full-suite verification as pending.
+- The external fixture remains an executable contract model, not a production Office adapter. No Go test execution or formatting verification has been obtained in this environment.
 
 ---
 
