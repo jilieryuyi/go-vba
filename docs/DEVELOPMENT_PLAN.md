@@ -1,3 +1,12 @@
+## 2026-12-05 — Coordinator negative-path coverage
+
+- [x] Reject a location belonging to a different coordinator instance before Begin.
+- [x] Preserve injected Begin errors and ensure no transaction is returned or Host state changed.
+- [ ] Run formatter, unit tests, and vet in a trustworthy Go 1.23 environment.
+- [ ] Move from reference model to public API only after complete model validation.
+
+---
+
 ## 2026-12-05 — Transaction coordinator model: scoped Begin
 
 - [x] Model one coordinator and one transaction domain for a complete location set.
