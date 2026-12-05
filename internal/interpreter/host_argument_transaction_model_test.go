@@ -83,8 +83,15 @@ func (e *memoryHostTransactionPanicError) Error() string {
 	return fmt.Sprintf("transaction callback panicked: %v", e.Value)
 }
 
-func (e *memoryHostTransactionPanicError) Unwrap() error {
-	return e.CleanupError
+func (e *memoryHostTransactionPanicError) Unwrap() []error {
+	causes := make([]error, 0, 2)
+	if cause, ok := e.Value.(error); ok {
+		causes = append(causes, cause)
+	}
+	if e.CleanupError != nil {
+		causes = append(causes, e.CleanupError)
+	}
+	return causes
 }
 
 // runMemoryHostTransaction is a test-only lifecycle harness. It never swallows
