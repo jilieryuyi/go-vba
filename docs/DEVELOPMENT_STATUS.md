@@ -1,3 +1,8 @@
+## 2026-12-05 — IDispatch ByRef CI allocation check
+
+- Actions run `47525369906` was checked after the IDispatch** fixture commits. Both jobs still show `runner_id=0`, empty runner name, and `steps=[]`; the Windows fixture was not executed.
+- This confirms runner allocation remains the blocker; it does not establish a compile or assertion failure.
+
 ## 2026-12-05 — Native IDispatch** ByRef replacement
 
 - Extended the Windows/amd64 in-process IDispatch fixture to handle `VT_DISPATCH | VT_BYREF`. The callee releases the incoming interface pointer and assigns a separately AddRef'd replacement pointer through the IDispatch** cell.
