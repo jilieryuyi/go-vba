@@ -7213,3 +7213,12 @@
 - 新增 `docs/DEVLOG_2026-12-05_HOST_WRITE_ERROR_SURFACE.md`。
 - 代码提交：`4e45571b7dc17e16c4e16bfb54dbe6f049d4a32d`（公开错误别名）、`edcc7811b6164f9e189022af450f450b5cae1c38`（补偿冲突测试）；文档提交见 devlog。
 - 本轮仍未能运行源码测试：容器有 Go 1.23.2 但无法解析 GitHub DNS 获取 checkout；必须检查最新 Actions 是否实际分配 runner。下一轮增加多数组部分提交后的逆序补偿、多重补偿错误顺序测试，并评估可选的真正 Host transaction 接口。
+
+
+## 2026-12-05 — Multi-array partial commit and compensation
+
+- 新增 `TestPublicSessionCompensatesEarlierArrayWhenLaterArrayCASConflicts`：两个独立版本化数组依次写回，第二个 CAS 冲突；验证第一个数组通过反向 CAS 恢复，两个数组的值与 metadata 不变、版本与 CAS 计数正确、Lease 均释放。
+- 新增 `TestPublicSessionPreservesReverseOrderForMultipleArrayRollbackFailures`：前两个数组写回成功，第三个数组提交冲突；前两个数组的补偿也分别冲突。验证 `HostArgumentWriteError.RollbackErrors` 按逆序提交顺序记录参数位置 `[2,1]`，一致性标记为 true，所有 Lease 仍释放。
+- 测试 fixture 增加可配置的独立 storage identity / transaction identity，避免将不同数组误判为别名。
+- 新增 `docs/DEVLOG_2026-12-05_MULTI_ARRAY_COMPENSATION.md`。当前语义仍是逐位置条件提交 + 逆序 best-effort compensation，不提供多个独立 Host 位置的原子可见性；真正的 Host transaction capability 需要单独设计，不可把顺序 CAS 包装成原子事务。
+- 本轮代码提交：`3e9e975edc4eb61940ca02a0485c6138554c4b5a`、`8f3869208e76510884c4928ae1b19dcc4fa46edc`。后续需检查 Actions 是否分配 runner；当前环境有 Go 1.23.2 但无法解析 GitHub DNS 取得 checkout，未运行本地 gofmt/compile/test/race/vet。
