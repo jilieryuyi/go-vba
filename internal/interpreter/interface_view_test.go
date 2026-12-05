@@ -856,7 +856,7 @@ func TestHostObjectNamedPropertyGetThroughInterfaceView(t *testing.T) {
 		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
 			ReturnType: longType,
-			Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+			Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByRef}},
 		}},
 	}
 	if err := ctx.RegisterClassModule(contract); err != nil {
@@ -867,8 +867,8 @@ func TestHostObjectNamedPropertyGetThroughInterfaceView(t *testing.T) {
 		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_INamedReader_Item",
 			ReturnType: longType,
-			Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByVal}},
-			Body: parseStatementsForContext("_INamedReader_Item = position * 2"),
+			Parameters: []*ast.Parameter{{Name: "position", Type: longType, Passing: ast.ByRef}},
+			Body: parseStatementsForContext("position = position + 1\n_INamedReader_Item = position * 2"),
 		}},
 	}
 	if err := ctx.RegisterClassModule(implementation); err != nil {
@@ -891,14 +891,14 @@ func TestHostObjectNamedPropertyGetThroughInterfaceView(t *testing.T) {
 	if err != nil {
 		t.Fatalf("named interface Property Get: %v", err)
 	}
-	if number, _ := got.Int64(); number != 14 {
-		t.Fatalf("Item(index:=7) = %d, want 14", number)
+	if number, _ := got.Int64(); number != 16 {
+		t.Fatalf("Item(index:=7) = %d, want 16", number)
 	}
 	if len(updated) != 1 || updated[0].Name != "index" {
 		t.Fatalf("updated named arguments = %#v; want original contract name index", updated)
 	}
-	if number, _ := updated[0].Value.Int64(); number != 7 {
-		t.Fatalf("updated index = %d, want 7", number)
+	if number, _ := updated[0].Value.Int64(); number != 8 {
+		t.Fatalf("updated index = %d, want 8", number)
 	}
 	if _, _, err := hostObject.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{
 		{Name: "unknown", Value: runtime.Long(7)},
