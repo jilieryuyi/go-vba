@@ -124,3 +124,53 @@ func TestMissingRequiredParameterDoesNotEvaluateSuppliedArguments(t *testing.T) 
 		t.Fatalf("supplied argument ran before required-parameter preflight: sequence = %d, want 0", got)
 	}
 }
+
+func TestPlannedArgumentExecutionRejectsStalePositionsBeforeEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "second", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+	}
+	supplied := []*ast.Argument{
+		{Value: parseExpressionForContext("NextValue()")},
+		{Value: parseExpressionForContext("NextValue()")},
+	}
+	// The syntactic call is positional, so the only valid plan is [0, 1].
+	// Swapping slots must be rejected before either expression runs.
+	_, err := bindPlannedProcedureArguments(ctx, parameters, supplied, []int{1, 0}, -1, "Pair",
+		nil, nil, nil, nil)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+	value, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 0 {
+		t.Fatalf("stale plan evaluated argument expressions: sequence = %d, want 0", got)
+	}
+}
+
+func TestPlannedArgumentExecutionRejectsInvalidParamArrayContractBeforeEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	parameters := []*ast.Parameter{
+		{Name: "head", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+		{Name: "tail", Passing: ast.ByVal, ParamArray: true, Type: &ast.TypeReference{Name: "Variant", IsVariant: true}},
+	}
+	supplied := []*ast.Argument{{Value: parseExpressionForContext("1")}}
+	_, err := bindPlannedProcedureArguments(ctx, parameters, supplied, []int{0}, -1, "Collect",
+		nil, nil, nil, nil)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+}
