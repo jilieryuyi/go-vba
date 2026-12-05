@@ -11424,3 +11424,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This guards against treating repeated ByRef arguments as independent snapshots when both designate the same caller storage.
 - Test commit: `e237b2ce`; devlog: `docs/devlog/DEVLOG_2026-12-06_DUPLICATE_BYREF_ARGUMENT_ALIAS.md`.
 - No local Go test execution was performed; CI verification is pending.
+
+## 2026-12-06 — Nested forwarding of duplicate ByRef aliases
+
+- Added `TestDuplicateByRefAliasesSurviveNestedProcedureForwarding`.
+- The caller passes one variable to two ByRef parameters; the outer procedure forwards both aliases through separate nested procedure calls.
+- The nested writes must remain visible through the shared original caller storage, proving that alias identity survives multiple invocation boundaries.
+- Test commit: `8220b80c`; devlog: `docs/devlog/DEVLOG_2026-12-06_NESTED_BYREF_ALIAS_FORWARDING.md`.
+- No local Go test execution was performed; CI verification is pending.
