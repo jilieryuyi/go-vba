@@ -174,6 +174,17 @@ func (l *Library) Validate() error {
 	if strings.TrimSpace(l.Identity.GUID) == "" {
 		return fmt.Errorf("type library GUID is empty")
 	}
+	seenReferences := make(map[string]struct{}, len(l.References))
+	for _, reference := range l.References {
+		if strings.TrimSpace(reference.GUID) == "" {
+			return fmt.Errorf("type library %q declares a reference with an empty GUID", l.Name)
+		}
+		key := reference.Key()
+		if _, exists := seenReferences[key]; exists {
+			return fmt.Errorf("type library %q declares duplicate reference %q", l.Name, reference.GUID)
+		}
+		seenReferences[key] = struct{}{}
+	}
 	seenTypes := make(map[string]struct{}, len(l.Types))
 	for _, typ := range l.Types {
 		name := strings.TrimSpace(typ.Name)
@@ -182,6 +193,14 @@ func (l *Library) Validate() error {
 		}
 		if !validTypeKind(typ.Kind) {
 			return fmt.Errorf("type library %q type %q has invalid kind %q", l.Name, name, typ.Kind)
+		}
+		if typ.BaseTypeLibrary != nil {
+			if typ.Kind != KindAlias {
+				return fmt.Errorf("type library %q type %q declares an external base library but is not an alias", l.Name, name)
+			}
+			if _, declared := seenReferences[typ.BaseTypeLibrary.Key()]; !declared {
+				return fmt.Errorf("type library %q alias %q references undeclared type library %q", l.Name, name, typ.BaseTypeLibrary.Key())
+			}
 		}
 		if typ.SourceInterface && typ.Kind != KindInterface && typ.Kind != KindDispatch {
 			return fmt.Errorf("type library %q type %q marks a non-interface type as a source interface", l.Name, name)
