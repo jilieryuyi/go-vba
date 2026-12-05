@@ -132,3 +132,76 @@ func TestRegisterModuleKeepsModuleVariablesIsolated(t *testing.T) {
 		t.Fatal("module variable must not leak into project root")
 	}
 }
+
+
+func TestDynamicArrayReDimLocksRankAfterFirstSuccessfulAllocation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "DynamicRank",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register dynamic array: %v", err)
+	}
+	if err := ctx.ExecuteModule("DynamicRank", parseStatementsForContext("ReDim values(2): values(2) = 42")); err != nil {
+		t.Fatalf("first ReDim: %v", err)
+	}
+	cell, err := ctx.modules["dynamicrank"].variables.findVariable("values")
+	if err != nil { t.Fatal(err) }
+	if cell.arrayRank != 1 {
+		t.Fatalf("locked array rank = %d, want 1", cell.arrayRank)
+	}
+	before, err := cell.currentValue()
+	if err != nil { t.Fatal(err) }
+	beforeBounds, err := before.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+
+	if err := ctx.ExecuteModule("DynamicRank", parseStatementsForContext("ReDim values(0 To 1, 0 To 1)")); err == nil {
+		t.Fatal("ReDim with a different rank should fail")
+	}
+	after, err := cell.currentValue()
+	if err != nil { t.Fatal(err) }
+	afterBounds, err := after.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(afterBounds) != len(beforeBounds) || afterBounds[0] != beforeBounds[0] {
+		t.Fatalf("failed rank-changing ReDim mutated bounds: before=%#v after=%#v", beforeBounds, afterBounds)
+	}
+	value, err := after.ArrayAt([]int64{2})
+	if err != nil { t.Fatal(err) }
+	if number, _ := value.Int64(); number != 42 {
+		t.Fatalf("existing element after rejected ReDim = %v, want 42", value)
+	}
+}
+
+func TestDynamicArrayRankIsNotLockedByFailedFirstReDim(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "DynamicRankRetry",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "values", Type: &ast.TypeReference{Name: "Long"}, IsArray: true,
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+	if err := ctx.ExecuteModule("DynamicRankRetry", parseStatementsForContext("ReDim values(3 To 1)")); err == nil {
+		t.Fatal("expected invalid first ReDim bounds")
+	}
+	cell, err := ctx.modules["dynamicrankretry"].variables.findVariable("values")
+	if err != nil { t.Fatal(err) }
+	if cell.arrayRank != 0 {
+		t.Fatalf("failed ReDim locked rank to %d, want 0", cell.arrayRank)
+	}
+	if err := ctx.ExecuteModule("DynamicRankRetry", parseStatementsForContext("ReDim values(0 To 1, 0 To 2)")); err != nil {
+		t.Fatalf("valid first two-dimensional ReDim after failed attempt: %v", err)
+	}
+	if cell.arrayRank != 2 {
+		t.Fatalf("successful first ReDim rank = %d, want 2", cell.arrayRank)
+	}
+}
