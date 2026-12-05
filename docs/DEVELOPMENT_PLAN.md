@@ -3611,3 +3611,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add a fixed-width String ByVal test proving callee mutation does not write back to caller storage.
 - [ ] Verify ByVal fixed-string local width and caller isolation on Go 1.23 CI.
 - [ ] Expand mixed ByRef/ByVal calls with repeated references to the same caller variable.
+
+
+## 2026-12-05 — Mixed parameter binding and call recovery
+
+- [x] Cover the same fixed-width String passed to both ByRef and ByVal parameters in one call.
+- [x] Verify ByRef write-back is retained while ByVal local mutation does not overwrite caller storage.
+- [x] Add a rejected ByRef binding followed by a valid call, asserting procedure-frame restoration and recovery.
+- [ ] Inspect Actions logs and obtain successful focused/full Go 1.23 test runs.
+- [ ] Extend mixed parameter matrix to multiple ByRef aliases plus ByVal snapshot, including UDT/array references.
