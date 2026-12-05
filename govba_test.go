@@ -1015,3 +1015,52 @@ End Sub`
 		}
 	}
 }
+
+
+func TestPublicSessionPreservesReverseOrderForMultipleArrayRollbackFailures(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Update(ByRef first() As Long, ByRef second() As Long, ByRef third() As Long)
+    first(0) = 11
+    second(0) = 22
+    third(0) = 33
+End Sub`
+	if err := session.RegisterModule("MultipleArrayRollbackFailures", source); err != nil { t.Fatal(err) }
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	metadata := HostArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}}
+	makeCell := func(id string, failAt int) *publicVersionedHostArrayCell {
+		return &publicVersionedHostArrayCell{
+			identity: "array:" + id, transaction: "tx:" + id,
+			value: initial.Clone(), metadata: metadata.Clone(), version: id + "-v1",
+			failCASAt: failAt,
+		}
+	}
+	first, second, third := makeCell("first", 2), makeCell("second", 2), makeCell("third", 1)
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"MultipleArrayRollbackFailures", "Update",
+		[]HostProcedureArgument{
+			{Name: "first", Value: initial, Reference: first},
+			{Name: "second", Value: initial, Reference: second},
+			{Name: "third", Value: initial, Reference: third},
+		},
+	)
+	var writeFailure *HostArgumentWriteError
+	if !errors.As(err, &writeFailure) {
+		t.Fatalf("invocation error = %v; want structured Host write error", err)
+	}
+	if len(writeFailure.RollbackErrors) != 2 {
+		t.Fatalf("rollback error count = %d; want 2", len(writeFailure.RollbackErrors))
+	}
+	if got := []int{writeFailure.RollbackErrors[0].InputIndex, writeFailure.RollbackErrors[1].InputIndex}; got[0] != 2 || got[1] != 1 {
+		t.Fatalf("rollback error input order = %v; want reverse commit order [2 1]", got)
+	}
+	if !writeFailure.StorageMayBeInconsistent() {
+		t.Fatal("StorageMayBeInconsistent() = false; want true")
+	}
+	if first.compares != 2 || second.compares != 2 || third.compares != 1 {
+		t.Fatalf("CAS counts first/second/third = %d/%d/%d; want 2/2/1", first.compares, second.compares, third.compares)
+	}
+	if first.leases != 0 || second.leases != 0 || third.leases != 0 {
+		t.Fatalf("lease counts after failed rollback = %d/%d/%d; want 0/0/0", first.leases, second.leases, third.leases)
+	}
+}
