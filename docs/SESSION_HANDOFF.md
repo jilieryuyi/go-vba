@@ -1,3 +1,15 @@
+## 2026-12-05 — SAFEARRAY output ownership and NULL result semantics
+
+- Audited `automationValueFromNativeSafeArray`: it copies each element and bounds into the portable AutomationValue; it does not take ownership of or destroy the native SAFEARRAY. The containing ByRef cell remains responsible for native destruction in `NativeAutomationByRefArgument.Close`.
+- `NativeAutomationByRefArgument.readNative` therefore publishes a detached copy to the caller while retaining the native pointer in the call cell. Scope closure destroys the native SAFEARRAY once; repeated synchronization reads the same still-owned native array and does not transfer/double-free it.
+- Added `TestBuildNativeDISPPARAMSPureOutSafeArrayNullWritesUnallocatedArray`: a NULL SAFEARRAY** output synchronizes to an unallocated Array Variant with no bounds, rather than being treated as a populated zero-element array.
+- Commits: bed569a5 (failed-HRESULT replacement) and c87aea26 (NULL output semantics).
+- CI remains unexecuted: latest observed Actions jobs were runner_id=0 / steps=0.
+
+Next: add a multi-Sync regression for SAFEARRAY output and inspect failure paths where element decoding fails; then review pointer replacement ownership for BSTR* and IDispatch** under server-side failure.
+ 
+---
+
 ## 2026-12-05 — SAFEARRAY** output publication on failed Invoke
 
 - Added `TestNativeIDispatchInvokeFixturePublishesOutSafeArrayOnFailure` to the in-process Windows IDispatch fixture suite.
