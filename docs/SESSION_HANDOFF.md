@@ -1,3 +1,13 @@
+## 2026-12-05 — Resume Next with nested Exit For
+
+- Added `TestNestedForEachResumeNextHonorsInnerExitFor`: two nested For Each loops encounter a fault on each visited item; the handler uses Resume Next, and the resumed tail must still honor the inner Exit For boundary.
+- Assertions cover four visited items/handler entries across two outer items, no execution of the skipped division result (total=0), and cleanup of the saved loop continuation.
+- Test commit: `4f99129`.
+- Not executed locally. Latest Actions run `47467876338` failed with job `145509082035` exposing `steps=null` and `logs_url=null`; this is not evidence of a Go test failure or pass.
+- Next: add the symmetric Resume Next + Exit Do case, then audit continuation cleanup on Resume label jumps, procedure returns, and ordinary loop completion. Do not migrate to typed frames until these behavioral boundaries are pinned by tests.
+
+---
+
 ## 2026-12-05 — Repeated Resume and nested loop exits
 
 - Added `TestNestedForEachRepeatedResumeFaultHonorsInnerExitFor`: repeated fault/retry in nested For Each followed by inner `Exit For`; asserts count=4, total=9, handlerCalls=2, and continuation cleanup.
