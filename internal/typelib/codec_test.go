@@ -2,6 +2,7 @@ package typelib
 
 import (
 	"encoding/json"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -323,4 +324,39 @@ func TestAutomationCurrencyAndDecimalRangeValidation(t *testing.T) {
 			t.Errorf("%s %q unexpectedly validated", value.Kind, value.Text)
 		}
 	}
+}
+
+
+func TestLibrarySnapshotRoundTripPreservesByRefAndNestedVariant(t *testing.T) {
+	byRef := AutomationValue{Kind: VariantI4, ByRef: true, ReferenceID: "call-1:arg-0", Referent: &AutomationValue{Kind: VariantI4, Int64: 41}}
+	nested := AutomationValue{Kind: VariantVariant, Inner: &AutomationValue{Kind: VariantVariant, Inner: &AutomationValue{Kind: VariantBSTR, Text: "nested"}}}
+	library := &Library{
+		Identity: Identity{GUID: "{BYREF-VARIANT}", Version: "1", LCID: "0"},
+		Name: "ByRefVariant",
+		Constants: []Member{
+			{Name: "Reference", Kind: MemberConstant, Value: byRef},
+			{Name: "Nested", Kind: MemberConstant, Value: nested},
+		},
+	}
+	data, err := MarshalLibrary(library)
+	if err != nil { t.Fatalf("MarshalLibrary: %v", err) }
+	restored, err := UnmarshalLibrary(data)
+	if err != nil { t.Fatalf("UnmarshalLibrary: %v", err) }
+	if !reflect.DeepEqual(library, restored) { t.Fatal("ByRef/nested Variant changed during snapshot round trip") }
+	gotRef := restored.Constants[0].Value.(AutomationValue)
+	if !gotRef.ByRef || gotRef.ReferenceID != "call-1:arg-0" || gotRef.Referent.Int64 != 41 { t.Fatalf("ByRef metadata lost: %#v", gotRef) }
+	gotNested := restored.Constants[1].Value.(AutomationValue)
+	if gotNested.Inner.Inner.Text != "nested" { t.Fatalf("nested VT_VARIANT lost: %#v", gotNested) }
+}
+
+func TestAutomationValueValidatesByRefAndNestedVariantSemantics(t *testing.T) {
+	valid := AutomationValue{
+		Kind: VariantArray, ByRef: true, ReferenceID: "array-ref",
+		Referent: &AutomationValue{Kind: VariantArray, Bounds: []ArrayBound{{LowerBound: 1, Length: 2}}, Elements: []AutomationValue{{Kind: VariantI2, Int64: 3}, {Kind: VariantI2, Int64: 4}}},
+	}
+	if err := valid.Validate(); err != nil { t.Fatalf("valid VT_BYREF|VT_ARRAY rejected: %v", err) }
+	if err := (AutomationValue{Kind: VariantVariant}).Validate(); err == nil { t.Fatal("empty VT_VARIANT unexpectedly validated") }
+	if err := (AutomationValue{Kind: VariantI4, ByRef: true, Referent: &AutomationValue{Kind: VariantI4, Int64: 1}}).Validate(); err == nil { t.Fatal("VT_BYREF without reference ID unexpectedly validated") }
+	if err := (AutomationValue{Kind: VariantI4, ByRef: true, ReferenceID: "wrong-kind", Referent: &AutomationValue{Kind: VariantI2, Int64: 1}}).Validate(); err == nil { t.Fatal("mismatched VT_BYREF referent unexpectedly validated") }
+	if err := (AutomationValue{Kind: VariantR8, Float64: math.Inf(1)}).Validate(); err == nil { t.Fatal("infinite R8 unexpectedly validated") }
 }
