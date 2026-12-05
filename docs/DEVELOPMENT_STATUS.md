@@ -9728,3 +9728,8 @@
 - Extended the parsed external-dispatch error-handler regression to read and assert Err.HelpFile and Err.HelpContext (office-help.chm, 73).
 - Existing Err object and runtime error recording already supported these fields; this change adds end-to-end coverage rather than duplicating implementation.
 - HRESULT-only external host error integration remains next; test execution is unverified due to runner startup failures.
+## 2026-12-05 — HRESULT-only external dispatch error mapping
+
+- Added parsed-source integration coverage for an adapter returning the signed DISP_E_TYPEMISMATCH HRESULT without a HostError VBA number.
+- The error reaches Err.Number as 13 and Err.Description as Type mismatch; Resume Next continues execution.
+- This verifies the existing HRESULT classifier across the external dispatch boundary; execution remains unverified due to runner startup failures.
