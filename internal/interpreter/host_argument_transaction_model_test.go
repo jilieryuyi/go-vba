@@ -549,3 +549,89 @@ func TestMemoryHostNestedInvocationSuccessReleasesSavepointAndKeepsWrites(t *tes
 		t.Fatalf("successful nested invocation writes = %#v, want %#v", got, want)
 	}
 }
+
+type memoryTransactionLocation struct {
+	coordinatorID string
+	domainID      string
+	canonicalKey  string
+}
+
+// validateMemoryTransactionLocations models all-or-nothing capability
+// negotiation before Begin: one coordinator and one transaction domain only.
+func validateMemoryTransactionLocations(locations []memoryTransactionLocation) ([]string, error) {
+	if len(locations) == 0 {
+		return nil, errors.New("transaction requires at least one location")
+	}
+	coordinatorID, domainID := locations[0].coordinatorID, locations[0].domainID
+	if coordinatorID == "" || domainID == "" {
+		return nil, errors.New("transaction capability identity is incomplete")
+	}
+	unique := make([]string, 0, len(locations))
+	seen := make(map[string]struct{}, len(locations))
+	for _, location := range locations {
+		if location.coordinatorID != coordinatorID || location.domainID != domainID {
+			return nil, errors.New("locations span multiple transaction coordinators or domains")
+		}
+		if location.canonicalKey == "" {
+			return nil, errors.New("transaction location identity is empty")
+		}
+		if _, exists := seen[location.canonicalKey]; exists {
+			continue
+		}
+		seen[location.canonicalKey] = struct{}{}
+		unique = append(unique, location.canonicalKey)
+	}
+	return unique, nil
+}
+
+func TestMemoryHostTransactionRejectsCoordinatorAndDomainMismatch(t *testing.T) {
+	cases := []struct {
+		name      string
+		locations []memoryTransactionLocation
+	}{
+		{
+			name: "different coordinators",
+			locations: []memoryTransactionLocation{
+				{coordinatorID: "coordinator-a", domainID: "domain-1", canonicalKey: "a"},
+				{coordinatorID: "coordinator-b", domainID: "domain-1", canonicalKey: "b"},
+			},
+		},
+		{
+			name: "different transaction domains",
+			locations: []memoryTransactionLocation{
+				{coordinatorID: "coordinator-a", domainID: "domain-1", canonicalKey: "a"},
+				{coordinatorID: "coordinator-a", domainID: "domain-2", canonicalKey: "b"},
+			},
+		},
+		{
+			name: "missing domain identity",
+			locations: []memoryTransactionLocation{
+				{coordinatorID: "coordinator-a", domainID: "domain-1", canonicalKey: "a"},
+				{coordinatorID: "coordinator-a", domainID: "", canonicalKey: "b"},
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if keys, err := validateMemoryTransactionLocations(tc.locations); err == nil {
+				t.Fatalf("validation unexpectedly accepted locations %#v: keys=%v", tc.locations, keys)
+			}
+		})
+	}
+}
+
+func TestMemoryHostTransactionNegotiationDeduplicatesAliasesWithinOneDomain(t *testing.T) {
+	locations := []memoryTransactionLocation{
+		{coordinatorID: "coordinator-a", domainID: "domain-1", canonicalKey: "shared"},
+		{coordinatorID: "coordinator-a", domainID: "domain-1", canonicalKey: "shared"},
+		{coordinatorID: "coordinator-a", domainID: "domain-1", canonicalKey: "other"},
+	}
+	got, err := validateMemoryTransactionLocations(locations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"shared", "other"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("negotiated canonical locations = %#v, want %#v", got, want)
+	}
+}
