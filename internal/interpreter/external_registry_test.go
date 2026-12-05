@@ -3447,8 +3447,9 @@ func (host *chainedByRefAutomationDocument) InvokeDispatch(request runtime.Dispa
 }
 
 type chainedByRefAutomationRoot struct {
-	document *chainedByRefAutomationDocument
-	requests []runtime.DispatchRequest
+	document       *chainedByRefAutomationDocument
+	requests       []runtime.DispatchRequest
+	aliasObserved  bool
 }
 
 func (*chainedByRefAutomationRoot) VBATypeName() string { return "IChainedByRefRoot" }
@@ -3470,6 +3471,37 @@ func (host *chainedByRefAutomationRoot) InvokeDispatch(request runtime.DispatchR
 			return runtime.Variant{}, fmt.Errorf("ByRef input = %v, want current Item value %d", before, host.document.value)
 		}
 		if err := request.Arguments[0].Reference.Write(runtime.Long(88)); err != nil {
+			return runtime.Variant{}, err
+		}
+		return runtime.Empty(), nil
+	}
+	if request.MemberName == "UpdatePair" && request.InvokeKind == runtime.DispatchInvokeMethod {
+		if len(request.Arguments) != 2 || request.Arguments[0].Reference == nil || request.Arguments[1].Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("UpdatePair requires two ByRef arguments")
+		}
+		first, ok := request.Arguments[0].Reference.(runtime.DispatchReferenceIdentity)
+		if !ok {
+			return runtime.Variant{}, fmt.Errorf("first property reference has no identity capability")
+		}
+		second, ok := request.Arguments[1].Reference.(runtime.DispatchReferenceIdentity)
+		if !ok {
+			return runtime.Variant{}, fmt.Errorf("second property reference has no identity capability")
+		}
+		if first.DispatchReferenceIdentity() != second.DispatchReferenceIdentity() {
+			return runtime.Variant{}, fmt.Errorf("same chained property exposed as distinct ByRef locations")
+		}
+		host.aliasObserved = true
+		if err := request.Arguments[0].Reference.Write(runtime.Long(55)); err != nil {
+			return runtime.Variant{}, err
+		}
+		value, err := request.Arguments[1].Reference.Read()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if got, _ := value.Int64(); got != 55 {
+			return runtime.Variant{}, fmt.Errorf("second property alias read %v after first write, want 55", value)
+		}
+		if err := request.Arguments[1].Reference.Write(runtime.Long(66)); err != nil {
 			return runtime.Variant{}, err
 		}
 		return runtime.Empty(), nil
@@ -3533,5 +3565,58 @@ func TestChainedExternalIndexedPropertyForwardsByRefWriteBack(t *testing.T) {
 	}
 	if document.value != 88 {
 		t.Fatalf("host property value = %d, want 88 after ByRef write-back", document.value)
+	}
+}
+
+
+func TestChainedExternalPropertyByRefAliasesShareIdentity(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{CHAINED-EXTERNAL-BYREF-ALIASES}", Version: "1.0", LCID: "0"},
+		Name: "ChainedExternalByRefAliases",
+		Types: []typelib.Type{
+			{Name: "IChainedByRefRoot", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Document", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Object"},
+				{Name: "UpdatePair", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+					{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+					{Name: "second", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				}},
+			}},
+			{Name: "IChainedByRefDocument", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Long",
+					Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					Parameters: []typelib.Parameter{
+						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
+			}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register chained ByRef alias library: %v", err)
+	}
+	document := &chainedByRefAutomationDocument{value: 1}
+	root := &chainedByRefAutomationRoot{document: document}
+	if err := ctx.DeclareVariable("application", runtime.ObjectValue(root)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("indexValue", runtime.Long(3)); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext("application.UpdatePair(application.Document.Item(indexValue), application.Document.Item(indexValue))")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("invoke external method with aliased chained properties: %v", err)
+	}
+	if !root.aliasObserved {
+		t.Fatal("host did not observe the two chained properties as one ByRef location")
+	}
+	if len(root.requests) != 3 || root.requests[0].MemberName != "Document" ||
+		root.requests[1].MemberName != "Document" || root.requests[2].MemberName != "UpdatePair" {
+		t.Fatalf("root dispatch sequence = %#v, want two Document getters then UpdatePair", root.requests)
+	}
+	if document.value != 66 {
+		t.Fatalf("indexed property after aliased writes = %d, want 66", document.value)
 	}
 }
