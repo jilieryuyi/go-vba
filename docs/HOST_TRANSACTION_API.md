@@ -118,3 +118,16 @@ The root package now provides `NewHostArgumentLocation` and `DescribeHostArgumen
 - The returned descriptor is a validated snapshot for adapter-side preflight; callers should not resample identity callbacks during the same invocation.
 
 This helper does **not** imply Session integration. The public Host ByRef invocation path still uses the existing Lease/versioned/compensation protocol and does not automatically call this helper or Begin a multi-location transaction.
+
+
+## 13. Batch descriptor preflight
+
+The public package provides `DescribeHostArgumentTransactionSet` for adapter-side preflight of a complete ByRef reference set.
+
+- Empty sets are rejected.
+- Every reference must implement the transaction descriptor capability and pass the single-reference validation.
+- All descriptors must use the same coordinator identity and transaction domain.
+- Repeated domain-local location identities are deduplicated in first-seen argument order.
+- A mismatch rejects the complete set; callers must not begin a partial transaction.
+
+The helper returns validated descriptors only. It does not call `Begin`, read Host values, or change `Session` invocation behavior. The caller remains responsible for passing the complete descriptor location set to one coordinator `Begin` call.
