@@ -136,15 +136,16 @@ func TestMapErrorPreservesEveryHostErrorInJoinedCauses(t *testing.T) {
 	if !errors.As(mapped, &gotFirst) || gotFirst != first {
 		t.Fatalf("first HostError not discoverable: %#v", gotFirst)
 	}
-	var gotSecond *HostError
-	if !errors.As(errors.Unwrap(gotFirst), &gotSecond) {
-		// errors.Join is a multi-error node; inspect the mapped error's full
-		// chain directly so the second sibling remains discoverable as well.
-		if !errors.As(mapped, &gotSecond) || gotSecond == first {
-			t.Fatalf("second HostError not discoverable: %#v", gotSecond)
-		}
+	joined, ok := mapped.Cause.(interface{ Unwrap() []error })
+	if !ok {
+		t.Fatalf("mapped cause = %T, want joined multi-error", mapped.Cause)
 	}
-	if gotSecond != second {
+	causes := joined.Unwrap()
+	if len(causes) != 2 {
+		t.Fatalf("joined causes = %d, want 2", len(causes))
+	}
+	var gotSecond *HostError
+	if !errors.As(causes[1], &gotSecond) || gotSecond != second {
 		t.Fatalf("second HostError = %#v, want original %#v", gotSecond, second)
 	}
 	for _, sentinel := range []error{firstCause, secondCause} {
