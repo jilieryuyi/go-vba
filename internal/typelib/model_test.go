@@ -469,6 +469,15 @@ func TestLibraryValidatePropertyAccessorFamilyContracts(t *testing.T) {
 			want: "incompatible index parameter contract",
 		},
 		{
+			name: "index parameter name mismatch",
+			edit: func(library *Library) { library.Types[0].Members[2].Parameters[0].Name = "column" },
+			want: "incompatible index parameter contract",
+		},
+		{
+			name: "index parameter names are case insensitive",
+			edit: func(library *Library) { library.Types[0].Members[2].Parameters[0].Name = "ROW" },
+		},
+		{
 			name: "index direction mismatch",
 			edit: func(library *Library) { library.Types[0].Members[1].Parameters[0].Direction = DirectionInOut },
 			want: "incompatible index parameter contract",
