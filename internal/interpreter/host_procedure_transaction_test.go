@@ -1462,3 +1462,37 @@ func TestHostArgumentLocationRegistryDoesNotLeakIdentityAcrossInvocations(t *tes
 		t.Fatal("invocation-local canonical references were mixed")
 	}
 }
+
+func TestSnapshotHostArgumentLocationsSamplesEachByRefIdentityOnce(t *testing.T) {
+	first := &transactionalHostScalarReference{identity: "shared", value: runtime.Long(1)}
+	second := &transactionalHostScalarReference{identity: "shared", value: runtime.Long(2)}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	supplied := []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: second},
+	}
+	identities, registry, err := snapshotHostArgumentLocations(parameters, supplied, []int{0, 1})
+	if err != nil {
+		t.Fatalf("snapshot locations: %v", err)
+	}
+	if identities[0] != "shared" || identities[1] != "shared" {
+		t.Fatalf("identities = %#v, want both shared", identities)
+	}
+	if registry.forInput(0) != registry.forInput(1) {
+		t.Fatal("equal stable identities did not resolve to one invocation location")
+	}
+	if len(registry.locations) != 1 {
+		t.Fatalf("unique location count = %d, want 1", len(registry.locations))
+	}
+}
+
+func TestSnapshotHostArgumentLocationsRejectsNilByRefReference(t *testing.T) {
+	parameters := []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}
+	_, _, err := snapshotHostArgumentLocations(parameters, []HostCallArgument{{Value: runtime.Empty()}}, []int{0})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+}
