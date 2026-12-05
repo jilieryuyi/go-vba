@@ -45,3 +45,14 @@ func TestAutomationBSTRClonePreservesEmptyAndNilShape(t *testing.T) {
 	if !reflect.DeepEqual(nilValue.Clone().Units, []uint16(nil)) { t.Fatal("nil payload clone should remain nil") }
 	if emptyValue.Clone().Units == nil { t.Fatal("constructed empty payload should preserve allocated empty slice") }
 }
+
+func TestVariantAutomationBSTRRoundTrip(t *testing.T) {
+	input := String("Excel\x00对象🙂")
+	bstr, err := VariantToAutomationBSTR(input)
+	if err != nil { t.Fatal(err) }
+	decoded := AutomationBSTRToVariant(bstr)
+	got, err := decoded.Text()
+	if err != nil { t.Fatal(err) }
+	want, _ := input.Text()
+	if got != want { t.Fatalf("decoded=%q want %q", got, want) }
+}
