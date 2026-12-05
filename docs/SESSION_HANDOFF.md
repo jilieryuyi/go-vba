@@ -230,3 +230,15 @@ undefined
 - Commits: `7088bd86`, `7f9ae1dd`, `453855ef`.
 - Latest Actions run `47547583817` failed with both jobs lacking steps/log URLs. A failed-job rerun was requested; inspect its result before treating verification as complete. No local Go tests were run.
 - Next: validate interface Property Set and object assignment semantics; then consolidate parameter remapping into one helper to avoid drift among method, getter, and setter host entry points. Obtain a real Go 1.23 test result before claiming the implementation is verified.
+
+
+---
+
+## 2026-12-06 — Shared Host argument remapping
+
+- Unified named-argument mapping for interface-view Property Get, InvokeMember, and Property Let/Set using `remapHostInterfaceArguments`.
+- The helper clones caller arguments, preserves positional argument names and values, maps public interface names to private implementation names, and rejects unknown names or missing implementation parameter slots.
+- Added helper-level regression test for reordered arguments, immutability, unknown names, and incompatible signatures.
+- Commits: `b3547744`, `51b52bec`.
+- No successful Go test evidence yet; latest CI runs have failed before producing step/log metadata. Do not mark this change verified until a real Go 1.23 run completes.
+- Next: inspect interface Property Set semantics and add end-to-end object assignment coverage; continue Automation dispatch mapping after interface behavior is validated.
