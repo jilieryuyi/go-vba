@@ -23,3 +23,11 @@ Both regression tests are committed but not executed. CI runner startup/allocati
 ## Next
 
 Add Variant-held interface view coverage at the same depth, then inspect argument binding/error paths to test frame cleanup on failures. Prioritize obtaining a functioning test runner.
+
+## Variant-held interface view
+
+`internal/interpreter/byval_byref_three_level_variant_interface_forwarding_test.go` adds `TestThreeLevelMixedByValByRefVariantInterfaceForwardingKeepsSlotBoundaries`.
+
+The caller stores a typed interface view in a Variant. The call chain forwards the Variant through outer ByVal, middle ByRef, and inner ByVal frames. The inner clear must remain local; the middle clear must clear the outer local Variant slot; the caller's Variant must remain identical to the typed interface variable and retain the implementation's VBA class identity.
+
+Test commit: `61e1a790`. This test is also committed but not executed.
