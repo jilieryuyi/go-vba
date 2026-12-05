@@ -369,7 +369,6 @@ func (r *mutexBackedHostReference) AcquireArgumentLease() (func() error, error) 
 
 type mutexBackedHostLocationAlias struct {
 	target *mutexBackedHostReference
-	leased bool
 }
 
 func (r *mutexBackedHostLocationAlias) Read() (runtime.Variant, error) {
@@ -389,10 +388,11 @@ func (r *mutexBackedHostLocationAlias) ArgumentReferenceIdentity() string {
 	return "shared-counter"
 }
 
-func (r *mutexBackedHostLocationAlias) AcquireArgumentLease() (func() error, error) {
-	if !r.leased {
-		return nil, errors.New("legacy alias must not provide a lease")
-	}
+type mutexBackedHostLocationLeaseAlias struct {
+	*mutexBackedHostLocationAlias
+}
+
+func (r *mutexBackedHostLocationLeaseAlias) AcquireArgumentLease() (func() error, error) {
 	r.target.mu.Lock()
 	return func() error {
 		r.target.mu.Unlock()
@@ -406,7 +406,7 @@ func TestHostProcedureLeaseProtectsLocationWhenOnlyAliasProvidesLease(t *testing
 
 	shared := &mutexBackedHostReference{}
 	legacyAlias := &mutexBackedHostLocationAlias{target: shared}
-	leaseAlias := &mutexBackedHostLocationAlias{target: shared, leased: true}
+	leaseAlias := &mutexBackedHostLocationLeaseAlias{mutexBackedHostLocationAlias: &mutexBackedHostLocationAlias{target: shared}}
 	contexts := make([]*EvaluationContext, workers)
 	for i := range contexts {
 		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
