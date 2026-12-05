@@ -4321,6 +4321,14 @@ func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault boo
 	c.resumeLoopContinuation = func(skipFault bool) error {
 		if previous != nil {
 			if err := previous(skipFault); err != nil {
+				// An inner continuation may have re-armed itself after a
+				// repeated fault. Preserve the suspended outer continuation
+				// behind that newly registered inner continuation.
+				rearmed := c.resumeLoopContinuation
+				if rearmed != nil {
+					c.resumeLoopContinuation = nil
+					c.pushLoopContinuation(continuation)
+				}
 				return err
 			}
 		}
