@@ -11643,3 +11643,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Expected inclusive bounds: `-3 To 14`.
 - Commits: `02c316af` (expression regression), `119e3b1f` (token-kind correction); detailed devlog recorded separately.
 - Latest GitHub Actions run is queued; earlier runs failed before runner allocation (`runner_id=0`). No passing test result is claimed.
+
+
+## 2026-12-06 — ReDim Preserve row-copy optimization
+
+- Replaced the per-element flat-index → multidimensional-subscript → flat-index migration loop with contiguous row copying.
+- The optimization relies on the already-enforced VBA Preserve invariant: rank and all non-final dimensions remain unchanged, lower bounds remain fixed, and only the final upper bound may vary.
+- Each copied Variant is still deep-cloned, retaining UDT/Enum metadata and preventing mutable language-owned payloads from aliasing the source array.
+- Added a multidimensional UDT regression verifying preserved values and newly allocated defaults remain independent of later source mutations.
+- Commits: runtime implementation `a95bacae`; regression `b74d2d37`.
+- CI has not been demonstrated successful; recent Actions jobs fail before runner allocation (`runner_id=0`).
