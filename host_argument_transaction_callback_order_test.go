@@ -681,3 +681,78 @@ End Sub`
 			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
 	}
 }
+
+
+func TestExternalSessionRejectsAliasedArrayMetadataIncompatibleWithSecondDeclaration(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(51)); err != nil {
+		t.Fatal(err)
+	}
+	store := &conformanceStore{
+		versions: map[string]uint64{"doc:array:M1": 3},
+		arrayValues: map[string]govba.Value{"doc:array:M1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{
+			"doc:array:M1": {ElementDefault: govba.Long(0), Bounds: bounds},
+		},
+	}
+	events := make([]string, 0, 4)
+	coordinator := &orderedCoordinator{inner: &conformanceCoordinator{store: store}, events: &events}
+	location, err := govba.NewHostArgumentLocation("doc:array:M1", "opaque-array-M1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeReference := func() *orderedIdentityArrayReference {
+		base := &conformanceArrayReference{
+			conformanceReference: &conformanceReference{
+				coordinator: coordinator.inner,
+				domain: "document-1",
+				location: location,
+			},
+			metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+		}
+		return &orderedIdentityArrayReference{
+			orderedArrayReference: &orderedArrayReference{
+				conformanceArrayReference: base,
+				coordinator: coordinator,
+			},
+		}
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub ConflictingArrayDeclarations(ByRef numbers() As Long, ByRef labels() As String)
+    numbers(0) = numbers(0) + 1
+    labels(0) = "changed"
+End Sub`
+	if err := session.RegisterModule("ArrayMetadataConflict", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "ArrayMetadataConflict", "ConflictingArrayDeclarations", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: makeReference()},
+		{Value: govba.Empty(), Reference: makeReference()},
+	})
+	if err == nil {
+		t.Fatal("invocation succeeded with one array location bound to incompatible element declarations")
+	}
+	if len(events) != 0 {
+		t.Fatalf("adapter callbacks after declaration mismatch = %#v, want none", events)
+	}
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	element, err := store.arrayValues["doc:array:M1"].ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _ := element.Int64()
+	if value != 51 || store.versions["doc:array:M1"] != 3 {
+		t.Fatalf("Host array changed after metadata mismatch: value=%d version=%d", value, store.versions["doc:array:M1"])
+	}
+	if store.beginCalls != 0 || store.commitCalls != 0 || store.rollbackCalls != 0 || store.closeCalls != 0 {
+		t.Fatalf("transaction lifecycle after metadata mismatch = Begin:%d Commit:%d Rollback:%d Close:%d, want all zero",
+			store.beginCalls, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
