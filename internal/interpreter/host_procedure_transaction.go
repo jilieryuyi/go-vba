@@ -49,7 +49,6 @@ type hostArgumentTransactionScope struct {
 func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int, argumentIdentity map[int]string) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
 	descriptors := make(map[int]runtime.HostArgumentTransactionDescriptor)
 	var coordinatorID, domain string
-	coordinatorIdentityChecked := false
 	hasTransaction := false
 	for inputIndex, parameterIndex := range positions {
 		if parameterIndex < 0 || parameterIndex >= len(parameters) || parameters[parameterIndex] == nil ||
@@ -75,15 +74,15 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 			descriptor.Location.Identity == "" || isNilHostTransactionHandle(descriptor.Location.Handle) {
 			return nil, fmt.Errorf("%w: incomplete Host transaction descriptor for argument %d", ErrUnsupportedArgument, inputIndex+1)
 		}
-		if !coordinatorIdentityChecked {
-			coordinatorIdentity, identityErr := sampleHostTransactionCoordinatorIdentity(descriptor.Coordinator)
-			if identityErr != nil {
-				return nil, fmt.Errorf("sample Host transaction coordinator identity for argument %d: %w", inputIndex+1, identityErr)
-			}
-			if coordinatorIdentity != descriptor.CoordinatorID {
-				return nil, fmt.Errorf("%w: Host transaction coordinator identity mismatch for argument %d", ErrUnsupportedArgument, inputIndex+1)
-			}
-			coordinatorIdentityChecked = true
+		// Validate every descriptor's coordinator, not only the first one.
+		// Matching CoordinatorID strings supplied by wrappers are not proof
+		// that each referenced coordinator actually identifies itself that way.
+		coordinatorIdentity, identityErr := sampleHostTransactionCoordinatorIdentity(descriptor.Coordinator)
+		if identityErr != nil {
+			return nil, fmt.Errorf("sample Host transaction coordinator identity for argument %d: %w", inputIndex+1, identityErr)
+		}
+		if coordinatorIdentity != descriptor.CoordinatorID {
+			return nil, fmt.Errorf("%w: Host transaction coordinator identity mismatch for argument %d", ErrUnsupportedArgument, inputIndex+1)
 		}
 		canonicalIdentity := argumentIdentity[inputIndex]
 		if canonicalIdentity == "" || canonicalIdentity != descriptor.Location.Identity {
