@@ -1,0 +1,20 @@
+# 2026-12-05 — Office-style Automation dispatch signature fixtures
+
+## Scope
+
+Added host-neutral Office-style dispatch signature fixtures to exercise the final projection from Type Library parameter metadata into the runtime adapter request. The tests deliberately avoid Windows COM activation so the portable contract remains testable on every platform.
+
+## Coverage
+
+- A method signature with a positional BSTR input, an LCID parameter, and an [out, retval] IDispatch result.
+- LCID and retval are projected as reserved Missing slots, while their raw PARAMFLAGS remain available to the adapter.
+- PropertyPut and PropertyPutRef remain distinct invocation kinds and preserve the assigned Variant payload.
+- Mismatches between normalized LCID/retval fields and raw PARAMFLAGS are rejected at the dispatch boundary.
+
+## Verification status
+
+The GitHub connector can write repository files but this workflow has no local Go toolchain execution. No test pass is claimed. The repository's current Actions failures have reported missing job steps/logs, so the focused fixture test, `go test ./...`, race test, and vet still require a functioning runner.
+
+## Next
+
+Connect real imported Type Library descriptors to these fixtures, then add adapter contract tests for LCID omission, retval normalization, property-put named argument ordering, and returned object identity.
