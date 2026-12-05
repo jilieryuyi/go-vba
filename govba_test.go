@@ -436,3 +436,76 @@ End Sub`
 		t.Fatalf("updated ByRef value = %d, err = %v; want 42", got, err)
 	}
 }
+
+
+type publicHostArrayCell struct {
+	value Value
+	metadata HostArrayArgumentMetadata
+	reads int
+	writes int
+}
+
+func (r *publicHostArrayCell) Read() (Value, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *publicHostArrayCell) Write(value Value) error {
+	if value.Kind() != ArrayValueKind {
+		return fmt.Errorf("Host array write received %s", value.Kind())
+	}
+	r.value = value.Clone()
+	r.writes++
+	bounds, err := value.ArrayBounds()
+	if err != nil {
+		return err
+	}
+	r.metadata.Bounds = bounds
+	return nil
+}
+
+func (r *publicHostArrayCell) ArrayMetadata() (HostArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+
+func TestPublicSessionInvokesProcedureWithHostOwnedArrayByRef(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub SetFirst(ByRef values() As Long)
+    values(0) = 9
+End Sub`
+	if err := session.RegisterModule("HostArrayCalls", source); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil {
+		t.Fatalf("create Host array: %v", err)
+	}
+	cell := &publicHostArrayCell{
+		value: initial,
+		metadata: HostArrayArgumentMetadata{
+			ElementDefault: Long(0),
+			Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		},
+	}
+	_, updated, err := session.InvokePublicProcedureWithHostArguments(
+		"HostArrayCalls",
+		"SetFirst",
+		[]HostProcedureArgument{{Value: initial, Reference: cell}},
+	)
+	if err != nil {
+		t.Fatalf("invoke with Host array ByRef: %v", err)
+	}
+	first, err := cell.value.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatalf("read Host array element: %v", err)
+	}
+	if got, err := first.Int64(); err != nil || got != 9 {
+		t.Fatalf("Host array first element = %d, err = %v; want 9", got, err)
+	}
+	if cell.reads != 1 || cell.writes != 1 {
+		t.Fatalf("Host array reads/writes = %d/%d; want 1/1", cell.reads, cell.writes)
+	}
+	if len(updated) != 1 || updated[0].Value.Kind() != ArrayValueKind {
+		t.Fatalf("updated Host array argument = %#v; want one Array value", updated)
+	}
+}
