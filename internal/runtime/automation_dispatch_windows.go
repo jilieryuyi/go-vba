@@ -4,7 +4,6 @@ package runtime
 
 import (
     "fmt"
-    "math"
     "runtime"
     "unsafe"
 )
@@ -31,7 +30,7 @@ type NativeAutomationDispatchParameters struct {
 // until native pointer-cell marshalling is implemented.
 func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *AutomationResourceScope) (*NativeAutomationDispatchParameters, error) {
     if scope == nil { return nil, fmt.Errorf("nil Automation resource scope") }
-    if len(call.Parameters.Arguments) > math.MaxUint32 || len(call.Parameters.NamedDISPIDs) > math.MaxUint32 {
+    if uint64(len(call.Parameters.Arguments)) > uint64(^uint32(0)) || uint64(len(call.Parameters.NamedDISPIDs)) > uint64(^uint32(0)) {
         return nil, fmt.Errorf("DISPPARAMS argument count exceeds UINT limit")
     }
     if len(call.Parameters.NamedDISPIDs) > len(call.Parameters.Arguments) {
