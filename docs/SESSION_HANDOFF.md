@@ -1,3 +1,13 @@
+## 2026-12-05 — External Dispatch ByRef failure semantics handoff
+
+- Contract clarified: DispatchReference writes are immediate, not staged. A host write performed before returning an error or panicking remains visible to VBA. There is no interpreter rollback. Adapters needing atomicity must stage changes themselves.
+- Added integration coverage for both returned error and panic after a ByRef write, with VBA `On Error Resume Next`; confirms caller storage retains the write, execution continues, and Err retains failure detail.
+- Commits: `c08fd4b2d5f1d54bac85608c5c7d81a6c9bbd5e9`, `2d9073a10dd8b074c58d395ec7ef2f9612c18750`, `7dfd5ff389778fde9dc66932493e4b18e99f05db`.
+- Tests are not verified: no local Go run and no actionable GitHub Actions logs available.
+- Next: investigate DirectionOut input initialization and direction-specific adapter semantics without changing the immediate-write guarantee.
+
+---
+
 ## 2026-12-05 — Aliased external ByRef end-to-end handoff
 
 - Added `TestExternalDispatchPreservesAliasedByRefArgumentsEndToEnd`: invokes a registered host member with the same VBA variable in two ByRef slots; adapter observes shared identity and cross-alias read/write, and caller storage ends with the final value.
