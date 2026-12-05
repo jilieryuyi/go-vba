@@ -1031,3 +1031,84 @@ func TestHostObjectNamedPropertySetThroughInterfaceView(t *testing.T) {
 		t.Fatalf("Property Set stored object %T, want original object %T", gotObject, wantObject)
 	}
 }
+
+
+func TestRemapInterfaceASTArgumentsRejectsUnknownNames(t *testing.T) {
+	required := &ast.ProcedureDeclaration{Parameters: []*ast.Parameter{{Name: "publicName"}}}
+	actual := &ast.ProcedureDeclaration{Parameters: []*ast.Parameter{{Name: "privateName"}}}
+	mapped, err := remapInterfaceArgumentNames([]*ast.Argument{
+		{Name: "PUBLICNAME", Value: &ast.LiteralExpression{}},
+	}, required, actual)
+	if err != nil {
+		t.Fatalf("map case-insensitive interface argument: %v", err)
+	}
+	if len(mapped) != 1 || mapped[0].Name != "privateName" {
+		t.Fatalf("mapped AST arguments = %#v", mapped)
+	}
+	if _, err := remapInterfaceArgumentNames([]*ast.Argument{
+		{Name: "implementationOnly", Value: &ast.LiteralExpression{}},
+	}, required, actual); err == nil {
+		t.Fatal("unknown implementation-only name must not bypass interface contract")
+	}
+	if _, err := remapInterfaceArgumentNames([]*ast.Argument{
+		{Name: "publicName", Value: &ast.LiteralExpression{}},
+	}, required, &ast.ProcedureDeclaration{}); err == nil {
+		t.Fatal("missing implementation parameter must be rejected")
+	}
+}
+
+func TestInterfaceViewPropertySetThroughVBAAssignmentSyntax(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object"}
+	contract := &ast.Module{
+		Name: "IASTObjectSlot", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: objectType},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "stored", Type: objectType, Passing: ast.ByVal}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "ASTPayload", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	implementation := &ast.Module{
+		Name: "ASTObjectSlot", Kind: ast.ClassModule, Implements: []string{"IASTObjectSlot"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure, Name: "_IASTObjectSlot_Value",
+				ReturnType: objectType, Body: parseStatementsForContext("_IASTObjectSlot_Value = mValue")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure, Name: "_IASTObjectSlot_Value",
+				Parameters: []*ast.Parameter{{Name: "replacement", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = replacement")},
+		},
+	}
+	if err := ctx.RegisterClassModule(implementation); err != nil {
+		t.Fatal(err)
+	}
+	source := "Dim slot As IASTObjectSlot\nSet slot = New ASTObjectSlot\nDim payload As Object\nSet payload = New ASTPayload\nSet slot.Value = payload\nDim result As Object\nSet result = slot.Value"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("execute interface Property Set through VBA syntax: %v", err)
+	}
+	result, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := ctx.Variables.Get("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resultObject, err := result.Object()
+	if err != nil {
+		t.Fatalf("result object: %v", err)
+	}
+	payloadObject, err := payload.Object()
+	if err != nil {
+		t.Fatalf("payload object: %v", err)
+	}
+	if resultObject != payloadObject {
+		t.Fatalf("VBA Property Set returned object %T, want original %T", resultObject, payloadObject)
+	}
+}
