@@ -774,9 +774,9 @@ func TestMemoryHostTransactionNegotiationDeduplicatesAliasesWithinOneDomain(t *t
 // capability negotiation. It is intentionally test-only until the public
 // adapter contract and Session integration are reviewed.
 type memoryHostTransactionCoordinator struct {
-	id        string
-	domainID  string
-	store     *memoryHostTransactionStore
+	id         string
+	domainID   string
+	store      *memoryHostTransactionStore
 	beginCalls int
 }
 
@@ -885,5 +885,37 @@ func TestMemoryHostCoordinatorRejectsUnknownLocationBeforeBegin(t *testing.T) {
 	}
 	if coordinator.beginCalls != 0 {
 		t.Fatalf("Begin was called %d times for an unknown location, want 0", coordinator.beginCalls)
+	}
+}
+
+
+func TestMemoryHostCoordinatorRejectsForeignCoordinatorAndBeginFailure(t *testing.T) {
+	store := newMemoryHostTransactionStore(map[string]int{"first": 1})
+	coordinator := &memoryHostTransactionCoordinator{
+		id: "coordinator-a", domainID: "domain-a", store: store,
+	}
+	foreign := []memoryTransactionLocation{
+		{coordinatorID: "coordinator-b", domainID: "domain-a", canonicalKey: "first"},
+	}
+	if tx, _, err := coordinator.beginForLocations(foreign); err == nil || tx != nil {
+		t.Fatalf("foreign coordinator Begin = (%v, %v), want rejection", tx, err)
+	}
+	if coordinator.beginCalls != 0 {
+		t.Fatalf("Begin called %d times for foreign coordinator, want 0", coordinator.beginCalls)
+	}
+
+	beginFailure := errors.New("coordinator Begin failed")
+	store.failBegin = beginFailure
+	local := []memoryTransactionLocation{
+		{coordinatorID: "coordinator-a", domainID: "domain-a", canonicalKey: "first"},
+	}
+	if tx, _, err := coordinator.beginForLocations(local); tx != nil || !errors.Is(err, beginFailure) {
+		t.Fatalf("Begin failure = (%v, %v), want nil transaction and original error", tx, err)
+	}
+	if coordinator.beginCalls != 0 {
+		t.Fatalf("Begin calls after injected failure = %d, want 0 successful begins", coordinator.beginCalls)
+	}
+	if got, want := store.readAll(), map[string]int{"first": 1}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("failed Begin changed Host state: got %#v, want %#v", got, want)
 	}
 }
