@@ -1,3 +1,9 @@
+## 2026-12-05 — Native IDispatch ByRef concurrency hardening
+
+- Added `NativeAutomationDispatchReference.AddRefPointer`, performing closed-state validation and AddRef under the same mutex as Close. Native ByRef marshalling now uses this method to avoid a pointer-release race between reading Pointer() and acquiring the temporary COM reference.
+- Commits: `5ee24708` and `71f168f8`; detailed notes in `DEVLOG_2026-12-05_NATIVE_DISPATCH_BYREF.md`.
+- The latest CI jobs continue to fail before runner allocation (runner_id 0, no steps); tests remain unexecuted.
+
 ## 2026-12-05 — Native IDispatch pointer ByRef
 
 - Added Windows/amd64 `VT_DISPATCH | VT_BYREF` pointer-cell support. Non-null inputs must currently be backed by `*NativeAutomationDispatchReference`; the adapter AddRefs a separate argument reference and does not borrow the caller wrapper's owned reference.
