@@ -97,6 +97,7 @@ const (
 )
 
 // Member describes a method, property, or constant exported by a type.
+type Member struct {
 	Name       string
 	Kind       MemberKind
 	InvokeKind InvokeKind
