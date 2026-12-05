@@ -1,3 +1,13 @@
+## 2026-12-05 — Three-level continuation recovery
+
+- Corrected the single-level regression test to simulate production Resume dispatch: move the saved continuation out of `resumeLoopContinuation` and clear the slot before invocation.
+- Added a three-level inner/middle/outer re-arm regression and a Resume Next propagation regression.
+- Test commit: `28ea8bb`; Resume Next propagation test: `b0e3f0f`; devlog: `abfd98f`.
+- Latest Actions job inspected: `runner_id=0`, `steps=0`; runner did not start, so no test result is available.
+- Next: interpreter-level repeated-fault test proving For Each advances to the outer item; then Exit For/Exit Do and continuation cleanup coverage.
+
+---
+
 ## 2026-12-05 — Preserve outer continuation after inner retry fault
 
 - Fixed `pushLoopContinuation` composition: if an inner continuation faults and re-arms itself, its suspended outer continuation is appended after the new inner retry chain instead of being lost.
