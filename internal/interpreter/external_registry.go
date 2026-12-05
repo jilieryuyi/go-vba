@@ -309,6 +309,12 @@ type externalPropertyReferenceKey struct {
 	arguments string
 }
 
+type externalPropertyArgumentIdentity struct {
+	name    string
+	value   runtime.Variant
+	missing bool
+}
+
 // externalPropertyReferenceIdentity gives independently-created l-value
 // proxies a shared identity when they describe the same comparable host
 // receiver, member, and already-evaluated index arguments. Non-comparable
@@ -317,9 +323,15 @@ func externalPropertyReferenceIdentity(object runtime.Object, memberName string,
 	if object == nil || !reflect.TypeOf(object).Comparable() {
 		return nil
 	}
+	argumentIdentity := make([]externalPropertyArgumentIdentity, len(arguments))
+	for i, argument := range arguments {
+		argumentIdentity[i] = externalPropertyArgumentIdentity{
+			name: strings.ToLower(argument.Name), value: argument.Value.Clone(), missing: argument.Missing,
+		}
+	}
 	return externalPropertyReferenceKey{
 		receiver: object, member: strings.ToLower(memberName),
-		arguments: fmt.Sprintf("%#v", arguments),
+		arguments: fmt.Sprintf("%#v", argumentIdentity),
 	}
 }
 
