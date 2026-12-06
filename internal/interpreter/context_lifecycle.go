@@ -56,10 +56,14 @@ func (c *EvaluationContext) Close() error {
 	c.closing = true
 
 	var result error
-	// Terminate class instances in reverse construction order, while module
-	// variables and file handles are still available to Class_Terminate.
-	for i := len(c.classInstances) - 1; i >= 0; i-- {
-		instance := c.classInstances[i]
+	// Snapshot the registry before invoking user code. Class_Terminate may
+	// explicitly release another instance, which mutates the live registry;
+	// iterating the snapshot prevents skipped entries or index invalidation.
+	// Terminate in reverse construction order while module variables and file
+	// handles are still available to Class_Terminate.
+	instances := append([]*classInstance(nil), c.classInstances...)
+	for i := len(instances) - 1; i >= 0; i-- {
+		instance := instances[i]
 		if instance == nil {
 			continue
 		}
