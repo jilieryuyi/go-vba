@@ -2,6 +2,7 @@
 
 - Indexed Host and registered external indexed Property Get proxies now retain independent snapshots of object-valued index arguments in a context-owned cleanup registry.
 - `EvaluationContext.Close` releases snapshots before Environment owners and retains failed Release operations for retry. Tests cover normal cleanup and retry after transient failure.
+- Follow-up also covers default external indexed Property Get proxies. Teardown now closes retained procedure frames before releasing their captured l-value indices. Commits: `08656b37`, `b50a056d`; devlog refinement `7c77e6c5`.
 - Commits: `7b433f9c`, `8335a8c3`, `534276a7`, `c12be08c`, `70ce416b`, `a586fe1b`, `a6399ec5`; devlog `docs/DEVLOG_2026-12-06_PERSISTENT_LVALUE_OWNERSHIP.md`.
 - Not execution-verified; CI runner allocation remains unavailable.
 - Next: inspect default external property l-values and ByRef activation escape before narrowing cleanup to procedure activation lifetime.
