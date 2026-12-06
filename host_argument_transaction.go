@@ -20,6 +20,11 @@ var ErrInvalidHostArgumentLocation = errors.New("govba: invalid Host argument tr
 // when they cannot prove that Commit published nothing.
 var ErrHostArgumentCommitOutcomeUnknown = runtime.ErrHostArgumentCommitOutcomeUnknown
 
+// ErrHostArgumentTransactionConflict identifies a definitive optimistic-concurrency
+// conflict. Adapters should wrap this sentinel when a snapshot is stale; a
+// conflict must leave every staged Host location unpublished.
+var ErrHostArgumentTransactionConflict = runtime.ErrHostArgumentTransactionConflict
+
 // HostArgumentLocation is an opaque reference to one Host-owned storage
 // location. Its identity is scoped to one coordinator and transaction domain.
 // The handle is interpreted only by the adapter-owned coordinator; GoVBA does
