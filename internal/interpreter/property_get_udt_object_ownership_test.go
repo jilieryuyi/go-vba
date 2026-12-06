@@ -226,3 +226,93 @@ func TestPropertyGetUDTAssignmentRetainsNestedObjectOwnership(t *testing.T) {
 		t.Fatalf("direct UDT Property Get assignment left unbalanced references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
+
+// Replacing a local Variant containing a UDT must release all displaced
+// nested object leaves before the Property Get result becomes its new value.
+func TestPropertyGetUDTAssignmentReleasesDisplacedNestedObjectOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	holderModule := &ast.Module{
+		Name: "PropertyGetUDTReplaceOwnershipHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mRecord", Type: variantType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Record", ReturnType: variantType, Body: parseStatementsForContext("Record = mRecord")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Record", Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mRecord = value")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	oldState := &environmentOwnedObjectState{}
+	newState := &environmentOwnedObjectState{}
+	oldNested := runtime.UserDefinedValueWithIdentity("OldNested", "property-get-udt-replace-old-nested", map[string]runtime.Variant{
+		"Child": runtime.ObjectValue(&environmentOwnedObject{state: oldState}),
+	})
+	oldRecord := runtime.UserDefinedValueWithIdentity("OldRecord", "property-get-udt-replace-old", map[string]runtime.Variant{
+		"Nested": oldNested,
+		"Direct": runtime.ObjectValue(&environmentOwnedObject{state: oldState}),
+	})
+	newNested := runtime.UserDefinedValueWithIdentity("NewNested", "property-get-udt-replace-new-nested", map[string]runtime.Variant{
+		"Child": runtime.ObjectValue(&environmentOwnedObject{state: newState}),
+	})
+	newRecord := runtime.UserDefinedValueWithIdentity("NewRecord", "property-get-udt-replace-new", map[string]runtime.Variant{
+		"Nested": newNested,
+		"Direct": runtime.ObjectValue(&environmentOwnedObject{state: newState}),
+	})
+	if err := ctx.DeclareVariable("sourceRecord", newRecord); err != nil {
+		t.Fatalf("declare source UDT: %v", err)
+	}
+	if err := ctx.DeclareVariable("copied", oldRecord); err != nil {
+		t.Fatalf("declare pre-existing destination UDT: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New PropertyGetUDTReplaceOwnershipHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Record = sourceRecord")); err != nil {
+		t.Fatalf("initialize holder UDT property: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("copied = holder.Record")); err != nil {
+		t.Fatalf("replace destination UDT from Property Get: %v", err)
+	}
+	if live := oldState.clones - oldState.releases; live != 0 {
+		t.Fatalf("displaced UDT object references remain live = %d (AddRef=%d Release=%d); want 0", live, oldState.clones, oldState.releases)
+	}
+	if live := newState.clones - newState.releases; live != 6 {
+		t.Fatalf("replacement UDT object references = %d (AddRef=%d Release=%d); want source + property + destination for two leaves", live, newState.clones, newState.releases)
+	}
+	result, err := ctx.Evaluate(parseExpressionForContext("copied"))
+	if err != nil {
+		t.Fatalf("read replacement UDT: %v", err)
+	}
+	fields, err := result.Fields()
+	if err != nil {
+		t.Fatalf("read replacement UDT fields: %v", err)
+	}
+	if _, err := fields["Direct"].Object(); err != nil {
+		t.Fatalf("read replacement direct object: %v", err)
+	}
+	nestedFields, err := fields["Nested"].Fields()
+	if err != nil {
+		t.Fatalf("read replacement nested UDT: %v", err)
+	}
+	if _, err := nestedFields["Child"].Object(); err != nil {
+		t.Fatalf("read replacement nested object: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
+		t.Fatalf("release inspection copy: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if oldState.clones != oldState.releases {
+		t.Fatalf("displaced UDT references unbalanced: AddRef=%d Release=%d", oldState.clones, oldState.releases)
+	}
+	if newState.clones != newState.releases {
+		t.Fatalf("replacement UDT references unbalanced: AddRef=%d Release=%d", newState.clones, newState.releases)
+	}
+}
