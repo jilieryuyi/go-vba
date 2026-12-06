@@ -444,3 +444,48 @@ func TestBuildProjectScopesBindsDeclaredClassTypes(t *testing.T) {
 		t.Fatalf("function return type binding = %#v", procedureSymbol.ReturnType)
 	}
 }
+
+func TestBuildProjectScopesRebuildsIndependentTypeRegistrySnapshot(t *testing.T) {
+	model, err := project.New("RegistryRefresh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	declaration := &ast.UserTypeDeclaration{
+		Access: ast.PublicAccess,
+		Name: "Record",
+		Fields: []*ast.VariableDeclarator{{Name: "Original", Type: &ast.TypeReference{Name: "String"}}},
+	}
+	if _, err := model.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{declaration},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstDescriptor, ok := first.LookupTypesByName("Record")[0], true
+	if !ok || len(firstDescriptor.Fields) != 1 || firstDescriptor.Fields[0].Name != "Original" {
+		t.Fatalf("initial type descriptor = %#v", firstDescriptor)
+	}
+
+	// Model edits are observed only by a newly built semantic snapshot.
+	declaration.Fields[0].Name = "Updated"
+	second, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.TypeRegistry == second.TypeRegistry {
+		t.Fatal("rebuilding project scopes reused the previous type registry")
+	}
+	oldSnapshot, ok := first.LookupType(firstDescriptor.Identity)
+	if !ok || oldSnapshot.Fields[0].Name != "Original" {
+		t.Fatalf("previous semantic snapshot changed after rebuild: %#v", oldSnapshot.Fields)
+	}
+	newDescriptors := second.LookupTypesByName("Record")
+	if len(newDescriptors) != 1 || newDescriptors[0].Fields[0].Name != "Updated" {
+		t.Fatalf("rebuilt type descriptor = %#v", newDescriptors)
+	}
+}
