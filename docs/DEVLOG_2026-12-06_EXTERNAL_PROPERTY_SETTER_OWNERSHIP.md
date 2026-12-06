@@ -26,6 +26,8 @@ VBA's object identity semantics.
 - The dispatch slot continues to own its independent snapshot; the ordinary
   Host dispatch boundary releases that snapshot after invocation.
 
+- Follow-up hardening tracks whether the original trailing RHS is still owned by the initial bound slot or has been detached into its own cleanup owner. This ensures early BindArguments failures release the transferred RHS, later validation failures release both the slot clone and detached original without double-releasing either. Commits: `978b16c8`, `433865a6`.
+
 ## Regression coverage
 
 Added tests in
