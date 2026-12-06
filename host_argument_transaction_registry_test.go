@@ -136,3 +136,27 @@ func TestMemoryHostArgumentTransactionRegistryConcurrentTransitionsUseCAS(t *tes
 		t.Fatalf("successful CAS transitions = %d, want 1", got)
 	}
 }
+
+func TestMemoryHostArgumentTransactionRegistryZeroValueAndTokenStability(t *testing.T) {
+	var registry MemoryHostArgumentTransactionOperationRegistry
+	id := newRegistryTestID(t, "operation-zero-value")
+	if _, created, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("zero-value Reserve created=%v err=%v", created, err)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "not-committed-token"); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+		t.Fatalf("non-committed token error = %v, want invalid state", err)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted, "result-a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitted, HostArgumentTransactionResolutionCommitted, "result-b"); !errors.Is(err, ErrHostArgumentTransactionStateConflict) {
+		t.Fatalf("changed result token error = %v, want state conflict", err)
+	}
+}
