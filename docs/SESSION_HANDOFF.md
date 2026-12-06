@@ -16,7 +16,7 @@
 - The ambient `pendingGoSubFrames` handoff has been removed. `resumeExecutionState` no longer stores pending frames, and `gosub_continuation_scope.go` has been deleted.
 - `goSubFrameCursor` is an explicit mutable object passed only through the loop-recovery continuation chain. `executeWithGoSubFrames` seeds the intended execution frame from the cursor and writes back the remaining return stack on every exit.
 - `pushLoopContinuation` shares the cursor across nested callbacks. For / For Each continuation replay and Do / While body and condition retry paths now receive the same cursor. This is required so a nested Return cannot leave an outer continuation holding an obsolete frame snapshot.
-- Procedure exits clear the cursor's GoSub frames; loop exits retain them because the procedure continues after the loop.
+- Procedure exits clear frames owned by the exiting procedure frame; resumed loop exits clear frames owned by the abandoned loop-body stream.
 - New tests: `TestUnrelatedExecuteCannotConsumeSuspendedGoSubFrames` proves an ordinary Execute sees Return without GoSub even while a separate cursor holds frames; `TestNestedLoopContinuationsShareUpdatedGoSubCursor` proves an inner Return updates the cursor observed by the outer continuation.
 - Latest CI run: `47619627605`; Go 1.23 and Windows Automation jobs both failed with `steps=null` and `logs_url=null`. No compiler or test diagnostics are available. Treat the refactor as committed but unverified.
 - Next: get actionable CI output, run focused interpreter tests and full Go 1.23 test/vet suites, and extend regression coverage for cursor preservation on Exit For / Exit Do, repeated replay faults, and panic/error cleanup.
