@@ -1616,3 +1616,11 @@ Next:
   2. Add identity-aware resolution tests for same-named interface member dispatch through host objects that implement both interfaces.
   3. Audit all remaining name-only external type/member consumers; keep name lookup only as an explicitly ambiguity-checked compatibility fallback.
   4. Continue cross-library CoClass identity support only after interface dispatch is verified end to end.
+
+
+## 2026-12-06 continuation — runtime lookup regression
+
+- Extended the same-name Type Library regression so two hosts with the same VBA type name and different canonical type identities resolve the same member name to their own registered library binding through registeredExternalMember.
+- Commit: bbd386f42e2647d511c23a2d486e0c60ccff181b.
+- CI: no workflow run returned immediately after this commit. The prior run 47590718662 failed both jobs without actionable steps/logs. No test pass is claimed.
+- Next: add full DispatchMemberInvoker invocation coverage for this dual-interface scenario; validate arguments and returned Variant; then run Go 1.23 focused/full tests, race, and vet.
