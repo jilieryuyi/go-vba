@@ -1,3 +1,7 @@
+### CI follow-up
+
+- Actions run `47686630287` for the current `main` head `312bbca4` completed without assigning either Linux or Windows runner (`runner_id=0`, `steps=[]`). This is infrastructure-level failure evidence only; no compilation or test result was produced.
+- Local Go 1.23.2 is available, but no checkout of the private repository exists in the execution container. Do not report gofmt, unit tests, race, or vet as passed.
 ## 2026-12-07 continuation — acquisition-panic cleanup ownership handoff
 
 - `HostArgumentLeaseAcquirePanicError` now carries the exact retryable cleanup closure in addition to the original panic payload and the first cleanup error.
