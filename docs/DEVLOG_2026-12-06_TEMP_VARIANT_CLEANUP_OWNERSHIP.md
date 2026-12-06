@@ -145,3 +145,12 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `5ef89a02` (decoder), `f9edffcc` (ownership regression).
 - CI run `47598500214` (run 9534) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; implementation and regression remain unverified.
 - Next: add cleanup for the newly acquired dispatch reference if conversion to a VBA Variant fails; then cover NULL `VT_DISPATCH`, failed AddRef, and the parallel `VT_UNKNOWN` result ownership model. Preserve the rule that returned object references outlive the Invoke scope while the result VARIANT's own reference is released by VariantClear.
+
+
+## 2026-12-06 continuation — VT_DISPATCH conversion failure and NULL result
+
+- Hardened `InvokeNativeAutomationDispatch`: if conversion of the decoded result to a VBA `Variant` fails after a `VT_DISPATCH` AddRef was acquired, the newly acquired `NativeAutomationDispatchReference` is closed before returning the conversion error. The native result VARIANT remains independently owned by the Invoke scope.
+- Extended the native fixture with a NULL `VT_DISPATCH` result mode and added `TestNativeIDispatchInvokeFixtureReturnsNullDispatchAsNothing`, verifying a NULL interface result maps to VBA `Nothing` without creating an owned COM wrapper or leaking references.
+- Commits: `9c68b3a2` (conversion-failure cleanup), `e086ee0d` (NULL dispatch regression).
+- Workflow lookup for `e086ee0d` returned no runs at the time of this update. No local Windows test or gofmt was run; keep both changes unverified pending CI.
+- Next: add explicit failed-AddRef coverage, then implement VT_UNKNOWN with a separate IUnknown wrapper or a shared interface-reference abstraction; do not treat IUnknown as IDispatch or call the wrong vtable Invoke slot.
