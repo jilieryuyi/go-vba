@@ -272,3 +272,102 @@ func TestAutomationResourceScopeRetainsFailedLateRegistrationForRetry(t *testing
 		t.Fatalf("late cleanup attempts after retry = %d, want 2", attempts)
 	}
 }
+
+
+func TestAutomationResourceConcurrentCloseRunsCleanupOnce(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var calls int
+	resource := &AutomationResource{cleanup: func() error {
+		calls++
+		close(started)
+		<-release
+		return nil
+	}}
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- resource.Close() }()
+	<-started
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- resource.Close() }()
+	select {
+	case err := <-secondDone:
+		t.Fatalf("concurrent Close returned before cleanup completed: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(release)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if err := <-secondDone; err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if calls != 1 || !resource.isDone() {
+		t.Fatalf("cleanup calls=%d done=%v, want 1 and true", calls, resource.isDone())
+	}
+}
+
+func TestAutomationResourceCleanupDoesNotHoldResourceMutex(t *testing.T) {
+	var resource *AutomationResource
+	resource = &AutomationResource{cleanup: func() error {
+		if resource.isDone() {
+			t.Fatal("resource reported done before cleanup succeeded")
+		}
+		return nil
+	}}
+	if err := resource.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !resource.isDone() {
+		t.Fatal("resource not marked done after cleanup")
+	}
+}
+
+func TestAutomationResourceDisownRejectsInFlightCleanup(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	resource := &AutomationResource{cleanup: func() error {
+		close(started)
+		<-release
+		return nil
+	}}
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- resource.Close() }()
+	<-started
+	if err := resource.Disown(); err == nil {
+		t.Fatal("Disown succeeded while cleanup was in flight")
+	}
+	close(release)
+	if err := <-closeDone; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutomationResourceScopeRetryPreservesReverseReleaseOrder(t *testing.T) {
+	var order []string
+	attempts := map[string]int{}
+	var scope AutomationResourceScope
+	for _, name := range []string{"a", "b", "c"} {
+		name := name
+		_, err := scope.Own(func() error {
+			order = append(order, name)
+			attempts[name]++
+			if name == "a" && attempts[name] == 1 || name == "c" && attempts[name] == 1 {
+				return errors.New(name + " transient failure")
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := scope.Close(); err == nil {
+		t.Fatal("expected first close to report failures")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	want := []string{"c", "b", "a", "c", "a"}
+	if !reflect.DeepEqual(order, want) {
+		t.Fatalf("cleanup order=%v want %v", order, want)
+	}
+}
