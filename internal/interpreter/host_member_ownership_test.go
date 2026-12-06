@@ -966,3 +966,34 @@ func TestHostSetterCleansEarlierSnapshotsWhenLaterAddRefPanics(t *testing.T) {
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+
+func TestLValueSnapshotCleansEarlierReferencesWhenLaterAddRefPanics(t *testing.T) {
+	firstState := &environmentOwnedObjectState{}
+	panicState := &panicCloneOwnershipState{}
+	values := []runtime.Variant{
+		runtime.ObjectValue(&environmentOwnedObject{state: firstState}),
+		runtime.ObjectValue(&panicCloneOwnershipObject{state: panicState}),
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	owned, err := ctx.retainLValueVariantSnapshots(values)
+	if err == nil || !strings.Contains(err.Error(), "COM object AddRef panicked") {
+		t.Fatalf("l-value snapshot error = %v, want AddRef panic boundary error", err)
+	}
+	if owned != nil {
+		t.Fatalf("partial owned snapshots = %#v, want nil", owned)
+	}
+	if firstState.clones != 1 || firstState.releases != 1 {
+		t.Fatalf("earlier reference clone/release = %d/%d, want 1/1", firstState.clones, firstState.releases)
+	}
+	if panicState.cloneCalls != 1 || panicState.releaseCalls != 0 {
+		t.Fatalf("panicking reference clone/release = %d/%d, want 1/0", panicState.cloneCalls, panicState.releaseCalls)
+	}
+	if len(ctx.pendingLValueCleanup) != 0 {
+		t.Fatalf("pending l-value cleanup = %d, want 0", len(ctx.pendingLValueCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
