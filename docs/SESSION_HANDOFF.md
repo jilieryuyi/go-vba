@@ -3578,3 +3578,10 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `TestPropertyGetUDTAssignmentReleasesDisplacedNestedObjectOwnership` in commit `3988f935`. It replaces a local Variant containing a UDT with nested and direct object leaves, verifies both displaced leaves are released, and checks the new UDT's two object leaves remain accessible and independently owned.
 - These are regression tests only; no interpreter/runtime behavior was changed in this batch. They are not execution-verified until a CI runner actually executes them.
 - Next: cover failed aggregate assignment atomicity (destination remains intact when assignment fails), then test error unwind and retry. If a CI runner becomes available, first run the two focused tests and the full interpreter suite.
+
+## 2026-12-06 continuation — aggregate assignment across handled errors
+
+- Added `TestPropertyGetVariantArrayAssignmentSurvivesSubsequentResumeNextError` in commit `f3db7e1f`. The array Property Get result is assigned to a local Variant, then a subsequent `Err.Raise` is handled by Resume Next. The test checks the assigned array and nested object remain valid, with source/property/destination ownership intact.
+- Added `TestPropertyGetUDTAssignmentSurvivesSubsequentResumeNextError` in commit `1f86a0a2`. It performs the same recovery check for a UDT with direct and nested object leaves.
+- These tests cover preservation after a later handled error; they do not yet simulate an error occurring during the assignment operation itself. They are not execution-verified.
+- Next: identify a deterministic VBA-level assignment failure that can exercise aggregate destination rollback without relying on an unsupported or artificial runtime fault. Then add error-unwind/retry coverage and verify with actual CI execution.
