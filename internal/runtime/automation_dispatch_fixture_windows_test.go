@@ -489,6 +489,76 @@ func TestNativeIDispatchInvokeFixtureReceivesExpandedParamArray(t *testing.T) {
 }
 
 
+func TestNativeIDispatchInvokeFixtureReceivesMixedBSTRAndSafeArrayArguments(t *testing.T) {
+	arrayExpected := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: -1, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTBSTR, Value: "array-first"},
+			{VARTYPE: AutomationVTI4, Value: int32(2026)},
+			{VARTYPE: AutomationVTBool, Value: true},
+		},
+	}
+	state := &nativeAutomationDispatchFixtureState{
+		expectedArguments: []AutomationVARTYPE{
+			AutomationVTBSTR,
+			AutomationVTArray | AutomationVTVariant,
+			AutomationVTBSTR,
+		},
+		expectedValues: []AutomationValue{
+			{VARTYPE: AutomationVTBSTR, Value: "head"},
+			arrayExpected,
+			{VARTYPE: AutomationVTBSTR, Value: "tail"},
+		},
+	}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := DispatchRequest{
+		MemberName: "CollectMixed",
+		InvokeKind: DispatchInvokeMethod,
+		Arguments: []DispatchArgument{
+			{Name: "tail", Value: String("tail")},
+			{Name: "items", Value: Array([]Variant{String("array-first"), Long(2026), Boolean(true)})},
+			{Name: "head", Value: String("head")},
+		},
+	}
+	parameters, err := BuildAutomationDispatchParameters(request, nil)
+	if err != nil {
+		t.Fatalf("BuildAutomationDispatchParameters: %v", err)
+	}
+	var scope AutomationResourceScope
+	if _, err := dispatch.Invoke(AutomationInvokeCall{
+		DISPID: 77,
+		Flags: AutomationDispatchMethod,
+		Parameters: parameters,
+	}, &scope); err != nil {
+		t.Fatalf("Invoke mixed BSTR/SAFEARRAY arguments: %v (fixture: %v)", err, state.err)
+	}
+	if !state.invoked || state.err != nil {
+		t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err)
+	}
+	if object.invocations != 1 {
+		t.Fatalf("Invoke count=%d, want 1", object.invocations)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("release mixed Invoke arguments: %v", err)
+	}
+	if err := dispatch.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if object.references != 1 {
+		t.Fatalf("fixture references=%d, want 1", object.references)
+	}
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
+
 // TestNativeIDispatchInvokeFixtureWritesPureOutVariant exercises a real
 // VARIANT* output through IDispatch::Invoke, including caller writeback.
 func TestNativeIDispatchInvokeFixtureWritesPureOutVariant(t *testing.T) {
