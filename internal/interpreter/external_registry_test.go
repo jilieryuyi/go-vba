@@ -4103,3 +4103,46 @@ func TestUnqualifiedImplementedInterfaceMustBeLocalToDeclaringLibrary(t *testing
 		t.Fatal("failed batch partially committed the foreign interface")
 	}
 }
+
+
+func TestExternalCoClassRejectsInvalidDefaultInterfaceFlagsAtomically(t *testing.T) {
+	tests := []struct {
+		name       string
+		interfaces []typelib.ImplementedInterface
+	}{
+		{
+			name: "multiple defaults",
+			interfaces: []typelib.ImplementedInterface{
+				{Reference: typelib.TypeReference{Name: "IFirstDefault"}, Default: true},
+				{Reference: typelib.TypeReference{Name: "ISecondDefault"}, Default: true},
+			},
+		},
+		{
+			name: "source marked as default",
+			interfaces: []typelib.ImplementedInterface{
+				{Reference: typelib.TypeReference{Name: "IWidgetEvents"}, Default: true, Source: true},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			library := &typelib.Library{
+				Identity: typelib.Identity{GUID: "{INVALID-COCLASS-DEFAULT-FLAGS-" + strings.ToUpper(strings.ReplaceAll(test.name, " ", "-")) + "}", Version: "1.0", LCID: "0"},
+				Name: "InvalidCoClassDefaultFlags",
+				Types: []typelib.Type{
+					{Name: "IFirstDefault", Kind: typelib.KindDispatch},
+					{Name: "ISecondDefault", Kind: typelib.KindInterface},
+					{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true},
+					{Name: "InvalidWidgetClass", Kind: typelib.KindCoClass, ImplementedInterfaces: test.interfaces},
+				},
+			}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
+				t.Fatal("expected invalid CoClass default-interface flags to be rejected")
+			}
+			if _, exists := ctx.externalObjectTypes[normalizeIdentifier("InvalidWidgetClass")]; exists {
+				t.Fatal("invalid default-interface flags partially committed CoClass metadata")
+			}
+		})
+	}
+}
