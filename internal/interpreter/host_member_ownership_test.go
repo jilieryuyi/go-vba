@@ -292,3 +292,43 @@ func TestPlainHostMemberResultSurvivesSourceEnvironmentAndArgumentCleanup(t *tes
 		t.Fatalf("final releases = %d, want 3", state.releases)
 	}
 }
+
+
+func TestHostMemberCallCleanupRemainsRetryableAcrossRepeatedContextClose(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 2}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	argument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&environmentOwnedObject{state: state}))
+	if err != nil {
+		t.Fatalf("clone argument: %v", err)
+	}
+
+	_, err = ctx.invokeHostMemberCall([]runtime.Variant{argument}, func() (runtime.Variant, error) {
+		return runtime.Long(42), nil
+	})
+	if err == nil {
+		t.Fatal("expected initial temporary Release failure")
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending cleanup after invocation = %d, want 1", len(ctx.pendingVariantCleanup))
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first context Close should report the second transient Release failure")
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending cleanup after failed Close = %d, want 1", len(ctx.pendingVariantCleanup))
+	}
+	if state.releases != 0 {
+		t.Fatalf("successful Releases before final retry = %d, want 0", state.releases)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close should complete retained cleanup: %v", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("pending cleanup after successful retry = %d, want 0", len(ctx.pendingVariantCleanup))
+	}
+	if state.releases != 1 {
+		t.Fatalf("final successful Release count = %d, want 1", state.releases)
+	}
+}
