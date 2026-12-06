@@ -246,12 +246,33 @@ func (p *Parser) parseTypeReference() *ast.TypeReference {
 		return nil
 	}
 	p.advance()
-	name := t.Lexeme
+	parts := []string{t.Lexeme}
+	end := t.Span.End
+	for p.peek().Kind == token.Dot {
+		p.advance()
+		part := p.peek()
+		if part.Kind != token.Identifier && part.Kind != token.Keyword {
+			p.errorAt(part, diagPAR208, "expected type name segment after '.'")
+			return nil
+		}
+		p.advance()
+		parts = append(parts, part.Lexeme)
+		end = part.Span.End
+	}
+	name := parts[len(parts)-1]
 	typeRef := &ast.TypeReference{
-		NodeBase:  ast.NodeBase{Span: t.Span},
-		Name:      name,
-		IsObject:  strings.EqualFold(name, "object"),
+		NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: end}},
+		Name: name,
+		IsObject: strings.EqualFold(name, "object"),
 		IsVariant: strings.EqualFold(name, "variant"),
+	}
+	if len(parts) == 2 {
+		// A two-part qualified type is the VBA project-reference class form:
+		// Library.Widget. Module-qualified UDTs use Library.Types.Widget.
+		typeRef.ProjectAliases = []string{parts[0]}
+	} else if len(parts) > 2 {
+		typeRef.ProjectAliases = append([]string(nil), parts[:len(parts)-2]...)
+		typeRef.ModuleName = parts[len(parts)-2]
 	}
 	if strings.EqualFold(name, "string") && p.peek().Kind == token.Star {
 		p.advance()
