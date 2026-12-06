@@ -524,3 +524,29 @@ func TestAdoptAutomationVariantResultPreservesOrdinaryHostObjectIdentity(t *test
 	if err := owner.Close(); err != nil { t.Fatal(err) }
 }
 
+
+
+type failingAutomationSnapshotObject struct {
+	closeErr error
+}
+
+func (o *failingAutomationSnapshotObject) CloneAutomationObjectReference() (Object,error) {
+	return &failingAutomationSnapshotObject{closeErr:o.closeErr},nil
+}
+
+func (o *failingAutomationSnapshotObject) Close() error { return o.closeErr }
+
+func TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure(t *testing.T) {
+	wantErr:=fmt.Errorf("snapshot Release failed")
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		return &failingAutomationSnapshotObject{closeErr:wantErr},nil
+	}}
+	cell,err:=NewAutomationOwnedReferenceCell("validate/byref-release",AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	descriptor:=AutomationValue{VARTYPE:AutomationVTUnknown|AutomationVTByRef,Reference:cell}
+	if err:=descriptor.Validate();err==nil || !strings.Contains(err.Error(),wantErr.Error()) {
+		t.Fatalf("Validate error=%v, want owned snapshot Release failure",err)
+	}
+	if err:=cell.Close();err!=nil {t.Fatalf("close source cell: %v",err)}
+	if source.closed!=1 {t.Fatalf("source Close count=%d, want 1",source.closed)}
+}
