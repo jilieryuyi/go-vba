@@ -393,3 +393,105 @@ func TestUDTArrayFieldPropertyGetRejectsForeignNestedIdentityWithoutMutation(t *
 		t.Fatalf("failed Property Get assignment changed retained nested value = %v, %v; want 271", value, valueErr)
 	}
 }
+
+// A rejected Property Get array assignment must release the getter's temporary
+// object-reference graph while leaving the source property's graph usable.
+func TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	holderModule := &ast.Module{
+		Name: "UDTArrayPropertyGetOwnershipHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValues", Type: variantType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Values", ReturnType: variantType, Body: parseStatementsForContext("Values = mValues")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Values", Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mValues = value")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	module := &ast.Module{
+		Name: "UDTArrayPropertyGetOwnershipTarget",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{udtField("Value", "Long"), {Name: "Child", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
+			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{{Name: "Leaf", Type: udtType("LeafRecord")}}},
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{{Name: "Items", Type: udtType("ItemRecord"), IsArray: true}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "target", Type: udtType("ContainerRecord")}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register target module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReDim target.Items(4 To 4)\ntarget.Items(4).Leaf.Value = 808")); err != nil {
+		t.Fatalf("initialize destination: %v", err)
+	}
+
+	objectState := &environmentOwnedObjectState{}
+	foreignLeaf := runtime.UserDefinedValueWithIdentity("LeafRecord", "{FOREIGN-PROJECT}.leafrecord", map[string]runtime.Variant{
+		"Value": runtime.Long(29),
+		"Child": runtime.ObjectValue(&environmentOwnedObject{state: objectState}),
+	})
+	item := runtime.UserDefinedValueWithIdentity("ItemRecord", ctx.userTypeIdentity("ItemRecord"), map[string]runtime.Variant{"Leaf": foreignLeaf})
+	incomingArray, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, item)
+	if err != nil {
+		t.Fatalf("construct object-bearing foreign array: %v", err)
+	}
+	if err := ctx.DeclareVariable("incoming", incomingArray); err != nil {
+		t.Fatalf("declare incoming Variant array: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New UDTArrayPropertyGetOwnershipHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Values = incoming")); err != nil {
+		t.Fatalf("store incoming array: %v", err)
+	}
+
+	clonesBefore, releasesBefore := objectState.clones, objectState.releases
+	err = ctx.ExecuteModule(module.Name, parseStatementsForContext("target.Items = holder.Values"))
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("rejected Property Get assignment = %v, want ErrUDTTypeMismatch", err)
+	}
+	if gotClones, gotReleases := objectState.clones-clonesBefore, objectState.releases-releasesBefore; gotClones != gotReleases {
+		t.Fatalf("rejected getter left temporary object references unbalanced: AddRef delta=%d Release delta=%d", gotClones, gotReleases)
+	}
+
+	// The source property's stored graph must remain usable after the rejected
+	// assignment has cleaned up the getter result.
+	returned, err := ctx.Evaluate(parseExpressionForContext("holder.Values"))
+	if err != nil {
+		t.Fatalf("read source property after rejection: %v", err)
+	}
+	returnedItem, err := returned.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatalf("read returned array item: %v", err)
+	}
+	leaf, err := returnedItem.Field("Leaf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := leaf.Field("Child")
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := child.Object()
+	if err != nil {
+		t.Fatalf("source property nested object became invalid: %v", err)
+	}
+	if owned, ok := object.(*environmentOwnedObject); !ok || owned.state != objectState {
+		t.Fatalf("source property nested object = %T, want original owned object", object)
+	}
+	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
+		t.Fatalf("release subsequent getter result: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if objectState.clones != objectState.releases {
+		t.Fatalf("object references unbalanced after teardown: AddRef=%d Release=%d", objectState.clones, objectState.releases)
+	}
+}
