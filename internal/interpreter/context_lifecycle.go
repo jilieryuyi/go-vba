@@ -76,6 +76,21 @@ func (c *EvaluationContext) Close() error {
 		result = errors.Join(result, fmt.Errorf("close project files: %w", err))
 	}
 
+	// Procedure activations normally close during invocation unwind. If a
+	// host Release failed while a Go panic was propagating, the activation is
+	// retained here so context teardown can retry it before closing parents.
+	pendingFrames := c.pendingFrameCleanup[:0]
+	for _, frame := range c.pendingFrameCleanup {
+		if frame == nil {
+			continue
+		}
+		if err := frame.Close(); err != nil {
+			pendingFrames = append(pendingFrames, frame)
+			result = errors.Join(result, fmt.Errorf("retry procedure activation cleanup: %w", err))
+		}
+	}
+	c.pendingFrameCleanup = pendingFrames
+
 	// The module reset helper already implements retry-safe Static cleanup.
 	if err := c.ResetAllModuleStaticLocals(); err != nil {
 		result = errors.Join(result, err)
@@ -158,6 +173,7 @@ func (c *EvaluationContext) Close() error {
 	}
 
 	c.classInstances = nil
+	c.pendingFrameCleanup = nil
 	c.modules = make(map[string]*moduleRuntime)
 	c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
 	c.openFiles = make(map[int]*vbaOpenFile)
