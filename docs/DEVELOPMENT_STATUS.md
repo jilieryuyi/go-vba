@@ -13263,3 +13263,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Property Let/Set and class field paths continue to require targeted end-to-end tests for temporary values and setter error exits; this pass focused on the runtime's concrete `Variant.SetField` ownership hole.
 - Latest workflow: 47643336022 completed/failure. Job step details unavailable; test execution unverified.
 - Remaining design gap: runtime composite containers (`Variant` arrays and UDTs) currently report an old-value release failure after replacement but do not retain a retry queue comparable to interpreter variables. A container-level cleanup ownership design is needed before claiming full retry safety.
+
+
+## 2026-12-06 continuation — composite-container deferred cleanup
+
+- `e302932c` introduces `objectReferenceCleanupState` for runtime Variant containers. If releasing a replaced array element or UDT field fails after the replacement commits, the old owned value remains in the container's pending cleanup state rather than becoming unreachable.
+- Subsequent array/field assignments retry pending releases before acquiring and committing another replacement. `CloseOwnedObjectReferences` also retries pending cleanup; successful releases are removed, failed values remain queued.
+- `Variant.Clone()` explicitly drops the cleanup-state pointer: borrowed clones must not acquire the original container's deferred-release responsibility. Direct copies of the owning container share the state so cleanup responsibility is not silently lost by a value copy.
+- `ca0bbdb9` adds tests for array retry on next assignment, UDT retry on explicit close, idempotent repeated close after successful retry, and borrowed-clone isolation.
+- Workflow: 47643595403 completed/failure. Step details unavailable; execution is unverified.
+- Remaining review: consider synchronization expectations for shared cleanup state and ensure all owning-container copy paths preserve the state while semantic clones do not. Also add retry coverage for a nested composite old value and cleanup errors aggregated with current-value close errors.
