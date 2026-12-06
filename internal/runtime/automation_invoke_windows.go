@@ -45,6 +45,9 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	if err != nil {
 		return Variant{}, err
 	}
+	if _, err := scope.Own(parameters.CloseTransactions); err != nil {
+		return Variant{}, errors.Join(fmt.Errorf("register ByRef transaction cleanup: %w", err), parameters.CloseTransactions())
+	}
 	result := &NativeAutomationVariantArg{initialized: true}
 	if err := ownNativeInvokeResult(scope, result); err != nil {
 		return Variant{}, err
