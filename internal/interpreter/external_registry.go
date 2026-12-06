@@ -568,6 +568,9 @@ func (c *EvaluationContext) projectExternalDispatchResult(value runtime.Variant,
 				ErrInvalidInterfaceImplementation, object, actual, definition.Name, identityKey)
 		}
 	}
+	if identityKey != "" {
+		return c.QueryExternalInterfaceByIdentity(value, identityKey)
+	}
 	return c.QueryExternalInterface(value, definition.Name)
 }
 
