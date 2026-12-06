@@ -76,7 +76,6 @@ func TestBuildNativeAutomationVariantArgTransfersBSTRToVariantClear(t *testing.T
 func TestBuildNativeAutomationVariantArgRejectsUnsupportedPayloadKinds(t *testing.T) {
 	cases := []AutomationValue{
 		{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}},
-		{VARTYPE: AutomationVTDispatch, Value: nil},
 		{VARTYPE: AutomationVTDecimal, Value: "1/2"},
 	}
 	for _, value := range cases {
@@ -400,4 +399,71 @@ func TestBuildNativeAutomationVariantArgClosedScopeRetriesLateBSTRCleanupOnce(t 
 	if calls != 2 {
 		t.Fatalf("VariantClear repeated after successful retry: calls=%d, want 2", calls)
 	}
+}
+
+
+func TestBuildNativeAutomationVariantArgRetainsDispatchAndUnknownReferences(t *testing.T) {
+	originalAddRef, originalRelease, originalClear := nativeCOMAddRefCall, nativeCOMReleaseCall, variantClearCall
+	defer func() {
+		nativeCOMAddRefCall, nativeCOMReleaseCall, variantClearCall = originalAddRef, originalRelease, originalClear
+	}()
+
+	for _, kind := range []AutomationVARTYPE{AutomationVTDispatch, AutomationVTUnknown} {
+		t.Run(map[AutomationVARTYPE]string{AutomationVTDispatch: "dispatch", AutomationVTUnknown: "unknown"}[kind], func(t *testing.T) {
+			vtable := [3]uintptr{1, 2, 3}
+			object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+			pointer := uintptr(unsafe.Pointer(&object[0]))
+			addRefs, releases := 0, 0
+			nativeCOMAddRefCall = func(_ uintptr, got uintptr) uintptr {
+				if got != pointer { t.Fatalf("AddRef pointer=%#x want %#x", got, pointer) }
+				addRefs++
+				return uintptr(addRefs + 1)
+			}
+			nativeCOMReleaseCall = func(_ uintptr, got uintptr) {
+				if got != pointer { t.Fatalf("Release pointer=%#x want %#x", got, pointer) }
+				releases++
+			}
+			var payload any
+			var closeOriginal func() error
+			if kind == AutomationVTDispatch {
+				reference := &NativeAutomationDispatchReference{pointer: pointer}
+				payload = reference
+				closeOriginal = reference.Close
+			} else {
+				reference := &NativeAutomationUnknownReference{pointer: pointer}
+				payload = reference
+				closeOriginal = reference.Close
+			}
+			variantClearCall = func(address uintptr) uintptr {
+				layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+				if AutomationVARTYPE(layout.vt) != kind { t.Fatalf("VariantClear VARTYPE=%#x want %#x", layout.vt, kind) }
+				got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+				if got != pointer { t.Fatalf("VariantClear interface pointer=%#x want %#x", got, pointer) }
+				nativeCOMReleaseCall(3, got)
+				layout.vt = uint16(AutomationVTEmpty)
+				clear(layout.unionBytes())
+				return 0
+			}
+			var scope AutomationResourceScope
+			value, err := BuildNativeAutomationVariantArg(AutomationValue{VARTYPE: kind, Value: payload}, &scope)
+			if err != nil { t.Fatal(err) }
+			if value.VARTYPE() != uint16(kind) { t.Fatalf("VARTYPE=%#x want %#x", value.VARTYPE(), kind) }
+			if got := uintptr(binary.LittleEndian.Uint64(value.layout.unionBytes())); got != pointer { t.Fatalf("marshalled pointer=%#x want %#x", got, pointer) }
+			if addRefs != 1 { t.Fatalf("AddRef calls=%d want 1", addRefs) }
+			if err := scope.Close(); err != nil { t.Fatalf("temporary VARIANT cleanup: %v", err) }
+			if releases != 1 { t.Fatalf("temporary VARIANT Release calls=%d want 1", releases) }
+			if value.VARTYPE() != uint16(AutomationVTEmpty) { t.Fatalf("VariantClear left VARTYPE %#x", value.VARTYPE()) }
+			if err := closeOriginal(); err != nil { t.Fatalf("close original reference: %v", err) }
+			if releases != 2 { t.Fatalf("total Release calls=%d want 2", releases) }
+		})
+	}
+}
+
+func TestBuildNativeAutomationVariantArgMarshalsNothingAsNullDispatch(t *testing.T) {
+	var scope AutomationResourceScope
+	value, err := BuildNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTDispatch}, &scope)
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE() != uint16(AutomationVTDispatch) { t.Fatalf("VARTYPE=%#x want VT_DISPATCH", value.VARTYPE()) }
+	if got := binary.LittleEndian.Uint64(value.layout.unionBytes()); got != 0 { t.Fatalf("Nothing pointer=%#x want NULL", got) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
