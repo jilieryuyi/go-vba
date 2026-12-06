@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — UDT field ByRef panic unwind
+
+- Added `TestNestedUDTFieldByRefMutationSurvivesHostPanicUnwind`: a nested UDT field is passed through two ByRef procedure frames, mutated, then a Host callback panics. The test asserts the caller's field retains the committed write and interpreter call state is restored.
+- Commits: `672675be` (UDT panic regression), `a14038ae` (devlog update).
+- Combined with the array-element panic test and repeated Activation cleanup retry coverage from this batch.
+- Not execution-verified; latest Actions still fails before runner allocation.
+- Next: Host indexed-property l-value panic unwind, especially when Release fails during unwind.
+
+---
+
 ## 2026-12-06 continuation — ByRef panic unwind and repeated activation retry
 
 - Added `TestNestedArrayElementByRefMutationSurvivesHostPanicUnwind`: nested ByRef mutation is committed before Host panic; original panic propagates; caller array value remains updated; procedure/call state is restored.
