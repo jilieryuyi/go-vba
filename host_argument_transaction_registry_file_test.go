@@ -235,3 +235,43 @@ func TestFileHostArgumentTransactionRegistryInstancesShareFreshState(t *testing.
 		t.Fatalf("first instance did not observe second instance update: (%+v, %v), want %+v", refreshed, err, decided)
 	}
 }
+
+
+func TestFileHostArgumentTransactionRegistryKeepsStateAfterPostRenameError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.json")
+	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := newRegistryTestID(t, "post-rename-error")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	postCommitErr := errors.New("directory sync failed after rename")
+	registry.writeSnapshot = func(path string, data []byte) (bool, error) {
+		renamed, err := writeHostArgumentTransactionRegistrySnapshot(path, data)
+		if err != nil {
+			return renamed, err
+		}
+		return true, postCommitErr
+	}
+	_, err = registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
+	if !errors.Is(err, postCommitErr) {
+		t.Fatalf("CompareAndTransition error = %v, want post-rename error", err)
+	}
+	// Rename crossed the durable replacement point. Rolling memory back here
+	// would make this live instance contradict the file it just published.
+	got, err := registry.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got.State != HostArgumentTransactionResolutionCommitDecided {
+		t.Fatalf("in-memory state after post-rename error = (%+v, %v)", got, err)
+	}
+	reopened, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	durable, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil || durable != got {
+		t.Fatalf("reopened state = (%+v, %v), want %+v", durable, err, got)
+	}
+}
