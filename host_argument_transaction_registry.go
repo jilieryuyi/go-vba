@@ -19,6 +19,10 @@ var ErrHostArgumentTransactionStateConflict = errors.New("govba: Host argument t
 // or a transition that violates the recovery state machine.
 var ErrInvalidHostArgumentTransactionState = errors.New("govba: invalid Host argument transaction state")
 
+// ErrHostArgumentTransactionAbortEvidenceRequired indicates that Unknown cannot
+// be resolved as Aborted without an authoritative, auditable proof.
+var ErrHostArgumentTransactionAbortEvidenceRequired = errors.New("govba: authoritative abort evidence is required")
+
 // HostArgumentTransactionOperationRegistry atomically reserves operation IDs
 // and stores recovery state. Implementations used for crash recovery must be
 // durable and must atomically couple registry transitions with Host publication.
@@ -213,9 +217,60 @@ func validHostArgumentTransactionTransition(from, to HostArgumentTransactionReso
 		return to == HostArgumentTransactionResolutionCommitted ||
 			to == HostArgumentTransactionResolutionUnknown
 	case HostArgumentTransactionResolutionUnknown:
-		return to == HostArgumentTransactionResolutionCommitted ||
-			to == HostArgumentTransactionResolutionAborted
+		return to == HostArgumentTransactionResolutionCommitted
 	default:
 		return false
 	}
 }
+
+
+// ResolveUnknownHostArgumentTransactionAsAborted is the only supported
+// Unknown -> Aborted path. The evidence is persisted in the same critical
+// section as the terminal transition so a durable implementation can make
+// the state change and its audit trail atomic.
+func (r *MemoryHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumentTransactionAsAborted(
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+	evidence HostArgumentTransactionAbortEvidence,
+) (HostArgumentTransactionResolution, error) {
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	evidence.Authority = strings.TrimSpace(evidence.Authority)
+	evidence.Reference = strings.TrimSpace(evidence.Reference)
+	if evidence.Authority == "" || evidence.Reference == "" {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionAbortEvidenceRequired
+	}
+	key := hostArgumentTransactionRegistryKey{
+		domainIdentity: strings.TrimSpace(domainIdentity),
+		operationID: operationID,
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	existing, ok := r.operations[key]
+	if !ok {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound
+	}
+	current := existing.resolution
+	if current.Fingerprint != requestFingerprint {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
+	}
+	if current.State != HostArgumentTransactionResolutionUnknown {
+		return current, ErrHostArgumentTransactionStateConflict
+	}
+	if current.CommitDecisionRecorded {
+		return current, fmt.Errorf("%w: operation has an irreversible commit decision", ErrInvalidHostArgumentTransactionState)
+	}
+	if current.AbortEvidenceAuthority != "" || current.AbortEvidenceReference != "" {
+		return current, ErrHostArgumentTransactionStateConflict
+	}
+	current.State = HostArgumentTransactionResolutionAborted
+	current.AbortEvidenceAuthority = evidence.Authority
+	current.AbortEvidenceReference = evidence.Reference
+	existing.resolution = current
+	r.operations[key] = existing
+	return current, nil
+}
+
+var _ HostArgumentTransactionUnknownAbortResolver = (*MemoryHostArgumentTransactionOperationRegistry)(nil)
