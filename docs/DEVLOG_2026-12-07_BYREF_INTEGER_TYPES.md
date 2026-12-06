@@ -19,3 +19,7 @@ The conversion into VBA Variant storage is also covered: VT_I1 maps to Integer, 
 ## VT_ERROR ByRef
 
 Added native VT_ERROR ByRef support. SCODE values are marshalled through their exact 32-bit signed payload and round-trip without conversion to VT_I4. A Windows regression case covers a negative DISP_E_MEMBERNOTFOUND value.
+
+## VT_DECIMAL ByRef
+
+Added the 16-byte OLE DECIMAL ByRef cell layout (reserved/scale/sign/Hi32/Lo64), including exact rational conversion with the DECIMAL 96-bit magnitude and scale limits. The cell allocation is 16 bytes, distinct from the 24-byte VARIANT allocation. Windows regression tests cover the maximum 96-bit negative magnitude, layout bytes, round-trip decoding and rejection beyond 28 decimal places.

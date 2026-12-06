@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"runtime"
 	"syscall"
 	"time"
@@ -76,7 +77,7 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		return nil, fmt.Errorf("native ByRef builder requires a VT_BYREF reference descriptor")
 	}
 	base := value.VARTYPE &^ AutomationVTByRef
-	if base != AutomationVTVariant && base != AutomationVTBSTR && base != AutomationVTDispatch && base != AutomationVTUnknown && base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
+	if base != AutomationVTVariant && base != AutomationVTDecimal && base != AutomationVTBSTR && base != AutomationVTDispatch && base != AutomationVTUnknown && base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
 		return nil, fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
 	}
 	if initial != nil {
@@ -89,6 +90,7 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	// allocation to cover the largest supported scalar payload.
 	size := uintptr(8)
 	if base == AutomationVTVariant { size = unsafe.Sizeof(nativeVARIANTARGLayout{}) }
+	if base == AutomationVTDecimal { size = 16 }
 	if err := procCoTaskMemAlloc.Find(); err != nil { return nil, err }
 	pointer, _, callErr := procCoTaskMemAlloc.Call(size)
 	if pointer == 0 {
@@ -116,7 +118,7 @@ func nativeAutomationByRefScalarSupported(value AutomationVARTYPE) bool {
 	switch value {
 	case AutomationVTI1, AutomationVTUI1, AutomationVTI2, AutomationVTUI2,
 		AutomationVTI4, AutomationVTUI4, AutomationVTI8, AutomationVTUI8,
-		AutomationVTError, AutomationVTBool, AutomationVTR4, AutomationVTR8, AutomationVTDate, AutomationVTCurrency:
+		AutomationVTError, AutomationVTDecimal, AutomationVTBool, AutomationVTR4, AutomationVTR8, AutomationVTDate, AutomationVTCurrency:
 		return true
 	default:
 		return false
@@ -161,6 +163,10 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		}
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(dispatchPointer))
 		return nil
+	}
+	if argument.base == AutomationVTDecimal {
+		if value.VARTYPE != AutomationVTDecimal { return fmt.Errorf("native ByRef storage expects VT_DECIMAL, got %#x", value.VARTYPE) }
+		return writeNativeAutomationDecimal(argument.pointer, value.Value.(string))
 	}
 	if argument.base == AutomationVTBSTR {
 		bstr, err := AutomationValueToBSTR(value)
@@ -279,6 +285,11 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		}
 		binary.LittleEndian.PutUint64(bytes, 0)
 		return AutomationValue{VARTYPE:AutomationVTDispatch, Value:reference}, nil
+	}
+	if argument.base == AutomationVTDecimal {
+		decimal, err := readNativeAutomationDecimal(argument.pointer)
+		if err != nil { return AutomationValue{}, err }
+		return AutomationValue{VARTYPE:AutomationVTDecimal, Value:decimal}, nil
 	}
 	if argument.base == AutomationVTBSTR {
 		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
@@ -541,4 +552,46 @@ func zeroAutomationByRefValue(base AutomationVARTYPE) (AutomationValue, error) {
 	value, err := zeroAutomationByRefVariant(base)
 	if err != nil { return AutomationValue{}, err }
 	return VariantToAutomationValue(value)
+}
+
+// DECIMAL is a 16-byte OLE structure: reserved, scale, sign, Hi32, Lo64.
+// VT_DECIMAL ByRef points to DECIMAL itself, not to the VARIANT union.
+func writeNativeAutomationDecimal(pointer uintptr, text string) error {
+	if pointer == 0 { return fmt.Errorf("nil native DECIMAL pointer") }
+	rational, ok := new(big.Rat).SetString(text)
+	if !ok { return fmt.Errorf("invalid VT_DECIMAL value %q", text) }
+	denominator := new(big.Int).Set(rational.Denom())
+	magnitude := new(big.Int).Abs(new(big.Int).Set(rational.Num()))
+	var scale uint8
+	found := false
+	for candidate := uint8(0); candidate <= 28; candidate++ {
+		factor := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(candidate)), nil)
+		product := new(big.Int).Mul(magnitude, factor)
+		quotient, remainder := new(big.Int).QuoRem(product, denominator, new(big.Int))
+		if remainder.Sign() == 0 { magnitude = quotient; scale = candidate; found = true; break }
+	}
+	if !found { return fmt.Errorf("VT_DECIMAL value %q exceeds 28 decimal places", text) }
+	if magnitude.BitLen() > 96 { return fmt.Errorf("VT_DECIMAL value %q exceeds 96-bit magnitude", text) }
+	bytes := unsafe.Slice((*byte)(unsafe.Pointer(pointer)), 16)
+	clear(bytes)
+	bytes[2] = scale
+	if rational.Sign() < 0 { bytes[3] = 0x80 }
+	binary.LittleEndian.PutUint32(bytes[4:8], uint32(new(big.Int).Rsh(new(big.Int).Set(magnitude), 64).Uint64()))
+	binary.LittleEndian.PutUint64(bytes[8:16], new(big.Int).And(magnitude, new(big.Int).SetUint64(^uint64(0))).Uint64())
+	return nil
+}
+
+func readNativeAutomationDecimal(pointer uintptr) (string, error) {
+	if pointer == 0 { return "", fmt.Errorf("nil native DECIMAL pointer") }
+	bytes := unsafe.Slice((*byte)(unsafe.Pointer(pointer)), 16)
+	scale := bytes[2]
+	if scale > 28 { return "", fmt.Errorf("invalid native DECIMAL scale %d", scale) }
+	if bytes[3] != 0 && bytes[3] != 0x80 { return "", fmt.Errorf("invalid native DECIMAL sign %#x", bytes[3]) }
+	magnitude := new(big.Int).SetUint64(binary.LittleEndian.Uint64(bytes[8:16]))
+	hi := new(big.Int).SetUint64(uint64(binary.LittleEndian.Uint32(bytes[4:8])))
+	hi.Lsh(hi, 64)
+	magnitude.Or(magnitude, hi)
+	if bytes[3] == 0x80 { magnitude.Neg(magnitude) }
+	denominator := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)
+	return new(big.Rat).SetFrac(magnitude, denominator).RatString(), nil
 }

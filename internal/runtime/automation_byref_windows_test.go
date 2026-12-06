@@ -1145,3 +1145,23 @@ func TestNativeAutomationByRefErrorCodeRoundTrip(t *testing.T) {
 	if got.VARTYPE!=AutomationVTError || got.Value!=code { t.Fatalf("error result=%#v want SCODE %#x",got,uint32(code)) }
 	if err:=scope.Close(); err!=nil { t.Fatalf("scope Close: %v",err) }
 }
+
+func TestNativeAutomationByRefDecimalRoundTripAndLayout(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-decimal", AutomationValue{VARTYPE:AutomationVTDecimal, Value:"-79228162514264337593543950335"})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDecimal); if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor,&scope); if err != nil { t.Fatalf("build native Decimal ByRef: %v",err) }
+	bytes:=unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())),16)
+	if bytes[2]!=0 || bytes[3]!=0x80 { t.Fatalf("DECIMAL scale/sign = %d/%#x",bytes[2],bytes[3]) }
+	if binary.LittleEndian.Uint32(bytes[4:8])!=0xffffffff || binary.LittleEndian.Uint64(bytes[8:16])!=0xffffffffffffffff { t.Fatalf("unexpected 96-bit DECIMAL magnitude: %x",bytes) }
+	got,err:=argument.readNative(); if err!=nil { t.Fatal(err) }
+	if got.VARTYPE!=AutomationVTDecimal || got.Value!="-79228162514264337593543950335" { t.Fatalf("round trip = %#v",got) }
+	if err:=scope.Close(); err!=nil { t.Fatalf("scope Close: %v",err) }
+}
+
+func TestNativeAutomationByRefDecimalRejectsUnrepresentableScale(t *testing.T) {
+	var storage [16]byte
+	err:=writeNativeAutomationDecimal(uintptr(unsafe.Pointer(&storage[0])),"0.00000000000000000000000000001")
+	if err==nil { t.Fatal("expected scale overflow error") }
+}
