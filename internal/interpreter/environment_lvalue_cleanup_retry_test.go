@@ -4,7 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/runtime"\n\t"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 type lvalueCleanupRetryState struct {
