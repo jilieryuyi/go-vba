@@ -40,6 +40,54 @@ const (
 	hostArgumentTransactionCommitOutcomeUnknown
 )
 
+// HostArgumentTransactionOutcome is a snapshot of the terminal lifecycle of
+// one Host ByRef transaction. It is attached to HostArgumentTransactionError
+// whenever execution or transaction cleanup fails, so callers can distinguish
+// a definite commit failure from an unknown publication outcome and cleanup
+// failures without parsing error strings.
+type HostArgumentTransactionOutcome struct {
+	State                 string
+	CommitAttempted       bool
+	CommitSucceeded       bool
+	CommitOutcomeUnknown  bool
+	CommitError           error
+	RollbackAttempted     bool
+	RollbackSucceeded     bool
+	RollbackError         error
+	CloseAttempted        bool
+	CloseSucceeded        bool
+	CloseError            error
+	PrimaryError          error
+}
+
+// HostArgumentTransactionError preserves the primary invocation error and all
+// transaction cleanup errors while exposing the terminal outcome as structured
+// data. errors.Is and errors.As traverse every non-nil cause.
+type HostArgumentTransactionError struct {
+	Outcome HostArgumentTransactionOutcome
+}
+
+func (e *HostArgumentTransactionError) Error() string {
+	if e == nil {
+		return "Host argument transaction failed"
+	}
+	causes := []error{e.Outcome.PrimaryError, e.Outcome.CommitError, e.Outcome.RollbackError, e.Outcome.CloseError}
+	return errors.Join(causes...).Error()
+}
+
+func (e *HostArgumentTransactionError) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
+	causes := make([]error, 0, 3)
+	for _, cause := range []error{e.Outcome.PrimaryError, e.Outcome.RollbackError, e.Outcome.CloseError} {
+		if cause != nil {
+			causes = append(causes, cause)
+		}
+	}
+	return causes
+}
+
 type hostArgumentTransactionScope struct {
 	ctx context.Context
 	transaction runtime.HostArgumentTransaction
@@ -47,6 +95,15 @@ type hostArgumentTransactionScope struct {
 	stagedLocations map[string]bool
 	state hostArgumentTransactionState
 	closeAttempted bool
+	commitAttempted bool
+	commitSucceeded bool
+	commitOutcomeUnknown bool
+	commitErr error
+	rollbackAttempted bool
+	rollbackSucceeded bool
+	rollbackErr error
+	closeSucceeded bool
+	closeErr error
 }
 
 func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int, argumentIdentity map[int]string) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
@@ -283,41 +340,51 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 		}
 	}
 	s.state = hostArgumentTransactionCommitAttempted
+	s.commitAttempted = true
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			// A panic may happen after the adapter's publication point. The
 			// outcome is unknown, so do not issue another terminal operation.
 			s.state = hostArgumentTransactionCommitOutcomeUnknown
+			s.commitOutcomeUnknown = true
 			err = hostTransactionPanicError("Commit", recovered, true)
+			s.commitErr = err
 		}
 	}()
 	if err = s.transaction.Commit(s.ctx); err == nil {
 		s.state = hostArgumentTransactionCommitted
+		s.commitSucceeded = true
 		return nil
 	}
 	if errors.Is(err, runtime.ErrHostArgumentCommitOutcomeUnknown) {
 		s.state = hostArgumentTransactionCommitOutcomeUnknown
+		s.commitOutcomeUnknown = true
 	} else {
 		s.state = hostArgumentTransactionCommitFailed
 	}
+	s.commitErr = err
 	return err
 }
 
 func (s *hostArgumentTransactionScope) rollback() (err error) {
 	if s == nil || s.state != hostArgumentTransactionActive || s.closeAttempted { return nil }
+	s.rollbackAttempted = true
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			s.state = hostArgumentTransactionRollbackFailed
 			err = hostTransactionPanicError("Rollback", recovered, false)
+			s.rollbackErr = err
 		}
 	}()
 	cleanupContext := context.WithoutCancel(s.ctx)
 	err = s.transaction.Rollback(cleanupContext)
 	if err != nil {
 		s.state = hostArgumentTransactionRollbackFailed
+		s.rollbackErr = err
 		return err
 	}
 	s.state = hostArgumentTransactionRolledBack
+	s.rollbackSucceeded = true
 	return nil
 }
 
@@ -325,16 +392,66 @@ func (s *hostArgumentTransactionScope) close() (err error) {
 	if s == nil || s.closeAttempted { return nil }
 	s.closeAttempted = true
 	defer func() {
-		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("Close", recovered, false) }
+		if recovered := recover(); recovered != nil {
+			err = hostTransactionPanicError("Close", recovered, false)
+			s.closeErr = err
+		}
 	}()
-	return s.transaction.Close()
+	err = s.transaction.Close()
+	if err != nil {
+		s.closeErr = err
+		return err
+	}
+	s.closeSucceeded = true
+	return nil
 }
 
 func (s *hostArgumentTransactionScope) finish(primary error) error {
-	if s == nil { return primary }
-	rollbackErr := s.rollback()
-	closeErr := s.close()
-	return errors.Join(primary, rollbackErr, closeErr)
+	if s == nil {
+		return primary
+	}
+	s.rollback()
+	s.close()
+	if primary == nil && s.commitErr == nil && s.rollbackErr == nil && s.closeErr == nil {
+		return nil
+	}
+	return &HostArgumentTransactionError{Outcome: HostArgumentTransactionOutcome{
+		State:                hostArgumentTransactionStateName(s.state),
+		CommitAttempted:      s.commitAttempted,
+		CommitSucceeded:      s.commitSucceeded,
+		CommitOutcomeUnknown: s.commitOutcomeUnknown,
+		CommitError:          s.commitErr,
+		RollbackAttempted:    s.rollbackAttempted,
+		RollbackSucceeded:    s.rollbackSucceeded,
+		RollbackError:        s.rollbackErr,
+		CloseAttempted:       s.closeAttempted,
+		CloseSucceeded:       s.closeSucceeded,
+		CloseError:           s.closeErr,
+		PrimaryError:         primary,
+	}}
+}
+
+func hostArgumentTransactionStateName(state hostArgumentTransactionState) string {
+	switch state {
+	case hostArgumentTransactionActive:
+		return "active"
+	case hostArgumentTransactionCommitAttempted:
+		return "commit-attempted"
+	case hostArgumentTransactionCommitted:
+		return "committed"
+	case hostArgumentTransactionRolledBack:
+		return "rolled-back"
+	case hostArgumentTransactionBeginFailed:
+		return "begin-failed"
+	case hostArgumentTransactionRollbackFailed:
+		return "rollback-failed"
+	case hostArgumentTransactionCommitFailed:
+		return "commit-failed"
+	case hostArgumentTransactionCommitOutcomeUnknown:
+		return "commit-outcome-unknown"
+	default:
+		return "invalid"
+	}
 }
 
 func isNilHostTransactionCoordinator(coordinator runtime.HostArgumentTransactionCoordinator) bool {
