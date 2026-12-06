@@ -72,7 +72,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		if instance, ok := object.(*classInstance); ok {
 			return instance.memberCell(node.Name), nil
 		}
-		return hostMemberCell(object, node.Name)
+		return hostMemberCell(c, object, node.Name)
 	case *ast.CallExpression:
 		if node == nil {
 			return nil, ErrInvalidAssignment
@@ -142,7 +142,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			if err != nil {
 				return nil, err
 			}
-			return indexedMemberCell(object, member.Name, indices)
+			return indexedMemberCell(c, object, member.Name, indices)
 		}
 		if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok {
 			if base, lookupErr := c.findVisibleVariable(identifier.Name); lookupErr == nil {
