@@ -115,3 +115,18 @@ func TestParseModuleRejectsMissingImplementsTarget(t *testing.T) {
 		t.Fatalf("declarations after recovery = %d, want 1", len(module.Declarations))
 	}
 }
+
+func TestParseModuleProjectQualifiedImplements(t *testing.T) {
+	src := "Implements BridgeAlias.OwnerAlias.IReader\nPublic Sub Read()\nEnd Sub"
+	tokens, lexDiags := lexer.New(src).Scan()
+	if len(lexDiags) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiags)
+	}
+	module, diags := New(tokens).ParseModule("ReaderAdapter", ast.ClassModule)
+	if len(diags) != 0 {
+		t.Fatalf("parser diagnostics: %+v", diags)
+	}
+	if len(module.Implements) != 1 || module.Implements[0] != "BridgeAlias.OwnerAlias.IReader" {
+		t.Fatalf("qualified Implements = %#v", module.Implements)
+	}
+}
