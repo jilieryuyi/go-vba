@@ -4179,3 +4179,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 
 
 CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with the Go 1.23 test job and Windows native Automation job both unassigned (`runner_id=0`, empty steps). No test process ran; this is runner allocation infrastructure failure, not a passing or failing code test result.
+
+## 2026-12-07 continuation — Decimal SAFEARRAY through VARIANTARG buffer
+
+- Added an end-to-end native Automation regression for Decimal elements inside a two-dimensional SAFEARRAY passed through BuildNativeAutomationVariantArgBuffer and decoded through automationValueFromNativeVariantWithScope.
+- Assertions cover transferred SAFEARRAY pointer, VARTYPE, negative lower bound, dimension order, exact Decimal values, and idempotent resource-scope cleanup.
+- Test: TestNativeAutomationVariantArgBufferDecimalSafeArrayRoundTrip; devlog: docs/DEVLOG_2026-12-07_VARIANTARG_DECIMAL_SAFEARRAY.md.
+- Windows/amd64 execution remains pending a runner with actual test steps/logs; no pass is claimed.
+- Next: exercise the same ownership path when decoding fails after one or more SAFEARRAY elements have already been copied, including a transient COM Release failure during rollback.
