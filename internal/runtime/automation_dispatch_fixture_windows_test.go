@@ -1459,3 +1459,24 @@ func TestNativeAutomationUnknownReferenceRegisterTransfersCleanupToScope(t *test
 	runtime.KeepAlive(reference)
 	runtime.KeepAlive(object)
 }
+
+
+func TestNativeAutomationUnknownReferenceAddRefPointerHasIndependentLifetime(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	object.references++
+	reference, err := AdoptNativeAutomationUnknownReference(pointer)
+	if err != nil { t.Fatal(err) }
+	duplicate, err := reference.AddRefPointer()
+	if err != nil { t.Fatalf("AddRefPointer: %v", err) }
+	if duplicate != pointer || object.references != 3 {
+		t.Fatalf("duplicate=%#x refs=%d, want pointer %#x refs=3", duplicate, object.references, pointer)
+	}
+	if err := reference.Close(); err != nil { t.Fatalf("close wrapper: %v", err) }
+	if object.references != 2 { t.Fatalf("references after wrapper Close=%d, want 2", object.references) }
+	if err := releaseNativeAutomationInterface(duplicate); err != nil { t.Fatalf("release duplicated reference: %v", err) }
+	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
+	runtime.KeepAlive(reference)
+	runtime.KeepAlive(object)
+}
