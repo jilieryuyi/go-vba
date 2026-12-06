@@ -15,6 +15,7 @@ type executionFrame struct {
 	labels           map[string]int
 	pc               int
 	goSubReturnStack []goSubReturnFrame
+	resumeState       *resumeExecutionState
 }
 
 func newExecutionFrame(statements []ast.Statement, inheritedGoSubFrames []goSubReturnFrame) *executionFrame {
