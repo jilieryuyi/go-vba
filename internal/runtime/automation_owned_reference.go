@@ -35,6 +35,9 @@ func NewAutomationOwnedReferenceCell(identity string, initial AutomationValue) (
 	return &AutomationOwnedReferenceCell{identity: identity, owner: owner}, nil
 }
 
+// ownsAutomationReferenceSnapshots marks Read results as independently owned.
+func (*AutomationOwnedReferenceCell) ownsAutomationReferenceSnapshots() {}
+
 // Identity returns the stable alias identity for this reference slot.
 func (cell *AutomationOwnedReferenceCell) Identity() string {
 	if cell == nil { return "" }
