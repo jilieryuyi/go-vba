@@ -74,3 +74,11 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - `5e6d171f` adds a regression asserting both error identities and exactly one close of the partial lease.
 - This completes the explicit retain-result contract cases: successful non-nil lease, nil lease without error (rejected), and lease plus error (lease closed).
 - Workflow status: 47642982759 completed/failure. CI steps unavailable, execution unverified.
+
+
+## Follow-up: UDT field assignment replacement
+
+- `b4862e88` makes `Variant.SetField` use the same ownership-safe replacement sequence as array elements: declaration validation/coercion, transactional retain of the replacement tree, atomic field swap, then release of the old owned tree.
+- `d028c867` tests successful object replacement and retain-failure atomicity. The old field remains live if retaining the replacement fails.
+- A failure while releasing the old value is reported after commit, consistent with `SetArrayAt`; retry retention of failed-release resources remains a follow-up design item.
+- Workflow status: 47643205113 completed/failure. Job step details unavailable; no test pass is claimed.
