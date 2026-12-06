@@ -8,7 +8,6 @@
 - [ ] Add With + For / For Each repeated-fault and Exit control-flow coverage.
 - [x] Retain stable UDT storage cells for writable With receivers and route leading-dot assignments through UDT field cells.
 - [x] Preserve UDT With storage-cell references through Resume Next continuation replay.
-- [ ] Add With + For / For Each repeated-fault and Exit control-flow coverage.
 - [ ] Run focused tests and full Go 1.23 suites when Actions runners are available.
 
 ---
