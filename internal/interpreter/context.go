@@ -4395,8 +4395,8 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 		return c.assign(statement.Variable, next, ast.LetAssignment)
 	}
 
-	var runFromCurrent func() error
-	runFromCurrent = func() error {
+	var runFromCurrent func(*goSubFrameCursor) error
+	runFromCurrent = func(cursor *goSubFrameCursor) error {
 		for {
 			current, resolveErr := c.Resolve(statement.Variable)
 			if resolveErr != nil {
@@ -4449,7 +4449,7 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 						if advanceErr := advance(); advanceErr != nil {
 							return advanceErr
 						}
-						return runFromCurrent()
+						return runFromCurrent(cursor)
 					})
 				}
 				return bodyErr
@@ -4459,7 +4459,7 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 			}
 		}
 	}
-	return runFromCurrent()
+	return runFromCurrent(cursor)
 }
 
 func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) error {
@@ -4514,8 +4514,8 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 		next = enumerator.Next
 	}
 
-	var runRemaining func() error
-	runRemaining = func() error {
+	var runRemaining func(*goSubFrameCursor) error
+	runRemaining = func(cursor *goSubFrameCursor) error {
 		for {
 			element, more, nextErr := next()
 			if nextErr != nil {
@@ -4553,13 +4553,13 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 							return continuationErr
 						}
 					}
-					return runRemaining()
+					return runRemaining(cursor)
 				})
 			}
 			return bodyErr
 		}
 	}
-	return runRemaining()
+	return runRemaining(cursor)
 }
 
 func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, error) {
