@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — validate aliased ByRef VARTYPE consistency
+
+- Added a guard when multiple DISPPARAMS arguments map to the same AutomationReferenceCell: each descriptor's native VARTYPE must match the VARTYPE of the shared native ByRef argument.
+- This prevents malformed DISPPARAMS where aliases point at the same storage but advertise inconsistent VT_BYREF base types.
+- Added a regression using one caller reference aliased as VT_I4 and VT_BSTR. The builder must reject it and the test closes the partially populated scope.
+- Windows/amd64 execution remains unverified pending usable Actions job logs.
+
+
 ## 2026-12-06 continuation — nested COM release retry granularity
 
 - Added a nested SAFEARRAY-shaped AutomationValue graph regression with two interface wrappers and deliberately different Release outcomes.
