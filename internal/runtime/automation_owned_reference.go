@@ -15,6 +15,7 @@ type AutomationOwnedReferenceCell struct {
 	identity string
 	owner *AutomationOwnedValue
 	version uint64
+	closed bool
 }
 
 // NewAutomationOwnedReferenceCell adopts initial: after success the caller
@@ -42,6 +43,7 @@ func (cell *AutomationOwnedReferenceCell) Read() (AutomationValue, uint64, error
 	if cell == nil { return AutomationValue{}, 0, fmt.Errorf("owned Automation reference cell is nil") }
 	cell.mu.Lock()
 	defer cell.mu.Unlock()
+	if cell.closed || cell.owner == nil { return AutomationValue{}, cell.version, fmt.Errorf("owned Automation reference cell is closed") }
 	value, err := cell.owner.Snapshot()
 	return value, cell.version, err
 }
@@ -53,10 +55,16 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 	next, err := NewAutomationOwnedValue(value)
 	if err != nil { return err }
 	cell.mu.Lock()
+	if cell.closed {
+		cell.mu.Unlock()
+		_ = next.Close()
+		return fmt.Errorf("owned Automation reference cell is closed")
+	}
 	old := cell.owner
 	cell.owner = next
 	cell.version++
 	cell.mu.Unlock()
+	if old == nil { return nil }
 	return old.Close()
 }
 
@@ -64,8 +72,10 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 func (cell *AutomationOwnedReferenceCell) Close() error {
 	if cell == nil { return nil }
 	cell.mu.Lock()
+	if cell.closed { cell.mu.Unlock(); return nil }
 	owner := cell.owner
 	cell.owner = nil
+	cell.closed = true
 	cell.version++
 	cell.mu.Unlock()
 	if owner == nil { return nil }
@@ -112,6 +122,10 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 	sortAutomationOwnedReferenceCells(ordered)
 	for _, cell := range ordered { cell.mu.Lock() }
 	for _, cell := range ordered {
+		if cell.closed || cell.owner == nil {
+			for i := len(ordered)-1; i >= 0; i-- { ordered[i].mu.Unlock() }
+			return nil, fmt.Errorf("owned Automation reference cell %q is closed", cell.identity)
+		}
 		snapshot, err := cell.owner.Snapshot()
 		if err != nil {
 			for _, prior := range tx.snapshots { _ = prior.owner.Close() }
@@ -179,7 +193,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	sortAutomationOwnedReferenceCells(cells)
 	for _, cell := range cells { cell.mu.Lock() }
 	for cell, snapshot := range tx.snapshots {
-		if cell.version != snapshot.version {
+		if cell.closed || cell.version != snapshot.version {
 			for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
 			tx.closed = true
 			return errors.Join(fmt.Errorf("owned Automation transaction conflict at %q", cell.identity), tx.closePendingLocked())
@@ -213,7 +227,7 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 func (tx *AutomationOwnedReferenceTransaction) closePendingLocked() error {
 	var result error
 	for cell, owner := range tx.staged {
-		if owner != nil { result = errors.Join(result, fmt.Errorf("staged cell %q: %w", cell.identity, owner.Close())) }
+		if owner != nil { if err := owner.Close(); err != nil { result = errors.Join(result, fmt.Errorf("staged cell %q: %w", cell.identity, err)) } }
 	}
 	tx.staged = nil
 	result = errors.Join(result, tx.closeSnapshotsLocked())
@@ -223,7 +237,7 @@ func (tx *AutomationOwnedReferenceTransaction) closePendingLocked() error {
 func (tx *AutomationOwnedReferenceTransaction) closeSnapshotsLocked() error {
 	var result error
 	for cell, snapshot := range tx.snapshots {
-		result = errors.Join(result, fmt.Errorf("snapshot cell %q: %w", cell.identity, snapshot.owner.Close()))
+		if snapshot.owner != nil { if err := snapshot.owner.Close(); err != nil { result = errors.Join(result, fmt.Errorf("snapshot cell %q: %w", cell.identity, err)) } }
 	}
 	tx.snapshots = nil
 	return result
