@@ -3384,6 +3384,12 @@ func TestNewReferencedClassInstanceRejectsMissingAliasAndPrivateModule(t *testin
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := target.RegisterClassModule(&ast.Module{
+		Name: "UnexposedWidget",
+		Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := caller.RegisterProjectReference("Lib", target); err != nil {
 		t.Fatal(err)
@@ -3393,5 +3399,8 @@ func TestNewReferencedClassInstanceRejectsMissingAliasAndPrivateModule(t *testin
 	}
 	if _, err := caller.NewReferencedClassInstance([]string{"Lib"}, "HiddenWidget"); !errors.Is(err, ErrMemberNotAccessible) {
 		t.Fatalf("private class error = %v, want ErrMemberNotAccessible", err)
+	}
+	if _, err := caller.NewReferencedClassInstance([]string{"Lib"}, "UnexposedWidget"); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("unexposed class error = %v, want ErrMemberNotAccessible", err)
 	}
 }
