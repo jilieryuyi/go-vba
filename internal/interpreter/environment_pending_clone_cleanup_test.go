@@ -147,3 +147,42 @@ func TestEnvironmentGetOwnedRetainsFailedPartialCloneCleanup(t *testing.T) {
 		t.Fatalf("after Close: clone attempts=%d Release attempts=%d pending=%d, want 2, 3, 0", state.cloneAttempts, state.attempts, len(env.pendingCloneCleanup))
 	}
 }
+
+var errPartialCloneHookPanic = errors.New("clone hook panicked")
+
+type successfulCloneCleanupSource struct {
+	state *partialCloneCleanupState
+}
+
+func (o *successfulCloneCleanupSource) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &partialCloneCleanupObject{state: o.state}, nil
+}
+
+type panicCloneCleanupSource struct{}
+
+func (o *panicCloneCleanupSource) CloneAutomationObjectReference() (runtime.Object, error) {
+	panic(errPartialCloneHookPanic)
+}
+
+func TestEnvironmentDeclareRetainsRollbackCleanupAfterClonePanic(t *testing.T) {
+	env := NewEnvironment()
+	state := &partialCloneCleanupState{}
+	value := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(&successfulCloneCleanupSource{state: state}),
+		runtime.ObjectValue(&panicCloneCleanupSource{}),
+	})
+
+	err := env.Declare("items", value, false)
+	if !errors.Is(err, errPartialCloneHookPanic) || !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("Declare error = %v, want clone panic and rollback Release errors", err)
+	}
+	if state.attempts != 1 || len(env.pendingCloneCleanup) != 1 {
+		t.Fatalf("after panic rollback: Release attempts=%d pending=%d, want 1 and 1", state.attempts, len(env.pendingCloneCleanup))
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	if state.attempts != 2 || len(env.pendingCloneCleanup) != 0 {
+		t.Fatalf("after Close: Release attempts=%d pending=%d, want 2 and 0", state.attempts, len(env.pendingCloneCleanup))
+	}
+}
