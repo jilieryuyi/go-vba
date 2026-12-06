@@ -1928,3 +1928,7 @@ Next:
 - The malformed two-element SAFEARRAY fixture now injects a failed cleanup for the second element's temporary IDispatch VARIANT. It verifies first Close reports the failed cleanup but still clears the other element and destroys the original SAFEARRAY; second Close retries the retained temporary VARIANT and balances the COM reference. Commits: `c20233d3`, `840cb989`, `a24b2298`, `a4dbfe9e`, `2b8fd14f`.
 - CI run `47596981553` (run 9493) completed with both Go 1.23 jobs failed and no steps/log URLs. The test remains unverified; no local Windows execution or gofmt was run.
 - Next: audit EXCEPINFO deferred BSTR ownership and NativeAutomationVariantArgBuffer cleanup registration order, then add retryable cleanup coverage for scalar Invoke results.
+
+
+- Follow-up review found and fixed a late-registration double-clear hazard: `AutomationResourceScope.Own` already attempts cleanup immediately for a closed scope, so ElementWithScope must not issue a second VariantClear after Own returns its closed-scope error. Added a Windows regression asserting exactly one clear call. Commits `0fcbcfcc`, `e156a91d`.
+- CI for this regression commit: [{"id":47597081446,"status":"completed","conclusion":"failure","run_number":9497}].
