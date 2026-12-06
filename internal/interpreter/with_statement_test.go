@@ -482,3 +482,53 @@ func TestWithUDTImplicitArrayFieldElementReadWriteUsesLiveStorage(t *testing.T) 
 		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+func TestWithUDTArrayElementRetainsNestedFieldStorage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "WithUDTArrayElement",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Value", Type: longType},
+			}},
+			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Leaf", Type: &ast.TypeReference{Name: "LeafRecord"}},
+			}},
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{
+				{Name: "Items", Type: &ast.TypeReference{Name: "ItemRecord"}, IsArray: true},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "target", Type: &ast.TypeReference{Name: "ContainerRecord"}},
+				{Name: "observed", Type: longType},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	source := "ReDim target.Items(0 To 0)\n" +
+		"target.Items(0).Leaf.Value = 3\n" +
+		"With target.Items(0)\n" +
+		"  .Leaf.Value = .Leaf.Value + 4\n" +
+		"  observed = .Leaf.Value\n" +
+		"End With"
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(source)); err != nil {
+		t.Fatalf("execute With over UDT array element: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"target.Items(0).Leaf.Value": 7,
+		"observed":                   7,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", expression, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Fatalf("%s = %v, %v; want %d", expression, value, valueErr, want)
+		}
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
