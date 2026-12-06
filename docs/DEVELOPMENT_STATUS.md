@@ -3,7 +3,7 @@
 - Implemented read-only `Err.Erl`, populated from the failing statement's one-based AST source line.
 - `Err.Clear` resets Erl; source-less synthetic statements report 0.
 - Nested Resume continuation wrappers preserve the original inner fault line instead of replacing it with the enclosing block line.
-- Added tests for `Err.Raise` line reporting and clear/reset behavior. Verification pending; no passing CI result is claimed.
+- Added tests for `Err.Raise` line reporting, clear/reset behavior, source-less statements, and preservation of inner line numbers through nested If execution. Verification pending; no passing CI result is claimed.
 - Devlog: `docs/DEVLOG_2026-12-06_ERR_ERL.md`.
 
 ---
