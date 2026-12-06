@@ -5386,3 +5386,77 @@ func TestExternalMixedPositionalNamedByRefAliasesShareIdentityAcrossOptionalHole
 		t.Fatalf("caller shared variable after aliased writes = %d, want 22", got)
 	}
 }
+
+
+type multipleOptionalHoleDispatchHost struct {
+	request runtime.DispatchRequest
+}
+
+func (*multipleOptionalHoleDispatchHost) VBATypeName() string { return "IMultipleOptionalHoleWidget" }
+
+func (h *multipleOptionalHoleDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.request = request
+	return runtime.Empty(), nil
+}
+
+func TestExternalMultipleOptionalHolesPreserveNamedTrailingArgument(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-MULTIPLE-OPTIONAL-HOLES}", Version: "1.0", LCID: "0"},
+		Name: "ExternalMultipleOptionalHoles",
+		Types: []typelib.Type{{
+			Name: "IMultipleOptionalHoleWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Combine", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{
+					{Name: "first", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+					{Name: "second", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+					{Name: "last", Type: "Long", Direction: typelib.DirectionIn},
+				},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &multipleOptionalHoleDispatchHost{}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("host.Combine(, , last:=NextValue())")); err != nil {
+		t.Fatalf("execute call with multiple Optional holes: %v", err)
+	}
+	arguments := host.request.Arguments
+	if len(arguments) != 3 {
+		t.Fatalf("dispatch arguments = %#v, want three declaration-order slots", arguments)
+	}
+	for i := 0; i < 2; i++ {
+		if !arguments[i].Missing || arguments[i].Value.Kind() != runtime.MissingKind || !arguments[i].Optional || arguments[i].Reference != nil {
+			t.Errorf("optional hole %d = %#v, want Missing Optional without reference", i+1, arguments[i])
+		}
+	}
+	last := arguments[2]
+	if last.Name != "last" || last.Missing || !last.Named || last.Value.Kind() != runtime.LongKind {
+		t.Fatalf("trailing named argument = %#v", last)
+	}
+	if got, _ := last.Value.Int64(); got != 1 {
+		t.Fatalf("trailing named value = %d, want 1", got)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sequence.Int64(); got != 1 {
+		t.Fatalf("trailing expression evaluated %d times, want exactly once", got)
+	}
+}
