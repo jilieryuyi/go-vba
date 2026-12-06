@@ -114,3 +114,10 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - `b15915f8` adds a regression test that creates such an alias before mutation and verifies it can perform the later cleanup retry.
 - Combined with `7f9b1e0a` / `e408765d`, cleanup retries now preserve partial progress through nested composites and avoid re-closing successful siblings.
 - Latest workflow: 47644007196 completed/failure. Execution unverified because job step details are unavailable.
+
+
+## Follow-up: mutation progress during deferred cleanup
+
+- `59c4646c` lets valid array/UDT assignments proceed even when an earlier deferred release still fails. The cleanup error remains visible; replacement ownership is acquired before the new value is committed. Retain failure leaves the current value unchanged and joins any pending cleanup error.
+- `0089dc2d` adds a regression test covering repeated transient release failures while assignments continue, followed by successful cleanup recovery.
+- Latest workflow: 47644191319 completed/failure. Test execution remains unverified because job step output is unavailable.
