@@ -14028,3 +14028,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 新增 TestHostArgumentTransactionOperationsPreserveErrorPanicCauses，逐项验证 errors.Is 原始 cause 与操作上下文；Commit 额外验证 ErrHostArgumentCommitOutcomeUnknown 和未知结果状态，Rollback/Close 验证生命周期状态。
 - 测试提交：97d907cd3d33f118c0d48c44bc702b36b0331ce2；开发记录：11f782b06d7ff434b47d42ae1c13f2ef2770d24c。
 - 当前未取得可执行 Go 测试的 CI Runner；不得将该回归测试视为已通过。待 Runner 恢复后执行 gofmt、go test ./...、go test -race ./...、go vet ./...。
+
+
+## 2026-12-07 continuation — Host transaction lifecycle idempotency
+
+- 修复 rollback 对 nil scope context 的处理：清理阶段先回退到 context.Background，再使用 context.WithoutCancel，避免 nil context 引发二次 panic。
+- 新增终态矩阵回归：CommitAttempted、Committed、RolledBack、BeginFailed、RollbackFailed、CommitFailed、CommitOutcomeUnknown 均不得触发 Rollback，Close 只执行一次；重复 finish 不得重复清理。
+- 新增 active scope 重复 finish 测试，确保 Rollback / Close 各执行一次；新增 nil context rollback 测试。
+- 提交：运行时 760aeb5a；状态/幂等测试 94f10e4e、测试命名修正 f0e03923；开发记录 e036885f517d05acc30e1482346ca63d8e35ffe1。
+- 本轮尚无真实 Go 测试执行结果；后续需在 Runner 可用时执行 gofmt、go test ./...、go test -race ./...、go vet ./...。
