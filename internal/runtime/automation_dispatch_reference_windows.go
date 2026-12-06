@@ -39,21 +39,8 @@ func releaseNativeAutomationDispatch(pointer uintptr) error {
 // NewNativeAutomationDispatchReference acquires an owned reference by calling
 // IUnknown::AddRef on a borrowed IDispatch pointer.
 func NewNativeAutomationDispatchReference(borrowed uintptr) (*NativeAutomationDispatchReference, error) {
-	if borrowed == 0 {
-		return nil, fmt.Errorf("IDispatch pointer is NULL")
-	}
-	vtable := *(*uintptr)(unsafe.Pointer(borrowed))
-	if vtable == 0 {
-		return nil, fmt.Errorf("IDispatch vtable pointer is NULL")
-	}
-	addRef := *(*uintptr)(unsafe.Pointer(vtable + unsafe.Sizeof(uintptr(0))))
-	if addRef == 0 {
-		return nil, fmt.Errorf("IUnknown::AddRef vtable entry is NULL")
-	}
-	count := nativeCOMAddRefCall(addRef, borrowed)
-	runtime.KeepAlive(borrowed)
-	if count == 0 {
-		return nil, fmt.Errorf("IUnknown::AddRef returned zero")
+	if err := addRefNativeAutomationInterface(borrowed); err != nil {
+		return nil, fmt.Errorf("IUnknown::AddRef: %w", err)
 	}
 	return &NativeAutomationDispatchReference{pointer: borrowed}, nil
 }
