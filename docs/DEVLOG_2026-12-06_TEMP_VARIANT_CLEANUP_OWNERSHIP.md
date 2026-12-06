@@ -56,3 +56,14 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Removed the second cleanup attempt and added `TestNativeAutomationSafeArrayElementWithClosedScopeDoesNotDoubleClear`, which verifies a successful immediate cleanup is called exactly once.
 - Commits: `0fcbcfcc` (fix), `e156a91d` (regression test).
 - CI for test commit: [{"id":47597081446,"status":"completed","conclusion":"failure","run_number":9497}].
+
+
+## 2026-12-06 — EXCEPINFO deferred-fill callback contract and failure cleanup
+
+- Added an injectable `deferredEXCEPInfoFillCall` seam so the deferred callback contract can be tested without executing an arbitrary native function pointer.
+- Corrected Invoke handling to execute `pfnDeferredFillIn` only when `IDispatch::Invoke` returns `DISP_E_EXCEPTION` (`0x80020009`). A callback pointer supplied with success or an unrelated HRESULT is not invoked.
+- The callback pointer is cleared before the one-shot callback is invoked, preventing duplicate execution after callback failure. BSTR fields populated by a failing callback remain under the already-registered EXCEPINFO resource cleanup obligation.
+- Added Windows/amd64 regressions for callback HRESULT gating and for a callback that populates all three BSTR fields and then fails. The latter verifies the callback is not repeated, copied exception data remains readable, and the owning scope releases all BSTRs.
+- Commits: `5cfefe77` (callback seam and one-shot behavior), `3cb9b327` (failure cleanup regression), `1804642d` (DISP_E_EXCEPTION gating), `31369bb8` (gating regression).
+- No workflow run was returned for the latest test commit at inspection time. No local Windows test or gofmt was run; this batch is unverified.
+- Next: test scalar Invoke result VariantClear failure/retry, audit result decoding when `VT_BSTR` copy fails, and verify NativeAutomationVariantArgBuffer cleanup registration/transfer ordering on partial array marshalling.
