@@ -76,6 +76,18 @@ func (c *EvaluationContext) Close() error {
 		result = errors.Join(result, fmt.Errorf("close project files: %w", err))
 	}
 
+	// Host member argument/result temporaries are normally released at the
+	// invocation boundary. If a Release failed (including while a Host callback
+	// panicked), retain the exact Variant graph and retry before parent scopes.
+	pendingVariants := c.pendingVariantCleanup[:0]
+	for _, value := range c.pendingVariantCleanup {
+		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+			pendingVariants = append(pendingVariants, value)
+			result = errors.Join(result, fmt.Errorf("retry temporary Host value cleanup: %w", err))
+		}
+	}
+	c.pendingVariantCleanup = pendingVariants
+
 	// Procedure activations normally close during invocation unwind. If a
 	// host Release failed while a Go panic was propagating, the activation is
 	// retained here so context teardown can retry it before closing parents.
@@ -174,6 +186,7 @@ func (c *EvaluationContext) Close() error {
 
 	c.classInstances = nil
 	c.pendingFrameCleanup = nil
+	c.pendingVariantCleanup = nil
 	c.modules = make(map[string]*moduleRuntime)
 	c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
 	c.openFiles = make(map[int]*vbaOpenFile)
