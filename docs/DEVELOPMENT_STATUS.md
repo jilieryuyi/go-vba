@@ -1,3 +1,10 @@
+## CI observation — identity migration batch
+
+- GitHub Actions runs `47587711072` (run 9252) and `47587840057` (run 9254) both ended in failure for the Windows native Automation and Linux test jobs.
+- Both jobs returned no step summaries; downloading job logs returned `BlobNotFound`. The failure cause is therefore unknown and cannot be attributed to the code from available evidence.
+- Failed jobs were retried, but the retry also failed without retrievable logs. Treat all new tests as unverified until CI infrastructure/log access is restored or the suite is run locally.
+- The latest code change before this CI observation is `7fad6d5b`, correcting identity-member index keys to use `InvokeKind`; the devlog is `0d69e7f5`.
+
 ## 2026-12-06 — Identity member-index key correction
 
 - Found and corrected a mismatch: identity-qualified member lookup requests the inner key by `InvokeKind`, so both direct registration and batch registration now store identity-index entries under `string(Member.InvokeKind)`.
