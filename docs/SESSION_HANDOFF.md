@@ -2125,3 +2125,4 @@ Next:
 - Commits: c3f85cb9 (fix), 97774eab (regression test).
 - Verification: no Windows/amd64 execution was available. The prior workflow run 47600770443 returned failure for both jobs but exposed no steps/logs; this cannot establish whether the malformed test source was compiled. The import correction and new dispatch retry test remain unverified until a diagnosable Windows run succeeds.
 - Next: audit the remaining ownership handoffs in ByRef writeNative and Sync, especially replacement of an existing BSTR/SAFEARRAY value, caller writeback failure, and COM output pointer adoption. Run gofmt and cross-compilation/tests on a Windows runner before marking this batch complete.
+- Re-ran the failed jobs for workflow run 47600924177 after confirming the import correction was present on main. The retry again completed with both jobs marked failure and `steps=null` / `logs_url=null`; this remains non-diagnostic and the Windows tests are still unverified.
