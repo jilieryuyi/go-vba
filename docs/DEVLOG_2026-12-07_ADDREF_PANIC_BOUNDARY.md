@@ -128,3 +128,12 @@ At activation entry, direct ByRef storage cells are now refreshed before type/ra
 Regression test `TestByRefDynamicArrayRefreshesAfterLaterArgumentSideEffect` covers a one-dimensional dynamic array passed as the first ByRef argument while evaluation of the second argument calls a ByRef function that Erases that same array. The callee accepts the now-unallocated array as a two-dimensional ByRef parameter, ReDims it to rank two, and writes a value. This verifies both source-order argument evaluation and activation-entry validation against the current storage state.
 
 Validation: Actions run `47674287339` for commit `2942325` completed with both jobs failed, but GitHub returned no job steps or downloadable logs. Later commits in this batch have not yet produced a usable test result. No local test execution was possible because the repository is not available in the local container and outbound GitHub access previously failed. Treat the regression test and implementation as unverified until Go 1.23 tests can run.
+
+
+## UDT dynamic-array field ByRef refresh regression
+
+Commit `b701cc1` adds `TestByRefUDTArrayFieldRefreshesAfterLaterArgumentErasesIt`. This extends the activation-entry refresh scenario beyond a direct local array variable to a UDT field l-value proxy. The first argument binds `holder.Items` as a ByRef array; evaluation of the later argument calls a function that receives the same field ByRef and executes `Erase`. The target procedure then receives the now-unallocated field through its earlier ByRef binding, ReDims it to two dimensions, and writes through the field proxy. The test verifies the final value is 42.
+
+This exercises the existing `refreshByRefValue` opt-in on UDT field cells and protects the distinction between a stable l-value identity and a value snapshot that can become stale during subsequent argument evaluation.
+
+Validation: Actions run `47674773532` for commit `b701cc1` shows both Go 1.23 jobs failed; the jobs endpoint again returned no step details or logs. No local Go test result is available. This regression remains unverified until CI logs or a reproducible local run are available.
