@@ -980,10 +980,13 @@ func CloseOwnedObjectReferences(value Variant) error {
 	case ObjectKind:
 		object, err := value.Object()
 		if err != nil { return err }
-		if value.objectLease != nil { return value.objectLease.Close() }
-		if value.objectOwned { if owned, ok := object.(interface{ Close() error }); ok { return owned.Close() } }
-		if owned, ok := object.(interface{ Close() error }); ok {
-			return owned.Close()
+		if value.objectLease != nil {
+			return value.objectLease.Close()
+		}
+		if value.objectOwned {
+			if owned, ok := object.(interface{ Close() error }); ok {
+				return owned.Close()
+			}
 		}
 	case ArrayKind:
 		// Traverse storage directly: Elements/ArrayElementDefault return
