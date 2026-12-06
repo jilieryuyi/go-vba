@@ -13,6 +13,23 @@ func (v *identityView) VBAObjectIdentity() Object {
 	return v.target
 }
 
+
+type panickingIdentityView struct{}
+
+func (*panickingIdentityView) VBAObjectIdentity() Object {
+	panic("host identity callback failed")
+}
+
+func TestObjectIsConvertsIdentityProviderPanicToComparisonError(t *testing.T) {
+	left := ObjectValue(&panickingIdentityView{})
+	right := ObjectValue(&identityTestObject{value: 1})
+
+	_, err := ObjectIs(left, right)
+	if !errors.Is(err, ErrNotComparable) {
+		t.Fatalf("ObjectIs error = %v, want ErrNotComparable", err)
+	}
+}
+
 func TestObjectIsUnwrapsNestedIdentityViews(t *testing.T) {
 	concrete := &identityTestObject{value: 7}
 	first := &identityView{target: concrete}
