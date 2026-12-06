@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — generic COM interface Variant round-trip
+
+- Updated `NativeAutomationInterfaceReference` with the native-object marker used by `VariantToAutomationValue`. Arbitrary/custom IID wrappers now encode as `VT_UNKNOWN`; they are not misclassified as `VT_DISPATCH`.
+- Added Windows/amd64 fixture regression `TestNativeAutomationGenericInterfaceVariantRoundTripPreservesUnknownType`. It checks custom IID → `VT_UNKNOWN` → VBA Object Variant → `VT_UNKNOWN`, preserving the same wrapper identity. It separately queries IID_IDispatch and verifies that only the typed dispatch wrapper encodes as `VT_DISPATCH`.
+- Commits: `af1e2e9daca77f5bed5db4fde73afac0c5f782e8` (runtime marker), `40fb4776f7bc3f30232d69adb60da7791e5a653a` (regression test).
+- CI run `47632685039` for the runtime commit completed as failure; both Go 1.23 jobs have no runner steps/log output. The test commit has not yet exposed a workflow run. No build or test result is verified.
+- Ownership boundary: this change deliberately preserves the existing wrapper object rather than implicitly AddRef'ing on every Go Variant copy. The wrapper remains one explicit owned COM reference; callers must not independently Close aliased Variant copies. A follow-up must define safe duplication/transfer semantics before treating ordinary Variant.Clone as an independent COM owner.
+- Next: design an explicit Automation object-reference holder with well-defined Clone/AddRef and Close/transfer behavior, then integrate it at the AutomationValue conversion boundary without changing the platform-neutral VBA object model or duplicating the Office kernel.
+
+---
+
 ## 2026-12-06 continuation — stress Automation resource ownership races
 
 - Added `TestAutomationResourceScopeConcurrentOwnAndCloseDoNotLeak`: 64 concurrent registrations race with scope closure. Each successful registration is released by the scope; each late registration is cleaned synchronously by `Own`. The total cleanup count must be exactly 64, including after repeated scope Close.
