@@ -204,3 +204,89 @@ func TestPropertySetUnknownNamedIndexDoesNotEvaluateIndexOrValueExpressions(t *t
 		t.Fatalf("invalid Property Set evaluated index/value expressions: sequence = %d, want 0", got)
 	}
 }
+
+
+// Duplicate named slots and positional arguments after a named slot are
+// structural errors. Neither Property Let nor Property Set may evaluate any
+// supplied expression while rejecting these call shapes.
+func TestIndexedPropertySetterInvalidArgumentOrderingDoesNotEvaluateExpressions(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("NextIndex", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextIndex = sequence"),
+		procedure("NextObject", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Object", IsObject: true},
+			"sequence = sequence + 1\nSet NextObject = Nothing"),
+	}}); err != nil { t.Fatal(err) }
+
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "SetterArgumentOrderingPreflight",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByVal},
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil { t.Fatal(err) }
+	holder, err := ctx.Evaluate(parseExpressionForContext("New SetterArgumentOrderingPreflight"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("holder", holder); err != nil { t.Fatal(err) }
+
+	cases := []struct {
+		name string
+		stmt string
+		want error
+	}{
+		{
+			name: "Let duplicate named index",
+			stmt: "holder.Item(row:=NextIndex(), ROW:=NextIndex()) = 9",
+			want: runtime.ErrWrongNumberOfArguments,
+		},
+		{
+			name: "Let positional after named index",
+			stmt: "holder.Item(row:=NextIndex(), NextIndex()) = 9",
+			want: runtime.ErrWrongNumberOfArguments,
+		},
+		{
+			name: "Set duplicate named index",
+			stmt: "Set holder.Child(index:=NextIndex(), INDEX:=NextIndex()) = NextObject()",
+			want: runtime.ErrWrongNumberOfArguments,
+		},
+		{
+			name: "Set positional after named index",
+			stmt: "Set holder.Child(index:=NextIndex(), NextIndex()) = NextObject()",
+			want: runtime.ErrWrongNumberOfArguments,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ctx.Execute(parseStatementsForContext(tc.stmt))
+			if err == nil { t.Fatal("expected structural argument binding error") }
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error = %v, want errors.Is(_, %v)", err, tc.want)
+			}
+			sequence, resolveErr := ctx.Resolve("sequence")
+			if resolveErr != nil { t.Fatal(resolveErr) }
+			if got, _ := sequence.Int64(); got != 0 {
+				t.Fatalf("invalid setter call evaluated an argument expression: sequence = %d, want 0", got)
+			}
+		})
+	}
+}
