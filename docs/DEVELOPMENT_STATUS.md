@@ -1,3 +1,11 @@
+## 2026-12-07 continuation — 多个并发 Snapshot 的延迟释放验证
+
+- 新增 `TestAutomationOwnedValueCloseWaitsForAllConcurrentSnapshots`：两个 Clone/AddRef 回调同时阻塞时调用 owner.Close，验证源 COM 引用在两个快照均完成前不释放；最后一个 Snapshot 完成后源对象恰好释放一次，并分别关闭两个独立快照。
+- 对 Actions run `47683919985` 进一步读取原始 Jobs API：两个 job 的 `steps` 均为空、`runner_id=0`、`runner_name` 为空，创建后约 2–3 秒即失败；这不是已观察到的 Go 测试失败，说明 GitHub 没有分配 Runner，故不能据此判断代码是否编译或测试失败。该 run 的 artifacts 列表也为空。
+- 本轮测试提交：`c7eba266`。该提交目前未查到对应 push workflow run；尚未执行本地 gofmt / go test / race / vet。
+- 下一步：先处理可验证性问题（获取可用 Runner 或本地 Go 环境），再对当前所有变更运行 gofmt、全量测试、race 和 vet；随后继续审查 Owner/Scope 并发清理状态机。
+
+---
 ## 2026-12-07 continuation — OwnedValue Replace / Take 原子资源转移
 
 - 发现 `AutomationOwnedValue.Replace` / `Take` 逐个调用 `AutomationResource.Disown`：若中途某个 resource 正在 closing，前面已成功 Disown 的资源无法回滚，旧 owner 仍持有原 cleanup scope 却已经丢失部分清理责任。
