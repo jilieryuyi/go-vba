@@ -520,3 +520,69 @@ func TestAutomationResourceTransferResourcesToRacingTargetCloseHasSingleOwner(t 
 		}
 	}
 }
+
+
+func TestAutomationResourceTransferResourcesToConcurrentTargetsHaveSingleOwner(t *testing.T) {
+	for i := 0; i < 128; i++ {
+		var source, firstTarget, secondTarget AutomationResourceScope
+		var cleanupCalls atomic.Int32
+		root, err := source.Own(func() error {
+			cleanupCalls.Add(1)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dependent, err := source.OwnAfter(func() error {
+			cleanupCalls.Add(1)
+			return nil
+		}, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		start := make(chan struct{})
+		done := make(chan error, 2)
+		go func() {
+			<-start
+			done <- source.TransferResourcesTo(&firstTarget, root, dependent)
+		}()
+		go func() {
+			<-start
+			done <- source.TransferResourcesTo(&secondTarget, dependent, root)
+		}()
+		close(start)
+		firstErr, secondErr := <-done, <-done
+		if (firstErr == nil) == (secondErr == nil) {
+			t.Fatalf("iteration %d: expected exactly one successful transfer, got first=%v second=%v", i, firstErr, secondErr)
+		}
+
+		firstOwns := len(firstTarget.resources) == 2
+		secondOwns := len(secondTarget.resources) == 2
+		if firstOwns == secondOwns {
+			t.Fatalf("iteration %d: expected exactly one target to own the complete group; first=%d second=%d", i, len(firstTarget.resources), len(secondTarget.resources))
+		}
+		if len(source.resources) != 0 {
+			t.Fatalf("iteration %d: source retained %d resources after successful transfer", i, len(source.resources))
+		}
+		if len(firstTarget.resources) != 0 && len(firstTarget.resources) != 2 {
+			t.Fatalf("iteration %d: first target owns a partial group (%d)", i, len(firstTarget.resources))
+		}
+		if len(secondTarget.resources) != 0 && len(secondTarget.resources) != 2 {
+			t.Fatalf("iteration %d: second target owns a partial group (%d)", i, len(secondTarget.resources))
+		}
+
+		if err := source.Close(); err != nil {
+			t.Fatalf("iteration %d source Close: %v", i, err)
+		}
+		if err := firstTarget.Close(); err != nil {
+			t.Fatalf("iteration %d first target Close: %v", i, err)
+		}
+		if err := secondTarget.Close(); err != nil {
+			t.Fatalf("iteration %d second target Close: %v", i, err)
+		}
+		if got := cleanupCalls.Load(); got != 2 {
+			t.Fatalf("iteration %d cleanup calls = %d, want 2", i, got)
+		}
+	}
+}
