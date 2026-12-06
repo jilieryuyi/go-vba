@@ -14292,3 +14292,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `84ee1a10`; devlog: `docs/DEVLOG_2026-12-07_NESTED_MIXED_COM_ROLLBACK.md` (commit `ae1dfd232482fee1bcb66e1e52a6755a50bd7354`).
 - This is regression coverage only; no production-code change. Windows/amd64 execution remains pending, and no test pass is claimed.
 
+
+
+## 2026-12-07 — Host transaction concurrent lifecycle coverage
+
+- Added a synchronized adapter conformance fixture and 48 concurrent independent transactions exercising Begin/Read/Stage/Commit/Close.
+- This adds coverage for the documented concurrency contract without changing production code. Race-detector execution is still pending.
+- Test commit: `357e5819d877b6142885318ce83c10df23dd3840`; devlog commit: `571fa9298f8b8605b15f93b079f384c094997ee7`.
