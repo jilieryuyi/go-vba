@@ -908,3 +908,68 @@ func TestBuildNativeAutomationSafeArrayMarshalsNestedVariantArrays(t *testing.T)
 		t.Fatalf("array destruction order=%v, want nested 0x2000 then outer 0x1000", destroyed)
 	}
 }
+
+
+func TestBuildNativeAutomationSafeArrayRetriesNestedArrayVariantClearBeforeOuterDestroy(t *testing.T) {
+	oldCreate, oldPut, oldClear, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall = oldCreate, oldPut, oldClear, oldDestroy
+	}()
+
+	createCalls, putCalls, clearCalls := 0, 0, 0
+	safeArrayCreateCall = func(_, _, _ uintptr) (uintptr, error) {
+		createCalls++
+		if createCalls == 1 { return 0x3000, nil }
+		if createCalls == 2 { return 0x4000, nil }
+		t.Fatalf("unexpected SafeArrayCreate call %d", createCalls)
+		return 0, nil
+	}
+	safeArrayPutElementCall = func(array, _, _ uintptr) uintptr {
+		putCalls++
+		if array == 0x3000 { return uintptr(uint32(0x80004005)) }
+		return 0
+	}
+	var events []string
+	variantClearCall = func(pointer uintptr) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		nested := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+		if clearCalls == 1 {
+			events = append(events, "nested-variant-clear-failed")
+			return uintptr(uint32(0x80004005))
+		}
+		events = append(events, "nested-variant-clear-retried")
+		if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) || nested != 0x4000 {
+			t.Fatalf("retried temporary VARIANT vt=%#x nested=%#x", layout.vt, nested)
+		}
+		return safeArrayDestroyCall(nested)
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		if pointer == 0x4000 { events = append(events, "nested-destroyed") }
+		if pointer == 0x3000 { events = append(events, "outer-destroyed") }
+		return 0
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+			Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(9)}},
+		}},
+	}
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationSafeArray(value, &scope); err == nil {
+		t.Fatal("BuildNativeAutomationSafeArray succeeded despite outer SafeArrayPutElement failure")
+	}
+	if putCalls != 2 || clearCalls != 1 {
+		t.Fatalf("before retry: puts=%d clears=%d, want 2 and 1", putCalls, clearCalls)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close retry: %v", err) }
+	if clearCalls != 2 { t.Fatalf("VariantClear calls=%d, want 2", clearCalls) }
+	want := []string{"nested-variant-clear-failed", "nested-variant-clear-retried", "nested-destroyed", "outer-destroyed"}
+	if !reflect.DeepEqual(events, want) { t.Fatalf("cleanup order=%v, want %v", events, want) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close after retry: %v", err) }
+	if clearCalls != 2 { t.Fatalf("VariantClear repeated after success: %d", clearCalls) }
+}
