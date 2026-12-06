@@ -1410,3 +1410,46 @@ func TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder(t *testing
 		t.Fatalf("rollback release order = %v, want [2 1]", order.released)
 	}
 }
+
+
+func TestCloneOwnedObjectReferencesRetainsUnallocatedArrayDefault(t *testing.T) {
+	state := &ownedVariantObjectState{}
+	array := UnallocatedArrayWithDefault(ObjectValue(&ownedVariantObject{state: state}))
+
+	cloned, err := CloneOwnedObjectReferences(array)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.clones != 1 {
+		t.Fatalf("default object clones = %d, want 1", state.clones)
+	}
+	if err := CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatal(err)
+	}
+	if state.releases != 1 {
+		t.Fatalf("default object releases = %d, want 1", state.releases)
+	}
+}
+
+func TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails(t *testing.T) {
+	state := &ownedVariantObjectState{}
+	retainErr := errors.New("array element retain failed")
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, ObjectValue(&ownedVariantObject{state: state}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{0}, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = CloneOwnedObjectReferences(array)
+	if !errors.Is(err, retainErr) {
+		t.Fatalf("clone error = %v, want %v", err, retainErr)
+	}
+	if state.clones != 2 {
+		t.Fatalf("clone attempts = %d, want default retain and failing element attempt", state.clones)
+	}
+	if state.releases != 1 {
+		t.Fatalf("rollback releases = %d, want array default reference released", state.releases)
+	}
+}
