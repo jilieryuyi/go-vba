@@ -57,6 +57,18 @@ func (c *EvaluationContext) RegisterTypeLibraryCoClassFactory(
 	if c == nil || factory == nil || strings.TrimSpace(coClassName) == "" {
 		return ErrInvalidObjectFactory
 	}
+	coordinator := c.projectExecution
+	if coordinator == nil {
+		return ErrProjectReferencesFrozen
+	}
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	if coordinator.depthValue != 0 || coordinator.frozen {
+		return ErrProjectReferencesFrozen
+	}
+	if c.callDepth != 0 || c.executeDepth != 0 {
+		return ErrResetDuringExecution
+	}
 	if err := library.Validate(); err != nil {
 		return fmt.Errorf("register Type Library CoClass: %w", err)
 	}
