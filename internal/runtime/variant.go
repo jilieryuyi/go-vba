@@ -58,25 +58,47 @@ type ObjectReferenceOwner interface { RetainObjectReference() (ObjectReferenceLe
 
 // objectReferenceCloseState is shared by value-copies of one owned leaf. A
 // successful Release is remembered; a failed Release remains retryable.
+var ErrObjectReferenceReleaseInProgress = errors.New("VBA object reference release is already in progress")
+
 type objectReferenceCloseState struct {
-	mu sync.Mutex
-	closed bool
+	mu      sync.Mutex
+	closed  bool
+	closing bool
 }
 
-func (state *objectReferenceCloseState) close(release func() error) error {
+func (state *objectReferenceCloseState) close(release func() error) (result error) {
 	if state == nil {
 		return release()
 	}
 	state.mu.Lock()
-	defer state.mu.Unlock()
 	if state.closed {
+		state.mu.Unlock()
 		return nil
 	}
-	if err := release(); err != nil {
-		return err
+	if state.closing {
+		state.mu.Unlock()
+		return ErrObjectReferenceReleaseInProgress
 	}
-	state.closed = true
-	return nil
+	state.closing = true
+	state.mu.Unlock()
+
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			state.mu.Lock()
+			state.closing = false
+			state.mu.Unlock()
+			panic(recovered)
+		}
+	}()
+	result = release()
+
+	state.mu.Lock()
+	state.closing = false
+	if result == nil {
+		state.closed = true
+	}
+	state.mu.Unlock()
+	return result
 }
 
 // ObjectTypeProvider exposes the VBA-visible class or interface name used by
@@ -124,8 +146,9 @@ type Variant struct {
 // Variant.Clone deliberately drops the state because Clone returns a borrowed
 // value rather than another owner.
 type objectReferenceCleanupState struct {
-	mu      sync.Mutex
-	pending []Variant
+	mu       sync.Mutex
+	pending  []Variant
+	draining bool
 }
 
 func (state *objectReferenceCleanupState) retain(value Variant) {
@@ -133,8 +156,8 @@ func (state *objectReferenceCleanupState) retain(value Variant) {
 		return
 	}
 	state.mu.Lock()
-	defer state.mu.Unlock()
 	state.pending = append(state.pending, value)
+	state.mu.Unlock()
 }
 
 func (state *objectReferenceCleanupState) drain() error {
@@ -142,15 +165,24 @@ func (state *objectReferenceCleanupState) drain() error {
 		return nil
 	}
 	state.mu.Lock()
-	defer state.mu.Unlock()
+	if state.draining {
+		state.mu.Unlock()
+		return ErrObjectReferenceReleaseInProgress
+	}
 	if len(state.pending) == 0 {
+		state.mu.Unlock()
 		return nil
 	}
-	remaining := make([]Variant, 0, len(state.pending))
+	state.draining = true
+	work := state.pending
+	state.pending = nil
+	state.mu.Unlock()
+
+	remaining := make([]Variant, 0, len(work))
 	var result error
-	for i := len(state.pending) - 1; i >= 0; i-- {
-		value := state.pending[i]
-		if err := closeOwnedObjectReferencesInPlace(&value); err != nil {
+	for i := len(work) - 1; i >= 0; i-- {
+		value := work[i]
+		if err := closeOwnedObjectReferencesSafely(value); err != nil {
 			remaining = append(remaining, value)
 			result = errors.Join(result, err)
 		}
@@ -158,7 +190,11 @@ func (state *objectReferenceCleanupState) drain() error {
 	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
 		remaining[left], remaining[right] = remaining[right], remaining[left]
 	}
-	state.pending = remaining
+
+	state.mu.Lock()
+	state.pending = append(remaining, state.pending...)
+	state.draining = false
+	state.mu.Unlock()
 	return result
 }
 
@@ -1030,8 +1066,9 @@ func closeOwnedObjectReferencesForRollback(value Variant) (err error) {
 // EvaluationContext teardown path; successful leaves are detached, so retries
 // never release them twice.
 type PendingObjectReferenceCleanup struct {
-	mu     sync.Mutex
-	values []Variant
+	mu       sync.Mutex
+	values   []Variant
+	retrying bool
 }
 
 func (p *PendingObjectReferenceCleanup) Error() string {
@@ -1051,8 +1088,15 @@ func (p *PendingObjectReferenceCleanup) Retry() error {
 		return nil
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
+	if p.retrying {
+		p.mu.Unlock()
+		return ErrObjectReferenceReleaseInProgress
+	}
+	p.retrying = true
 	original := p.values
+	p.values = nil
+	p.mu.Unlock()
+
 	remaining := make([]Variant, 0, len(original))
 	var result error
 	for i := len(original) - 1; i >= 0; i-- {
@@ -1062,7 +1106,11 @@ func (p *PendingObjectReferenceCleanup) Retry() error {
 			result = errors.Join(result, fmt.Errorf("retry acquired object reference cleanup: %w", err))
 		}
 	}
-	p.values = remaining
+
+	p.mu.Lock()
+	p.values = append(remaining, p.values...)
+	p.retrying = false
+	p.mu.Unlock()
 	return result
 }
 
