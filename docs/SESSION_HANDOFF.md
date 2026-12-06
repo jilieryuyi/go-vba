@@ -2152,3 +2152,4 @@ Next:
 - Added `TestNativeAutomationByRefCloseRetainsSafeArrayWhenDestroyFails`: verifies ByRef.Close preserves both the SAFEARRAY pointer and backing storage after a failed destroy, then retries and frees storage only after successful destruction. Commit: 06462260.
 - Verification: Windows/amd64 tests are not executed in this environment. CI must be checked after the latest test commit; prior GitHub job metadata was non-diagnostic (no steps/log URLs).
 - Next: continue the resource ownership audit for VARIANT ByRef and SAFEARRAY element conversion; ensure every failed native cleanup has one durable retry owner and no eager duplicate cleanup path.
+- CI for test commit 06462260: workflow run 47601571535 (run 9622) reports both Go 1.23 jobs as failure, but each job again has `steps=null` and `logs_url=null`. The failure is non-diagnostic; no test pass is claimed.
