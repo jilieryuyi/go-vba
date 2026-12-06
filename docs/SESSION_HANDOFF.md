@@ -2933,3 +2933,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `docs/DEVLOG_2026-12-06_INDEXED_SETTER_PARENTHESIZED_BYREF_ERROR.md` in commit `ce7a3131`.
 - Validation pending: no local Go test execution. Do not claim these tests pass until a Go 1.23 runner executes the relevant steps and provides actionable output.
 - Next: cover named-plus-positional index binding and compare parenthesized temporary behavior with an unparenthesized true ByRef alias for both Property Let and Property Set.
+
+---
+
+## 2026-12-06 continuation — mixed positional/named indexed setter binding
+
+- Added `TestIndexedPropertyLetMixedPositionalNamedArgumentsPreserveByRefAlias` and `TestIndexedPropertySetMixedPositionalNamedArgumentsPreserveByRefAlias` in commit `62310e2a`.
+- Both calls supply the first index positionally and the second index by name. The first index is ByRef and is mutated by the accessor; the caller's storage must receive the writeback.
+- Property Let checks scalar storage; Property Set checks stored index and object identity.
+- Added `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md` in commit `d4df7ecc`.
+- Validation pending: no local Go test execution. Do not claim success until a Go 1.23 job actually executes test steps and exposes output.
+- Next: named-first reordering, omitted optional index placeholders, duplicate ByRef aliases across named/positional slots, then mixed-binding error unwind.
