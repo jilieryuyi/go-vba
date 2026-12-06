@@ -391,3 +391,70 @@ func TestHostTransactionCoordinatorSupportsConcurrentIndependentLifecycles(t *te
 		}
 	}
 }
+
+
+func TestHostTransactionSnapshotRemainsStableAcrossExternalWrite(t *testing.T) {
+	const identity = "sheet1!A1"
+	coordinator := &concurrentContractCoordinator{
+		values: map[string]runtime.Variant{identity: runtime.Long(7)},
+		versions: map[string]uint64{identity: 1},
+	}
+	location := runtime.HostArgumentTransactionLocation{Identity: identity, Handle: "opaque:" + identity}
+	raw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{location})
+	if err != nil {
+		t.Fatalf("Begin: %v", err)
+	}
+	tx := raw.(*concurrentContractTransaction)
+
+	// A competing Host writer publishes after Begin has captured the snapshot.
+	coordinator.mu.Lock()
+	coordinator.values[identity] = runtime.Long(99)
+	coordinator.versions[identity]++
+	coordinator.mu.Unlock()
+
+	first, err := tx.Read(context.Background(), location)
+	if err != nil {
+		t.Fatalf("first snapshot Read: %v", err)
+	}
+	second, err := tx.Read(context.Background(), location)
+	if err != nil {
+		t.Fatalf("repeated snapshot Read: %v", err)
+	}
+	for label, value := range map[string]runtime.Variant{"first": first, "second": second} {
+		got, conversionErr := value.Int64()
+		if conversionErr != nil {
+			t.Fatalf("%s Read conversion: %v", label, conversionErr)
+		}
+		if got != 7 {
+			t.Errorf("%s snapshot Read = %d, want original value 7", label, got)
+		}
+	}
+	if err := tx.Stage(context.Background(), location, runtime.Long(11)); err != nil {
+		t.Fatalf("Stage: %v", err)
+	}
+	if err := tx.Commit(context.Background()); !errors.Is(err, runtime.ErrHostArgumentTransactionConflict) {
+		t.Fatalf("Commit error = %v, want ErrHostArgumentTransactionConflict", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	got, err := coordinator.values[identity].Int64()
+	if err != nil {
+		t.Fatalf("read final Host value: %v", err)
+	}
+	if got != 99 {
+		t.Fatalf("final Host value = %d, want competing writer's value 99", got)
+	}
+	if coordinator.versions[identity] != 2 {
+		t.Fatalf("final version = %d, want 2 (only external write)", coordinator.versions[identity])
+	}
+	if coordinator.commitCalls != 0 {
+		t.Fatalf("successful commit calls = %d, want 0", coordinator.commitCalls)
+	}
+	if coordinator.closeCalls != 1 {
+		t.Fatalf("Close calls = %d, want 1", coordinator.closeCalls)
+	}
+}
