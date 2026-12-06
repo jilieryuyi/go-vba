@@ -12,20 +12,20 @@ import (
 // VARIANT buffers, and COM interface references without leaking OS details
 // into the language runtime.
 type AutomationResourceScope struct {
-	mu        sync.Mutex
-	resources []*AutomationResource
-	closed    bool
-	closing   bool
+	mu           sync.Mutex
+	resources    []*AutomationResource
+	closed       bool
+	closing      bool
 	closeAttempt *automationResourceScopeCloseAttempt
-	closeErr  error
-	activeUses int
-	useCond *sync.Cond
+	closeErr     error
+	activeUses   int
+	useCond      *sync.Cond
 }
 
 // automationResourceScopeCloseAttempt records one immutable close-pass result.
 type automationResourceScopeCloseAttempt struct {
 	done chan struct{}
-	err error
+	err  error
 }
 
 // AutomationResource represents one cleanup obligation. Close releases the
@@ -158,7 +158,6 @@ func (s *AutomationResourceScope) Close() error {
 	s.mu.Unlock()
 	return result
 }
-
 
 // WaitForClose waits for the currently active Close pass and returns that
 // pass's cleanup result. If no pass is active, it returns the most recently
