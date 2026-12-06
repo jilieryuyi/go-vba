@@ -12287,3 +12287,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test registers an external `Echo` method with an Optional `[in] Long` parameter whose default is 7, executes `host.Echo()`, and asserts the outgoing slot remains `Missing` while preserving Optional/HasDefault metadata and the converted default value. This confirms the adapter receives enough information to apply Automation optional/default semantics rather than the interpreter silently substituting the default.
 - Commit: `24f63608` (`test(interpreter): cover omitted optional input default end to end`).
 - Workflow lookup had not yet returned a run, and no local Go test execution was performed. The test remains unverified pending Go 1.23 execution.
+
+
+## 2026-12-06 — Optional argument holes and named binding
+
+- Added `TestExternalOptionalArgumentHolesPreserveFollowingArguments` and its dispatch host in `internal/interpreter/external_registry_test.go` (commit `a306186e`).
+- Covers a non-trailing omitted Optional `[in]` parameter with a later supplied value in two source forms: positional hole `host.Combine(, 12)` and named argument `host.Combine second:=12`.
+- Assertions verify declaration-order argument slots, Missing state for the first parameter, preservation of the second value and parameter name, and Named metadata for the named-call form.
+- Not locally executed. CI status must be checked; a workflow failure without job steps/logs is not evidence of a Go test failure.
