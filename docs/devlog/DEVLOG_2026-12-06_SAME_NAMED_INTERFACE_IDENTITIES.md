@@ -1,0 +1,36 @@
+# Same-named external interfaces across Type Libraries
+
+## Scope
+
+Allow separate Type Libraries to declare interfaces with the same VBA-visible name while retaining exact dispatch, query, and returned-interface identity. CoClass names remain globally unambiguous.
+
+## Implementation
+
+- Registration now distinguishes duplicate interface names from duplicate canonical identities. A repeated identity is still rejected; different interface identities may share a name.
+- Identity-keyed type definitions, member bindings, and inheritance/source-interface graphs remain authoritative.
+- Legacy name indexes retain the first declaration and are treated only as compatibility conveniences; later same-named declarations do not overwrite the first name graph.
+- Added `QueryExternalInterfaceByIdentity`, which creates a typed interface view carrying its canonical identity.
+- Added `ExternalInterfaceIdentityMembershipProvider` with `ImplementsVBAInterfaceIdentity(identityKey)`. This is the unambiguous host capability for objects implementing same-named interfaces from multiple libraries.
+- Identity-qualified interface views forward their own identity into dispatch lookup.
+- Cross-library return projection now prefers exact identity membership and falls back to the existing per-interface identity provider only when it can prove the requested identity.
+
+## Regression coverage
+
+- Register two Type Libraries that each declare `IShared`, with different library identities and interface GUIDs.
+- Query both views by canonical identity and invoke `Run`; each dispatch resolves to its own binding.
+- Reject identity-qualified lookup when the host can only claim the ambiguous name and cannot prove exact interface membership.
+
+## Commits
+
+- `2f811a4a` — permit identity-distinct same-named interfaces
+- `e3ecf8ed` — track duplicate declarations by canonical identity
+- `c4e87ccc` / `d8f5b113` — identity-qualified interface views and compatibility
+- `47433df5` / `78133903` — identity-preserving return projection and stable name graphs
+- `b0dbdfa6` / `572ad714` / `46f53ffb` — duplicate-name regression and exact membership contract
+- `10e851ac` — cross-library return validation by exact membership
+- `7062225c` / `d0a2a36d` — end-to-end dispatch regression
+- `9841328d` / `176bddfd` — reject ambiguous name-only queries
+
+## Verification
+
+No local `go test`, `gofmt`, or `go vet` execution was available during this session. CI status must be checked before treating the changes as verified.
