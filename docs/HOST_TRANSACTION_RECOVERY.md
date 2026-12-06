@@ -1,6 +1,6 @@
 # Host Transaction Recovery and Idempotency Protocol
 
-Status: protocol design for the next API revision. **Not implemented; not a current GoVBA API guarantee.**
+Status: partial API foundation implemented; **durable recovery is not implemented and is not a current GoVBA API guarantee.**
 
 ## 1. Why a second Commit call is not recovery
 
@@ -61,7 +61,7 @@ The result is a typed state, not a bool:
 ```go
 type HostArgumentTransactionResolution struct {
     State       HostArgumentTransactionResolutionState
-    OperationID string
+    OperationID HostArgumentTransactionOperationID
     Fingerprint string
     ResultToken string // opaque, optional, adapter-owned
 }
@@ -190,3 +190,10 @@ The allowed state graph is deliberately restrictive:
 `MemoryHostArgumentTransactionOperationRegistry` is provided as a mutex-protected process-local implementation and test reference. It loses all records on process exit. It does not provide crash recovery, durable idempotency, exactly-once publication, or atomicity between records and Host data. Production adapters must provide a durable implementation whose storage transaction couples state changes with Host publication; they must not use the memory implementation to claim recovery guarantees.
 
 The registry is a primitive, not yet connected to the existing invocation pipeline. It does not create Host transactions, stage data, commit writes, or rerun VBA.
+
+
+## 13. Registry-backed read-only resolver (implemented foundation)
+
+`HostArgumentTransactionRegistryResolver` adapts a `HostArgumentTransactionOperationRegistry` to `HostArgumentTransactionRecovery`. Its Resolve method validates through the registry's exact ID/fingerprint lookup and propagates context cancellation. It does not invoke VBA, begin a Host transaction, stage values, commit, or replay writes.
+
+This is a composition utility, not a durable implementation. With `MemoryHostArgumentTransactionOperationRegistry`, it can resolve only while the process and in-memory records remain alive. A production adapter must supply a durable registry and separately implement the atomic publication protocol described above. The resolver is not automatically installed on existing coordinators or Sessions.
