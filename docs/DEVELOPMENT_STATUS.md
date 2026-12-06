@@ -1,3 +1,12 @@
+## 2026-12-06 — Validate all CoClass implemented interfaces during activation
+
+- Factory activation now validates every ordinary implemented interface, not only the default interface. It prefers exact identity membership; a per-interface identity provider must return the expected canonical key; name-only fallback is allowed only when the name is unambiguous.
+- Source interfaces are included in `CoClassActivation` metadata but remain separate from ordinary object-interface membership validation. Event connection-point wiring remains a host-adapter responsibility.
+- Added a host fixture and regression for CoClasses with a default interface, an additional interface, and a source/event interface.
+- Commits: `04e72791`, `0cefbb2f`, devlog `be79c679`.
+- CI run `47588800078` (run 9277) again ended in failure for both Go jobs; the GitHub job response contains no steps or downloadable logs. Cause remains unknown, so the current code/test batch is unverified.
+- Next: consolidate identity resolution into a reusable CoClass/type-library resolver, then cover cross-library additional and source interfaces and inherited-member ambiguity.
+
 ## 2026-12-06 — Identity-aware CoClass activation
 
 - Extended `CoClassActivation` with canonical CoClass identity, default-interface identity, and ordered metadata for all ordinary implemented interfaces and source interfaces.
