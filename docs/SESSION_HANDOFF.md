@@ -1,3 +1,11 @@
+## 2026-12-06 continuation — Exit Do from GoSub target
+
+- Added `TestExitDoInsideGoSubUnwindsDoWhileAndSkipsReturn` in `internal/interpreter/gosub_exit_do_while_test.go` (test commit `33c672d8812a729a4e3be460197bf9b7a62cb585`).
+- The test issues Exit Do from a GoSub target inside Do While and checks the loop exits after one iteration, the GoSub tail/Return and post-call statement are skipped, post-loop and caller statements execute, and procedure frames are restored.
+- Together with the preceding Exit For regression, this extends coverage of both structured loop-exit statements across an intra-procedure GoSub transfer. CI execution remains unverified until a runner provides usable logs.
+
+---
+
 ## 2026-12-06 continuation — Exit For from GoSub target
 
 - Added `TestExitForInsideGoSubUnwindsForEachAndSkipsReturn` in `internal/interpreter/gosub_exit_for_foreach_test.go` (test commit `7062542438aecfe23ec8583ed32a42d1ece36570`).
