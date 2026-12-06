@@ -4067,3 +4067,39 @@ func TestExternalCoClassResolvesQualifiedDefaultAndSourceInterfaceReferences(t *
 
 type qualifiedCoClassReferenceHost struct{}
 func (*qualifiedCoClassReferenceHost) VBATypeName() string { return "QualifiedWidgetClass" }
+
+
+func TestUnqualifiedImplementedInterfaceMustBeLocalToDeclaringLibrary(t *testing.T) {
+	foreignLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{UNQUALIFIED-FOREIGN-LIB}", Version: "1.0", LCID: "0"},
+		Name: "UnqualifiedForeign",
+		Types: []typelib.Type{{
+			Name: "IOnlyInForeignLibrary", GUID: "{UNQUALIFIED-FOREIGN-IID}",
+			Kind: typelib.KindInterface,
+		}},
+	}
+	declaringLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{UNQUALIFIED-DECLARING-LIB}", Version: "1.0", LCID: "0"},
+		Name: "UnqualifiedDeclaring",
+		Types: []typelib.Type{{
+			Name: "IDeclaringInterface", GUID: "{UNQUALIFIED-DECLARING-IID}",
+			Kind: typelib.KindDispatch,
+			ImplementedInterfaces: []typelib.ImplementedInterface{{
+				// A nil Library means this name must exist in this library,
+				// not merely somewhere in the registration batch.
+				Reference: typelib.TypeReference{Name: "IOnlyInForeignLibrary"},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	err := ctx.registerExternalTypeLibraries([]*typelib.Library{foreignLibrary, declaringLibrary})
+	if err == nil || !strings.Contains(err.Error(), "missing local interface") {
+		t.Fatalf("registration error = %v, want missing-local-interface diagnostic", err)
+	}
+	if _, exists := ctx.externalObjectTypes[normalizeIdentifier("IDeclaringInterface")]; exists {
+		t.Fatal("invalid unqualified cross-library reference partially committed object metadata")
+	}
+	if _, exists := ctx.externalObjectTypes[normalizeIdentifier("IOnlyInForeignLibrary")]; exists {
+		t.Fatal("failed batch partially committed the foreign interface")
+	}
+}
