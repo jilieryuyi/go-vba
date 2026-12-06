@@ -217,3 +217,36 @@ func TestOptionalParameterDefaultAcceptsQualifiedEnumCandidate(t *testing.T) {
 		t.Fatalf("procedure=%#v diagnostics=%+v", procedure, diagnostics)
 	}
 }
+
+func TestParseProjectQualifiedTypeReferences(t *testing.T) {
+	procedure := parseProcedure(t, "Public Function Load(ByVal item As BridgeAlias.OwnerAlias.Types.Widget) As Library.Widget\nEnd Function")
+	parameterType := procedure.Parameters[0].Type
+	if parameterType == nil || parameterType.Name != "Widget" || parameterType.ModuleName != "Types" {
+		t.Fatalf("unexpected multi-hop parameter type: %#v", parameterType)
+	}
+	if len(parameterType.ProjectAliases) != 2 || parameterType.ProjectAliases[0] != "BridgeAlias" || parameterType.ProjectAliases[1] != "OwnerAlias" {
+		t.Fatalf("parameter project path = %#v", parameterType.ProjectAliases)
+	}
+	returnType := procedure.ReturnType
+	if returnType == nil || returnType.Name != "Widget" || returnType.ModuleName != "" {
+		t.Fatalf("unexpected class shorthand return type: %#v", returnType)
+	}
+	if len(returnType.ProjectAliases) != 1 || returnType.ProjectAliases[0] != "Library" {
+		t.Fatalf("return project path = %#v", returnType.ProjectAliases)
+	}
+	if !returnType.GetSpan().IsValid() || !parameterType.GetSpan().IsValid() {
+		t.Fatal("qualified type references must preserve valid source spans")
+	}
+}
+
+func TestParseProjectQualifiedTypeReferenceRejectsMissingSegment(t *testing.T) {
+	tokens, lexDiagnostics := lexer.New("Sub Run(ByVal value As Library.)\nEnd Sub").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	procedure, diagnostics := New(tokens).ParseProcedureDeclaration()
+	if procedure == nil || len(diagnostics) == 0 {
+		t.Fatalf("expected a parser diagnostic for incomplete qualified type, procedure=%#v diagnostics=%+v", procedure, diagnostics)
+	}
+}
+
