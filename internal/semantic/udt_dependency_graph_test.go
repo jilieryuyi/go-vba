@@ -28,6 +28,9 @@ func TestBuildUDTDependencyGraphFindsLocalCycle(t *testing.T) {
 	if len(graph.Nodes) != 2 || len(graph.Edges) != 2 || !graph.HasCycles() {
 		t.Fatalf("unexpected graph: nodes=%d edges=%d cycles=%#v", len(graph.Nodes), len(graph.Edges), graph.Cycles)
 	}
+	if graph.Nodes[0].Identity().Key() != udtNodeKey(graph.Nodes[0]) {
+		t.Fatal("UDT graph key diverges from canonical semantic type identity")
+	}
 	if len(graph.Cycles[0].Fields) != 2 {
 		t.Fatalf("cycle fields = %#v", graph.Cycles[0].Fields)
 	}
