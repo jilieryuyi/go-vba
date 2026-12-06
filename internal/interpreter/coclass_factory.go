@@ -213,31 +213,42 @@ func (c *EvaluationContext) RegisterTypeLibraryCoClassFactory(
 			return nil, fmt.Errorf("activate %s: host object %T does not expose VBATypeName", activation.CoClassName, object)
 		}
 		typeName := typed.VBATypeName()
-		ambiguousDefaultName := false
-		for _, identity := range c.ExternalTypeDefinitionIdentitiesByName(activation.DefaultInterface) {
-			if identity != activation.DefaultInterfaceIdentity {
-				ambiguousDefaultName = true
-				break
+		ambiguousInterfaceName := func(name, identity string) bool {
+			for _, registeredIdentity := range c.ExternalTypeDefinitionIdentitiesByName(name) {
+				if registeredIdentity != identity {
+					return true
+				}
 			}
+			return false
 		}
-		if membership, ok := object.(ExternalInterfaceIdentityMembershipProvider); ok {
-			if !membership.ImplementsVBAInterfaceIdentity(activation.DefaultInterfaceIdentity) {
-				return nil, fmt.Errorf("activate %s: host object %T does not implement default interface identity %q", activation.CoClassName, object, activation.DefaultInterfaceIdentity)
+		for _, implemented := range activation.ImplementedInterfaces {
+			if membership, ok := object.(ExternalInterfaceIdentityMembershipProvider); ok {
+				if !membership.ImplementsVBAInterfaceIdentity(implemented.Identity) {
+					return nil, fmt.Errorf("activate %s: host object %T does not implement interface identity %q (%s)", activation.CoClassName, object, implemented.Identity, implemented.Name)
+				}
+				continue
 			}
-		} else if identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
-			actual := strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(activation.DefaultInterface))
-			if actual != "" && actual != activation.DefaultInterfaceIdentity {
-				return nil, fmt.Errorf("activate %s: host object %T reports default interface identity %q, want %q", activation.CoClassName, object, actual, activation.DefaultInterfaceIdentity)
+			if identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
+				actual := strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(implemented.Name))
+				if actual != "" && actual != implemented.Identity {
+					return nil, fmt.Errorf("activate %s: host object %T reports interface identity %q for %s, want %q", activation.CoClassName, object, actual, implemented.Name, implemented.Identity)
+				}
+				if actual == "" && ambiguousInterfaceName(implemented.Name, implemented.Identity) {
+					return nil, fmt.Errorf("activate %s: host object %T does not disambiguate interface %s by identity", activation.CoClassName, object, implemented.Name)
+				}
+				if actual != "" {
+					continue
+				}
 			}
-			if ambiguousDefaultName && actual == "" {
-				return nil, fmt.Errorf("activate %s: host object %T does not disambiguate default interface %s by identity", activation.CoClassName, object, activation.DefaultInterface)
+			if ambiguousInterfaceName(implemented.Name, implemented.Identity) {
+				return nil, fmt.Errorf("activate %s: host object %T cannot prove ambiguous interface identity %q", activation.CoClassName, object, implemented.Identity)
 			}
-		} else if ambiguousDefaultName {
-			return nil, fmt.Errorf("activate %s: host object %T cannot prove ambiguous default interface identity %q", activation.CoClassName, object, activation.DefaultInterfaceIdentity)
-		} else if !strings.EqualFold(typeName, activation.DefaultInterface) {
-			implements, supports := object.(runtime.ObjectInterfaceProvider)
-			if !supports || !implements.ImplementsVBAType(activation.DefaultInterface) {
-				return nil, fmt.Errorf("activate %s: host object %T does not expose default interface %s", activation.CoClassName, object, activation.DefaultInterface)
+			if implemented.Default && strings.EqualFold(typeName, implemented.Name) {
+				continue
+			}
+			interfaces, supports := object.(runtime.ObjectInterfaceProvider)
+			if !supports || !interfaces.ImplementsVBAType(implemented.Name) {
+				return nil, fmt.Errorf("activate %s: host object %T does not expose implemented interface %s", activation.CoClassName, object, implemented.Name)
 			}
 		}
 		return object, nil
