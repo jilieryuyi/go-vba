@@ -253,7 +253,9 @@ func TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
 	failedArrayClear := false
 	variantClearCall = func(pointer uintptr) uintptr {
 		if bufferBase == 0 {
-			bufferBase = pointer
+			// Buffer.Clear traverses from the last slot, so derive the
+			// contiguous buffer base from the first (highest) address.
+			bufferBase = pointer - 2*NativeAutomationVariantArgSize()
 		}
 		offset := pointer - bufferBase
 		offsets = append(offsets, offset)
