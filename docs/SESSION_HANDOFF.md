@@ -4469,3 +4469,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The adapter reports `context.Canceled` from Commit while the invocation context remains live. The regression asserts Commit is terminal: Begin/Commit/Close each run once, Rollback is never called, the definite failed commit leaves Host storage unchanged, and `errors.Is(err, context.Canceled)` remains true.
 - Test commit: `fac5681baf5f43176276ded0cc55316005c76ac0`; devlog: `docs/DEVLOG_2026-12-07_CANCELED_COMMIT_TERMINAL.md` (commit `404ee0d1bdac965e8774e3154e1221ca8c2a5e75`).
 - Verification is pending an actually assigned runner. Do not report this test as executed or passing until job steps/logs are available.
+
+
+## 2026-12-07 continuation — canceled transport with unknown Commit outcome
+
+- Added `TestHostProcedurePreservesCanceledAndUnknownCommitOutcomeTogether`.
+- The adapter error joins `context.Canceled` and `ErrHostArgumentCommitOutcomeUnknown`; the test requires both causes to remain discoverable and the transaction outcome to remain explicitly unknown.
+- Verifies Commit is terminal, Rollback is not attempted, and Close occurs exactly once. This guards against treating transport cancellation as proof that Host publication did not occur and blindly retrying a potentially applied operation.
+- Test commit: `b6b3bee7e72fc535c7294058fc5762fc84f20f3b`; devlog commit: `3a7d417edddf90021e255d80e821ce204606cf04`.
+- Runner-backed verification remains pending; no test pass is claimed.
