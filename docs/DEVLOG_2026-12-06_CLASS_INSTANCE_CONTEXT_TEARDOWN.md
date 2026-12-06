@@ -1,0 +1,30 @@
+# Development Log: Context-Owned Class Instance Teardown
+
+Date: 2026-12-06
+
+## Scope
+
+Extend `EvaluationContext.Close()` from environment cleanup to deterministic disposal of GoVBA class instances constructed by that context.
+
+## Changes
+
+- Added a context-owned class-instance registry. Instances are registered immediately after allocation, before field initialization, so partially constructed objects whose cleanup fails remain discoverable.
+- Successful disposal unregisters the instance. Failed COM releases leave the instance and failed Environment attached for a later Close retry.
+- Context shutdown processes instances in reverse construction order before closing project files and module/project environments. This allows `Class_Terminate` to use the context's still-live module variables and file handles.
+- Added a scoped teardown execution depth. Internal interpreter execution invoked by `Class_Terminate` can pass lifecycle guards during the callback; the context remains sealed outside that window.
+- Added `terminationDone` so `Class_Terminate` is consumed exactly once, even if the callback errors or subsequent Environment cleanup fails. Retrying disposal does not repeat user code.
+
+## Tests added
+
+- `TestEvaluationContextCloseTerminatesTrackedClassInstancesOnce`
+- `TestClassTerminateIsNotRepeatedWhenEnvironmentCleanupRetries`
+
+These tests use a registered built-in callback to observe lifecycle execution and an injected COM Release failure to exercise retry behavior.
+
+## Ownership limits
+
+Only instances created by the current EvaluationContext are tracked. Objects created by another context, returned from an external project, or held by an external host remain owned by their respective context/host and are not recursively disposed.
+
+## Validation status
+
+The source changes and tests are committed, but the available GitHub Actions API has not exposed usable job logs. Run Go 1.23 formatting, unit tests, race tests, and vet before considering the work validated.
