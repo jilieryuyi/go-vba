@@ -2304,20 +2304,25 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				dispatchArguments[i] = runtime.DispatchArgument{Name: argument.Name, Value: value.Clone(), Missing: missing}
 				positionalArguments[i] = value
 			}
-			if supportsDispatch {
-				return dispatchInvoker.InvokeDispatch(runtime.DispatchRequest{
-					MemberName: member.Name,
-					InvokeKind: runtime.DispatchInvokeMethod,
-					Arguments:  dispatchArguments,
-				})
+			if hasNamedArgument && !supportsDispatch && !supportsNamed {
+				return runtime.Variant{}, errors.Join(
+					fmt.Errorf("%w: host object does not support named arguments for %s", ErrUnsupportedArgument, member.Name),
+					c.closeTemporaryVariants(positionalArguments),
+				)
 			}
-			if supportsNamed {
-				return namedInvoker.InvokeMemberWithNamedArguments(member.Name, automationArguments)
-			}
-			if hasNamedArgument {
-				return runtime.Variant{}, fmt.Errorf("%w: host object does not support named arguments for %s", ErrUnsupportedArgument, member.Name)
-			}
-			return invoker.InvokeMember(member.Name, positionalArguments)
+			return c.invokeHostMemberCall(positionalArguments, func() (runtime.Variant, error) {
+				if supportsDispatch {
+					return dispatchInvoker.InvokeDispatch(runtime.DispatchRequest{
+						MemberName: member.Name,
+						InvokeKind: runtime.DispatchInvokeMethod,
+						Arguments:  dispatchArguments,
+					})
+				}
+				if supportsNamed {
+					return namedInvoker.InvokeMemberWithNamedArguments(member.Name, automationArguments)
+				}
+				return invoker.InvokeMember(member.Name, positionalArguments)
+			})
 		}
 	}
 	var identifier *ast.IdentifierExpression
