@@ -255,9 +255,10 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 
 // Pointer returns the SAFEARRAY pointer for a synchronous Automation call.
 func (array *NativeAutomationSafeArray) Pointer() uintptr {
-	if array == nil || array.closed {
-		return 0
-	}
+	if array == nil { return 0 }
+	array.closeMu.Lock()
+	defer array.closeMu.Unlock()
+	if array.closed { return 0 }
 	return array.pointer
 }
 
@@ -294,9 +295,10 @@ func readNativeSafeArrayBounds(pointer uintptr) ([]ArrayBound, error) {
 // It returns zero when the native descriptor cannot be read or its size
 // cannot be represented by the current Go architecture.
 func (array *NativeAutomationSafeArray) Len() int {
-	if array == nil || array.pointer == 0 || array.closed {
-		return 0
-	}
+	if array == nil { return 0 }
+	array.closeMu.Lock()
+	defer array.closeMu.Unlock()
+	if array.pointer == 0 || array.closed { return 0 }
 	bounds, err := readNativeSafeArrayBounds(array.pointer)
 	if err != nil {
 		return 0
@@ -317,7 +319,12 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 // native cleanup with scope. When scope is nil, cleanup is attempted locally
 // and retained by the SAFEARRAY if it fails.
 func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *AutomationResourceScope) (AutomationValue, error) {
-	if array == nil || array.closed || array.pointer == 0 {
+	if array == nil { return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed") }
+	// Keep the native descriptor alive throughout lookup, copying, decoding,
+	// and cleanup registration. Close/transfer cannot invalidate it mid-read.
+	array.closeMu.Lock()
+	defer array.closeMu.Unlock()
+	if array.closed || array.pointer == 0 {
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
 	bounds, err := readNativeSafeArrayBounds(array.pointer)
