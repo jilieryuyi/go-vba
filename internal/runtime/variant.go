@@ -1253,7 +1253,10 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (
 			lease, retainErr := owner.RetainObjectReference()
 			if retainErr != nil {
 				if lease != nil {
-					return Variant{}, fmt.Errorf("retain object reference: %w", errors.Join(retainErr, lease.Close()))
+					// A non-nil lease represents a partially acquired reference even
+					// when RetainObjectReference also reports an error. Track it in
+					// the transaction so a failed rollback Release remains retryable.
+					tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
 				}
 				return Variant{}, fmt.Errorf("retain object reference: %w", retainErr)
 			}
