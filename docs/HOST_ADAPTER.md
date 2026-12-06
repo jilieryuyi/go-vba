@@ -168,6 +168,7 @@ return fmt.Errorf("%w: location %q", govba.ErrHostArgumentTransactionConflict, l
 | Versioned Scalar | 初始 token 非空、CAS 冲突不覆盖外部更新、提交后 token 非空 | `host_argument_lease_test.go` |
 | Array ByRef | 声明元数据与值一致、ReDim/Erase 后元数据同步、补偿恢复 bounds | `host_procedure_repeated_redim_test.go` |
 | Versioned Array | 原子快照、CAS 失败不修改值/元数据、冲突时不使用旧 token 补偿 | `host_procedure_versioned_array_test.go` |
+| Mixed Array + Scalar CAS panic | 后续 Scalar CAS 发布后 panic 时，标记该 Scalar 结果未知，同时用数组提交后的新 token 逆序补偿先前 Array | `TestHostProcedureScalarCASPanicPreservesEarlierArrayCompensation` |
 | Lease | 稳定排序获取、逆序释放、别名只获取一次、panic/error 后继续清理 | `host_argument_lease_test.go` |
 | Array metadata panic + Lease | 元数据回调 panic 转换为结构化错误，并在 VBA 执行前释放已获取 Lease | `TestExternalSessionReleasesArrayLeaseWhenMetadataCallbackPanics` |
 | Capability composition | 同一逻辑 location 的不同 wrapper 可分别提供 Lease 与 Versioned 能力，但必须共享非空 transaction identity | `TestHostProcedureNegotiatesLeaseAndVersionedProviderAcrossDifferentAliases` |
