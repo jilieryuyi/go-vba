@@ -1,3 +1,13 @@
+## 2026-12-06 correction — retain VBA's automatic Err clearing semantics
+
+- The preceding experiment that removed `Err.Clear` behavior from `On Error` was incorrect and has been reverted. Microsoft VBA documentation explicitly states that the Err object's properties are automatically cleared by any `On Error` statement, any `Resume` form, and `Exit Sub/Function/Property` in an error handler.
+- Restored the original runtime behavior and the regression `TestErrStateClearsOnOnErrorStatement`. The experiment commits `2a8300ce` and `d55c1e1c` are superseded by `8a594eae` and `d54f2d92`.
+- References: Microsoft Learn, “Clear method (Visual Basic for Applications)” and “On Error statement (VBA)”.
+- Latest CI remains non-actionable: jobs fail without step summaries or logs. No local Go test execution is available; compilation and tests remain unverified.
+- Next work should follow documented VBA behavior and prioritize substantive coverage of handler re-entry, nested procedure propagation, and repeated Resume faults.
+
+---
+
 ## 2026-12-06 continuation — preserve Err metadata across On Error mode changes
 
 - Corrected `On Error` execution semantics: changing or disabling the current procedure's error-handling policy no longer calls `Err.Clear` or discards the public `Err` metadata. `On Error` configures handling; `Err.Clear` remains the explicit public-state reset, while successful Resume / handler-exit lifecycle retains its separately implemented cleanup behavior.
