@@ -1,3 +1,12 @@
+## 2026-12-06 — Shared Type Library reference resolution
+
+- Added `resolveRegisteredTypeReference` as a shared identity-aware resolver and migrated CoClass interface resolution to it.
+- Local names resolve only in the declaring library. External references must be declared in `Library.References`, resolve against the exact canonical library identity, and be unique by type name within that library.
+- Missing/unreferenced types, ambiguous names and inconsistent registry identity keys fail closed. The resolver returns a cloned type definition.
+- Added focused resolver regression tests; commits: `a9588676`, `6510108f`, `737e90d6`; devlog `34cd4b23`.
+- Next: migrate remaining cross-library resolution paths (base interfaces, alias targets, member parameter/return types) to this resolver, then define inherited-member collision rules for name/DISPID/default-member selection.
+- CI status pending for this batch.
+
 ## 2026-12-06 — CoClass factory registration lifecycle
 
 - CoClass factory registration now coordinates with project execution state. It returns `ErrProjectReferencesFrozen` after graph freeze or during active project execution, and `ErrResetDuringExecution` if local call/execute depth is active.
