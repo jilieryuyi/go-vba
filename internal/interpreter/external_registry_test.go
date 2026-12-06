@@ -4759,12 +4759,12 @@ func TestSameNamedExternalInterfacesPreserveNamedByRefArguments(t *testing.T) {
 		newLibrary("{NAMED-BYREF-LIB-A}", "NamedByRefA"),
 		newLibrary("{NAMED-BYREF-LIB-B}", "NamedByRefB"),
 	}
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.registerExternalTypeLibraries(libraries); err != nil {
-		t.Fatalf("register same-named libraries together: %v", err)
-	}
 	for _, library := range libraries {
 		t.Run(library.Name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.registerExternalTypeLibraries(libraries); err != nil {
+				t.Fatalf("register same-named libraries together: %v", err)
+			}
 			host := &sameNameNamedByRefDispatchHost{libraryGUID: library.Identity.GUID}
 			if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
 				t.Fatal(err)
@@ -4796,12 +4796,6 @@ func TestSameNamedExternalInterfacesPreserveNamedByRefArguments(t *testing.T) {
 			}
 			if got, _ := value.Int64(); got != 20 {
 				t.Fatalf("ByRef writeback = %v, want 20", value)
-			}
-			if err := ctx.Variables.Delete("host"); err != nil {
-				t.Fatal(err)
-			}
-			if err := ctx.Variables.Delete("counter"); err != nil {
-				t.Fatal(err)
 			}
 		})
 	}
