@@ -134,7 +134,8 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) Get(
 // CompareAndTransition atomically advances a registered operation. Repeating
 // the same transition is idempotent when expected equals the current state.
 // Terminal Committed and Aborted states cannot be changed. Unknown may only be
-// reconciled to a proven Committed or Aborted result.
+// reconciled to a proven terminal result. A recorded CommitDecided state is
+// irreversible: it may become Unknown and later Committed, but never Aborted.
 func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	domainIdentity string,
 	operationID HostArgumentTransactionOperationID,
@@ -165,6 +166,17 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	}
 	if current.State != expected {
 		return current, ErrHostArgumentTransactionStateConflict
+	}
+	// CommitDecided is an irreversible publication decision. Preserve that
+	// fact across Unknown so later reconciliation cannot incorrectly abort it.
+	if current.State == HostArgumentTransactionResolutionCommitDecided {
+		current.CommitDecisionRecorded = true
+	}
+	if next == HostArgumentTransactionResolutionCommitDecided {
+		current.CommitDecisionRecorded = true
+	}
+	if next == HostArgumentTransactionResolutionAborted && current.CommitDecisionRecorded {
+		return current, fmt.Errorf("%w: operation has an irreversible commit decision", ErrInvalidHostArgumentTransactionState)
 	}
 	if current.State != next {
 		current.State = next
