@@ -12,7 +12,7 @@ func TestExecutionFrameOwnsStatementStreamAndGoSubStack(t *testing.T) {
 		&ast.LabelStatement{Name: "Worker"},
 	}
 	inherited := []goSubReturnFrame{{pc: 17}}
-	frame := newExecutionFrame(statements, inherited)
+	frame := newExecutionFrame(statements, inherited, nil)
 
 	statements[0] = &ast.LabelStatement{Name: "Replaced"}
 	inherited[0].pc = 99
@@ -33,7 +33,7 @@ func TestExecutionFrameIndexesItsOwnCaseInsensitiveLabels(t *testing.T) {
 	frame := newExecutionFrame([]ast.Statement{
 		&ast.LabelStatement{Name: "Start"},
 		&ast.LabelStatement{Name: "Worker"},
-	}, nil)
+	}, nil, nil)
 	if err := frame.indexLabels(); err != nil {
 		t.Fatalf("index labels: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestExecutionFrameRejectsDuplicateLabels(t *testing.T) {
 	frame := newExecutionFrame([]ast.Statement{
 		&ast.LabelStatement{Name: "Again"},
 		&ast.LabelStatement{Name: "AGAIN"},
-	}, nil)
+	}, nil, nil)
 	if err := frame.indexLabels(); err == nil {
 		t.Fatal("expected duplicate label error")
 	}
