@@ -4084,3 +4084,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Cover optional Variant holes followed by positional or named values in external dispatch.
 - [x] Cover unknown names, duplicate names (case-insensitive), and positional-after-named rejection before evaluating side-effecting expressions or dispatching to the host.
 - [ ] Verify with Go 1.23 locally or in a functioning CI runner.
+
+
+## 2026-12-06 — GoSub procedure activation isolation
+
+- [x] Add a source-to-interpreter regression proving that a child procedure's `Return` without its own `GoSub` raises runtime error 3 and cannot consume the caller's active GoSub return address.
+- [x] Verify in the test assertions that caller `On Error Resume Next` continues inside the GoSub target, the caller's subsequent `Return` resumes after its GoSub, and `Err.Number` remains 3.
+- [ ] Execute the focused regression and full Go 1.23 suite on an allocated runner; do not infer a pass from a workflow failure with missing steps/logs.
+- [ ] Add the complementary nested caller/callee GoSub stack case and audit recovery inside nested control-flow blocks.
+
+Devlog: `docs/DEVLOG_2026-12-06_GOSUB_PROCEDURE_SCOPE.md` (test commit `44fd170e`; devlog commit `8d12da58`).
