@@ -143,3 +143,16 @@ go test -race ./...
 - `1568391` 在集成项目分析中传入引用解析器。
 - `db1484e` 增加引用 UDT 描述符查询断言。
 - `ab884d8` 修正本地注册路径的声明上下文传递。
+
+## 多级 Project Reference 中的 UDT 字段解析
+
+补齐中间引用项目的类型上下文：例如 Consumer 引用 Middle，Middle 引用 Base，而 Middle 的公开 UDT 字段使用 Base 的公开 UDT。此前导出快照只构建直接引用项目的 scopes，Middle 的字段无法看到 Base 的导出类型。
+
+现在构建引用图时会共享按 ProjectIdentity 缓存的 resolver/export view；递归建立每个已加载引用项目自己的引用解析器，并在该项目 scopes 中先安装其直接引用导入层，再重新绑定声明类型和构建类型注册表。导入仍然遵循每个项目自己的引用顺序和导出边界，不把 Base 的符号直接摊平到 Consumer 的非限定名称空间。
+
+新增 `TestAnalyzeProjectSemanticsResolvesNestedReferencedUDTFieldTypes`：Base 导出 Core，Middle 引用 Base 并导出字段类型为 Core 的 Envelope，Consumer 只引用 Middle。测试检查 Envelope 字段保留 Base 的项目/模块身份，同时确认 Core 不会泄漏为 Consumer 的直接非限定类型。
+
+提交：
+- `ee7dd42` 递归构建引用项目的类型语义上下文。
+- `af30179` 增加多级引用 UDT 字段回归测试。
+- `f2b8342` 补充测试错误断言导入。
