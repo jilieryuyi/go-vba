@@ -3474,3 +3474,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `docs/DEVLOG_2026-12-06_CHAINED_PROPERTY_GET_ERROR_OWNERSHIP.md`.
 - Actions run `47662356438` ended before runner allocation: both jobs report `runner_id=0` and `steps=[]`; no Go tests ran.
 - Next: test successful getter temporaries passed directly to ByRef procedure parameters, then indexed assignment consumption on success and error paths. Validate with focused/full/race/vet when CI runner allocation works.
+
+
+## 2026-12-06 continuation — Property Get ByVal-to-ByRef error ownership
+
+- Added `TestPropertyGetObjectByValNestedByRefErrorReleasesTemporaries` in commit `dad78138`.
+- A Property Get result is passed directly to a ByVal procedure, forwarded to a nested ByRef procedure, cleared there, and followed by a VBA runtime error.
+- Assertions cover caller Resume Next, Err metadata, restored procedure frames, cleanup of the Property Get result and both argument slots, preservation of source/property-field ownership, and balanced final AddRef/Release.
+- Added `docs/DEVLOG_2026-12-06_PROPERTY_GET_BYVAL_BYREF_ERROR.md`.
+- Actions run `47662526073` ended before runner allocation; Linux and Windows jobs both report `runner_id=0` and `steps=[]`. No Go tests ran.
+- Next: cover indexed assignment consuming an object-valued Property Get result, including setter failure/unwind. Run focused/full/race/vet when CI runner allocation works.
