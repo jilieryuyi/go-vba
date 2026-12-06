@@ -1,0 +1,25 @@
+# GoSub procedure-scope regression — 2026-12-06
+
+## Change
+
+Added `internal/interpreter/gosub_procedure_scope_test.go` with a source-to-interpreter regression for a caller that has an active GoSub continuation and invokes a child procedure containing `Return` without its own `GoSub`.
+
+The expected behavior is:
+
+- The child `Return` raises VBA runtime error 3 (`Return without GoSub`).
+- The caller's `On Error Resume Next` handles the child error.
+- The caller continues inside its GoSub target.
+- The caller's own `Return` still consumes the caller's pending continuation and resumes after the original GoSub.
+- `Err.Number` remains 3 for inspection after recovery.
+
+This locks down the activation boundary: a GoSub return address belongs to the executing procedure activation and must not be consumed by a called procedure.
+
+## Verification
+
+The regression is committed in `44fd170e`. It has not been executed locally. The latest Actions run for the preceding commit (`47612838447`) failed in both Go 1.23 jobs with `steps=null` and `logs_url=null`; this is not evidence of a source-level test failure or a pass. The new commit will trigger a fresh workflow, whose jobs must be inspected before claiming verification.
+
+## Next
+
+1. Verify the new regression on an allocated Go 1.23 runner.
+2. Add the complementary nested-call case where both caller and callee execute their own nested GoSub/Return pairs.
+3. Audit GoSub/Return interaction with errors raised in nested blocks and with Resume/Resume Next continuation replay.
