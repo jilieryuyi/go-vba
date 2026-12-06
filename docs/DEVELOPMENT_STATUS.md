@@ -13208,3 +13208,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This keeps the original retain failure visible while exposing cleanup failure to the caller; no error is silently discarded in these aggregate rollback paths.
 - Validation pending: run gofmt, focused runtime tests, full test suite, race detector and vet. GitHub commit status currently has no reported checks; this is not proof of test execution.
 - Next: inspect all aggregate clone/close paths for the same error-loss pattern, including nested UDT field rollback and array-default cleanup.
+
+
+## 2026-12-06 continuation — centralize aggregate object ownership transactions
+
+- Commit `7aeb7445` introduces a recursive clone helper backed by one top-level ownership transaction. Every successfully acquired object lease/owned automation clone is registered immediately; the whole Variant tree is returned only after recursive construction succeeds.
+- Commit `817604fd` removes redundant transaction state after review.
+- Commit `5ffe4f3e` adds a nested UDT-in-array failure test: two earlier nested object references must both be rolled back when a later nested object clone fails.
+- Rollback is centralized and runs in reverse acquisition order. Cleanup errors are joined with the primary failure. This removes duplicated local rollback loops from array and UDT recursion.
+- GitHub Actions run `47642410259` is marked failed, but both jobs expose `steps:null`; there is no evidence the Go tests actually started. No passing-test claim is made.
+- Next: audit object clone/lease adapters for nil/invalid acquired handles, add deterministic rollback-order and default-value coverage, and inspect Property Get error paths for temporary ownership leaks.
