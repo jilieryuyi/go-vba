@@ -22,10 +22,13 @@ BuildNativeAutomationSafeArray 为每个待插入元素创建栈上的 native VA
 
 ## 验证状态
 
-本轮没有可用的 Windows/amd64 本地执行环境。提交后查询该测试提交的 push workflow 尚未返回运行记录，因此不能声称 gofmt、编译或测试通过。该测试带有 windows && amd64 build constraint，必须在 Windows/amd64 runner 上实际执行。
+- 本轮没有可用的 Windows/amd64 本地执行环境。
+- Push workflow run 47600306309（run 9591）报告两个 Job 均为 failure：Test (Go 1.23) 与 Windows native Automation (Go 1.23)。
+- GitHub Jobs API 返回 steps=null、logs_url=null，未提供可诊断的步骤或日志。因此该结果不能证明测试已执行，也不能归因为源码测试失败；本批仍未验证。
+- 该回归测试带有 windows && amd64 build constraint，必须在 Windows/amd64 runner 上实际执行。
 
 ## 下一步
 
-1. 在可用 Windows/amd64 runner 上执行 gofmt、go test ./... 和 go vet ./...。
+1. 恢复可诊断的 Windows/amd64 CI runner；执行 gofmt、go test ./... 和 go vet ./...。
 2. 继续检查 native VARIANT 临时值在 SAFEARRAY 元素读取、写入、解码失败及嵌套资源转移时的所有权边界。
 3. 对零元素 SAFEARRAY 的 Windows 表示与 VBA 语义进行参考验证；在取得证据前不改变可移植数组模型。
