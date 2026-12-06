@@ -14494,3 +14494,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 提交：记录协议 `599e03d8`；状态机修复 `6eac1f6b`；测试 `2c1b91a1`；开发记录 `917b5ddf`。
 - 该提交提供的是存储中立的记录格式与验证契约，不是 SQLite/文件数据库实现；原子 CAS、WAL 与持久化仍由后续 Adapter 实现。
 - 尚未执行本地 gofmt / go test / race / vet；以真实 CI Runner 执行结果为准。
+
+
+## 2026-12-07 continuation — file-backed transaction registry
+
+- 新增 `FileHostArgumentTransactionOperationRegistry`（`host_argument_transaction_registry_file.go`），采用标准库 JSON 快照和同目录临时文件写入、文件 Sync、原子 Rename；非 Windows 平台进一步 Sync 父目录。
+- 支持打开/初始化、Reserve、Get、CAS 状态推进，以及带证据的 Unknown -> Aborted；重启后从版本化快照恢复，并校验每条记录及重复键。
+- 写入在 Rename 前失败会回滚内存状态；Rename 已完成但目录 Sync 失败时保留新内存状态并返回错误，避免错误地把已跨过持久化提交点的变更回滚。
+- 新增重启恢复、中止证据持久化、指纹冲突、损坏快照、未知版本、重复键、Rename 失败回滚和并发 Reserve 测试。
+- 明确限制：单进程、单实例/路径；不支持多个进程/多个实例并发写同一路径，也不能独立保证与外部 Office Host 发布原子耦合。Windows 跳过目录 Sync，需真实 Windows Runner 验证。
+- 提交：文件后端 `38d32c80`；Rename 提交点修复 `d0154d92`；测试 `e9c481a9`、`61224996`；开发日志 `ab033ff9`。
+- 当前容器虽有 Go 1.23.2，但无法直接访问 GitHub 克隆仓库；尚未在完整仓库执行 gofmt/go test/race/vet。CI Runner 是否实际运行仍需检查。
