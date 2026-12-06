@@ -104,3 +104,46 @@ func TestNestedGoSubStacksAreIsolatedAcrossProcedureCalls(t *testing.T) {
 		}
 	}
 }
+
+
+// Resume Next inside a GoSub target must advance past the failed statement
+// without losing the pending GoSub return address.
+func TestResumeNextInsideGoSubPreservesReturnAddress(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"beforeError": true, "afterError": true,
+		"afterGoSub": true, "errNumber": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"GoSub Worker\n" +
+			"afterGoSub = 3\n" +
+			"GoTo Finished\n" +
+			"Worker:\n" +
+			"beforeError = 1\n" +
+			"Err.Raise 701, \"gosub.worker\", \"failure inside GoSub\"\n" +
+			"afterError = 2\n" +
+			"Return\n" +
+			"Finished:\n" +
+			"errNumber = Err.Number",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next inside GoSub should recover: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"beforeError": 1, "afterError": 2,
+		"afterGoSub": 3, "errNumber": 701,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
