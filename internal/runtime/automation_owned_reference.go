@@ -73,10 +73,18 @@ func AutomationOwnedByRefValue(cell *AutomationOwnedReferenceCell, baseType Auto
 func (cell *AutomationOwnedReferenceCell) Read() (AutomationValue, uint64, error) {
 	if cell == nil { return AutomationValue{}, 0, fmt.Errorf("owned Automation reference cell is nil") }
 	cell.mu.Lock()
-	defer cell.mu.Unlock()
-	if cell.closed || cell.owner == nil { return AutomationValue{}, cell.version, fmt.Errorf("owned Automation reference cell is closed") }
-	value, err := cell.owner.Snapshot()
-	return value, cell.version, err
+	if cell.closed || cell.owner == nil {
+		version := cell.version
+		cell.mu.Unlock()
+		return AutomationValue{}, version, fmt.Errorf("owned Automation reference cell is closed")
+	}
+	owner := cell.owner
+	version := cell.version
+	value, err := owner.beginSnapshot()
+	cell.mu.Unlock()
+	if err != nil { return AutomationValue{}, version, err }
+	snapshot, err := owner.snapshotPinned(value)
+	return snapshot, version, err
 }
 
 // Write clones the incoming value before publishing it, then releases the
@@ -243,11 +251,20 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferenceCell) (AutomationValue, error) {
 	if tx == nil { return AutomationValue{}, fmt.Errorf("owned Automation transaction is nil") }
 	tx.mu.Lock()
-	defer tx.mu.Unlock()
-	if tx.closed { return AutomationValue{}, fmt.Errorf("owned Automation transaction is closed") }
-	if _, ok := tx.snapshots[cell]; !ok { return AutomationValue{}, fmt.Errorf("owned Automation cell is outside this transaction") }
-	if staged := tx.staged[cell]; staged != nil { return staged.Snapshot() }
-	return tx.snapshots[cell].owner.Snapshot()
+	if tx.closed {
+		tx.mu.Unlock()
+		return AutomationValue{}, fmt.Errorf("owned Automation transaction is closed")
+	}
+	if _, ok := tx.snapshots[cell]; !ok {
+		tx.mu.Unlock()
+		return AutomationValue{}, fmt.Errorf("owned Automation cell is outside this transaction")
+	}
+	owner := tx.snapshots[cell].owner
+	if staged := tx.staged[cell]; staged != nil { owner = staged }
+	value, err := owner.beginSnapshot()
+	tx.mu.Unlock()
+	if err != nil { return AutomationValue{}, err }
+	return owner.snapshotPinned(value)
 }
 
 // Stage creates a private owned copy. Re-staging releases the previous staged
