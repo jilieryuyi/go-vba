@@ -22,7 +22,19 @@ Commit must validate every location in the transaction before publishing any sta
 
 For optimistic concurrency, compare all captured versions while holding the publication lock, then publish the complete write set and advance versions before releasing that lock. Equivalent native Host transactions are acceptable. Never validate and publish each location independently; that creates partial-commit windows.
 
-## 4. Error classification
+## 4. External Host changes and version domains
+
+The adapter's conflict detector must account for changes that do not originate in GoVBA. Examples include direct user edits in Excel/Word, another VBA project, an add-in, another Automation client, recalculation/event handlers, and background synchronization performed by the Host.
+
+A version token is useful only if every writer that can affect the represented value participates in its invalidation domain. Incrementing an adapter-local counter only when this adapter writes is insufficient: it misses external edits and can allow stale ByRef values to overwrite newer user data.
+
+For each location identity, document what the version represents and how external changes are observed. Acceptable mechanisms depend on the Host and may include native revision tokens, event-driven invalidation combined with conservative resnapshotting, serialized access through a single owning session, or refusing transactional ByRef support where reliable conflict detection is impossible. Event notifications alone may be delayed, coalesced, or absent during some operations; they must not be treated as a universal write-ahead log.
+
+If the Host cannot expose a reliable revision token and the adapter cannot observe every relevant writer, it must not claim optimistic conflict detection. Prefer an explicit unsupported-capability error or a clearly weaker, separately documented mode over silently overwriting external changes.
+
+For Excel, define location granularity precisely (for example, a cell, a contiguous range, a table row, or a workbook-level object). Structural edits, sheet rename/delete, formula recalculation, and workbook replacement may invalidate a location even when its textual address remains unchanged. Identity should therefore be tied to stable object/session identity plus a generation token, not just an address string.
+
+## 5. Error classification
 
 - Definite version/snapshot conflict: wrap `runtime.ErrHostArgumentTransactionConflict`. No transaction writes were published.
 - Other definite Commit failure: return an error only when no transaction writes were published.
@@ -31,13 +43,13 @@ For optimistic concurrency, compare all captured versions while holding the publ
 
 Use `errors.Is` for sentinel classification; do not require callers to parse error text.
 
-## 5. Lifecycle and cleanup
+## 6. Lifecycle and cleanup
 
 Rollback is only called for failures before Commit is attempted. It should discard staged state and release transaction-local resources. Close is called once after the terminal operation and must release remaining resources without changing the already established publication outcome. A Close error is reported independently; it must not undo a successful Commit.
 
 If Begin returns both a non-nil transaction and an error, the interpreter calls Close on that partial handle once and does not call Rollback. If Begin panics before returning a handle, the coordinator owns cleanup of resources acquired before the panic.
 
-## 6. Concurrency test matrix for adapters
+## 7. Concurrency test matrix for adapters
 
 An adapter should test at least:
 
@@ -47,5 +59,7 @@ An adapter should test at least:
 4. Concurrent commits on the same coordinator do not race, lose updates, or expose partially published multi-location writes.
 5. Array values and declaration metadata remain an indivisible pair under concurrent updates.
 6. Commit success followed by Close failure leaves the published Host state intact.
+
+Additional external-writer tests should simulate a user edit, a second Automation client, a recalculation/event-driven value change, and a structural workbook change between Begin and Commit. Each case must either produce a definite conflict or an explicitly documented unsupported/unknown result; none may silently publish a stale snapshot.
 
 The in-repository atomic coordinator is a test double, not a production Office adapter. Real Excel/Word integration must validate the actual Host's threading/apartment rules and transaction capabilities; if the Host offers no atomic multi-location primitive, the adapter must explicitly define a safe strategy rather than claiming atomicity it cannot provide.
