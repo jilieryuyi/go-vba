@@ -172,6 +172,17 @@ func TestProjectReferenceResolverResolvesTransitiveQualifiedMemberPath(t *testin
 	if got == nil || got.Name != "ExternalFunc" || got.ProjectIdentity != third.Identity() {
 		t.Fatalf("resolved symbol lost declaring project identity: %#v", got)
 	}
+
+	terminal, err := resolver.ReferencedProjectPath([]string{"SecondAlias", "ThirdAlias"})
+	if err != nil {
+		t.Fatalf("resolve terminal project path: %v", err)
+	}
+	if terminal.Identity() != third.Identity() {
+		t.Fatalf("terminal project identity = %q, want %q", terminal.Identity(), third.Identity())
+	}
+	if _, err := resolver.ReferencedProjectPath([]string{"SecondAlias", "MissingAlias"}); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("missing transitive alias error = %v, want ErrUnknownProjectReference", err)
+	}
 	if _, err := resolver.ResolveQualifiedMemberPath(
 		[]string{"SecondAlias", "MissingAlias"}, "PublicAPI", "ExternalFunc",
 	); !errors.Is(err, ErrUnknownProjectReference) {
