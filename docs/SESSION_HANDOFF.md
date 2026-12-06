@@ -1,5 +1,14 @@
 
 
+## 2026-12-06 continuation — BSTR and SAFEARRAY ByRef writeback-failure cleanup
+
+- Added two Windows/amd64 native IDispatch fixture regressions in `internal/runtime/automation_dispatch_fixture_windows_test.go` (commit `70893874`): `TestNativeIDispatchInvokeFixtureReleasesBSTRWhenCallerWritebackFails` and `TestNativeIDispatchInvokeFixtureReleasesSafeArrayWhenCallerWritebackFails`.
+- Both exercise the production `InvokeNativeAutomationDispatch` path with a COM fixture that replaces the native output pointer. Caller storage rejects publication with the stable writeback sentinel. The tests assert the caller error remains discoverable with `errors.Is`, the fixture executed without an internal error, exactly one caller write was attempted, and the Automation scope closes without cleanup errors. The BSTR case includes embedded NUL and non-ASCII text; the SAFEARRAY case includes non-zero lower bounds and mixed scalar/BSTR elements.
+- These tests cover scope-owned BSTR/SAFEARRAY output cells after failed caller publication. They do not independently prove allocator-level absence of leaks; that still requires Windows execution or deeper instrumentation.
+- CI run `47594848161` failed both Go 1.23 jobs. GitHub returned `steps=null` and no job logs, so this is inconclusive and does not establish whether compilation/tests ran. No local Windows test was run. Keep the batch unverified.
+- Next: inspect VARIANT* result conversion failure and ensure a successfully populated native VARIANT is always cleared by the scope, including unsupported VARTYPE and malformed SAFEARRAY element cases. Add a fixture where the Invoke result is deliberately unsupported and assert scope cleanup; then audit SAFEARRAY element decode/VariantClear ordering.
+
+
 ## Native IDispatch output cleanup when caller ByRef writeback fails
 
 - Added `TestNativeIDispatchInvokeFixtureReleasesDispatchOutputWhenCallerWritebackFails` (commit `d5566b11`). A real native `IDispatch::Invoke` fixture replaces an `IDispatch**` value; the caller's ByRef writer then rejects publication with a stable sentinel error.
