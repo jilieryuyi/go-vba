@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — numeric line labels and Erl
+
+- Important correction: the earlier Err.Erl implementation used physical source line numbers. It has now been replaced with VBA numeric line-label semantics.
+- AST: `LabelStatement.NumericLine`; `NodeBase.ErlLine` plus `ErlLineNode`.
+- Parser: supports `10 Print`, `20: x = 1`, and standalone numeric labels; propagates effective line metadata into nested blocks and inline If statements.
+- Interpreter: reads the failed statement's numeric `ErlLine`; no numeric label means 0. Nested continuation errors preserve the originating inner line.
+- Tests added for parsing, nested inheritance, nested numeric override, and unnumbered code.
+- Devlog: `docs/DEVLOG_2026-12-06_NUMERIC_ERL.md`. CI still needs a real runner execution; do not claim tests pass based on runner-allocation failures.
+
+---
+
 ## 2026-12-06 continuation — Err.Erl source-line tracking
 
 - Added read-only `Err.Erl`; execution records the source line of the failing statement.
