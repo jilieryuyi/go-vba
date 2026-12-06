@@ -1,3 +1,11 @@
+## 2026-12-06 compatibility correction — On Error GoTo -1
+
+- Keep `On Error GoTo -1` in the VBA grammar and runtime. It is present in the Microsoft MS-VBAL specification; do not remove it based solely on the shorter Office VBA help syntax list.
+- Maintain distinct behavior: `GoTo 0` disables the procedure's enabled error handler; `GoTo -1` clears the active error condition so a new handler can be configured in the same procedure. Both execute the automatic Err reset required by VBA.
+- Add conformance tests for clearing an active handler and installing a second handler after `GoTo -1`.
+
+---
+
 ## 2026-12-06 continuation — enforce documented VBA On Error grammar
 
 - Removed support for `On Error GoTo -1` from the VBA parser. Microsoft Office VBA documents only `On Error GoTo line`, `On Error Resume Next`, and `On Error GoTo 0`; `GoTo -1` is a Visual Basic .NET construct and must not be treated as a VBA reset mode.
