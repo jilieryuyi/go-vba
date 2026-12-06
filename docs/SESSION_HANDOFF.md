@@ -1956,3 +1956,12 @@ Next:
 - Commits: `802713a8`, `914e50f5`.
 - CI run `47597597841` (run 9511) again failed both Go 1.23 jobs with no steps/log URLs. Failed jobs were re-run, but no rerun result was confirmed at handoff. No local Windows test or gofmt was run; keep this regression unverified.
 - Next: audit `NativeAutomationVariantArgBuffer` build/transfer/close ordering for mixed BSTR and SAFEARRAY arguments, especially a later marshal failure after an earlier array has transferred into the contiguous rgvarg buffer.
+
+
+## 2026-12-06 continuation — partial VARIANTARG SAFEARRAY ownership retry
+
+- Added `TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray`. It builds a contiguous argument buffer with a SAFEARRAY(VARIANT) containing a BSTR, a scalar BSTR, and then an unsupported trailing IDispatch argument. This forces partial-build cleanup after the earlier SAFEARRAY and scalar BSTR have already been marshalled.
+- Injected one `VariantClear` failure specifically at the transferred SAFEARRAY slot. The test checks reverse-order cleanup of later slots, retry of the same array-bearing VARIANTARG through the caller resource scope, no duplicate scalar BSTR clear, and idempotent subsequent Close.
+- Commits: `7e0314d0`, `98ae2190`.
+- CI run `47597796019` (run 9515) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; test remains unverified.
+- Next: cover SAFEARRAY construction failure after partial insertion where temporary element VARIANT cleanup fails, ensuring array destruction waits until temporary cleanup obligations are discharged; then cover multiple failed rgvarg slots in one cleanup pass.
