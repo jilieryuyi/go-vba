@@ -4034,3 +4034,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - [x] Add end-to-end coverage for an omitted first Optional parameter followed by a supplied second parameter, both positionally (`host.Combine(, 12)`) and by name (`host.Combine second:=12`).
 - [ ] Verify parser, binder, and dispatch behavior under Go 1.23; no local test execution is available in this session.
+
+
+## 2026-12-06 — External argument preflight matrix
+
+- [x] Cover optional Variant holes followed by positional or named values in external dispatch.
+- [x] Cover unknown names, duplicate names (case-insensitive), and positional-after-named rejection before evaluating side-effecting expressions or dispatching to the host.
+- [ ] Verify with Go 1.23 locally or in a functioning CI runner.
