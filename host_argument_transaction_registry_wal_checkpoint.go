@@ -63,10 +63,18 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("govba: encode WAL snapshot envelope: %w", err)
 	}
-	if err := writeAtomicWALSnapshot(w.path+".snapshot", envelope); err != nil {
+	publishSnapshot := w.publishSnapshot
+	if publishSnapshot == nil {
+		publishSnapshot = writeAtomicWALSnapshot
+	}
+	if err := publishSnapshot(w.path+".snapshot", envelope); err != nil {
 		return 0, err
 	}
-	if err := w.file.Truncate(0); err != nil {
+	truncateFile := w.truncateFile
+	if truncateFile == nil {
+		truncateFile = w.file.Truncate
+	}
+	if err := truncateFile(0); err != nil {
 		w.poisoned = true
 		return 0, fmt.Errorf("govba: truncate checkpointed WAL: %w", err)
 	}
@@ -74,7 +82,11 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 		w.poisoned = true
 		return 0, err
 	}
-	if err := w.file.Sync(); err != nil {
+	syncFile := w.syncFile
+	if syncFile == nil {
+		syncFile = w.file.Sync
+	}
+	if err := syncFile(); err != nil {
 		w.poisoned = true
 		return 0, fmt.Errorf("govba: sync checkpointed WAL: %w", err)
 	}
