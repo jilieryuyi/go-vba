@@ -87,6 +87,23 @@ func (reference *NativeAutomationUnknownReference) Close() error {
 	return nil
 }
 
+// CloneAutomationObjectReference returns a separately owned IUnknown wrapper.
+func (reference *NativeAutomationUnknownReference) CloneAutomationObjectReference() (Object, error) {
+	if reference == nil {
+		return nil, fmt.Errorf("nil IUnknown reference")
+	}
+	pointer, err := reference.AddRefPointer()
+	if err != nil {
+		return nil, err
+	}
+	clone, err := AdoptNativeAutomationUnknownReference(pointer)
+	if err != nil {
+		_ = releaseNativeAutomationInterface(pointer)
+		return nil, err
+	}
+	return clone, nil
+}
+
 // isNativeAutomationUnknownReference marks this wrapper for Automation round-tripping.
 func (*NativeAutomationUnknownReference) isNativeAutomationUnknownReference() {}
 
