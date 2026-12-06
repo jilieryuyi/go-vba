@@ -936,21 +936,20 @@ func CloseOwnedObjectReferences(value Variant) error {
 			return owned.Close()
 		}
 	case ArrayKind:
-		elements, err := value.Elements()
-		if err != nil { return err }
-		for i := len(elements)-1; i >= 0; i-- {
-			if closeErr := CloseOwnedObjectReferences(elements[i]); closeErr != nil {
+		// Traverse storage directly: Elements/ArrayElementDefault return
+		// borrowed clones, which intentionally do not carry ownership leases.
+		for i := len(value.array)-1; i >= 0; i-- {
+			if closeErr := CloseOwnedObjectReferences(value.array[i]); closeErr != nil {
 				result = errors.Join(result, fmt.Errorf("close array element %d: %w", i, closeErr))
 			}
 		}
-		defaultValue, defaultErr := value.ArrayElementDefault()
-		if defaultErr == nil {
-			if closeErr := CloseOwnedObjectReferences(defaultValue); closeErr != nil { result = errors.Join(result, fmt.Errorf("close array default: %w", closeErr)) }
+		if value.arrayDefault != nil {
+			if closeErr := CloseOwnedObjectReferences(*value.arrayDefault); closeErr != nil {
+				result = errors.Join(result, fmt.Errorf("close array default: %w", closeErr))
+			}
 		}
 	case UserDefinedKind:
-		fields, err := value.Fields()
-		if err != nil { return err }
-		for name, field := range fields {
+		for name, field := range value.fields {
 			if closeErr := CloseOwnedObjectReferences(field); closeErr != nil {
 				result = errors.Join(result, fmt.Errorf("close UDT field %s: %w", name, closeErr))
 			}
