@@ -858,3 +858,69 @@ func TestReferencedClassAutoloadResolvesImplementsAcrossProjects(t *testing.T) {
 		t.Fatalf("RemoteClient Implements = %#v, want IRemote", ctx.classes["remoteclient"].implements)
 	}
 }
+
+func TestProjectBootstrapImportsMultiHopQualifiedUDTDeclaration(t *testing.T) {
+	owner, err := project.New("QualifiedTypeOwner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner.GUID = "{QUALIFIED-TYPE-OWNER}"
+	if _, err := owner.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Customer",
+				Fields: []*ast.VariableDeclarator{{Name: "ID", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+			},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	bridge, err := project.New("QualifiedTypeBridge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bridge.AddProjectReference("OwnerAlias", owner); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("QualifiedTypeConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("BridgeAlias", bridge); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "customer",
+				Type: &ast.TypeReference{
+					Name: "Customer", ModuleName: "Types",
+					ProjectAliases: []string{"BridgeAlias", "OwnerAlias"},
+				},
+			}}},
+		},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, _, err := NewEvaluationContextFromProject(consumer, nil)
+	if err != nil {
+		t.Fatalf("bootstrap consumer with qualified multi-hop UDT: %v", err)
+	}
+	wantIdentity := owner.Identity() + ".types.customer"
+	if got := ctx.userTypeIdentities["customer"]; got != wantIdentity {
+		t.Fatalf("imported UDT identity = %q, want %q", got, wantIdentity)
+	}
+	value, err := ctx.modules["main"].variables.Get("customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.Kind() != runtime.UserDefinedKind {
+		t.Fatalf("customer runtime kind = %s, want UDT", value.Kind())
+	}
+	if got, err := value.UserDefinedTypeIdentity(); err != nil || got != wantIdentity {
+		t.Fatalf("customer runtime identity = %q, err=%v; want %q", got, err, wantIdentity)
+	}
+}
+
