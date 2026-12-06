@@ -32,6 +32,12 @@ type automationResourceScopeCloseAttempt struct {
 // encountered a resource whose independent cleanup attempt is still active.
 var ErrAutomationResourceCleanupInProgress = errors.New("Automation resource cleanup is still in progress")
 
+// ErrAutomationResourceDependencyPending indicates that a prerequisite resource
+// failed cleanup, so dependent resources were intentionally left pending.
+var ErrAutomationResourceDependencyPending = errors.New("Automation resource dependency is still pending")
+
+var ErrAutomationResourceDependencyCycle = errors.New("Automation resource dependency cycle")
+
 // automationResourceTransferMu serializes two-scope ownership transfers.
 // Scope operations never acquire it, so it cannot form a lock cycle.
 var automationResourceTransferMu sync.Mutex
@@ -175,21 +181,37 @@ func (s *AutomationResourceScope) Close() error {
 	s.mu.Unlock()
 
 	var result error
-	var pending []*AutomationResource
-	for i := len(resources) - 1; i >= 0; i-- {
-		err := resources[i].Close()
-		if err != nil {
-			result = errors.Join(result, fmt.Errorf("Automation resource %d cleanup: %w", i, err))
+	pendingSet := make(map[*AutomationResource]bool)
+	ordered, orderErr := automationResourceCloseOrder(resources)
+	if orderErr != nil {
+		result = errors.Join(result, orderErr)
+		for _, resource := range resources {
+			pendingSet[resource] = true
 		}
-		if !resources[i].isDone() {
-			pending = append(pending, resources[i])
-			if err == nil {
-				result = errors.Join(result, fmt.Errorf("Automation resource %d cleanup: %w", i, ErrAutomationResourceCleanupInProgress))
+	} else {
+		for _, resource := range ordered {
+			if !resource.dependenciesDone() {
+				pendingSet[resource] = true
+				result = errors.Join(result, fmt.Errorf("Automation resource dependency: %w", ErrAutomationResourceDependencyPending))
+				continue
+			}
+			err := resource.Close()
+			if err != nil {
+				result = errors.Join(result, err)
+			}
+			if !resource.isDone() {
+				pendingSet[resource] = true
+				if err == nil {
+					result = errors.Join(result, ErrAutomationResourceCleanupInProgress)
+				}
 			}
 		}
 	}
-	for left, right := 0, len(pending)-1; left < right; left, right = left+1, right-1 {
-		pending[left], pending[right] = pending[right], pending[left]
+	var pending []*AutomationResource
+	for _, resource := range resources {
+		if pendingSet[resource] {
+			pending = append(pending, resource)
+		}
 	}
 	s.mu.Lock()
 	// Preserve failed snapshot resources and failed late registrations. Own
@@ -205,6 +227,68 @@ func (s *AutomationResourceScope) Close() error {
 	close(attempt.done)
 	s.mu.Unlock()
 	return result
+}
+
+// dependenciesDone reports whether all explicitly ordered prerequisites have
+// completed successfully or have been relinquished by their owner.
+func (r *AutomationResource) dependenciesDone() bool {
+	if r == nil {
+		return true
+	}
+	for _, dependency := range r.after {
+		if !dependency.isDone() {
+			return false
+		}
+	}
+	return true
+}
+
+// automationResourceCloseOrder returns a stable topological ordering. Among
+// currently eligible resources, reverse registration order remains the default.
+func automationResourceCloseOrder(resources []*AutomationResource) ([]*AutomationResource, error) {
+	index := make(map[*AutomationResource]int, len(resources))
+	for i, resource := range resources {
+		index[resource] = i
+	}
+	indegree := make(map[*AutomationResource]int, len(resources))
+	dependents := make(map[*AutomationResource][]*AutomationResource, len(resources))
+	for _, resource := range resources {
+		for _, dependency := range resource.after {
+			if _, included := index[dependency]; !included || dependency.isDone() {
+				continue
+			}
+			indegree[resource]++
+			dependents[dependency] = append(dependents[dependency], resource)
+		}
+	}
+	ready := make([]*AutomationResource, 0, len(resources))
+	for _, resource := range resources {
+		if indegree[resource] == 0 {
+			ready = append(ready, resource)
+		}
+	}
+	ordered := make([]*AutomationResource, 0, len(resources))
+	for len(ready) > 0 {
+		best := 0
+		for i := 1; i < len(ready); i++ {
+			if index[ready[i]] > index[ready[best]] {
+				best = i
+			}
+		}
+		resource := ready[best]
+		ready = append(ready[:best], ready[best+1:]...)
+		ordered = append(ordered, resource)
+		for _, dependent := range dependents[resource] {
+			indegree[dependent]--
+			if indegree[dependent] == 0 {
+				ready = append(ready, dependent)
+			}
+		}
+	}
+	if len(ordered) != len(resources) {
+		return nil, ErrAutomationResourceDependencyCycle
+	}
+	return ordered, nil
 }
 
 // WaitForClose waits for the currently active Close pass and returns that
