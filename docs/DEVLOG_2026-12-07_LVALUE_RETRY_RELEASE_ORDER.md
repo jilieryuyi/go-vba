@@ -18,5 +18,5 @@ Added `TestEnvironmentClosePreservesReverseOrderAcrossMultipleLValueRetries`. It
 
 - Runtime change: `b32ff3d98f544a3b769c86b1ac0bb08a1013673e`.
 - Regression: `51f6d718c38cb0c25283663303a474b87c800526`.
-- Not execution-verified. No gofmt, go test, race, or vet result is claimed. Recent Actions runs have failed with no job steps/logs exposed.
+- Actions run `47678378274` failed for both Go 1.23 and Windows native Automation jobs. The Jobs API returned `steps: null` and no log URLs, so it provides no evidence that Go commands executed. No gofmt, go test, race, or vet result is claimed.
 - Next: execute both LValue cleanup regressions plus indexed Property ByRef panic-unwind tests on a real runner, then run the complete Go test, race, and vet suites.
