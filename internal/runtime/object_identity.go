@@ -32,37 +32,44 @@ type ObjectIdentityProvider interface {
 	VBAObjectIdentity() Object
 }
 
-func objectIdentity(value Object) (uintptr, error) {
+type objectIdentityKey struct {
+	typeOf  reflect.Type
+	pointer uintptr
+}
+
+func objectIdentity(value Object) (objectIdentityKey, error) {
 	// Interface and host adapter views may be layered. Resolve the complete
 	// identity chain rather than unwrapping only its outermost view; otherwise
 	// Is can report False for two aliases of the same underlying object.
-	seen := make(map[uintptr]struct{})
+	seen := make(map[objectIdentityKey]struct{})
 	for depth := 0; ; depth++ {
 		if value == nil {
-			return 0, nil
+			return objectIdentityKey{}, nil
 		}
 		ref := reflect.ValueOf(value)
-		if ref.Kind() != reflect.Ptr {
-			return 0, ErrNotComparable
+		if ref.Kind() != reflect.Ptr || ref.IsNil() {
+			return objectIdentityKey{}, ErrNotComparable
 		}
-		if ref.IsNil() {
-			return 0, nil
+		// Go does not guarantee distinct addresses for distinct zero-sized
+		// objects, so their pointers cannot safely implement VBA Is identity.
+		if ref.Type().Elem().Size() == 0 {
+			return objectIdentityKey{}, ErrNotComparable
 		}
-		pointer := ref.Pointer()
-		if _, exists := seen[pointer]; exists {
-			return 0, ErrNotComparable
+		key := objectIdentityKey{typeOf: ref.Type(), pointer: ref.Pointer()}
+		if _, exists := seen[key]; exists {
+			return objectIdentityKey{}, ErrNotComparable
 		}
-		seen[pointer] = struct{}{}
+		seen[key] = struct{}{}
 		provider, ok := value.(ObjectIdentityProvider)
 		if !ok {
-			return pointer, nil
+			return key, nil
 		}
 		if depth >= 63 {
-			return 0, ErrNotComparable
+			return objectIdentityKey{}, ErrNotComparable
 		}
 		next, err := safeVBAObjectIdentity(provider)
 		if err != nil {
-			return 0, err
+			return objectIdentityKey{}, err
 		}
 		value = next
 	}
