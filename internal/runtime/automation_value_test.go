@@ -432,7 +432,7 @@ func TestAdoptAutomationVariantResultOwnsReturnedCOMWrapper(t *testing.T) {
 }
 
 func TestAdoptAutomationVariantResultPreservesOrdinaryHostObjectIdentity(t *testing.T) {
-	object := &automationHostObjectFixture{}
+	object := new(int)
 	owner, err := AdoptAutomationVariantResult(ObjectValue(object))
 	if err != nil { t.Fatal(err) }
 	snapshot, err := SnapshotAutomationVariantResult(owner)
