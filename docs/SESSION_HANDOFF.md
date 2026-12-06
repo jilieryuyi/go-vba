@@ -1,3 +1,12 @@
+## 2026-12-06 — CoClass factory registration lifecycle
+
+- CoClass factory registration now coordinates with project execution state. It returns `ErrProjectReferencesFrozen` after graph freeze or during active project execution, and `ErrResetDuringExecution` if local call/execute depth is active.
+- Factory aliases (VBA type name, CLSID, ProgID) are still published only after metadata validation; a new regression verifies no aliases are installed after a frozen-graph rejection.
+- Added explicit canonical interface-role consistency checks between ordinary implemented interfaces and source interfaces.
+- Commits: `eaff39c6`, `1f8e19b2`, `07c53570`; devlog `86e57656`.
+- CI run `47589415399` (run 9291) failed for Windows native Automation and Go test jobs. No step summaries or downloadable logs were returned, so the cause remains unknown and the batch is unverified.
+- Next: extract the Type Library reference resolver into a shared identity-aware helper; audit registration paths for consistent graph-freeze and atomic-publication behavior; then continue inherited member conflict resolution and event connection-point contracts.
+
 ## CI follow-up — run 47589091430
 
 - The run for commit `6ee15209fdd7464fc6b0d39f40a9741d64216dc0` completed with failure in both Windows native Automation and Go test jobs.
