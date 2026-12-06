@@ -1,3 +1,13 @@
+## 2026-12-06 — Exit Do / Exit For from nested GoSub targets
+
+- [x] Add nested-GoSub Exit Do coverage inside Do While.
+- [x] Add nested-GoSub Exit For coverage inside For Each.
+- [x] Assert both suspended GoSub Return paths and their tails are abandoned.
+- [x] Assert post-loop/caller execution and procedure-frame cleanup.
+- [ ] Run focused interpreter tests and full Go 1.23 test/vet suites on an allocated runner.
+
+---
+
 ## 2026-12-06 — Exit Do from GoSub target
 
 - [x] Add a source-level regression for Exit Do issued from a GoSub target inside Do While.
