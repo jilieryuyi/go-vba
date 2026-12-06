@@ -165,3 +165,50 @@ func TestAutomationResourceScopeOwnAfterRaceWithFinalLeaseReleaseIsAtomic(t *tes
 		}
 	}
 }
+
+func TestAutomationResourceScopeCloseKeepsDependentPendingDuringIndependentPrerequisiteClose(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var scope AutomationResourceScope
+	prerequisite, err := scope.Own(func() error {
+		close(started)
+		<-release
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dependentCalls atomic.Int32
+	dependent, err := scope.OwnAfter(func() error {
+		dependentCalls.Add(1)
+		return nil
+	}, prerequisite)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prerequisiteClose := make(chan error, 1)
+	go func() { prerequisiteClose <- prerequisite.Close() }()
+	<-started
+
+	if err := scope.Close(); !errors.Is(err, ErrAutomationResourceCleanupInProgress) || !errors.Is(err, ErrAutomationResourceDependencyPending) {
+		t.Fatalf("scope Close during prerequisite cleanup = %v, want in-progress and dependency-pending", err)
+	}
+	if dependent.isDone() {
+		t.Fatal("dependent was marked done while prerequisite cleanup was active")
+	}
+	if got := dependentCalls.Load(); got != 0 {
+		t.Fatalf("dependent cleanup calls during prerequisite cleanup = %d, want 0", got)
+	}
+
+	close(release)
+	if err := <-prerequisiteClose; err != nil {
+		t.Fatalf("independent prerequisite Close: %v", err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope retry after prerequisite completion: %v", err)
+	}
+	if got := dependentCalls.Load(); got != 1 {
+		t.Fatalf("dependent cleanup calls after retry = %d, want 1", got)
+	}
+}
