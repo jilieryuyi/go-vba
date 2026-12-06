@@ -184,3 +184,13 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Test commit: `92f7a59d`.
 - CI run `47599098034` (run 9557) failed both Go 1.23 jobs with `steps=null`, `logs_url=null`, and no runner IDs. No local Windows test or gofmt was run; keep this regression unverified.
 - Next: consolidate duplicated IUnknown vtable AddRef/Release helpers under a small shared interface-reference primitive, then add tests for closed-wrapper concurrency and Register/Close scope ownership. Keep Invoke available only on the IDispatch wrapper.
+
+
+## 2026-12-06 continuation — shared COM interface lifetime primitive
+
+- Added `internal/runtime/automation_interface_reference_windows.go` with interface-neutral `addRefNativeAutomationInterface` and `releaseNativeAutomationInterface`. The helper relies only on the three IUnknown vtable slots and does not expose dispatch-specific behavior.
+- Refactored IDispatch AddRef/Release to delegate to the shared primitive while retaining `Invoke` only on `NativeAutomationDispatchReference`. Refactored IUnknown to use the same primitive and added `NativeAutomationUnknownReference.Register` for AutomationResourceScope ownership.
+- Added `TestNativeAutomationUnknownReferenceConcurrentCloseReleasesOnce`, `TestNativeAutomationUnknownReferenceRegisterTransfersCleanupToScope`, and `TestNativeAutomationUnknownReferenceAddRefPointerHasIndependentLifetime`. These cover serialized concurrent Close, scope-managed release, and the independent lifetime of a duplicated AddRef pointer.
+- Commits: `2419fecc` (shared primitive), `0a7c1593` (IDispatch delegation), `c93b1d2a` (IUnknown delegation + Register), `c8289e8a` (concurrency/scope tests), `c76a54fd` (independent AddRef ownership test).
+- CI run `47599294742` (run 9563), associated with the earlier portion of this batch, failed both Go 1.23 jobs. The Jobs API returned no steps, logs URL, or runner IDs; direct log retrieval returned 404 BlobNotFound. The final test commit `c76a54fd` had no workflow run visible at query time. No local Windows test or gofmt was run; this work remains unverified.
+- Next: inspect the Actions workflow trigger and Go 1.23 matrix to understand why runs expose no diagnostics; add IDispatch concurrent Invoke/Close coverage using a blocking fixture callback; then add QueryInterface support as an explicit capability that returns a correctly typed IUnknown/IDispatch wrapper rather than guessing interface type.
