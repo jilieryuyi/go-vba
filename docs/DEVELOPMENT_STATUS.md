@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — contain host object identity callback panics
+
+- `runtime.ObjectIs` follows optional `VBAObjectIdentity()` callbacks to resolve transparent host/interface views. Previously, a panic in that adapter callback escaped the runtime comparison path.
+- Commit `e19977f4` wraps the callback boundary and converts a panic into `runtime.ErrNotComparable`, consistent with the runtime's existing invalid-identity/cycle/depth failure category. Ordinary callback return values and nested identity resolution are unchanged.
+- Commit `8a54de0a` adds `TestObjectIsConvertsIdentityProviderPanicToComparisonError` to prove the interpreter receives an error instead of a Go panic.
+- No Go tests are confirmed executed. The latest GitHub Actions runs still fail before providing job steps; check actual step logs before marking this regression verified.
+
+---
+
 ## 2026-12-06 continuation — normalize typed-nil object Variants
 
 - Source review found `runtime.ObjectValue` only recognized a nil `*T` payload. A non-nil interface containing a nil map, slice, function, channel, or interface could therefore be wrapped as `ObjectKind`, even though the underlying host value is nil. Such a value can pass object-kind checks and later panic when dispatched.
