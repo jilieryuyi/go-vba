@@ -13345,3 +13345,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commit `53ff05d7` adds `TestCloseOwnedObjectReferencesUsesDeterministicReverseUDTFieldOrder`, covering three independently owned object references nested in a UDT.
 - Added `docs/DEVLOG_2026-12-06_DETERMINISTIC_UDT_CLEANUP.md`.
 - Validation is pending: no Go runner execution is confirmed for these commits. Run gofmt, the focused runtime regression, the complete test suite, race detector, and go vet before treating the change as verified.
+
+
+---
+
+## 2026-12-06 continuation — per-leaf owned-reference cleanup state
+
+- Commit `afd49c29` adds a mutex-protected close state to each owned object-reference leaf. Successful Release is remembered across Variant value copies; failed Release remains retryable.
+- Ordinary `Variant.Clone` drops this owner state, so borrowed language clones do not acquire cleanup responsibility.
+- Commit `db4c50d1` adds a regression proving that a failed UDT leaf is retried without releasing successful siblings twice, and that another close after success is idempotent.
+- Added `docs/DEVLOG_2026-12-06_PER_LEAF_CLEANUP_STATE.md`.
+- Validation remains pending until a Go runner executes gofmt, focused runtime tests, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
