@@ -4444,3 +4444,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `5733931fefa145db329955ae44d165804a92e9a6`; devlog: `docs/DEVLOG_2026-12-07_MIXED_TRANSACTION_CONFLICT_ATOMICITY.md` (commit `534abd1460d835bc4d1b10116dcf1031ceec211c`).
 - Matrix update: `5ad86cd4678485fac1f8785e4d7e3c998d64540f`.
 - Adapter test-double coverage only; no production code changed. Test execution remains unverified.
+
+
+## 2026-12-07 continuation — concurrent overlapping transaction commits
+
+- Added `TestHostTransactionConcurrentOverlappingCommitsHaveSingleWinner` using the mutex-protected conformance coordinator.
+- Two transactions begin at the same version and stage different values; concurrent Commit calls must produce exactly one success and one `ErrHostArgumentTransactionConflict`.
+- Verifies final value is one complete winner, version advances once, and both transaction handles close once.
+- Test commit: `f64e0949d62aa5ccf2db1c571396ba2bf9b48710`; devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_CONCURRENT_OVERLAP.md` (commit `78729153dd945681f6de76bb0bc1dd76244d0cf6`); adapter matrix commit: `fefc1a5b736bef87c38198f76bb21c810ed49a26`.
+- Test-only conformance coverage. Runner-backed verification remains pending.
