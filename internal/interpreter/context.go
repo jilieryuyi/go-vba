@@ -151,6 +151,7 @@ type EvaluationContext struct {
 	externalObjectTypes      map[string]string
 	externalTypeDefinitions  map[string]typelib.Type
 	externalTypeDefinitionsByIdentity map[string]typelib.Type
+	externalTypeReferencesByIdentity map[string]typelib.Type
 	externalObjectBases      map[string]string
 	externalObjectInterfaces map[string][]string
 	externalSourceInterfaces map[string][]string
