@@ -24,9 +24,12 @@ type AutomationResourceScope struct {
 // resource once; Disown transfers responsibility to another owner without
 // running the cleanup callback.
 type AutomationResource struct {
-	mu      sync.Mutex
-	cleanup func() error
-	done    bool
+	mu        sync.Mutex
+	cleanup   func() error
+	done      bool
+	closing   bool
+	closeDone chan struct{}
+	closeErr  error
 }
 
 // Own registers a cleanup callback. A nil callback is rejected. If the scope
@@ -97,6 +100,9 @@ func (s *AutomationResourceScope) Close() error {
 			}
 		}
 	}
+	for left, right := 0, len(pending)-1; left < right; left, right = left+1, right-1 {
+		pending[left], pending[right] = pending[right], pending[left]
+	}
 	s.mu.Lock()
 	pending = append(pending, s.resources...)
 	s.resources = pending
@@ -109,27 +115,49 @@ func (s *AutomationResourceScope) Close() error {
 
 // Close discharges this resource's cleanup obligation. A failed cleanup
 // remains pending and may be retried; successful cleanup runs exactly once.
+// Concurrent callers wait for the active attempt rather than invoking the
+// cleanup callback more than once at a time.
 func (r *AutomationResource) Close() error {
 	if r == nil {
 		return nil
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.done {
+		r.mu.Unlock()
 		return nil
+	}
+	if r.closing {
+		done := r.closeDone
+		r.mu.Unlock()
+		<-done
+		r.mu.Lock()
+		err := r.closeErr
+		r.mu.Unlock()
+		return err
 	}
 	if r.cleanup == nil {
 		r.done = true
+		r.mu.Unlock()
 		return nil
 	}
-	// Keep the cleanup obligation when release fails. A later Close (or a
-	// subsequent scope Close) can retry instead of silently abandoning it.
-	if err := r.cleanup(); err != nil {
-		return err
+	r.closing = true
+	r.closeDone = make(chan struct{})
+	done := r.closeDone
+	cleanup := r.cleanup
+	r.mu.Unlock()
+
+	err := cleanup()
+
+	r.mu.Lock()
+	r.closeErr = err
+	if err == nil {
+		r.done = true
+		r.cleanup = nil
 	}
-	r.done = true
-	r.cleanup = nil
-	return nil
+	r.closing = false
+	close(done)
+	r.mu.Unlock()
+	return err
 }
 
 // Disown marks the resource as transferred to another owner. Its cleanup
@@ -140,14 +168,13 @@ func (r *AutomationResource) Disown() error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.done {
-		return errors.New("Automation resource is already closed or transferred")
+	if r.done || r.closing {
+		return errors.New("Automation resource is already closed, closing, or transferred")
 	}
 	r.done = true
 	r.cleanup = nil
 	return nil
 }
-
 
 func (r *AutomationResource) isDone() bool {
 	if r == nil {
