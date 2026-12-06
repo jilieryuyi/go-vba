@@ -3702,3 +3702,99 @@ func TestHostInvalidNamedMappingDoesNotInspectOrReadByRefReferences(t *testing.T
 		})
 	}
 }
+
+
+var errTransientHostLeaseRelease = errors.New("transient Host lease release failure")
+
+type retryableHostLeaseReference struct {
+	identity string
+	value runtime.Variant
+	held int
+	releaseAttempts int
+}
+
+func (r *retryableHostLeaseReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *retryableHostLeaseReference) Write(value runtime.Variant) error {
+	if r.held != 1 {
+		return errors.New("Host write occurred without the invocation lease")
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *retryableHostLeaseReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func (r *retryableHostLeaseReference) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error {
+		r.releaseAttempts++
+		if r.releaseAttempts == 1 {
+			// Model an unlock/lease-release operation that failed before
+			// relinquishing the external resource.
+			return errTransientHostLeaseRelease
+		}
+		r.held--
+		return nil
+	}, nil
+}
+
+func TestHostProcedureRetainsFailedLeaseReleaseUntilContextCloseRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseCleanupRetry",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	reference := &retryableHostLeaseReference{
+		identity: "retryable-location",
+		value: runtime.Long(41),
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"HostLeaseCleanupRetry", "Mutate",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if !errors.Is(err, errTransientHostLeaseRelease) {
+		t.Fatalf("invocation error = %v, want transient lease release failure", err)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) || !releaseErr.WritesCommitted {
+		t.Fatalf("invocation error = %#v, want committed-write lease release error", err)
+	}
+	if got, _ := reference.value.Int64(); got != 42 {
+		t.Fatalf("Host value = %d, want committed value 42", got)
+	}
+	if reference.held != 1 || reference.releaseAttempts != 1 {
+		t.Fatalf("after invocation: held=%d release attempts=%d, want 1 and 1", reference.held, reference.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending Host lease cleanups = %d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close retry: %v", err)
+	}
+	if reference.held != 0 || reference.releaseAttempts != 2 {
+		t.Fatalf("after context Close: held=%d release attempts=%d, want 0 and 2", reference.held, reference.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 0 {
+		t.Fatalf("pending Host lease cleanups after retry = %d, want 0", len(ctx.pendingHostLeaseCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close: %v", err)
+	}
+	if reference.releaseAttempts != 2 {
+		t.Fatalf("successful lease release was repeated: attempts=%d, want 2", reference.releaseAttempts)
+	}
+}
