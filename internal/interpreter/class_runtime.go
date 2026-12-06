@@ -1113,7 +1113,9 @@ func (o *classInstance) RetainObjectReference() (runtime.ObjectReferenceLease, e
 	}
 	o.referenceMu.Lock()
 	defer o.referenceMu.Unlock()
-	if o.disposed || o.terminating || o.referenceDisposing || o.context == nil || o.context.closing || o.context.closed {
+	teardownExecution := o.context != nil && o.context.closing && o.context.teardownDepth > 0
+	if o.disposed || o.referenceDisposing || o.context == nil || o.context.closed ||
+		((o.terminating || o.context.closing) && !teardownExecution) {
 		return nil, ErrEvaluationContextClosed
 	}
 	o.references++
