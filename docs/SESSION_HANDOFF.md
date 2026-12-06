@@ -3352,3 +3352,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commits: `928c263e` (activation cleanup + return handoff), `ccdcae94` (tests), `b05076c2` (correct ownership accounting assertions).
 - GitHub Actions run `47635956215` completed as failure, but the connector returned no job steps/logs (log endpoint reported BlobNotFound). Therefore no test result is claimed. Re-run `gofmt` and `go test ./...` locally or in a functioning CI runner.
 - Follow-up: inspect all call paths that consume returned Variants and ensure the receiving storage adopts/clones ownership exactly once; audit `EvaluationContext` shutdown/reset and module variable environments. In particular, callers of `Evaluate` that retain COM-containing results need an explicit release/ownership contract.
+
+## 2026-12-06 continuation — module Static reset cleanup
+
+- Fixed `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals`: they now close each persistent Static Environment before removing it, releasing owned COM references instead of dropping the map.
+- Cleanup continues across other Static environments after an individual Release failure. Successfully closed environments are removed; failed environments remain reachable for a later retry.
+- Added `TestResetModuleStaticLocalsReleasesCOMReferences`, `TestResetModuleStaticLocalsRetainsFailedEnvironmentForRetry`, and `TestResetAllModuleStaticLocalsContinuesAfterReleaseFailure`.
+- Commits: `eb1939e3` (implementation), `1893d5ab` / `56a23c8b` (tests).
+- CI run `47636206184` failed for both Linux and Windows jobs, but the connector did not expose job steps or logs. The latest run for `56a23c8b` was queued at handoff time; verify its final result before claiming validation.
+- Next: define and implement `EvaluationContext.Close` as an idempotent, retryable project teardown. It must close module variable environments, module Static environments, context/root variables without double-closing shared parent/child environments, and open file resources; then audit project-reference ownership so closing one context does not close borrowed references owned by another.
