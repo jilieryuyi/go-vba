@@ -4201,3 +4201,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Nested failure shape: outer SAFEARRAY element 0 contains an inner SAFEARRAY(VARIANT) with a VT_DISPATCH object; outer element 1 has unsupported VARTYPE. Recursive rollback must release the inner COM reference.
 - Shared scope must clear exactly three fetched temporary VARIANTs (outer nested-array element, inner dispatch element, failing outer element), once each; repeated Close is idempotent.
 - Next: add nested failure coverage where the COM Release itself fails during recursive rollback and verify the retained retry obligation is not lost alongside temporary VARIANT cleanup.
+
+## 2026-12-07 continuation — nested SAFEARRAY Release retry
+
+- The nested partial-decode regression now injects a transient panic in the first Release of the inner VT_DISPATCH reference.
+- Expected lifecycle: decode failure triggers Release attempt 1; shared scope.Close retries Release (attempt 2), then clears all three temporary VARIANTs; another Close changes no counters.
+- Next investigate the nil-scope ownership path in Invoke-result SAFEARRAY decoding. In particular, verify that a failed temporary VariantClear or COM Release always has a durable retry owner when automationValueFromNativeSafeArray is called with scope == nil. Avoid a global cleanup queue unless a clear lifecycle contract justifies it.
