@@ -1,3 +1,9 @@
+### Follow-up verification note
+
+- Corrected the placement of the Context.Close error accumulator before the newly added lease retry loop; cleanup registry is also cleared on successful final teardown. Documentation comment placement was corrected in the same follow-up.
+- Follow-up commit: 5095880d361c5ca9b029c781766fbf0255bad974.
+- Actions run 47686221960 for the current main head again reports both Linux and Windows jobs as failure with runner_id=0 and empty steps; this is runner-allocation failure evidence, not a Go compilation/test result.
+- The container has Go 1.23.2 installed, but the repository is private and outbound DNS/network access is unavailable, so a local checkout could not be obtained for gofmt or tests.
 ## 2026-12-07 continuation — retryable Host ByRef lease release
 
 - 修复 legacy Host ByRef lease 的释放失败路径：此前 acquireHostArgumentLeases 返回的 release closure 采用一次性 released 标记；即使某个 unlock/lease release 返回瞬时错误，也无法再次调用同一 closure 重试。
