@@ -1,0 +1,39 @@
+# Development Log — 2026-12-07: Host AddRef Panic Boundary
+
+## Scope
+
+This increment hardens interpreter-side ownership snapshots for opaque Host/COM objects. It does not change the Office-kernel boundary or introduce Office-specific behavior into the VBA runtime.
+
+## Implementation
+
+- Added `cloneOwnedObjectReferencesSafely` in `internal/interpreter/host_member_ownership.go`.
+- Convert a panic raised by a host-provided Automation reference clone (AddRef) into a contextual error.
+- Applied the guarded clone at Host method result retention, Host Let/Set argument snapshots, and persistent ByRef/property l-value snapshots.
+- Existing cleanup paths remain responsible for releasing already-created snapshots and retaining failed Release operations for later `EvaluationContext.Close` retries.
+
+## Regression coverage added
+
+- Direct AddRef panic conversion; borrowed input is not released by the failed clone.
+- Host result clone panic; aliased raw result/argument cleanup is performed once.
+- Setter multi-argument clone failure; earlier successful snapshots are released and callback is not invoked.
+- ByRef l-value multi-argument clone failure; earlier snapshots are released and no partial l-value ownership is published.
+
+## Commits
+
+- `f0eb512` — contain host AddRef panics during ownership snapshots.
+- `2ff116b` — guard indexed l-value AddRef snapshots.
+- `fe589bf` — add Host ownership cleanup regression tests.
+- `e2dac68` — cover partial ByRef snapshot cleanup on AddRef panic.
+
+## Validation status
+
+GitHub Actions run `47671822922` was created for `e2dac6806628eb1bc1e08565851094e26fb03b7d`. Both Go 1.23 Linux and Windows Automation jobs terminated immediately with `runner_id: 0`, empty step lists, and no runner name. This indicates the jobs did not reach a runner; it is not evidence that the Go tests passed or failed. The connector's job-log endpoint did not provide logs.
+
+Local `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` have not been executed in this environment. Treat the new tests as committed but not yet runtime-verified until a runner is available.
+
+## Next work
+
+1. Add direct tests for panic during a Release callback in the setter and l-value cleanup paths.
+2. Audit interpreter-owned clone boundaries outside `host_member_ownership.go` and ensure Host callbacks cannot bypass the cleanup registry.
+3. Verify repeated `EvaluationContext.Close` behavior when cleanup panics more than once.
+4. Re-run Linux and Windows CI when GitHub runners are available.
