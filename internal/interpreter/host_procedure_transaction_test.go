@@ -3757,3 +3757,39 @@ func TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause(
 		t.Fatalf("snapshot error = %v, want contextual Identity panic error", err)
 	}
 }
+
+
+type errorPanickingDescriptorReference struct {
+	*atomicHostTransactionReference
+	panicErr error
+}
+
+func (r *errorPanickingDescriptorReference) HostArgumentTransactionDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
+	panic(r.panicErr)
+}
+
+func TestSnapshotHostArgumentTransactionsPreservesDescriptorPanicCause(t *testing.T) {
+	panicCause := errors.New("descriptor provider panic cause")
+	coordinator := &atomicHostTransactionCoordinator{}
+	reference := &errorPanickingDescriptorReference{
+		atomicHostTransactionReference: &atomicHostTransactionReference{
+			coordinator: coordinator,
+			domain: "workbook-1",
+			location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "handle-A1"},
+		},
+		panicErr: panicCause,
+	}
+	parameters := []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}}
+	supplied := []HostCallArgument{{Value: runtime.Empty(), Reference: reference}}
+	_, err := snapshotHostArgumentTransactions(parameters, supplied, []int{0}, map[int]string{0: "cell-A1"})
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("snapshot error = %v, want errors.Is to preserve descriptor panic cause", err)
+	}
+	var capabilityPanic *HostArgumentCapabilityPanicError
+	if !errors.As(err, &capabilityPanic) {
+		t.Fatalf("snapshot error type chain = %T, want HostArgumentCapabilityPanicError", err)
+	}
+	if capabilityPanic.Capability != "transaction descriptor" {
+		t.Fatalf("capability = %q, want transaction descriptor", capabilityPanic.Capability)
+	}
+}
