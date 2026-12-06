@@ -271,7 +271,7 @@ func (tx *concurrentContractTransaction) Read(_ context.Context, location runtim
 }
 
 func (tx *concurrentContractTransaction) Stage(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
-	if tx.terminal || !tx.allowed[location.Identity] {
+	if tx.terminal || tx.closed || !tx.allowed[location.Identity] {
 		return fmt.Errorf("invalid transaction stage %q", location.Identity)
 	}
 	tx.staged[location.Identity] = value.Clone()
@@ -703,4 +703,15 @@ func TestHostTransactionRejectsOperationsAfterTerminalStateAndClose(t *testing.T
 	assertInactive("rolled back", rolledBack)
 	if err := rolledBack.Close(); err != nil { t.Fatalf("Close rolled back: %v", err) }
 	assertInactive("rolled back and closed", rolledBack)
+
+	conflicted := newTransaction()
+	conflicted.owner.mu.Lock()
+	conflicted.owner.versions[identity]++
+	conflicted.owner.mu.Unlock()
+	if err := conflicted.Commit(context.Background()); !errors.Is(err, runtime.ErrHostArgumentTransactionConflict) {
+		t.Fatalf("conflicting Commit error = %v, want typed conflict", err)
+	}
+	assertInactive("conflicted", conflicted)
+	if err := conflicted.Close(); err != nil { t.Fatalf("Close conflicted: %v", err) }
+	assertInactive("conflicted and closed", conflicted)
 }
