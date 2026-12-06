@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 var errSelectiveRelease = errors.New("selective COM Release failure")
@@ -93,14 +94,16 @@ func TestBorrowedActivationDoesNotReleaseCallerLValueSnapshots(t *testing.T) {
 	if err != nil {
 		t.Fatalf("find caller target: %v", err)
 	}
-	for _, name := range []string{"A", "B"} {
-		snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(
-			&selectiveReleaseObject{state: state, name: name},
-		))
-		if err != nil {
-			t.Fatalf("clone l-value snapshot %s: %v", name, err)
-		}
-		owner.lvalueCleanup = append(owner.lvalueCleanup, snapshot)
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.Variables = owner
+	if _, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&selectiveReleaseObject{state: state, name: "A"}),
+		runtime.ObjectValue(&selectiveReleaseObject{state: state, name: "B"}),
+	}); err != nil {
+		t.Fatalf("retain caller l-value snapshots: %v", err)
+	}
+	if len(owner.lvalueCleanup) != 2 {
+		t.Fatalf("caller l-value snapshot registrations = %d, want 2", len(owner.lvalueCleanup))
 	}
 	borrower := NewChildEnvironment(owner)
 	if err := borrower.BindReference("left", target); err != nil {
