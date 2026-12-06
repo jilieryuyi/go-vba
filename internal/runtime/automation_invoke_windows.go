@@ -106,7 +106,7 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	if err := clearNativeEXCEPINFO(&exception); err != nil {
 		return Variant{}, fmt.Errorf("clear successful Invoke EXCEPINFO: %w", err)
 	}
-	value, err := automationValueFromNativeVariant(&result.layout)
+	value, err := automationValueFromNativeVariantWithScope(&result.layout, scope)
 	if err != nil {
 		return Variant{}, fmt.Errorf("decode IDispatch::Invoke result: %w", err)
 	}
@@ -117,7 +117,7 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	return converted, nil
 }
 
-func automationValueFromNativeVariant(layout *nativeVARIANTARGLayout) (AutomationValue, error) {
+func automationValueFromNativeVariant(layout *nativeVARIANTARGLayout) (AutomationValue, error) {\n\treturn automationValueFromNativeVariantWithScope(layout, nil)\n}\n\nfunc automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, scope *AutomationResourceScope) (AutomationValue, error) {
 	if layout == nil {
 		return AutomationValue{}, fmt.Errorf("nil native VARIANT result")
 	}
@@ -154,7 +154,7 @@ func automationValueFromNativeVariant(layout *nativeVARIANTARGLayout) (Automatio
 		}
 		value.Value = text
 	case AutomationVTArray | AutomationVTVariant:
-		array, err := automationValueFromNativeSafeArray(uintptr(binary.LittleEndian.Uint64(union)))
+		array, err := automationValueFromNativeSafeArray(uintptr(binary.LittleEndian.Uint64(union)), scope)
 		if err != nil {
 			return AutomationValue{}, err
 		}
@@ -257,7 +257,7 @@ func completeNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 
 // automationValueFromNativeSafeArray copies a SAFEARRAY(VARIANT) without
 // taking ownership; the containing VARIANT remains responsible for destruction.
-func automationValueFromNativeSafeArray(pointer uintptr) (AutomationValue, error) {
+func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResourceScope) (AutomationValue, error) {
 	if pointer == 0 {
 		return AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}}, nil
 	}
@@ -282,7 +282,7 @@ func automationValueFromNativeSafeArray(pointer uintptr) (AutomationValue, error
 	array := &NativeAutomationSafeArray{pointer:pointer}
 	items := make([]AutomationValue, count)
 	for i := range items {
-		items[i], err = array.Element(i)
+		items[i], err = array.ElementWithScope(i, scope)
 		if err != nil {
 			return AutomationValue{}, fmt.Errorf("copy native SAFEARRAY element %d: %w", i, err)
 		}
