@@ -131,3 +131,5 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - `73e60ccf` makes variable pending-object cleanup use reverse acquisition order, matching Runtime's composite cleanup policy. Failed entries remain queued in original order for the next reverse-order retry.
 - `7ea39b6d` adds a regression test with two failed replacements and verifies retry order B then A.
 - Audit confirmed that ByRef aliases are not released by the child Environment; only cells owned by the closing Environment are released. Property Let/Set and Host ByRef transaction cleanup were reviewed; no speculative ownership change was made without a reproducible defect.
+
+- CI for test commit `7ea39b6d` completed with failure in both Linux `Test (Go 1.23)` and Windows `Windows native Automation (Go 1.23)` (run `47644687018`). GitHub returned `steps: null` for both jobs, so the failing step and test output cannot be identified from the available result. The workflow definition confirms formatting, Go tests, and vet are among the checks; no specific failing check is inferred.
