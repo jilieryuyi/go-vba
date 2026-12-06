@@ -84,3 +84,7 @@ The calls omit the optional second index while still supplying the final Let/Set
 `item.Item(2) = 5` and `Set item.Child(3) = sourceObject`.
 
 The assertions verify that the supplied value does not shift into the omitted index slot, the declaration default is applied, and Property Set preserves object identity. These tests add coverage only; no runtime binding implementation was changed.
+
+## CI status for Optional index batch
+
+The Optional-index test commit `6ba6b1c6` triggered workflow run `47627109769` (run 10253). Both Go 1.23 jobs concluded failure, but the Jobs API again returned `steps: null` and no per-job log URLs. The available integration therefore provides no actionable compiler or test output. The new cases remain unverified; no pass/fail conclusion about the source changes can be drawn from this metadata alone.
