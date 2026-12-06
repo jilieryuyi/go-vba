@@ -304,11 +304,14 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		}
 	}
 	if argument.base == AutomationVTBSTR {
-		if err := procSysFreeString.Find(); err != nil { return err }
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		bstr := uintptr(binary.LittleEndian.Uint64(bytes))
-		binary.LittleEndian.PutUint64(bytes, 0)
-		if bstr != 0 { procSysFreeString.Call(bstr) }
+		if bstr != 0 {
+			// Keep the pointer in the cell until SysFreeString has actually
+			// been invoked. A failed lookup must leave Close retryable.
+			if err := freeNativeAutomationBSTRCall(bstr); err != nil { return err }
+			binary.LittleEndian.PutUint64(bytes, 0)
+		}
 	}
 	if err := argument.clearVariantCell(); err != nil { return err }
 	pointer := argument.pointer
