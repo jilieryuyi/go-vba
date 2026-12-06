@@ -10,6 +10,7 @@ import (
 type AutomationReference interface {
 	Identity() string
 	Read() (AutomationValue, uint64, error)
+	Write(AutomationValue) error
 }
 
 // AutomationReferenceCell is a stable, platform-neutral storage cell for a
