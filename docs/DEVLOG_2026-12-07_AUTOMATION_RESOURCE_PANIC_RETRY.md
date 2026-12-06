@@ -41,3 +41,11 @@ Windows COM QueryInterface is specified to return an interface pointer on succes
 The Windows adapter now returns `NativeAutomationQueryInterfaceError` when this defensive Release cannot complete. The error unwraps the original HRESULT/cleanup causes and retains an `AutomationResourceScope`; `RetryCleanup` retries only the unexpected output pointer Release. If the immediate Release succeeds, callers continue to receive the ordinary QueryInterface HRESULT error.
 
 A Windows amd64 fixture regression test injects a failed HRESULT plus a non-NULL pointer whose Release vtable entry is initially unavailable, verifies the pending cleanup remains retryable, restores the Release entry, and confirms the retry discharges the reference exactly once.
+
+## AddRef compensation cleanup follow-up
+
+Both native `IUnknown` and `IDispatch` object-clone paths acquire an independent reference with AddRef before constructing the adopted wrapper. Their defensive adoption-failure branch previously ignored a compensating Release error. Although the current pointer validation makes this branch unusual after a successful AddRef, discarding a failed compensation would still violate the ownership contract under malformed or corrupted native state.
+
+The Windows adapter now centralizes this compensation in `cleanupNativeAutomationReferenceAfterFailure`. If Release fails, `NativeAutomationReferenceCleanupError` preserves the original operation error, exposes it through `Unwrap`, and retains a cleanup scope with `RetryCleanup`. The dispatch and unknown clone paths both use this helper rather than dropping Release errors.
+
+A Windows amd64 fixture test makes the Release vtable entry unavailable, verifies that the compensation error retains the reference, restores the entry, and confirms retry releases exactly once.
