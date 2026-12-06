@@ -71,3 +71,11 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - Added `TestExternalByRefWriteRemainsVisibleWhenHostReturnsError` in `internal/interpreter/external_registry_test.go` (commit `15cea1e5`). The Automation host writes `99` through a caller-owned ByRef reference and then returns a sentinel error.
 - The regression asserts that the interpreter propagates the host failure and that the successful immediate caller-storage write remains visible as `99`. This documents the current non-transactional ByRef contract: a later host error does not roll back earlier successful writes.
 - No local Go test was executed. Keep the regression unverified until CI logs or a local Go 1.23 run are available.
+
+
+## ByRef conversion failure preserves caller storage
+
+- Added `TestExternalByRefWriteConversionFailurePreservesCallerValue` in `internal/interpreter/external_registry_test.go` (commit `9074fcf3`). A host attempts to write the non-numeric String `"not a number"` through a ByRef reference to a caller variable declared as Long.
+- The test asserts `runtime.ErrDispatchReferenceWrite` is surfaced and the caller retains its original Long value `5`. This exercises the actual `externalVariableReference.Write` assignment boundary rather than a mock reference.
+- Inspection also confirmed the parser already supports an explicit omitted argument placeholder in a member/property argument list: `items(9, ) = 11` is covered by `TestExternalDefaultPropertyExplicitMissingOptionalIndex`. It is represented as the same `runtime.Missing()` sentinel used for omitted Optional slots; it is not a distinct runtime value. The syntactic source form is explicit, but no separate explicit-Missing value category is currently represented at dispatch.
+- No local Go test was executed. CI evidence is pending; do not mark this regression as passing until an actual test run is available.
