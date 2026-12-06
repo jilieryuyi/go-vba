@@ -13068,3 +13068,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The push workflow for `109936d90331f10609d249ec46d20676c084a746` created run `47629591621`, but both Linux and Windows jobs failed before runner allocation (`runner_id = 0`, no steps, no downloadable logs).
 - Retried failed jobs; attempt 2 ended the same way. This is not a test assertion failure and provides no test result.
 - [ ] Restore/obtain an Actions runner and execute formatting, focused regressions, `go test ./...`, and `go vet ./...`. Until then, all recently added Resume/object-identity tests remain pending validation.
+
+
+## 2026-12-06 continuation — retained temporary identity assertion
+
+- [x] Retain the first object returned by the Property Get in an explicit factory field.
+- [x] Assert the retained first object still has marker 1 while the object stored by the successful retry has marker 2.
+- [ ] Execute focused and full CI validation when a runner is available; no test pass is claimed.
