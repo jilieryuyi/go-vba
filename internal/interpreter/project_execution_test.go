@@ -3786,3 +3786,50 @@ func TestNewReferencedClassInterfaceRejectsUnexposedOrUnimplementedContract(t *t
 		t.Fatalf("unimplemented interface error = %v, want ErrInvalidInterfaceImplementation", err)
 	}
 }
+
+
+func TestInvokeReferencedPublicProcedurePathUsesTerminalProjectContext(t *testing.T) {
+	ownerProject, err := project.New("TransitiveProcedureOwner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerProject.GUID = "{TRANSITIVE-PROCEDURE-OWNER}"
+	owner := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := owner.SetProjectIdentity(ownerProject.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	api := &ast.Module{
+		Name: "Api", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Answer", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Answer = 42"),
+		},
+	}
+	if err := owner.RegisterModule(api); err != nil {
+		t.Fatalf("register owner API: %v", err)
+	}
+
+	bridge := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := bridge.RegisterProjectReference("OwnerAlias", owner); err != nil {
+		t.Fatalf("register bridge reference: %v", err)
+	}
+	consumer := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := consumer.RegisterProjectReference("BridgeAlias", bridge); err != nil {
+		t.Fatalf("register consumer reference: %v", err)
+	}
+
+	got, err := consumer.InvokeReferencedPublicProcedurePath(
+		[]string{"BridgeAlias", "OwnerAlias"}, "Api", "Answer", nil,
+	)
+	if err != nil {
+		t.Fatalf("invoke transitive referenced procedure: %v", err)
+	}
+	if value, _ := got.Int64(); value != 42 {
+		t.Fatalf("transitive procedure result = %d, want 42", value)
+	}
+
+	if _, err := consumer.InvokeReferencedPublicProcedurePath(
+		[]string{"BridgeAlias", "MissingAlias"}, "Api", "Answer", nil,
+	); !errors.Is(err, ErrUnknownProcedure) {
+		t.Fatalf("missing terminal alias error = %v, want ErrUnknownProcedure", err)
+	}
+}
