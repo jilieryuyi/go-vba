@@ -52,3 +52,14 @@ Both objects must have balanced AddRef/Release counts after context teardown.
 Actions run `47663006876` failed before runner allocation on both Linux and
 Windows: both jobs report `runner_id=0` and `steps=[]`. No Go tests executed;
 validation remains pending.
+
+## Property Let / Property Set indexed dispatch
+
+Added `TestIndexedPropertyAssignmentDispatchesLetAndSetByValueForm` in
+commit `3404bae06df4513db276db7764ebd2d52930d536`. The class exposes both
+`Property Let Child(index, newValue)` and `Property Set Child(index, newValue)`.
+The test performs an ordinary scalar assignment and an object `Set` assignment,
+then verifies each accessor's independent call counter is exactly one.
+
+Actions run `47663114393` failed before runner allocation for both Linux and
+Windows jobs (`runner_id=0`, `steps=[]`); no Go test commands ran.
