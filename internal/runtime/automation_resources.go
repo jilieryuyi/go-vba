@@ -289,8 +289,8 @@ func (r *AutomationResource) Disown() error {
 		return errors.New("nil Automation resource")
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.done || r.closing {
+		r.mu.Unlock()
 		return errors.New("Automation resource is already closed, closing, or transferred")
 	}
 	r.done = true
