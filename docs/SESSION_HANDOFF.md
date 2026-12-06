@@ -2172,3 +2172,4 @@ Next:
 - Added `TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope`, which makes the synthetic IUnknown::Release vtable slot unavailable, verifies the pointer remains intact and the cleanup obligation is retained, restores the slot, then verifies scope.Close retries exactly once.
 - Commits: implementation `522bf61e`; regression test `76d4d9d0`.
 - Verification: Windows/amd64 tests not executed locally; inspect GitHub CI after the test commit. Do not claim test success without a successful run.
+- CI for regression-test commit 76d4d9d0: workflow run 47601905541 (run 9631) reports both Windows native Automation and portable Go 1.23 jobs as failure; both job records again return `steps=null` and `logs_url=null`. The result remains non-diagnostic and cannot establish whether source tests failed or runner infrastructure failed.
