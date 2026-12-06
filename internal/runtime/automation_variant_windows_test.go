@@ -353,3 +353,51 @@ func TestNativeAutomationVariantArgBufferRetriesMultipleFailedSlotsOnly(t *testi
 		t.Fatalf("Clear after successful retries: err=%v offsets=%v", err, offsets)
 	}
 }
+
+
+func TestBuildNativeAutomationVariantArgClosedScopeRetriesLateBSTRCleanupOnce(t *testing.T) {
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+
+	var scope AutomationResourceScope
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close scope before registration: %v", err)
+	}
+	calls := 0
+	variantClearCall = func(pointer uintptr) uintptr {
+		calls++
+		if pointer == 0 {
+			t.Fatal("VariantClear received a nil VARIANT pointer")
+		}
+		if calls == 1 {
+			// Simulate a transient failure. Do not clear the real BSTR so
+			// the retained cleanup callback can safely retry it.
+			return uintptr(uint32(0x80004005))
+		}
+		return original(pointer)
+	}
+
+	_, err := BuildNativeAutomationVariantArg(
+		AutomationValue{VARTYPE: AutomationVTBSTR, Value: "late registration BSTR"},
+		&scope,
+	)
+	if err == nil {
+		t.Fatal("BuildNativeAutomationVariantArg succeeded with a closed scope")
+	}
+	if calls != 1 {
+		t.Fatalf("VariantClear calls after late registration=%d, want exactly 1", calls)
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("VariantClear calls after retry=%d, want exactly 2", calls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close after successful retry: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("VariantClear repeated after successful retry: calls=%d, want 2", calls)
+	}
+}
