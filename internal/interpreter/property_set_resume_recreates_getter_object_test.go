@@ -30,7 +30,7 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 		Name: "ResumeRetryObjectFactory",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType},\n\t\t\t\t{Name: "firstCreated", Type: objectType}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Value",
@@ -38,7 +38,7 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 				Body: parseStatementsForContext(
 					"getAttempts = getAttempts + 1\n" +
 						"Set Value = New ResumeRetryObjectChild\n" +
-						"Value.Value = getAttempts",
+						"Value.Value = getAttempts\\n" +\n\t\t\t\t\t"If getAttempts = 1 Then Set firstCreated = Value",
 				),
 			},
 			&ast.ProcedureDeclaration{
@@ -123,7 +123,7 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 		"continued": 1,
 		"factory.Attempts": 2,
 		"sink.Attempts": 2,
-		"sink.Child.Value": 2,
+		"sink.Child.Value": 2,\n\t\t"factory.FirstCreated.Value": 1,
 	} {
 		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
 		if evalErr != nil {
