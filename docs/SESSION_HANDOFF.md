@@ -3432,3 +3432,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `TestReDimPreserveRetainsClassObjectReferencesIndependently`, covering Preserve growth, shrink, source release, and final destination release.
 - Commits: `290d47bb`, `2a7f382b`, `2a239b6c`, `130d0dd1`.
 - GitHub Actions runs for this branch continue to report failure, but the GitHub job API provides no steps/log URLs and the log endpoint returns 404. Local tests have not been run in this environment; do not claim validation passed.
+
+- Additional ownership correction: `CloseOwnedObjectReferences` no longer calls `Close` on an arbitrary borrowed host object. Only a Variant carrying an explicit object lease or `objectOwned` marker may release a wrapper. Added `TestCloseOwnedObjectReferencesDoesNotCloseBorrowedHostObject`. Commits: `06c664da`, `cfdef22b`.
