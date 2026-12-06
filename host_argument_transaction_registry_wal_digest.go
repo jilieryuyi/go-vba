@@ -56,6 +56,79 @@ func advanceHostArgumentTransactionRegistryWALDigest(previous string, entry Host
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
+// BuildHostArgumentTransactionRegistryWALSnapshotV2Payload reduces a fully
+// validated history to a compact baseline and extends the trusted prefix
+// digest from the previous checkpoint boundary.
+func BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(
+	entries []HostArgumentTransactionRegistryWALEntry,
+	previousSequence uint64,
+	previousDigest string,
+) (hostArgumentTransactionRegistryWALSnapshotV2Payload, error) {
+	baseline, err := BuildHostArgumentTransactionRegistryWALBaseline(entries)
+	if err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	if previousSequence > baseline.LastSequence {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: previous checkpoint exceeds current history", ErrHostArgumentTransactionWALCorrupt)
+	}
+	if previousSequence == 0 && previousDigest != "" {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: sequence-zero digest must be empty", ErrHostArgumentTransactionWALCorrupt)
+	}
+	if previousSequence > 0 {
+		decoded, decodeErr := hex.DecodeString(previousDigest)
+		if decodeErr != nil || len(decoded) != sha256.Size {
+			return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: invalid previous checkpoint digest", ErrHostArgumentTransactionWALCorrupt)
+		}
+	}
+	tail := entries[previousSequence:]
+	digest, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest(previousDigest, previousSequence, tail)
+	if err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	payload := hostArgumentTransactionRegistryWALSnapshotV2Payload{
+		PreviousSequence: previousSequence,
+		PreviousDigest: previousDigest,
+		Baseline: baseline,
+		PrefixDigest: digest,
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload); err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	return payload, nil
+}
+
+// ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload validates the
+// compact baseline and the digest-chain metadata before a v2 snapshot is used.
+func ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload hostArgumentTransactionRegistryWALSnapshotV2Payload) error {
+	if err := ValidateHostArgumentTransactionRegistryWALTail(payload.Baseline, nil); err != nil {
+		return err
+	}
+	if payload.PreviousSequence > payload.Baseline.LastSequence {
+		return fmt.Errorf("%w: previous checkpoint exceeds current baseline", ErrHostArgumentTransactionWALCorrupt)
+	}
+	if payload.PreviousSequence == 0 {
+		if payload.PreviousDigest != "" {
+			return fmt.Errorf("%w: sequence-zero digest must be empty", ErrHostArgumentTransactionWALCorrupt)
+		}
+	} else {
+		decoded, err := hex.DecodeString(payload.PreviousDigest)
+		if err != nil || len(decoded) != sha256.Size {
+			return fmt.Errorf("%w: invalid previous checkpoint digest", ErrHostArgumentTransactionWALCorrupt)
+		}
+	}
+	if payload.Baseline.LastSequence == 0 {
+		if payload.PrefixDigest != "" {
+			return fmt.Errorf("%w: empty baseline must have empty prefix digest", ErrHostArgumentTransactionWALCorrupt)
+		}
+	} else {
+		decoded, err := hex.DecodeString(payload.PrefixDigest)
+		if err != nil || len(decoded) != sha256.Size {
+			return fmt.Errorf("%w: invalid checkpoint prefix digest", ErrHostArgumentTransactionWALCorrupt)
+		}
+	}
+	return nil
+}
+
 // ComputeHostArgumentTransactionRegistryWALPrefixDigest computes the digest
 // chain for a complete journal prefix beginning at sequence one.
 func ComputeHostArgumentTransactionRegistryWALPrefixDigest(entries []HostArgumentTransactionRegistryWALEntry) (string, error) {
