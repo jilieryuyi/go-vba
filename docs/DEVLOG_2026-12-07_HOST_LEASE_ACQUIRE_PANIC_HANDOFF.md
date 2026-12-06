@@ -28,3 +28,7 @@ Date: 2026-12-07
 ## Validation
 
 No local Go toolchain verification is claimed. Inspect GitHub Actions for real runner assignment and test logs before treating this change as verified.
+
+## CI result
+
+Actions run `47686630287` for `main` head `312bbca4` completed with both Linux and Windows jobs unassigned (`runner_id=0`, empty steps). No Go compilation or tests ran. Local Go 1.23.2 is present, but the private repository is not checked out in the execution container; no local gofmt/test/race/vet result is claimed.
