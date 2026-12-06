@@ -559,3 +559,12 @@ func TestReDimPreserveRetainsClassObjectReferencesIndependently(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+func TestCloseOwnedObjectReferencesDoesNotCloseBorrowedHostObject(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	value := runtime.ObjectValue(&environmentOwnedObject{state: state})
+	if err := runtime.CloseOwnedObjectReferences(value); err != nil { t.Fatal(err) }
+	if state.releases != 0 {
+		t.Fatalf("closing a borrowed Variant released host object %d times", state.releases)
+	}
+}
