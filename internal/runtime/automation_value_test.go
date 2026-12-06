@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"fmt"
 	"math/big"
 	"testing"
 	"time"
@@ -160,3 +161,138 @@ func TestUnallocatedArrayAutomationRoundTripPreservesUnallocatedState(t *testing
 		t.Fatalf("decoded array kind=%v allocated=%v, want unallocated Array", decoded.Kind(), decoded.IsArrayAllocated())
 	}
 }
+
+type automationOwnedObjectFixture struct {
+	clones int
+	closed int
+	failClone bool
+}
+
+func (fixture *automationOwnedObjectFixture) CloneAutomationObjectReference() (Object, error) {
+	if fixture.failClone {
+		return nil, fmt.Errorf("fixture clone failure")
+	}
+	fixture.clones++
+	return &automationOwnedObjectFixture{}, nil
+}
+
+func (fixture *automationOwnedObjectFixture) Close() error {
+	fixture.closed++
+	return nil
+}
+
+func TestCloneOwnedAutomationValueDuplicatesObjectReferences(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	value := AutomationValue{VARTYPE: AutomationVTUnknown, Value: object}
+	clone, err := CloneOwnedAutomationValue(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object.clones != 1 {
+		t.Fatalf("clone calls = %d, want 1", object.clones)
+	}
+	if clone.Value == object {
+		t.Fatal("owned object clone reused the original wrapper")
+	}
+	if err := CloseOwnedAutomationValue(clone); err != nil {
+		t.Fatal(err)
+	}
+	if object.closed != 0 {
+		t.Fatalf("closing cloned value closed original wrapper %d times", object.closed)
+	}
+	if err := CloseOwnedAutomationValue(value); err != nil {
+		t.Fatal(err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("original close count = %d, want 1", object.closed)
+	}
+}
+
+func TestCloneOwnedAutomationValueRecursesArraysAndPreservesHostIdentity(t *testing.T) {
+	owned := &automationOwnedObjectFixture{}
+	hostObject := &struct{ value int }{value: 42}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: -1, Upper: 0}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: owned},
+			{VARTYPE: AutomationVTDispatch, Value: hostObject},
+		},
+	}
+	clone, err := CloneOwnedAutomationValue(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := clone.Value.([]AutomationValue)
+	if items[0].Value == owned {
+		t.Fatal("nested owned object wrapper was not cloned")
+	}
+	if items[1].Value != hostObject {
+		t.Fatal("ordinary Host object identity was not preserved")
+	}
+	if err := CloseOwnedAutomationValue(clone); err != nil {
+		t.Fatal(err)
+	}
+	if err := CloseOwnedAutomationValue(value); err != nil {
+		t.Fatal(err)
+	}
+	if owned.closed != 1 {
+		t.Fatalf("original nested wrapper close count = %d, want 1", owned.closed)
+	}
+}
+
+func TestCloneOwnedAutomationValueCleansPartialArrayOnFailure(t *testing.T) {
+	first := &automationOwnedObjectFixture{}
+	failing := &automationOwnedObjectFixture{failClone: true}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: first},
+			{VARTYPE: AutomationVTUnknown, Value: failing},
+		},
+	}
+	if _, err := CloneOwnedAutomationValue(value); err == nil {
+		t.Fatal("expected nested clone failure")
+	}
+	// The temporary clone was closed; the original wrapper remains owned by
+	// the source value and must not be closed as part of rollback.
+	if first.closed != 0 {
+		t.Fatalf("source object closed during failed clone: %d", first.closed)
+	}
+	if first.clones != 1 {
+		t.Fatalf("first clone attempts = %d, want 1", first.clones)
+	}
+}
+
+func TestCloneOwnedAutomationValueByRefDoesNotCloneBorrowedTarget(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("object-byref", AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value: &automationOwnedObjectFixture{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byref, err := AutomationByRefValue(cell, AutomationVTUnknown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clone, err := CloneOwnedAutomationValue(byref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clone.Reference != cell {
+		t.Fatal("ByRef clone did not preserve shared reference-cell identity")
+	}
+	if err := CloseOwnedAutomationValue(clone); err != nil {
+		t.Fatal(err)
+	}
+	current, _, err := cell.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Value.(*automationOwnedObjectFixture).closed != 0 {
+		t.Fatal("closing ByRef descriptor closed borrowed target")
+	}
+}
+
