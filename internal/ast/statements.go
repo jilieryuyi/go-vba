@@ -151,7 +151,8 @@ func (*ReturnStatement) statementNode() {}
 
 type LabelStatement struct {
 	NodeBase
-	Name string
+	Name        string
+	NumericLine bool
 }
 
 func (*LabelStatement) statementNode() {}
