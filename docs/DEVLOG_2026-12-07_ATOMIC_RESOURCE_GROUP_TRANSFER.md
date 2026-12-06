@@ -52,3 +52,10 @@ Changes were committed through the GitHub repository API. No local Go toolchain 
 The recent GitHub Actions runs report both Linux and Windows jobs as failed. The job-log download endpoint currently returns HTTP 404 and the runs expose no diagnostic artifacts, so the failure cause cannot be established from the available GitHub data. The code has not been represented as passing CI.
 
 - Added a competing-target race test: two goroutines attempt to transfer the same dependency group into different scopes. Across 128 iterations, exactly one transfer must succeed, the winning target must own the complete group, the losing target must remain empty, and cleanup must execute exactly once per resource.
+
+## Owned-value handoff hardening
+
+- `disownAutomationResources` now validates the complete resource set before changing any state. It rejects nil entries, duplicate pointers, resources already closing, resources already discharged, and resources without a cleanup obligation.
+- Added `ErrAutomationResourceOwnershipUnavailable` so callers and tests can classify rejected handoffs with `errors.Is`.
+- Added regression coverage proving `Replace` and `Take` do not partially disown a live sibling when another resource is already discharged.
+- Added a duplicate-pointer test with a timeout to guard against self-deadlock while acquiring resource locks.
