@@ -151,7 +151,7 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
 		return HostArgumentTransactionResolution{}, err
 	}
-	if !validHostArgumentTransactionTransition(expected, next) || (resultToken != "" && next != HostArgumentTransactionResolutionCommitted) {
+	if !validHostArgumentTransactionTransition(expected, next) || next == HostArgumentTransactionResolutionAborted || (resultToken != "" && next != HostArgumentTransactionResolutionCommitted) {
 		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: %q -> %q", ErrInvalidHostArgumentTransactionState, expected, next)
 	}
 	key := hostArgumentTransactionRegistryKey{
@@ -211,7 +211,6 @@ func validHostArgumentTransactionTransition(from, to HostArgumentTransactionReso
 	switch from {
 	case HostArgumentTransactionResolutionPrepared:
 		return to == HostArgumentTransactionResolutionCommitDecided ||
-			to == HostArgumentTransactionResolutionAborted ||
 			to == HostArgumentTransactionResolutionUnknown
 	case HostArgumentTransactionResolutionCommitDecided:
 		return to == HostArgumentTransactionResolutionCommitted ||
