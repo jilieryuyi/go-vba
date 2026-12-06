@@ -1,3 +1,13 @@
+## 2026-12-06 — repeated Resume retry inside GoSub
+
+- [x] Trigger an error in a GoSub target and retry the same statement with Resume.
+- [x] Trigger a second error and re-enter the same procedure error handler.
+- [x] Repair the failing input and retry successfully.
+- [x] Assert GoSub Return and caller continuation each execute exactly once, with no stale state.
+- [ ] Run focused interpreter tests and full Go 1.23 test/vet suites on an allocated runner.
+
+---
+
 ## 2026-12-06 — Resume Next then nested GoSub Exit Do
 
 - [x] Cover Err.Raise in an inner GoSub target inside an outer GoSub and Do While.
