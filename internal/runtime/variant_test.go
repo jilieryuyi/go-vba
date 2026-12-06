@@ -1365,3 +1365,48 @@ func TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray(t *testing.T) {
 		t.Fatalf("rollback releases = %d, want both earlier nested UDT references", state.releases)
 	}
 }
+
+
+type ownershipRollbackOrder struct {
+	released []int
+}
+
+type orderedOwnedVariantObject struct {
+	order *ownershipRollbackOrder
+	id int
+}
+
+func (o *orderedOwnedVariantObject) CloneAutomationObjectReference() (Object, error) {
+	return &orderedOwnedVariantObject{order: o.order, id: o.id}, nil
+}
+
+func (o *orderedOwnedVariantObject) Close() error {
+	o.order.released = append(o.order.released, o.id)
+	return nil
+}
+
+func TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder(t *testing.T) {
+	order := &ownershipRollbackOrder{}
+	retainErr := errors.New("third object retain failed")
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 2}}, Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, value := range []Variant{
+		ObjectValue(&orderedOwnedVariantObject{order: order, id: 1}),
+		ObjectValue(&orderedOwnedVariantObject{order: order, id: 2}),
+		ObjectValue(&failingCloneOwnedObject{state: &ownedVariantObjectState{}, err: retainErr}),
+	} {
+		if err := array.SetElement(int64(index), value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_, err = CloneOwnedObjectReferences(array)
+	if !errors.Is(err, retainErr) {
+		t.Fatalf("clone error = %v, want %v", err, retainErr)
+	}
+	if len(order.released) != 2 || order.released[0] != 2 || order.released[1] != 1 {
+		t.Fatalf("rollback release order = %v, want [2 1]", order.released)
+	}
+}
