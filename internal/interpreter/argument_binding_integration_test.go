@@ -219,3 +219,58 @@ func TestPlannedArgumentExecutionRejectsParamArrayIndexDrift(t *testing.T) {
 		t.Fatalf("error = %v, want ErrUnsupportedArgument for ParamArray index drift", err)
 	}
 }
+
+
+func TestProcedureArgumentBindingSupportsPositionalThenNamedAndOmittedOptional(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+		procedure("Combine", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "first", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}},
+			{Name: "second", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("10"), Type: &ast.TypeReference{Name: "Long"}},
+		}, &ast.TypeReference{Name: "Long"}, "Combine = first * 100 + second"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("Combine(NextValue(), second:=NextValue())"))
+	if err != nil {
+		t.Fatalf("positional-then-named call: %v", err)
+	}
+	converted, err := runtime.Convert(value, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 102 {
+		t.Fatalf("mixed call result = %d, want 102", got)
+	}
+
+	value, err = ctx.Evaluate(parseExpressionForContext("Combine(NextValue())"))
+	if err != nil {
+		t.Fatalf("call with omitted Optional default: %v", err)
+	}
+	converted, err = runtime.Convert(value, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 310 {
+		t.Fatalf("omitted Optional result = %d, want 310", got)
+	}
+
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	converted, err = runtime.Convert(sequence, runtime.LongKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := converted.Int64(); got != 3 {
+		t.Fatalf("argument expressions evaluated %d times, want 3", got)
+	}
+}
