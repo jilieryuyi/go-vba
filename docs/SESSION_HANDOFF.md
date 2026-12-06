@@ -2944,3 +2944,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md` in commit `d4df7ecc`.
 - Validation pending: no local Go test execution. Do not claim success until a Go 1.23 job actually executes test steps and exposes output.
 - Next: named-first reordering, omitted optional index placeholders, duplicate ByRef aliases across named/positional slots, then mixed-binding error unwind.
+
+---
+
+## 2026-12-06 continuation — duplicate ByRef aliases across mixed indexed setter slots
+
+- Added `TestIndexedPropertyLetMixedArgumentsPreserveDuplicateByRefAlias` and `TestIndexedPropertySetMixedArgumentsPreserveDuplicateByRefAlias` in commit `eb275f5f` (follow-up normalization commit `193dde8f`).
+- Each call supplies one ByRef index positionally and another ByRef index by name, both from the same caller variable. The setter mutates the first formal, then the second; the second must observe the first mutation because both formals alias the same storage.
+- Property Let checks final caller value 16 and stored scalar result 23. Property Set checks final caller value 16, stored index 32, and object identity.
+- Added the duplicate-alias scope note to `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md` (commit `6c6ef628`) and README index (commit `7934eb75`).
+- Validation pending; no local Go execution. Obtain actionable CI step output before treating the new regression tests as passing.
+- Next: verify named-first slot order with aliases, omitted Optional index placeholders in mixed calls, and alias behavior when one argument is parenthesized (temporary) while the other is a true ByRef alias.
