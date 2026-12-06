@@ -106,3 +106,14 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `71b074a2` (insertion call seam), `dfb3739b` (failure-order regression).
 - CI run `47597915587` (run 9519) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; keep this regression unverified.
 - Next: cover a cleanup pass with multiple independently failing rgvarg slots and verify each failed slot is retained and retried while successful slots are not repeated; then exercise mixed BSTR/SAFEARRAY arguments through the full IDispatch fixture rather than only the buffer builder.
+
+
+## 2026-12-06 continuation — multiple failed VARIANTARG slots
+
+- Added `TestNativeAutomationVariantArgBufferRetriesMultipleFailedSlotsOnly`.
+- The test injects independent first-attempt failures for two different slots in a four-element contiguous `rgvarg` buffer. The first cleanup pass must continue through all slots in reverse order, clearing the other two successfully; the second pass retries only the two failed slots, again in reverse order.
+- Assertions verify the exact `VariantClear` address sequence, retained per-slot initialized flags, buffer-level initialized state, and idempotent cleanup after success.
+- Test commit: `eff959cc`.
+- CI run `47597998671` (run 9522) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; keep the test unverified.
+- Current ownership coverage now includes: partial rgvarg build after a transferred SAFEARRAY, later argument marshal failure, multiple failed buffer slots, SAFEARRAY insertion failure plus temporary VARIANT cleanup failure, and deferred array destruction until temporary cleanup succeeds.
+- Next: exercise mixed BSTR/SAFEARRAY arguments through the complete native IDispatch fixture, checking the native DISPPARAMS argument ordering and cleanup after Invoke success and failure.
