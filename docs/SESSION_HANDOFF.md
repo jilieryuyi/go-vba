@@ -3399,3 +3399,6 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `TestExplicitReleaseUnregistersClassInstanceFromOwnerContext` and `TestContextCloseDoesNotDisposeAnotherContextsClassInstances`. The latter also asserts that foreign-context `ReleaseObject` is rejected.
 - Commits: `b6b4638f`, `2e9cd711`, `b4e32f67`.
 - CI remains unverified: the latest run for this commit is queued; prior jobs fail without accessible step logs.
+
+- Teardown iteration is now based on a snapshot of the class-instance registry. `Class_Terminate` can release a peer instance and mutate the live registry; iterating the snapshot prevents skipped instances or index invalidation. Added `TestContextCloseUsesStableSnapshotWhenTerminationReleasesPeer`.
+- Commits: `5cd04cb1`, `a41ddd3b`.
