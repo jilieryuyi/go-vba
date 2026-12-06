@@ -152,6 +152,8 @@ type moduleRuntime struct {
 type EvaluationContext struct {
 	closing                  bool
 	closed                   bool
+	teardownDepth            int
+	classInstances           []*classInstance
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
