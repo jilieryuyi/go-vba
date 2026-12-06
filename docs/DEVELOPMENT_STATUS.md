@@ -1,5 +1,12 @@
 
 
+## 2026-12-06 continuation — Invoke-result SAFEARRAY partial decode ownership
+
+- Added a regression for a SAFEARRAY decode that succeeds for the first element and fails on the second. It asserts both temporary element VARIANTs are cleared while the source SAFEARRAY is not destroyed; the containing native result VARIANT remains its sole owner.
+- The decoder ownership audit confirms that the local SAFEARRAY wrapper used for copying is non-owning. Do not add scope ownership or Close registration to this wrapper without changing the outer VARIANT ownership contract.
+- Windows/amd64 test execution remains unverified pending actionable Actions logs.
+
+
 ## 2026-12-06 continuation — SAFEARRAY read/transfer exclusion
 
 - Added a regression test proving TransferToVariant blocks while Element is inside SafeArrayGetElement and only transfers ownership after element decoding and temporary VARIANT cleanup finish.
