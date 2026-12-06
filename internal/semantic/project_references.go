@@ -380,13 +380,10 @@ func (r *ProjectReferenceResolver) importScope(parent *Scope) *Scope {
 				continue
 			}
 			seen[name] = true
-			if len(symbols) != 1 {
-				// An ambiguous export from the highest-priority reference must
-				// not silently fall through to a lower-priority reference.
-				continue
-			}
-			// Keep the original symbol pointer so later binding retains identity.
-			imports.symbols[name] = []*Symbol{symbols[0]}
+			// Preserve the complete export group. Type resolution must see an
+			// ambiguous group and stop, rather than falling through to a lower
+			// priority reference or a same-named declaration in the consumer.
+			imports.symbols[name] = append([]*Symbol(nil), symbols...)
 		}
 	}
 	return imports
