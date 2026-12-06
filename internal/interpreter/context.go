@@ -5001,8 +5001,13 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 	}
 
 	for frame.pc = 0; frame.pc < len(frame.statements); {
+		// Keep the scoped cursor synchronized with this frame before entering
+		// a structural child block, then import any Return/GoSub changes made
+		// by that child before handling its control-flow signal.
+		cursor.frames = append([]goSubReturnFrame(nil), frame.goSubReturnStack...)
 		statement := frame.statements[frame.pc]
 		err := c.ExecuteStatement(statement)
+		frame.goSubReturnStack = append([]goSubReturnFrame(nil), cursor.frames...)
 		if err == nil {
 			frame.pc++
 			continue
