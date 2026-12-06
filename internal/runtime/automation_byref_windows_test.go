@@ -406,3 +406,42 @@ func TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds(t 
 	if releases != 2 { t.Fatalf("compensating Release calls = %d, want 2", releases) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationByRefCloseRetainsBSTRWhenFreeFails(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-close-bstr", AutomationValue{VARTYPE: AutomationVTBSTR})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTBSTR)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	native, err := AllocNativeAutomationBSTR(NewAutomationBSTR("close retry"))
+	if err != nil { t.Fatal(err) }
+	pointer, err := native.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	original := freeNativeAutomationBSTRCall
+	defer func() { freeNativeAutomationBSTRCall = original }()
+	calls := 0
+	freeNativeAutomationBSTRCall = func(got uintptr) error {
+		if got != pointer { t.Fatalf("SysFreeString pointer = %#x, want %#x", got, pointer) }
+		calls++
+		if calls == 1 { return fmt.Errorf("injected SysFreeString failure") }
+		return original(got)
+	}
+
+	if err := argument.Close(); err == nil {
+		t.Fatal("Close succeeded despite injected SysFreeString failure")
+	}
+	if got := uintptr(binary.LittleEndian.Uint64(storage)); got != pointer {
+		t.Fatalf("BSTR pointer after failed Close = %#x, want retained %#x", got, pointer)
+	}
+	if err := argument.Close(); err != nil { t.Fatalf("Close retry: %v", err) }
+	if got := argument.Pointer(); got != 0 { t.Fatalf("argument pointer after successful Close = %#x, want NULL", got) }
+	if calls != 2 { t.Fatalf("SysFreeString calls = %d, want 2", calls) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
