@@ -75,3 +75,13 @@ The recent GitHub Actions runs report both Linux and Windows jobs as failed. The
 - A clone/validation/membership failure leaves the previous staged set unchanged; successful staging replaces all supplied cells together. The existing `Commit` remains the single publication point and validates every captured cell version before changing any cell owner.
 - Added tests for multi-cell commit and all-or-nothing behavior when one member of a batch is invalid.
 - The batch uses cell identity ordering for deterministic validation/cleanup; repeated aliases are naturally represented by one cell map entry, so one variable receives one final staged value.
+
+## Windows COM ByRef result synchronization
+
+- Reworked `NativeAutomationDispatchParameters.SyncByReferences` into a decode-first pipeline: each unique native ByRef cell is decoded and retained before any runtime reference cell is updated.
+- Owned reference cells are collected into one `StageBatch` and committed through one `AutomationOwnedReferenceTransaction`. A malformed later native VARIANT therefore cannot leave earlier owned cells published.
+- Non-owned reference cells are written only after all native results have decoded successfully. Their external `Write` methods do not currently expose a shared transaction interface, so a failure during this final mixed-cell phase can still leave earlier non-owned cells updated; this remains an explicit integration limitation.
+- Caller-storage writebacks remain after runtime-cell publication. Per-argument completion flags make successful writes retryable without repeating already completed cell writes or caller callbacks.
+- Retained the transaction after a typed post-commit cleanup error. A later synchronization retry first retries cleanup and does not publish the already-committed batch again.
+- Added a Windows regression that supplies one valid owned ByRef scalar followed by an unsupported native VARIANT and verifies neither owned cell is modified.
+- Windows CI/build validation is still required; this environment does not provide a local Go toolchain.
