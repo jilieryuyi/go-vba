@@ -296,6 +296,9 @@ func TestAnalyzeProjectSemanticsResolvesReferencedUDTFieldsInRegistry(t *testing
 				Access: ast.PublicAccess, Name: "Message",
 				Fields: []*ast.VariableDeclarator{field},
 			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Current", Type: &ast.TypeReference{Name: "Payload"},
+			}}},
 		},
 	}, "Envelope.bas"); err != nil {
 		t.Fatal(err)
@@ -326,5 +329,18 @@ func TestAnalyzeProjectSemanticsResolvesReferencedUDTFieldsInRegistry(t *testing
 	}
 	if resolvedField.Type.Symbol == nil || resolvedField.Type.Symbol.ProjectIdentity != library.Identity() {
 		t.Fatalf("referenced field type lost declaration symbol identity: %#v", resolvedField.Type)
+	}
+	moduleScope, ok := analysis.Scopes.ModuleScope("Envelope")
+	if !ok {
+		t.Fatal("consumer module scope missing")
+	}
+	current, ok := moduleScope.LookupLocal("Current")
+	if !ok || current.DeclaredType == nil {
+		t.Fatalf("consumer variable type was not rebound after reference import: %#v", current)
+	}
+	if current.DeclaredType.ProjectIdentity != library.Identity() ||
+		current.DeclaredType.ModuleName != "Types" ||
+		current.DeclaredType.Symbol != resolvedField.Type.Symbol {
+		t.Fatalf("consumer variable lost referenced type identity: %#v", current.DeclaredType)
 	}
 }
