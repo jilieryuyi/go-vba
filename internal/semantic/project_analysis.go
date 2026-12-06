@@ -12,6 +12,7 @@ import (
 type ProjectAnalysis struct {
 	Scopes        *ProjectScopes
 	References    *ProjectReferenceResolver
+	UDTDependencies *UDTDependencyGraph
 	ModuleOptions map[string]ModuleOptions
 	Diagnostics   []source.Diagnostic
 }
@@ -28,6 +29,10 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 	if err != nil {
 		return nil, err
 	}
+	udtDependencies, err := BuildUDTDependencyGraph(model)
+	if err != nil {
+		return nil, err
+	}
 	referenceScope := NewScope("project reference aliases", ProjectScope, scopes.TypeLibraries)
 	for _, reference := range model.References {
 		if reference.Name == "" {
@@ -40,6 +45,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 	result := &ProjectAnalysis{
 		Scopes:        scopes,
 		References:    references,
+		UDTDependencies: udtDependencies,
 		ModuleOptions: make(map[string]ModuleOptions, len(model.Modules)),
 	}
 	for _, module := range model.Modules {
