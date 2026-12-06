@@ -3452,5 +3452,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `TestPropertyGetVariantArrayReturnTransfersNestedOwnedReferences` in commit `70a977cc`.
 - The regression stores a Variant array containing an owned object reference in a class field through Property Let, returns it through Property Get, releases the caller's first result, verifies a subsequent getter still works, then closes the context and checks balanced AddRef/Release counts.
 - Added `docs/DEVLOG_2026-12-06_PROPERTY_GET_VARIANT_ARRAY_NESTED_OWNERSHIP.md`.
-- Actions run `47661835658` was queued at handoff time. Do not claim the test passed until a runner completes and exposes usable steps/logs.
+- Actions run `47661835658` completed before runner allocation: both Linux and Windows jobs report `runner_id=0` and `steps=[]`. No test execution is evidenced; do not claim a pass.
 - Next: cover nested UDT object fields in Property Get results, getter-error cleanup after local object acquisition, chained getter temporaries, and ByRef ownership transfer at direct-call boundaries.
