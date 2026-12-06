@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -77,7 +78,7 @@ func TestEnvironmentAssignmentRetainsFailedPartialCloneCleanup(t *testing.T) {
 	}
 	state, source := newPartialCloneCleanupSource()
 
-	err = cell.assignValue(source, 2) // ast.SetAssignment
+	err = cell.assignValue(source, ast.SetAssignment)
 	if !errors.Is(err, errPartialCloneForEnvironment) || !errors.Is(err, errPartialCloneRelease) {
 		t.Fatalf("assignment error = %v, want clone and rollback Release errors", err)
 	}
