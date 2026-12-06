@@ -970,6 +970,16 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 	defer nativeAutomationDispatchFixtureStates.Delete(serverPointer)
 	serverReference, err := NewNativeAutomationDispatchReference(serverPointer)
 	if err != nil { procSafeArrayDestroy.Call(arrayPointer); t.Fatal(err) }
+	oldVariantClearCall := variantClearCall
+	defer func() { variantClearCall = oldVariantClearCall }()
+	clearCalls := 0
+	variantClearCall = func(pointer uintptr) uintptr {
+		clearCalls++
+		if clearCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		return oldVariantClearCall(pointer)
+	}
 	var scope AutomationResourceScope
 	_, invokeErr := serverReference.Invoke(AutomationInvokeCall{
 		DISPID:77, Flags:1,
@@ -980,11 +990,21 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 	}
 	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
 	// The first element has already been copied into Go when the second
-	// element fails. The second element's temporary copy is VariantCleared;
-	// the original array retains its own reference until scope close.
+	// element fails. The temporary copy's first VariantClear is injected to
+	// fail; its cleanup must remain in the Invoke scope even after decoding
+	// returns and the original result VARIANT destroys the SAFEARRAY.
 	if resultObject.references != 3 { t.Fatalf("references before result scope close = %d, want 3", resultObject.references) }
-	if err := scope.Close(); err != nil { t.Fatalf("close malformed result scope: %v", err) }
-	if resultObject.references != 2 { t.Fatalf("references after result scope close = %d, want 2", resultObject.references) }
+	if err := scope.Close(); err == nil || !strings.Contains(err.Error(), "VariantClear SAFEARRAY element") {
+		t.Fatalf("first scope Close error = %v, want retained element cleanup failure", err)
+	}
+	if resultObject.references != 3 {
+		t.Fatalf("references after first scope close = %d, want 3 (temporary copied VARIANT still owns one reference)", resultObject.references)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("retry malformed result cleanup: %v", err) }
+	if clearCalls != 3 {
+		t.Fatalf("VariantClear calls = %d, want 3 (failed element, result VARIANT, retried element)", clearCalls)
+	}
+	if resultObject.references != 2 { t.Fatalf("references after cleanup retry = %d, want 2", resultObject.references) }
 	if err := serverReference.Close(); err != nil { t.Fatal(err) }
 	if err := resultReference.Close(); err != nil { t.Fatal(err) }
 	if resultObject.references != 1 || serverObject.references != 1 {
