@@ -83,8 +83,12 @@ func ValidateHostArgumentTransactionRecoveryRequest(domainIdentity string, opera
 	if strings.TrimSpace(domainIdentity) == "" {
 		return fmt.Errorf("%w: domain identity is required", ErrInvalidHostArgumentOperationID)
 	}
-	if _, err := NewHostArgumentTransactionOperationID(string(operationID)); err != nil {
+	normalizedID, err := NewHostArgumentTransactionOperationID(string(operationID))
+	if err != nil {
 		return err
+	}
+	if normalizedID != operationID {
+		return fmt.Errorf("%w: operation ID must be trimmed before use", ErrInvalidHostArgumentOperationID)
 	}
 	if len(requestFingerprint) != 64 {
 		return fmt.Errorf("%w: expected 64 lowercase hexadecimal characters", ErrInvalidHostArgumentTransactionFingerprint)
