@@ -131,3 +131,32 @@ func TestVariantToAutomationValueRejectsExcessiveNestedArrayDepth(t *testing.T) 
 		t.Fatal("VariantToAutomationValue accepted excessive nested array depth")
 	}
 }
+
+
+func TestUnallocatedArrayAutomationRoundTripPreservesUnallocatedState(t *testing.T) {
+	value := UnallocatedArray()
+	encoded, err := VariantToAutomationValue(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if encoded.VARTYPE != AutomationVTArray|AutomationVTVariant {
+		t.Fatalf("VARTYPE=%#x, want VT_ARRAY|VT_VARIANT", encoded.VARTYPE)
+	}
+	if encoded.Value == nil {
+		t.Fatal("unallocated array payload must be an empty AutomationValue slice, not nil")
+	}
+	items, ok := encoded.Value.([]AutomationValue)
+	if !ok || len(items) != 0 {
+		t.Fatalf("unallocated array payload=%#v, want empty []AutomationValue", encoded.Value)
+	}
+	if len(encoded.Bounds) != 0 {
+		t.Fatalf("unallocated array bounds=%v, want no dimensions", encoded.Bounds)
+	}
+	decoded, err := AutomationValueToVariant(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Kind() != ArrayKind || decoded.IsArrayAllocated() {
+		t.Fatalf("decoded array kind=%v allocated=%v, want unallocated Array", decoded.Kind(), decoded.IsArrayAllocated())
+	}
+}
