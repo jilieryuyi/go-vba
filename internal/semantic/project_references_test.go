@@ -1201,6 +1201,18 @@ func TestProjectReferenceResolverPreservesResolverIdentityAcrossCycle(t *testing
 	if err != nil { t.Fatal(err) }
 	if err := first.AddProjectReference("SecondAlias", second); err != nil { t.Fatal(err) }
 	if err := second.AddProjectReference("FirstAlias", first); err != nil { t.Fatal(err) }
+	if _, err := first.AddModule(&ast.Module{
+		Name: "FirstTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "FirstMode", Members: []*ast.EnumMember{{Name: "FirstValue"}}},
+		},
+	}, "FirstTypes.bas"); err != nil { t.Fatal(err) }
+	if _, err := second.AddModule(&ast.Module{
+		Name: "SecondTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "SecondMode", Members: []*ast.EnumMember{{Name: "SecondValue"}}},
+		},
+	}, "SecondTypes.bas"); err != nil { t.Fatal(err) }
 
 	root, err := BuildProjectReferenceResolver(first)
 	if err != nil { t.Fatal(err) }
@@ -1215,5 +1227,11 @@ func TestProjectReferenceResolverPreservesResolverIdentityAcrossCycle(t *testing
 	if err != nil { t.Fatal(err) }
 	if rootAgain != secondResolver {
 		t.Fatalf("second cycle edge rebuilt resolver: got %p, want %p", rootAgain, secondResolver)
+	}
+	if _, err := secondResolver.ResolveQualifiedType("FirstAlias", "FirstTypes", "FirstMode"); err != nil {
+		t.Fatalf("cyclic back-edge could not resolve owner's exported enum: %v", err)
+	}
+	if _, err := root.ResolveQualifiedType("SecondAlias", "SecondTypes", "SecondMode"); err != nil {
+		t.Fatalf("root edge could not resolve referenced project's exported enum: %v", err)
 	}
 }
