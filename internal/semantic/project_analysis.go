@@ -109,6 +109,9 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 			result.Diagnostics = append(result.Diagnostics, DiagnoseDeclarationTypesWithReferences(module.Name, declaration, scopes, references)...)
 			if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && procedure != nil {
 				if procedureScope, found := scopes.ProcedureScope(procedure); found {
+					if err := BindQualifiedLocalTypeReferences(procedure.Body, references, result.Bindings); err != nil {
+						return nil, fmt.Errorf("bind qualified local types in %s.%s: %w", module.Name, procedure.Name, err)
+					}
 					bindings := ResolveStatements(procedure.Body, procedureScope)
 					if err := result.Bindings.bindIdentifiers(bindings); err != nil {
 						return nil, err
