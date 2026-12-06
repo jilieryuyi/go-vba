@@ -4934,7 +4934,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		return err
 	}
 
-	for frame.frame.pc = 0; frame.frame.pc < len(frame.frame.statements); {
+	for frame.pc = 0; frame.pc < len(frame.statements); {
 		statement := frame.statements[frame.pc]
 		err := c.ExecuteStatement(statement)
 		if err == nil {
@@ -4956,9 +4956,9 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				return fmt.Errorf("gosub label not found: %s", goSub.label)
 			}
 			frame.goSubReturnStack = append(frame.goSubReturnStack, goSubReturnFrame{
-				frame.statements: append([]ast.Statement(nil), frame.statements...),
-				frame.labels:     cloneStatementLabels(frame.labels),
-				frame.pc:         frame.pc + 1,
+				statements: append([]ast.Statement(nil), frame.statements...),
+				labels:     cloneStatementLabels(frame.labels),
+				pc:         frame.pc + 1,
 			})
 			frame.pc = target
 			continue
@@ -4968,11 +4968,11 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			if len(frame.goSubReturnStack) == 0 {
 				return runtime.ErrReturnWithoutGoSub
 			}
-			frame := frame.goSubReturnStack[len(frame.goSubReturnStack)-1]
+			returnedFrame := frame.goSubReturnStack[len(frame.goSubReturnStack)-1]
 			frame.goSubReturnStack = frame.goSubReturnStack[:len(frame.goSubReturnStack)-1]
-			frame.statements = frame.frame.statements
-			frame.labels = frame.frame.labels
-			frame.pc = frame.frame.pc
+			frame.statements = returnedFrame.statements
+			frame.labels = returnedFrame.labels
+			frame.pc = returnedFrame.pc
 			continue
 		}
 		var jump *jumpSignal
