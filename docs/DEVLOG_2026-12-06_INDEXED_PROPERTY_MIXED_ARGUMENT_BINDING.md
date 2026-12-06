@@ -1,0 +1,26 @@
+# Mixed positional and named indexed Property Let/Set arguments
+
+Date: 2026-12-06
+
+## Change
+
+Added `indexed_property_mixed_named_positional_byref_test.go` in commit `62310e2a`.
+
+The tests exercise mixed binding at the indexed setter call site, with the first index supplied positionally and the second index supplied by name:
+
+- Property Let: `item.Item(rowIndex, column:=3) = 7`
+- Property Set: `Set item.Item(rowIndex, column:=4) = sourceObject`
+
+Both accessors mutate the first index parameter declared ByRef. Assertions verify that the caller's original row variable receives the writeback. Property Let also verifies the scalar stored result; Property Set verifies both the stored index and object identity.
+
+## Scope
+
+This covers mixed positional-then-named binding for indexed setters and ByRef index writeback. It does not yet cover named-first order, omitted optional index slots between supplied parameters, duplicate aliases supplied through differently named slots, or error unwind during this exact mixed binding shape.
+
+## Verification
+
+No local Go test execution was available. Treat the new tests as unverified until a Go 1.23 runner executes them and exposes actionable step output. Workflow failures with empty job-step lists do not establish source failure or success.
+
+## Next
+
+Add named-first mixed binding with reordered parameter positions, optional index omission/placeholder cases, and duplicate ByRef aliases mapped through named and positional slots. Then execute focused and full interpreter tests.
