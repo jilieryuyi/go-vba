@@ -122,3 +122,12 @@ Added `AutomationResource.TransferTo` to move an active cleanup obligation direc
 Transfers are rejected if the resource is done or closing, if the target scope has started closing, if the source scope has started closing, or if the resource is missing from its recorded source registry. An unscoped resource can be adopted by a scope; transferring to the current owner is an idempotent no-op. Added tests for source/target close races, unscoped adoption, same-scope transfer, exactly-once cleanup, and unchanged ownership after a rejected transfer.
 
 Validation remains pending: no Go compiler or test runner has executed these changes in this session.
+
+
+## 2026-12-07 follow-up — dependency-ordered resource cleanup
+
+Added `AutomationResourceScope.OwnAfter`. A newly registered resource may declare existing resources in the same scope that must be successfully released before its own cleanup runs. Scope close now computes a stable topological cleanup order, using reverse registration order as the tie-breaker for otherwise eligible resources. This preserves the old default while allowing explicit lifetime constraints.
+
+If a prerequisite cleanup fails or remains in progress, dependent cleanup callbacks are skipped and their resources remain pending for a later retry. Added exported dependency-pending and dependency-cycle sentinel errors. Dependency-bearing resources cannot be independently transferred or disowned, because doing so would invalidate the scope-local ordering guarantee. Tests cover ordering, prerequisite failure/retry, invalid dependencies, ownership-change rejection, and cycle detection.
+
+Validation remains pending. The GitHub Actions runner allocation issue has not yet provided a Go test execution result for this change.
