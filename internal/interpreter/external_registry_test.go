@@ -4544,3 +4544,41 @@ func TestRegisterTypeLibraryCoClassFactoryRejectsFrozenProjectGraph(t *testing.T
 		}
 	}
 }
+
+func TestRegisteredExternalMemberResolvesQualifiedCrossLibraryBaseType(t *testing.T) {
+	baseLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BASE-TYPE-REFERENCE-LIB}", Version: "1.0", LCID: "0"},
+		Name: "BaseTypeReference",
+		Types: []typelib.Type{{
+			Name: "IBaseByBaseType", GUID: "{BASE-TYPE-REFERENCE-IID}", Kind: typelib.KindInterface,
+			Members: []typelib.Member{{Name: "BaseTypeOperation", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}},
+		}},
+	}
+	derivedLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DERIVED-TYPE-REFERENCE-LIB}", Version: "1.0", LCID: "0"},
+		Name: "DerivedTypeReference",
+		References: []typelib.Identity{baseLibrary.Identity},
+		Types: []typelib.Type{{
+			Name: "IDerivedByBaseType", GUID: "{DERIVED-TYPE-REFERENCE-IID}", Kind: typelib.KindDispatch,
+			BaseType: "IBaseByBaseType", BaseTypeLibrary: &baseLibrary.Identity,
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{baseLibrary, derivedLibrary}); err != nil {
+		t.Fatalf("register cross-library BaseType: %v", err)
+	}
+	derivedIdentity := (typelib.TypeIdentity{
+		Library: derivedLibrary.Identity, GUID: derivedLibrary.Types[0].GUID,
+		Name: derivedLibrary.Types[0].Name, Kind: derivedLibrary.Types[0].Kind,
+	}).Key()
+	baseIdentity := (typelib.TypeIdentity{
+		Library: baseLibrary.Identity, GUID: baseLibrary.Types[0].GUID,
+		Name: baseLibrary.Types[0].Name, Kind: baseLibrary.Types[0].Kind,
+	}).Key()
+	if got := ctx.externalObjectBasesByIdentity[derivedIdentity]; got != baseIdentity {
+		t.Fatalf("cross-library base identity = %q, want %q", got, baseIdentity)
+	}
+	if got := ctx.externalObjectBases[normalizeIdentifier("IDerivedByBaseType")]; got != "IBaseByBaseType" {
+		t.Fatalf("cross-library base name = %q, want IBaseByBaseType", got)
+	}
+}
