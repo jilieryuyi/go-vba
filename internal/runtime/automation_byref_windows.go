@@ -280,6 +280,9 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 			if err == nil { err = argument.writeback(converted) }
 			if err != nil { return err }
 		}
+		if _, owned := argument.cell.(interface{ ownsAutomationReferenceSnapshots() }); owned {
+			if err := closeAutomationValueReferences(value); err != nil { return fmt.Errorf("release owned ByRef dispatch snapshot: %w", err) }
+		}
 		argument.pendingDispatchValue = nil
 		argument.pendingDispatchCellWritten = false
 		argument.dispatchSynced = true
@@ -302,8 +305,12 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 		if err == nil { err = argument.writeback(converted) }
 		if err != nil { return err }
 	}
-	// The caller and reference cell now own the published value. Do not
-	// release any interface references decoded from a nested VARIANT/array.
+	// Owned reference cells clone both the staged value and caller writeback;
+	// release the decoder's temporary graph only after both publications succeed.
+	// Legacy cells retain their historical shallow-alias semantics.
+	if _, owned := argument.cell.(interface{ ownsAutomationReferenceSnapshots() }); owned {
+		if err := closeAutomationValueReferences(value); err != nil { return fmt.Errorf("release owned ByRef snapshot: %w", err) }
+	}
 	argument.pendingValue = nil
 	argument.pendingCellWritten = false
 	argument.syncComplete = true
