@@ -431,9 +431,17 @@ func TestNestedArrayObjectLeaseReleasesClassInstanceReference(t *testing.T) {
 	array := runtime.Array([]runtime.Variant{value})
 	ownedArray, err := runtime.CloneOwnedObjectReferences(array)
 	if err != nil { t.Fatal(err) }
-	if instance.references != 1 { t.Fatalf("nested owned refs = %d, want 1", instance.references) }
+	defaultArray := runtime.UnallocatedArrayWithDefault(value)
+	ownedDefaultArray, err := runtime.CloneOwnedObjectReferences(defaultArray)
+	if err != nil {
+		_ = runtime.CloseOwnedObjectReferences(ownedArray)
+		t.Fatal(err)
+	}
+	if instance.references != 2 { t.Fatalf("nested owned refs = %d, want 2", instance.references) }
 	if err := runtime.CloseOwnedObjectReferences(ownedArray); err != nil { t.Fatal(err) }
-	if instance.references != 0 || !instance.disposed { t.Fatal("closing an owned array did not release its nested class instance lease") }
+	if instance.references != 1 || instance.disposed { t.Fatal("closing an array element released the default-value lease") }
+	if err := runtime.CloseOwnedObjectReferences(ownedDefaultArray); err != nil { t.Fatal(err) }
+	if instance.references != 0 || !instance.disposed { t.Fatal("closing an owned array default did not release its nested class instance lease") }
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
 func TestContextCloseReleasesSelfReferenceWithoutReentrantDeadlock(t *testing.T) {
