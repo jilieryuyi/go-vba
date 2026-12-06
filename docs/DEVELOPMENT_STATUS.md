@@ -13011,3 +13011,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Cover indexed Property Set errors entering a caller named handler.
 - [x] Verify completed ByRef index/object writes, Err metadata, caller continuation, and procedure-frame cleanup.
 - [ ] Run focused indexed-property handler tests, `gofmt`, full `go test ./...`, and `go vet ./...` with actionable runner logs. No test pass is claimed.
+
+
+## 2026-12-06 continuation — indexed Property Let named Resume retry
+
+- [x] Add regression for bare caller `Resume` retrying a failed indexed Property Let statement.
+- [x] Assert first accessor failure, second accessor success, retained ByRef mutations, stored value, caller continuation, Err metadata, and frame cleanup.
+- [ ] Run focused test, `gofmt`, `go test ./...`, and `go vet ./...` with actionable runner logs. No test pass is claimed.
