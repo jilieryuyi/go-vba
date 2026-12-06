@@ -138,3 +138,41 @@ func TestAutomationOwnedReferenceTransactionCommitCleanupFailureCanBeRetried(t *
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
 
+func TestAutomationOwnedByRefDescriptorUsesOwnedCellAndPreservesObjectOwnership(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell("com/byref/object", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: object,
+	})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationOwnedByRefValue(cell, AutomationVTUnknown)
+	if err != nil { t.Fatal(err) }
+	if descriptor.Reference != cell || descriptor.VARTYPE != AutomationVTUnknown|AutomationVTByRef {
+		t.Fatalf("owned ByRef descriptor = %#v", descriptor)
+	}
+	if err := descriptor.Validate(); err != nil { t.Fatal(err) }
+	decoded, err := AutomationValueToVariant(descriptor)
+	if err != nil { t.Fatal(err) }
+	decodedObject, ok := decoded.Object()
+	if !ok { t.Fatal("ByRef object did not decode to a VBA object Variant") }
+	if decodedObject == object { t.Fatal("ByRef decode did not return an independently owned wrapper") }
+	if err := CloseAutomationVariantObjects(decoded); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+	if object.closed != 1 { t.Fatalf("cell-owned original close count = %d, want 1", object.closed) }
+}
+
+func TestAutomationOwnedByRefCellEnforcesDeclaredVARTYPE(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/byref/typed", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)})
+	if err != nil { t.Fatal(err) }
+	if _, err := AutomationOwnedByRefValue(cell, AutomationVTI4); err != nil { t.Fatal(err) }
+	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "wrong"}); err == nil {
+		t.Fatal("owned typed ByRef cell accepted a different VARTYPE")
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTBSTR, Value: "wrong"}); err == nil {
+		t.Fatal("owned transaction accepted a different VARTYPE")
+	}
+	if err := tx.Rollback(); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
+
