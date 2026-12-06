@@ -23,6 +23,7 @@ var (
 		return nil
 	}
 	releaseNativeAutomationByRefDispatchCall = releaseNativeAutomationDispatch
+	releaseNativeAutomationByRefUnknownCall = releaseNativeAutomationInterface
 )
 
 // NativeAutomationByRefArgument owns native storage for one VT_BYREF argument.
@@ -66,7 +67,7 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		return nil, fmt.Errorf("native ByRef builder requires a VT_BYREF reference descriptor")
 	}
 	base := value.VARTYPE &^ AutomationVTByRef
-	if base != AutomationVTVariant && base != AutomationVTBSTR && base != AutomationVTDispatch && base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
+	if base != AutomationVTVariant && base != AutomationVTBSTR && base != AutomationVTDispatch && base != AutomationVTUnknown && base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
 		return nil, fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
 	}
 	if initial != nil {
@@ -121,6 +122,19 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		pointer, err := array.TransferToVariant()
 		if err != nil { _ = array.Close(); return err }
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(pointer))
+		return nil
+	}
+	if argument.base == AutomationVTUnknown {
+		var unknownPointer uintptr
+		if value.VARTYPE != AutomationVTUnknown { return fmt.Errorf("native ByRef storage expects VT_UNKNOWN, got %#x", value.VARTYPE) }
+		if value.Value != nil {
+			reference, ok := value.Value.(*NativeAutomationUnknownReference)
+			if !ok { return fmt.Errorf("VT_UNKNOWN ByRef requires *NativeAutomationUnknownReference, got %T", value.Value) }
+			acquiredPointer, err := reference.AddRefPointer()
+			if err != nil { return fmt.Errorf("acquire VT_UNKNOWN ByRef source reference: %w", err) }
+			unknownPointer = acquiredPointer
+		}
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(unknownPointer))
 		return nil
 	}
 	if argument.base == AutomationVTDispatch {
@@ -198,6 +212,26 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		// cleanup in the Invoke call scope so they are cleared before the
 		// ByRef storage (and its SAFEARRAY) is destroyed.
 		return automationValueFromNativeSafeArray(pointer, argument.scope)
+	}
+	if argument.base == AutomationVTUnknown {
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
+		if pointer == 0 { return AutomationValue{VARTYPE: AutomationVTUnknown}, nil }
+		if argument.initialDispatch != nil && pointer == argument.initialDispatchPointer {
+			if err := releaseNativeAutomationByRefUnknownCall(pointer); err != nil { return AutomationValue{}, err }
+			binary.LittleEndian.PutUint64(bytes, 0)
+			return AutomationValue{VARTYPE: AutomationVTUnknown, Value: argument.initialDispatch}, nil
+		}
+		reference, err := AdoptNativeAutomationUnknownReference(pointer)
+		if err != nil {
+			if releaseErr := releaseNativeAutomationByRefUnknownCall(pointer); releaseErr != nil {
+				return AutomationValue{}, errors.Join(err, fmt.Errorf("release rejected ByRef IUnknown pointer: %w", releaseErr))
+			}
+			binary.LittleEndian.PutUint64(bytes, 0)
+			return AutomationValue{}, err
+		}
+		binary.LittleEndian.PutUint64(bytes, 0)
+		return AutomationValue{VARTYPE: AutomationVTUnknown, Value: reference}, nil
 	}
 	if argument.base == AutomationVTDispatch {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
@@ -384,6 +418,14 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	}
+	if argument.base == AutomationVTUnknown {
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		unknown := uintptr(binary.LittleEndian.Uint64(bytes))
+		if unknown != 0 {
+			if err := releaseNativeAutomationByRefUnknownCall(unknown); err != nil { return err }
+			binary.LittleEndian.PutUint64(bytes, 0)
+		}
+	}
 	if argument.base == AutomationVTDispatch {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		dispatch := uintptr(binary.LittleEndian.Uint64(bytes))
@@ -426,6 +468,13 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer != 0 {
 			if err := freeNativeAutomationBSTRCall(pointer); err != nil { return err }
+			binary.LittleEndian.PutUint64(bytes, 0)
+		}
+	case AutomationVTUnknown:
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
+		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
+		if pointer != 0 {
+			if err := releaseNativeAutomationByRefUnknownCall(pointer); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	case AutomationVTDispatch:
