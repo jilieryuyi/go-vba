@@ -31,6 +31,7 @@ func NewEvaluationContextFromProject(
 	}
 
 	context := NewEvaluationContext(semantic.ModuleOptions{})
+	context.semanticBindings = analysis.Bindings
 	if err := context.SetProjectIdentity(model.Identity()); err != nil {
 		return nil, analysis, err
 	}
