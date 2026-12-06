@@ -44,7 +44,9 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	if c == nil || module == nil || module.Kind != ast.ClassModule || strings.TrimSpace(module.Name) == "" {
 		return fmt.Errorf("%w: expected a named Class Module", ErrUnsupportedStatement)
 	}
-	if err := c.ensureOpen(); err != nil { return err }
+	if err := c.ensureOpen(); err != nil {
+		return err
+	}
 	key := normalizeIdentifier(module.Name)
 	if existing := c.classes[key]; existing != nil {
 		return fmt.Errorf("%w: class %s from project %s conflicts with existing class from project %s; identity-qualified lookup is required",
