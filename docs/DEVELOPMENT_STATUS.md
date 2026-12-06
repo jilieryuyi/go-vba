@@ -12271,3 +12271,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test registers both same-named interface definitions in one EvaluationContext, then invokes `Mutate second:=counter, first:=counter` against each identity-aware host. It asserts declaration-order argument slots, source-named flags, selected library/TypeIdentity/DISPID, aliased ByRef reference identity, and caller-variable writeback after two host writes.
 - Commits: `df126ba1` (initial end-to-end test), `13de7a9e` (both libraries in one registry), `c1ce5e19` (isolated contexts per host while retaining both library registrations).
 - CI run `47591644036` again failed both jobs; Jobs API returned `logs_url:null` and `steps:null`. This is consistent with the repeated pre-runner failure signature. The new test is not verified by CI; no test-pass claim is made.
+
+
+## 2026-12-06 — Optional [out] end-to-end coverage
+
+- Added `TestOptionalOutExternalParameterEndToEnd` in `internal/interpreter/external_registry_test.go`.
+- The test executes both `host.Fill()` and `host.Fill result` against a registered external member. It checks that omission is marshaled as Missing without a ByRef reference, while a supplied Optional [out] parameter is marshaled as an output slot with caller storage and the host's write of 42 reaches the VBA variable.
+- Commit: `b3f1b45b` (`test(interpreter): cover optional out dispatch writeback end to end`).
+- Workflow lookup for this commit has not yet returned a run. No local test execution was available in this workflow; treat the new test as unverified until Go 1.23 CI or a local run completes.
