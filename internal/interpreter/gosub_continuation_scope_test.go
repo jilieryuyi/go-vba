@@ -54,13 +54,13 @@ func TestNestedLoopContinuationsShareUpdatedGoSubCursor(t *testing.T) {
 	}}}
 
 	ctx.pushLoopContinuation(func(_ bool, cursor *goSubFrameCursor) error {
+		return ctx.executeWithGoSubFrames(parseStatementsForContext("Return"), cursor)
+	})
+	ctx.pushLoopContinuation(func(_ bool, cursor *goSubFrameCursor) error {
 		if len(cursor.frames) != 0 {
 			t.Fatalf("outer continuation received stale GoSub frames: %#v", cursor.frames)
 		}
 		return nil
-	})
-	ctx.pushLoopContinuation(func(_ bool, cursor *goSubFrameCursor) error {
-		return ctx.executeWithGoSubFrames(parseStatementsForContext("Return"), cursor)
 	})
 
 	if err := ctx.resumeState.loopContinuation(false, cursor); err != nil {
