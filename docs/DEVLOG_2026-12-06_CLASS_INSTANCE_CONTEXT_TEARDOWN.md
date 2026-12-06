@@ -51,3 +51,5 @@ The runtime now distinguishes a borrowed Variant copy from an independently owne
 Tests added: `TestClassInstanceObjectReferencesDisposeAfterLastOwnedLease`, `TestClassInstanceReferenceLeaseRetriesFailedFinalDisposal`, and `TestNestedArrayObjectLeaseReleasesClassInstanceReference`.
 
 Important: this is the first interpreter-owned class object lease implementation. The existing raw value returned directly by `Evaluate(New ...)` remains an unleased host-facing handle; callers that store a value through Environment storage get leases, while callers retaining raw host Variants must still use the explicit context release/ownership contract. Cross-project and cyclic-reference policy remains a follow-up.
+
+Reentrancy hardening: `classInstanceReferenceLease.Close` no longer holds its lease mutex while invoking disposal. This matters for self-referential fields: closing the final lease can close the instance environment, which releases that same lease recursively. Regression coverage: `TestContextCloseReleasesSelfReferenceWithoutReentrantDeadlock`.
