@@ -12251,4 +12251,4 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Extended TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers to invoke the selected member through invokeRegisteredExternalMember for each host identity, not merely inspect registeredExternalMember output.
 - The fake host records DispatchRequest and returns its LibraryName. Assertions cover selected library, per-library DISPID (101 / 202), and returned Variant text.
 - Commit: 17a5848e57806ed05c46cf4c8b6e6300edb3a345.
-- GitHub Actions run 47591120253 was queued at initial inspection. Test result is pending; no pass is claimed.
+- GitHub Actions run 47591120253 completed with both Windows native Automation and Go 1.23 Test jobs failed. Job metadata contains no steps or log URL; downloading the Go job log returned BlobNotFound. The test outcome is therefore unverified and the failure cause is unknown; no pass is claimed.
