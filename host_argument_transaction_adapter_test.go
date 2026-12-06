@@ -515,3 +515,27 @@ func (*bridgeTypedNilReference) Write(Value) error { return nil }
 func (r *bridgeTypedNilReference) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
 	return r.coordinator, "workbook", r.location, nil
 }
+
+
+func TestPublicHostTransactionAdapterRejectsTypedNilCoordinator(t *testing.T) {
+	location, err := NewHostArgumentLocation("sheet1!A1", "opaque-A1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var coordinator *bridgeTypedNilCoordinator
+	reference := &bridgeTypedNilReference{
+		location: location,
+		coordinator: coordinator,
+	}
+	adapted, err := adaptPublicHostArgumentReference(reference)
+	if err != nil {
+		t.Fatalf("adapt reference: %v", err)
+	}
+	provider := adapted.(runtime.HostArgumentTransactionReference)
+	for i := 0; i < 2; i++ {
+		_, descriptorErr := provider.HostArgumentTransactionDescriptor()
+		if !errors.Is(descriptorErr, ErrInvalidHostArgumentTransaction) {
+			t.Fatalf("descriptor error = %v, want ErrInvalidHostArgumentTransaction", descriptorErr)
+		}
+	}
+}
