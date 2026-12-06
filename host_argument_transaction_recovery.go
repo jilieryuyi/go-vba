@@ -63,6 +63,10 @@ type HostArgumentTransactionResolution struct {
 	// CommitDecisionRecorded is monotonic. Once true, an operation can never
 	// be resolved as Aborted, even if its current state becomes Unknown.
 	CommitDecisionRecorded bool
+	// AbortEvidenceAuthority and AbortEvidenceReference retain the external
+	// proof used to reconcile an Unknown operation as Aborted.
+	AbortEvidenceAuthority string
+	AbortEvidenceReference string
 }
 
 // HostArgumentTransactionRecovery is an optional coordinator capability.
@@ -102,4 +106,29 @@ func ValidateHostArgumentTransactionRecoveryRequest(domainIdentity string, opera
 		}
 	}
 	return nil
+}
+
+
+// HostArgumentTransactionAbortEvidence is an adapter attestation that an
+// Unknown operation did not publish. The authority identifies the system that
+// made the determination; reference identifies its durable audit record.
+// An empty or caller-invented reference is not acceptable: adapters must only
+// pass evidence obtained from an authoritative transaction log or equivalent.
+type HostArgumentTransactionAbortEvidence struct {
+	Authority string
+	Reference string
+}
+
+// HostArgumentTransactionUnknownAbortResolver is an optional registry
+// capability for the exceptional Unknown -> Aborted transition. Generic
+// CompareAndTransition must not perform that transition because it cannot
+// carry evidence. Implementations must persist the evidence atomically with
+// the terminal state.
+type HostArgumentTransactionUnknownAbortResolver interface {
+	ResolveUnknownHostArgumentTransactionAsAborted(
+		domainIdentity string,
+		operationID HostArgumentTransactionOperationID,
+		requestFingerprint string,
+		evidence HostArgumentTransactionAbortEvidence,
+	) (HostArgumentTransactionResolution, error)
 }
