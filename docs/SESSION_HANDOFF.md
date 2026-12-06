@@ -2136,3 +2136,10 @@ Next:
 - Verification: these Windows/amd64 changes have not been compiled or executed in a Windows environment. Previous CI runs still returned failures with no job steps or logs; do not mark these tests as passing until a diagnosable Windows run succeeds.
 - Next: audit ByRef Close cleanup for all resource kinds, and inspect BSTR/SAFEARRAY/VARIANT Sync conversion failures for ownership leaks. Preserve retry state until caller writeback and resource adoption are both complete.
 - CI check for test commit 8821fec4: workflow run 47601180517 (run 9614) reports both Go 1.23 jobs as failure, but the Jobs API again exposes `steps=null` and `logs_url=null`. This is non-diagnostic; neither source failure nor test success can be inferred. No Windows test pass is claimed.
+
+## 2026-12-06 continuation — pending Dispatch cleanup on abandoned Sync
+
+- Extended the ByRef Dispatch retry audit through the abandonment path. When Sync has adopted an IDispatch pointer and written it into the shared reference cell but caller writeback fails, closing the ByRef argument must dispose of the pending owned interface and clear the shared cell. The existing Close implementation already performs this cleanup; added a focused regression test to lock down the release count, wrapper closure, and cell reset.
+- Test: `TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure`. Commit: 04f206c0.
+- Verification remains pending on Windows/amd64. The latest source changes are platform-gated; previous workflow failures exposed no job steps or logs, so no pass is claimed.
+- Next: continue reviewing native VARIANT/SAFEARRAY/ByRef cleanup paths and improve diagnosability of Windows CI before treating native Automation regressions as verified.
