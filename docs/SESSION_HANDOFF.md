@@ -1,5 +1,14 @@
 
 
+## 2026-12-06 continuation — prevent SAFEARRAY transfer during active element reads
+
+- Added TestNativeAutomationSafeArrayElementSerializesAgainstTransfer. The test blocks an injected SafeArrayGetElement, races TransferToVariant, and asserts ownership is not transferred until the native read and temporary VARIANT cleanup complete.
+- The test registers the SAFEARRAY with an AutomationResourceScope and verifies the transferred pointer is returned to the caller while later scope cleanup does not destroy the transferred array.
+- The test uses the existing closeMu contract shared by ElementWithScope, Len, Pointer, Close, and TransferToVariant.
+- Verification is pending a usable Windows/amd64 Actions runner. The injected API seam checks ownership ordering, not Office/COM end-to-end behavior.
+- Next: audit the native Invoke result decoder's unowned SAFEARRAY wrapper and ensure the outer result VARIANT remains the sole destruction owner through all element copies; add a failure-path test proving partially decoded element graphs are released without destroying the source SAFEARRAY prematurely.
+
+
 ## 2026-12-06 continuation — serialize SAFEARRAY reads with close/transfer
 
 - Extended `closeMu` protection to `Pointer`, `Len`, and `ElementWithScope`. Element access holds the owner lock across descriptor/bounds reads, `SafeArrayGetElement`, decoding, and temporary VARIANT cleanup registration, preventing Close or transfer from invalidating the descriptor mid-read.
