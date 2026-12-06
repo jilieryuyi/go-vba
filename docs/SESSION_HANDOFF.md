@@ -2001,3 +2001,12 @@ Next:
 - CI run `47598349608` (run 9530) failed both Go 1.23 jobs with no steps/log URLs. No local Windows test or gofmt was run; keep this test unverified.
 - The native fixture now covers mixed BSTR/SAFEARRAY argument values through Invoke success and failure, including argument reversal and cleanup retry.
 - Next: harden fixture-side SAFEARRAY decode-failure behavior without masking caller ownership cleanup; then advance VT_DISPATCH / VT_UNKNOWN return support and explicit reference-count ownership tests.
+
+
+## 2026-12-06 continuation — VT_DISPATCH Invoke result ownership
+
+- Added VT_DISPATCH decoding by acquiring an independent `NativeAutomationDispatchReference` with AddRef. The Invoke result VARIANT retains its original reference and remains scope-owned; VariantClear can release that reference without invalidating the returned VBA Object.
+- Replaced the former unsupported-result regression with `TestNativeIDispatchInvokeFixtureReturnsOwnedDispatchReference`, checking returned object type, pointer identity, reference counts, and validity after scope closure.
+- Commits: `5ef89a02`, `f9edffcc`.
+- CI run `47598500214` (run 9534) failed both Go 1.23 jobs with no steps/log URLs. No local Windows test or gofmt was run; implementation remains unverified.
+- Next: close the acquired dispatch reference if VBA Variant conversion fails; cover NULL VT_DISPATCH and failed AddRef; then implement the corresponding VT_UNKNOWN ownership path without weakening scope/result ownership separation.
