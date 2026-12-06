@@ -59,3 +59,7 @@ Array ownership hardening: owned array defaults must retain their lease metadata
 ## Array element replacement ownership
 
 `SetArrayAt` previously used a borrowed `Clone` for the incoming element and overwrote the old slot without releasing its owned lease. It now retains the incoming object reference before committing and releases the previous slot only when the slot carries ownership metadata. The runtime marks independently cloned COM wrappers with `objectOwned`; ordinary `Variant.Clone` strips this marker just as it strips object leases. Regression test `TestArrayElementReplacementTransfersClassObjectLeases` verifies that replacing an array element does not dispose the old object while its declared default still owns a reference, and that closing the array releases both old and new object references.
+
+## ReDim object-reference ownership
+
+`Variant.ReDim` now builds an owned destination array. It retains the element default and each initialized slot independently; Preserve copies source elements from backing storage, performs declared-type coercion, obtains a new lease before replacing the destination slot, and releases the displaced default slot. Failed construction closes all partially retained references and joins cleanup errors. `executeReDim` releases temporary ownership held by the ReDim result and staging cell after capturing a borrowed pending snapshot, leaving the original variable as the owner until commit. Regression test: `TestReDimPreserveRetainsClassObjectReferencesIndependently` (growth, shrink, source release, destination release).
