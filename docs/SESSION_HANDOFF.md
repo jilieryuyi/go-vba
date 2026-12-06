@@ -4242,3 +4242,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The next scope.Close retries slot 1 alone; slot 0 is not cleared or destroyed again. Expected VariantClear order for array slots is [slot1, slot0, slot1 retry], and SafeArrayDestroy order is [slot0, slot1].
 - The partially populated SAFEARRAY / SafeArrayPutElement + temporary VariantClear dual-failure path already has regression coverage in automation_safearray_windows_test.go; it retries temporary VariantClear before destroying the descriptor.
 - Next audit scope.Close racing with buffer.Clear/TransferToVariant, then inspect native Invoke call teardown to ensure the buffer stays alive through COM invocation and is cleared after the call returns.
+
+## 2026-12-07 continuation — buffer cleanup concurrency and Invoke lifetime
+
+- Added TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose. A blocked VariantClear is overlapped with scope.Close; the buffer mutex must ensure only one native clear occurs and the scope-owned cleanup sees the completed state.
+- Source review of InvokeNativeAutomationDispatch confirms runtime.KeepAlive coverage for parameters, result, EXCEPINFO, argumentError, IID, dispatch, and scope immediately after the synchronous COM syscall; ByRef write-back and EXCEPINFO completion precede result decoding.
+- Note: this is a synchronous call contract. Callers must not concurrently close the call scope while InvokeNativeAutomationDispatch is still executing; the scope is the lifetime owner for call arguments and result storage.
+- Next: make this lifecycle precondition explicit in API docs and add a guard/test if feasible. Also audit EXCEPINFO cleanup's explicit fast-path clear versus registered scope cleanup to ensure all cleanup errors remain observable/retryable rather than silently discarded.
