@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — serialize SAFEARRAY reads with close/transfer
+
+- Extended `closeMu` protection to `Pointer`, `Len`, and `ElementWithScope`. Element access holds the owner lock across descriptor/bounds reads, `SafeArrayGetElement`, decoding, and temporary VARIANT cleanup registration, preventing Close or transfer from invalidating the descriptor mid-read.
+- Added `TestNativeAutomationSafeArrayElementSerializesAgainstClose`: the injected element read blocks while another goroutine calls Close; destruction must wait until the read completes and then run exactly once.
+- Validation remains pending until Windows/amd64 Actions provides actionable job logs. The test uses injected API seams and is not real OLE Automation integration testing.
+- Next: audit lock ordering with resource-scope callbacks and nested SAFEARRAY decoding; consider a lease/ref-count model if reentrant same-array access is required from callbacks.
+
+
 ## 2026-12-06 continuation — serialize SAFEARRAY destruction
 
 - Added a dedicated `closeMu` to `NativeAutomationSafeArray`. `Close` now serializes the full temporary-cleanup retry and `SafeArrayDestroy` attempt, preventing concurrent explicit and scope-driven cleanup from destroying the same native pointer twice.
