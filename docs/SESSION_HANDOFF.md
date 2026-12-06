@@ -3119,3 +3119,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The push workflow for commit `109936d90331f10609d249ec46d20676c084a746` was created (`Go`, run `47629591621`) but both Linux and Windows jobs ended as `failure` before runner allocation: `runner_id = 0`, empty `steps`, and no downloadable job logs.
 - Retried the failed jobs (run attempt 2); both again completed as `failure` with no runner allocation and no steps. This is an infrastructure/runner availability failure, not evidence that Go tests failed or passed.
 - Consequently, the two Resume re-evaluation regressions from commits `ce36f661` and `d4e8b18d` remain unverified. Do not report `gofmt`, `go test ./...`, or `go vet ./...` as executed.
+
+
+## 2026-12-06 continuation — retain and inspect the first failed object result
+
+- Strengthened `TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet` in commit `584c4c62`.
+- The factory now deliberately retains the object produced by the first getter activation in `firstCreated`. After the failed setter and bare Resume retry, the test inspects both references: `factory.FirstCreated.Value` must remain 1, while `sink.Child.Value` must be 2.
+- This makes the two object instances independently observable and checks that the successful setter stores the second getter result without overwriting or confusing the first retained object. It still does not assert deterministic destruction of unreferenced temporaries or COM AddRef/Release behavior.
+- CI runner allocation has previously failed before job steps; check the latest workflow run before treating any validation as complete.
