@@ -504,7 +504,13 @@ func isNilHostTransactionCoordinator(coordinator runtime.HostArgumentTransaction
 
 func sampleHostTransactionCoordinatorIdentity(coordinator runtime.HostArgumentTransactionCoordinator) (identity string, err error) {
 	defer func() {
-		if recovered := recover(); recovered != nil { err = fmt.Errorf("Host transaction coordinator Identity panicked: %v", recovered) }
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("Host transaction coordinator Identity panicked: %w", cause)
+				return
+			}
+			err = fmt.Errorf("Host transaction coordinator Identity panicked: %v", recovered)
+		}
 	}()
 	return coordinator.Identity(), nil
 }
