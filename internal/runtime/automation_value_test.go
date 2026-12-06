@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 	"strings"
@@ -708,5 +709,61 @@ func TestCloneOwnedAutomationValuePreservesRepeatedWrapperAliases(t *testing.T) 
 	}
 	if shared.closed != 1 {
 		t.Fatalf("source Close calls = %d, want 1", shared.closed)
+	}
+}
+
+
+type invalidAutomationCloneSource struct {
+	clone *invalidAutomationClone
+}
+
+func (source *invalidAutomationCloneSource) CloneAutomationObjectReference() (Object, error) {
+	return source.clone, nil
+}
+
+func (source *invalidAutomationCloneSource) Close() error { return nil }
+
+type invalidAutomationClone struct {
+	closeCalls int
+	failClose  bool
+}
+
+func (clone *invalidAutomationClone) Close() error {
+	clone.closeCalls++
+	if clone.failClose {
+		return fmt.Errorf("invalid clone close failure")
+	}
+	return nil
+}
+
+func TestCloneOwnedAutomationValueRetainsInvalidCloneCleanupForRetry(t *testing.T) {
+	invalid := &invalidAutomationClone{failClose: true}
+	source := &invalidAutomationCloneSource{clone: invalid}
+	_, err := CloneOwnedAutomationValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: source})
+	if err == nil {
+		t.Fatal("expected invalid cloned wrapper contract error")
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) {
+		t.Fatalf("error type = %T, want *AutomationCloneError", err)
+	}
+	if invalid.closeCalls != 1 {
+		t.Fatalf("invalid clone cleanup attempts = %d, want 1", invalid.closeCalls)
+	}
+	if cloneErr.Cleanup == nil {
+		t.Fatal("failed invalid clone cleanup was not retained for retry")
+	}
+	invalid.failClose = false
+	if err := cloneErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if invalid.closeCalls != 2 {
+		t.Fatalf("invalid clone cleanup attempts after retry = %d, want 2", invalid.closeCalls)
+	}
+	if err := cloneErr.RetryCleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if invalid.closeCalls != 2 {
+		t.Fatal("successful invalid clone cleanup was repeated")
 	}
 }
