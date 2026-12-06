@@ -445,3 +445,55 @@ func TestNativeAutomationByRefCloseRetainsBSTRWhenFreeFails(t *testing.T) {
 	if calls != 2 { t.Fatalf("SysFreeString calls = %d, want 2", calls) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationByRefDispatchSyncRetriesWritebackWithoutLosingReference(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-dispatch-writeback", AutomationValue{VARTYPE: AutomationVTDispatch})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDispatch)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	// The adapter only validates a non-NULL vtable during adoption. Override
+	// COM calls so this synthetic interface is never invoked as machine code.
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	nativeCOMReleaseCall = func(uintptr, uintptr) {}
+
+	writebacks := 0
+	argument.SetWriteback(func(Variant) error {
+		writebacks++
+		if writebacks == 1 { return fmt.Errorf("injected caller writeback failure") }
+		return nil
+	})
+	if err := argument.Sync(); err == nil {
+		t.Fatal("Sync succeeded despite injected caller writeback failure")
+	}
+	if got := binary.LittleEndian.Uint64(storage); got != 0 {
+		t.Fatalf("native dispatch cell after adoption = %#x, want NULL", got)
+	}
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	reference, ok := value.Value.(*NativeAutomationDispatchReference)
+	if !ok { t.Fatalf("cell dispatch value has type %T", value.Value) }
+	if reference.Pointer() != pointer { t.Fatalf("cell dispatch pointer = %#x, want %#x", reference.Pointer(), pointer) }
+
+	if err := argument.Sync(); err != nil { t.Fatalf("Sync retry: %v", err) }
+	if writebacks != 2 { t.Fatalf("writeback calls = %d, want 2", writebacks) }
+	value, _, err = cell.Read()
+	if err != nil { t.Fatal(err) }
+	reference, ok = value.Value.(*NativeAutomationDispatchReference)
+	if !ok || reference.Pointer() != pointer {
+		t.Fatalf("dispatch reference was lost on retry: %#v", value.Value)
+	}
+	if err := reference.Close(); err != nil { t.Fatal(err) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
