@@ -349,6 +349,12 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 		if retainErr != nil {
 			return nil, fmt.Errorf("retain external argument %d: %w", i+1, retainErr)
 		}
+		if sourceCloseErr := c.closeTemporaryVariants([]runtime.Variant{value}); sourceCloseErr != nil {
+			return nil, errors.Join(
+				fmt.Errorf("release evaluated external argument %d: %w", i+1, sourceCloseErr),
+				c.closeTemporaryVariants([]runtime.Variant{ownedValue}),
+			)
+		}
 		value = ownedValue
 		if parameter.IsParamArray {
 			offset := variadicOffsets[parameterIndex]
@@ -379,6 +385,12 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 			ownedValue, retainErr := runtime.CloneOwnedObjectReferences(variant)
 			if retainErr != nil {
 				return nil, fmt.Errorf("retain trailing external argument %d: %w", sourceIndex-len(arguments)+1, retainErr)
+			}
+			if sourceCloseErr := c.closeTemporaryVariants([]runtime.Variant{variant}); sourceCloseErr != nil {
+				return nil, errors.Join(
+					fmt.Errorf("release trailing external argument %d: %w", sourceIndex-len(arguments)+1, sourceCloseErr),
+					c.closeTemporaryVariants([]runtime.Variant{ownedValue}),
+				)
 			}
 			trailingValue = ownedValue
 		}
@@ -839,6 +851,14 @@ func (c *EvaluationContext) assignRegisteredExternalExpression(
 					c.closeTemporaryVariants(externalSlotTemporaryValues(slots)),
 				)
 			}
+			sourceCloseErr := c.closeTemporaryVariants([]runtime.Variant{value})
+			if sourceCloseErr != nil {
+				return true, errors.Join(
+					sourceCloseErr,
+					c.closeTemporaryVariants([]runtime.Variant{ownedValue}),
+					c.closeTemporaryVariants(externalSlotTemporaryValues(slots)),
+				)
+			}
 			slots[i].Value = ownedValue
 			slots[i].Missing = false
 			_, handled, dispatchErr := c.invokeBoundExternalSlots(object, bound, slots)
@@ -858,7 +878,7 @@ func (c *EvaluationContext) assignRegisteredExternalSlots(
 	valueParameter, err := externalPropertyValueParameter(bound)
 	if err != nil { return true, err }
 	slots, err := c.evaluateExternalArgumentSlotsWithTrailing(arguments, bound, []semantic.ExternalArgument{{
-		Name: valueParameter, Value: value.Clone(),
+		Name: valueParameter, Value: value,
 	}})
 	if err != nil { return true, err }
 	_, handled, err := c.invokeBoundExternalSlots(object, bound, slots)
