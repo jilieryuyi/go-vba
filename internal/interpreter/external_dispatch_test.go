@@ -587,3 +587,35 @@ func TestBuildExternalDispatchRequestRejectsMismatchedDeclaringLibraryIdentity(t
 		t.Fatal("expected mismatched declaring type library identity to be rejected")
 	}
 }
+
+
+func TestExternalMixedArgumentsPreserveOptionalDefaultAtDispatchBoundary(t *testing.T) {
+	parameters := []typelib.Parameter{
+		{Name: "fileName", Type: "String", Direction: typelib.DirectionIn},
+		{Name: "mode", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(1)},
+	}
+	bound := &semantic.BoundExternalMember{Member: typelib.Member{
+		Name: "Open", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: parameters,
+	}}
+	slots, err := bound.BindArguments([]semantic.ExternalArgument{{Value: runtime.String("report.xlsx")}})
+	if err != nil {
+		t.Fatalf("bind omitted Optional argument: %v", err)
+	}
+	request, err := BuildExternalDispatchRequest(bound, slots)
+	if err != nil {
+		t.Fatalf("build dispatch request: %v", err)
+	}
+	if len(request.Arguments) != 2 {
+		t.Fatalf("got %d dispatch arguments, want 2", len(request.Arguments))
+	}
+	if request.Arguments[0].Missing || request.Arguments[0].Value.Kind() != runtime.StringKind {
+		t.Fatalf("required positional argument = %#v", request.Arguments[0])
+	}
+	if !request.Arguments[1].Missing || request.Arguments[1].Value.Kind() != runtime.MissingKind ||
+		!request.Arguments[1].Optional || !request.Arguments[1].HasDefault {
+		t.Fatalf("omitted Optional default slot = %#v", request.Arguments[1])
+	}
+	if request.Arguments[1].DefaultValue.Kind() != runtime.LongKind {
+		t.Fatalf("Optional default value kind = %v, want Long", request.Arguments[1].DefaultValue.Kind())
+	}
+}
