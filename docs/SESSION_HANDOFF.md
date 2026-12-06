@@ -3464,3 +3464,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `docs/DEVLOG_2026-12-06_PROPERTY_GET_ERROR_OWNERSHIP.md`.
 - Actions run `47662119441` ended before runner allocation; both jobs have `runner_id=0`, `steps=[]`. No Go tests ran. Do not report a pass or a test failure.
 - Next: cover chained getters where an inner getter returns an owned temporary and the outer getter fails; then direct ByRef/indexed-assignment consumption of getter results. Re-run focused/full/race/vet when CI runner allocation works.
+
+
+## 2026-12-06 continuation — chained Property Get error-path ownership
+
+- Added `TestOuterPropertyGetErrorReleasesInnerGetterTemporary` in commit `72981ab0`.
+- The inner class Property Get returns a host object; the outer class Property Get stores that result in a local Object variable and then raises a VBA runtime error. The caller resumes with `On Error Resume Next`.
+- Assertions cover caller continuation, Err metadata, restored procedure frame, release of the inner getter's temporary lease during outer-frame unwind, preservation of the source/inner-field owners, and balanced final AddRef/Release.
+- Added `docs/DEVLOG_2026-12-06_CHAINED_PROPERTY_GET_ERROR_OWNERSHIP.md`.
+- Actions run `47662356438` ended before runner allocation: both jobs report `runner_id=0` and `steps=[]`; no Go tests ran.
+- Next: test successful getter temporaries passed directly to ByRef procedure parameters, then indexed assignment consumption on success and error paths. Validate with focused/full/race/vet when CI runner allocation works.
