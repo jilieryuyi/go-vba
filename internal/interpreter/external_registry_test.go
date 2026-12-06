@@ -4713,6 +4713,17 @@ func TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers(t 
 				if bound == nil || bound.LibraryName != tc.wantLibrary {
 					t.Fatalf("identity-aware member lookup for %s = %#v, want %s", tc.libraryGUID, bound, tc.wantLibrary)
 				}
+				result, invoked, err := ctx.invokeRegisteredExternalMember(host, "Ping", &ast.CallExpression{})
+				if err != nil || !invoked {
+					t.Fatalf("identity-aware dispatch for %s: invoked=%v err=%v", tc.libraryGUID, invoked, err)
+				}
+				got, err := result.Text()
+				if err != nil || got != tc.wantLibrary {
+					t.Fatalf("identity-aware dispatch result = %q, %v; want %q", got, err, tc.wantLibrary)
+				}
+				if host.lastRequest.LibraryName != tc.wantLibrary || host.lastRequest.DDISPID != map[string]int32{"SharedLibraryA": 101, "SharedLibraryB": 202}[tc.wantLibrary] {
+					t.Fatalf("dispatch request = %#v, want library %s and its DISPID", host.lastRequest, tc.wantLibrary)
+				}
 			}
 		})
 	}
@@ -4721,6 +4732,7 @@ func TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers(t 
 
 type sameNameIdentityDispatchHost struct {
 	libraryGUID string
+	lastRequest runtime.DispatchRequest
 }
 
 func (*sameNameIdentityDispatchHost) VBATypeName() string { return "ISharedAutomation" }
@@ -4730,4 +4742,9 @@ func (h *sameNameIdentityDispatchHost) VBATypeIdentity() string {
 		Library: typelib.Identity{GUID: h.libraryGUID, Version: "1.0", LCID: "0"},
 		GUID: "{SHARED-INTERFACE-IID}", Name: "ISharedAutomation", Kind: typelib.KindDispatch,
 	}).Key()
+}
+
+func (h *sameNameIdentityDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.lastRequest = request
+	return runtime.String(request.LibraryName), nil
 }
