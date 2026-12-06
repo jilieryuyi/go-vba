@@ -84,3 +84,20 @@ func TestHostArgumentTransactionRegistryWALSnapshotV2CodecRoundTrip(t *testing.T
 		t.Fatalf("tampered snapshot error = %v", err)
 	}
 }
+
+func TestValidateHostArgumentTransactionRegistryWALSnapshotV2PayloadRejectsChangedDigestAtSameBoundary(t *testing.T) {
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-v2-same-boundary")
+	entries := []HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: record}}
+	digest, err := ComputeHostArgumentTransactionRegistryWALPrefixDigest(entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(entries, 1, digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload.PrefixDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("changed digest at unchanged boundary error = %v", err)
+	}
+}
