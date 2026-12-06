@@ -4701,6 +4701,33 @@ func TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers(t 
 			if legacy == nil || legacy.LibraryName != "SharedLibraryA" {
 				t.Fatalf("legacy name fallback = %#v, want first declaration SharedLibraryA", legacy)
 			}
+			for _, tc := range []struct {
+				libraryGUID string
+				wantLibrary string
+			}{
+				{libraryGUID: "{SHARED-LIBRARY-A}", wantLibrary: "SharedLibraryA"},
+				{libraryGUID: "{SHARED-LIBRARY-B}", wantLibrary: "SharedLibraryB"},
+			} {
+				host := &sameNameIdentityDispatchHost{libraryGUID: tc.libraryGUID}
+				bound := ctx.registeredExternalMember(host, "Ping", typelib.InvokeMethod)
+				if bound == nil || bound.LibraryName != tc.wantLibrary {
+					t.Fatalf("identity-aware member lookup for %s = %#v, want %s", tc.libraryGUID, bound, tc.wantLibrary)
+				}
+			}
 		})
 	}
+}
+
+
+type sameNameIdentityDispatchHost struct {
+	libraryGUID string
+}
+
+func (*sameNameIdentityDispatchHost) VBATypeName() string { return "ISharedAutomation" }
+
+func (h *sameNameIdentityDispatchHost) VBATypeIdentity() string {
+	return (typelib.TypeIdentity{
+		Library: typelib.Identity{GUID: h.libraryGUID, Version: "1.0", LCID: "0"},
+		GUID: "{SHARED-INTERFACE-IID}", Name: "ISharedAutomation", Kind: typelib.KindDispatch,
+	}).Key()
 }
