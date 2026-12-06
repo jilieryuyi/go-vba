@@ -10,7 +10,7 @@ import (
 func TestHostArgumentTransactionRollbackFailureHasDistinctTerminalState(t *testing.T) {
 	adapterFailure := errors.New("adapter rollback failed")
 	tests := []struct {
-		name string
+		name      string
 		configure func(*atomicHostTransactionCoordinator)
 		wantError string
 	}{
@@ -35,9 +35,9 @@ func TestHostArgumentTransactionRollbackFailureHasDistinctTerminalState(t *testi
 			coordinator := &atomicHostTransactionCoordinator{}
 			test.configure(coordinator)
 			scope := &hostArgumentTransactionScope{
-				ctx: context.Background(),
+				ctx:         context.Background(),
 				transaction: &atomicHostTransaction{owner: coordinator},
-				state: hostArgumentTransactionActive,
+				state:       hostArgumentTransactionActive,
 			}
 
 			err := scope.rollback()
@@ -64,9 +64,9 @@ func TestHostArgumentTransactionRollbackFailureHasDistinctTerminalState(t *testi
 func TestHostArgumentTransactionSuccessfulRollbackUsesRolledBackState(t *testing.T) {
 	coordinator := &atomicHostTransactionCoordinator{}
 	scope := &hostArgumentTransactionScope{
-		ctx: context.Background(),
+		ctx:         context.Background(),
 		transaction: &atomicHostTransaction{owner: coordinator},
-		state: hostArgumentTransactionActive,
+		state:       hostArgumentTransactionActive,
 	}
 
 	if err := scope.rollback(); err != nil {
