@@ -1463,6 +1463,7 @@ func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 		reference, err := AdoptNativeAutomationUnknownReference(pointer)
 		if err != nil { t.Fatal(err) }
 		original := nativeCOMReleaseCall
+		defer func() { nativeCOMReleaseCall = original }()
 		calls := 0
 		nativeCOMReleaseCall = func(function, receiver uintptr) {
 			calls++
@@ -1498,6 +1499,33 @@ func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 			t.Fatalf("calls=%d pointer=%#x refs=%d, want 1/0/1", calls, reference.Pointer(), object.references)
 		}
 		runtime.KeepAlive(reference)
+		runtime.KeepAlive(object)
+	})
+
+	t.Run("generic interface", func(t *testing.T) {
+		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+		pointer := uintptr(unsafe.Pointer(object))
+		defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		dispatch, err := NewNativeAutomationDispatchReference(pointer)
+		if err != nil { t.Fatal(err) }
+		generic, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1: 0x12345678})
+		if err != nil { t.Fatal(err) }
+		original := nativeCOMReleaseCall
+		defer func() { nativeCOMReleaseCall = original }()
+		calls := 0
+		nativeCOMReleaseCall = func(function, receiver uintptr) {
+			calls++
+			if err := generic.Close(); err != nil { t.Errorf("reentrant Close: %v", err) }
+			original(function, receiver)
+		}
+		if err := generic.Close(); err != nil { t.Fatalf("outer Close: %v", err) }
+		nativeCOMReleaseCall = original
+		if calls != 1 || generic.Pointer() != 0 || object.references != 2 {
+			t.Fatalf("calls=%d generic pointer=%#x refs=%d, want 1/0/2", calls, generic.Pointer(), object.references)
+		}
+		if err := dispatch.Close(); err != nil { t.Fatal(err) }
+		runtime.KeepAlive(generic)
+		runtime.KeepAlive(dispatch)
 		runtime.KeepAlive(object)
 	})
 }
