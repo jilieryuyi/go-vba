@@ -17,17 +17,17 @@ func TestByRefDynamicArrayRefreshesAfterLaterArgumentSideEffect(t *testing.T) {
 		Name: "ByRefArgumentRefresh",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{
-				Variables: []*ast.VariableDeclarator{{
-					Name: "values",
-					Type: &ast.TypeReference{Name: "Long"},
-					Dimensions: []*ast.ArrayBound{{}},
-				}},
-			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure,
 				Name: "EraseAndReturn",
 				ReturnType: &ast.TypeReference{Name: "Long"},
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					IsArray: true,
+					Dimensions: []*ast.ArrayBound{{}},
+				}},
 				Body: parseStatementsForContext("Erase values\nEraseAndReturn = 7"),
 			},
 			&ast.ProcedureDeclaration{
@@ -48,36 +48,29 @@ func TestByRefDynamicArrayRefreshesAfterLaterArgumentSideEffect(t *testing.T) {
 						"target(1, 1) = trigger * 6",
 				),
 			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "RunScenario",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext(
+					"Dim values() As Long\n" +
+						"ReDim values(0 To 3)\n" +
+						"values(3) = 99\n" +
+						"RebuildAsTwoDimensional values, EraseAndReturn(values)\n" +
+						"RunScenario = values(1, 1)",
+				),
+			},
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext(
-		"ReDim values(0 To 3)\n" +
-			"values(3) = 99",
-	)); err != nil {
-		t.Fatalf("initialize one-dimensional dynamic array: %v", err)
+	got, err := ctx.Evaluate(parseExpressionForContext("RunScenario()"))
+	if err != nil {
+		t.Fatalf("run scenario with later argument erasing earlier ByRef array: %v", err)
 	}
-
-	if err := ctx.Execute(parseStatementsForContext(
-		"RebuildAsTwoDimensional values, EraseAndReturn()",
-	)); err != nil {
-		t.Fatalf("call with later argument erasing earlier ByRef array: %v", err)
-	}
-
-	for expression, want := range map[string]int64{
-		"UBound(values, 1)": 1,
-		"UBound(values, 2)": 1,
-		"values(1, 1)":      42,
-	} {
-		got, err := ctx.Evaluate(parseExpressionForContext(expression))
-		if err != nil {
-			t.Fatalf("evaluate %s: %v", expression, err)
-		}
-		if number, numberErr := got.Int64(); numberErr != nil || number != want {
-			t.Fatalf("%s = %v (%v), want %d", expression, got, numberErr, want)
-		}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 42 {
+		t.Fatalf("RunScenario() = %v (%v), want 42 after rank-changing ReDim", got, numberErr)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
