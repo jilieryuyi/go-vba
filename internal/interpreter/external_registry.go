@@ -616,10 +616,32 @@ func invokeExternalDispatchSafely(invoker runtime.DispatchMemberInvoker, request
 }
 
 func (c *EvaluationContext) invokeBoundExternalMember(object runtime.Object, bound *semantic.BoundExternalMember, supplied []semantic.ExternalArgument) (runtime.Variant, bool, error) {
-	slots, err := bound.BindArguments(supplied)
-	if err != nil {
-		return runtime.Variant{}, true, err
+	// Indexed external Property Get l-values retain their evaluated index
+	// arguments between reads and writes. Clone those values for this dispatch
+	// so invocation cleanup cannot consume the property's persistent snapshot.
+	ownedSupplied := append([]semantic.ExternalArgument(nil), supplied...)
+	var temporaryValues []runtime.Variant
+	for i := range ownedSupplied {
+		value, ok := ownedSupplied[i].Value.(runtime.Variant)
+		if !ok {
+			continue
+		}
+		clone, cloneErr := runtime.CloneOwnedObjectReferences(value)
+		if cloneErr != nil {
+			return runtime.Variant{}, true, errors.Join(
+				fmt.Errorf("retain external argument %d: %w", i+1, cloneErr),
+				c.closeTemporaryVariants(temporaryValues),
+			)
+		}
+		ownedSupplied[i].Value = clone
+		temporaryValues = append(temporaryValues, clone)
 	}
+	slots, err := bound.BindArguments(ownedSupplied)
+	if err != nil {
+		return runtime.Variant{}, true, errors.Join(err, c.closeTemporaryVariants(temporaryValues))
+	}
+	// BindArguments carries the cloned Variant values into the slots; the
+	// dispatch boundary now owns and closes those values.
 	return c.invokeBoundExternalSlots(object, bound, slots)
 }
 
