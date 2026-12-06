@@ -4349,3 +4349,44 @@ func TestCoClassFactoryActivationCarriesAdditionalAndSourceInterfaceIdentities(t
 		t.Fatalf("activate multi-interface CoClass: %v", err)
 	}
 }
+
+func TestCoClassFactoryResolvesQualifiedDefaultInterfaceFromReferencedLibrary(t *testing.T) {
+	interfaceLibraryIdentity := typelib.Identity{GUID: "{COCLASS-EXTERNAL-INTERFACE-LIB}", Version: "1.0", LCID: "0"}
+	interfaceLibrary := &typelib.Library{
+		Identity: interfaceLibraryIdentity,
+		Name: "ExternalWidgetInterfaces",
+		Types: []typelib.Type{{Name: "IExternalWidget", GUID: "{EXTERNAL-WIDGET-IID}", Kind: typelib.KindDispatch}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(interfaceLibrary); err != nil {
+		t.Fatalf("register referenced interface library: %v", err)
+	}
+	coClassLibraryIdentity := typelib.Identity{GUID: "{COCLASS-EXTERNAL-IMPLEMENTATION-LIB}", Version: "1.0", LCID: "0"}
+	coClassLibrary := &typelib.Library{
+		Identity: coClassLibraryIdentity,
+		Name: "ExternalWidgetImplementation",
+		References: []typelib.Identity{interfaceLibraryIdentity},
+		Types: []typelib.Type{{
+			Name: "ExternalWidget", GUID: "{EXTERNAL-WIDGET-CLSID}", Kind: typelib.KindCoClass,
+			DefaultInterfaceRef: &typelib.TypeReference{Name: "IExternalWidget", Library: &interfaceLibraryIdentity},
+			ImplementedInterfaces: []typelib.ImplementedInterface{{
+				Reference: typelib.TypeReference{Name: "IExternalWidget", Library: &interfaceLibraryIdentity},
+				Default: true,
+			}},
+		}},
+	}
+	wantIdentity := (typelib.TypeIdentity{
+		Library: interfaceLibraryIdentity, GUID: "{EXTERNAL-WIDGET-IID}", Name: "IExternalWidget", Kind: typelib.KindDispatch,
+	}).Key()
+	if err := ctx.RegisterTypeLibraryCoClassFactory(coClassLibrary, "ExternalWidget", "Vendor.ExternalWidget", func(activation CoClassActivation) (runtime.Object, error) {
+		if activation.DefaultInterfaceIdentity != wantIdentity {
+			t.Fatalf("qualified default interface identity = %q, want %q", activation.DefaultInterfaceIdentity, wantIdentity)
+		}
+		return &identityCoclassFactoryTestObject{typeName: "IExternalWidget", identity: wantIdentity}, nil
+	}); err != nil {
+		t.Fatalf("register CoClass with qualified default interface: %v", err)
+	}
+	if _, err := ctx.Resolve("__new_class__:Vendor.ExternalWidget"); err != nil {
+		t.Fatalf("activate CoClass with referenced default interface: %v", err)
+	}
+}
