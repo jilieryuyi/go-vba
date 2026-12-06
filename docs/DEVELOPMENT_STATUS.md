@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — mixed For / For Each Resume Next regression
+
+- Added a source-level regression for a failing statement inside For Each nested in an outer For.
+- The handler uses Resume Next; the test checks that the current item's remaining tail executes, the enumerator advances without replaying the current item, and the outer For completes both iterations.
+- Expected counters: count=4, tailCount=4, outerCount=2. The For Each factory must be called exactly once per outer iteration (2 total).
+- CI has not yet provided an allocated runner; this regression is committed but not verified by execution.
+
+---
+
 ## 2026-12-06 continuation — nested For Resume Next regression
 
 - Added a source-level regression with an error inside an If nested in an inner For, itself nested in an outer For.
