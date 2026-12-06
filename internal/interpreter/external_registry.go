@@ -993,15 +993,14 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				}
 				baseType := externalType.BaseType
 				baseIdentity := ""
-				if strings.TrimSpace(baseType) != "" {
-					for typeIndex := range library.Types {
-						candidate := &library.Types[typeIndex]
-						if normalizeIdentifier(candidate.Name) == normalizeIdentifier(baseType) &&
-							(candidate.Kind == typelib.KindInterface || candidate.Kind == typelib.KindDispatch) {
-							baseIdentity = typeIdentityFor(candidate)
-							break
-						}
+				if strings.TrimSpace(baseType) != "" && (externalType.Kind == typelib.KindInterface || externalType.Kind == typelib.KindDispatch) {
+					baseReference := typelib.TypeReference{Name: baseType, Library: externalType.BaseTypeLibrary}
+					baseDefinition, err := resolveInterfaceReference(library, baseReference, "interface "+externalType.Name+" base")
+					if err != nil {
+						return err
 					}
+					baseType = baseDefinition.Name
+					baseIdentity = typeIdentityFor(baseDefinition)
 				}
 				if externalType.Kind == typelib.KindCoClass {
 					defaultReference := externalType.DefaultInterfaceRef
