@@ -70,6 +70,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Invalid named setter preflight](docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md) | Unknown named indices fail before index or value expressions execute |
 | [Indexed setter argument ordering](docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md) | Duplicate named slots and positional-after-named calls fail before evaluation |
 | [Property Let ByRef error semantics](docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md) | Completed ByRef writes remain visible after a later setter runtime error |
+| [Indexed setter error handlers](docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md) | Property Let/Set propagate Err state to caller Resume Next and restore execution frames |
 | [Duplicate ByRef alias follow-up](docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md) | Same caller storage passed through positional and named index slots |
 | [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
 | [Host Adapter API](docs/HOST_ADAPTER.md) | Public Go embedding API, Variant values, and host object invocation |
