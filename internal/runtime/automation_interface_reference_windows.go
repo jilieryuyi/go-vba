@@ -261,4 +261,18 @@ func (reference *NativeAutomationInterfaceReference) QueryInterfaceDispatch() (*
 // for VARIANT transport as VT_UNKNOWN. A custom IID is not implicitly an
 // IDispatch pointer; callers must explicitly QueryInterfaceDispatch before
 // invoking dispatch members.
+
+// CloneAutomationObjectReference duplicates this wrapper's owned COM reference.
+// The clone preserves the exact queried IID and remains interface-neutral.
+func (reference *NativeAutomationInterfaceReference) CloneAutomationObjectReference() (Object, error) {
+	if reference == nil {
+		return nil, fmt.Errorf("nil COM interface reference")
+	}
+	iid := reference.IID()
+	pointer, err := reference.AddRefPointer()
+	if err != nil {
+		return nil, err
+	}
+	return &NativeAutomationInterfaceReference{pointer: pointer, iid: iid}, nil
+}
 func (*NativeAutomationInterfaceReference) isNativeAutomationUnknownReference() {}
