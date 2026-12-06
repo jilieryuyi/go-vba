@@ -3021,3 +3021,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - This pairs with the existing Property Set runtime-error semantics test. It preserves the distinction between argument-binding failure (callee must not run) and a later runtime error (already-performed ByRef writes are not rolled back).
 - Devlog updated in this batch; CI status pending.
 - Next: inspect the actual cleanup/unwind paths for indexed Let/Set errors and add tests for caller On Error Resume Next / Err metadata restoration rather than assuming frame cleanup from value assertions alone.
+
+---
+
+## 2026-12-06 continuation — indexed setter error-handler propagation
+
+- Added `internal/interpreter/property_setter_error_handler_test.go` in commit `6f9863ff`.
+- Property Let and Property Set each mutate ByRef caller storage, raise a distinct `Err.Raise`, and are invoked under caller `On Error Resume Next`.
+- Assertions cover continuation after the failed assignment, preserved ByRef writes, `Err.Number/Description/Source`, and procedure-frame restoration.
+- Devlog updated; CI status pending.
+- Next: inspect nested setter-to-procedure error propagation and verify `On Error GoTo` handler transfer (not only Resume Next), including whether the handler resumes at the correct statement boundary.
