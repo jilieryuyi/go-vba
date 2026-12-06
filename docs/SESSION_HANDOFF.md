@@ -3938,3 +3938,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 实现细节更正：EvaluationContext 不再新增独立 retainPendingCloneCleanup 方法；Host 参数与过程返回值统一走已有 cloneOwnedObjectReferences helper，该 helper 负责安全捕获 Clone panic 并接管 pending cleanup，避免重复登记。
 - GetOwned 的 pending 接管已补齐并有专门测试；最新修正 bd5ef6f8，devlog c6300cab。
 - 最新 Actions run 47680522487：两个 Job failure，但 steps=null、无日志 URL，无法判断 Go 命令是否实际执行。
+
+
+### Panic unwind 补充
+
+- Environment 的 CloneOwnedObjectReferences 调用改用 cloneOwnedObjectReferencesSafely，防止 Clone hook panic 后 runtime rollback Release 再失败时，pending cleanup 句柄随 panic 丢失。
+- 新增 TestEnvironmentDeclareRetainsRollbackCleanupAfterClonePanic，验证嵌套对象部分成功后 panic、rollback Release 失败、Environment.Close 重试。
+- 提交 d8ea6ab3、ee0b8992；开发记录 5bdcc626。
+- Actions run 47680710018 两个 job failure，steps=null 且无日志 URL；测试仍未得到可核验结果。
