@@ -2616,6 +2616,22 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
 		}
 		argument := arguments[i]
+		if parameter.Passing == ast.ByRef && !argument.forcedByVal && !argument.missing && argument.cell != nil {
+			// A ByRef argument captures a storage location, not a frozen value.
+			// Later argument expressions are evaluated before this procedure is
+			// entered and may mutate that same caller cell (for example Erase or
+			// ReDim of a dynamic array). Refresh direct storage cells here so
+			// declaration validation observes the value the callee will read.
+			// Proxy-backed l-values retain their argument-evaluation snapshot:
+			// rereading them here could invoke an external Property Get twice.
+			if argument.cell.readValue == nil {
+				current, currentErr := argument.cell.currentValue()
+				if currentErr != nil {
+					return runtime.Variant{}, fmt.Errorf("refresh ByRef argument %s: %w", parameter.Name, currentErr)
+				}
+				argument.value = current
+			}
+		}
 		if parameter.ParamArray {
 			if i != len(procedure.Parameters)-1 || parameter.Passing != ast.ByVal || !isVariantParameter(parameter) {
 				return runtime.Variant{}, fmt.Errorf("%w: invalid ParamArray parameter %s", ErrUnsupportedArgument, parameter.Name)
