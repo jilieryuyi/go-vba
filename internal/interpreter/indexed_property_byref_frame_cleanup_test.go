@@ -10,20 +10,24 @@ import (
 )
 
 type indexedByRefLeaseState struct {
-	clones   int
-	attempts int
-	releases int
-	failNext int
+	clones       int
+	lastCloneID  int
+	attempts     int
+	releases     int
+	failCloneID  int
+	failedCloneID int
 }
 
 type indexedByRefLeaseObject struct {
 	state *indexedByRefLeaseState
+	id    int
 	closed bool
 }
 
 func (o *indexedByRefLeaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
 	o.state.clones++
-	return &indexedByRefLeaseObject{state: o.state}, nil
+	o.state.lastCloneID = o.state.clones
+	return &indexedByRefLeaseObject{state: o.state, id: o.state.lastCloneID}, nil
 }
 
 func (o *indexedByRefLeaseObject) Close() error {
@@ -31,8 +35,8 @@ func (o *indexedByRefLeaseObject) Close() error {
 		return nil
 	}
 	o.state.attempts++
-	if o.state.failNext > 0 {
-		o.state.failNext--
+	if o.id == o.state.failCloneID && o.state.failedCloneID == 0 {
+		o.state.failedCloneID = o.id
 		return errors.New("transient indexed ByRef Release failure")
 	}
 	o.closed = true
@@ -87,7 +91,9 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 		t.Fatalf("register service class: %v", err)
 	}
 	if err := ctx.RegisterBuiltinFunction("PanicNow", func([]runtime.Variant) (runtime.Variant, error) {
-		state.failNext = 1
+		// The last acquired object reference at this boundary is the
+		// persistent indexed-l-value snapshot retained for the ByRef proxy.
+		state.failCloneID = state.lastCloneID
 		panic("indexed ByRef frame unwind")
 	}); err != nil {
 		t.Fatalf("register panic builtin: %v", err)
@@ -143,8 +149,8 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 	if state.clones <= 1 {
 		t.Fatalf("indexed Property Get did not retain any object-valued index snapshots: clones=%d", state.clones)
 	}
-	if state.failNext != 0 {
-		t.Fatal("the injected Release failure was not encountered during caller-frame unwind")
+	if state.failedCloneID == 0 || state.failedCloneID != state.failCloneID {
+		t.Fatalf("failed clone identity = %d, injected target = %d; want the indexed snapshot selected at the panic boundary", state.failedCloneID, state.failCloneID)
 	}
 	if state.releases != state.clones-2 {
 		t.Fatalf("successful Releases after caller-frame unwind = %d, clones=%d; want one failed snapshot plus source slot retained", state.releases, state.clones)
