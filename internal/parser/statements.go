@@ -2,6 +2,7 @@ package parser
 
 import (
 	"strings"
+	"strconv"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
@@ -16,6 +17,8 @@ func (p *Parser) ParseStatements() ([]ast.Statement, []source.Diagnostic) {
 }
 
 func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
+	previousErlLine := p.currentErlLine
+	defer func() { p.currentErlLine = previousErlLine }()
 	var statements []ast.Statement
 	p.skipSeparators()
 	for p.peek().Kind != token.EOF {
@@ -25,6 +28,16 @@ func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
 		before := p.current
 		stmt := p.parseStatement()
 		if stmt != nil {
+			if label, ok := stmt.(*ast.LabelStatement); ok && label != nil && label.NumericLine {
+				if number, parseErr := strconv.ParseInt(label.Name, 10, 32); parseErr == nil && number > 0 {
+					p.currentErlLine = int32(number)
+				} else {
+					p.currentErlLine = 0
+				}
+			}
+			if lineNode, ok := stmt.(ast.ErlLineNode); ok {
+				lineNode.SetErlLine(p.currentErlLine)
+			}
 			statements = append(statements, stmt)
 		} else if !p.atStatementBoundary(stop) {
 			// A failed statement may have consumed only its prefix. Discard the
