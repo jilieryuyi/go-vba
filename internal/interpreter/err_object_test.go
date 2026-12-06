@@ -1169,3 +1169,30 @@ func TestErrErlInheritsOuterNumericLineInsideIf(t *testing.T) {
 		t.Fatalf("Err.Erl inside unnumbered If body = %d, want inherited line 100", got)
 	}
 }
+
+
+func TestErrErlTracksNumericLabelAfterGoTo(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("reportedLine", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoTo 100\n" +
+			"200 Err.Raise 717, \"erl.test\", \"must be skipped\"\n" +
+			"100 Err.Raise 718, \"erl.test\", \"jump target\"\n" +
+			"Handler:\n" +
+			"reportedLine = Err.Erl\n" +
+			"Resume Next",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	value, err := ctx.Resolve("reportedLine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 100 {
+		t.Fatalf("Err.Erl after GoTo numeric label = %d, want 100", got)
+	}
+}
