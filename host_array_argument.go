@@ -112,8 +112,17 @@ func (r *publicHostArrayTransactionLeaseReferenceAdapter) AcquireArgumentLease()
 	return r.lease.AcquireArgumentLease()
 }
 
+func readPublicHostArrayMetadata(reference HostArrayArgumentReference) (metadata HostArrayArgumentMetadata, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = &HostArgumentCapabilityPanicError{Capability: "array metadata", Value: recovered}
+		}
+	}()
+	return reference.ArrayMetadata()
+}
+
 func (r *publicHostArrayArgumentAdapter) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
-	metadata, err := r.array.ArrayMetadata()
+	metadata, err := readPublicHostArrayMetadata(r.array)
 	if err != nil {
 		return runtime.ArrayArgumentMetadata{}, err
 	}
