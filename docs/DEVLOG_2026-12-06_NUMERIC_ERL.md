@@ -35,3 +35,12 @@
 - Added a parser regression test rejecting `On Error GoTo -1` under the VBA grammar.
 - Correction commits: `2c4a58379f274ecc3cf5c40b4e69e1b90a28ab6f`, `255977035312786265aa9c2985ed3bc05668fc08`, `4d12cdfc559d520c1c858a9de7b2966a4256b19c`, `90ceb1b26efc418c5161bdaf3adfe107394b4559`, `e84f061e1a146a3f4b1de6f101f426ad12d60350`.
 - Normative reference: Microsoft [MS-VBAL §5.4.4.1](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a).
+
+## Compatibility correction — normative On Error GoTo -1 support
+
+- Correction to the immediately preceding compatibility note: the Microsoft VBA language specification MS-VBAL §5.4.4.1 explicitly includes `("GoTo" (statement-label / -1))` in the grammar. The earlier removal of `On Error GoTo -1` was incorrect; it confused the VBA normative grammar with the VB.NET documentation and must not be retained.
+- Restored a distinct AST mode `OnErrorReset`, parser recognition for the exact `-1` form, and interpreter behavior that clears the current Err/active-handler state while retaining the configured procedure error policy. `On Error GoTo 0` remains a separate operation that disables the policy.
+- Added parser coverage distinguishing -1 from 0 and interpreter coverage proving the configured handler can handle a subsequent error after the reset.
+- Also mapped the standard trappable error 3, `Return without GoSub`, to the runtime catalog and made the interpreter return the canonical runtime sentinel.
+- Commits: `12cba11e85d790def9d7cd4dff1b376df5a3e9d5`, `49009f6caa2805aaca45f682b5023e37068077fc`, `4383ef0892b38424c1cc7320f5a64645eba87d35`, `765f94d4240d9b6cc142d5c5920a64e5d30a6b6e`, `84fb7887c065bb390e97ed02aed5f2d7f8de76ba`, `08f255f48ed395eb977be1d16980d3cf33aaf565`, `737a4d37d4c3fc3c306da96201517cc8c5879af4`, `3d869e16bab5e4e99893efd30637a4985f01a3ac`, `fe7277e7c75dab3fcd89bee81c2a98e5b8e408a0`, `55f239d5e1dd5e1f3489b06718c74c47eae83843`.
+- Normative source: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a
