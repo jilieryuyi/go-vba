@@ -4453,3 +4453,6 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] 用 Microsoft VBA / Office 自动化核对中间 UDT 整体替换时的 ByRef 语义，避免将当前代理设计假设当作兼容规范。
 
 测试提交：`8c1dab3304e13cc0fed3b4055f3b8e6d685a3e4d`；开发记录：`22814a4682e15bd24c76ab7835cb2ff805dab617`。
+
+
+- [x] 扩展父字段替换回归：同一个深层 l-value 同时绑定两个 ByRef 参数；替换中间 UDT 后依次经两个别名写入，验证共享存储最终为 14。测试更新提交：`b3a56538c194b5d5838ab58615cedc55658074d8`。
