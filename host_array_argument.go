@@ -166,8 +166,8 @@ func (r *publicHostVersionedArrayAdapter) ReadArrayWithMetadataAndVersion() (run
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
 	}
 	converted := metadata.toRuntime()
-	if err := converted.Validate(); err != nil {
-		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
+	if err := converted.ValidateValue(value.inner); err != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, fmt.Errorf("govba: invalid versioned Host array snapshot: %w", err)
 	}
 	return value.inner.Clone(), converted.Clone(), version, nil
 }
@@ -185,8 +185,8 @@ func (r *publicHostVersionedArrayIdentityAdapter) ReadArrayWithMetadataAndVersio
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
 	}
 	converted := metadata.toRuntime()
-	if err := converted.Validate(); err != nil {
-		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
+	if err := converted.ValidateValue(value.inner); err != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, fmt.Errorf("govba: invalid versioned Host array snapshot: %w", err)
 	}
 	return value.inner.Clone(), converted.Clone(), version, nil
 }
