@@ -182,3 +182,24 @@ func TestNativeAutomationSafeArrayElementReportsGetElementHRESULT(t *testing.T) 
 		t.Fatalf("SafeArrayGetElement calls=%d, want 1", calls)
 	}
 }
+
+
+func TestNativeSafeArrayBoundsReversesDimensionsAndValidatesLONG(t *testing.T) {
+	portable := []ArrayBound{{Lower: 2, Upper: 3}, {Lower: -1, Upper: 1}}
+	got, err := nativeSafeArrayBounds(portable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []nativeSAFEARRAYBOUND{{elements: 3, lower: -1}, {elements: 2, lower: 2}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("native bounds=%+v want %+v", got, want)
+	}
+	for _, bound := range []ArrayBound{
+		{Lower: 0, Upper: 1 << 31},
+		{Lower: -(1 << 31) - 1, Upper: -(1 << 31)},
+	} {
+		if _, err := nativeSafeArrayBounds([]ArrayBound{bound}); err == nil {
+			t.Fatalf("accepted out-of-range Windows LONG bound %+v", bound)
+		}
+	}
+}
