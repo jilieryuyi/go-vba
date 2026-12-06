@@ -1,0 +1,26 @@
+# Mixed positional/named source calls — 2026-12-06
+
+## Change
+
+Added `TestProcedureArgumentBindingSupportsPositionalThenNamedAndOmittedOptional` to `internal/interpreter/argument_binding_integration_test.go`.
+
+The regression executes two parsed VBA calls against the same procedure:
+
+- `Combine(NextValue(), second:=NextValue())` verifies the legal positional-then-named form, source-order evaluation, and parameter-order binding.
+- `Combine(NextValue())` verifies an omitted Optional parameter is initialized from its declared default in the callee scope.
+
+The test checks the returned values and the exact number of side-effecting argument evaluations. This complements the semantic Type Library binder and Dispatch request tests added in commits `b7fce023`, `35395680`, and `6d787848`.
+
+## Commit
+
+- `79a96224` — end-to-end mixed positional/named procedure-call coverage.
+
+## CI evidence
+
+Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.23 jobs. The jobs endpoint returned `runner_id=0`, no step summaries, and no downloadable job logs. This is consistent with the previously documented runner-allocation/startup blocker; it does not establish that Go compilation or tests ran. The new regression remains unverified.
+
+## Next
+
+- When a runner is available, run `gofmt -l .`, `go test ./...`, and `go vet ./...`.
+- Continue end-to-end Type Library invocation tests for positional-then-named calls, explicit Missing holes, and multiple Optional defaults.
+- Compare external dispatch argument ordering with the shared source/Host planner, especially named-origin metadata and ByRef references.
