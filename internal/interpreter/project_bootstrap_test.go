@@ -924,3 +924,85 @@ func TestProjectBootstrapImportsMultiHopQualifiedUDTDeclaration(t *testing.T) {
 	}
 }
 
+func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
+	owner, err := project.New("NewClassOwner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner.GUID = "{NEW-CLASS-OWNER}"
+	if _, err := owner.AddModule(&ast.Module{
+		Name: "Widget", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{
+			procedure("ProjectID", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "String"}, "ProjectID = \"owner\""),
+		},
+	}, "Widget.cls"); err != nil {
+		t.Fatal(err)
+	}
+	bridge, err := project.New("NewClassBridge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bridge.AddProjectReference("OwnerAlias", owner); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("NewClassConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("BridgeAlias", bridge); err != nil {
+		t.Fatal(err)
+	}
+	mainModule := &ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "widget", Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			}}},
+			&ast.ProcedureDeclaration{
+				Name: "CreateWidget", Kind: ast.SubProcedure,
+				Body: parseStatementsForContext("Set widget = New BridgeAlias.OwnerAlias.Widget"),
+			},
+		},
+	}
+	if _, err := consumer.AddModule(mainModule, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, analysis, err := NewEvaluationContextFromProject(consumer, nil)
+	if err != nil {
+		t.Fatalf("bootstrap consumer with New-only class dependency: %v", err)
+	}
+	if analysis == nil {
+		t.Fatal("project bootstrap returned no semantic analysis")
+	}
+	if err := ctx.Execute(mainModule.Declarations[1].(*ast.ProcedureDeclaration).Body); err != nil {
+		t.Fatalf("execute project-qualified New statement: %v", err)
+	}
+	created, err := ctx.Evaluate(parseExpressionForContext("widget"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := created.Object()
+	if err != nil {
+		t.Fatalf("read constructed object: %v", err)
+	}
+	provider, ok := object.(interface{ VBAProjectIdentity() string })
+	if !ok {
+		t.Fatalf("constructed object %T does not expose VBA project identity", object)
+	}
+	if got, want := provider.VBAProjectIdentity(), owner.Identity(); got != want {
+		t.Fatalf("constructed class project identity = %q, want %q", got, want)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok || instance.context == nil || instance.context.projectIdentity != owner.Identity() {
+		t.Fatalf("class instance was not created in owner context: %#v", object)
+	}
+	result, err := instance.InvokeMember("ProjectID", nil)
+	if err != nil {
+		t.Fatalf("invoke owner class method: %v", err)
+	}
+	if got, _ := result.StringValue(); got != "owner" {
+		t.Fatalf("owner method result = %q, want owner", got)
+	}
+}
+
