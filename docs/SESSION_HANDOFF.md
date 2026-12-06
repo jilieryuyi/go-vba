@@ -2019,3 +2019,13 @@ Next:
 - Commits: `9c68b3a2`, `e086ee0d`.
 - Workflow lookup for `e086ee0d` returned no runs yet. No local Windows test or gofmt was run; pending CI verification.
 - Next: test failed AddRef and then implement VT_UNKNOWN using an IUnknown-specific ownership wrapper/shared interface abstraction, never dispatching through an IUnknown vtable.
+
+
+## 2026-12-06 continuation — AddRef failure and VT_UNKNOWN
+
+- Added `nativeCOMAddRefCall` seam and a regression for zero-return AddRef in both reference construction and AddRefPointer; failures must not alter existing ownership.
+- Added platform-neutral VT_UNKNOWN validation/conversion and a Windows/amd64 `NativeAutomationUnknownReference` that owns one IUnknown reference but intentionally exposes no Invoke operation.
+- Native result decoding acquires an independent IUnknown reference; conversion failure releases it. `TestNativeIDispatchInvokeFixtureReturnsOwnedUnknownReference` verifies pointer identity, reference counts, and lifetime beyond result VARIANT cleanup.
+- Commits: `6cf4f712`, `474132c3`, `fbbbd75d`, `9d4f99a7`, `14fdd1a5`, `e7d66650`, `f1faf201`, `6a6430d2`, `bb2015b4`, `78f947b3`.
+- CI run `47598908029` (run 9550) failed both Go 1.23 jobs with `steps=null`, `logs_url=null`, and no runner IDs. No local Windows test or gofmt was run; all new native behavior remains unverified.
+- Next: test NULL VT_UNKNOWN, AddRef failure during result decode with result VARIANT still scope-cleared, and retryable IUnknown Release. Then evaluate a shared COM interface reference abstraction without merging IUnknown and IDispatch invocation contracts.
