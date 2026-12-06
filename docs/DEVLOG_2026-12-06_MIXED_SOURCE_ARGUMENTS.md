@@ -43,3 +43,10 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 
 - Added `TestExternalMixedNamedByRefArgumentsWriteBackAcrossOptionalHole` in `internal/interpreter/external_registry_test.go` (commit `3fd20234`). It calls a registered Automation member with a positional ByRef argument, an omitted middle Optional Variant, and a later named ByRef argument. The host writes through both references; assertions verify the Missing slot remains in declaration order, Named metadata is retained, and both caller variables receive their writes.
 - Workflow lookup for this commit had not returned a run when recorded. No local Go execution was performed; this regression remains unverified.
+
+
+## Positional/named ByRef alias identity follow-up
+
+- Added `TestExternalMixedPositionalNamedByRefAliasesShareIdentityAcrossOptionalHole` in `internal/interpreter/external_registry_test.go` (commit `ffd2e245`). It passes one caller variable through a positional ByRef parameter and a later named ByRef parameter, with an omitted Optional middle slot.
+- The dispatch host asserts both references expose the same `DispatchReferenceIdentity`, writes through the first reference, reads the updated value through the second, then writes again. The test verifies the Missing slot remains in declaration order and the caller variable receives the final aliased write.
+- Workflow lookup for this commit had not returned a run at record time; no local Go test was executed. Keep this test unverified until a runner or local Go toolchain provides results.
