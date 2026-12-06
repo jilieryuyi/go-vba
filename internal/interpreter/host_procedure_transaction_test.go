@@ -3725,3 +3725,35 @@ func TestBeginHostArgumentTransactionPreservesErrorPanicCause(t *testing.T) {
 		t.Fatalf("embedded coordinator Begin calls = %d, want 0", coordinator.beginCalls)
 	}
 }
+
+
+type errorPanickingIdentityCoordinator struct {
+	*atomicHostTransactionCoordinator
+	panicErr error
+}
+
+func (c *errorPanickingIdentityCoordinator) Identity() string {
+	panic(c.panicErr)
+}
+
+func TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause(t *testing.T) {
+	panicCause := errors.New("coordinator identity panic cause")
+	coordinator := &errorPanickingIdentityCoordinator{
+		atomicHostTransactionCoordinator: &atomicHostTransactionCoordinator{},
+		panicErr: panicCause,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "handle-A1"},
+	}
+	parameters := []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}}
+	supplied := []HostCallArgument{{Value: runtime.Empty(), Reference: reference}}
+	_, err := snapshotHostArgumentTransactions(parameters, supplied, []int{0}, map[int]string{0: "cell-A1"})
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("snapshot error = %v, want errors.Is to preserve Identity panic cause", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "Coordinator.Identity panicked") {
+		t.Fatalf("snapshot error = %v, want contextual Identity panic error", err)
+	}
+}
