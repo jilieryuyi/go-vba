@@ -1075,7 +1075,7 @@ func TestErrErlReportsFailingStatementLineAndClearResetsIt(t *testing.T) {
 
 func TestErrErlIsZeroWhenStatementHasNoSourceLine(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	ctx.recordRuntimeErrorAt(runtime.ErrDivisionByZero, 0)
+	ctx.recordRuntimeErrorAt(errors.New("synthetic error without source"), 0)
 	value, err := ctx.Evaluate(parseExpressionForContext("Err.Erl"))
 	if err != nil {
 		t.Fatal(err)
