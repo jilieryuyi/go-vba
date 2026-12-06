@@ -3011,3 +3011,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Devlog updated in this batch.
 - Test status is pending CI; do not report it as passing until runner output is available.
 - Next: investigate ByRef conversion/writeback semantics when an indexed setter fails during argument binding or execution, and verify cleanup/error-state restoration.
+
+---
+
+## 2026-12-06 continuation — Property Let ByRef runtime-error semantics
+
+- Added `TestPropertyLetByRefChangesRemainVisibleWhenSetterReturnsError` in commit `73494061`.
+- The indexed Property Let mutates its ByRef index and value, then errors. The test expects both completed caller-side mutations to remain visible and checks procedure-frame restoration.
+- This pairs with the existing Property Set runtime-error semantics test. It preserves the distinction between argument-binding failure (callee must not run) and a later runtime error (already-performed ByRef writes are not rolled back).
+- Devlog updated in this batch; CI status pending.
+- Next: inspect the actual cleanup/unwind paths for indexed Let/Set errors and add tests for caller On Error Resume Next / Err metadata restoration rather than assuming frame cleanup from value assertions alone.
