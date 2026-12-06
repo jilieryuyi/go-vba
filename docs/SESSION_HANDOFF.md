@@ -1632,3 +1632,11 @@ Next:
 - Commit: 17a5848e57806ed05c46cf4c8b6e6300edb3a345.
 - Actions run 47591120253 completed with both jobs failed. The jobs response contained no steps/logs; fetch_workflow_job_logs for the Go job returned BlobNotFound. Cause remains unknown; do not claim test success. Next inspect workflow configuration/runner diagnostics or restore a working CI log path before adding more test scope.
 - Next: if CI passes, expand to argument binding and ByRef/Optional semantics for same-name interfaces; if it fails, diagnose and fix the exact failure first.
+
+
+## 2026-12-06 continuation — qualified dispatch metadata
+
+- Test commit `47b1363ee2ea3935c2e170e4b84b4922f3d3f291` strengthens same-name cross-library dispatch coverage: selected library and DISPID, return value, canonical TypeIdentity, TypeName, MemberName, and InvokeKind are asserted on the actual DispatchRequest.
+- CI diagnosis: inspected `.github/workflows/ci.yml` and run `47591120253`. Both jobs failed almost immediately with `runner_id=0`, empty step lists, and no artifacts. The logs endpoint returned BlobNotFound. This suggests a pre-runner/Actions execution failure, not evidence of a source-level test failure; root cause is still unconfirmed.
+- New run `47591367699` was queued for the latest code commit. Poll it. If the same runner_id=0/empty-step signature repeats, stop treating CI as a code signal and continue source-level review while documenting the infrastructure blocker.
+- Next implementation: test actual argument-slot marshalling through identity-selected members (including named and ByRef cases) once this request-metadata regression is validated. Avoid speculative production changes to CI configuration without evidence.
