@@ -337,13 +337,17 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 	// Original caller storage is external code. It is deliberately invoked
 	// after all runtime cells have been published, and each successful
 	// callback is remembered so retries never repeat completed writebacks.
+	var writebackErr error
 	for _, reference := range arguments {
 		if reference.writeback != nil && !reference.writebackComplete {
 			var decoded AutomationValue
 			if reference.base == AutomationVTDispatch { decoded = *reference.pendingDispatchValue } else { decoded = *reference.pendingValue }
 			converted, err := AutomationValueToVariant(decoded)
 			if err == nil { err = reference.writeback(converted) }
-			if err != nil { return fmt.Errorf("write back caller ByRef storage: %w", err) }
+			if err != nil {
+				writebackErr = errors.Join(writebackErr, fmt.Errorf("write back caller ByRef storage: %w", err))
+				continue
+			}
 			reference.writebackComplete = true
 		}
 		if reference.base == AutomationVTDispatch {
@@ -356,7 +360,7 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		}
 		reference.syncComplete = true
 	}
-	return nil
+	return writebackErr
 }
 
 func zeroAutomationByRefVariant(base AutomationVARTYPE) (Variant, error) {
