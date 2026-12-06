@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -871,5 +872,97 @@ func TestByRefAliasDoesNotReleaseCallerActivationLValue(t *testing.T) {
 	}
 	if state.releases != 2 {
 		t.Fatalf("total Release count = %d, want 2 (caller snapshot and root Environment owner)", state.releases)
+	}
+}
+
+
+type panicCloneOwnershipState struct {
+	cloneCalls int
+	releaseCalls int
+}
+
+type panicCloneOwnershipObject struct {
+	state *panicCloneOwnershipState
+	closed bool
+}
+
+func (o *panicCloneOwnershipObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	o.state.cloneCalls++
+	panic("simulated COM AddRef panic")
+}
+
+func (o *panicCloneOwnershipObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.closed = true
+	o.state.releaseCalls++
+	return nil
+}
+
+func TestCloneOwnedObjectReferencesSafelyConvertsAddRefPanic(t *testing.T) {
+	state := &panicCloneOwnershipState{}
+	value := runtime.ObjectValue(&panicCloneOwnershipObject{state: state})
+
+	_, err := cloneOwnedObjectReferencesSafely(value)
+	if err == nil || !strings.Contains(err.Error(), "COM object AddRef panicked") {
+		t.Fatalf("clone error = %v, want AddRef panic boundary error", err)
+	}
+	if state.cloneCalls != 1 {
+		t.Fatalf("AddRef calls = %d, want 1", state.cloneCalls)
+	}
+	if state.releaseCalls != 0 {
+		t.Fatalf("Release calls = %d, want 0; borrowed input must remain untouched", state.releaseCalls)
+	}
+}
+
+func TestHostMemberCallCleansRawAndArgumentsWhenAddRefPanics(t *testing.T) {
+	state := &panicCloneOwnershipState{}
+	object := &panicCloneOwnershipObject{state: state}
+	argument := runtime.ObjectValue(object)
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	_, err := ctx.invokeHostMemberCall([]runtime.Variant{argument}, func() (runtime.Variant, error) {
+		return argument, nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "COM object AddRef panicked") {
+		t.Fatalf("invoke error = %v, want AddRef panic boundary error", err)
+	}
+	if state.cloneCalls != 1 {
+		t.Fatalf("AddRef calls = %d, want 1", state.cloneCalls)
+	}
+	if state.releaseCalls != 1 {
+		t.Fatalf("Release calls = %d, want 1 despite aliased raw result and argument", state.releaseCalls)
+	}
+	if len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("pending cleanup entries = %d, want 0", len(ctx.pendingVariantCleanup))
+	}
+}
+
+func TestHostSetterCleansEarlierSnapshotsWhenLaterAddRefPanics(t *testing.T) {
+	firstState := &environmentOwnedObjectState{}
+	panicState := &panicCloneOwnershipState{}
+	first, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&environmentOwnedObject{state: firstState}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := runtime.ObjectValue(&panicCloneOwnershipObject{state: panicState})
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	err = ctx.invokeHostMemberSetter([]runtime.Variant{first, second}, func([]runtime.Variant) error {
+		t.Fatal("setter callback must not run after snapshot cloning fails")
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "COM object AddRef panicked") {
+		t.Fatalf("setter error = %v, want AddRef panic boundary error", err)
+	}
+	if firstState.releases != 1 {
+		t.Fatalf("earlier successful snapshot Releases = %d, want 1", firstState.releases)
+	}
+	if panicState.releaseCalls != 0 {
+		t.Fatalf("borrowed object Releases = %d, want 0", panicState.releaseCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
