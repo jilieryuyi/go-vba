@@ -1,0 +1,103 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestWithInsideForRepeatedResumeNextFaultsPreservesLoopAndReceiver(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"i": runtime.Long(0),
+		"errorsSeen": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For i = 1 To 2\n" +
+			"  With target\n" +
+			"    missingWithForVariable = i\n" +
+			"    .Value = .Value + i\n" +
+			"  End With\n" +
+			"Next i\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"errorsSeen = errorsSeen + 1\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("With inside For with repeated Resume Next faults: %v", err)
+	}
+
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
+	}
+	errorsSeen, err := ctx.Resolve("errorsSeen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := errorsSeen.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("errorsSeen = %v, %v; want 2", errorsSeen, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries", len(ctx.withStack))
+	}
+}
+
+func TestExitForInsideWithRestoresReceiverAndStopsLoop(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"i": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For i = 1 To 3\n" +
+			"  With target\n" +
+			"    .Value = .Value + 1\n" +
+			"    If i = 2 Then Exit For\n" +
+			"  End With\n" +
+			"Next i\n" +
+			"after = 9",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Exit For from inside With: %v", err)
+	}
+
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("target.Value = %v, %v; want 2", value, valueErr)
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 9 {
+		t.Fatalf("after = %v, %v; want 9", after, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries after Exit For", len(ctx.withStack))
+	}
+}
