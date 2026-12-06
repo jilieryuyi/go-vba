@@ -1932,3 +1932,11 @@ Next:
 
 - Follow-up review found and fixed a late-registration double-clear hazard: `AutomationResourceScope.Own` already attempts cleanup immediately for a closed scope, so ElementWithScope must not issue a second VariantClear after Own returns its closed-scope error. Added a Windows regression asserting exactly one clear call. Commits `0fcbcfcc`, `e156a91d`.
 - CI for this regression commit: [{"id":47597081446,"status":"completed","conclusion":"failure","run_number":9497}].
+
+
+## 2026-12-06 continuation — EXCEPINFO deferred-fill callback contract
+
+- `InvokeNativeAutomationDispatch` now calls `EXCEPINFO.pfnDeferredFillIn` only for `DISP_E_EXCEPTION` (`0x80020009`), not for successful Invoke or unrelated HRESULTs. The callback pointer is cleared before invocation because it is one-shot.
+- Added an injectable callback seam and Windows tests: one verifies HRESULT gating; another injects a failing callback that populates Source/Description/HelpFile BSTRs, then verifies callback non-reentry, successful exception-info copying, and release of all BSTRs by the pre-registered resource scope.
+- Commits: `5cfefe77`, `3cb9b327`, `1804642d`, `31369bb8`. Latest test commit had no workflow run visible at inspection; no local Windows test or gofmt was run. Treat as unverified.
+- Next: inject scalar Invoke result VariantClear failure and verify scope retry; audit BSTR copy-failure cleanup and NativeAutomationVariantArgBuffer ownership/transfer ordering during partial SAFEARRAY marshalling.
