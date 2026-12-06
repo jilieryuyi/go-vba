@@ -49,3 +49,13 @@ Regression tests:
 - `TestNewReferencedClassInterfaceRejectsUnimplementedOrHiddenContract`: verifies that a non-exposed interface cannot be projected.
 
 This is an explicit runtime API for obtaining a typed interface view. Source-level project-qualified interface declarations and `As`/assignment binding remain separate follow-up work.
+
+
+## Cross-project object argument identity
+
+Added an integration regression test around `InvokePublicProcedure` using a caller-owned Class instance passed into a different EvaluationContext.
+
+- ByRef object parameter: the referenced project's procedure invokes a method on the caller-owned instance and the mutation is visible to the caller; assigning `Nothing` through the ByRef parameter clears the caller's variable.
+- ByVal object parameter: the referenced project's procedure mutates the same underlying instance, so the caller sees the mutation; assigning `Nothing` only rebinds the callee's local parameter slot and does not clear the caller's variable.
+
+This confirms the intended VBA distinction across project boundaries: ByVal object parameters copy the object reference, not the object; ByRef parameters alias the caller's variable cell. The new coverage is in `TestInvokePublicProcedurePreservesCrossProjectByRefObjectIdentity`.
