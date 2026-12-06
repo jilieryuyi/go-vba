@@ -767,3 +767,50 @@ func TestCloneOwnedAutomationValueRetainsInvalidCloneCleanupForRetry(t *testing.
 		t.Fatal("successful invalid clone cleanup was repeated")
 	}
 }
+
+
+func TestCloneOwnedAutomationValueAggregatesNestedAndOuterRollbackFailures(t *testing.T) {
+	firstSource := &automationOwnedObjectFixture{failClose: true}
+	invalid := &invalidAutomationClone{failClose: true}
+	invalidSource := &invalidAutomationCloneSource{clone: invalid}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: firstSource},
+			{VARTYPE: AutomationVTDispatch, Value: invalidSource},
+		},
+	}
+	_, err := CloneOwnedAutomationValue(value)
+	if err == nil {
+		t.Fatal("expected nested clone and rollback failures")
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) || cloneErr.Cleanup == nil {
+		t.Fatalf("error does not expose aggregate retryable cleanup: %T %v", err, err)
+	}
+	firstClone := firstSource.lastClone
+	if firstClone == nil || firstClone.closed != 1 {
+		t.Fatal("outer rollback did not attempt to release the earlier clone exactly once")
+	}
+	if invalid.closeCalls != 1 {
+		t.Fatalf("nested invalid clone cleanup attempts = %d, want 1", invalid.closeCalls)
+	}
+
+	// Both cleanup callbacks failed independently. One top-level retry must
+	// retry both, in reverse acquisition order, without losing either scope.
+	invalid.failClose = false
+	firstClone.failClose = false
+	if err := cloneErr.RetryCleanup(); err != nil {
+		t.Fatalf("aggregate RetryCleanup: %v", err)
+	}
+	if invalid.closeCalls != 2 || firstClone.closed != 2 {
+		t.Fatalf("retry counts: invalid=%d earlierClone=%d, want 2 each", invalid.closeCalls, firstClone.closed)
+	}
+	if err := cloneErr.RetryCleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if invalid.closeCalls != 2 || firstClone.closed != 2 {
+		t.Fatal("successful aggregate cleanup was repeated")
+	}
+}
