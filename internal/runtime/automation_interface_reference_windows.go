@@ -213,12 +213,22 @@ type NativeAutomationInterfaceReference struct {
 func (reference *NativeAutomationDispatchReference) QueryInterface(iid NativeAutomationInterfaceID) (*NativeAutomationInterfaceReference, error) {
 	if reference == nil { return nil, fmt.Errorf("nil IDispatch reference") }
 	reference.mu.Lock()
-	defer reference.mu.Unlock()
-	if reference.closed || reference.closing || reference.pointer == 0 { return nil, fmt.Errorf("IDispatch reference is closed") }
-	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMGUID(iid))
+	if reference.closed || reference.closing || reference.pointer == 0 {
+		reference.mu.Unlock()
+		return nil, fmt.Errorf("IDispatch reference is closed")
+	}
+	pointer := reference.pointer
+	reference.activeCalls++
+	reference.mu.Unlock()
+	defer func() {
+		reference.mu.Lock()
+		reference.activeCalls--
+		reference.mu.Unlock()
+		runtime.KeepAlive(reference)
+	}()
+	result, err := queryNativeAutomationInterface(pointer, nativeCOMGUID(iid))
 	if err != nil { return nil, err }
-	runtime.KeepAlive(reference)
-	return &NativeAutomationInterfaceReference{pointer:pointer, iid:iid}, nil
+	return &NativeAutomationInterfaceReference{pointer: result, iid: iid}, nil
 }
 
 // QueryInterface requests an arbitrary IID and returns a separately owned
@@ -226,12 +236,22 @@ func (reference *NativeAutomationDispatchReference) QueryInterface(iid NativeAut
 func (reference *NativeAutomationUnknownReference) QueryInterface(iid NativeAutomationInterfaceID) (*NativeAutomationInterfaceReference, error) {
 	if reference == nil { return nil, fmt.Errorf("nil IUnknown reference") }
 	reference.mu.Lock()
-	defer reference.mu.Unlock()
-	if reference.closed || reference.closing || reference.pointer == 0 { return nil, fmt.Errorf("IUnknown reference is closed") }
-	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMGUID(iid))
+	if reference.closed || reference.closing || reference.pointer == 0 {
+		reference.mu.Unlock()
+		return nil, fmt.Errorf("IUnknown reference is closed")
+	}
+	pointer := reference.pointer
+	reference.activeCalls++
+	reference.mu.Unlock()
+	defer func() {
+		reference.mu.Lock()
+		reference.activeCalls--
+		reference.mu.Unlock()
+		runtime.KeepAlive(reference)
+	}()
+	result, err := queryNativeAutomationInterface(pointer, nativeCOMGUID(iid))
 	if err != nil { return nil, err }
-	runtime.KeepAlive(reference)
-	return &NativeAutomationInterfaceReference{pointer:pointer, iid:iid}, nil
+	return &NativeAutomationInterfaceReference{pointer: result, iid: iid}, nil
 }
 
 // Pointer returns the current interface pointer for synchronous use only.
