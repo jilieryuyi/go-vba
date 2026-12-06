@@ -24,6 +24,7 @@ type NativeAutomationDispatchParameters struct {
 	arguments    *NativeAutomationVariantArgBuffer
 	namedDISPIDs []int32
 	byReferences []*NativeAutomationByRefArgument
+	pendingByRefTransaction *AutomationOwnedReferenceTransaction
 }
 
 func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *AutomationResourceScope) (*NativeAutomationDispatchParameters, error) {
@@ -240,6 +241,12 @@ func NativeAutomationDISPPARAMSSize() uintptr { return unsafe.Sizeof(nativeDISPP
 // callbacks run only after cell publication and remain individually retryable.
 func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 	if value == nil { return nil }
+	if value.pendingByRefTransaction != nil {
+		if err := value.pendingByRefTransaction.RetryCleanup(); err != nil {
+			return fmt.Errorf("retry ByRef transaction cleanup: %w", err)
+		}
+		value.pendingByRefTransaction = nil
+	}
 	seen := make(map[*NativeAutomationByRefArgument]struct{}, len(value.byReferences))
 	arguments := make([]*NativeAutomationByRefArgument, 0, len(value.byReferences))
 	staged := make(map[*AutomationOwnedReferenceCell]AutomationValue)
@@ -288,6 +295,18 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			return errors.Join(fmt.Errorf("stage ByRef result batch: %w", err), tx.Rollback())
 		}
 		if err := tx.Commit(); err != nil {
+			var cleanupErr *AutomationOwnedReferenceCommitCleanupError
+			if errors.As(err, &cleanupErr) {
+				// Commit's typed cleanup error guarantees publication already
+				// happened. Remember that fact and retain the transaction so a
+				// later SyncByReferences call can retry cleanup without publishing
+				// the same values a second time.
+				value.pendingByRefTransaction = tx
+				for _, reference := range arguments {
+					if reference.ownedCell == nil { continue }
+					if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+				}
+			}
 			return fmt.Errorf("commit ByRef result batch: %w", err)
 		}
 		for _, reference := range arguments {
