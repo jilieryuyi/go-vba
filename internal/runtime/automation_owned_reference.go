@@ -257,129 +257,165 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 	next, err := NewAutomationOwnedValue(value)
 	if err != nil { return err }
 	tx.mu.Lock()
-	defer tx.mu.Unlock()
 	if tx.closed {
-		if closeErr := next.Close(); closeErr != nil {
-			tx.pending = append(tx.pending, next)
-			return errors.Join(fmt.Errorf("owned Automation transaction is closed"), closeErr)
-		}
-		return fmt.Errorf("owned Automation transaction is closed")
+		tx.mu.Unlock()
+		return tx.closeRejectedStage(next, fmt.Errorf("owned Automation transaction is closed"))
 	}
 	if _, ok := tx.snapshots[cell]; !ok {
-		if closeErr := next.Close(); closeErr != nil {
-			tx.pending = append(tx.pending, next)
-			return errors.Join(fmt.Errorf("owned Automation cell is outside this transaction"), closeErr)
-		}
-		return fmt.Errorf("owned Automation cell is outside this transaction")
+		tx.mu.Unlock()
+		return tx.closeRejectedStage(next, fmt.Errorf("owned Automation cell is outside this transaction"))
 	}
 	cell.mu.Lock()
 	declaredType, hasDeclaredType := cell.declaredType, cell.hasDeclaredType
 	cell.mu.Unlock()
 	if hasDeclaredType && declaredType != AutomationVTVariant && next.value.VARTYPE != declaredType {
-		if closeErr := next.Close(); closeErr != nil {
-			tx.pending = append(tx.pending, next)
-			return errors.Join(fmt.Errorf("owned Automation cell %q requires VARTYPE %#x", cell.identity, declaredType), closeErr)
-		}
-		return fmt.Errorf("owned Automation cell %q requires VARTYPE %#x", cell.identity, declaredType)
+		tx.mu.Unlock()
+		return tx.closeRejectedStage(next, fmt.Errorf("owned Automation cell %q requires VARTYPE %#x", cell.identity, declaredType))
 	}
 	old := tx.staged[cell]
 	tx.staged[cell] = next
-	if old != nil { return old.Close() }
+	tx.mu.Unlock()
+	if old != nil {
+		if err := old.Close(); err != nil {
+			tx.retainPending(old)
+			return err
+		}
+	}
 	return nil
 }
 
+func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *AutomationOwnedValue, cause error) error {
+	if closeErr := owner.Close(); closeErr != nil {
+		tx.retainPending(owner)
+		return errors.Join(cause, closeErr)
+	}
+	return cause
+}
+
+func (tx *AutomationOwnedReferenceTransaction) retainPending(owner *AutomationOwnedValue) {
+	if tx == nil || owner == nil { return }
+	tx.mu.Lock()
+	tx.pending = append(tx.pending, owner)
+	tx.mu.Unlock()
+}
+
 // Commit validates every version before transferring any staged owner. Once
-// published, old cell values and transaction snapshots are released.
+// published, old cell values and transaction snapshots are released outside
+// tx.mu: COM Release callbacks are external code and may re-enter this object.
 func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
 	tx.mu.Lock()
-	defer tx.mu.Unlock()
-	if tx.closed { return fmt.Errorf("owned Automation transaction is closed") }
+	if tx.closed {
+		tx.mu.Unlock()
+		return fmt.Errorf("owned Automation transaction is closed")
+	}
 	automationOwnedReferenceCommitMu.Lock()
-	defer automationOwnedReferenceCommitMu.Unlock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
 	for cell := range tx.snapshots { cells = append(cells, cell) }
 	sortAutomationOwnedReferenceCells(cells)
 	for _, cell := range cells { cell.mu.Lock() }
+
 	for cell, snapshot := range tx.snapshots {
 		if cell.closed || cell.version != snapshot.version {
 			for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
+			automationOwnedReferenceCommitMu.Unlock()
 			tx.closed = true
-			return errors.Join(fmt.Errorf("owned Automation transaction conflict at %q", cell.identity), tx.closePendingLocked())
+			owners := tx.detachPrivateOwnersLocked()
+			tx.mu.Unlock()
+			cleanupErr := tx.closeOwners(owners)
+			return errors.Join(fmt.Errorf("owned Automation transaction conflict at %q", cell.identity), cleanupErr)
 		}
 	}
-	oldOwners := make([]*AutomationOwnedValue, 0, len(tx.staged))
+
+	ownersToClose := make([]*AutomationOwnedValue, 0, len(tx.staged)+len(tx.snapshots))
 	for cell, next := range tx.staged {
-		oldOwners = append(oldOwners, cell.owner)
+		if old := cell.owner; old != nil { ownersToClose = append(ownersToClose, old) }
 		cell.owner = next
 		cell.version++
-		tx.staged[cell] = nil
 	}
 	for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
+	automationOwnedReferenceCommitMu.Unlock()
 	tx.closed = true
-	var cleanupErr error
-	for _, old := range oldOwners {
-		if err := old.Close(); err != nil {
-			cleanupErr = errors.Join(cleanupErr, err)
-			tx.pending = append(tx.pending, old)
+	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
+	tx.mu.Unlock()
+	return tx.closeOwners(ownersToClose)
+}
+
+// detachPrivateOwnersLocked transfers all transaction-private owners to the
+// caller. tx.mu must be held. Cell owners already published by Commit are not
+// included; only staged values not transferred and begin-time snapshots remain.
+func (tx *AutomationOwnedReferenceTransaction) detachPrivateOwnersLocked() []*AutomationOwnedValue {
+	owners := make([]*AutomationOwnedValue, 0, len(tx.staged)+len(tx.snapshots))
+	for cell, owner := range tx.staged {
+		if owner != nil { owners = append(owners, owner) }
+		delete(tx.staged, cell)
+	}
+	for cell, snapshot := range tx.snapshots {
+		if snapshot.owner != nil { owners = append(owners, snapshot.owner) }
+		delete(tx.snapshots, cell)
+	}
+	return owners
+}
+
+// closeOwners releases transaction-private owners without holding tx.mu and
+// retains failed obligations for RetryCleanup.
+func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
+	var result error
+	failed := make([]*AutomationOwnedValue, 0)
+	for i := len(owners)-1; i >= 0; i-- {
+		if owners[i] == nil { continue }
+		if err := owners[i].Close(); err != nil {
+			result = errors.Join(result, err)
+			failed = append(failed, owners[i])
 		}
 	}
-	cleanupErr = errors.Join(cleanupErr, tx.closeSnapshotsLocked())
-	return cleanupErr
+	if len(failed) > 0 {
+		tx.mu.Lock()
+		tx.pending = append(failed, tx.pending...)
+		tx.mu.Unlock()
+	}
+	return result
 }
 
 // Rollback releases staged replacements and snapshots without mutating cells.
+// Release callbacks run after tx.mu is released so adapters may safely re-enter.
 func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 	if tx == nil { return nil }
 	tx.mu.Lock()
-	defer tx.mu.Unlock()
-	if tx.closed { return fmt.Errorf("owned Automation transaction is closed") }
+	if tx.closed {
+		tx.mu.Unlock()
+		return fmt.Errorf("owned Automation transaction is closed")
+	}
 	tx.closed = true
-	return tx.closePendingLocked()
-}
-
-func (tx *AutomationOwnedReferenceTransaction) closePendingLocked() error {
-	var result error
-	for cell, owner := range tx.staged {
-		if owner == nil { delete(tx.staged, cell); continue }
-		if err := owner.Close(); err != nil {
-			result = errors.Join(result, fmt.Errorf("staged cell %q: %w", cell.identity, err))
-		} else {
-			delete(tx.staged, cell)
-		}
-	}
-	result = errors.Join(result, tx.closeSnapshotsLocked())
-	return result
-}
-
-func (tx *AutomationOwnedReferenceTransaction) closeSnapshotsLocked() error {
-	var result error
-	for cell, snapshot := range tx.snapshots {
-		if snapshot.owner == nil { delete(tx.snapshots, cell); continue }
-		if err := snapshot.owner.Close(); err != nil {
-			result = errors.Join(result, fmt.Errorf("snapshot cell %q: %w", cell.identity, err))
-		} else {
-			delete(tx.snapshots, cell)
-		}
-	}
-	return result
+	owners := tx.detachPrivateOwnersLocked()
+	tx.mu.Unlock()
+	return tx.closeOwners(owners)
 }
 
 // RetryCleanup retries COM releases retained after failed transaction cleanup.
+// The pending list is detached before callbacks; new failures queued by
+// reentrant callbacks are merged rather than overwritten.
 func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
 	if tx == nil { return nil }
 	tx.mu.Lock()
-	defer tx.mu.Unlock()
+	pending := tx.pending
+	tx.pending = nil
+	tx.mu.Unlock()
+
 	var result error
-	failed := make([]*AutomationOwnedValue, 0, len(tx.pending))
-	for _, owner := range tx.pending {
-		if err := owner.Close(); err != nil {
+	failed := make([]*AutomationOwnedValue, 0, len(pending))
+	for i := len(pending)-1; i >= 0; i-- {
+		if pending[i] == nil { continue }
+		if err := pending[i].Close(); err != nil {
 			result = errors.Join(result, err)
-			failed = append(failed, owner)
+			failed = append(failed, pending[i])
 		}
 	}
-	tx.pending = failed
-	result = errors.Join(result, tx.closePendingLocked())
+	if len(failed) > 0 {
+		tx.mu.Lock()
+		tx.pending = append(failed, tx.pending...)
+		tx.mu.Unlock()
+	}
 	return result
 }
 
