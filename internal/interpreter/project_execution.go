@@ -421,20 +421,34 @@ func (c *EvaluationContext) NewReferencedClassInstance(aliases []string, classNa
 	return target.newClassInstanceDefinition(definition)
 }
 
-// InvokeReferencedPublicProcedure routes a fully qualified project-reference
-// call through the registered alias while keeping execution in the target
-// project's own EvaluationContext.
+// InvokeReferencedPublicProcedure routes a one-hop project-reference call
+// through the registered alias while keeping execution in the target project's
+// own EvaluationContext.
 func (c *EvaluationContext) InvokeReferencedPublicProcedure(alias, moduleName, procedureName string, supplied []ProjectProcedureArgument) (runtime.Variant, error) {
-	if c == nil {
+	return c.InvokeReferencedPublicProcedurePath([]string{alias}, moduleName, procedureName, supplied)
+}
+
+// InvokeReferencedPublicProcedurePath resolves a possibly transitive project
+// reference path and invokes a Public procedure in the terminal project's own
+// module and execution context. The caller's alias chain is never flattened
+// into the consumer's module registry.
+func (c *EvaluationContext) InvokeReferencedPublicProcedurePath(aliases []string, moduleName, procedureName string, supplied []ProjectProcedureArgument) (runtime.Variant, error) {
+	if c == nil || len(aliases) == 0 {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
-	target := c.projectReferences[normalizeIdentifier(alias)]
-	if target == nil {
-		return runtime.Variant{}, fmt.Errorf("%w: project reference %s", ErrUnknownProcedure, alias)
+	if err := c.ensureOpen(); err != nil {
+		return runtime.Variant{}, err
+	}
+	target, err := c.resolveReferencedProjectPath(aliases)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if err := target.ensureOpen(); err != nil {
+		return runtime.Variant{}, err
 	}
 	result, err := target.InvokePublicProcedure(moduleName, procedureName, supplied)
 	if err != nil {
-		return runtime.Variant{}, fmt.Errorf("project reference %s: %w", alias, err)
+		return runtime.Variant{}, fmt.Errorf("project reference %s: %w", strings.Join(aliases, "."), err)
 	}
 	return result, nil
 }
