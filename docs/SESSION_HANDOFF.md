@@ -2922,3 +2922,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commit: `e510d8ef`.
 - GitHub Actions run `47614458707` reports Failure for both Go 1.23 jobs; the Jobs API again exposes neither step details nor logs. The test has not been independently executed here.
 - The remaining implementation risk is the temporary context-level `pendingGoSubFrames` handoff used while replaying loop continuations. Review whether it can be consumed by an unexpected nested Execute before the intended continuation starts; a future refactor should make the handoff explicit in the continuation invocation rather than ambient context state.
+
+---
+
+## 2026-12-06 continuation — indexed Property Let/Set parenthesized ByRef error unwind
+
+- Added `TestIndexedPropertyLetParenthesizedByRefIndexTemporaryIsolatedOnRecursiveError` and `TestIndexedPropertySetParenthesizedByRefIndexTemporaryIsolatedOnRecursiveError` in commit `b260c0c7`.
+- Both tests pass a parenthesized index actual into a ByRef indexed setter parameter, forward it through three recursive helper activations, mutate it, then raise an explicit VBA error at the deepest activation. Caller `On Error Resume Next` must continue without changing the original caller index.
+- Assertions cover caller index isolation, post-error continuation, Err.Number/Source/Description, and procedure/error-handler frame cleanup.
+- Added `docs/DEVLOG_2026-12-06_INDEXED_SETTER_PARENTHESIZED_BYREF_ERROR.md` in commit `ce7a3131`.
+- Validation pending: no local Go test execution. Do not claim these tests pass until a Go 1.23 runner executes the relevant steps and provides actionable output.
+- Next: cover named-plus-positional index binding and compare parenthesized temporary behavior with an unparenthesized true ByRef alias for both Property Let and Property Set.
