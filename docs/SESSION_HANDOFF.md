@@ -3332,3 +3332,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 
 - Workflow run `47629952680` for the latest documentation commit completed with both Linux and Windows jobs marked failed before runner allocation (`runner_id = 0`, no steps).
 - Earlier runs for the object-identity regression commits show the same pre-runner failure. No compiler, formatter, test, or vet output is available; these failures must not be interpreted as code/test failures or successes.
+
+## 2026-12-06 continuation — class-instance COM reference cleanup
+
+- Fixed an ownership gap in explicit GoVBA class-instance disposal: `finishDispose` now closes the instance field Environment and every retained Static-local Environment, rather than dropping those environments and their owned COM wrappers.
+- Cleanup is retryable. If a COM `Release` fails, the failed Environment remains attached to the instance and `disposed` remains false; a later `ReleaseObject` retries cleanup. Successfully closed Static environments are removed immediately and are not closed twice.
+- `Class_Terminate` remains at-most-once: termination runs before cleanup, and a cleanup retry does not re-enter the terminator. Termination and cleanup errors are joined so neither failure is hidden.
+- Added `TestClassInstanceDisposeReleasesFieldAndStaticCOMReferences` and `TestClassInstanceDisposeRetriesFailedCOMReleaseWithoutRepeatingTermination`.
+- Commits: `a841a8fc` (runtime fix), `bd15d719` (regression tests).
+- Validation is pending. Do not claim `go test ./...` or Windows COM tests passed until CI exposes actual runner steps and logs.
+- Next: wire the same ownership discipline into procedure activation teardown and function/property return-value handoff; then audit EvaluationContext/module reset and disposal. Preserve borrowed ByRef aliases and never close a returned COM object before ownership has transferred to the caller.
