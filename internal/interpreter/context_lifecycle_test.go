@@ -284,3 +284,53 @@ func TestContextCloseDoesNotDisposeAnotherContextsClassInstances(t *testing.T) {
 		t.Fatalf("close second context: %v", err)
 	}
 }
+
+func TestContextCloseUsesStableSnapshotWhenTerminationReleasesPeer(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var firstValue runtime.Variant
+	releasingPeer := false
+	terminationCalls := 0
+	if err := ctx.RegisterBuiltinFunction("TerminateAndReleasePeer", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		if firstValue.Kind() == runtime.ObjectKind && !releasingPeer {
+			releasingPeer = true
+			if err := ctx.ReleaseObject(firstValue); err != nil {
+				return runtime.Empty(), err
+			}
+		}
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "PeerReleaseLifecycle",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("TerminateAndReleasePeer()")},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	firstValue, err := ctx.Evaluate(parseExpressionForContext("New PeerReleaseLifecycle"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondValue, err := ctx.Evaluate(parseExpressionForContext("New PeerReleaseLifecycle"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstObject, _ := firstValue.Object()
+	secondObject, _ := secondValue.Object()
+	first := firstObject.(*classInstance)
+	second := secondObject.(*classInstance)
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if !first.disposed || !second.disposed || len(ctx.classInstances) != 0 {
+		t.Fatal("peer release during Class_Terminate caused an instance to be skipped")
+	}
+	if terminationCalls != 2 {
+		t.Fatalf("Class_Terminate calls = %d, want 2", terminationCalls)
+	}
+}
