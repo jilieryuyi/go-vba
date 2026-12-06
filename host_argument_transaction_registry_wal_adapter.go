@@ -7,14 +7,8 @@ import (
 	"sync"
 )
 
-// WALHostArgumentTransactionOperationRegistry is a durable operation registry
-// backed by an append-only HostArgumentTransactionRegistryWAL. Every successful
-// mutation is appended and synced before it becomes visible in this instance.
-// The registry refreshes from the journal before each operation so multiple
-// instances in the same process observe one another's completed transitions.
-//
-// The WAL itself uses process-local path coordination. This type does not
-// provide cross-process locking or atomic coupling with external Host writes.
+// hostArgumentTransactionWALRegistryLocks serializes registry-level read/modify/write
+// sequences across instances that share one journal path.
 var hostArgumentTransactionWALRegistryLocks = struct {
 	sync.Mutex
 	byPath map[string]*sync.Mutex
@@ -31,10 +25,18 @@ func hostArgumentTransactionWALRegistryLock(path string) *sync.Mutex {
 	return lock
 }
 
+// WALHostArgumentTransactionOperationRegistry is a durable operation registry
+// backed by an append-only HostArgumentTransactionRegistryWAL. Every successful
+// mutation is appended and synced before it becomes visible in this instance.
+// The registry refreshes from the journal before each operation so multiple
+// instances in the same process observe one another's completed transitions.
+//
+// The WAL itself uses process-local path coordination. This type does not
+// provide cross-process locking or atomic coupling with external Host writes.
 type WALHostArgumentTransactionOperationRegistry struct {
-	lock *sync.Mutex
-	mu sync.Mutex
-	wal *HostArgumentTransactionRegistryWAL
+	lock       *sync.Mutex
+	mu         sync.Mutex
+	wal        *HostArgumentTransactionRegistryWAL
 	operations map[hostArgumentTransactionRegistryKey]HostArgumentTransactionResolution
 }
 
@@ -54,8 +56,8 @@ func OpenWALHostArgumentTransactionOperationRegistry(path string) (*WALHostArgum
 		return nil, err
 	}
 	registry := &WALHostArgumentTransactionOperationRegistry{
-		wal: wal,
-		lock: hostArgumentTransactionWALRegistryLock(absolute),
+		wal:        wal,
+		lock:       hostArgumentTransactionWALRegistryLock(absolute),
 		operations: make(map[hostArgumentTransactionRegistryKey]HostArgumentTransactionResolution),
 	}
 	if err := registry.refreshLocked(); err != nil {
@@ -101,7 +103,7 @@ func (r *WALHostArgumentTransactionOperationRegistry) Reserve(
 		return existing, false, nil
 	}
 	resolution := HostArgumentTransactionResolution{
-		State: HostArgumentTransactionResolutionPrepared,
+		State:       HostArgumentTransactionResolutionPrepared,
 		OperationID: operationID,
 		Fingerprint: requestFingerprint,
 	}
@@ -283,7 +285,7 @@ func (r *WALHostArgumentTransactionOperationRegistry) refreshLocked() error {
 		record := entry.Record
 		key := hostArgumentTransactionRegistryKey{
 			domainIdentity: record.DomainIdentity,
-			operationID: record.Resolution.OperationID,
+			operationID:    record.Resolution.OperationID,
 		}
 		operations[key] = record.Resolution
 	}
