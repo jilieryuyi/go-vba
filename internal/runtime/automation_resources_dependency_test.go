@@ -137,3 +137,48 @@ func TestAutomationResourceScopeCloseOrderDetectsDependencyCycle(t *testing.T) {
 		t.Fatalf("order error = %v, want dependency cycle", err)
 	}
 }
+
+func TestAutomationResourceScopeOwnAfterAcceptsAlreadyReleasedPrerequisite(t *testing.T) {
+	var scope AutomationResourceScope
+	var dependentCalls int
+	prerequisite, err := scope.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := prerequisite.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.OwnAfter(func() error {
+		dependentCalls++
+		return nil
+	}, prerequisite); err != nil {
+		t.Fatal(err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if dependentCalls != 1 {
+		t.Fatalf("dependent cleanup calls = %d, want 1", dependentCalls)
+	}
+}
+
+func TestAutomationResourceScopeOwnAfterRejectsRegistrationAfterClose(t *testing.T) {
+	var scope AutomationResourceScope
+	prerequisite, err := scope.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	cleanupCalls := 0
+	if _, err := scope.OwnAfter(func() error {
+		cleanupCalls++
+		return nil
+	}, prerequisite); err == nil {
+		t.Fatal("OwnAfter succeeded after scope close")
+	}
+	if cleanupCalls != 0 {
+		t.Fatalf("cleanup calls = %d, want 0", cleanupCalls)
+	}
+}
