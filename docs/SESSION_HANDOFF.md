@@ -2181,3 +2181,4 @@ Next:
 - Added `TestOwnNativeInvokeResultClosedScopeDoesNotRetryFailedClear`: a closed scope triggers exactly one immediate failing `VariantClear`, retains the obligation, retries once on a later `scope.Close`, and remains idempotent after success.
 - Commits: `75c84883` (remove duplicate immediate cleanup), `e73e4da6` (isolate ownership registration), `68c55118` (regression test).
 - Verification: Windows/amd64 tests have not been executed locally. CI result is recorded below after the workflow run is inspected.
+- CI for regression-test commit `68c55118`: run 47602048129 (run 9636) reports both Go 1.23 and Windows native Automation jobs as failure. The jobs endpoint again returns `steps=null` and `logs_url=null`; direct log retrieval for both job IDs returns `BlobNotFound`. This is not enough evidence to attribute the failure to the patch or to runner infrastructure. No tests are claimed as passed.
