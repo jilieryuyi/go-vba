@@ -1,3 +1,17 @@
+## 2026-12-06 continuation — ownership-aware ByRef cells and transactions
+
+- Added `AutomationReference` as the interface retained by a `VT_BYREF` descriptor and generalized `AutomationValue.Reference` from the legacy concrete cell pointer to that interface. The original `AutomationReferenceCell` and its shallow-copy semantics remain available for ordinary Host/VBA object identity.
+- Added `AutomationOwnedReferenceCell` and `AutomationOwnedByRefValue` for native COM-backed ByRef locations. Reads return independent owned snapshots; writes clone before publication and release the replaced value; closed cells reject further reads/writes; declared VARTYPE constraints are enforced.
+- Added `AutomationOwnedReferenceTransaction`: deduplicates aliases, snapshots each cell once, stages independent owners, checks all versions before publishing, transfers staged owners atomically, and releases old values and snapshots on commit. Rollback and version conflicts release private staged values without mutating cells.
+- Added retryable cleanup retention for failed COM releases on cells and transactions. `RetryCleanup` retries failed releases rather than dropping the only owner handle.
+- Added `CloseAutomationVariantObjects` for callers that receive an object-containing Variant from an owned ByRef decode; ordinary Host objects are unaffected.
+- Added tests for commit/rollback/conflict ownership, alias deduplication, replacement release, closed-cell behavior, typed ByRef validation, Variant object cleanup, and retrying failed releases.
+- Commits: `0d528ad6` (owned cell/transaction), `7f4dfac3` and `562d8cdf` / `08bfb349` (closed state and retryable cleanup), `1ed52ad0` (transaction lifecycle tests), `e6fba192` (cleanup retry tests), `ffccd62e` (ByRef reference interface), `0a3f546d` (owned ByRef descriptor), `2c262e13` (validation snapshot cleanup), `c9864521` (typed staging), `a3db8082` / `fdce8f9a` (ByRef tests), `3ed3b071` (AutomationValue reference interface).
+- CI run `47633706364` completed with failure for both Windows native Automation and general Go tests. The job response contained no step details or logs, so the cause cannot be diagnosed and no passing test result is claimed.
+- Next: audit the native VARIANT adapter's incoming/outgoing ownership contract and make native result adoption explicit. Then wire owned ByRef cells into the COM Invoke argument builder, including native pointer writeback and SAFEARRAY element ownership. Preserve legacy Host object alias semantics and keep Office document behavior in the separate Office kernel.
+
+---
+
 ## 2026-12-06 continuation — explicit Automation value owner and transfer operations
 
 - Added `internal/runtime/automation_owned_value.go` with a synchronized owner for an AutomationValue tree.
