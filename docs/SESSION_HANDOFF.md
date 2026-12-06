@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — Exit Do / Exit For across nested With and loop scopes
+
+- Added `TestExitDoInsideNestedWithForEachRestoresReceiversAndEnumerator` and `TestExitForInsideNestedWithAndForEachExitsNearestFor`.
+- Coverage distinguishes exiting an inner Do versus the nearest counted For while both are nested in With scopes and an outer For Each. Assertions cover receiver cleanup, enumerator preservation, iteration counts, and post-loop execution.
+- Test commits: `89a65e020cdcbab77c6dd179a2b7b1f92eae6ba0`, `481c18ba4b3d2d2d0a9b1d881e586dfdec7b7c38`; devlog recorded separately.
+- Validation is pending an allocated Actions runner; no passing test result is claimed.
+
+---
+
 ## 2026-12-06 continuation — Exit Do inside nested With in For Each
 
 - Added `TestExitDoInsideNestedWithForEachRestoresReceiversAndEnumerator` (`89a65e020cdcbab77c6dd179a2b7b1f92eae6ba0`).
