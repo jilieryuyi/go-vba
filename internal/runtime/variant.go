@@ -943,6 +943,9 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (
 			if retainErr != nil {
 				return Variant{}, fmt.Errorf("retain object reference: %w", retainErr)
 			}
+			if lease == nil {
+				return Variant{}, fmt.Errorf("retain object reference: owner returned a nil lease without an error")
+			}
 			return tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true}), nil
 		}
 		if owned, ok := object.(interface {
