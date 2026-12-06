@@ -1085,3 +1085,63 @@ func TestReferencedUDTGraphImportPrefersDeclaringProjectLocalType(t *testing.T) 
 		t.Fatalf("nested field value = %d, want 211", got)
 	}
 }
+
+
+// A Public root UDT is not importable when its field graph depends on a
+// Private UDT. The graph import must fail atomically instead of leaking the
+// root declaration into the consumer's type table.
+func TestImportReferencedUserTypeGraphRejectsPrivateNestedDependencyAtomically(t *testing.T) {
+	library, err := project.New("PrivateNestedGraphLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{PRIVATE-NESTED-GRAPH-LIBRARY}"
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PrivateAccess, Name: "InternalRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Payload", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "PublicEnvelope",
+				Fields: []*ast.VariableDeclarator{{Name: "Internal", Type: &ast.TypeReference{Name: "InternalRecord"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("PrivateNestedGraphConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{PRIVATE-NESTED-GRAPH-CONSUMER}"
+	if err := consumer.AddProjectReference("PrivateLib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := context.ImportReferencedUserTypeGraphFromResolver(
+		resolver, "PrivateLib", "Types", "PublicEnvelope",
+	); err == nil {
+		t.Fatal("expected Public UDT import to reject its Private nested dependency")
+	}
+	if context.lookupUserType("PublicEnvelope") != nil {
+		t.Fatal("failed graph import leaked the Public root declaration")
+	}
+	if context.lookupUserType("InternalRecord") != nil {
+		t.Fatal("failed graph import leaked the Private nested declaration")
+	}
+	if identity := context.userTypeIdentity("PublicEnvelope"); identity != "" {
+		t.Fatalf("failed graph import leaked root identity %q", identity)
+	}
+}
