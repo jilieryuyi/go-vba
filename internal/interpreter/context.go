@@ -4958,7 +4958,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		var returnFromGoSub *returnSignal
 		if errors.As(err, &returnFromGoSub) {
 			if len(goSubReturnStack) == 0 {
-				return fmt.Errorf("Return without an active GoSub")
+				return runtime.ErrReturnWithoutGoSub
 			}
 			pc = goSubReturnStack[len(goSubReturnStack)-1]
 			goSubReturnStack = goSubReturnStack[:len(goSubReturnStack)-1]
