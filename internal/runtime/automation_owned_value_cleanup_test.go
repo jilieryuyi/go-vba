@@ -279,3 +279,45 @@ func TestAutomationOwnedValueReplaceAndTakeDoNotPartiallyDisown(t *testing.T) {
 	if err:=owner.Close();err!=nil {t.Fatalf("Close original owner: %v",err)}
 	if oldClosed != [2]int{1,1} {t.Fatalf("old cleanup counts=%v, want [1 1]",oldClosed)}
 }
+
+
+func TestAutomationOwnedValueCloseWaitsForAllConcurrentSnapshots(t *testing.T) {
+	started:=make(chan struct{},2)
+	release:=make(chan struct{})
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		started<-struct{}{}
+		<-release
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	owner,err:=AdoptAutomationOwnedValue(AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	type snapshotResult struct { value AutomationValue; err error }
+	results:=make(chan snapshotResult,2)
+	for i:=0;i<2;i++ {
+		go func(){value,err:=owner.Snapshot();results<-snapshotResult{value:value,err:err}}()
+	}
+	for i:=0;i<2;i++ {
+		select {
+		case <-started:
+		case <-time.After(2*time.Second):
+			t.Fatal("both Snapshot clone callbacks did not start")
+		}
+	}
+	if err:=owner.Close();err!=nil {t.Fatalf("Close with two active snapshots: %v",err)}
+	if source.closed!=0 {t.Fatal("source released before either active snapshot completed")}
+	close(release)
+	values:=make([]AutomationValue,0,2)
+	for i:=0;i<2;i++ {
+		select {
+		case result:=<-results:
+			if result.err!=nil {t.Fatalf("Snapshot %d: %v",i,result.err)}
+			values=append(values,result.value)
+		case <-time.After(2*time.Second):
+			t.Fatal("concurrent Snapshot did not complete")
+		}
+	}
+	if source.closed!=1 {t.Fatalf("source close count=%d, want exactly 1 after final snapshot",source.closed)}
+	for _,value:=range values {
+		if err:=CloseOwnedAutomationValue(value);err!=nil {t.Fatalf("close snapshot: %v",err)}
+	}
+}
