@@ -3845,3 +3845,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Test commit: `bdd89056041bca2c38e5c9da373a675f10d1d36e`; devlog: `9f283181f5dd6b85ec42b347ec76abc4d03a40d9`.
 - Not executed: no gofmt/go test/race/vet or real Runner result.
 - Next: distinguish source, indexed snapshot, and temporary argument reference identities in the fake, so failure ownership is asserted precisely.
+
+
+## 2026-12-07 continuation — Indexed ByRef Release identity
+
+- Extended the indexed ByRef panic test fake with Clone IDs; injects one Release failure for the last acquired reference at the panic boundary and asserts the failed ID.
+- This is an implementation-path assumption, not an Office/VBA conformance claim; verify clone ordering on a real runner or replace with an explicit test seam.
+- Commit: `f8b44da9420cc48029ac8142766bad99cd9ec748`; devlog: `d02ad6f570868e6b77e34c5faeab799a4125593e`.
+- Not executed (no allocated Actions runner).
