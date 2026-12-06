@@ -663,3 +663,19 @@ func TestParseNestedStatementsInheritOuterNumericLine(t *testing.T) {
 		t.Fatalf("nested statement ErlLine = %d, want inherited line 100", got)
 	}
 }
+
+
+func TestParseGoToNumericLineLabel(t *testing.T) {
+	statements := parseStatements(t, "GoTo 100\n100 Print \"target\"")
+	if len(statements) != 3 {
+		t.Fatalf("got %d statements, want GoTo, numeric label, and target statement", len(statements))
+	}
+	jump, ok := statements[0].(*ast.GoToStatement)
+	if !ok || jump.Label != "100" {
+		t.Fatalf("first statement = %#v, want GoTo 100", statements[0])
+	}
+	label, ok := statements[1].(*ast.LabelStatement)
+	if !ok || !label.NumericLine || label.Name != "100" {
+		t.Fatalf("second statement = %#v, want numeric label 100", statements[1])
+	}
+}
