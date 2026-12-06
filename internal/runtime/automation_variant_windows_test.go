@@ -719,3 +719,85 @@ func TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterL
 		t.Fatalf("cleanup repeated after success: VariantClear=%d SafeArrayDestroy=%d", arrayClearCalls, destroyCalls)
 	}
 }
+
+func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure(t *testing.T) {
+	oldCreate, oldPut, oldDestroy, oldClear := safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall, variantClearCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall, variantClearCall = oldCreate, oldPut, oldDestroy, oldClear
+	}()
+	pointers := []uintptr{0x771100, 0x772200}
+	createCalls, putCalls := 0, 0
+	safeArrayCreateCall = func(_ uintptr, dimensions, bounds uintptr) (uintptr, error) {
+		if dimensions != 1 || bounds == 0 { t.Errorf("SafeArrayCreate dimensions=%d bounds=%#x", dimensions, bounds) }
+		if createCalls >= len(pointers) { t.Fatalf("unexpected SafeArrayCreate call %d", createCalls+1) }
+		pointer := pointers[createCalls]
+		createCalls++
+		return pointer, nil
+	}
+	safeArrayPutElementCall = func(pointer, indices, value uintptr) uintptr {
+		putCalls++
+		if pointer != pointers[0] && pointer != pointers[1] { t.Errorf("SafeArrayPutElement pointer=%#x is unknown", pointer) }
+		if indices == 0 || value == 0 { t.Errorf("SafeArrayPutElement indices=%#x value=%#x", indices, value) }
+		return 0
+	}
+	var destroyOrder []uintptr
+	safeArrayDestroyCall = func(pointer uintptr) uintptr { destroyOrder = append(destroyOrder, pointer); return 0 }
+	var clearOrder []uintptr
+	failedSecondArrayClear := false
+	variantClearCall = func(address uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+		switch layout.vt {
+		case uint16(AutomationVTI4):
+			layout.vt = uint16(AutomationVTEmpty)
+			clear(layout.unionBytes())
+			return 0
+		case uint16(AutomationVTArray | AutomationVTVariant):
+			pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+			clearOrder = append(clearOrder, pointer)
+			if pointer == pointers[1] && !failedSecondArrayClear {
+				failedSecondArrayClear = true
+				return uintptr(uint32(0x80004005))
+			}
+			if hr := safeArrayDestroyCall(pointer); int32(uint32(hr)) < 0 { return hr }
+			layout.vt = uint16(AutomationVTEmpty)
+			clear(layout.unionBytes())
+			return 0
+		default:
+			t.Errorf("VariantClear unexpected VARTYPE %#x", layout.vt)
+			return uintptr(uint32(0x80004005))
+		}
+	}
+	arrayValue := func(number int32) AutomationValue {
+		return AutomationValue{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: number}},
+			Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		}
+	}
+	values := []AutomationValue{
+		arrayValue(10),
+		arrayValue(20),
+		{VARTYPE: AutomationVTDecimal, Value: "1/2"},
+	}
+	var scope AutomationResourceScope
+	_, err := BuildNativeAutomationVariantArgBuffer(values, &scope)
+	if err == nil || !strings.Contains(err.Error(), "marshal native VARIANTARG 2") {
+		t.Fatalf("buffer build error=%v, want third-slot marshal failure", err)
+	}
+	if createCalls != 2 || putCalls != 2 { t.Fatalf("SafeArrayCreate=%d SafeArrayPutElement=%d, want 2 each", createCalls, putCalls) }
+	if got, want := clearOrder, []uintptr{pointers[1], pointers[0]}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("initial VariantClear order=%#v, want %#v", got, want)
+	}
+	if got, want := destroyOrder, []uintptr{pointers[0]}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("initial SafeArrayDestroy order=%#v, want %#v", got, want)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close retry: %v", err) }
+	if got, want := clearOrder, []uintptr{pointers[1], pointers[0], pointers[1]}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("VariantClear attempts=%#v, want %#v", got, want)
+	}
+	if got, want := destroyOrder, []uintptr{pointers[0], pointers[1]}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("SafeArrayDestroy order=%#v, want %#v", got, want)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("idempotent scope.Close: %v", err) }
+	if len(clearOrder) != 3 || len(destroyOrder) != 2 { t.Fatalf("cleanup repeated: VariantClear=%d SafeArrayDestroy=%d", len(clearOrder), len(destroyOrder)) }
+}
