@@ -14205,3 +14205,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Workflow run `47706565468` for test commit `60d0a317` failed before execution: both Go 1.23 jobs report `runner_id=0` and empty step lists. No test result was produced.
 - The current main HEAD `fdc0cb266bac76ff49b603a69904b9b8c6f91cc4` has a queued workflow run `47706623398`; check this run before treating the branch as verified.
+
+
+## 2026-12-07 continuation — complete dependency-group transfer race
+
+- Added `internal/runtime/automation_resources_dependency_group_transfer_race_test.go` with 256 synchronized races between `OwnAfter` on an existing prerequisite and `TransferResourcesTo` moving that prerequisite together with its existing dependent.
+- Verifies the only legal outcomes: registration wins and makes the proposed group incomplete, or transfer wins and makes the prerequisite no longer owned by the source. Cleanup callbacks execute exactly once, rejected dependent cleanup never runs, and both scopes end empty.
+- Test commit: `0c8255aeedd90bf84a0c5c9e4d7ce9b9ccd79af6`.
+- Devlog: `docs/DEVLOG_2026-12-07_DEPENDENCY_GROUP_TRANSFER_RACE.md` (commit `516d341bd41a14fddff0a4a20d36b50342a7015f`).
+- Verification remains pending; no local Go execution is available, and recent Actions jobs have failed before steps because no runner was allocated.
+- Next: add a reusable dependency-graph ownership invariant assertion, then exercise group transfer against Close/BeginUse boundaries and audit native Adapter lease enforcement.
