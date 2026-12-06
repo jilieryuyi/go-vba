@@ -207,8 +207,6 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 		staged: make(map[*AutomationOwnedReferenceCell]*AutomationOwnedValue),
 	}
 	identities := make(map[string]*AutomationOwnedReferenceCell, len(cells))
-	automationOwnedReferenceCommitMu.Lock()
-	defer automationOwnedReferenceCommitMu.Unlock()
 	ordered := make([]*AutomationOwnedReferenceCell, 0, len(cells))
 	for _, cell := range cells {
 		if cell == nil { return nil, fmt.Errorf("owned Automation transaction: nil cell") }
@@ -216,34 +214,63 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 			return nil, fmt.Errorf("owned Automation transaction: identity %q belongs to multiple cells", cell.identity)
 		}
 		identities[cell.identity] = cell
-		if _, ok := tx.snapshots[cell]; !ok {
-			ordered = append(ordered, cell)
-		}
+		if _, ok := tx.snapshots[cell]; !ok { ordered = append(ordered, cell) }
 	}
 	sortAutomationOwnedReferenceCells(ordered)
+
+	// Capture a consistent set of source owners and pin each source while
+	// holding the commit/cell locks. No COM Clone/AddRef callback is invoked
+	// until all locks have been released.
+	type pinnedCell struct {
+		cell *AutomationOwnedReferenceCell
+		owner *AutomationOwnedValue
+		value AutomationValue
+		version uint64
+	}
+	pinned := make([]pinnedCell, 0, len(ordered))
+	automationOwnedReferenceCommitMu.Lock()
 	for _, cell := range ordered { cell.mu.Lock() }
+	var pinErr error
 	for _, cell := range ordered {
 		if cell.closed || cell.owner == nil {
-			for i := len(ordered)-1; i >= 0; i-- { ordered[i].mu.Unlock() }
-			return nil, fmt.Errorf("owned Automation reference cell %q is closed", cell.identity)
+			pinErr = fmt.Errorf("owned Automation reference cell %q is closed", cell.identity)
+			break
 		}
-		snapshot, err := cell.owner.Snapshot()
+		owner := cell.owner
+		value, err := owner.beginSnapshot()
 		if err != nil {
-			for _, prior := range tx.snapshots { _ = prior.owner.Close() }
-			for i := len(ordered)-1; i >= 0; i-- { ordered[i].mu.Unlock() }
-			return nil, fmt.Errorf("snapshot owned Automation cell %q: %w", cell.identity, err)
+			pinErr = fmt.Errorf("pin owned Automation cell %q: %w", cell.identity, err)
+			break
+		}
+		pinned = append(pinned, pinnedCell{cell:cell, owner:owner, value:value, version:cell.version})
+	}
+	for i := len(ordered)-1; i >= 0; i-- { ordered[i].mu.Unlock() }
+	automationOwnedReferenceCommitMu.Unlock()
+
+	if pinErr != nil {
+		var cleanupErr error
+		for _, item := range pinned { cleanupErr = errors.Join(cleanupErr, item.owner.finishSnapshot()) }
+		return nil, errors.Join(pinErr, cleanupErr)
+	}
+
+	for i, item := range pinned {
+		snapshot, err := item.owner.snapshotPinned(item.value)
+		if err != nil {
+			var cleanupErr error
+			for _, remaining := range pinned[i+1:] { cleanupErr = errors.Join(cleanupErr, remaining.owner.finishSnapshot()) }
+			for _, prior := range tx.snapshots { cleanupErr = errors.Join(cleanupErr, prior.owner.Close()) }
+			return nil, errors.Join(fmt.Errorf("snapshot owned Automation cell %q: %w", item.cell.identity, err), cleanupErr)
 		}
 		owner, err := AdoptAutomationOwnedValue(snapshot)
 		if err != nil {
-			_ = CloseOwnedAutomationValue(snapshot)
-			for _, prior := range tx.snapshots { _ = prior.owner.Close() }
-			for i := len(ordered)-1; i >= 0; i-- { ordered[i].mu.Unlock() }
-			return nil, err
+			cleanupErr := CloseOwnedAutomationValue(snapshot)
+			for _, remaining := range pinned[i+1:] { cleanupErr = errors.Join(cleanupErr, remaining.owner.finishSnapshot()) }
+			for _, prior := range tx.snapshots { cleanupErr = errors.Join(cleanupErr, prior.owner.Close()) }
+			return nil, errors.Join(err, cleanupErr)
 		}
-		tx.snapshots[cell] = automationOwnedReferenceSnapshot{owner: owner, version: cell.version}
+		tx.snapshots[item.cell] = automationOwnedReferenceSnapshot{owner:owner,version:item.version}
 	}
-	for i := len(ordered)-1; i >= 0; i-- { ordered[i].mu.Unlock() }
-	return tx, nil
+	return tx,nil
 }
 
 // Read returns a fresh independently owned copy of the staged value or
