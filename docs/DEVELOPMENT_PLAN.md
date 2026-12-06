@@ -4484,3 +4484,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] 在真实 Go Runner 上执行环境清理、ByRef、indexed property 和递归错误展开测试集。
 
 提交：测试 `7c0fcd01645537ba89eaa386a8cb647a2a039e4e`；注释 `233fc21624476305dcda9e5424e072adab47829c`；开发记录 `02a3b83d20b4021fd41f49dbc285bf12e458effb`。
+
+
+## 2026-12-07 — Indexed Property ByRef 帧异常展开集成覆盖
+
+- [x] 新增对象型索引参数的 indexed Property Get/Let + ByRef 调用集成测试，覆盖被调过程写入后 panic、调用方帧展开、索引快照释放及根环境源引用保留。
+- [ ] 在 Go Runner 上执行新测试及相关 panic/ByRef/Environment 清理回归集。
+- [ ] 增加带瞬时 Release 失败的同场景重试验证。
+
+提交：测试 `9999e9302826c5b74cdfcfb45b76241793fb38fd`；开发记录 `a643373da5f3352a2697aa0c7931bba460ed1635`。
