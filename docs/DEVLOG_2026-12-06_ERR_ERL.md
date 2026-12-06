@@ -1,3 +1,5 @@
+> **Superseded implementation note:** This entry records the initial physical-source-line implementation. It was subsequently corrected to VBA numeric line-label semantics. The current implementation and authoritative behavior are documented in [DEVLOG_2026-12-06_NUMERIC_ERL.md](DEVLOG_2026-12-06_NUMERIC_ERL.md).
+
 ## 2026-12-06 continuation — Err.Erl source-line tracking
 
 - Added the read-only `Err.Erl` property to the context-scoped Err object.
