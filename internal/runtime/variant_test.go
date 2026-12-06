@@ -3,11 +3,10 @@ package runtime
 import (
 	"errors"
 	"math/big"
+	"strings"
 	"testing"
 	"time"
-
-	"strings")
-
+)
 
 func TestObjectValueNormalizesTypedNilObjectsToNothing(t *testing.T) {
 	var nilPointer *cloneIdentityObject
