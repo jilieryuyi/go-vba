@@ -107,10 +107,15 @@ func TestEvaluationContextCloseRejectsActiveExecution(t *testing.T) {
 func TestEvaluationContextCloseTerminatesTrackedClassInstancesOnce(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	terminationCalls := 0
+	var constructionDuringTerminateErr error
 	if err := ctx.RegisterBuiltinFunction("MarkTermination", func([]runtime.Variant) (runtime.Variant, error) {
 		terminationCalls++
+		_, constructionDuringTerminateErr = ctx.Evaluate(parseExpressionForContext("New TrackedChild"))
 		return runtime.Empty(), nil
 	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "TrackedChild", Kind: ast.ClassModule}); err != nil {
 		t.Fatal(err)
 	}
 	classModule := &ast.Module{
@@ -145,6 +150,9 @@ func TestEvaluationContextCloseTerminatesTrackedClassInstancesOnce(t *testing.T)
 	}
 	if terminationCalls != 1 {
 		t.Fatalf("Class_Terminate calls = %d, want 1", terminationCalls)
+	}
+	if !errors.Is(constructionDuringTerminateErr, ErrEvaluationContextClosed) {
+		t.Fatalf("class construction during teardown error = %v, want ErrEvaluationContextClosed", constructionDuringTerminateErr)
 	}
 	if !instance.disposed || len(ctx.classInstances) != 0 {
 		t.Fatal("context Close did not dispose and unregister the class instance")
