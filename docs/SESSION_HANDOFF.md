@@ -3361,3 +3361,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commits: `eb1939e3` (implementation), `1893d5ab` / `56a23c8b` (tests).
 - CI run `47636206184` failed for both Linux and Windows jobs, but the connector did not expose job steps or logs. The latest run for `56a23c8b` was queued at handoff time; verify its final result before claiming validation.
 - Next: define and implement `EvaluationContext.Close` as an idempotent, retryable project teardown. It must close module variable environments, module Static environments, context/root variables without double-closing shared parent/child environments, and open file resources; then audit project-reference ownership so closing one context does not close borrowed references owned by another.
+
+## 2026-12-06 continuation — EvaluationContext teardown
+
+- Added `EvaluationContext.Close()` with retryable, idempotent teardown. It refuses to close while the context or its shared project execution coordinator has active procedure/statement execution.
+- Teardown closes open VBA file streams, module Static environments, module variable environments, context-level procedure Static environments, the project/root environment, and the current variable environment. Distinct Environment pointers are closed once; a failed shared Environment remains reachable for retry.
+- Cleanup proceeds across independent resources after an error. The context stays sealed (`closing`) after partial failure; `Close` may be called again to retry, while key evaluation/registration/project-procedure entry points reject new work with `ErrEvaluationContextClosed`.
+- Added regression coverage for successful teardown, repeat Close, failed COM Release retry, a shared current/module Environment, and rejection during active execution.
+- Important ownership boundary: `Close` only tears down resources owned directly by this context. Referenced `EvaluationContext` instances remain independently owned and are not closed transitively. GoVBA class instances retained by host code still use explicit `ReleaseObject`; automatic enumeration/disposal of every class instance has not yet been added, so this is not yet a complete object-graph shutdown.
+- Commits: `6ecb4dc9`, `008d36e8`, `65b5b192`, `064e3898`, `35f30bb0`, `42507b89`, `905115e8`, `c701a146`, `f842d54a`, `f4a52041`, `e8df46f4`.
+- CI run `47636770951` reports both Linux and Windows jobs failed, but job step summaries and logs are unavailable (`steps: null`, no `logs_url`). Do not infer a source-level failure or claim tests pass until a usable local/CI test result is available.
+- Next: finish formatting/static inspection and test the new lifecycle code in an environment with Go 1.23. Then design context-owned class-instance tracking and safe `Class_Terminate` execution during teardown without reopening public APIs; keep cross-project contexts independently disposable.
