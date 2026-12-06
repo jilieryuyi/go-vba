@@ -1750,3 +1750,76 @@ func TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing(t *testing.T) 
 		t.Fatalf("release attempts = %d, want 3", state.closes)
 	}
 }
+
+
+type panicRollbackReleaseState struct {
+	clones int
+	releases int
+	panicNext bool
+}
+
+type panicRollbackReleaseObject struct {
+	state *panicRollbackReleaseState
+}
+
+func (o *panicRollbackReleaseObject) CloneAutomationObjectReference() (Object, error) {
+	o.state.clones++
+	return &panicRollbackReleaseObject{state:o.state}, nil
+}
+
+func (o *panicRollbackReleaseObject) Close() error {
+	o.state.releases++
+	if o.state.panicNext {
+		o.state.panicNext = false
+		panic("transient rollback Release panic")
+	}
+	return nil
+}
+
+type panicNestedAddRefObject struct{}
+
+func (*panicNestedAddRefObject) CloneAutomationObjectReference() (Object, error) {
+	panic("nested AddRef panic")
+}
+
+func TestCloneRollbackReleasePanicIsRetainedForRetry(t *testing.T) {
+	state := &panicRollbackReleaseState{panicNext:true}
+	value := Array([]Variant{
+		ObjectValue(&panicRollbackReleaseObject{state:state}),
+		UserDefinedValue("Nested", map[string]Variant{
+			"Later": ObjectValue(&panicNestedAddRefObject{}),
+		}),
+	})
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = CloneOwnedObjectReferences(value)
+	}()
+	if recovered == nil {
+		t.Fatal("CloneOwnedObjectReferences did not propagate nested AddRef panic")
+	}
+	panicErr, ok := recovered.(error)
+	if !ok {
+		t.Fatalf("panic value has type %T, want error carrying rollback state", recovered)
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(panicErr, &pending) {
+		t.Fatalf("panic error %v does not expose pending cleanup", panicErr)
+	}
+	if state.clones != 1 || state.releases != 1 {
+		t.Fatalf("initial clone/release attempts = %d/%d, want 1/1", state.clones, state.releases)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("retry pending rollback cleanup: %v", err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("release attempts after retry = %d, want 2", state.releases)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("empty cleanup retry: %v", err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("successful rollback reference released again: %d attempts", state.releases)
+	}
+}
