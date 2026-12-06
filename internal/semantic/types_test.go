@@ -752,6 +752,17 @@ func TestProjectScopesBuildResolvedUDTFieldDescriptors(t *testing.T) {
 	if fields[1].Array.Element.IdentityKey() != fields[1].Type.IdentityKey() {
 		t.Fatal("array element identity differs from field type identity")
 	}
+	field, ok := descriptors[0].LookupField("children")
+	if !ok || field.Index != 1 {
+		t.Fatalf("case-insensitive field lookup failed: %#v, %v", field, ok)
+	}
+	field, ok = descriptors[0].FieldAt(0)
+	if !ok || field.Name != "Value" {
+		t.Fatalf("field index lookup failed: %#v, %v", field, ok)
+	}
+	if err := descriptors[0].Validate(); err != nil {
+		t.Fatalf("UDT descriptor failed validation: %v", err)
+	}
 }
 
 func TestUDTFieldDescriptorRejectsInvalidArrayStorageMetadata(t *testing.T) {
