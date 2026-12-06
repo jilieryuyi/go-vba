@@ -1670,6 +1670,47 @@ func TestNativeAutomationQueryInterfaceFailureReleasesUnexpectedOutput(t *testin
 }
 
 
+func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	unknown, err := NewNativeAutomationUnknownReference(pointer)
+	if err != nil { t.Fatal(err) }
+
+	badVTable := [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
+	unexpected := &nativeAutomationDispatchFixtureObject{vtable: uintptr(unsafe.Pointer(&badVTable[0])), references: 2}
+	unexpectedPointer := uintptr(unsafe.Pointer(unexpected))
+	originalQuery := nativeCOMQueryInterfaceCall
+	defer func() { nativeCOMQueryInterfaceCall = originalQuery }()
+	nativeCOMQueryInterfaceCall = func(function, receiver, iid, result uintptr) uintptr {
+		*(*uintptr)(unsafe.Pointer(result)) = unexpectedPointer
+		return uintptr(uint32(nativeFixtureENoInterface))
+	}
+
+	_, queryErr := unknown.QueryInterfaceDispatch()
+	if queryErr == nil || !strings.Contains(queryErr.Error(), "QueryInterface failed") {
+		t.Fatalf("QueryInterfaceDispatch error=%v, want E_NOINTERFACE with pending cleanup", queryErr)
+	}
+	var cleanupErr *NativeAutomationQueryInterfaceError
+	if !errors.As(queryErr, &cleanupErr) { t.Fatalf("error type = %T, want *NativeAutomationQueryInterfaceError", queryErr) }
+	if unexpected.references != 2 { t.Fatalf("unexpected pointer refs after failed Release = %d, want 2", unexpected.references) }
+	if err := cleanupErr.RetryCleanup(); err == nil { t.Fatal("RetryCleanup succeeded while Release vtable entry was NULL") }
+
+	badVTable[2] = syscall.NewCallback(nativeFixtureRelease)
+	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after restoring Release: %v", err) }
+	if unexpected.references != 1 { t.Fatalf("unexpected pointer refs after successful retry = %d, want 1", unexpected.references) }
+	if err := cleanupErr.RetryCleanup(); err != nil { t.Fatalf("idempotent RetryCleanup: %v", err) }
+	if unexpected.references != 1 { t.Fatal("successful unexpected-pointer Release was repeated") }
+
+	if err := unknown.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("source references = %d, want 1", object.references) }
+	runtime.KeepAlive(cleanupErr)
+	runtime.KeepAlive(unexpected)
+	runtime.KeepAlive(badVTable)
+	runtime.KeepAlive(unknown)
+	runtime.KeepAlive(object)
+}
+
 func TestNativeAutomationUnknownOnlyInterfaceRejectsQueryInterfaceDispatch(t *testing.T) {
 	object := newNativeAutomationUnknownFixture(&nativeAutomationDispatchFixtureState{})
 	pointer := uintptr(unsafe.Pointer(object))
