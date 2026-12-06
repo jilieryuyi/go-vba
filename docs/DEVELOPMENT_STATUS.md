@@ -1,5 +1,12 @@
 
 
+## 2026-12-06 continuation — end-to-end `[in]` ByRef no-publication regression
+
+- Added a full IDispatch fixture regression that mutates a native `VARIANT*` for a pure `[in]` argument but verifies the caller storage is never written and retains its original value.
+- Existing fixture suite already covers failed HRESULT publication for BSTR, VARIANT, and SAFEARRAY outputs, joining Invoke and caller-writeback errors, and cleanup of COM/BSTR/SAFEARRAY outputs when caller writeback fails. Those cases were audited rather than duplicated.
+- Windows/amd64 execution remains unverified because Actions job results do not include usable step logs.
+
+
 ## 2026-12-06 continuation — enforce ByRef parameter direction on caller writeback
 
 - Native DISPPARAMS construction now suppresses caller writeback for pure `[in]` reference identities. Any `[out]` or `[in,out]` alias enables exactly one writeback for the shared native cell.
