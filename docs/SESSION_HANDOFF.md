@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — caller named Resume preserves GoSub across callee error
+
+- Added `TestCallerNamedResumePreservesGoSubFrameAcrossCalleeError` in commit `ffd8267b`.
+- Scenario: caller enters a GoSub target, calls a nested VBA procedure, and receives an unhandled `Err.Raise` from that callee. The caller handler executes `Resume Recovery`; the recovery label executes `Return`, which must consume the caller's suspended GoSub return address exactly once.
+- Assertions cover caller handler/recovery counts, skipped fault-tail statements, caller post-GoSub continuation, procedure/execution stack cleanup, Resume state cleanup, and Err public-property clearing.
+- Added `docs/DEVLOG_2026-12-06_RESUME_LABEL_CALLER_GOSUB.md` in commit `cd1567d5`.
+- Validation is pending: no local `go test` was run. Recent GitHub Actions runs have returned failed jobs without step details; do not mark this regression as passing until a usable run is available.
+
+---
+
 ## 2026-12-06 continuation — named Resume restores nested GoSub return frames
 
 - Added `TestResumeLabelRestoresNestedGoSubReturnFrames` in commit `7e3f7571`; the test covers a two-level GoSub call chain whose inner target raises an error and whose procedure handler executes `Resume Recovery`.
