@@ -59,3 +59,12 @@ Implemented `AutomationResourceScope.BeginUse` with an idempotent release closur
 Added platform-neutral regression tests for Close-vs-active-use, late resource registration during an active use, idempotent release, and rejecting new leases after Close begins.
 
 Validation status: changes were committed, but no Go test or Windows/amd64 execution result has been obtained in this session. In particular, the native Invoke path still requires Windows CI validation.
+
+
+## 2026-12-07 follow-up — lease race coverage
+
+Added a multi-lease test proving cleanup remains deferred until the final active lease is released. Added a repeated BeginUse-vs-Close race test: if BeginUse wins, Close must wait for its release; if Close wins, BeginUse must reject the lease. Both outcomes assert exactly-once cleanup and a zero active-use count.
+
+The race test waits for BeginUse's result before releasing a successful lease; it deliberately does not wait for Close before release, because that would deadlock by design when Close correctly waits for the lease.
+
+Validation remains pending: no test execution result is available from this GitHub session.
