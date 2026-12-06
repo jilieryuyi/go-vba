@@ -1743,3 +1743,12 @@ Next:
 - Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
 - Workflow lookup returned no run and no local Go test was executed. Keep the test unverified.
 - Next: combine ByVal snapshot parameters with repeated ByRef aliases in a single mixed call, then investigate explicit Missing syntax and host writeback error behavior.
+
+
+## 2026-12-06 continuation — ByVal snapshot isolation with ByRef aliases
+
+- Added TestExternalMixedByValSnapshotIsolatedFromRepeatedByRefAliases in internal/interpreter/external_registry_test.go (commit b7e79e61). One caller variable is passed twice ByRef and once as a named ByVal snapshot; an Optional slot is omitted between the ByVal and final ByRef parameters.
+- The host verifies ByVal has no reference and remains at its entry value after writing through the first ByRef alias. The second ByRef alias shares identity, observes the first write, and writes the final caller value.
+- Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
+- Workflow lookup returned no run at record time; no local Go test was executed. Keep this regression unverified.
+- Next: test explicit Missing forms against omitted placeholders and distinguish their dispatch metadata, then investigate error propagation when a host mutates one ByRef argument and subsequently fails.
