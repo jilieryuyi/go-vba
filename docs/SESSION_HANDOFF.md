@@ -1974,3 +1974,12 @@ Next:
 - Commits: `71b074a2`, `dfb3739b`.
 - CI run `47597915587` (run 9519) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; keep the regression unverified.
 - Next: cover multiple independently failed rgvarg slots in one cleanup pass, then exercise mixed BSTR/SAFEARRAY arguments through the native IDispatch fixture.
+
+
+## 2026-12-06 continuation — multiple failed VARIANTARG slots
+
+- Added `TestNativeAutomationVariantArgBufferRetriesMultipleFailedSlotsOnly`. It injects independent first-attempt VariantClear failures for two slots in a four-element `rgvarg` buffer, verifies cleanup continues across all slots, and confirms the retry pass touches only the two failed slots in reverse order.
+- Test commit: `eff959cc`.
+- CI run `47597998671` (run 9522) failed both Go 1.23 jobs with no steps/log URLs. No local Windows test or gofmt was run; test remains unverified.
+- The ownership suite now covers partial argument-buffer construction after SAFEARRAY transfer, insertion failure with pending temporary VARIANT cleanup, delayed SAFEARRAY destruction, and multiple independent rgvarg cleanup failures.
+- Next: exercise mixed BSTR/SAFEARRAY arguments end-to-end through the native IDispatch fixture, checking DISPPARAMS order and cleanup on both Invoke success and failure.
