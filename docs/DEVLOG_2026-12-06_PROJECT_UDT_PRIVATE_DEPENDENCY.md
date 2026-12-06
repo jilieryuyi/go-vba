@@ -45,3 +45,15 @@
 ## CI 状态更新
 
 提交 `f23907e` 对应 GitHub Actions run #10695，两个 job（Windows native Automation、Test Go 1.23）均显示 failure。Job steps 未返回，日志下载返回 BlobNotFound，无法判定失败来自代码测试还是 runner/日志基础设施。本轮不能标记为通过，需恢复可用日志后定位。
+
+
+## 后续覆盖：循环 UDT 依赖
+
+提交 `6dcd568` 在 `project_udt_dependency_graph_test.go` 新增两项回归测试：
+
+- `TestImportReferencedUserTypeGraphRejectsMutualCycleAtomically`：Public `First` 与 `Second` 互相按值引用。
+- `TestImportReferencedUserTypeGraphRejectsSelfCycleAtomically`：Public `Node` 的字段直接引用自身。
+
+两项测试均要求导入返回包含 `cyclic` 的明确诊断，并验证失败后 `userTypes` 与 `userTypeIdentities` 均无部分写入。实现中已有 DFS visiting-set 检测，本批次先用回归测试固定该行为，不重复实现已有逻辑。
+
+本提交目前未观察到对应 Actions run；没有可用执行结果，测试仍待 CI 验证。
