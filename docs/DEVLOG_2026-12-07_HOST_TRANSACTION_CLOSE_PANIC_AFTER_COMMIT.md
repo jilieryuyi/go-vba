@@ -6,7 +6,7 @@ The transaction lifecycle already had regression coverage for a returned `Close`
 
 ## Regression added
 
-Added `TestHostProcedurePreservesCommittedHostValuesWhenClosePanics`.
+Added two regressions: `TestHostProcedurePreservesCommittedHostValuesWhenClosePanics` and `TestHostArgumentTransactionErrorPreservesRollbackAndClosePanicCauses`.
 
 The test drives a real VBA procedure through the Host ByRef transaction path, lets Commit publish the incremented value, then makes adapter Close panic with a sentinel error. It verifies that:
 
@@ -16,6 +16,8 @@ The test drives a real VBA procedure through the Host ByRef transaction path, le
 - Close is recorded as attempted and failed;
 - Rollback is not attempted after a successful Commit;
 - the Host value remains published and the adapter lifecycle is exactly Begin/Commit/Close once.
+
+The companion scope-level test forces Rollback to return an error and Close to panic. It verifies that the original VBA failure, Rollback failure, and panic cause all remain discoverable through `errors.Is`, with the structured outcome retaining both cleanup failures.
 
 ## Validation
 
