@@ -13311,3 +13311,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Existing Environment behavior was audited: bound ByRef aliases are not owners; `Environment.Close()` only releases variables whose `ownerEnvironment` is the closing scope, and continues processing other variables after a release error.
 - Property Let/Set and host ByRef transaction paths were inspected at the API boundary. No ownership rewrite was made without a concrete failing lifecycle case; dedicated setter/ByRef regression tests already cover atomic writeback and error unwind.
 - CI status is pending inspection for the latest test commit; do not infer test success from a commit alone.
+
+- CI for test commit `7ea39b6d` completed with failure in both Linux `Test (Go 1.23)` and Windows `Windows native Automation (Go 1.23)` (run `47644687018`). GitHub returned `steps: null` for both jobs, so the failing step and test output cannot be identified from the available result. The workflow definition confirms formatting, Go tests, and vet are among the checks; no specific failing check is inferred.
