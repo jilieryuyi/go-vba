@@ -2516,5 +2516,8 @@ func (c *EvaluationContext) ReleaseObject(value runtime.Variant) error {
 	if !ok {
 		return nil
 	}
+	if instance.context != c {
+		return fmt.Errorf("%w: class instance %s is owned by a different EvaluationContext", ErrUnsupportedArgument, instance.className())
+	}
 	return instance.dispose()
 }
