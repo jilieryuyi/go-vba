@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/binary"
+	"fmt"
 	"testing"
 	"unsafe"
 )
@@ -371,4 +372,70 @@ func TestBuildNativeDISPPARAMSPureOutSafeArrayNullWritesUnallocatedArray(t *test
 		t.Fatalf("null SAFEARRAY output bounds = %#v, want unallocated array with no bounds", bounds)
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
+
+
+type nativeFailingDispatchByRefTestReference struct {
+	value Variant
+	fail bool
+	writes int
+}
+
+func (reference *nativeFailingDispatchByRefTestReference) Read() (Variant, error) {
+	return reference.value.Clone(), nil
+}
+func (reference *nativeFailingDispatchByRefTestReference) Write(value Variant) error {
+	reference.writes++
+	if reference.fail {
+		return fmt.Errorf("fixture caller write rejected")
+	}
+	reference.value = value.Clone()
+	return nil
+}
+func (reference *nativeFailingDispatchByRefTestReference) DispatchReferenceIdentity() any {
+	return reference
+}
+
+func TestNativeDISPPARAMSByRefSyncContinuesAfterCallerWriteFailure(t *testing.T) {
+	first := &nativeFailingDispatchByRefTestReference{value: Long(1), fail: true}
+	second := &nativeFailingDispatchByRefTestReference{value: Long(2)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{
+			{Name: "first", Value: Long(1), ByReference: true, Reference: first, AutomationType: AutomationVTVariant},
+			{Name: "second", Value: Long(2), ByReference: true, Reference: second, AutomationType: AutomationVTVariant},
+		},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, replacement := range []AutomationValue{
+		{VARTYPE: AutomationVTI4, Value: int32(11)},
+		{VARTYPE: AutomationVTI4, Value: int32(22)},
+	} {
+		layout := &native.arguments.layouts[index]
+		pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+		if pointer == 0 {
+			t.Fatalf("ByRef VARIANT pointer %d is NULL", index)
+		}
+		if err := populateNativeAutomationVariantArg(replacement, (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))); err != nil {
+			t.Fatalf("populate native ByRef argument %d: %v", index, err)
+		}
+	}
+	if err := native.SyncByReferences(); err == nil {
+		t.Fatal("SyncByReferences unexpectedly succeeded despite first caller write failure")
+	}
+	if got, _ := first.value.Int64(); got != 1 {
+		t.Fatalf("first caller value = %d, want unchanged 1 after rejected write", got)
+	}
+	if got, _ := second.value.Int64(); got != 22 {
+		t.Fatalf("second caller value = %d, want synchronized 22 despite earlier write failure", got)
+	}
+	if first.writes != 1 || second.writes != 1 {
+		t.Fatalf("caller write attempts = (%d, %d), want (1, 1)", first.writes, second.writes)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
 }
