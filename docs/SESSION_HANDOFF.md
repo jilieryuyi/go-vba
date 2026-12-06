@@ -2,6 +2,7 @@
 
 - Fixed external setter RHS ownership: setter assignment now snapshots a potentially borrowed Environment value before the trailing-argument binder takes ownership. The binder releases transferred input snapshots exactly once, including early signature-binding failure.
 - Regression tests cover both Property Put and Property PutRef preserving a borrowed COM-backed Environment value, as well as releasing the private RHS snapshot when an indexed setter's required index argument is missing.
+- Follow-up hardening commits `978b16c8` and `433865a6` separate cleanup ownership before binding, while slots still own the trailing input, and after detachment, when the binder owns it. This covers early bind errors, post-bind validation failures, and avoids duplicate Release.
 - Commits: `61074a63`, `fda00184`, `25af7b80`, `287ed0f7`, `09656ea9`; devlog `docs/DEVLOG_2026-12-06_EXTERNAL_PROPERTY_SETTER_OWNERSHIP.md`.
 - Not execution-verified. Latest Actions run `47668202512` failed before runner allocation (`runner_id: 0`, empty step arrays); no Go or Windows test pass is claimed.
 - Next: audit opaque Host `LetMemberWithArguments` / `SetMemberWithArguments` paths, then add deterministic disposal for persistent indexed external Property Get l-value snapshots.
