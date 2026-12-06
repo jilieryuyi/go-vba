@@ -66,3 +66,11 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - Hardened the `ObjectReferenceOwner` contract: a successful retain must return a non-nil lease. Nil-success is now rejected (`94323bf2`) and tested (`d584fda7`, `cc0f0699`). This avoids manufacturing an owned object value with no deterministic release handle.
 - Property Get execution was reviewed: `invokeBound` defers temporary ByRef argument-cell cleanup and joins cleanup errors. Existing result ownership tests cover object, array and nested UDT returns. No unverified dispatch rewrite was made.
 - GitHub Actions run status: 47642869255 completed/failure. Job details remain unavailable, so execution is unverified.
+
+
+## Follow-up: partial native lease acquisition
+
+- `4e4bd71f` now closes any non-nil lease returned alongside a retain error, joining a possible cleanup error with the original retain error.
+- `5e6d171f` adds a regression asserting both error identities and exactly one close of the partial lease.
+- This completes the explicit retain-result contract cases: successful non-nil lease, nil lease without error (rejected), and lease plus error (lease closed).
+- Workflow status: 47642982759 completed/failure. CI steps unavailable, execution unverified.
