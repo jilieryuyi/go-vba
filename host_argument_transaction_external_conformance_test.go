@@ -131,7 +131,7 @@ func (tx *conformanceTransaction) Commit(_ context.Context) error {
 	for id := range tx.allowed {
 		if tx.store.versions[id] != tx.versions[id] {
 			tx.closed = true
-			return fmt.Errorf("transaction conflict at %q", id)
+			return fmt.Errorf("%w: location %q", govba.ErrHostArgumentTransactionConflict, id)
 		}
 	}
 	if tx.store.commitErr != nil {
@@ -1828,8 +1828,8 @@ func TestExternalHostTransactionConflictOnOneLocationPublishesNone(t *testing.T)
 	store.mu.Unlock()
 
 	commitErr := tx.Commit(context.Background())
-	if commitErr == nil || !strings.Contains(commitErr.Error(), "transaction conflict") {
-		t.Fatalf("Commit error = %v, want a version conflict", commitErr)
+	if !errors.Is(commitErr, govba.ErrHostArgumentTransactionConflict) {
+		t.Fatalf("Commit error = %v, want errors.Is(ErrHostArgumentTransactionConflict)", commitErr)
 	}
 	if err := tx.Close(); err != nil {
 		t.Fatalf("Close after conflict: %v", err)
