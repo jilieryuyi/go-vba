@@ -38,3 +38,13 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 
 - Workflow run 47596738292 (run 9484) completed with failure in both Go 1.23 jobs. The Jobs API returned steps=null and logs_url=null for both jobs. The failure is unclassified: available evidence does not show whether a runner started or whether formatting/tests executed.
 - The insertion-path regression and the preceding Windows temporary-cleanup tests remain unverified. No source failure or pass should be inferred from this run.
+
+
+## 2026-12-06 — Invoke-scoped nested SAFEARRAY element cleanup
+
+- Added `NativeAutomationSafeArray.ElementWithScope`, allowing a caller to register each `SafeArrayGetElement` temporary VARIANT cleanup directly in an existing Automation resource scope.
+- Added scoped native VARIANT decoding and propagated the `IDispatch::Invoke` result scope through SAFEARRAY decoding. Element temporary VARIANTs are now released before the enclosing result VARIANT destroys the original SAFEARRAY, and failed clears remain retryable even if decoding returns early or fails midway.
+- Strengthened `TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFailure`: the second element is an owned IDispatch reference; the first temporary element clear is injected to fail. The first scope close must report the failure while continuing to clear the first element and destroy the original result SAFEARRAY. A second close retries the retained temporary VARIANT and releases the final outstanding IDispatch reference.
+- Commits: `c20233d3` (ElementWithScope), `840cb989` (scope propagation), `a24b2298` (decoder declaration correction), `a4dbfe9e` and `2b8fd14f` (integration regression and call-count assertion).
+- Workflow run `47596981553` (run 9493) completed with both Go 1.23 jobs failed. GitHub returned `steps=null` and no logs URLs, so execution/compilation is unverified and the failure cause is unknown. No local Windows test or gofmt was run.
+- Next: audit EXCEPINFO deferred BSTR ownership and NativeAutomationVariantArgBuffer cleanup registration order; then add nested SAFEARRAY-of-SAFEARRAY rejection/cleanup tests and retryable VariantClear failure coverage for scalar Invoke results.
