@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
