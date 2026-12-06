@@ -33,6 +33,7 @@ var (
 	ErrInvalidInterfaceImplementation = errors.New("invalid VBA interface implementation")
 	ErrResetDuringExecution           = errors.New("cannot reset VBA Static storage during execution")
 	ErrEvaluationContextClosed        = errors.New("VBA evaluation context is closing or closed")
+	ErrEvaluationContextCloseReentrant = errors.New("reentrant EvaluationContext.Close is not supported")
 	ErrDuplicateObjectFactory         = errors.New("VBA object factory already registered")
 	ErrInvalidObjectFactory           = errors.New("invalid VBA object factory")
 	ErrDuplicateBuiltinFunction       = errors.New("VBA built-in function already registered")
@@ -153,6 +154,7 @@ type moduleRuntime struct {
 type EvaluationContext struct {
 	closing                  bool
 	closed                   bool
+	closeActive              bool
 	teardownDepth            int
 	classInstances           []*classInstance
 	pendingFrameCleanup      []*Environment
