@@ -1395,3 +1395,69 @@ func TestImportReferencedUserTypeGraphRejectsCrossProjectCycleAtomically(t *test
 		t.Fatalf("failed cross-project cycle import leaked declarations: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
 	}
 }
+
+
+func TestImportReferencedUserTypeGraphCanRetryAfterDependencyIsAdded(t *testing.T) {
+	library, err := project.New("RetryUDTLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{RETRY-UDT-LIBRARY}"
+	if _, err := library.AddModule(&ast.Module{
+		Name: "RootTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "RootRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Late", Type: &ast.TypeReference{Name: "LateLeaf"}}},
+			},
+		},
+	}, "RootTypes.bas"); err != nil {
+		t.Fatalf("add root UDT: %v", err)
+	}
+
+	consumer, err := project.New("RetryUDTConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{RETRY-UDT-CONSUMER}"
+	if err := consumer.AddProjectReference("RetryLib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "RetryLib", "RootTypes", "RootRecord"); err == nil {
+		t.Fatal("expected first import to fail while LateLeaf is missing")
+	}
+	if len(context.userTypes) != 0 || len(context.userTypeIdentities) != 0 {
+		t.Fatalf("failed first attempt leaked declarations: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
+	}
+
+	if _, err := library.AddModule(&ast.Module{
+		Name: "LateTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "LateLeaf",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+		},
+	}, "LateTypes.bas"); err != nil {
+		t.Fatalf("add previously missing dependency: %v", err)
+	}
+
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "RetryLib", "RootTypes", "RootRecord"); err != nil {
+		t.Fatalf("retry graph import after adding missing dependency: %v", err)
+	}
+	if context.lookupUserType("RootRecord") == nil || context.lookupUserType("LateLeaf") == nil {
+		t.Fatalf("successful retry did not register complete graph: types=%v", context.userTypes)
+	}
+	if got, want := context.userTypeIdentity("LateLeaf"), library.Identity()+".latetypes.lateleaf"; got != want {
+		t.Fatalf("retried LateLeaf identity = %q, want %q", got, want)
+	}
+}
