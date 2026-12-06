@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -9,7 +10,9 @@ import (
 type versionedPublicArraySnapshotFixture struct {
 	value    Value
 	metadata HostArrayArgumentMetadata
-	version  string
+	version          string
+	emptyReadVersion bool
+	emptyWriteVersion bool
 }
 
 func (r *versionedPublicArraySnapshotFixture) Read() (Value, error) {
@@ -34,7 +37,11 @@ func (r *versionedPublicArraySnapshotFixture) ArrayStorageIdentity() string {
 }
 
 func (r *versionedPublicArraySnapshotFixture) ReadArrayWithMetadataAndVersion() (Value, HostArrayArgumentMetadata, string, error) {
-	return r.value.Clone(), r.metadata.Clone(), r.version, nil
+	version := r.version
+	if r.emptyReadVersion {
+		version = ""
+	}
+	return r.value.Clone(), r.metadata.Clone(), version, nil
 }
 
 func (r *versionedPublicArraySnapshotFixture) CompareAndWriteArray(expected string, value Value, metadata HostArrayArgumentMetadata) (string, error) {
@@ -44,6 +51,9 @@ func (r *versionedPublicArraySnapshotFixture) CompareAndWriteArray(expected stri
 	r.value = value.Clone()
 	r.metadata = metadata.Clone()
 	r.version += "-next"
+	if r.emptyWriteVersion {
+		return "", nil
+	}
 	return r.version, nil
 }
 
@@ -146,5 +156,75 @@ func TestPublicVersionedHostArrayAdapterRejectsMismatchedAtomicSnapshot(t *testi
 				t.Fatalf("snapshot version on validation error = %q, want v1", version)
 			}
 		})
+	}
+}
+
+func TestPublicVersionedHostArrayAdapterRejectsEmptyReadVersion(t *testing.T) {
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := &versionedPublicArraySnapshotFixture{
+		value: value,
+		metadata: HostArrayArgumentMetadata{
+			ElementDefault: Long(0),
+			Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		},
+		version: "v1",
+		emptyReadVersion: true,
+	}
+	adapted, err := adaptPublicHostArrayArgumentReference(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	versioned := adapted.(runtime.VersionedArrayArgumentReference)
+	if _, _, _, err := versioned.ReadArrayWithMetadataAndVersion(); !errors.Is(err, ErrHostArrayVersionTokenInvalid) {
+		t.Fatalf("empty read version error = %v, want ErrHostArrayVersionTokenInvalid", err)
+	}
+}
+
+func TestPublicVersionedHostArrayAdapterReportsEmptyPostWriteVersion(t *testing.T) {
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := &versionedPublicArraySnapshotFixture{
+		value: value,
+		metadata: HostArrayArgumentMetadata{
+			ElementDefault: Long(0),
+			Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		},
+		version: "v1",
+		emptyWriteVersion: true,
+	}
+	adapted, err := adaptPublicHostArrayArgumentReference(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	versioned := adapted.(runtime.VersionedArrayArgumentReference)
+	_, metadata, _, err := versioned.ReadArrayWithMetadataAndVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 1}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = versioned.CompareAndWriteArray("v1", replacement.inner, runtime.ArrayArgumentMetadata{
+		ElementDefault: metadata.ElementDefault,
+		Bounds: []runtime.ArrayBound{{Lower: 1, Upper: 1}},
+	})
+	if !errors.Is(err, ErrHostArrayVersionTokenInvalid) {
+		t.Fatalf("empty post-write version error = %v, want ErrHostArrayVersionTokenInvalid", err)
+	}
+	if fixture.version != "v1-next" || fixture.value.inner.Kind() != runtime.ArrayKind {
+		t.Fatalf("fixture did not record the committed write before reporting invalid token: version=%q kind=%v", fixture.version, fixture.value.inner.Kind())
+	}
+	gotBounds, err := fixture.value.inner.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotBounds) != 1 || gotBounds[0] != (runtime.ArrayBound{Lower: 1, Upper: 1}) {
+		t.Fatalf("post-write array bounds = %#v, want [1..1]", gotBounds)
 	}
 }
