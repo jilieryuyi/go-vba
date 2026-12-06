@@ -104,3 +104,12 @@ Added AutomationResource.WaitForClose so callers that close an individual resour
 The API follows the existing scope-level WaitForClose contract. Recursive cleanup callbacks must not wait on the resource they are currently releasing. Added tests for concurrent waiters, failure propagation, retry result isolation, idle resources, and nil receivers.
 
 Validation is still pending: GitHub Actions jobs have repeatedly failed before runner assignment (runner_id 0, no steps), so no Go compilation or test execution has been observed.
+
+
+## 2026-12-07 follow-up — detach completed resources from open scopes
+
+AutomationResource now keeps a non-owning link to the scope that registered it. Successful early Close and Disown detach the resource from an open scope's registry, clearing the vacated slice slot so long-lived scopes do not retain completed resource objects. The resource mutex is released before acquiring the scope mutex; this avoids introducing a nested resource-to-scope lock hold while cleanup is in progress.
+
+When a scope close pass is already active, detachment deliberately leaves its snapshot stable. A resource not yet being cleaned may still be disowned; the close pass subsequently observes it as already complete and skips its callback. A resource whose own cleanup callback has started still rejects Disown. Added tests for early-close/disown detachment, disown during an active scope close pass, and a 128-iteration race between scope Close and Disown.
+
+Validation remains pending because Actions jobs continue to fail before runner assignment; the Go test suite has not executed in CI.
