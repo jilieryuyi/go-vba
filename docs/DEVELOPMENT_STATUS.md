@@ -1,3 +1,14 @@
+## 2026-12-06 — panic-safe GoSub cursor handoff and callback signature audit
+
+- Added `TestGoSubCursorSurvivesPanicDuringContinuationExecution`. It deliberately panics inside a registered host-style builtin after a GoSub jump, checks that the deferred frame cleanup restores `executeDepth` and copies the in-flight GoSub return stack into the explicit cursor, then resumes with Return and verifies the caller frame remains intact.
+- Corrected two stale callback literals in `resume_state_atomic_test.go` to accept the current `(*goSubFrameCursor)` argument. This was found by inspecting test sources after the loop-continuation callback contract changed.
+- Relevant commits: `4769098d` (callback signature test fix), `ca11cefd` (panic-unwind cursor regression).
+- CI run `47621420715` was created for `ca11cefd`; both jobs completed as failure with `steps=null` and per-job `logs_url=null`. The run-level logs endpoint did not return usable text. This remains an infrastructure/runner diagnostics gap, not a confirmed compile/test failure.
+- No local Go toolchain execution was available in this workflow. New tests remain unverified until a runner with visible logs executes them.
+- Next: audit the remaining interpreter tests for stale continuation callback signatures, restore a working runner, and execute focused GoSub/Resume tests plus full test/vet and Windows Automation suites.
+
+---
+
 ## 2026-12-06 — direct loop-exit cleanup and repeated For Each GoSub retry
 
 - Fixed an asymmetric cleanup path: direct Exit For in For and For Each now clears the cursor owned by the abandoned loop body, just as resumed Exit For already did. Direct Exit Do from the resumable Do body now also clears its loop-owned cursor.
