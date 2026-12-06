@@ -14313,3 +14313,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added a two-location write-skew regression requiring conflict validation to include all declared read dependencies, not only staged writes.
 - Test commit: `01912bc81b6c1566f17f06b60a1262ca09abe889`; devlog commit: `5852ced2e264565fc254e2f237ad757c0bbc9aeb`.
 - No production behavior changed. CI-backed execution remains pending.
+
+
+## 2026-12-07 — Host transaction read-skew coverage
+
+- Added multi-location snapshot regression: reads after a competing atomic Host publication must remain on the original Begin snapshot, and stale read-only Commit must conflict.
+- Test commit: `57ca58be8dd549b4382054544b41b08843287890`; devlog commit: `52a924bf6bc45c11d073e521dbd894d4f8c91cdf`.
+- Adapter conformance coverage only; no production code changed. CI-backed execution remains pending.
