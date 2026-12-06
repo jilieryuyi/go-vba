@@ -2076,31 +2076,32 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 		if member.Receiver == nil && len(c.withStack) == 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: implicit member call requires a With receiver", ErrUnsupportedMember)
 		}
-		// A project-qualified procedure has the shape
-		// ProjectAlias.ModuleName.ProcedureName. Resolve only this exact
-		// three-part form; ordinary object and module member calls retain
-		// their existing dispatch paths.
-		if modulePath, isModulePath := member.Receiver.(*ast.MemberExpression); isModulePath && modulePath != nil {
-			if aliasIdentifier, isAlias := modulePath.Receiver.(*ast.IdentifierExpression); isAlias {
-				referencedProjectTarget = c.projectReferences[normalizeIdentifier(aliasIdentifier.Name)]
-				if referencedProjectTarget != nil {
-					moduleTarget = referencedProjectTarget.modules[normalizeIdentifier(modulePath.Name)]
-					if moduleTarget == nil {
-						return runtime.Variant{}, fmt.Errorf("%w: project reference %s module %s", ErrUnknownProcedure, aliasIdentifier.Name, modulePath.Name)
-					}
-					moduleMemberName = member.Name
-					moduleProcedure = moduleTarget.procedures[normalizeIdentifier(member.Name)]
-					procedureOwner = moduleTarget
-					if moduleProcedure == nil {
-						return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, modulePath.Name, member.Name)
-					}
-					if moduleTarget.options.PrivateModule {
-						return runtime.Variant{}, fmt.Errorf("%w: module %s is Option Private Module", ErrMemberNotAccessible, modulePath.Name)
-					}
-					access := semantic.EffectiveAccess(moduleTarget.module.Kind, moduleProcedure)
-					if access != ast.PublicAccess && access != ast.GlobalAccess {
-						return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, modulePath.Name, member.Name)
-					}
+		// Project-qualified calls may cross one or several reference aliases.
+		// Only a chain rooted in a registered project alias is consumed here;
+		// arbitrary object/member chains continue through normal dispatch.
+		if aliases, moduleName, procedureName, qualified := projectQualifiedCallPath(call.Callee); qualified {
+			if c.projectReferences[normalizeIdentifier(aliases[0])] != nil {
+				var resolveErr error
+				referencedProjectTarget, resolveErr = c.resolveReferencedProjectPath(aliases)
+				if resolveErr != nil {
+					return runtime.Variant{}, resolveErr
+				}
+				moduleTarget = referencedProjectTarget.modules[normalizeIdentifier(moduleName)]
+				if moduleTarget == nil {
+					return runtime.Variant{}, fmt.Errorf("%w: project reference path %s module %s", ErrUnknownProcedure, strings.Join(aliases, "."), moduleName)
+				}
+				moduleMemberName = procedureName
+				moduleProcedure = moduleTarget.procedures[normalizeIdentifier(procedureName)]
+				procedureOwner = moduleTarget
+				if moduleProcedure == nil {
+					return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrUnknownProcedure, moduleName, procedureName)
+				}
+				if moduleTarget.options.PrivateModule {
+					return runtime.Variant{}, fmt.Errorf("%w: module %s is Option Private Module", ErrMemberNotAccessible, moduleName)
+				}
+				access := semantic.EffectiveAccess(moduleTarget.module.Kind, moduleProcedure)
+				if access != ast.PublicAccess && access != ast.GlobalAccess {
+					return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleName, procedureName)
 				}
 			}
 		}
