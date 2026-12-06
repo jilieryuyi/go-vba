@@ -89,6 +89,11 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 	if owned.activeSnapshots > 0 {
 		owned.mu.Unlock()
 		cleanupErr := scope.Close()
+		if cleanupErr != nil {
+			owned.mu.Lock()
+			owned.pendingCleanup = append(owned.pendingCleanup, scope)
+			owned.mu.Unlock()
+		}
 		return AutomationValue{}, errors.Join(fmt.Errorf("Automation owned value has active snapshots"), cleanupErr)
 	}
 	if owned.closed || owned.closing {
