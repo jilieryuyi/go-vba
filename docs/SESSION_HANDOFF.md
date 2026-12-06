@@ -3076,3 +3076,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Assertions require both getter-side ByRef mutations to remain visible, both outer setters to remain unentered (zero call counts), caller continuation after both failures, preserved Err metadata, and restored procedure frames.
 - This checks evaluation ordering across nested property access: the target setter must not dispatch when evaluation of its index expression fails.
 - Validation pending: no local test execution or Actions runner result has been obtained; do not claim the regression passes.
+
+
+## 2026-12-06 continuation — three-frame nested Property accessor handler isolation
+
+- Added `TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames` in commit `04f116ed`, with follow-up control-flow corrections in `f404c438`, `13994bd1`, and `6f6017ed`.
+- The inner Property Get raises error 754 and handles it in its own `On Error GoTo` handler, then resumes to return a value. The outer Property Let continues, raises error 755, handles it in its own handler, resumes, and then raises error 756. The caller's independent handler catches 756.
+- Assertions verify all three handlers capture only their own error numbers, the getter result is consumed, both accessor continuations execute, the caller continues after handling the third error, final Err metadata is 756, and procedure/handler state is restored.
+- This is a regression for nested property-accessor error-handler isolation; it does not yet establish all VBA Err object lifetime semantics (for example, whether Err is per-project, per-thread, or per activation).
+- Validation pending: no Go test execution or actionable CI log was obtained in this workflow. Do not claim the test passes.
