@@ -1,0 +1,139 @@
+package runtime
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+)
+
+func TestAutomationResourceScopeOwnAfterControlsCleanupOrder(t *testing.T) {
+	var scope AutomationResourceScope
+	var order []string
+	first, err := scope.Own(func() error {
+		order = append(order, "prerequisite")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.Own(func() error {
+		order = append(order, "independent")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.OwnAfter(func() error {
+		order = append(order, "dependent")
+		return nil
+	}, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"independent", "prerequisite", "dependent"}
+	if !reflect.DeepEqual(order, want) {
+		t.Fatalf("cleanup order = %v, want %v", order, want)
+	}
+}
+
+func TestAutomationResourceScopeOwnAfterBlocksDependentsUntilRetry(t *testing.T) {
+	transient := errors.New("prerequisite release failed")
+	attempts := 0
+	dependentCalls := 0
+	var scope AutomationResourceScope
+	prerequisite, err := scope.Own(func() error {
+		attempts++
+		if attempts == 1 {
+			return transient
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.OwnAfter(func() error {
+		dependentCalls++
+		return nil
+	}, prerequisite); err != nil {
+		t.Fatal(err)
+	}
+	if err := scope.Close(); !errors.Is(err, transient) {
+		t.Fatalf("first Close = %v, want prerequisite error", err)
+	}
+	if dependentCalls != 0 {
+		t.Fatalf("dependent cleanup calls after failed prerequisite = %d, want 0", dependentCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if attempts != 2 || dependentCalls != 1 {
+		t.Fatalf("attempts=%d dependentCalls=%d, want 2 and 1", attempts, dependentCalls)
+	}
+}
+
+func TestAutomationResourceScopeOwnAfterRejectsInvalidDependencies(t *testing.T) {
+	var scope, other AutomationResourceScope
+	local, err := scope.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := other.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		deps []*AutomationResource
+	}{
+		{name: "nil", deps: []*AutomationResource{nil}},
+		{name: "foreign", deps: []*AutomationResource{foreign}},
+		{name: "duplicate", deps: []*AutomationResource{local, local}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := scope.OwnAfter(func() error { return nil }, tc.deps...); err == nil {
+				t.Fatal("OwnAfter accepted invalid dependencies")
+			}
+		})
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutomationResourceDependencyPreventsIndependentOwnershipChange(t *testing.T) {
+	var scope, target AutomationResourceScope
+	prerequisite, err := scope.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.OwnAfter(func() error { return nil }, prerequisite); err != nil {
+		t.Fatal(err)
+	}
+	if err := prerequisite.Disown(); err == nil {
+		t.Fatal("Disown succeeded for a resource with dependents")
+	}
+	if err := prerequisite.TransferTo(&target); err == nil {
+		t.Fatal("TransferTo succeeded for a resource with dependents")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutomationResourceScopeCloseOrderDetectsDependencyCycle(t *testing.T) {
+	first := &AutomationResource{}
+	second := &AutomationResource{}
+	first.after = []*AutomationResource{second}
+	second.after = []*AutomationResource{first}
+	if _, err := automationResourceCloseOrder([]*AutomationResource{first, second}); !errors.Is(err, ErrAutomationResourceDependencyCycle) {
+		t.Fatalf("order error = %v, want dependency cycle", err)
+	}
+}
