@@ -33,3 +33,11 @@ Extended coverage for non-error panic payloads and resources registered after th
 A second ownership edge case was found in `AutomationOwnedReferenceCell.closeSnapshot`: when adopting a snapshot failed validation, fallback cleanup ran directly. If a nested COM leaf then failed Release, the error was returned but no owner retained the retry obligation.
 
 The cell now stores failed fallback cleanup scopes separately from adopted-value owners. `RetryCleanup` drains both queues, keeps failed scopes reachable, and preserves cleanup work queued reentrantly while callbacks execute. A regression test uses an invalid nested SAFEARRAY snapshot with a transient object Release failure and verifies that retry releases the leaf exactly once after success.
+
+## QueryInterface unexpected-output Release retry
+
+Windows COM QueryInterface is specified to return an interface pointer on success, but defensive handling must also account for a broken implementation that writes a non-NULL output pointer while returning a failure HRESULT. Previously the runtime attempted to Release that pointer and discarded any Release error, losing the cleanup obligation.
+
+The Windows adapter now returns `NativeAutomationQueryInterfaceError` when this defensive Release cannot complete. The error unwraps the original HRESULT/cleanup causes and retains an `AutomationResourceScope`; `RetryCleanup` retries only the unexpected output pointer Release. If the immediate Release succeeds, callers continue to receive the ordinary QueryInterface HRESULT error.
+
+A Windows amd64 fixture regression test injects a failed HRESULT plus a non-NULL pointer whose Release vtable entry is initially unavailable, verifies the pending cleanup remains retryable, restores the Release entry, and confirms the retry discharges the reference exactly once.
