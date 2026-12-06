@@ -1,5 +1,14 @@
 
 
+## 2026-12-06 continuation — honor `[in]` direction during native ByRef publication
+
+- Native ByRef marshalling now precomputes output capability per normalized caller-reference identity. Explicit `[in]` arguments do not attach a caller writeback callback; `[out]` and `[in,out]` aliases enable one callback for their shared native cell.
+- This is identity-based rather than parameter-order-based: an `[in]` alias appearing before an `[out]` alias still shares one cell and publishes exactly once. A pure `[in]` reference can be modified in native scratch storage without changing the caller's VBA variable.
+- Added `TestBuildNativeDISPPARAMSPureInByRefDoesNotWriteBack` and `TestBuildNativeDISPPARAMSAliasedInAndOutWritesBackOnceRegardlessOfOrder`.
+- Existing `IDispatch::Invoke` flow still attempts ByRef synchronization on failed HRESULTs, then joins the invoke and synchronization errors. This behavior was audited but intentionally left unchanged pending a documented compatibility policy and targeted HRESULT/output fixtures.
+- Windows/amd64 execution remains unverified until actionable CI logs or a local Windows runner are available.
+
+
 ## 2026-12-06 continuation — native ByRef alias identity matches the shared dispatch binding contract
 
 - Native DISPPARAMS construction previously recognized aliases only when a `DispatchReference` implemented `DispatchReferenceIdentity`. A comparable reference object without that optional interface was treated as a distinct caller variable, even when the exact same reference object occupied multiple argument slots.
