@@ -41,6 +41,10 @@ type WALHostArgumentTransactionOperationRegistry struct {
 // OpenWALHostArgumentTransactionOperationRegistry opens and replays a durable
 // registry journal. An invalid or corrupt history causes construction to fail.
 func OpenWALHostArgumentTransactionOperationRegistry(path string) (*WALHostArgumentTransactionOperationRegistry, error) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return nil, fmt.Errorf("%w: WAL registry path is required", ErrInvalidHostArgumentTransaction)
+	}
 	absolute, err := filepath.Abs(path)
 	if err != nil {
 		return nil, fmt.Errorf("govba: resolve WAL registry path: %w", err)
