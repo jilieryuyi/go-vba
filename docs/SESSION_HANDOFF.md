@@ -1676,3 +1676,11 @@ Next:
 - The dispatch boundary is expected to retain both declaration-order slots, preserve Missing on the first, and preserve the supplied value and Named metadata on the second.
 - No local Go test execution was performed. Check CI, but distinguish runner/orchestration failures with no step logs from actual test results.
 - Next: broaden to mixed Optional/default/named calls and test argument-binding diagnostics for duplicate, unknown, and positional-after-named arguments.
+
+
+## 2026-12-06 continuation — External argument preflight
+
+- Corrected the Optional hole integration fixture: explicit omitted placeholders are accepted by the shared planner only for Optional Variant parameters, so `first` is Variant and `second` remains Long. Commit `b2c91282`.
+- Added `TestExternalInvalidArgumentShapesFailBeforeEvaluationOrDispatch` (commit `f2b9e3e3`) for unknown named parameters, duplicate case-insensitive names, and positional-after-named. It asserts preflight rejects each shape before `NextValue()` side effects or host dispatch.
+- Do not report these tests as passing until actually executed. The existing CI history has failures without steps/logs, so distinguish unavailable runner diagnostics from source-level test outcomes.
+- Next: add coverage for valid mixed named/positional calls with Optional defaults, then inspect and extend host argument binder parity with source procedure calls. Consider parser syntax edge cases independently from binder behavior.
