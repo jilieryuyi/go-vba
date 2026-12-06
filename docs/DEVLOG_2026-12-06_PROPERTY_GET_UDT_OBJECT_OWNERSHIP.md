@@ -99,3 +99,10 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - `Variant.Clone()` clears the state so borrowed clones do not release resources belonging to the source owner. Direct Variant copies retain the shared state pointer.
 - `ca0bbdb9` tests array retry on subsequent assignment, UDT retry during Close, no repeat release after successful retry, and clone isolation.
 - Workflow: 47643595403 completed/failure. Job steps unavailable; test execution unverified.
+
+
+## Follow-up: preserve partial progress during composite cleanup
+
+- `7f9b1e0a` makes recursive cleanup update successful object leaves in place. Failed leaves retain their ownership metadata and remain eligible for retry; already released siblings are not released again.
+- `e408765d` adds a nested Array → UDT → Array regression test proving the retry only repeats the failed release.
+- Latest workflow for this test commit: 47643841466 completed/failure. Execution is not yet verified.
