@@ -4267,3 +4267,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: implementation 0f60884435d6ad370b11a0fe0ce32f83dce869fe; regression 7574585e947aac150a222936de6edba88a63c494; devlog 202ee84c9b0ee81aa2d72e5fd5b526b74d650f40.
 - Verification has not been executed locally. Do not claim gofmt, full tests, race, or vet passed; CI must expose actual runner steps and logs.
 - Next: deterministic Disown/Transfer versus OwnAfter race coverage, then three-level dependency failure/retry and WaitForClose pass-identity tests.
+
+- Lock-order follow-up: OwnAfter also serializes against multi-resource transfers via the shared transfer mutex, preventing deadlock with group transfers that lock selected resources in caller order. Commit `36a905952fd9aeb6c006c20681587f32430d7d9c`.
