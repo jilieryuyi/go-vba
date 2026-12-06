@@ -626,3 +626,60 @@ func TestAutomationOwnedReferenceCommitCleanupErrorReportsCommittedState(t *test
 	if oldWrapper.closed != 2 { t.Fatalf("old value Release attempts = %d, want 2", oldWrapper.closed) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceTransactionStageBatchCommitsAllCells(t *testing.T) {
+	left, err := NewAutomationOwnedReferenceCell("com/batch/left", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	right, err := NewAutomationOwnedReferenceCell("com/batch/right", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(left, right, left)
+	if err != nil { t.Fatal(err) }
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		left: {VARTYPE: AutomationVTI4, Value: int32(11)},
+		right: {VARTYPE: AutomationVTI4, Value: int32(22)},
+	}); err != nil { t.Fatalf("StageBatch: %v", err) }
+	if err := tx.Commit(); err != nil { t.Fatalf("Commit: %v", err) }
+
+	for _, item := range []struct{ cell *AutomationOwnedReferenceCell; want int32 }{{left, 11}, {right, 22}} {
+		value, version, err := item.cell.Read()
+		if err != nil { t.Fatal(err) }
+		if value.Value != item.want || version != 1 {
+			t.Fatalf("cell %q = %#v version %d; want %d version 1", item.cell.Identity(), value.Value, version, item.want)
+		}
+		if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
+	}
+	if err := left.Close(); err != nil { t.Fatal(err) }
+	if err := right.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic(t *testing.T) {
+	left, err := NewAutomationOwnedReferenceCell("com/batch/atomic-left", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	right, err := NewAutomationOwnedReferenceCell("com/batch/atomic-right", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(left, right)
+	if err != nil { t.Fatal(err) }
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		left: {VARTYPE: AutomationVTI4, Value: int32(10)},
+		right: {VARTYPE: AutomationVTI4, Value: int32(20)},
+	}); err != nil { t.Fatal(err) }
+
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		left: {VARTYPE: AutomationVTI4, Value: int32(100)},
+		right: {VARTYPE: AutomationVTI4, Value: "not an int32"},
+	})
+	if err == nil { t.Fatal("StageBatch accepted an invalid member") }
+
+	for _, item := range []struct{ cell *AutomationOwnedReferenceCell; want int32 }{{left, 10}, {right, 20}} {
+		value, readErr := tx.Read(item.cell)
+		if readErr != nil { t.Fatal(readErr) }
+		if value.Value != item.want {
+			t.Fatalf("staged cell %q = %#v; want previous staged value %d", item.cell.Identity(), value.Value, item.want)
+		}
+		if closeErr := CloseOwnedAutomationValue(value); closeErr != nil { t.Fatal(closeErr) }
+	}
+	if err := tx.Rollback(); err != nil { t.Fatal(err) }
+	if err := left.Close(); err != nil { t.Fatal(err) }
+	if err := right.Close(); err != nil { t.Fatal(err) }
+}
