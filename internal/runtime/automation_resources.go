@@ -15,6 +15,7 @@ type AutomationResourceScope struct {
 	mu        sync.Mutex
 	resources []*AutomationResource
 	closed    bool
+	closing   bool
 	closeDone chan struct{}
 	closeErr  error
 }
@@ -60,7 +61,7 @@ func (s *AutomationResourceScope) Close() error {
 		return nil
 	}
 	s.mu.Lock()
-	if s.closed {
+	if s.closing {
 		done := s.closeDone
 		s.mu.Unlock()
 		<-done
@@ -69,21 +70,32 @@ func (s *AutomationResourceScope) Close() error {
 		s.mu.Unlock()
 		return err
 	}
+	if s.closed && len(s.resources) == 0 {
+		err := s.closeErr
+		s.mu.Unlock()
+		return err
+	}
 	s.closed = true
+	s.closing = true
 	s.closeDone = make(chan struct{})
 	done := s.closeDone
 	resources := append([]*AutomationResource(nil), s.resources...)
-	s.resources = nil
 	s.mu.Unlock()
 
 	var result error
+	var pending []*AutomationResource
 	for i := len(resources) - 1; i >= 0; i-- {
 		if err := resources[i].Close(); err != nil {
 			result = errors.Join(result, fmt.Errorf("Automation resource %d cleanup: %w", i, err))
+			if !resources[i].isDone() {
+				pending = append(pending, resources[i])
+			}
 		}
 	}
 	s.mu.Lock()
+	s.resources = pending
 	s.closeErr = result
+	s.closing = false
 	close(done)
 	s.mu.Unlock()
 	return result
@@ -95,18 +107,22 @@ func (r *AutomationResource) Close() error {
 		return nil
 	}
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	if r.done {
-		r.mu.Unlock()
 		return nil
+	}
+	if r.cleanup == nil {
+		r.done = true
+		return nil
+	}
+	// Keep the cleanup obligation when release fails. A later Close (or a
+	// subsequent scope Close) can retry instead of silently abandoning it.
+	if err := r.cleanup(); err != nil {
+		return err
 	}
 	r.done = true
-	cleanup := r.cleanup
 	r.cleanup = nil
-	r.mu.Unlock()
-	if cleanup == nil {
-		return nil
-	}
-	return cleanup()
+	return nil
 }
 
 // Disown marks the resource as transferred to another owner. Its cleanup
@@ -123,4 +139,14 @@ func (r *AutomationResource) Disown() error {
 	r.done = true
 	r.cleanup = nil
 	return nil
+}
+
+
+func (r *AutomationResource) isDone() bool {
+	if r == nil {
+		return true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.done
 }
