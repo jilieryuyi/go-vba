@@ -12,10 +12,34 @@ import (
 // ensureOpen prevents a context from being reused once teardown has started.
 // Close remains callable while closing so failed releases can be retried.
 func (c *EvaluationContext) ensureOpen() error {
-	if c == nil || c.closing || c.closed {
+	if c == nil || c.closed || (c.closing && c.teardownDepth == 0) {
 		return ErrEvaluationContextClosed
 	}
 	return nil
+}
+
+// registerClassInstance records an instance as owned by this context.
+func (c *EvaluationContext) registerClassInstance(instance *classInstance) {
+	if c == nil || instance == nil {
+		return
+	}
+	c.classInstances = append(c.classInstances, instance)
+}
+
+// unregisterClassInstance removes an instance after all of its owned resources
+// have been released. Failed instances remain registered so Close can retry.
+func (c *EvaluationContext) unregisterClassInstance(instance *classInstance) {
+	if c == nil || instance == nil {
+		return
+	}
+	for i, candidate := range c.classInstances {
+		if candidate == instance {
+			copy(c.classInstances[i:], c.classInstances[i+1:])
+			c.classInstances[len(c.classInstances)-1] = nil
+			c.classInstances = c.classInstances[:len(c.classInstances)-1]
+			return
+		}
+	}
 }
 
 // Close deterministically releases resources owned by this EvaluationContext.
@@ -32,6 +56,18 @@ func (c *EvaluationContext) Close() error {
 	c.closing = true
 
 	var result error
+	// Terminate class instances in reverse construction order, while module
+	// variables and file handles are still available to Class_Terminate.
+	for i := len(c.classInstances) - 1; i >= 0; i-- {
+		instance := c.classInstances[i]
+		if instance == nil {
+			continue
+		}
+		if err := instance.dispose(); err != nil {
+			result = errors.Join(result, fmt.Errorf("dispose class instance %s: %w", instance.className(), err))
+		}
+	}
+
 	if err := c.CloseAllFiles(); err != nil {
 		result = errors.Join(result, fmt.Errorf("close project files: %w", err))
 	}
@@ -117,6 +153,7 @@ func (c *EvaluationContext) Close() error {
 		return result
 	}
 
+	c.classInstances = nil
 	c.modules = make(map[string]*moduleRuntime)
 	c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
 	c.openFiles = make(map[int]*vbaOpenFile)
