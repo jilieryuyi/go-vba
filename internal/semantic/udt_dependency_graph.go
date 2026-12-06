@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
 	"github.com/jilieryuyi/go-vba/internal/source"
 )
@@ -21,10 +22,20 @@ type UDTDependencyNode struct {
 	TypeName        string
 }
 
+type UDTFieldStorageKind uint8
+
+const (
+	UDTFieldStorageUnknown UDTFieldStorageKind = iota
+	UDTFieldStorageInline
+	UDTFieldStorageFixedArray
+	UDTFieldStorageDynamicArray
+)
+
 type UDTDependencyEdge struct {
-	From  UDTDependencyNode
-	To    UDTDependencyNode
-	Field string
+	From        UDTDependencyNode
+	To          UDTDependencyNode
+	Field       string
+	StorageKind UDTFieldStorageKind
 }
 
 type UDTDependencyCycle struct {
@@ -37,6 +48,7 @@ type UDTDependencyGraph struct {
 	Nodes  []UDTDependencyNode
 	Edges  []UDTDependencyEdge
 	Cycles []UDTDependencyCycle
+	LayoutCycles []UDTDependencyCycle
 }
 
 func (g *UDTDependencyGraph) HasCycles() bool { return g != nil && len(g.Cycles) > 0 }
@@ -56,7 +68,7 @@ func (g *UDTDependencyGraph) Validate() error {
   if _, ok := known[udtNodeKey(edge.To)]; !ok { return fmt.Errorf("%w: edge target is not indexed", ErrInvalidUDTDependencyGraph) }
   if normalizeName(edge.Field) == "" { return fmt.Errorf("%w: edge field name is empty", ErrInvalidUDTDependencyGraph) }
  }
- for _, cycle := range g.Cycles {
+ for _, cycle := range append(append([]UDTDependencyCycle(nil), g.Cycles...), g.LayoutCycles...) {
   if len(cycle.Nodes) < 2 || len(cycle.Fields) != len(cycle.Nodes)-1 { return fmt.Errorf("%w: malformed cycle path", ErrInvalidUDTDependencyGraph) }
   for _, node := range cycle.Nodes { if _, ok := known[udtNodeKey(node)]; !ok { return fmt.Errorf("%w: cycle contains an unindexed node", ErrInvalidUDTDependencyGraph) } }
   if udtNodeKey(cycle.Nodes[0]) != udtNodeKey(cycle.Nodes[len(cycle.Nodes)-1]) { return fmt.Errorf("%w: cycle path is not closed", ErrInvalidUDTDependencyGraph) }
@@ -129,7 +141,21 @@ func BuildUDTDependencyGraph(root *project.Project) (*UDTDependencyGraph, error)
 					nodesByKey[udtNodeKey(to)] = to
 					graph.Nodes = append(graph.Nodes, to)
 				}
-				graph.Edges = append(graph.Edges, UDTDependencyEdge{From:from, To:to, Field:field.Name})
+				storageKind := UDTFieldStorageInline
+				if field.IsArray {
+					descriptor, arrayErr := item.scopes.ResolveArrayTypeDescriptor(from.ModuleName, field)
+					switch {
+					case arrayErr != nil:
+						storageKind = UDTFieldStorageUnknown
+					case descriptor.Dynamic:
+						storageKind = UDTFieldStorageDynamicArray
+					default:
+						storageKind = UDTFieldStorageFixedArray
+					}
+				}
+				graph.Edges = append(graph.Edges, UDTDependencyEdge{
+					From: from, To: to, Field: field.Name, StorageKind: storageKind,
+				})
 			}
 		}
 	}
@@ -141,6 +167,13 @@ func BuildUDTDependencyGraph(root *project.Project) (*UDTDependencyGraph, error)
 		return udtNodeKey(left.To) < udtNodeKey(right.To)
 	})
 	graph.Cycles = findUDTDependencyCycles(graph.Edges)
+	layoutEdges := make([]UDTDependencyEdge, 0, len(graph.Edges))
+	for _, edge := range graph.Edges {
+		if edge.StorageKind == UDTFieldStorageInline || edge.StorageKind == UDTFieldStorageFixedArray {
+			layoutEdges = append(layoutEdges, edge)
+		}
+	}
+	graph.LayoutCycles = findUDTDependencyCycles(layoutEdges)
 	if err := graph.Validate(); err != nil {
 		return nil, err
 	}
@@ -194,6 +227,23 @@ func findUDTDependencyCycles(edges []UDTDependencyEdge) []UDTDependencyCycle {
 	}
 	for _, key := range keys { if state[key] == 0 { visit(key) } }
 	return cycles
+}
+
+// HasLayoutCycles reports cycles that require inline value storage.
+// Dynamic arrays are excluded because their elements are stored separately.
+func (g *UDTDependencyGraph) HasLayoutCycles() bool {
+	return g != nil && len(g.LayoutCycles) > 0
+}
+
+// DiagnoseUDTLayoutCycles reports only cycles that imply recursive inline layout.
+// It remains opt-in until the supported VBA dialect's recursive UDT rules are finalized.
+func DiagnoseUDTLayoutCycles(graph *UDTDependencyGraph) []source.Diagnostic {
+	if graph == nil {
+		return nil
+	}
+	copy := *graph
+	copy.Cycles = graph.LayoutCycles
+	return DiagnoseUDTDependencyCycles(&copy)
 }
 
 // DiagnoseUDTDependencyCycles is opt-in while recursive UDT compatibility
