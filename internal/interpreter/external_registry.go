@@ -752,6 +752,27 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 	if err != nil {
 		return nil, true, err
 	}
+	// The property proxy outlives the dispatch that created it. Retain a
+	// private object-reference snapshot of every evaluated index argument and
+	// keep it attached to the EvaluationContext until deterministic teardown.
+	valueIndices := make([]int, 0, len(supplied))
+	indexValues := make([]runtime.Variant, 0, len(supplied))
+	for i, argument := range supplied {
+		if argument.Missing {
+			continue
+		}
+		if value, ok := argument.Value.(runtime.Variant); ok {
+			valueIndices = append(valueIndices, i)
+			indexValues = append(indexValues, value)
+		}
+	}
+	ownedIndices, err := c.retainLValueVariantSnapshots(indexValues)
+	if err != nil {
+		return nil, true, err
+	}
+	for i, index := range valueIndices {
+		supplied[index].Value = ownedIndices[i]
+	}
 	read := func() (runtime.Variant, error) {
 		value, _, err := c.invokeBoundExternalMember(object, getBound, supplied)
 		return value, err
