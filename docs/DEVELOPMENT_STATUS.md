@@ -13712,3 +13712,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 提交：runtime `f2105080`；测试 `1af762da`；devlog `db09b539`。
 - 尚未执行 gofmt / go test / race / vet；待检查本轮 Actions 执行证据。
 - 下一步：继续审查所有权事务的 panic 路径和 pending cleanup 的接管边界，确保部分 AddRef、panic、Release 错误均不会丢失 Lease。
+
+- 对应 Actions run `47679054815` 重跑失败后仍无 steps / logs；直接获取两个 Job 日志返回 HTTP 404 `BlobNotFound`。因此无法判定 Go 测试命令是否执行，不作通过或代码失败结论。
