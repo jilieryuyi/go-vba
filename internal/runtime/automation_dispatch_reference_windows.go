@@ -142,6 +142,24 @@ func (reference *NativeAutomationDispatchReference) Close() error {
 
 // QueryInterfaceUnknown requests IID_IUnknown and returns a separately owned
 // IUnknown wrapper. The caller must Close the returned wrapper.
+
+// CloneAutomationObjectReference returns a separately owned IDispatch wrapper.
+func (reference *NativeAutomationDispatchReference) CloneAutomationObjectReference() (Object, error) {
+	if reference == nil {
+		return nil, fmt.Errorf("nil IDispatch reference")
+	}
+	pointer, err := reference.AddRefPointer()
+	if err != nil {
+		return nil, err
+	}
+	clone, err := AdoptNativeAutomationDispatchReference(pointer)
+	if err != nil {
+		_ = releaseNativeAutomationInterface(pointer)
+		return nil, err
+	}
+	return clone, nil
+}
+
 func (reference *NativeAutomationDispatchReference) QueryInterfaceUnknown() (*NativeAutomationUnknownReference, error) {
 	if reference == nil { return nil, fmt.Errorf("nil IDispatch reference") }
 	reference.mu.Lock()
