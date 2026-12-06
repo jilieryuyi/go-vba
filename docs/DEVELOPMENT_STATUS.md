@@ -13356,3 +13356,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commit `db4c50d1` adds a regression proving that a failed UDT leaf is retried without releasing successful siblings twice, and that another close after success is idempotent.
 - Added `docs/DEVLOG_2026-12-06_PER_LEAF_CLEANUP_STATE.md`.
 - Validation remains pending until a Go runner executes gofmt, focused runtime tests, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+
+
+---
+
+## 2026-12-06 continuation — concurrent owned object release
+
+- Commit `c2e227d1` adds `TestCloseOwnedObjectReferencesSerializesConcurrentLeafRelease`. Two callers close copies of the same owned Variant leaf while its Release callback is deliberately blocked; the test asserts exactly one Release callback and successful completion for both callers.
+- This tests synchronization of the per-leaf close state only. It does not expand the thread-safety contract to arbitrary Variant/container mutation.
+- Added `docs/DEVLOG_2026-12-06_CONCURRENT_OBJECT_RELEASE.md`.
+- Validation remains pending until Go formatting, focused tests, race tests, full tests, and vet execute on an actual runner.
