@@ -161,3 +161,48 @@ func TestClosedEnvironmentRejectsFurtherReadsAndAssignments(t *testing.T) {
 	}
 }
 
+
+
+type orderedCleanupState struct {
+	fail bool
+	order []string
+}
+
+type orderedCleanupObject struct {
+	state *orderedCleanupState
+	id string
+}
+
+func (o *orderedCleanupObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &orderedCleanupObject{state:o.state,id:o.id}, nil
+}
+
+func (o *orderedCleanupObject) Close() error {
+	o.state.order = append(o.state.order,o.id)
+	if o.state.fail { return errors.New("transient cleanup failure") }
+	return nil
+}
+
+func TestEnvironmentPendingObjectCleanupRetriesInReverseAcquisitionOrder(t *testing.T) {
+	state := &orderedCleanupState{fail:true}
+	env := NewEnvironment()
+	if err := env.Declare("item",runtime.ObjectValue(&orderedCleanupObject{state:state,id:"A"}),false); err != nil { t.Fatal(err) }
+	if err := env.Assign("item",runtime.ObjectValue(&orderedCleanupObject{state:state,id:"B"}),ast.SetAssignment); err == nil {
+		t.Fatal("replacement A should report failed release")
+	}
+	if err := env.Assign("item",runtime.ObjectValue(&orderedCleanupObject{state:state,id:"C"}),ast.SetAssignment); err == nil {
+		t.Fatal("replacement B should report failed release")
+	}
+	cell,err:=env.findVariable("item")
+	if err != nil { t.Fatal(err) }
+	if len(cell.pendingObjectCleanup)!=2 { t.Fatalf("pending cleanup entries = %d, want 2",len(cell.pendingObjectCleanup)) }
+
+	state.fail=false
+	state.order=nil
+	if err:=cell.retryObjectCleanup(); err!=nil { t.Fatal(err) }
+	if len(state.order)!=2 || state.order[0]!="B" || state.order[1]!="A" {
+		t.Fatalf("cleanup order = %v, want [B A]",state.order)
+	}
+	if len(cell.pendingObjectCleanup)!=0 { t.Fatalf("pending cleanup entries after success = %d, want 0",len(cell.pendingObjectCleanup)) }
+	if err:=env.Close(); err!=nil { t.Fatal(err) }
+}
