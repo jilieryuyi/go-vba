@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — recursive procedure error-handler frame isolation
+
+- Added `TestRecursiveProcedureActivationsKeepErrorHandlersIsolated` in commit `4622ce5a`.
+- A three-level recursive procedure installs `On Error GoTo Failed` in every activation. Each activation raises its own error after the child returns; its own handler must run exactly once, proving that child unwind restores the parent's enabled handler.
+- The outermost activation records error 723; all three handlers run and the procedure/execution frame state returns to baseline.
+- Added `docs/DEVLOG_2026-12-06_RECURSIVE_ERROR_HANDLER_FRAMES.md` in commit `67cc15d5`.
+- Validation pending: no local Go test execution is available. Recent Actions jobs have failed before runner allocation; inspect job steps and runner IDs rather than treating the conclusion alone as a source test failure.
+
+---
+
 ## 2026-12-06 continuation — Property Get ByRef error flows through caller Resume Next
 
 - Added `TestIndexedPropertyGetByRefAccessorErrorFlowsThroughResumeNext` in commit `01a3e2f7`.
