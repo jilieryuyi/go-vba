@@ -726,3 +726,93 @@ func TestNativeAutomationSafeArrayElementSerializesAgainstClose(t *testing.T) {
 	if got != 1 { t.Fatalf("SafeArrayDestroy calls=%d, want 1", got) }
 	if array.Pointer() != 0 { t.Fatal("Pointer remains non-zero after Close") }
 }
+
+
+func TestNativeAutomationSafeArrayElementSerializesAgainstTransfer(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+	}()
+
+	const pointer = uintptr(0x993300)
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	getStarted := make(chan struct{})
+	releaseGet := make(chan struct{})
+	safeArrayGetElementCall = func(got, _ uintptr, output uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer)
+		}
+		close(getStarted)
+		<-releaseGet
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout.vt = uint16(AutomationVTI4)
+		*(*int32)(unsafe.Pointer(&layout.alignment)) = 23
+		return 0
+	}
+	variantClearCall = func(uintptr) uintptr { return 0 }
+
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	var scope AutomationResourceScope
+	resource, err := scope.Own(array.Close)
+	if err != nil {
+		t.Fatal(err)
+	}
+	array.resource = resource
+
+	elementDone := make(chan error, 1)
+	go func() {
+		value, readErr := array.Element(0)
+		if readErr == nil && value.Value != int32(23) {
+			readErr = fmt.Errorf("element value=%v, want 23", value.Value)
+		}
+		elementDone <- readErr
+	}()
+	<-getStarted
+
+	type transferResult struct {
+		pointer uintptr
+		err     error
+	}
+	transferDone := make(chan transferResult, 1)
+	transferStarted := make(chan struct{})
+	go func() {
+		close(transferStarted)
+		transferred, transferErr := array.TransferToVariant()
+		transferDone <- transferResult{pointer: transferred, err: transferErr}
+	}()
+	<-transferStarted
+
+	select {
+	case result := <-transferDone:
+		t.Fatalf("ownership transferred during active Element: pointer=%#x err=%v", result.pointer, result.err)
+	case <-time.After(20 * time.Millisecond):
+	}
+
+	close(releaseGet)
+	if err := <-elementDone; err != nil {
+		t.Fatalf("Element: %v", err)
+	}
+	result := <-transferDone
+	if result.err != nil {
+		t.Fatalf("TransferToVariant: %v", result.err)
+	}
+	if result.pointer != pointer {
+		t.Fatalf("transferred pointer=%#x, want %#x", result.pointer, pointer)
+	}
+	if array.Pointer() != 0 {
+		t.Fatal("array still exposes pointer after transfer")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close after transfer: %v", err)
+	}
+}
