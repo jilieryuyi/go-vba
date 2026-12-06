@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
