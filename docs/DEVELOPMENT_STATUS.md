@@ -13674,3 +13674,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 提交：运行时修复 `878345b3`；回归测试 `495f433e`；开发记录 `bab1d8df`。
 - 尚未执行 gofmt / go test / race / vet；不能将提交视为测试通过。
 - 下一步：在真实 Go Runner 上执行该测试、Environment cleanup、indexed Property ByRef 和 panic unwind 回归，再执行全量测试、Race Detector 与 Vet。
+
+
+---
+
+## 2026-12-07 continuation — LValue 多失败项重试顺序
+
+- 继续审查上轮 `Environment.Close` 清理逻辑，发现多个快照同时 Release 失败时，失败子集按逆序收集后直接保存，会导致下一次 Close 再反向遍历时变成正序重试。
+- 修复：将失败子集恢复为原获取顺序保存，使每次 Close 都按逆获取顺序执行 Release。
+- 新增 `TestEnvironmentClosePreservesReverseOrderAcrossMultipleLValueRetries`：三个快照中后两个首次 Release 失败，断言首次顺序为 third/second/first，重试顺序仍为 third/second，且每个对象只成功释放一次。
+- 提交：运行时 `b32ff3d9`；测试 `51f6d718`；开发记录 `bc1d6032`。
+- 尚未执行 gofmt / go test / race / vet；本轮不能报告测试通过。
+- 下一步：真实 Runner 执行两个 LValue 清理回归及 indexed Property ByRef panic-unwind 测试，再运行全量测试、Race Detector、Vet。
