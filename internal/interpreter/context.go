@@ -1972,8 +1972,11 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	var moduleMemberName string
 	var referencedProjectTarget *EvaluationContext
 	if member, ok := call.Callee.(*ast.MemberExpression); ok {
-		if member == nil || member.Receiver == nil {
+		if member == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: invalid member call target", ErrUnsupportedMember)
+		}
+		if member.Receiver == nil && len(c.withStack) == 0 {
+			return runtime.Variant{}, fmt.Errorf("%w: implicit member call requires a With receiver", ErrUnsupportedMember)
 		}
 		// A project-qualified procedure has the shape
 		// ProjectAlias.ModuleName.ProcedureName. Resolve only this exact
@@ -2035,9 +2038,15 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			}
 		}
 		if moduleTarget == nil {
-			receiver, err := c.Evaluate(member.Receiver)
-			if err != nil {
-				return runtime.Variant{}, err
+			var receiver runtime.Variant
+			var err error
+			if member.Receiver == nil {
+				receiver = c.withStack[len(c.withStack)-1]
+			} else {
+				receiver, err = c.Evaluate(member.Receiver)
+				if err != nil {
+					return runtime.Variant{}, err
+				}
 			}
 			if receiver.Kind() == runtime.UserDefinedKind {
 				field, fieldErr := receiver.Field(member.Name)
