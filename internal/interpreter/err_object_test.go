@@ -1251,3 +1251,41 @@ func TestOnErrorGoToCanTargetNumericLineLabel(t *testing.T) {
 		t.Fatalf("handled = %d, want 720", got)
 	}
 }
+
+
+func TestGoSubCanTargetNumericLineAndReturnToCaller(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{"callerValue": true, "subValue": true} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"GoSub 100\n" +
+			"callerValue = 1\n" +
+			"GoTo Done\n" +
+			"100 subValue = 2\n" +
+			"Return\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute GoSub/Return: %v", err)
+	}
+	for name, want := range map[string]int64{"callerValue": 1, "subValue": 2} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("%s = %d, want %d", name, got, want)
+		}
+	}
+}
+
+func TestReturnWithoutGoSubReportsControlFlowError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	err := ctx.Execute(parseStatementsForContext("Return"))
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "without an active gosub") {
+		t.Fatalf("Execute Return without GoSub error = %v, want explicit control-flow error", err)
+	}
+}
