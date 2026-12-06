@@ -55,3 +55,16 @@ go vet ./...
 Cover the same panic boundary for a nested UDT field and a Host indexed
 property l-value. Inspect whether a Release failure during the unwind can
 coexist with a caller-visible ByRef write without losing either owner.
+
+### Nested UDT field panic coverage
+
+Added `TestNestedUDTFieldByRefMutationSurvivesHostPanicUnwind`. It passes a
+UDT field through two ByRef procedure frames, mutates it, then triggers a Host
+panic. The test checks that the caller's UDT field retains the write and that
+procedure/call state is restored.
+
+Commit: `672675be`.
+
+The remaining next step is the Host indexed-property l-value variant, with a
+Release failure during unwind where the fixture can exercise that ownership
+path without relying on ungrounded assumptions.
