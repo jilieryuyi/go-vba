@@ -93,3 +93,31 @@ func TestHostMemberCallRetainsFailedArgumentCleanupAcrossPanic(t *testing.T) {
 		t.Fatalf("final Release count = %d, want 1", state.releases)
 	}
 }
+
+func TestHostMemberCallReportsReleaseFailureAndContextCloseRetries(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 1}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	argument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&environmentOwnedObject{state: state}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = ctx.invokeHostMemberCall([]runtime.Variant{argument}, func() (runtime.Variant, error) {
+		return runtime.Long(42), nil
+	})
+	if err == nil {
+		t.Fatal("expected temporary argument Release failure")
+	}
+	if len(ctx.pendingVariantCleanup) == 0 {
+		t.Fatal("failed temporary argument cleanup was not retained")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close retry: %v", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("pending temporary cleanup entries after Close = %d, want 0", len(ctx.pendingVariantCleanup))
+	}
+	if state.releases != 1 {
+		t.Fatalf("final Release count = %d, want 1", state.releases)
+	}
+}
