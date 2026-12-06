@@ -9,6 +9,7 @@
 - [x] Retain stable UDT storage cells for writable With receivers and route leading-dot assignments through UDT field cells.
 - [x] Preserve UDT With storage-cell references through Resume Next continuation replay.
 - [x] Resolve indexed UDT array field reads and writes through implicit With members.
+- [x] Retain array-element storage identity for `With record.Items(index)` and nested UDT field writes.
 - [ ] Run focused tests and full Go 1.23 suites when Actions runners are available.
 
 ---
