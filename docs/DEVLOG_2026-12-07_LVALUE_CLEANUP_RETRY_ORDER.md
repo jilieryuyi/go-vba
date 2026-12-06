@@ -26,5 +26,5 @@ This could lose an owned COM reference and violate the intended contract: contin
 
 - Runtime fix: `878345b3dbef922fd7bfd526bea7782788c43ce1`.
 - Regression test: `15ea1b3b716c626d486f10a0d82bcdb3571dbf55`, import correction: `495f433eb0b1145b682f56ba7aecb4a0783d7857`.
-- Not execution-verified. The GitHub Actions runner-allocation failures documented in the current handoff remain the verification blocker. Do not claim gofmt, go test, race, or vet passed.
+- GitHub Actions run `47678125801` failed for both Windows native Automation and Go 1.23 jobs; the Jobs API returned `steps: null` and no log URLs. This does not establish a code failure or a test pass, and no gofmt / go test / race / vet execution is verified.
 - Next: run this focused regression with Environment cleanup / indexed Property ByRef / panic-unwind tests on a real Go runner, then run `go test ./...`, `go test -race ./...`, and `go vet ./...`.
