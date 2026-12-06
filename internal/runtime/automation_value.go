@@ -152,7 +152,9 @@ func (value AutomationValue) validateDepth(depth int) error {
 		if err != nil {
 			return fmt.Errorf("VT_BYREF reference read: %w", err)
 		}
-		defer CloseOwnedAutomationValue(current)
+		if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
+			defer CloseOwnedAutomationValue(current)
+		}
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 			return fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
 		}
