@@ -101,3 +101,7 @@ Both calls put a side-effecting function in the first positional index and then 
 ## CI status for invalid named-index preflight batch
 
 The test commit `84777606` triggered workflow run `47627341662` (run 10259). Both Go 1.23 jobs concluded failure, but the Jobs API returned `steps: null` and no per-job log URLs. There is no actionable compiler or test output, so this batch remains unverified and the workflow conclusion alone is not evidence of a source-level failure.
+
+## Duplicate names and positional-after-named setter calls
+
+Commit `f1621722` adds `TestIndexedPropertySetterInvalidArgumentOrderingDoesNotEvaluateExpressions`. It exercises four invalid indexed setter shapes: duplicate named indices and positional-after-named indices for both Property Let and Property Set. Every supplied index expression increments a shared counter; Property Set's final object expression increments it too. The test expects the shared planner's wrong-number-of-arguments error and verifies that the counter remains zero for every case.
