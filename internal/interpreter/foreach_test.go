@@ -1031,3 +1031,66 @@ func TestDoContainingForEachResumeNextHonorsExitDo(t *testing.T) {
 		t.Fatal("Do Resume Next with nested Exit Do left a stale continuation")
 	}
 }
+
+
+func TestForContainingForEachResumeNextPreservesBothLoopLevels(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"outerIndex": runtime.Long(0),
+		"item": runtime.Long(0),
+		"count": runtime.Long(0),
+		"tailCount": runtime.Long(0),
+		"outerCount": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For outerIndex = 1 To 2\n" +
+			"  For Each item In items\n" +
+			"    count = count + 1\n" +
+			"    If outerIndex = 1 Then\n" +
+			"      If item = 1 Then\n" +
+			"        missingInsideMixedLoops = 1\n" +
+			"      End If\n" +
+			"    End If\n" +
+			"    tailCount = tailCount + 1\n" +
+			"  Next item\n" +
+			"  outerCount = outerCount + 1\n" +
+			"Next outerIndex\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should restore mixed For/For Each continuations: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"count": 4,
+		"tailCount": 4,
+		"outerCount": 2,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 2 {
+		t.Fatalf("VBAForEach called %d times, want once per outer iteration (2)", collection.calls)
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler should be inactive after mixed-loop Resume Next")
+	}
+}
