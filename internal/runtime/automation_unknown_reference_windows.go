@@ -51,7 +51,7 @@ func (reference *NativeAutomationUnknownReference) AddRefPointer() (uintptr, err
 	reference.mu.Lock()
 	defer reference.mu.Unlock()
 	if reference.closed || reference.pointer == 0 { return 0, fmt.Errorf("IUnknown reference is closed") }
-	if err := addRefNativeAutomationDispatch(reference.pointer); err != nil { return 0, err }
+	if err := addRefNativeAutomationInterface(reference.pointer); err != nil { return 0, err }
 	runtime.KeepAlive(reference)
 	return reference.pointer, nil
 }
