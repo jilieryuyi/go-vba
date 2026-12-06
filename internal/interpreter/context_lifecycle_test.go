@@ -460,3 +460,34 @@ func TestContextCloseReleasesSelfReferenceWithoutReentrantDeadlock(t *testing.T)
 	if err := ctx.Close(); err != nil { t.Fatalf("Close: %v", err) }
 	if !instance.disposed || instance.references != 0 || terminationCalls != 1 { t.Fatalf("self-reference cleanup: disposed=%v refs=%d terminate=%d", instance.disposed, instance.references, terminationCalls) }
 }
+
+func TestEnvironmentReplacementRetainsSameClassObjectBeforeReleasingOldSlot(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "SameIdentityAssignmentClass", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New SameIdentityAssignmentClass"))
+	if err != nil { t.Fatal(err) }
+	object, _ := value.Object()
+	instance := object.(*classInstance)
+	env := NewEnvironment()
+	if err := env.Declare("first", value, false); err != nil { t.Fatal(err) }
+	if err := env.Declare("second", value, false); err != nil { t.Fatal(err) }
+	if instance.references != 2 { t.Fatalf("initial references = %d, want 2", instance.references) }
+
+	// Replacing one slot with the exact same object must retain the incoming
+	// reference before releasing the previous slot's reference.
+	if err := env.Assign("first", value, ast.SetAssignment); err != nil { t.Fatal(err) }
+	if instance.references != 2 || instance.disposed {
+		t.Fatalf("same-identity replacement: refs=%d disposed=%v", instance.references, instance.disposed)
+	}
+	if err := env.Assign("second", runtime.Nothing(), ast.SetAssignment); err != nil { t.Fatal(err) }
+	if instance.references != 1 || instance.disposed {
+		t.Fatalf("Set Nothing: refs=%d disposed=%v", instance.references, instance.disposed)
+	}
+	if err := env.Close(); err != nil { t.Fatal(err) }
+	if instance.references != 0 || !instance.disposed {
+		t.Fatalf("scope close: refs=%d disposed=%v", instance.references, instance.disposed)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
