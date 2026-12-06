@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — exercise generic COM reference concurrency
+
+- Added concurrent Windows/amd64 fixture coverage for `NativeAutomationInterfaceReference.QueryInterface` racing with `Close`. A query either acquires a separately owned reference before Close or receives the closed-state error; successful child references are always closed.
+- Added a 32-goroutine concurrent Close regression proving the wrapper releases its single owned COM reference exactly once.
+- Made fixture reference-count increments/decrements atomic so the new concurrency tests do not introduce a data race in the fake COM object.
+- Commit: `f1dae9a4`.
+- CI run `47632294634` completed as failure, but both jobs have no runner steps/logs. This is not evidence of a test failure or pass; Windows race behavior remains unverified until a runner executes the tests.
+- Next: inspect and test the `AutomationResourceScope.Own` / `Register` race boundary, then connect generic interface references to AutomationValue conversion with explicit ownership-transfer semantics.
+
+---
+
 ## 2026-12-06 continuation — make generic COM interface references queryable
 
 - Added `NativeAutomationInterfaceReference.QueryInterface`, allowing an arbitrary-IID reference to query another IID while retaining a separately owned generic wrapper.
