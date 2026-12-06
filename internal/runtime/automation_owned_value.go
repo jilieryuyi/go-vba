@@ -117,17 +117,46 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 		}
 		return AutomationValue{}, errors.Join(fmt.Errorf("Automation owned value is closed"), cleanupErr)
 	}
-	defer owned.mu.Unlock()
 	previous := owned.value
-	for _, resource := range owned.resources {
-		if err := resource.Disown(); err != nil {
-			return AutomationValue{}, fmt.Errorf("transfer previous Automation value ownership: %w", err)
+	if err := disownAutomationResources(owned.resources); err != nil {
+		owned.mu.Unlock()
+		cleanupErr := scope.Close()
+		if cleanupErr != nil {
+			owned.mu.Lock()
+			owned.pendingCleanup = append(owned.pendingCleanup, scope)
+			owned.mu.Unlock()
 		}
+		return AutomationValue{}, errors.Join(fmt.Errorf("transfer previous Automation value ownership: %w", err), cleanupErr)
 	}
 	owned.value = replacement
 	owned.cleanup = scope
 	owned.resources = resources
+	owned.mu.Unlock()
 	return previous, nil
+}
+
+
+func disownAutomationResources(resources []*AutomationResource) error {
+	locked := make([]*AutomationResource, 0, len(resources))
+	for _, resource := range resources {
+		if resource == nil { continue }
+		resource.mu.Lock()
+		locked = append(locked, resource)
+	}
+	for _, resource := range locked {
+		if resource.closing {
+			for i:=len(locked)-1;i>=0;i-- { locked[i].mu.Unlock() }
+			return fmt.Errorf("Automation resource is currently closing")
+		}
+	}
+	for _, resource := range locked {
+		if !resource.done {
+			resource.done = true
+			resource.cleanup = nil
+		}
+	}
+	for i:=len(locked)-1;i>=0;i-- { locked[i].mu.Unlock() }
+	return nil
 }
 
 // Take transfers the currently owned value to the caller without cloning.
@@ -144,10 +173,8 @@ func (owned *AutomationOwnedValue) Take() (AutomationValue, error) {
 	if owned.activeSnapshots > 0 {
 		return AutomationValue{}, fmt.Errorf("Automation owned value has active snapshots")
 	}
-	for _, resource := range owned.resources {
-		if err := resource.Disown(); err != nil {
-			return AutomationValue{}, fmt.Errorf("take Automation value ownership: %w", err)
-		}
+	if err := disownAutomationResources(owned.resources); err != nil {
+		return AutomationValue{}, fmt.Errorf("take Automation value ownership: %w", err)
 	}
 	value := owned.value
 	owned.value = AutomationValue{}
