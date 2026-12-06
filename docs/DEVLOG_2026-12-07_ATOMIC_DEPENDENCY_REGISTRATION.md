@@ -31,3 +31,8 @@ The implementation and regression test are committed. This environment has not e
 - Add a deterministic race test for prerequisite Disown/Transfer versus OwnAfter registration.
 - Add three-level dependency failure/retry coverage with multiple WaitForClose observers.
 - Verify the stable lock ordering under go test -race.
+
+
+## Lock-order follow-up
+
+A follow-up audit found that group transfers may lock multiple resources in caller-supplied order. To prevent an inverse multi-resource lock order between a transfer and OwnAfter, OwnAfter now also holds the shared ownership-transfer mutex while acquiring its sorted prerequisite locks and the scope lock. This serializes dependency registration against TransferTo/TransferResourcesTo while preserving the established resource-to-scope order. Follow-up commit: 36a905952fd9aeb6c006c20681587f32430d7d9c.
