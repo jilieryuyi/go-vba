@@ -1851,3 +1851,8 @@ Next:
 - This exercises the real native `Invoke` path and its `errors.Join(invokeErr, byRefErr, ...)` aggregation. It complements existing failed-HRESULT output publication tests and the earlier per-argument sync-continuation test.
 - No local Windows Go test was executed; inspect CI for commit `5b3d4688` and report only observable evidence.
 - Next: review cleanup behavior when `Sync()` itself fails while converting native output (before caller writeback), especially BSTR/SAFEARRAY/IDispatch ownership. Avoid assuming cleanup is complete from the refcount-only assertion.
+
+
+### CI follow-up — 2026-12-06
+
+- Workflow run `47595428353` for commit `daf72a014d01f5367d45e729584ee380e9cc4dd9` has completed with failure in both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` jobs. The GitHub job response exposes `steps=null` and no logs URL, so the failure remains unclassified (runner/setup/infrastructure versus code); it does not establish that tests executed. Both recent code commits remain unverified pending a runner with usable logs or a local Windows amd64 execution.
