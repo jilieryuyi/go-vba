@@ -235,13 +235,18 @@ func (value AutomationValue) validateDepth(depth int) error {
 		if err != nil {
 			return fmt.Errorf("VT_BYREF reference read: %w", err)
 		}
-		if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
-			defer CloseOwnedAutomationValue(current)
-		}
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
-			return fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
+			validationErr := fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
+			if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
+				return errors.Join(validationErr, CloseOwnedAutomationValue(current))
+			}
+			return validationErr
 		}
-		return current.Validate()
+		validationErr := current.Validate()
+		if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
+			return errors.Join(validationErr, CloseOwnedAutomationValue(current))
+		}
+		return validationErr
 	}
 	if value.Reference != nil {
 		return fmt.Errorf("non-ByRef Automation value must not carry a reference cell")
