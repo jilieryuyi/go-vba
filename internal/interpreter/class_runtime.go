@@ -1125,15 +1125,17 @@ func (lease *classInstanceReferenceLease) Close() error {
 		return nil
 	}
 	lease.mu.Lock()
-	defer lease.mu.Unlock()
 	if lease.closed {
+		lease.mu.Unlock()
 		return nil
 	}
 	instance := lease.instance
+	shouldDispose := false
 	if !lease.decremented {
 		instance.referenceMu.Lock()
 		if instance.references <= 0 {
 			instance.referenceMu.Unlock()
+			lease.mu.Unlock()
 			return fmt.Errorf("class instance %s reference count underflow", instance.className())
 		}
 		instance.references--
@@ -1141,28 +1143,32 @@ func (lease *classInstanceReferenceLease) Close() error {
 		if instance.references == 0 {
 			instance.referenceDisposing = true
 		}
-		shouldDispose := instance.referenceDisposing
+		shouldDispose = instance.referenceDisposing
 		instance.referenceMu.Unlock()
-		if !shouldDispose {
-			lease.closed = true
-			return nil
-		}
 	} else {
 		instance.referenceMu.Lock()
-		shouldDispose := instance.referenceDisposing && instance.references == 0
+		shouldDispose = instance.referenceDisposing && instance.references == 0
 		instance.referenceMu.Unlock()
-		if !shouldDispose {
-			lease.closed = true
-			return nil
-		}
+	}
+	lease.mu.Unlock()
+
+	if !shouldDispose {
+		lease.mu.Lock()
+		lease.closed = true
+		lease.mu.Unlock()
+		return nil
 	}
 	if err := instance.dispose(); err != nil {
 		// The reference decrement is committed. Keep the lease retryable so
 		// failed Environment cleanup can retry disposal without decrementing
-		// the count a second time.
+		// the count a second time. Do not hold the lease lock while executing
+		// Class_Terminate or closing fields: those operations can release this
+		// very lease through a self-reference.
 		return err
 	}
+	lease.mu.Lock()
 	lease.closed = true
+	lease.mu.Unlock()
 	return nil
 }
 
