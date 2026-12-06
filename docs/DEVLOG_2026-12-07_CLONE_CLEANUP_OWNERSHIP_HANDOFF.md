@@ -44,3 +44,12 @@ Actions run `47679909296` reports Linux Go 1.23 and Windows native Automation jo
 - Audit remaining `CloneOwnedObjectReferences` call sites outside context.go and environment.go for the same ownership transfer requirement.
 - Review the order between pending clone cleanup, variable cleanup, and parent scope teardown.
 - Continue the panic/reentrancy contract audit for Host adapter retain/release callbacks.
+
+
+## Follow-up audit and corrections
+
+- Audited the interpreter's other clone boundary in `host_member_ownership.go`: the existing `EvaluationContext.cloneOwnedObjectReferences` helper already safely converts host clone panics and adopts pending cleanup handles. Updated the Host argument and procedure return call sites to use this shared boundary rather than duplicating the handoff logic.
+- Completed the missed `Environment.GetOwned` handoff and added `TestEnvironmentGetOwnedRetainsFailedPartialCloneCleanup`. The test verifies that a failed snapshot rollback is retried during Environment.Close while the environment's original owned reference is also released exactly once.
+- Context ownership regression now exercises `ctx.cloneOwnedObjectReferences` directly.
+- Follow-up commits: `15979e59e949e26f75149f00efa293c665514f0a` (GetOwned handoff), `45536df5a744a9ad51de542584458d9dc544edc6` (GetOwned regression), `ba4e8a3a649a6377e5cf2785c29822acc911c9a4` (Context helper regression), `07c469265b22d957950d83d7b56199cc79468f34` (procedure return uses shared cleanup boundary), `fa83b6f183bca2eb97b447f5dec619f8352de0e6` and `3b84db33d094b3126f1caefdb370a24fdd86aec9` (boundary refactor).
+- Actions run `47680382517`: Linux Go 1.23 and Windows native Automation jobs both show failure, but steps are null and logs are unavailable. No execution-level test result can be established.
