@@ -13291,3 +13291,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Previous commits `7f9b1e0a` and `e408765d` preserve successful-leaf progress and cover nested retry without double-releasing successful siblings.
 - Latest workflow: 47644007196 completed/failure. Test execution remains unverified; GitHub job detail endpoints have returned null step data.
 - Concurrency contract remains to be documented: direct aliases share mutable cleanup state and are not safe for concurrent mutation/close without external synchronization.
+
+
+## 2026-12-06 continuation — assignment progress and retry semantics
+
+- `59c4646c` changes `SetArrayAt` and `SetField` so a pending cleanup failure is reported but does not block an otherwise valid new assignment. New values are still retained before commit; if retaining the replacement fails, the pending-cleanup error is joined with the retain error and the current value remains unchanged.
+- `0089dc2d` adds `TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing`: two consecutive transient release failures are surfaced, the second requested value is nevertheless committed, and a later assignment recovers after the pending release succeeds.
+- Earlier commits `4f73c0fb` and `b15915f8` ensure cleanup state is initialized before direct value aliases can be made; `7f9b1e0a` / `e408765d` preserve per-leaf cleanup progress in nested composites.
+- Latest workflow: 47644191319 completed/failure. Job details: Windows native Automation (Go 1.23) failure steps=unavailable; Test (Go 1.23) failure steps=unavailable. Test execution is not confirmed.
