@@ -4328,3 +4328,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation commit: `8afe1fc21a96a91e14f8e82507c2aa44d5a5816a`; regression test commit: `ba15404807331381503b5aec8a0fa9b241da9243`.
 - Devlog: `docs/DEVLOG_2026-12-07_NATIVE_INVOKE_SCOPE_LEASE.md` (commit `9d9ee9894da8250321adc53948097e235f5b557a`).
 - Windows/amd64 execution remains pending an allocated runner; no pass is claimed.
+
+
+## 2026-12-07 continuation — Native Invoke lease failure paths
+
+- Added `TestInvokeNativeAutomationDispatchReleasesScopeLeaseOnFailure` for missing Invoke vtable entry and native `E_FAIL` return. Both assert the error path releases the `BeginUse` lease, `scope.Close` completes promptly, and all temporary resources are cleared.
+- Test commit: `b9b6feafc01c35a6c03ecca98e091791c5342205`.
+- Devlog: `docs/DEVLOG_2026-12-07_NATIVE_INVOKE_LEASE_FAILURES.md` (commit `c575cc3d9d2ce50ad9f92eb252cbdea0fc212cbe`).
+- Windows/amd64 execution remains pending; no test pass is claimed.
