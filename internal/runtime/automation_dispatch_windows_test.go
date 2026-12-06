@@ -694,3 +694,33 @@ func TestBuildNativeDISPPARAMSUnknownByRefUsesOwnedReferenceCell(t *testing.T) {
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
 
+
+
+func TestNativeDISPPARAMSByRefDecodeFailurePublishesNoOwnedCells(t *testing.T) {
+	left, err := NewAutomationOwnedReferenceCell("dispatch/batch/left", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	right, err := NewAutomationOwnedReferenceCell("dispatch/batch/right", AutomationValue{VARTYPE: AutomationVTVariant, Value: int32(2)})
+	if err != nil { t.Fatal(err) }
+
+	var first [8]byte
+	binary.LittleEndian.PutUint32(first[:4], 101)
+	invalidVariant := nativeVARIANTARGLayout{vt: 0x7fff}
+	arguments := &NativeAutomationDispatchParameters{byReferences: []*NativeAutomationByRefArgument{
+		{cell: left, ownedCell: left, base: AutomationVTI4, pointer: uintptr(unsafe.Pointer(&first[0]))},
+		{cell: right, ownedCell: right, base: AutomationVTVariant, pointer: uintptr(unsafe.Pointer(&invalidVariant))},
+	}}
+	if err := arguments.SyncByReferences(); err == nil {
+		t.Fatal("SyncByReferences accepted an unsupported later VARIANT")
+	}
+
+	for _, item := range []struct{ cell *AutomationOwnedReferenceCell; want int32 }{{left, 1}, {right, 2}} {
+		got, _, readErr := item.cell.Read()
+		if readErr != nil { t.Fatal(readErr) }
+		if got.Value != item.want {
+			t.Fatalf("cell %q was partially published: got %#v, want %d", item.cell.Identity(), got.Value, item.want)
+		}
+		if closeErr := CloseOwnedAutomationValue(got); closeErr != nil { t.Fatal(closeErr) }
+	}
+	if err := left.Close(); err != nil { t.Fatal(err) }
+	if err := right.Close(); err != nil { t.Fatal(err) }
+}
