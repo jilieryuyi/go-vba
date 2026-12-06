@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — With + For Each control-flow coverage
+
+- Added source-level regression coverage for Exit For inside With nested in For Each, including enumerator call count, post-loop continuation, and receiver-stack cleanup.
+- Added nested With inside For Each + Resume Next coverage, checking that both outer and inner receivers remain correct across repeated fault recovery.
+- Tests are committed but not yet executed. The prior Actions retry failed before runner allocation (runner_id=0, empty steps); do not mark these tests as passing.
+- Detailed record: `docs/DEVLOG_2026-12-06_WITH_FOREACH_CONTROL.md`.
+
+---
+
 ## 2026-12-06 continuation — With execution and Resume context
 
 - Added With statement execution with a receiver stack; nested With blocks shadow and restore the previous receiver.
