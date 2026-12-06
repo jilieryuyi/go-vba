@@ -2,6 +2,8 @@ package interpreter
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync"
@@ -208,5 +210,184 @@ func TestAtomicHostTransactionsConcurrentPartiallyOverlappingSetsCommitAtomicall
 	}
 	if !reflect.DeepEqual(coordinator.versions, wantVersions[winner]) {
 		t.Fatalf("published versions = %#v, want complete winning transaction %d: %#v", coordinator.versions, winner+1, wantVersions[winner])
+	}
+}
+
+
+// concurrentContractCoordinator is a race-safe test adapter that exercises
+// the public concurrency promise across independent transaction instances.
+// Unlike atomicHostTransactionCoordinator, every shared field is protected so
+// the race detector can observe the adapter contract rather than fixture races.
+type concurrentContractCoordinator struct {
+	mu sync.Mutex
+	values map[string]runtime.Variant
+	versions map[string]uint64
+	beginCalls int
+	commitCalls int
+	closeCalls int
+}
+
+type concurrentContractTransaction struct {
+	owner *concurrentContractCoordinator
+	snapshot map[string]runtime.Variant
+	versions map[string]uint64
+	allowed map[string]bool
+	staged map[string]runtime.Variant
+	terminal bool
+}
+
+func (c *concurrentContractCoordinator) Identity() string { return "concurrent-contract-coordinator" }
+
+func (c *concurrentContractCoordinator) Begin(_ context.Context, _ string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.beginCalls++
+	tx := &concurrentContractTransaction{
+		owner: c, snapshot: make(map[string]runtime.Variant, len(locations)),
+		versions: make(map[string]uint64, len(locations)),
+		allowed: make(map[string]bool, len(locations)),
+		staged: make(map[string]runtime.Variant),
+	}
+	for _, location := range locations {
+		if location.Identity == "" || tx.allowed[location.Identity] {
+			return nil, fmt.Errorf("invalid or duplicate location %q", location.Identity)
+		}
+		tx.allowed[location.Identity] = true
+		tx.snapshot[location.Identity] = c.values[location.Identity].Clone()
+		tx.versions[location.Identity] = c.versions[location.Identity]
+	}
+	return tx, nil
+}
+
+func (tx *concurrentContractTransaction) Read(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	if tx.terminal || !tx.allowed[location.Identity] {
+		return runtime.Variant{}, fmt.Errorf("invalid transaction read %q", location.Identity)
+	}
+	if value, ok := tx.staged[location.Identity]; ok {
+		return value.Clone(), nil
+	}
+	return tx.snapshot[location.Identity].Clone(), nil
+}
+
+func (tx *concurrentContractTransaction) Stage(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+	if tx.terminal || !tx.allowed[location.Identity] {
+		return fmt.Errorf("invalid transaction stage %q", location.Identity)
+	}
+	tx.staged[location.Identity] = value.Clone()
+	return nil
+}
+
+func (tx *concurrentContractTransaction) Commit(_ context.Context) error {
+	if tx.terminal {
+		return errors.New("transaction already terminal")
+	}
+	tx.owner.mu.Lock()
+	defer tx.owner.mu.Unlock()
+	for identity, version := range tx.versions {
+		if tx.owner.versions[identity] != version {
+			tx.terminal = true
+			return fmt.Errorf("%w at %q", runtime.ErrHostArgumentTransactionConflict, identity)
+		}
+	}
+	for identity, value := range tx.staged {
+		tx.owner.values[identity] = value.Clone()
+		tx.owner.versions[identity]++
+	}
+	tx.owner.commitCalls++
+	tx.terminal = true
+	return nil
+}
+
+func (tx *concurrentContractTransaction) Rollback(context.Context) error {
+	if tx.terminal {
+		return errors.New("transaction already terminal")
+	}
+	tx.terminal = true
+	return nil
+}
+
+func (tx *concurrentContractTransaction) Close() error {
+	tx.owner.mu.Lock()
+	defer tx.owner.mu.Unlock()
+	tx.owner.closeCalls++
+	return nil
+}
+
+func TestHostTransactionCoordinatorSupportsConcurrentIndependentLifecycles(t *testing.T) {
+	const transactionCount = 48
+	coordinator := &concurrentContractCoordinator{
+		values: make(map[string]runtime.Variant, transactionCount),
+		versions: make(map[string]uint64, transactionCount),
+	}
+	for i := 0; i < transactionCount; i++ {
+		identity := fmt.Sprintf("cell-%02d", i)
+		coordinator.values[identity] = runtime.Long(int64(i))
+		coordinator.versions[identity] = 1
+	}
+
+	start := make(chan struct{})
+	errs := make(chan error, transactionCount)
+	var workers sync.WaitGroup
+	for i := 0; i < transactionCount; i++ {
+		identity := fmt.Sprintf("cell-%02d", i)
+		workers.Add(1)
+		go func(identity string, increment int64) {
+			defer workers.Done()
+			<-start
+			location := runtime.HostArgumentTransactionLocation{Identity: identity, Handle: "opaque:" + identity}
+			raw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{location})
+			if err != nil {
+				errs <- fmt.Errorf("Begin %s: %w", identity, err)
+				return
+			}
+			tx := raw.(*concurrentContractTransaction)
+			value, err := tx.Read(context.Background(), location)
+			if err == nil {
+				var current int64
+				current, err = value.Int64()
+				if err == nil {
+					err = tx.Stage(context.Background(), location, runtime.Long(current+increment))
+				}
+			}
+			if err == nil {
+				err = tx.Commit(context.Background())
+			} else {
+				_ = tx.Rollback(context.Background())
+			}
+			closeErr := tx.Close()
+			if err != nil || closeErr != nil {
+				errs <- fmt.Errorf("transaction %s: %w", identity, errors.Join(err, closeErr))
+				return
+			}
+			errs <- nil
+		}(identity, int64(100))
+	}
+	close(start)
+	workers.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Error(err)
+		}
+	}
+
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	if coordinator.beginCalls != transactionCount || coordinator.commitCalls != transactionCount || coordinator.closeCalls != transactionCount {
+		t.Fatalf("Begin/Commit/Close calls = %d/%d/%d, want %d each",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.closeCalls, transactionCount)
+	}
+	for i := 0; i < transactionCount; i++ {
+		identity := fmt.Sprintf("cell-%02d", i)
+		got, err := coordinator.values[identity].Int64()
+		if err != nil {
+			t.Fatalf("read %s: %v", identity, err)
+		}
+		if want := int64(i) + 100; got != want {
+			t.Errorf("%s = %d, want %d", identity, got, want)
+		}
+		if coordinator.versions[identity] != 2 {
+			t.Errorf("%s version = %d, want 2", identity, coordinator.versions[identity])
+		}
 	}
 }
