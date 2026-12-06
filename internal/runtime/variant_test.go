@@ -1950,3 +1950,65 @@ func TestObjectReferenceReleaseDoesNotHoldLockAcrossHostCallback(t *testing.T) {
 		t.Fatalf("repeated release after completion: %v", err)
 	}
 }
+
+
+type blockingReleaseState struct {
+	started chan struct{}
+	continueClose chan struct{}
+	releases atomic.Int32
+}
+
+type blockingReleaseObject struct {
+	state *blockingReleaseState
+}
+
+func (o *blockingReleaseObject) CloneAutomationObjectReference() (Object, error) {
+	return &blockingReleaseObject{state:o.state}, nil
+}
+
+func (o *blockingReleaseObject) Close() error {
+	o.state.releases.Add(1)
+	select {
+	case <-o.state.started:
+	default:
+		close(o.state.started)
+	}
+	<-o.state.continueClose
+	return nil
+}
+
+func TestSharedVariantContainerRejectsConcurrentCloseWithoutRacing(t *testing.T) {
+	state := &blockingReleaseState{
+		started: make(chan struct{}),
+		continueClose: make(chan struct{}),
+	}
+	owned, err := CloneOwnedObjectReferences(Array([]Variant{
+		ObjectValue(&blockingReleaseObject{state:state}),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	alias := owned
+	firstDone := make(chan error, 1)
+	go func() {
+		firstDone <- CloseOwnedObjectReferences(owned)
+	}()
+	<-state.started
+
+	if err := CloseOwnedObjectReferences(alias); !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("concurrent alias Close error = %v, want ErrObjectReferenceReleaseInProgress", err)
+	}
+	close(state.continueClose)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if got := state.releases.Load(); got != 1 {
+		t.Fatalf("release count = %d, want exactly 1", got)
+	}
+	if err := CloseOwnedObjectReferences(alias); err != nil {
+		t.Fatalf("Close after completion: %v", err)
+	}
+	if got := state.releases.Load(); got != 1 {
+		t.Fatalf("completed shared container released again: %d", got)
+	}
+}
