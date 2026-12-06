@@ -232,6 +232,7 @@ func ArrayWithLowerBound(v []Variant, lower int64) Variant {
 		out[i] = v[i].Clone()
 	}
 	return Variant{
+		cleanup: &objectReferenceCleanupState{},
 		kind: ArrayKind, array: out,
 		arrayBounds:  []ArrayBound{{Lower: lower, Upper: lower + int64(len(out)) - 1}},
 		arrayDefault: variantPointer(Empty()),
@@ -243,7 +244,7 @@ func UnallocatedArray() Variant { return UnallocatedArrayWithDefault(Empty()) }
 
 // UnallocatedArrayWithDefault preserves the element default type for later ReDim.
 func UnallocatedArrayWithDefault(initial Variant) Variant {
-	return Variant{kind: ArrayKind, arrayDefault: variantPointer(initial)}
+	return Variant{cleanup: &objectReferenceCleanupState{}, kind: ArrayKind, arrayDefault: variantPointer(initial)}
 }
 
 // ArrayWithBounds allocates a row-major array with inclusive bounds.
@@ -257,6 +258,7 @@ func ArrayWithBounds(bounds []ArrayBound, initial Variant) (Variant, error) {
 		values[i] = initial.Clone()
 	}
 	return Variant{
+		cleanup: &objectReferenceCleanupState{},
 		kind: ArrayKind, array: values,
 		arrayBounds:  append([]ArrayBound(nil), bounds...),
 		arrayDefault: variantPointer(initial),
@@ -597,6 +599,7 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 		return Variant{}, fmt.Errorf("retain ReDim element default: %w", err)
 	}
 	next := Variant{
+		cleanup: &objectReferenceCleanupState{},
 		kind: ArrayKind,
 		array: make([]Variant, total),
 		arrayBounds: append([]ArrayBound(nil), bounds...),
@@ -746,7 +749,7 @@ func UserDefinedValueWithIdentity(typeName, identity string, fields map[string]V
 	for k, v := range fields {
 		out[k] = v.Clone()
 	}
-	return Variant{kind: UserDefinedKind, udtName: typeName, udtIdentity: identity, fields: out}
+	return Variant{cleanup: &objectReferenceCleanupState{}, kind: UserDefinedKind, udtName: typeName, udtIdentity: identity, fields: out}
 }
 
 // UserDefinedTypeIdentity returns the stable declaration identity, or an
@@ -1039,13 +1042,14 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (
 			return Variant{}, err
 		}
 		if len(bounds) == 0 {
-			return Variant{kind: ArrayKind, arrayDefault: &clonedDefault}, nil
+			return Variant{cleanup: &objectReferenceCleanupState{}, kind: ArrayKind, arrayDefault: &clonedDefault}, nil
 		}
 		elements, err := value.Elements()
 		if err != nil {
 			return Variant{}, err
 		}
 		out := Variant{
+			cleanup: &objectReferenceCleanupState{},
 			kind: ArrayKind,
 			array: make([]Variant, len(elements)),
 			arrayBounds: append([]ArrayBound(nil), bounds...),
@@ -1074,7 +1078,7 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (
 		}
 		typeName, _ := value.UserDefinedTypeName()
 		identity, _ := value.UserDefinedTypeIdentity()
-		return Variant{kind: UserDefinedKind, udtName: typeName, udtIdentity: identity, fields: clonedFields}, nil
+		return Variant{cleanup: &objectReferenceCleanupState{}, kind: UserDefinedKind, udtName: typeName, udtIdentity: identity, fields: clonedFields}, nil
 	default:
 		return value.Clone(), nil
 	}
@@ -1157,6 +1161,9 @@ func closeOwnedObjectReferencesInPlace(value *Variant) error {
 func (v Variant) Clone() Variant {
 	out := v
 	out.cleanup = nil
+	if v.kind == ArrayKind || v.kind == UserDefinedKind {
+		out.cleanup = &objectReferenceCleanupState{}
+	}
 	out.objectLease = nil
 	out.objectOwned = false
 	if v.decimal != nil {
