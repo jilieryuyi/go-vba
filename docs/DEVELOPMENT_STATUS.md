@@ -1,3 +1,12 @@
+## 2026-12-06 — CoClass activation metadata isolation and cross-library interfaces
+
+- Added a detached `CoClassActivation.clone()` snapshot for each host factory invocation. The runtime validates against its private registration metadata, preventing host callbacks from mutating interface identity/name slices to bypass validation.
+- Added a mutation-bypass regression: a factory rewrites the additional interface metadata and returns an object missing that interface; activation must reject it.
+- Added cross-library coverage for default, additional, and source interfaces referenced from another registered Type Library. Exact identity and flags are checked; source interfaces remain separate from ordinary membership validation.
+- Commits: `6b2cf750`, `39e28046`, `6ee15209`; devlog `e6ffc779`.
+- CI run `47589091430` for the cross-library regression commit was queued when recorded. Recheck its result before treating the batch as verified.
+- Next: extract one canonical Type Library reference resolver shared by CoClass factory registration, external type registration, and identity graph construction; then address inherited-member ambiguity and source-interface connection-point contracts.
+
 ## 2026-12-06 — Validate all CoClass implemented interfaces during activation
 
 - Factory activation now validates every ordinary implemented interface, not only the default interface. It prefers exact identity membership; a per-interface identity provider must return the expected canonical key; name-only fallback is allowed only when the name is unambiguous.
