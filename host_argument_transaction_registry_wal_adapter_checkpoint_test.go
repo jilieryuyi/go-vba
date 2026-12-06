@@ -17,14 +17,18 @@ func TestWALHostArgumentTransactionOperationRegistryCheckpointPreservesOperation
 	if err != nil || !created || prepared.State != HostArgumentTransactionResolutionPrepared {
 		t.Fatalf("Reserve = (%+v, %v, %v)", prepared, created, err)
 	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
 	committed, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
-		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitted, "checkpoint-result")
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted, "checkpoint-result")
 	if err != nil {
 		t.Fatal(err)
 	}
 	sequence, err := registry.Checkpoint()
-	if err != nil || sequence != 2 {
-		t.Fatalf("Checkpoint sequence=%d err=%v, want 2", sequence, err)
+	if err != nil || sequence != 3 {
+		t.Fatalf("Checkpoint sequence=%d err=%v, want 3", sequence, err)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
