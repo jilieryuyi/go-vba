@@ -182,7 +182,10 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 			return clearTemporaryNativeVariant(&native, fmt.Sprintf("temporary SAFEARRAY element %d", flatIndex))
 		})
 		if ownErr != nil {
-			return nil, errors.Join(ownErr, clearTemporaryNativeVariant(&native, fmt.Sprintf("temporary SAFEARRAY element %d", flatIndex)))
+			// Own already attempted cleanup for a closed scope. A failed
+			// late registration remains retained by the scope for a later
+			// Close retry; clearing here would retry the same VARIANT twice.
+			return nil, ownErr
 		}
 		hr := safeArrayPutElementCall(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
 		runtime.KeepAlive(indices)
@@ -202,8 +205,8 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 func safeArrayIndices(flat int, bounds []ArrayBound) []int32 {
 	indices := make([]int32, len(bounds))
 	remaining := flat
-	for dimension := len(bounds)-1; dimension >= 0; dimension-- {
-		width := int(bounds[dimension].Upper-bounds[dimension].Lower+1)
+	for dimension := len(bounds) - 1; dimension >= 0; dimension-- {
+		width := int(bounds[dimension].Upper - bounds[dimension].Lower + 1)
 		offset := 0
 		if width > 0 {
 			offset = remaining % width
@@ -367,4 +370,3 @@ func (array *NativeAutomationSafeArray) Close() error {
 
 // NativeSAFEARRAYBoundSize reports the Windows SAFEARRAYBOUND ABI size.
 func NativeSAFEARRAYBoundSize() uintptr { return unsafe.Sizeof(nativeSAFEARRAYBOUND{}) }
-
