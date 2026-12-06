@@ -2554,8 +2554,8 @@ func TestNestedReenabledCalleeHandlerRestoresCallerHandler(t *testing.T) {
 		}
 	}
 	loopContinuationCalled := false
-	callerContinuation := []ast.Statement{&ast.EmptyStatement{}}
-	callerRetry := []ast.Statement{&ast.EmptyStatement{}}
+	callerContinuation := []ast.Statement{&ast.LabelStatement{Name: "CallerResumeSentinel"}}
+	callerRetry := []ast.Statement{&ast.LabelStatement{Name: "CallerResumeSentinel"}}
 	ctx.resumeState = resumeExecutionState{
 		index:             17,
 		continuation:      callerContinuation,
