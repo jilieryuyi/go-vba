@@ -241,3 +241,16 @@ Important scope limits:
 - Therefore this backend is useful for local durable registry state and tests, but it does not by itself make the VBA invocation pipeline crash-safe or provide exactly-once Host publication.
 
 The file backend and codec are not automatically wired into Session invocation. A production Office adapter still needs a backend transaction/WAL that couples the Commit decision, all Host location writes, and the Committed record under one durability boundary.
+
+
+## 17. Append-only registry WAL journal (implemented primitive)
+
+`HostArgumentTransactionRegistryWAL` adds a standard-library-only append journal for validated registry records:
+
+- Each frame contains a length-prefixed JSON event, a monotonically increasing sequence number, a schema version, and an IEEE CRC-32 checksum.
+- Every append validates the versioned registry record, writes the complete frame, and calls file Sync before reporting success.
+- Recovery replays complete frames in sequence order. An incomplete final header or payload is treated as a torn tail and truncated to the last complete frame; a complete frame with a bad checksum, invalid length, unsupported event version, invalid record, or sequence gap is rejected as corruption.
+- Unknown JSON fields and trailing JSON values are rejected. A failed write or Sync poisons the live WAL instance because the append's durability is uncertain; close and reopen to reconcile the on-disk result.
+- Same-process instances share the path lock and refresh the journal before append/read. Cross-process locking is not implemented.
+
+This is an append-only journal primitive, not yet a replacement for FileHostArgumentTransactionOperationRegistry and not yet wired into Session or Host publication. It currently exposes validated entries for an adapter to replay; it does not itself enforce the complete operation state machine across successive entries, compact the journal, or atomically couple registry events with external Office Host writes. Do not claim exactly-once publication from this component alone.
