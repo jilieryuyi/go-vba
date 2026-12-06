@@ -16,6 +16,7 @@ var (
 
 type partialCloneCleanupState struct {
 	attempts int
+	cloneAttempts int
 }
 
 type partialCloneCleanupObject struct {
@@ -111,5 +112,39 @@ func TestEvaluationContextOwnsFailedCloneCleanupUntilClose(t *testing.T) {
 	}
 	if state.attempts != 2 || len(ctx.pendingCloneCleanup) != 0 {
 		t.Fatalf("after context Close: Release attempts=%d pending=%d, want 2 and 0", state.attempts, len(ctx.pendingCloneCleanup))
+	}
+}
+
+type getOwnedPartialCloneSource struct {
+	state *partialCloneCleanupState
+}
+
+func (o *getOwnedPartialCloneSource) CloneAutomationObjectReference() (runtime.Object, error) {
+	o.state.cloneAttempts++
+	partial := &partialCloneCleanupObject{state: o.state}
+	if o.state.cloneAttempts == 2 {
+		return partial, errPartialCloneForEnvironment
+	}
+	return partial, nil
+}
+
+func TestEnvironmentGetOwnedRetainsFailedPartialCloneCleanup(t *testing.T) {
+	env := NewEnvironment()
+	state := &partialCloneCleanupState{}
+	if err := env.Declare("item", runtime.ObjectValue(&getOwnedPartialCloneSource{state: state}), false); err != nil {
+		t.Fatalf("Declare: %v", err)
+	}
+	_, err := env.GetOwned("item")
+	if !errors.Is(err, errPartialCloneForEnvironment) || !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("GetOwned error = %v, want clone and rollback Release errors", err)
+	}
+	if len(env.pendingCloneCleanup) != 1 {
+		t.Fatalf("pending clone cleanup handles = %d, want 1", len(env.pendingCloneCleanup))
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	if state.cloneAttempts != 2 || state.attempts != 3 || len(env.pendingCloneCleanup) != 0 {
+		t.Fatalf("after Close: clone attempts=%d Release attempts=%d pending=%d, want 2, 3, 0", state.cloneAttempts, state.attempts, len(env.pendingCloneCleanup))
 	}
 }
