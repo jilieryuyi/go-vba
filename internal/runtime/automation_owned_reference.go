@@ -39,6 +39,32 @@ func NewAutomationOwnedReferenceCell(identity string, initial AutomationValue) (
 // ownsAutomationReferenceSnapshots marks Read results as independently owned.
 func (*AutomationOwnedReferenceCell) ownsAutomationReferenceSnapshots() {}
 
+// closeSnapshot adopts a caller-owned Read snapshot before releasing it. If a
+// native Release fails, the cell retains the owner so teardown can retry it.
+func (cell *AutomationOwnedReferenceCell) closeSnapshot(snapshot AutomationValue) error {
+	owner, err := AdoptAutomationOwnedValue(snapshot)
+	if err != nil {
+		return errors.Join(fmt.Errorf("adopt owned ByRef snapshot for cleanup: %w", err), CloseOwnedAutomationValue(snapshot))
+	}
+	if err := owner.Close(); err != nil {
+		cell.mu.Lock()
+		cell.pending = append(cell.pending, owner)
+		cell.mu.Unlock()
+		return err
+	}
+	return nil
+}
+
+// closeAutomationReferenceSnapshot preserves failed cleanup for ownership-aware
+// ByRef cells while retaining the ordinary borrowed-reference behavior.
+func closeAutomationReferenceSnapshot(reference AutomationReference, snapshot AutomationValue) error {
+	if owner, ok := reference.(interface{ closeSnapshot(AutomationValue) error }); ok {
+		return owner.closeSnapshot(snapshot)
+	}
+	return CloseOwnedAutomationValue(snapshot)
+}
+
+
 // Identity returns the stable alias identity for this reference slot.
 func (cell *AutomationOwnedReferenceCell) Identity() string {
 	if cell == nil { return "" }
