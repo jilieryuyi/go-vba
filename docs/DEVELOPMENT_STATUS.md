@@ -12514,3 +12514,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commit: `d7b4d4ea` (runtime fix), `7583302b` (regression test).
 - Validation pending; Windows CI has historically returned failed jobs with no steps/log URLs, so the code has not yet been confirmed by an executable Windows test run.
 - Next: add coverage for `VT_UNKNOWN`/`VT_DISPATCH` values nested in a ByRef VARIANT array, then verify replacement and cleanup behavior under native Windows OLE Automation.
+
+
+## 2026-12-06 continuation — mixed COM references in ByRef VARIANT arrays
+
+- Routed `NativeAutomationByRefArgument.clearVariantCell` through the shared `variantClearCall` seam (while retaining the oleaut32 procedure availability check). This makes ByRef VARIANT cleanup use the same injectable VariantClear boundary as temporary VARIANT cleanup and enables deterministic testing of array ownership at the VARIANT-cell boundary.
+- Added `TestNativeAutomationByRefVariantMarshalsMixedCOMArray`: initializes a `VT_VARIANT|VT_BYREF` cell with a SAFEARRAY(VARIANT) containing one `VT_DISPATCH` and one `VT_UNKNOWN`, verifies both interface references receive independent temporary and SAFEARRAY-owned AddRefs, verifies temporary VariantClear releases only temporary ownership, and verifies closing the ByRef scope clears the VARIANT and destroys the array before the original wrappers are closed.
+- Commits: `33a25e2d` (unify ByRef VariantClear seam), `bac434d1` (mixed COM array regression test).
+- Validation pending; no successful Windows runner output is available yet. The new test models oleaut32 array-copy/destruction semantics through injected seams and does not replace a real Windows OLE Automation integration test.
+- Next: cover ByRef VARIANT output replacement from an old mixed-COM SAFEARRAY to a new mixed-COM SAFEARRAY, including failure/retry paths where VariantClear fails after a replacement has been published.
