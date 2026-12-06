@@ -2079,3 +2079,12 @@ Next:
 - Commit: `7dd62da8`.
 - CI run `47599924007` (run 9581) again failed both jobs without exposed steps or logs. The raw job API previously showed runner ID 0 and empty steps; no local Windows test or gofmt was run. Treat native code as unverified.
 - Next: design typed capability wrappers for other COM interfaces and integrate typed QueryInterface results into AutomationValue without treating arbitrary IUnknown as IDispatch.
+
+
+## 2026-12-06 continuation — generic COM interface references
+
+- Added `NativeAutomationInterfaceID` and generic `NativeAutomationInterfaceReference` for arbitrary queried IIDs. It owns one reference, exposes IID/pointer/AddRef/scope registration/retry-safe Close, and deliberately has no Invoke method.
+- Both IUnknown and IDispatch wrappers now offer `QueryInterface(NativeAutomationInterfaceID)` returning the generic owner. A custom-IID fixture regression checks IID retention, independent AddRef, resource-scope cleanup, idempotent Close, and final reference balance.
+- Commits: `9bb8c826`, `12fa90a3`, `d21834c4`.
+- CI run `47600117770` (run 9586) failed both jobs with null steps/log URLs; no actionable test output exists. No local Windows tests or gofmt were run. Treat the batch as unverified.
+- Next: implement explicit promotion helpers only for canonical IUnknown/IDispatch IIDs, then inject generic AddRef/Release failures and tighten QueryInterface failure-output cleanup. Generic interface references must not gain Invoke or be treated as dispatch by inference.
