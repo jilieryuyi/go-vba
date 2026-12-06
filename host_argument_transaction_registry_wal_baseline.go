@@ -1,6 +1,9 @@
 package govba
 
-import "fmt"
+import (
+	"fmt"
+	"sort"
+)
 
 type hostArgumentTransactionRegistryWALBaselineKey struct {
 	domain string
@@ -50,6 +53,13 @@ func BuildHostArgumentTransactionRegistryWALBaseline(entries []HostArgumentTrans
 			Record:       value.record,
 		})
 	}
+	sort.Slice(baseline.Records, func(i, j int) bool {
+		left, right := baseline.Records[i].Record, baseline.Records[j].Record
+		if left.DomainIdentity != right.DomainIdentity {
+			return left.DomainIdentity < right.DomainIdentity
+		}
+		return left.Resolution.OperationID < right.Resolution.OperationID
+	})
 	return baseline, nil
 }
 
