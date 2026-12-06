@@ -2108,11 +2108,11 @@ func TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup(t *testing.T) {
 	if result.Kind() != runtime.ObjectKind {
 		t.Fatalf("function result kind = %s, want Object", result.Kind())
 	}
-	if state.clones != 3 {
-		t.Fatalf("COM AddRef count after call = %d, want 3 (module slot, ByVal frame, returned owner)", state.clones)
+	if state.clones != 4 {
+		t.Fatalf("COM AddRef count after call = %d, want 4 (caller slot, ByVal parameter, return slot, returned owner)", state.clones)
 	}
-	if state.releases != 1 {
-		t.Fatalf("COM Release count after call = %d, want 1 (callee frame)", state.releases)
+	if state.releases != 2 {
+		t.Fatalf("COM Release count after call = %d, want 2 (ByVal parameter and return slot)", state.releases)
 	}
 	if _, err := result.Object(); err != nil {
 		t.Fatalf("returned COM object was released with its frame: %v", err)
@@ -2124,8 +2124,8 @@ func TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup(t *testing.T) {
 	if err := ctx.Variables.Close(); err != nil {
 		t.Fatalf("close caller environment: %v", err)
 	}
-	if state.releases != 3 {
-		t.Fatalf("final COM Release count = %d, want 3", state.releases)
+	if state.releases != 4 {
+		t.Fatalf("final COM Release count = %d, want 4", state.releases)
 	}
 }
 
