@@ -48,3 +48,7 @@ Added `TestAutomationResourceScopeRetainsLateOwnFailureDuringClose` to prove a l
 ## Follow-up: atomic resource transfer in OwnedValue Replace/Take
 
 Found that iterating `AutomationResource.Disown` could partially transfer old cleanup obligations if a later resource was already closing. Added `disownAutomationResources`, which locks the resource set, validates the entire transfer before mutating any entry, and then disowns atomically. `Replace` now also cleans a rejected replacement outside the owner lock and retains failed cleanup for retry. Added `TestAutomationOwnedValueReplaceAndTakeDoNotPartiallyDisown`. Commits: runtime `00f92831`, test `87bc5263`. Actions run `47683919985` shows both jobs failed but exposes no steps/logs; no local Go validation has been performed.
+
+## Follow-up: concurrent Snapshot drain and CI runner diagnosis
+
+Added `TestAutomationOwnedValueCloseWaitsForAllConcurrentSnapshots`, covering two overlapping clone callbacks while Close defers source release until the final snapshot completes. Test commit: `c7eba266`. Further inspection of raw Jobs API for run `47683919985` shows both jobs had empty `steps`, `runner_id=0`, and empty `runner_name`, failing within 2–3 seconds; the run's artifact list is empty. This is evidence of no runner assignment, not evidence of a Go compilation/test failure. No local gofmt/test/race/vet has been run.
