@@ -4435,3 +4435,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] 根据执行结果决定是否扩展嵌套 UDT 标量字段和混合 ByVal/ByRef 场景；不得无证据扩大 Host/外部属性代理的重读范围。
 
 实现与测试提交：`a83fde62`；开发记录：`6cfa117d`。
+
+
+## 2026-12-07 — 嵌套 UDT 标量字段 ByRef 刷新
+
+- [x] 新增多层 UDT 字段代理刷新顺序测试，覆盖 `source.Payload.Value` 在后续 ByVal 实参副作用后的当前值读取与写回。
+- [ ] 在可用 Runner 上执行本轮及上一轮刷新顺序测试和既有 ByRef 回归。
+- [ ] 执行全量测试、Race Detector、Vet；根据结果再决定是否修改运行时或增加混合参数覆盖。
+
+测试提交：`8e9ea1f7`；开发记录：`8008af7b04`。
