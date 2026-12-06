@@ -28,27 +28,12 @@ type NativeAutomationDispatchReference struct {
 
 // addRefNativeAutomationDispatch duplicates one borrowed IDispatch reference.
 func addRefNativeAutomationDispatch(pointer uintptr) error {
-	if pointer == 0 { return fmt.Errorf("IDispatch pointer is NULL") }
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	if vtable == 0 { return fmt.Errorf("IDispatch vtable pointer is NULL") }
-	addRef := *(*uintptr)(unsafe.Pointer(vtable + unsafe.Sizeof(uintptr(0))))
-	if addRef == 0 { return fmt.Errorf("IUnknown::AddRef vtable entry is NULL") }
-	count := nativeCOMAddRefCall(addRef, pointer)
-	runtime.KeepAlive(pointer)
-	if count == 0 { return fmt.Errorf("IUnknown::AddRef returned zero") }
-	return nil
+	return addRefNativeAutomationInterface(pointer)
 }
 
 // releaseNativeAutomationDispatch releases one owned IDispatch reference.
 func releaseNativeAutomationDispatch(pointer uintptr) error {
-	if pointer == 0 { return nil }
-	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	if vtable == 0 { return fmt.Errorf("IDispatch vtable pointer is NULL during Release") }
-	release := *(*uintptr)(unsafe.Pointer(vtable + 2*unsafe.Sizeof(uintptr(0))))
-	if release == 0 { return fmt.Errorf("IUnknown::Release vtable entry is NULL") }
-	syscall.SyscallN(release, pointer)
-	runtime.KeepAlive(pointer)
-	return nil
+	return releaseNativeAutomationInterface(pointer)
 }
 
 // NewNativeAutomationDispatchReference acquires an owned reference by calling
@@ -157,18 +142,12 @@ func (reference *NativeAutomationDispatchReference) Close() error {
 	if reference.closed {
 		return nil
 	}
-	vtable := *(*uintptr)(unsafe.Pointer(reference.pointer))
-	if vtable == 0 {
-		return fmt.Errorf("IDispatch vtable pointer is NULL during Release")
-	}
-	release := *(*uintptr)(unsafe.Pointer(vtable + 2*unsafe.Sizeof(uintptr(0))))
-	if release == 0 {
-		return fmt.Errorf("IUnknown::Release vtable entry is NULL")
-	}
 	pointer := reference.pointer
+	if err := releaseNativeAutomationInterface(pointer); err != nil {
+		return err
+	}
 	reference.pointer = 0
 	reference.closed = true
-	syscall.SyscallN(release, pointer)
 	runtime.KeepAlive(reference)
 	return nil
 }
