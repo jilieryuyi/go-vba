@@ -117,3 +117,7 @@ Commit `73494061` adds `TestPropertyLetByRefChangesRemainVisibleWhenSetterReturn
 ## CI status for Property Let ByRef error-semantics batch
 
 Test commit `73494061` triggered workflow run `47627663003` (run 10269). Both Go 1.23 jobs concluded failure; the Jobs API again exposed neither step details nor per-job log URLs (`steps: null`, `logs_url: null`). The test remains unverified because the available metadata does not identify a source-level failure.
+
+## Indexed setter caller error-handler propagation
+
+Commit `6f9863ff` adds `property_setter_error_handler_test.go` with matching Property Let and Property Set cases. Each setter mutates true ByRef caller storage and raises a distinct error via `Err.Raise`; the caller has `On Error Resume Next`, continues to the next statement, and then verifies the original error number/source/description, retained ByRef writes, and restored procedure frame. This specifically tests setter dispatch rather than relying only on ordinary Sub/Function error-handler coverage.
