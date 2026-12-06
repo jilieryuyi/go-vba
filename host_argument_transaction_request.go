@@ -94,5 +94,8 @@ func (r HostArgumentTransactionOperationRequest) Resolve(
 	if isNilInterface(recovery) {
 		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: recovery capability is required", ErrInvalidHostArgumentTransaction)
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	return recovery.ResolveHostArgumentTransaction(ctx, r.DomainIdentity, r.OperationID, r.Fingerprint)
 }
