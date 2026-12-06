@@ -1,3 +1,13 @@
+## 2026-12-06 follow-up — repair helper formatting and verify Resume handoff
+
+- Follow-up commit `1c8a381b` corrects the generated source formatting for `cloneStatementSlice`; the helper is now ordinary Go source with real line breaks.
+- Re-inspected `context.go`: nested Resume recovery stores independent copies of both `nestedContinuation.remaining` and `nestedContinuation.retry`.
+- The regression test source is present and checks backing-array isolation plus preservation of untouched AST node identity.
+- The preceding source-writing batch introduced a malformed literal-escape comment/helper block in `execution_frame.go`; it has been corrected in `1c8a381b`. Treat the earlier intermediate commit as superseded.
+- CI has not yet produced actionable logs. No claim of successful compilation or tests until a runner provides step results.
+
+---
+
 ## 2026-12-06 continuation — isolate nested Resume statement slices
 
 - Added `cloneStatementSlice` as the shared helper for copying statement-slice backing arrays in execution-frame construction and suspended GoSub frame snapshots. AST nodes remain shared intentionally; execution treats parsed nodes as immutable, while mutable slice storage is isolated.
