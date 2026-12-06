@@ -14335,3 +14335,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added race-safe coordinator regression for concurrent Commit calls from the same snapshot: one winner, one typed conflict, one version increment, and exactly-once Close for both handles.
 - Test commit: `f64e0949d62aa5ccf2db1c571396ba2bf9b48710`; devlog commit: `78729153dd945681f6de76bb0bc1dd76244d0cf6`; Adapter matrix commit: `fefc1a5b736bef87c38198f76bb21c810ed49a26`.
 - Test-only change; test execution remains unverified.
+
+
+## 2026-12-07 — Host transaction terminal-state coverage
+
+- Added explicit conformance checks that Read/Stage/Commit/Rollback are rejected after successful Commit, Rollback, conflict, and Close; duplicate Close is rejected.
+- Test commits: `1f43707253b3951217fa95b94ce7ef616973cdb8`, `94f2bf05e7eefe13bfc0ce6de33b01957f77d92e`; devlog commit: `90c97080ded6fa57b892f828bd2b20fb584c0451`.
+- Test-only change; runner-backed checks are pending.
