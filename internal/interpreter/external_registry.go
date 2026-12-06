@@ -481,10 +481,6 @@ func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, boun
 	if !ok {
 		return runtime.Variant{}, true, fmt.Errorf("%w: registered external member %s.%s requires DispatchMemberInvoker", ErrUnsupportedMember, bound.TypeName, bound.Member.Name)
 	}
-	request, err := BuildExternalDispatchRequest(bound, slots)
-	if err != nil {
-		return runtime.Variant{}, true, err
-	}
 	temporaryArguments := make([]runtime.Variant, 0, len(slots)*2)
 	for _, slot := range slots {
 		if !slot.Missing {
@@ -499,6 +495,10 @@ func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, boun
 		}
 	}
 	value, err := c.invokeHostMemberCall(temporaryArguments, func() (runtime.Variant, error) {
+		request, buildErr := BuildExternalDispatchRequest(bound, slots)
+		if buildErr != nil {
+			return runtime.Variant{}, buildErr
+		}
 		result, invokeErr := invokeExternalDispatchSafely(invoker, request)
 		if invokeErr == nil && (request.InvokeKind == runtime.DispatchInvokeMethod || request.InvokeKind == runtime.DispatchInvokePropertyGet) {
 			result, invokeErr = c.projectExternalDispatchResult(result, bound)
