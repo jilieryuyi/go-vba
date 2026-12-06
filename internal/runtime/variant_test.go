@@ -1283,3 +1283,50 @@ func TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure(t *tes
 		t.Fatalf("rollback releases = %d, want 1 for the previously retained element", state.releases)
 	}
 }
+
+
+type closeFailOwnedObject struct {
+	state *ownedVariantObjectState
+	closeErr error
+	closed bool
+}
+
+func (o *closeFailOwnedObject) CloneAutomationObjectReference() (Object, error) {
+	o.state.clones++
+	return &closeFailOwnedObject{state: o.state, closeErr: o.closeErr}, nil
+}
+
+func (o *closeFailOwnedObject) Close() error {
+	if !o.closed {
+		o.closed = true
+		o.state.releases++
+	}
+	return o.closeErr
+}
+
+func TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure(t *testing.T) {
+	state := &ownedVariantObjectState{}
+	retainErr := errors.New("simulated COM AddRef failure")
+	releaseErr := errors.New("simulated COM Release failure")
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 2}}, Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(1, ObjectValue(&closeFailOwnedObject{state: state, closeErr: releaseErr})); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(2, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = CloneOwnedObjectReferences(array)
+	if !errors.Is(err, retainErr) {
+		t.Fatalf("clone error = %v, want primary retain error %v", err, retainErr)
+	}
+	if !errors.Is(err, releaseErr) {
+		t.Fatalf("clone error = %v, want rollback release error %v", err, releaseErr)
+	}
+	if state.releases != 1 {
+		t.Fatalf("rollback releases = %d, want exactly 1", state.releases)
+	}
+}
