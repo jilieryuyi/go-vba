@@ -90,3 +90,11 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - Source interfaces are carried as activation metadata but are not treated as ordinary object interfaces; event connection-point setup remains the adapter's responsibility.
 - Added coverage for multiple ordinary interfaces and source-interface flags in activation metadata.
 - Commits: `04e72791` (complete membership validation), `0cefbb2f` (multi-interface host fixture).
+
+## Activation metadata isolation and cross-library interface coverage
+
+- Added `CoClassActivation.clone()` and pass a detached metadata snapshot to each host factory invocation. The runtime retains its own immutable validation view, so a factory cannot rewrite interface names/identities or append fake interfaces to weaken post-activation checks.
+- Added a regression where the factory deliberately mutates the activation slice and returns an object missing the required secondary interface; activation must still reject it.
+- Added cross-library coverage for a CoClass whose default, additional, and source interfaces all come from a referenced Type Library. Exact identities and interface flags are verified, while source interfaces remain separate from ordinary membership checks.
+- Commits: `6b2cf750` (metadata isolation), `39e28046` (mutation regression), `6ee15209` (cross-library interface regression).
+- CI for `6ee15209` was queued as run `47589091430` at the time of this update; results are not yet known.
