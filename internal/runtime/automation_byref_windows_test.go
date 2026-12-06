@@ -766,3 +766,58 @@ func TestNativeAutomationSafeArrayByRefSyncRetainsNestedDispatchAcrossWritebackR
 	if err := reference.Close(); err != nil { t.Fatalf("close published array element reference: %v", err) }
 	if releases != 1 { t.Fatalf("nested interface Release calls = %d, want 1", releases) }
 }
+
+func TestNativeAutomationByRefCloseRetriesMixedArrayInterfaceCleanup(t *testing.T) {
+    cell, err := NewAutomationReferenceCell("byref-mixed-array-cleanup", AutomationValue{VARTYPE: AutomationVTArray|AutomationVTVariant, Value: []AutomationValue{}})
+    if err != nil { t.Fatal(err) }
+    descriptor, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+    if err != nil { t.Fatal(err) }
+    var scope AutomationResourceScope
+    argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+    if err != nil { t.Fatal(err) }
+
+    dispatchVTable := [3]uintptr{1, 2, 3}
+    unknownVTable := [3]uintptr{4, 5, 6}
+    dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&dispatchVTable[0]))}
+    unknownObject := [1]uintptr{uintptr(unsafe.Pointer(&unknownVTable[0]))}
+    dispatchPointer := uintptr(unsafe.Pointer(&dispatchObject[0]))
+    unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
+    dispatch, err := AdoptNativeAutomationDispatchReference(dispatchPointer)
+    if err != nil { t.Fatal(err) }
+    unknown, err := AdoptNativeAutomationUnknownReference(unknownPointer)
+    if err != nil { t.Fatal(err) }
+
+    originalRelease := nativeCOMReleaseCall
+    defer func() { nativeCOMReleaseCall = originalRelease }()
+    releaseCalls := map[uintptr]int{}
+    nativeCOMReleaseCall = func(_ uintptr, pointer uintptr) { releaseCalls[pointer]++ }
+    // Make only IUnknown::Release unavailable. Close must retain that wrapper
+    // while still releasing the other array elements in reverse order.
+    unknownVTable[2] = 0
+    argument.pendingValue = &AutomationValue{
+        VARTYPE: AutomationVTArray|AutomationVTVariant,
+        Value: []AutomationValue{
+            {VARTYPE: AutomationVTDispatch, Value: dispatch},
+            {VARTYPE: AutomationVTUnknown, Value: unknown},
+            {VARTYPE: AutomationVTDispatch, Value: dispatch},
+        },
+        Bounds: []ArrayBound{{Lower: -1, Upper: 1}},
+    }
+    argument.pendingCellWritten = true
+
+    if err := argument.Close(); err == nil { t.Fatal("Close succeeded while one nested Release entry was unavailable") }
+    if argument.pendingValue == nil { t.Fatal("pending mixed-interface graph was discarded after partial cleanup") }
+    if argument.pendingCellWritten { t.Fatal("reference cell was not reset after abandoning the pending graph") }
+    if value, _, err := cell.Read(); err != nil { t.Fatal(err) } else if value.VARTYPE != AutomationVTArray|AutomationVTVariant || len(value.Bounds) != 0 { t.Fatalf("cell after failed cleanup = %#v, want unallocated array", value) }
+    if dispatch.Pointer() != 0 { t.Fatal("successfully released IDispatch reference remains open") }
+    if unknown.Pointer() != unknownPointer { t.Fatal("failed IUnknown Release discarded its pointer") }
+    if releaseCalls[dispatchPointer] != 1 { t.Fatalf("IDispatch Release calls = %d, want 1", releaseCalls[dispatchPointer]) }
+
+    unknownVTable[2] = 6
+    if err := scope.Close(); err != nil { t.Fatalf("scope Close retry: %v", err) }
+    if argument.pendingValue != nil { t.Fatal("successful cleanup retry retained pending graph") }
+    if unknown.Pointer() != 0 { t.Fatal("IUnknown reference remains open after retry") }
+    if releaseCalls[dispatchPointer] != 1 { t.Fatalf("IDispatch was released again during retry: %d", releaseCalls[dispatchPointer]) }
+    if releaseCalls[unknownPointer] != 1 { t.Fatalf("IUnknown Release calls = %d, want 1", releaseCalls[unknownPointer]) }
+    if argument.Pointer() != 0 { t.Fatal("native ByRef storage remains allocated after retry") }
+}
