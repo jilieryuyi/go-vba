@@ -1,6 +1,9 @@
 package runtime
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestAutomationOwnedReferenceTransactionCommitTransfersAndReleases(t *testing.T) {
 	initial := &automationOwnedObjectFixture{}
@@ -187,3 +190,75 @@ func TestLegacyAutomationByRefValidationDoesNotCloseBorrowedObject(t *testing.T)
 	if err := CloseOwnedAutomationValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: object}); err != nil { t.Fatal(err) }
 }
 
+
+
+type reentrantOwnedReferenceObject struct {
+	closeCalls int
+	failFirst bool
+	onClose func() error
+}
+
+func (o *reentrantOwnedReferenceObject) CloneAutomationObjectReference() (Object, error) {
+	return &reentrantOwnedReferenceObject{failFirst: o.failFirst, onClose: o.onClose}, nil
+}
+
+func (o *reentrantOwnedReferenceObject) Close() error {
+	o.closeCalls++
+	if o.onClose != nil {
+		if err := o.onClose(); err != nil { return err }
+	}
+	if o.failFirst && o.closeCalls == 1 {
+		return fmt.Errorf("transient Release failure")
+	}
+	return nil
+}
+
+func TestAutomationOwnedReferenceCellReleaseCallbackCanReenterCell(t *testing.T) {
+	var cell *AutomationOwnedReferenceCell
+	var callbackCalls int
+	object := &reentrantOwnedReferenceObject{
+		onClose: func() error {
+			callbackCalls++
+			if _, _, err := cell.Read(); err == nil {
+				return fmt.Errorf("Read unexpectedly succeeded while cell was closing")
+			}
+			return nil
+		},
+	}
+	var err error
+	cell, err = NewAutomationOwnedReferenceCell("com/reentrant/close", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: object,
+	})
+	if err != nil { t.Fatal(err) }
+
+	if err := cell.Close(); err != nil { t.Fatalf("Close: %v", err) }
+	if callbackCalls != 1 { t.Fatalf("Release callback calls = %d, want 1", callbackCalls) }
+	if object.closeCalls != 1 { t.Fatalf("owned Release calls = %d, want 1", object.closeCalls) }
+}
+
+func TestAutomationOwnedReferenceCellRetryReleaseCallbackCanReenterCell(t *testing.T) {
+	var cell *AutomationOwnedReferenceCell
+	var callbackCalls int
+	object := &reentrantOwnedReferenceObject{
+		failFirst: true,
+		onClose: func() error {
+			callbackCalls++
+			if _, _, err := cell.Read(); err == nil {
+				return fmt.Errorf("Read unexpectedly succeeded while cleanup was pending")
+			}
+			return nil
+		},
+	}
+	var err error
+	cell, err = NewAutomationOwnedReferenceCell("com/reentrant/retry", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: object,
+	})
+	if err != nil { t.Fatal(err) }
+
+	if err := cell.Close(); err == nil { t.Fatal("first Close should report transient Release failure") }
+	if err := cell.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if callbackCalls != 2 { t.Fatalf("Release callback calls = %d, want 2", callbackCalls) }
+	if object.closeCalls != 2 { t.Fatalf("owned Release attempts = %d, want 2", object.closeCalls) }
+	if err := cell.RetryCleanup(); err != nil { t.Fatal(err) }
+	if object.closeCalls != 2 { t.Fatal("successful Release was repeated") }
+}
