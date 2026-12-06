@@ -42,7 +42,7 @@ type NativeAutomationVariantArg struct {
 	initialized bool
 }
 
-// BuildNativeAutomationVariantArg converts a validated scalar or BSTR value.
+// BuildNativeAutomationVariantArg converts a validated scalar, BSTR, or native COM reference.
 // BSTR ownership transfers to VariantClear and is tied to scope lifetime.
 func BuildNativeAutomationVariantArg(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationVariantArg, error) {
 	if scope == nil {
