@@ -1717,3 +1717,11 @@ Next:
 - Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
 - CI run 47593329375 (run 9382) failed both Go 1.23 jobs. GitHub returned no steps or downloadable logs. The cause is not established; this is not evidence that source tests failed. Keep the batch unverified.
 - Next: add mixed-call ByRef alias/writeback coverage, including a named ByRef parameter after an omitted Optional slot. Then cover multiple Optional holes and explicit Missing forms at the public Automation call boundary. Keep CI infrastructure diagnosis separate from source correctness.
+
+
+## 2026-12-06 continuation — Mixed named ByRef writeback
+
+- Added TestExternalMixedNamedByRefArgumentsWriteBackAcrossOptionalHole in internal/interpreter/external_registry_test.go (commit 3fd20234). It exercises a registered Automation call with positional ByRef, omitted middle Optional Variant, and later named ByRef. The host writes through both references; the test checks declaration-order slots, Missing/Named metadata, and caller-variable writeback.
+- Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
+- Workflow lookup had not returned a run at handoff time; no local execution was performed. Keep the regression unverified.
+- Next: broaden to multiple optional holes and explicit Missing syntax with ByRef/ByVal combinations; then verify alias identity when the same caller location is passed through two differently named parameters. Continue checking the Windows native Automation adapter once CI runners become available.
