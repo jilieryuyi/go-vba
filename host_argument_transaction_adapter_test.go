@@ -478,7 +478,6 @@ func TestPublicHostTransactionAdapterRejectsNilBeginResults(t *testing.T) {
 	t.Run("typed nil transaction", func(t *testing.T) {
 		var typedNil *bridgeTypedNilTransaction
 		coordinator := &bridgeTypedNilCoordinator{transaction: typedNil}
-		reference := &bridgeTestReference{coordinator: &bridgeTestCoordinator{}, location: location}
 		// Use the same descriptor reference shape with a coordinator whose
 		// interface result contains a nil pointer.
 		typedReference := &bridgeTypedNilReference{location: location, coordinator: coordinator}
@@ -494,7 +493,6 @@ func TestPublicHostTransactionAdapterRejectsNilBeginResults(t *testing.T) {
 		if tx != nil || !errors.Is(beginErr, ErrInvalidHostArgumentTransaction) {
 			t.Fatalf("Begin = (%T, %v), want (nil, ErrInvalidHostArgumentTransaction)", tx, beginErr)
 		}
-		_ = reference
 	})
 }
 
