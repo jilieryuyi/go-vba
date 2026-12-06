@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 )
@@ -194,6 +195,23 @@ func BindProjectReferenceStatements(statements []ast.Statement, scope *Scope, re
 			}
 		}
 		switch node := expression.(type) {
+		case *ast.NewExpression:
+			parts := strings.Split(node.TypeName, ".")
+			if len(parts) >= 2 {
+				aliases := parts[:len(parts)-1]
+				className := parts[len(parts)-1]
+				var aliasSymbol *Symbol
+				if scope != nil {
+					aliasSymbol, _ = scope.Lookup(aliases[0])
+				}
+				if aliasSymbol != nil && aliasSymbol.Kind == ProjectReferenceSymbol {
+					symbol, err := resolver.ResolveQualifiedMemberPath(aliases, className, className)
+					if err == nil {
+						if err := table.Bind(node, node.TypeName, QualifiedMemberBinding, symbol); err != nil {
+							return err
+						}
+					}
+				}
 		case *ast.UnaryExpression:
 			return visitExpression(node.Operand)
 		case *ast.BinaryExpression:
