@@ -1,3 +1,12 @@
+## 2026-12-06 — panic-safe GoSub cursor handoff and callback signature audit
+
+- [x] Add a panic-unwind regression proving `executeWithGoSubFrames` writes the in-flight GoSub stack back to its explicit cursor and restores `executeDepth`.
+- [x] Prove the cursor can be resumed after panic unwinding without losing the suspended caller Return address.
+- [x] Update stale test callbacks to the current `func(bool, *goSubFrameCursor) error` loop-continuation contract.
+- [ ] Obtain actionable CI job logs; run focused tests, `gofmt`, full `go test ./...`, `go vet ./...`, and Windows Automation.
+
+---
+
 ## 2026-12-06 — direct loop-exit cleanup and repeated For Each GoSub retry
 
 - [x] Clear the loop-owned GoSub cursor on direct Exit For from both For and For Each body execution, matching the resumed-exit path.
