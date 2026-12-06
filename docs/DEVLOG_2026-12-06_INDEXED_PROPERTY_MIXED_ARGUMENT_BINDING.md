@@ -113,3 +113,7 @@ Test commit `f1621722` triggered workflow run `47627500176` (run 10264). Both Go
 ## Property Let ByRef writes across a runtime error
 
 Commit `73494061` adds `TestPropertyLetByRefChangesRemainVisibleWhenSetterReturnsError`. The indexed Property Let body mutates both a ByRef index and its ByRef value, then raises an unresolved-name runtime error. The test asserts both completed writes remain visible to the caller and that the procedure frame is restored. This complements the existing Property Set error-semantics test and distinguishes binding-time rejection (setter body never starts) from an error after callee execution has begun (completed ByRef writes are not rolled back).
+
+## CI status for Property Let ByRef error-semantics batch
+
+Test commit `73494061` triggered workflow run `47627663003` (run 10269). Both Go 1.23 jobs concluded failure; the Jobs API again exposed neither step details nor per-job log URLs (`steps: null`, `logs_url: null`). The test remains unverified because the available metadata does not identify a source-level failure.
