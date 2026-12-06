@@ -13686,3 +13686,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 提交：运行时 `b32ff3d9`；测试 `51f6d718`；开发记录 `bc1d6032`。
 - 尚未执行 gofmt / go test / race / vet；本轮不能报告测试通过。
 - 下一步：真实 Runner 执行两个 LValue 清理回归及 indexed Property ByRef panic-unwind 测试，再运行全量测试、Race Detector、Vet。
+
+- 对应测试提交 Actions run `47678378274`：Go 1.23 与 Windows native Automation 两个 Job 均显示 failure，但 Jobs API 返回 `steps: null`、无日志 URL，不能确认 Go 命令是否执行；本轮仍未验证。
