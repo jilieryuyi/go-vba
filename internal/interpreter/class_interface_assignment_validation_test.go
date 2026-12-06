@@ -229,3 +229,71 @@ func TestRegisterClassModuleWithProjectQualifiedImplements(t *testing.T) {
 		t.Fatal("ReaderAdapter incorrectly claims a same-named local interface")
 	}
 }
+
+// A failed Set from an object-valued Property Get must preserve the
+// destination interface reference and release the getter's temporary object.
+func TestInterfaceAssignmentFromPropertyGetFailurePreservesDestination(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	contract := &ast.Module{Name: "IPropertyGetAssignmentTarget", Kind: ast.ClassModule}
+	valid := &ast.Module{
+		Name: "ValidPropertyGetAssignmentTarget",
+		Kind: ast.ClassModule,
+		Implements: []string{"IPropertyGetAssignmentTarget"},
+	}
+	unrelated := &ast.Module{Name: "UnrelatedPropertyGetAssignmentTarget", Kind: ast.ClassModule}
+	factory := &ast.Module{
+		Name: "PropertyGetAssignmentFactory",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "Candidate",
+				ReturnType: &ast.TypeReference{Name: "Object", IsObject: true},
+				Body: parseStatementsForContext("Set Candidate = New UnrelatedPropertyGetAssignmentTarget"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{contract, valid, unrelated, factory}); err != nil {
+		t.Fatalf("register assignment fixtures: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim target As IPropertyGetAssignmentTarget
+Dim factory As PropertyGetAssignmentFactory
+Set target = New ValidPropertyGetAssignmentTarget
+Set factory = New PropertyGetAssignmentFactory
+`)); err != nil {
+		t.Fatalf("initialize interface target and factory: %v", err)
+	}
+
+	err := ctx.Execute(parseStatementsForContext("Set target = factory.Candidate"))
+	if err == nil {
+		t.Fatal("expected incompatible Property Get object assignment to fail")
+	}
+	value, evalErr := ctx.Evaluate(parseExpressionForContext("target"))
+	if evalErr != nil {
+		t.Fatalf("read interface variable after rejected Property Get assignment: %v", evalErr)
+	}
+	object, objectErr := value.Object()
+	if objectErr != nil {
+		t.Fatalf("read retained interface object: %v", objectErr)
+	}
+	if got, want := object.VBATypeName(), "ValidPropertyGetAssignmentTarget"; got != want {
+		t.Fatalf("failed Property Get assignment changed destination to %q, want %q", got, want)
+	}
+	// The factory remains callable after the rejected assignment, proving
+	// that argument/property evaluation state was not left partially bound.
+	retry, retryErr := ctx.Evaluate(parseExpressionForContext("factory.Candidate"))
+	if retryErr != nil {
+		t.Fatalf("evaluate Property Get after rejected assignment: %v", retryErr)
+	}
+	if retry.Kind() != runtime.ObjectKind {
+		t.Fatalf("retry Property Get kind = %v, want Object", retry.Kind())
+	}
+	if closeErr := runtime.CloseOwnedObjectReferences(retry); closeErr != nil {
+		t.Fatalf("release retry Property Get result: %v", closeErr)
+	}
+	if closeErr := ctx.Close(); closeErr != nil {
+		t.Fatalf("close evaluation context: %v", closeErr)
+	}
+}
