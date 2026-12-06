@@ -1218,3 +1218,31 @@ func TestEqualUDTDeclarationShapeRecursesThroughArrayFields(t *testing.T) {
 		t.Fatal("nested UDT array with foreign element identity was accepted")
 	}
 }
+
+type ownedVariantObjectState struct { clones int; releases int }
+type ownedVariantObject struct { state *ownedVariantObjectState; closed bool }
+func (o *ownedVariantObject) CloneAutomationObjectReference() (Object, error) {
+	o.state.clones++
+	return &ownedVariantObject{state:o.state}, nil
+}
+func (o *ownedVariantObject) Close() error {
+	if !o.closed { o.closed = true; o.state.releases++ }
+	return nil
+}
+
+func TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership(t *testing.T) {
+	state := &ownedVariantObjectState{}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, ObjectValue(&ownedVariantObject{state:state})); err != nil { t.Fatal(err) }
+	value := UserDefinedValueWithIdentity("Record", "record-id", map[string]Variant{
+		"Primary": ObjectValue(&ownedVariantObject{state:state}),
+		"Items": array,
+	})
+	cloned, err := CloneOwnedObjectReferences(value)
+	if err != nil { t.Fatal(err) }
+	if state.clones != 2 { t.Fatalf("COM clones = %d, want 2", state.clones) }
+	if err := CloseOwnedObjectReferences(cloned); err != nil { t.Fatal(err) }
+	if state.releases != 2 { t.Fatalf("COM releases = %d, want 2", state.releases) }
+}
+
