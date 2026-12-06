@@ -229,3 +229,37 @@ func TestHostArgumentTransactionOperationRequestBeginRejectsInconsistentCommitDe
 		t.Fatalf("inconsistent committed resolution error = %v", err)
 	}
 }
+
+
+func TestHostArgumentTransactionOperationRequestBeginRequiresAbortEvidence(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	makeCoordinator := func(resolution HostArgumentTransactionResolution) *idempotentRequestTestCoordinator {
+		return &idempotentRequestTestCoordinator{
+			identity: "test-coordinator",
+			result: HostArgumentTransactionBeginResult{Resolution: resolution, Reused: true},
+		}
+	}
+	base := HostArgumentTransactionResolution{
+		State: HostArgumentTransactionResolutionAborted,
+		OperationID: request.OperationID,
+		Fingerprint: request.Fingerprint,
+	}
+	if _, err := request.Begin(context.Background(), makeCoordinator(base)); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Aborted without evidence error = %v", err)
+	}
+	incomplete := base
+	incomplete.AbortEvidenceAuthority = "host-wal"
+	if _, err := request.Begin(context.Background(), makeCoordinator(incomplete)); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Aborted with incomplete evidence error = %v", err)
+	}
+	valid := base
+	valid.AbortEvidenceAuthority = "host-wal"
+	valid.AbortEvidenceReference = "wal-checkpoint-42"
+	result, err := request.Begin(context.Background(), makeCoordinator(valid))
+	if err != nil {
+		t.Fatalf("evidence-backed Aborted resolution rejected: %v", err)
+	}
+	if result.Resolution.AbortEvidenceReference != "wal-checkpoint-42" {
+		t.Fatalf("abort evidence not preserved: %+v", result.Resolution)
+	}
+}
