@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — acquisition-panic cleanup ownership handoff
+
+- `HostArgumentLeaseAcquirePanicError` now carries the exact retryable cleanup closure in addition to the original panic payload and the first cleanup error.
+- The Host invocation boundary catches only this structured acquisition panic long enough to transfer its cleanup closure to `EvaluationContext.pendingHostLeaseCleanup`, then re-panics the same structured value. Existing panic semantics and errors.Is/errors.As inspection are preserved.
+- Added `TestHostProcedureTransfersFailedLeaseCleanupWhenLaterAcquirePanics`: first lease acquisition succeeds; a later provider panics; the first release attempt fails transiently; the context retains the exact cleanup closure and `Close` retries it successfully.
+- Clarified the public `HostArgumentLease` contract: an adapter that panics during acquisition must ensure the currently attempted acquisition did not leave an unreported held lease, because the runtime can only clean up leases for which an acquisition returned a release function.
+- Commits: panic retry handle `d8d74e2a`; invocation handoff `0e2a7c07`; integration regression test `b849ce2b`; public contract `ebfddd4d`.
+- No local gofmt/test/race/vet result is available in this session. CI must be checked for actual runner assignment and executed steps.
+
+---
 ### Follow-up verification note
 
 - Corrected the placement of the Context.Close error accumulator before the newly added lease retry loop; cleanup registry is also cleared on successful final teardown. Documentation comment placement was corrected in the same follow-up.
