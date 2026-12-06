@@ -1,3 +1,16 @@
+## 2026-12-07 continuation — Automation reference transaction Release 重入安全
+
+- 将 `AutomationOwnedReferenceTransaction` 的 staged/snapshot Release 回调移出 `tx.mu` 临界区，覆盖 Stage 替换/拒绝、Commit、版本冲突、Rollback 和 RetryCleanup。
+- Commit 仍在原有 commit mutex 与按 identity 排序的 cell 锁下完成版本校验及所有权发布；释放 cell/commit/transaction 锁后才调用外部 Release。
+- Rollback/冲突路径先在锁内 detach 私有 owners，再在锁外释放；失败 owner 重新进入 pending 队列。
+- RetryCleanup 先 detach pending 列表，回调执行期间新加入的清理项不会被覆盖。
+- 新增回归：Rollback Release 回调重入 Read，注入一次 Release 失败后 RetryCleanup 再次重入；Commit 替换旧 owner 时 Release 回调重入 Read。
+- 提交：cell 重入修复 `fdf14573`；cell 测试 `5cf8487d`、`371b03b4`、`b98f467b`；事务重入实现 `541b90be`、`92985982`；事务测试 `aa0ff9c3`、`a79ad90e`、`19defd28`；开发记录 `98205383`、`6c674142`。
+- 尚未执行 gofmt / go test / race / vet / Windows Automation；Actions jobs 没有可用 step summary 或日志，不能声称验证通过。
+- 下一步：检查 AutomationOwnedValue / AutomationResourceScope 对同一 owner 的递归 Close；补齐并发 Stage/Commit/Rollback 与 pending retry 压力测试。
+
+---
+
 ## 2026-12-07 continuation — Owned Automation cell Release reentrancy
 
 - 修复 `AutomationOwnedReferenceCell.Close` / `RetryCleanup` 在持有 cell 状态锁时执行外部 COM Release callback 的死锁风险。
