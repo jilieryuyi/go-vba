@@ -57,7 +57,8 @@ func nativeFixtureQueryInterface(this, iid, result uintptr) uintptr {
 	if result != 0 { *(*uintptr)(unsafe.Pointer(result)) = 0 }
 	if iid == 0 || result == 0 { return nativeFixtureENoInterface }
 	requested := *(*nativeCOMGUID)(unsafe.Pointer(iid))
-	if requested != nativeCOMIIDUnknown && requested != nativeCOMIIDDispatch {
+	if requested != nativeCOMIIDUnknown && requested != nativeCOMIIDDispatch &&
+		requested != (nativeCOMGUID{Data1: 0x12345678, Data2: 0x9abc, Data3: 0xdef0, Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8}}) {
 		return nativeFixtureENoInterface
 	}
 	object := nativeFixtureObject(this)
@@ -1716,5 +1717,43 @@ func TestNativeAutomationQueryInterfaceRejectsSuccessWithNullOutput(t *testing.T
 	if err := unknown.Close(); err != nil { t.Fatal(err) }
 	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
 	runtime.KeepAlive(unknown)
+	runtime.KeepAlive(object)
+}
+
+
+func TestNativeAutomationGenericInterfaceReferenceOwnsCustomIID(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	dispatch, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	customIID := NativeAutomationInterfaceID{
+		Data1: 0x12345678, Data2: 0x9abc, Data3: 0xdef0,
+		Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8},
+	}
+	generic, err := dispatch.QueryInterface(customIID)
+	if err != nil { t.Fatalf("QueryInterface(custom IID): %v", err) }
+	if generic.Pointer() != pointer || generic.IID() != customIID || object.references != 3 {
+		t.Fatalf("generic reference pointer=%#x IID=%#v refs=%d", generic.Pointer(), generic.IID(), object.references)
+	}
+	independent, err := generic.AddRefPointer()
+	if err != nil { t.Fatalf("AddRefPointer: %v", err) }
+	if independent != pointer || object.references != 4 {
+		t.Fatalf("AddRefPointer=%#x refs=%d, want pointer %#x refs=4", independent, object.references, pointer)
+	}
+
+	var scope AutomationResourceScope
+	if err := generic.Register(&scope); err != nil { t.Fatalf("Register: %v", err) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
+	if generic.Pointer() != 0 || object.references != 3 {
+		t.Fatalf("after scope close: pointer=%#x refs=%d, want pointer 0 refs=3", generic.Pointer(), object.references)
+	}
+	if err := generic.Close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
+	if err := releaseNativeAutomationInterface(independent); err != nil { t.Fatalf("release independent pointer: %v", err) }
+	if object.references != 2 { t.Fatalf("references after independent release=%d, want 2", object.references) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
+	runtime.KeepAlive(generic)
+	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
 }
