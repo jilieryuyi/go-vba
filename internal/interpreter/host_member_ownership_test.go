@@ -454,3 +454,110 @@ func TestExternalSetterBindingFailureReleasesOnlyItsOwnedValueSnapshot(t *testin
 		t.Fatalf("final Release count = %d, want 2 including Environment owner", state.releases)
 	}
 }
+
+
+type borrowedSetterHost struct {
+	observed bool
+	wantIndex int64
+}
+
+func (*borrowedSetterHost) ReadMember(name string) (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func (h *borrowedSetterHost) LetMember(name string, value runtime.Variant) error {
+	if _, err := value.Object(); err != nil {
+		return err
+	}
+	h.observed = true
+	return nil
+}
+
+func (h *borrowedSetterHost) SetMember(name string, value runtime.Variant) error {
+	return h.LetMember(name, value)
+}
+
+func (*borrowedSetterHost) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func (h *borrowedSetterHost) LetMemberWithArguments(name string, indices []runtime.Variant, value runtime.Variant) error {
+	return h.checkIndexedSetter(indices, value)
+}
+
+func (h *borrowedSetterHost) SetMemberWithArguments(name string, indices []runtime.Variant, value runtime.Variant) error {
+	return h.checkIndexedSetter(indices, value)
+}
+
+func (h *borrowedSetterHost) checkIndexedSetter(indices []runtime.Variant, value runtime.Variant) error {
+	if len(indices) != 1 {
+		return ErrUnsupportedArgument
+	}
+	index, err := indices[0].Int64()
+	if err != nil || index != h.wantIndex {
+		return ErrUnsupportedArgument
+	}
+	if _, err := value.Object(); err != nil {
+		return err
+	}
+	h.observed = true
+	return nil
+}
+
+func TestOpaqueHostLetAndSetUseIndependentArgumentSnapshots(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		kind      ast.AssignmentKind
+		indexed   bool
+	}{
+		{name: "member Let", kind: ast.LetAssignment},
+		{name: "member Set", kind: ast.SetAssignment},
+		{name: "indexed Let", kind: ast.LetAssignment, indexed: true},
+		{name: "indexed Set", kind: ast.SetAssignment, indexed: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := &environmentOwnedObjectState{}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+				t.Fatalf("declare source object: %v", err)
+			}
+			cell, err := ctx.findVisibleVariable("sourceObject")
+			if err != nil {
+				t.Fatal(err)
+			}
+			borrowed, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			host := &borrowedSetterHost{wantIndex: 7}
+			var target *variable
+			if tc.indexed {
+				target, err = indexedMemberCell(ctx, host, "Item", []runtime.Variant{runtime.Long(7)})
+			} else {
+				target, err = hostMemberCell(ctx, host, "Value")
+			}
+			if err != nil {
+				t.Fatalf("create Host l-value: %v", err)
+			}
+			if err := target.writeValue(borrowed, tc.kind); err != nil {
+				t.Fatalf("write Host member: %v", err)
+			}
+			if !host.observed {
+				t.Fatal("Host setter did not observe the independently owned object argument")
+			}
+			if _, err := borrowed.Object(); err != nil {
+				t.Fatalf("Host setter cleanup consumed borrowed Environment value: %v", err)
+			}
+			if state.releases != 1 {
+				t.Fatalf("call-scoped setter snapshot releases = %d, want 1", state.releases)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close EvaluationContext: %v", err)
+			}
+			if state.releases != 2 {
+				t.Fatalf("final Release count = %d, want 2 including Environment owner", state.releases)
+			}
+		})
+	}
+}
