@@ -69,3 +69,11 @@ Extended the wrapper lifecycle pin to every native `QueryInterface` and `AddRefP
 QueryInterface wrappers adopt the actual returned interface pointer, not the source pointer. This matters for COM objects that return a distinct interface view or tear-off interface.
 
 Added Windows fixture coverage for re-entrant Close from QueryInterface and AddRef callbacks across IUnknown, IDispatch, and generic interface wrappers. The tests verify that the source remains alive throughout the callback and that returned references are independently released.
+
+## Single-scope ownership registration
+
+Each native COM reference wrapper now accepts at most one successful `Register` operation. Duplicate registration in the same scope and registration into a second scope are rejected, preventing multiple scopes from claiming the same wrapper's single owned reference. A short `registering` reservation is set under the wrapper mutex, then `AutomationResourceScope.Own` is called without holding that mutex because late registration into an already-closed scope may synchronously invoke `Close`.
+
+If late registration cleanup fails (for example, because an active native call pins the pointer), the wrapper records that its cleanup obligation has been assigned. The closed scope retains the failed cleanup resource, and the wrapper rejects registration into another scope. A later `Close` on the original scope retries the same obligation. The wrapper stores only a boolean registration state rather than a scope pointer, avoiding unnecessary scope retention and reference cycles.
+
+Windows fixture tests cover duplicate registration, cross-scope registration rejection for IUnknown, IDispatch, and generic interface references, plus failed late registration and successful cleanup retry.
