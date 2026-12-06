@@ -4150,7 +4150,7 @@ func TestExternalCoClassRejectsInvalidDefaultInterfaceFlagsAtomically(t *testing
 
 func TestExternalTypeDefinitionAndMemberIndexesUseCanonicalIdentity(t *testing.T) {
 	library := &typelib.Library{
-		Identity: typelib.Identity{GUID: "{IDENTITY-INDEX-LIB}", Version: "2.1", LCID: "1033"},
+		Identity: typelib.Identity{GUID: "{IDENTITY-INDEX-LIB}", Version: "1.0", LCID: "0"},
 		Name: "IdentityIndexLibrary",
 		Types: []typelib.Type{{
 			Name: "IIdentityIndexed", GUID: "{IDENTITY-INDEX-IID}", Kind: typelib.KindDispatch,
