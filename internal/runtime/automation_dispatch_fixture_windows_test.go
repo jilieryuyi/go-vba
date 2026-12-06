@@ -1544,6 +1544,34 @@ func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 		runtime.KeepAlive(object)
 	})
 }
+func TestNativeAutomationDispatchScopeRetainsCloseDuringActiveInvoke(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	object.references++
+	reference, err := AdoptNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	if err := reference.Register(&scope); err != nil { t.Fatal(err) }
+	reference.mu.Lock()
+	reference.activeCalls++
+	reference.mu.Unlock()
+	if err := scope.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) {
+		t.Fatalf("scope Close during active Invoke = %v, want in-progress error", err)
+	}
+	if reference.Pointer() != 0 && object.references != 2 {
+		t.Fatalf("unexpected reference state during active Invoke: pointer=%#x refs=%d", reference.Pointer(), object.references)
+	}
+	reference.mu.Lock()
+	reference.activeCalls--
+	reference.mu.Unlock()
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close retry: %v", err) }
+	if reference.Pointer() != 0 || object.references != 1 {
+		t.Fatalf("after scope retry: pointer=%#x refs=%d, want 0/1", reference.Pointer(), object.references)
+	}
+	runtime.KeepAlive(reference)
+	runtime.KeepAlive(object)
+}
 func TestNativeAutomationUnknownReferenceConcurrentCloseReleasesOnce(t *testing.T) {
 	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
 	pointer := uintptr(unsafe.Pointer(object))
