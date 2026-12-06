@@ -50,4 +50,4 @@ This implements runtime procedure dispatch for standard-module public procedures
 
 ## Validation
 
-GitHub Actions is triggered by the commits. A passing run is required before this change is considered verified; no local Go test execution is available through the GitHub file API alone.
+GitHub Actions runs were created for the commits, but the jobs reported failure with empty step summaries, null log URLs, and unavailable log blobs. This does not reveal whether the Go toolchain reached formatting or compilation. A rerun was requested; the run again produced no step summaries. Therefore the implementation is committed but not verified as passing. No local Go test execution is available through the GitHub file API alone.
