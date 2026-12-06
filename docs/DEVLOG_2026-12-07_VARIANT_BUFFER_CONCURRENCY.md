@@ -131,3 +131,6 @@ Added `AutomationResourceScope.OwnAfter`. A newly registered resource may declar
 If a prerequisite cleanup fails or remains in progress, dependent cleanup callbacks are skipped and their resources remain pending for a later retry. Added exported dependency-pending and dependency-cycle sentinel errors. Dependency-bearing resources cannot be independently transferred or disowned, because doing so would invalidate the scope-local ordering guarantee. Tests cover ordering, prerequisite failure/retry, invalid dependencies, ownership-change rejection, and cycle detection.
 
 Validation remains pending. The GitHub Actions runner allocation issue has not yet provided a Go test execution result for this change.
+
+
+Follow-up edge-case review: `OwnAfter` rejects dependency registration once the scope has closed or entered its final close phase, and rejects references to prerequisites that are no longer registered. This avoids running a dependency-constrained cleanup immediately without being able to honor its ordering contract.
