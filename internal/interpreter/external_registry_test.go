@@ -4724,6 +4724,12 @@ func TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers(t 
 				if host.lastRequest.LibraryName != tc.wantLibrary || host.lastRequest.DDISPID != map[string]int32{"SharedLibraryA": 101, "SharedLibraryB": 202}[tc.wantLibrary] {
 					t.Fatalf("dispatch request = %#v, want library %s and its DISPID", host.lastRequest, tc.wantLibrary)
 				}
+				if host.lastRequest.TypeIdentity != host.VBATypeIdentity() ||
+					host.lastRequest.TypeName != "ISharedAutomation" ||
+					host.lastRequest.MemberName != "Ping" ||
+					host.lastRequest.InvokeKind != runtime.DispatchInvokeMethod {
+					t.Fatalf("dispatch request lost resolved interface/member identity: %#v", host.lastRequest)
+				}
 			}
 		})
 	}
