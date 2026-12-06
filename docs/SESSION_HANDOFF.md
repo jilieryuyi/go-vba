@@ -3423,3 +3423,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `objectOwned` metadata for cloned COM wrappers alongside the existing object lease. `Variant.Clone` clears both ownership markers; `CloneOwnedObjectReferences` restores them when it actually creates an independent wrapper/lease.
 - Added `TestArrayElementReplacementTransfersClassObjectLeases`, covering replacement with another GoVBA class object while the array's declared default retains the old object.
 - Commits: `53ab41c9`, `1354fb8d`. Validation pending; Actions status must be checked before claiming success.
+
+## 2026-12-06 continuation — ReDim object ownership
+
+- `Variant.ReDim` now creates an owned destination: its declared element default and every initialized slot receive independent object-reference leases. This applies to both ordinary ReDim and Preserve.
+- Preserve copies directly from source storage, applies declared-element coercion, retains each copied object before replacing the destination default slot, and releases the displaced destination slot. Any failure closes the partially built result and joins cleanup errors.
+- `executeReDim` now releases both the temporary ReDim result and staging-cell ownership after making a borrowed pending snapshot. The existing cell remains the owner until transaction commit, so object references remain alive while the multi-target ReDim transaction is staged.
+- Added `TestReDimPreserveRetainsClassObjectReferencesIndependently`, covering Preserve growth, shrink, source release, and final destination release.
+- Commits: `290d47bb`, `2a7f382b`, `2a239b6c`, `130d0dd1`.
+- GitHub Actions runs for this branch continue to report failure, but the GitHub job API provides no steps/log URLs and the log endpoint returns 404. Local tests have not been run in this environment; do not claim validation passed.
