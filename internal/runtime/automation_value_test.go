@@ -598,3 +598,55 @@ func TestAutomationValueToVariantReleasesOwnedByRefArraySnapshotOnNestedConversi
 		t.Fatalf("source COM wrapper close count=%d, want 1", object.closed)
 	}
 }
+
+
+func TestAutomationValueToVariantRetainsFailedOwnedByRefArraySnapshotCleanup(t *testing.T) {
+	object := &automationOwnedObjectFixture{failClose: true}
+	initial := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: object},
+			{VARTYPE: AutomationVTDecimal, Value: strings.Repeat("9", 100)},
+		},
+	}
+	cell, err := NewAutomationOwnedReferenceCell("convert/byref-array-release-retry", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant | AutomationVTByRef,
+		Reference: cell,
+	}
+	if _, err := AutomationValueToVariant(descriptor); err == nil {
+		t.Fatal("expected nested Decimal conversion overflow")
+	}
+	if object.lastClone == nil || object.lastClone.closed != 1 {
+		t.Fatalf("snapshot wrapper close count=%v, want one failed attempt", object.lastClone)
+	}
+	if object.closed != 0 {
+		t.Fatal("failed snapshot cleanup released the cell's original wrapper")
+	}
+
+	object.lastClone.failClose = false
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("retry snapshot cleanup: %v", err)
+	}
+	if object.lastClone.closed != 2 {
+		t.Fatalf("snapshot wrapper close count=%d, want failed attempt plus one retry", object.lastClone.closed)
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("idempotent cleanup retry: %v", err)
+	}
+	if object.lastClone.closed != 2 {
+		t.Fatalf("successful snapshot cleanup was repeated: close count=%d", object.lastClone.closed)
+	}
+
+	object.failClose = false
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source wrapper close count=%d, want 1", object.closed)
+	}
+}
