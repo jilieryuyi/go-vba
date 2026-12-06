@@ -16,6 +16,8 @@ type AutomationOwnedValue struct {
 	resources []*AutomationResource
 	closed bool
 	closing bool
+	activeSnapshots int
+	cleanupPending bool
 	pendingCleanup []*AutomationResourceScope
 }
 
@@ -50,11 +52,23 @@ func (owned *AutomationOwnedValue) Snapshot() (AutomationValue, error) {
 		return AutomationValue{}, fmt.Errorf("Automation owned value is nil")
 	}
 	owned.mu.Lock()
-	defer owned.mu.Unlock()
-	if owned.closed {
+	if owned.closed || owned.closing {
+		owned.mu.Unlock()
 		return AutomationValue{}, fmt.Errorf("Automation owned value is closed")
 	}
-	return CloneOwnedAutomationValue(owned.value)
+	value := owned.value
+	owned.activeSnapshots++
+	owned.mu.Unlock()
+
+	snapshot, cloneErr := CloneOwnedAutomationValue(value)
+	cleanupErr := owned.finishSnapshot()
+	if cloneErr != nil {
+		return AutomationValue{}, errors.Join(cloneErr, cleanupErr)
+	}
+	if cleanupErr != nil {
+		return AutomationValue{}, errors.Join(cleanupErr, CloseOwnedAutomationValue(snapshot))
+	}
+	return snapshot, nil
 }
 
 // Replace transfers ownership of replacement into this owner and returns
@@ -72,6 +86,11 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 		return AutomationValue{}, fmt.Errorf("replace Automation owned value cleanup: %w", err)
 	}
 	owned.mu.Lock()
+	if owned.activeSnapshots > 0 {
+		owned.mu.Unlock()
+		cleanupErr := scope.Close()
+		return AutomationValue{}, errors.Join(fmt.Errorf("Automation owned value has active snapshots"), cleanupErr)
+	}
 	if owned.closed || owned.closing {
 		owned.mu.Unlock()
 		// A rejected replacement is cleaned outside the owner lock because
@@ -108,6 +127,9 @@ func (owned *AutomationOwnedValue) Take() (AutomationValue, error) {
 	if owned.closed {
 		return AutomationValue{}, fmt.Errorf("Automation owned value is closed")
 	}
+	if owned.activeSnapshots > 0 {
+		return AutomationValue{}, fmt.Errorf("Automation owned value has active snapshots")
+	}
 	for _, resource := range owned.resources {
 		if err := resource.Disown(); err != nil {
 			return AutomationValue{}, fmt.Errorf("take Automation value ownership: %w", err)
@@ -139,10 +161,15 @@ func (owned *AutomationOwnedValue) Close() error {
 		owned.mu.Unlock()
 		return nil
 	}
-	owned.closing = true
 	owned.closed = true
-	owned.value = AutomationValue{}
 	owned.resources = nil
+	if owned.activeSnapshots > 0 {
+		owned.cleanupPending = true
+		owned.mu.Unlock()
+		return nil
+	}
+	owned.closing = true
+	owned.value = AutomationValue{}
 	scopes := make([]*AutomationResourceScope, 0, 1+len(owned.pendingCleanup))
 	if owned.cleanup != nil {
 		scopes = append(scopes, owned.cleanup)
@@ -161,6 +188,45 @@ func (owned *AutomationOwnedValue) Close() error {
 		}
 	}
 
+	owned.mu.Lock()
+	owned.pendingCleanup = append(failed, owned.pendingCleanup...)
+	owned.closing = false
+	owned.mu.Unlock()
+	return result
+}
+
+
+func (owned *AutomationOwnedValue) finishSnapshot() error {
+	owned.mu.Lock()
+	owned.activeSnapshots--
+	if owned.activeSnapshots < 0 {
+		owned.mu.Unlock()
+		return fmt.Errorf("Automation owned value snapshot count underflow")
+	}
+	if owned.activeSnapshots != 0 || !owned.cleanupPending {
+		owned.mu.Unlock()
+		return nil
+	}
+	owned.cleanupPending = false
+	owned.closing = true
+	owned.value = AutomationValue{}
+	scopes := make([]*AutomationResourceScope, 0, 1+len(owned.pendingCleanup))
+	if owned.cleanup != nil {
+		scopes = append(scopes, owned.cleanup)
+		owned.cleanup = nil
+	}
+	scopes = append(scopes, owned.pendingCleanup...)
+	owned.pendingCleanup = nil
+	owned.mu.Unlock()
+
+	var result error
+	failed := make([]*AutomationResourceScope, 0)
+	for i := len(scopes)-1; i >= 0; i-- {
+		if err := scopes[i].Close(); err != nil {
+			result = errors.Join(result, err)
+			failed = append(failed, scopes[i])
+		}
+	}
 	owned.mu.Lock()
 	owned.pendingCleanup = append(failed, owned.pendingCleanup...)
 	owned.closing = false
