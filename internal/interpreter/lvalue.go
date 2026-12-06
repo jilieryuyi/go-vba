@@ -34,7 +34,10 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			}
 			receiver := c.withStack[len(c.withStack)-1]
 			if receiver.Kind() == runtime.UserDefinedKind {
-				return nil, fmt.Errorf("%w: implicit With assignment to a UDT field is not supported", ErrUnsupportedMember)
+				if len(c.withCellStack) == 0 || c.withCellStack[len(c.withCellStack)-1] == nil {
+					return nil, fmt.Errorf("%w: With UDT receiver is not an assignable storage location", ErrUnsupportedMember)
+				}
+				return c.udtFieldCell(c.withCellStack[len(c.withCellStack)-1], node.Name)
 			}
 			object, err := receiver.Object()
 			if err != nil {
