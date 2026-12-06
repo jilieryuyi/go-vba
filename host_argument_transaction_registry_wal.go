@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"sync"
 )
 
@@ -52,6 +53,7 @@ type HostArgumentTransactionRegistryWAL struct {
 	closed bool
 	poisoned bool
 	entries []HostArgumentTransactionRegistryWALEntry
+	currentRecords map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord
 	writeFrame func([]byte) error
 	syncFile func() error
 	publishSnapshot func(string, []byte) error
@@ -173,6 +175,10 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 	}
 	w.sequence = event.Sequence
 	w.entries = append(w.entries, HostArgumentTransactionRegistryWALEntry{Sequence:event.Sequence, Record:record})
+	if w.currentRecords == nil {
+		w.currentRecords = make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord)
+	}
+	w.currentRecords[hostArgumentTransactionRegistryWALBaselineKey{domain: record.DomainIdentity, id: record.Resolution.OperationID}] = record
 	return event.Sequence, nil
 }
 
@@ -292,6 +298,10 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 				return fmt.Errorf("%w: WAL sequence does not continue snapshot at %d", ErrHostArgumentTransactionWALCorrupt, event.Sequence)
 			}
 			w.entries = append(w.entries, HostArgumentTransactionRegistryWALEntry{Sequence:event.Sequence, Record:event.Record})
+			if w.currentRecords == nil {
+				w.currentRecords = make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord)
+			}
+			w.currentRecords[hostArgumentTransactionRegistryWALBaselineKey{domain: event.Record.DomainIdentity, id: event.Record.Resolution.OperationID}] = event.Record
 			w.sequence = event.Sequence
 		}
 		if event.Sequence == ^uint64(0) && offset+frameSize < size {
@@ -331,21 +341,45 @@ func writeAll(writer io.Writer, data []byte) error {
 }
 
 
-// CurrentRecords returns the latest validated record for each operation.
-// Unlike Entries, it deliberately discards transition history and is suitable
-// for rebuilding the Registry's current lookup index.
+// CurrentRecords returns a deterministic copy of the latest validated record
+// for each operation. The projection is maintained while snapshots and WAL
+// frames are replayed, so callers do not repeatedly reduce the full history.
 func (w *HostArgumentTransactionRegistryWAL) CurrentRecords() ([]HostArgumentTransactionRegistryRecord, error) {
-	entries, err := w.Entries()
-	if err != nil {
+	w.lock.Lock()
+	defer w.lock.Unlock()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed {
+		return nil, ErrHostArgumentTransactionWALClosed
+	}
+	if w.poisoned {
+		return nil, ErrHostArgumentTransactionWALPoisoned
+	}
+	if err := w.loadWALSnapshot(); err != nil {
+		w.poisoned = true
 		return nil, err
 	}
-	baseline, err := BuildHostArgumentTransactionRegistryWALBaseline(entries)
-	if err != nil {
+	if err := w.replayAndRepairTail(); err != nil {
+		w.poisoned = true
 		return nil, err
 	}
-	records := make([]HostArgumentTransactionRegistryRecord, len(baseline.Records))
-	for i, item := range baseline.Records {
-		records[i] = item.Record
+	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
+		w.poisoned = true
+		return nil, fmt.Errorf("govba: seek transaction WAL end: %w", err)
+	}
+	keys := make([]hostArgumentTransactionRegistryWALBaselineKey, 0, len(w.currentRecords))
+	for key := range w.currentRecords {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].domain != keys[j].domain {
+			return keys[i].domain < keys[j].domain
+		}
+		return keys[i].id < keys[j].id
+	})
+	records := make([]HostArgumentTransactionRegistryRecord, 0, len(keys))
+	for _, key := range keys {
+		records = append(records, w.currentRecords[key])
 	}
 	return records, nil
 }
