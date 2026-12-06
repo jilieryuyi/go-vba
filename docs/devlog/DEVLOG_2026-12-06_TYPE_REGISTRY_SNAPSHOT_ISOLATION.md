@@ -124,3 +124,22 @@ go test -race ./...
 提交：
 - `4e37260` 修复导入类型查找时忽略非类型候选的问题。
 - `c316ebd` 增加跨 Project 类型/值名称冲突测试。
+
+## 引用项目类型进入统一 TypeRegistry
+
+此前项目引用层已经能让 Consumer 的类型引用绑定到源项目 Symbol，但 Consumer 自身的 `TypeRegistry` 只登记本项目声明和 Type Library 类型。因而按引用类型的规范身份调用 `LookupType` 时，可能得到未命中；类型绑定和类型描述符索引不完整。
+
+本次调整：
+- `buildTypeRegistry` 接受可选的 `ProjectReferenceResolver`，保持既有单参数调用兼容。
+- 将直接引用项目 ExportView 中导出的 Enum、UDT、Class 类型加入当前分析结果的注册表。
+- 描述符身份继续使用源项目的 ProjectIdentity、ModuleName 和原始 Symbol，不复制成 Consumer 所有的类型。
+- 引用 UDT 的字段描述在声明项目的 `ProjectScopes` 中构建，避免错误地用 Consumer 的模块上下文解释字段。
+- 同一项目通过多个引用别名导入时，注册表按规范身份幂等去重。
+
+回归测试扩展 `TestAnalyzeProjectSemanticsResolvesReferencedUDTFieldsInRegistry`：除了验证 Consumer 的 UDT 字段绑定外，还验证可按引用 UDT 的规范身份查询描述符，并检查源 Symbol 身份及字段元数据。
+
+提交：
+- `61c72c4` 将公开引用类型加入注册表。
+- `1568391` 在集成项目分析中传入引用解析器。
+- `db1484e` 增加引用 UDT 描述符查询断言。
+- `ab884d8` 修正本地注册路径的声明上下文传递。
