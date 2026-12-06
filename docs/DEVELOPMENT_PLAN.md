@@ -1,3 +1,12 @@
+## 2026-12-06 — Exit For from GoSub target
+
+- [x] Add a source-level test for Exit For issued from a GoSub target inside For Each.
+- [x] Assert GoSub Return/tail and post-GoSub continuation are abandoned while post-loop and caller code execute.
+- [x] Assert procedure execution/call frames are restored.
+- [ ] Run the focused GoSub/loop interpreter tests and full Go 1.23 test/vet suites on an allocated runner.
+
+---
+
 ## 2026-12-06 — Exit Do / Exit For target selection across nested scopes
 
 - [x] Cover Exit Do from nested With scopes inside an outer For Each.
