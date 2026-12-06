@@ -246,3 +246,66 @@ func TestPropertyGetVariantArrayAssignmentReleasesDisplacedObjectOwnership(t *te
 		t.Fatalf("replacement object references unbalanced: AddRef=%d Release=%d", newState.clones, newState.releases)
 	}
 }
+
+// A later VBA error must not unwind a completed aggregate assignment or
+// invalidate the destination's independently retained nested object.
+func TestPropertyGetVariantArrayAssignmentSurvivesSubsequentResumeNextError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	holderModule := &ast.Module{
+		Name: "PropertyGetArrayResumeNextOwnershipHolder",
+		Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValues", Type: variantType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Values", ReturnType: variantType, Body: parseStatementsForContext("Values = mValues")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Values", Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mValues = value")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &environmentOwnedObjectState{}
+	array := runtime.ArrayWithLowerBound([]runtime.Variant{runtime.ObjectValue(&environmentOwnedObject{state: state})}, 1)
+	if err := ctx.DeclareVariable("sourceArray", array); err != nil {
+		t.Fatalf("declare source array: %v", err)
+	}
+	if err := ctx.DeclareVariable("copied", runtime.Empty()); err != nil {
+		t.Fatalf("declare destination Variant: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New PropertyGetArrayResumeNextOwnershipHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Values = sourceArray")); err != nil {
+		t.Fatalf("initialize holder array property: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\ncopied = holder.Values\nErr.Raise 777")); err != nil {
+		t.Fatalf("execute assignment and handled follow-up error: %v", err)
+	}
+	if live := state.clones - state.releases; live != 3 {
+		t.Fatalf("live array object references after handled error = %d (AddRef=%d Release=%d); want source + property + destination", live, state.clones, state.releases)
+	}
+	result, err := ctx.Evaluate(parseExpressionForContext("copied"))
+	if err != nil {
+		t.Fatalf("read destination after handled error: %v", err)
+	}
+	element, err := result.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatalf("read destination object element after handled error: %v", err)
+	}
+	if _, err := element.Object(); err != nil {
+		t.Fatalf("destination object invalid after handled error: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
+		t.Fatalf("release inspection copy: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("array assignment/error recovery references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
