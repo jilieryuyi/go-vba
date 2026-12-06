@@ -230,7 +230,7 @@ _, updated, err := session.InvokePublicProcedureWithHostArguments(
 
 ## 公开 Host Array ByRef 元数据接口
 
-根包新增 `HostArrayArgumentReference` 与 `HostArrayArgumentMetadata`。`ArrayMetadata` 返回当前声明和分配状态：`ElementDefault` 表示元素 Variant 子类型/声明载体，`Bounds` 使用闭区间，空 bounds 表示尚未分配的动态数组；`Fixed`、Enum/UDT `ElementTypeIdentity` 及对象元素类型身份用于声明校验。`Clone` 会复制 bounds 与 Value payload，桥接器还会验证元数据结构。
+根包新增 `HostArrayArgumentReference` 与 `HostArrayArgumentMetadata`。`ArrayMetadata` 返回当前声明和分配状态：`ElementDefault` 表示元素 Variant 子类型/声明载体，`Bounds` 使用闭区间，空 bounds 表示尚未分配的动态数组；`Fixed`、Enum/UDT `ElementTypeIdentity` 及对象元素类型身份用于声明校验。`Clone` 会复制 bounds 与 Value payload，桥接器还会验证元数据结构。 `ArrayMetadata` 回调若 panic，公开适配层会转换为 `HostArgumentCapabilityPanicError`（capability 为 `array metadata`），保留原始 panic payload，避免预检阶段 panic 逃逸。
 
 当前已公开 `HostArrayArgumentReferenceIdentity`（要求 `ArrayStorageIdentity()` 与 ByRef identity 为同一个非空值）和 `VersionedHostArrayArgumentReference`。后者通过 `ReadArrayWithMetadataAndVersion` 原子读取值、元数据与版本 token，并通过 `CompareAndWriteArray` 原子替换；token 必须非空，任何非 nil 错误都必须保证本次调用未修改值与元数据。数组基础能力、数组身份、数组版本快照/CAS 已在数组专用适配器中组合，且保留内部解释器所需的接口方法集。
 
