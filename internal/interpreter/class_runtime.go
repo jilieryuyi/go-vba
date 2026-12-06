@@ -33,6 +33,7 @@ type classInstance struct {
 	staticLocals         map[string]*Environment
 	initialized          bool
 	terminating          bool
+	terminationDone      bool
 	disposed             bool
 	listeners            map[string]map[uint64]EventHandler
 	nextListener         uint64
@@ -2463,24 +2464,26 @@ func (o *classInstance) dispose() error {
 	if o.disposed {
 		return o.finishDispose()
 	}
-	if !o.initialized {
-		return o.finishDispose()
-	}
-	terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
-	if terminator == nil {
-		return o.finishDispose()
-	}
-	if len(terminator.Parameters) != 0 {
-		terminationErr := fmt.Errorf("%w: Class_Terminate must not declare parameters", ErrUnsupportedArgument)
-		return errors.Join(terminationErr, o.finishDispose())
-	}
-	o.terminating = true
-	if o.context != nil && o.context.closing {
-		o.context.teardownDepth++
-	}
-	_, terminationErr := o.invoke(terminator, nil)
-	if o.context != nil && o.context.closing && o.context.teardownDepth > 0 {
-		o.context.teardownDepth--
+	var terminationErr error
+	if o.initialized && !o.terminationDone {
+		terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
+		// Class_Terminate is a one-shot lifecycle callback. Even when it
+		// reports an error, a later cleanup retry must not invoke it again.
+		o.terminationDone = true
+		if terminator != nil {
+			if len(terminator.Parameters) != 0 {
+				terminationErr = fmt.Errorf("%w: Class_Terminate must not declare parameters", ErrUnsupportedArgument)
+			} else {
+				o.terminating = true
+				if o.context != nil && o.context.closing {
+					o.context.teardownDepth++
+				}
+				_, terminationErr = o.invoke(terminator, nil)
+				if o.context != nil && o.context.closing && o.context.teardownDepth > 0 {
+					o.context.teardownDepth--
+				}
+			}
+		}
 	}
 	cleanupErr := o.finishDispose()
 	if terminationErr != nil {
