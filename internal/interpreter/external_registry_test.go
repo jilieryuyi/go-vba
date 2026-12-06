@@ -4852,6 +4852,51 @@ func TestOptionalOutExternalParameterEndToEnd(t *testing.T) {
 	}
 }
 
+func TestOptionalInDefaultExternalParameterEndToEnd(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{OPTIONAL-IN-DEFAULT-END-TO-END}", Version: "1.0", LCID: "0"},
+		Name: "OptionalInDefaultAutomation",
+		Types: []typelib.Type{{
+			Name: "IOptionalInWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Echo", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{{
+					Name: "value", Type: "Long", Direction: typelib.DirectionIn,
+					Optional: true, HasDefault: true, Default: int32(7),
+				}},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+	host := &optionalInDefaultDispatchHost{}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("host.Echo()")); err != nil {
+		t.Fatalf("invoke external member with omitted Optional [in] argument: %v", err)
+	}
+	if len(host.requests) != 1 || len(host.requests[0].Arguments) != 1 {
+		t.Fatalf("host requests = %#v, want one call with one argument slot", host.requests)
+	}
+	argument := host.requests[0].Arguments[0]
+	if !argument.Optional || !argument.HasDefault || !argument.Missing || argument.Value.Kind() != runtime.MissingKind {
+		t.Fatalf("omitted Optional [in] argument = %#v, want Missing with optional/default metadata", argument)
+	}
+	if got, err := argument.Default.Int64(); err != nil || got != 7 {
+		t.Fatalf("Optional [in] default = %v, %v; want 7", argument.Default, err)
+	}
+}
+
+type optionalInDefaultDispatchHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*optionalInDefaultDispatchHost) VBATypeName() string { return "IOptionalInWidget" }
+
+func (h *optionalInDefaultDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.requests = append(h.requests, request)
+	return runtime.Empty(), nil
+}
+
 type optionalOutDispatchHost struct {
 	requests []runtime.DispatchRequest
 }
