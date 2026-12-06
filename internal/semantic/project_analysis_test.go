@@ -235,3 +235,26 @@ func TestAnalyzeProjectSemanticsAcceptsDynamicArrayDeclaration(t *testing.T) {
 		if diagnostic.Code == "SEM018" { t.Fatalf("dynamic array rejected: %#v", diagnostic) }
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsIncludesUDTDependencySnapshot(t *testing.T) {
+	model, err := project.New("AnalysisUDT")
+	if err != nil { t.Fatal(err) }
+	module := &ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Envelope",
+				Fields: []*ast.VariableDeclarator{{Name:"Payload", Type:&ast.TypeReference{Name:"Payload"}}}},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Payload",
+				Fields: []*ast.VariableDeclarator{{Name:"Text", Type:&ast.TypeReference{Name:"String"}}}},
+		},
+	}
+	if _, err := model.AddModule(module, "Types.bas"); err != nil { t.Fatal(err) }
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	if analysis.UDTDependencies == nil { t.Fatal("analysis omitted UDT dependency snapshot") }
+	if len(analysis.UDTDependencies.Nodes) != 2 || len(analysis.UDTDependencies.Edges) != 1 {
+		t.Fatalf("unexpected UDT snapshot: nodes=%d edges=%d", len(analysis.UDTDependencies.Nodes), len(analysis.UDTDependencies.Edges))
+	}
+	if analysis.UDTDependencies.HasCycles() { t.Fatal("acyclic UDT graph reported a cycle") }
+}
