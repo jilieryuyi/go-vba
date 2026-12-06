@@ -12412,3 +12412,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 ### CI follow-up — 2026-12-06
 
 - Workflow run `47595428353` for commit `daf72a014d01f5367d45e729584ee380e9cc4dd9` has completed with failure in both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` jobs. The GitHub job response exposes `steps=null` and no logs URL, so the failure remains unclassified (runner/setup/infrastructure versus code); it does not establish that tests executed. Both recent code commits remain unverified pending a runner with usable logs or a local Windows amd64 execution.
+
+
+## 2026-12-06 continuation — Invoke-result SAFEARRAY descriptor validation
+
+- Refactored `automationValueFromNativeSafeArray` to call the shared `readNativeSafeArrayBounds` helper rather than bypassing it with direct Windows API calls.
+- Invoke-result SAFEARRAY decoding now shares the direct SAFEARRAY path's dimension-order normalization, HRESULT checks, rank validation, and inverted-bound rejection. It also uses the injectable bounds seams.
+- Added `internal/runtime/automation_invoke_safearray_bounds_windows_test.go` covering failed LBound, failed UBound, and inverted bounds; each case verifies element reads do not begin after descriptor validation fails.
+- Commits: `55d22af6` (implementation), `387d3df6` (regression tests), `856ed02b` (devlog).
+- CI run `47602184266` (run 9640) completed with both Go 1.23 jobs marked failed. The Jobs API returned `steps=null` and `logs_url=null` for both jobs. This is not actionable test output and does not establish whether compilation or tests ran. No local Windows amd64 test was run; this batch remains unverified.
+- Next: execute the Windows/amd64 Automation suite and full Go tests on a functioning runner; continue validating zero-element SAFEARRAY semantics against the Windows API/VBA contract before changing portable array behavior.
+- Architecture remains unchanged: GoVBA owns the interpreted VBA runtime; Office object-model integration is a later Host Adapter to the user's existing Go Office kernel.
