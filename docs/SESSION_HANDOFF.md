@@ -3603,3 +3603,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - This complements the existing lower-level environment identity guard and UDT array element/bulk validation tests by covering the interpreter execution path.
 - The test is committed but not execution-verified. Do not infer success from commit creation.
 - Next: inspect assignment validation ordering for arrays and nested UDT graphs; add a language-level Property Get or variable assignment test for rejected foreign UDT arrays if a deterministic fixture is available. Then run focused UDT tests and full suite when CI runners are available.
+
+## 2026-12-06 continuation — preserve existing nested UDT array on rejected assignment
+
+- Added `TestUDTArrayFieldAssignmentRejectsForeignNestedIdentityWithoutReplacingExistingArray` in commit `319f05e8`.
+- The test starts with an allocated destination array using non-zero bounds and a populated nested UDT value. It then injects a legacy/host-side source array containing a foreign nested UDT identity and performs a normal VBA whole-array field assignment.
+- The assignment must return `ErrUDTTypeMismatch`; the test checks that destination bounds and the existing nested value remain unchanged. This complements the existing test that only checked an initially unallocated destination.
+- The source-cell injection intentionally models a value crossing an unsafe host/legacy boundary; it is not presented as ordinary VBA code constructing an invalid typed array.
+- Not execution-verified. Next: inspect whether whole-array Property Get assignment can reach the same validation path and whether object-bearing UDT arrays preserve reference ownership on rejection. Run focused tests once CI runners are available.
