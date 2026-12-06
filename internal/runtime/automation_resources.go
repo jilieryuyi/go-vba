@@ -18,6 +18,8 @@ type AutomationResourceScope struct {
 	closing   bool
 	closeDone chan struct{}
 	closeErr  error
+	activeUses int
+	useCond *sync.Cond
 }
 
 // AutomationResource represents one cleanup obligation. Close releases the
@@ -43,7 +45,7 @@ func (s *AutomationResourceScope) Own(cleanup func() error) (*AutomationResource
 	}
 	resource := &AutomationResource{cleanup: cleanup}
 	s.mu.Lock()
-	if !s.closed {
+	if !s.closed || (s.closing && s.activeUses > 0) {
 		s.resources = append(s.resources, resource)
 		s.mu.Unlock()
 		return resource, nil
@@ -59,6 +61,33 @@ func (s *AutomationResourceScope) Own(cleanup func() error) (*AutomationResource
 		return nil, fmt.Errorf("Automation scope is closed; late resource cleanup failed: %w", err)
 	}
 	return nil, errors.New("Automation resource scope is already closed")
+}
+
+// BeginUse acquires a lease that keeps scope-owned resources alive until the
+// returned release function is called. Close prevents new leases and waits for
+// all existing leases before running cleanup. The release function is safe to
+// call more than once.
+func (s *AutomationResourceScope) BeginUse() (func(), error) {
+	if s == nil {
+		return nil, errors.New("nil Automation resource scope")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.closing {
+		return nil, errors.New("Automation resource scope is closing or already closed")
+	}
+	s.activeUses++
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.mu.Lock()
+			s.activeUses--
+			if s.activeUses == 0 && s.useCond != nil {
+				s.useCond.Broadcast()
+			}
+			s.mu.Unlock()
+		})
+	}, nil
 }
 
 // Close releases resources in reverse registration order. Failed cleanups
@@ -86,6 +115,12 @@ func (s *AutomationResourceScope) Close() error {
 	s.closing = true
 	s.closeDone = make(chan struct{})
 	done := s.closeDone
+	if s.useCond == nil {
+		s.useCond = sync.NewCond(&s.mu)
+	}
+	for s.activeUses > 0 {
+		s.useCond.Wait()
+	}
 	resources := append([]*AutomationResource(nil), s.resources...)
 	s.mu.Unlock()
 
@@ -103,10 +138,8 @@ func (s *AutomationResourceScope) Close() error {
 		pending[left], pending[right] = pending[right], pending[left]
 	}
 	s.mu.Lock()
-	// Own calls made after Close began are cleaned immediately and append
-	// only failed late registrations to s.resources. Preserve those entries,
-	// but do not re-append the snapshot: doing so duplicates failed resources
-	// on every retry and retains already completed cleanup records forever.
+	// Preserve failed snapshot resources and failed late registrations. Own
+	// calls made by an active lease are appended before the snapshot is taken.
 	late := []*AutomationResource(nil)
 	if len(s.resources) > len(resources) {
 		late = append(late, s.resources[len(resources):]...)
