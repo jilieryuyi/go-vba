@@ -348,6 +348,10 @@ func (reference *NativeAutomationInterfaceReference) Close() error {
 		reference.mu.Unlock()
 		return nil
 	}
+	if reference.registering {
+		reference.mu.Unlock()
+		return ErrNativeAutomationReferenceRegistrationInProgress
+	}
 	if reference.closing || reference.activeCalls > 0 {
 		reference.mu.Unlock()
 		return ErrNativeAutomationReferenceCloseInProgress
