@@ -895,39 +895,87 @@ func (v Variant) Fields() (map[string]Variant, error) {
 
 // CloneOwnedObjectReferences returns a Variant whose native COM wrappers
 // own independent references. Ordinary Host objects preserve identity.
+// objectReferenceTransaction owns every reference acquired while cloning a
+// Variant tree. A transaction is committed only after the entire tree has
+// been constructed; otherwise Rollback releases acquisitions in reverse order.
+type objectReferenceTransaction struct {
+	acquired []Variant
+	committed bool
+}
+
+func (tx *objectReferenceTransaction) track(value Variant) Variant {
+	tx.acquired = append(tx.acquired, value)
+	return value
+}
+
+func (tx *objectReferenceTransaction) rollback() error {
+	var result error
+	for i := len(tx.acquired) - 1; i >= 0; i-- {
+		if err := CloseOwnedObjectReferences(tx.acquired[i]); err != nil {
+			result = errors.Join(result, fmt.Errorf("rollback acquired object reference %d: %w", i, err))
+		}
+	}
+	tx.acquired = nil
+	return result
+}
+
+// CloneOwnedObjectReferences clones every owned object reference in a Variant
+// tree. The operation is atomic from the caller's perspective: if any nested
+// retain/clone fails, every reference acquired by this call is released.
 func CloneOwnedObjectReferences(value Variant) (Variant, error) {
+	tx := &objectReferenceTransaction{}
+	cloned, err := cloneOwnedObjectReferences(value, tx)
+	if err != nil {
+		return Variant{}, errors.Join(err, tx.rollback())
+	}
+	tx.committed = true
+	tx.acquired = nil
+	return cloned, nil
+}
+
+func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (Variant, error) {
 	switch value.Kind() {
 	case ObjectKind:
 		object, err := value.Object()
-		if err != nil { return Variant{}, err }
+		if err != nil {
+			return Variant{}, err
+		}
 		if owner, ok := object.(ObjectReferenceOwner); ok {
 			lease, retainErr := owner.RetainObjectReference()
-			if retainErr != nil { return Variant{}, fmt.Errorf("retain object reference: %w", retainErr) }
-			return Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true}, nil
+			if retainErr != nil {
+				return Variant{}, fmt.Errorf("retain object reference: %w", retainErr)
+			}
+			return tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true}), nil
 		}
 		if owned, ok := object.(interface {
 			CloneAutomationObjectReference() (Object, error)
 		}); ok {
-			clone, err := owned.CloneAutomationObjectReference()
-			if err != nil { return Variant{}, fmt.Errorf("clone owned VBA object reference: %w", err) }
-			return Variant{kind: ObjectKind, object: clone, objectOwned: true}, nil
+			clone, cloneErr := owned.CloneAutomationObjectReference()
+			if cloneErr != nil {
+				return Variant{}, fmt.Errorf("clone owned VBA object reference: %w", cloneErr)
+			}
+			return tx.track(Variant{kind: ObjectKind, object: clone, objectOwned: true}), nil
 		}
 		return value.Clone(), nil
 	case ArrayKind:
 		defaultValue, err := value.ArrayElementDefault()
-		if err != nil { return Variant{}, err }
-		clonedDefault, err := CloneOwnedObjectReferences(defaultValue)
-		if err != nil { return Variant{}, fmt.Errorf("clone array default: %w", err) }
+		if err != nil {
+			return Variant{}, err
+		}
+		clonedDefault, err := cloneOwnedObjectReferences(defaultValue, tx)
+		if err != nil {
+			return Variant{}, fmt.Errorf("clone array default: %w", err)
+		}
 		bounds, err := value.ArrayBounds()
 		if err != nil {
-			return Variant{}, errors.Join(err, CloseOwnedObjectReferences(clonedDefault))
+			return Variant{}, err
 		}
 		if len(bounds) == 0 {
 			return Variant{kind: ArrayKind, arrayDefault: &clonedDefault}, nil
 		}
 		elements, err := value.Elements()
 		if err != nil {
-			return Variant{}, errors.Join(err, CloseOwnedObjectReferences(clonedDefault))
+			return Variant{}, err
 		}
 		out := Variant{
 			kind: ArrayKind,
@@ -936,28 +984,23 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 			arrayDefault: &clonedDefault,
 		}
 		for i, element := range elements {
-			cloned, cloneErr := CloneOwnedObjectReferences(element)
+			cloned, cloneErr := cloneOwnedObjectReferences(element, tx)
 			if cloneErr != nil {
-				rollbackErr := CloseOwnedObjectReferences(out)
-				return Variant{}, fmt.Errorf("clone array element %d: %w", i, errors.Join(cloneErr, rollbackErr))
+				return Variant{}, fmt.Errorf("clone array element %d: %w", i, cloneErr)
 			}
 			out.array[i] = cloned
 		}
 		return out, nil
 	case UserDefinedKind:
 		fields, err := value.Fields()
-		if err != nil { return Variant{}, err }
+		if err != nil {
+			return Variant{}, err
+		}
 		clonedFields := make(map[string]Variant, len(fields))
 		for name, field := range fields {
-			cloned, cloneErr := CloneOwnedObjectReferences(field)
+			cloned, cloneErr := cloneOwnedObjectReferences(field, tx)
 			if cloneErr != nil {
-				var rollbackErr error
-				for previousName, previous := range clonedFields {
-					if closeErr := CloseOwnedObjectReferences(previous); closeErr != nil {
-						rollbackErr = errors.Join(rollbackErr, fmt.Errorf("close previously cloned UDT field %s: %w", previousName, closeErr))
-					}
-				}
-				return Variant{}, fmt.Errorf("clone UDT field %s: %w", name, errors.Join(cloneErr, rollbackErr))
+				return Variant{}, fmt.Errorf("clone UDT field %s: %w", name, cloneErr)
 			}
 			clonedFields[name] = cloned
 		}
