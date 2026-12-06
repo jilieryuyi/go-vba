@@ -3412,3 +3412,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added tests: `TestClassInstanceObjectReferencesDisposeAfterLastOwnedLease`, `TestClassInstanceReferenceLeaseRetriesFailedFinalDisposal`, and `TestNestedArrayObjectLeaseReleasesClassInstanceReference`.
 - Commits: `601623cf`, `9b682011`, `56fcbfa5`, `5ede4dfc`, `f405239c`, `2e81d06f`, `00b1278a`.
 - Validation remains pending. GitHub Actions jobs still report failure without accessible step logs; do not claim test success.
+
+- Reentrancy hardening: lease locks are released before running `Class_Terminate` or closing instance fields. This avoids deadlock when a field holds a reference to the instance itself. Added `TestContextCloseReleasesSelfReferenceWithoutReentrantDeadlock`. Commits: `4ab7d687`, `2c1e84fe`.
