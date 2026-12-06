@@ -335,13 +335,14 @@ func TestHostMemberCallCleanupRemainsRetryableAcrossRepeatedContextClose(t *test
 
 
 type setterOwnershipDispatchHost struct {
-	observed bool
+	expectedKind runtime.DispatchInvokeKind
+	observed     bool
 }
 
 func (*setterOwnershipDispatchHost) VBATypeName() string { return "ISetterOwnership" }
 
 func (h *setterOwnershipDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
-	if request.InvokeKind != runtime.DispatchInvokePropertyPutRef || len(request.Arguments) != 1 {
+	if request.InvokeKind != h.expectedKind || len(request.Arguments) != 1 {
 		return runtime.Variant{}, ErrUnsupportedArgument
 	}
 	if _, err := request.Arguments[0].Value.Object(); err != nil {
@@ -351,47 +352,58 @@ func (h *setterOwnershipDispatchHost) InvokeDispatch(request runtime.DispatchReq
 	return runtime.Empty(), nil
 }
 
-func TestExternalPropertyPutRefDoesNotConsumeBorrowedEnvironmentValue(t *testing.T) {
-	state := &environmentOwnedObjectState{}
-	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
-		t.Fatalf("declare source object: %v", err)
-	}
-	cell, err := ctx.findVisibleVariable("sourceObject")
-	if err != nil {
-		t.Fatal(err)
-	}
-	borrowed, err := cell.currentValue()
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestExternalPropertyPutAndPutRefDoNotConsumeBorrowedEnvironmentValue(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		invokeKind typelib.InvokeKind
+		dispatch   runtime.DispatchInvokeKind
+	}{
+		{name: "Property Put", invokeKind: typelib.InvokePropertyPut, dispatch: runtime.DispatchInvokePropertyPut},
+		{name: "Property PutRef", invokeKind: typelib.InvokePropertyPutRef, dispatch: runtime.DispatchInvokePropertyPutRef},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := &environmentOwnedObjectState{}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+				t.Fatalf("declare source object: %v", err)
+			}
+			cell, err := ctx.findVisibleVariable("sourceObject")
+			if err != nil {
+				t.Fatal(err)
+			}
+			borrowed, err := cell.currentValue()
+			if err != nil {
+				t.Fatal(err)
+			}
 
-	parameter := typelib.Parameter{Name: "rhs", Type: "Variant", Direction: typelib.DirectionIn}
-	bound := &semantic.BoundExternalMember{
-		TypeName: "ISetterOwnership",
-		Member: typelib.Member{
-			Name: "Value", Kind: typelib.MemberProperty,
-			InvokeKind: typelib.InvokePropertyPutRef, Parameters: []typelib.Parameter{parameter},
-		},
-	}
-	host := &setterOwnershipDispatchHost{}
-	handled, err := ctx.assignRegisteredExternalSlots(host, bound, nil, borrowed)
-	if err != nil {
-		t.Fatalf("assign external Property PutRef: %v", err)
-	}
-	if !handled || !host.observed {
-		t.Fatal("external Property PutRef was not dispatched")
-	}
-	if _, err := borrowed.Object(); err != nil {
-		t.Fatalf("borrowed Environment object was consumed by setter cleanup: %v", err)
-	}
-	if state.releases != 2 {
-		t.Fatalf("temporary setter snapshot releases = %d, want 2; Environment owner must remain alive", state.releases)
-	}
-	if err := ctx.Close(); err != nil {
-		t.Fatalf("close EvaluationContext: %v", err)
-	}
-	if state.releases != 3 {
-		t.Fatalf("final Release count = %d, want 3 including Environment owner", state.releases)
+			parameter := typelib.Parameter{Name: "rhs", Type: "Variant", Direction: typelib.DirectionIn}
+			bound := &semantic.BoundExternalMember{
+				TypeName: "ISetterOwnership",
+				Member: typelib.Member{
+					Name: "Value", Kind: typelib.MemberProperty,
+					InvokeKind: tc.invokeKind, Parameters: []typelib.Parameter{parameter},
+				},
+			}
+			host := &setterOwnershipDispatchHost{expectedKind: tc.dispatch}
+			handled, err := ctx.assignRegisteredExternalSlots(host, bound, nil, borrowed)
+			if err != nil {
+				t.Fatalf("assign external property: %v", err)
+			}
+			if !handled || !host.observed {
+				t.Fatal("external property setter was not dispatched")
+			}
+			if _, err := borrowed.Object(); err != nil {
+				t.Fatalf("borrowed Environment object was consumed by setter cleanup: %v", err)
+			}
+			if state.releases != 2 {
+				t.Fatalf("temporary setter snapshot releases = %d, want 2; Environment owner must remain alive", state.releases)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close EvaluationContext: %v", err)
+			}
+			if state.releases != 3 {
+				t.Fatalf("final Release count = %d, want 3 including Environment owner", state.releases)
+			}
+		})
 	}
 }
