@@ -104,9 +104,6 @@ func ValidateHostArgumentTransactionRegistryWALTail(
 	if baseline.LastSequence == ^uint64(0) && len(tail) > 0 {
 		return fmt.Errorf("%w: baseline sequence is exhausted", ErrHostArgumentTransactionWALCorrupt)
 	}
-	if baseline.LastSequence == ^uint64(0) && len(tail) > 0 {
-		return fmt.Errorf("%w: baseline sequence is exhausted", ErrHostArgumentTransactionWALCorrupt)
-	}
 	expected := baseline.LastSequence + 1
 	for index, entry := range tail {
 		if entry.Sequence != expected {
