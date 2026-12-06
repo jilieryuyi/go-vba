@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — Automation reference transaction 并发竞争回归
+
+- 新增 `TestAutomationOwnedReferenceTransactionStageCommitRollbackRace`：64 轮并发执行 Stage、Commit、Rollback，要求 Commit/Rollback 恰有一个成功，最终 cell 保持可读且值只能是原值或已提交值。
+- 该测试用于验证事务状态锁、staged owner 转移及 terminal operation 竞争；需在 Race Detector 下执行，当前仅提交测试，不代表竞态验证通过。
+- 测试提交：`fdee5af8`，断言修正 `80963ae8`、`1f9bb4af`；开发记录 `54ca4a09`。
+- 最新 Actions run `47682091333` 的 Go job failure；Jobs API 尚未提供 step summary 或日志，不能判断测试是否实际执行。
+- 下一步：检查 AutomationOwnedValue / AutomationResourceScope 的同 owner 重入路径，之后安排 Go 1.23 全量、race、vet 和 Windows Automation 验证。
+
+---
+
 ## 2026-12-07 continuation — Automation reference transaction Release 重入安全
 
 - 将 `AutomationOwnedReferenceTransaction` 的 staged/snapshot Release 回调移出 `tx.mu` 临界区，覆盖 Stage 替换/拒绝、Commit、版本冲突、Rollback 和 RetryCleanup。
