@@ -3807,3 +3807,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Test-only change; no runtime modification. It combines nested UDT field proxies, duplicate alias identity, and multi-frame forwarding.
 - Devlog commit: `6ed547be620f1cb00bfa064377d0f8235223ea76`.
 - Validation is pending a real Actions runner. Next, execute this with three-level object/interface forwarding and recursive duplicate-alias error-unwind suites.
+
+
+## 2026-12-07 continuation — ByRef LValue snapshot ownership and borrower activation
+
+- Inspected `Environment.BindReference`, `Environment.Close`, `retainLValueVariantSnapshots`, and the procedure activation cleanup path.
+- ByRef formals borrow the original cell. Indexed-member LValue object-argument snapshots are registered with the environment active when the caller resolves the argument; the borrower activation must not release them.
+- Added `TestBorrowedActivationDoesNotReleaseCallerLValueSnapshots`: a child borrower closes without releasing the caller's snapshots; owner cleanup releases in reverse order, retains only a failed Release, and retries only that item on the next Close.
+- Test commits: `d2e7342d842c4a822e58075d07377030af0b6207`, corrected to bind an actual caller-owned cell in `faa182625c7d03e6be74ac81f1ec75a594ca96b3`.
+- Devlog commit: `2c1229708834843051eb390b3270be2f01046b53`.
+- Test has not executed on a real runner. No runtime code changed.
+- Next: run this test with indexed property ByRef, recursive forwarding/error unwind, and environment cleanup suites once Actions assigns a runner; only make runtime changes if execution demonstrates a defect.
