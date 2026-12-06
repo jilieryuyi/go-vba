@@ -8,10 +8,10 @@ A native SAFEARRAY(VARIANT) decode copies a valid VT_DISPATCH element and then e
 
 ## Regression
 
-TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure verifies that cleanupDecodedAutomationValue transfers the failed cleanup obligation to the caller's still-open AutomationResourceScope. Scope.Close retries Release, clears the temporary SAFEARRAY element VARIANT exactly once, and remains idempotent on subsequent closure.
+TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure verifies that cleanupDecodedAutomationValue transfers the failed cleanup obligation to the caller's still-open AutomationResourceScope. Scope.Close retries Release, clears both fetched temporary SAFEARRAY element VARIANTs exactly once each, and remains idempotent on subsequent closure.
 
 The test isolates the decoded wrapper's AddRef/Release lifecycle by injecting the temporary VARIANT clear seam. It does not destroy the source SAFEARRAY: the containing result VARIANT remains its owner.
 
 ## Validation
 
-Windows/amd64 test added; do not claim execution until a Windows runner executes the test and publishes logs.
+Windows/amd64 test added. The inspected Actions jobs report runner_id=0 and empty steps; do not claim execution until a Windows runner executes the test and publishes logs.
