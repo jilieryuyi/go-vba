@@ -1004,10 +1004,23 @@ func (tx *objectReferenceTransaction) track(value Variant) Variant {
 	return value
 }
 
+func closeOwnedObjectReferencesForRollback(value Variant) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("COM object Release panicked during clone rollback: %w", cause)
+			} else {
+				err = fmt.Errorf("COM object Release panicked during clone rollback: %v", recovered)
+			}
+		}
+	}()
+	return CloseOwnedObjectReferences(value)
+}
+
 func (tx *objectReferenceTransaction) rollback() error {
 	var result error
 	for i := len(tx.acquired) - 1; i >= 0; i-- {
-		if err := CloseOwnedObjectReferences(tx.acquired[i]); err != nil {
+		if err := closeOwnedObjectReferencesForRollback(tx.acquired[i]); err != nil {
 			result = errors.Join(result, fmt.Errorf("rollback acquired object reference %d: %w", i, err))
 		}
 	}
@@ -1018,11 +1031,23 @@ func (tx *objectReferenceTransaction) rollback() error {
 // CloneOwnedObjectReferences clones every owned object reference in a Variant
 // tree. The operation is atomic from the caller's perspective: if any nested
 // retain/clone fails, every reference acquired by this call is released.
-func CloneOwnedObjectReferences(value Variant) (Variant, error) {
+func CloneOwnedObjectReferences(value Variant) (cloned Variant, resultErr error) {
 	tx := &objectReferenceTransaction{}
-	cloned, err := cloneOwnedObjectReferences(value, tx)
-	if err != nil {
-		return Variant{}, errors.Join(err, tx.rollback())
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			rollbackErr := tx.rollback()
+			if rollbackErr != nil {
+				if cause, ok := recovered.(error); ok {
+					panic(errors.Join(cause, rollbackErr))
+				}
+				panic(errors.Join(fmt.Errorf("COM object AddRef panicked: %v", recovered), rollbackErr))
+			}
+			panic(recovered)
+		}
+	}()
+	cloned, resultErr = cloneOwnedObjectReferences(value, tx)
+	if resultErr != nil {
+		return Variant{}, errors.Join(resultErr, tx.rollback())
 	}
 	tx.acquired = nil
 	return cloned, nil
