@@ -3887,3 +3887,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 提交：runtime `2bdf0995377ccf97e5fbfc3c2723d1131aaffe7b`；测试 `118676a843dcf2c2d666bc0e07c34dedf81eece3`；devlog `c6cc7155148c871310c3e60fb5b93729cf2bc6ce`；status `7fa781a92c25b9ad8aab90204de97144addfe417`。
 - 尚未执行 gofmt / go test / race / vet；需要真实 Runner 验证。
 - 下一步：先执行 runtime ownership 聚焦测试，再执行 interpreter LValue cleanup / indexed Property ByRef panic-unwind，最后全量测试、Race Detector、Vet。
+
+- 对应测试提交 Actions run `47678766004`：Go 1.23 与 Windows native Automation 两个 Job 显示 failure，但 Jobs API 返回 `steps: null` 且无日志 URL，不能确认测试命令是否执行；当前修复仍未验证。
