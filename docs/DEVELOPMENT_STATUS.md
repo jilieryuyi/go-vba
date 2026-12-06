@@ -13560,3 +13560,17 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Extended `TestAutomationDispatchReferenceSetReportsCompensationFailure` to cover recovery after a transient write rejection and idempotent retry.
 - Added `docs/DEVLOG_2026-12-06_RETRYABLE_BYREF_COMPENSATION.md`.
 - Go formatting, tests, race checks, and vet remain pending an actual runner.
+
+
+---
+
+## 2026-12-07 continuation — ByRef 代理在后续实参副作用后的值刷新
+
+- 新增 `internal/interpreter/byref_proxy_refresh_order_test.go`：
+  - `TestByRefArrayElementRefreshesAfterLaterArgumentMutation`：后续实参将数组元素改为 7，ByRef 被调过程再加 6，期望结果 13。
+  - `TestByRefUDTScalarFieldRefreshesAfterLaterArgumentMutation`：后续实参将 UDT 标量字段改为 7，ByRef 被调过程再加 6，期望结果 13。
+- 本轮为回归测试增量，没有改变解释器运行时实现。继续约束刷新策略：本地数组元素和 UDT 字段代理可重读；Host Property Get / indexed dispatch 不得在激活帧入口无条件重读。
+- 代码/测试提交：`a83fde62d959a9f82f4120a8af4d8333f9f3540e`；开发记录提交：`6cfa117d78ef7d811a010bdba59ea2726f2bf849`。
+- 对应代码提交 Actions run `47675113965`：Linux 与 Windows 两个 Job 均以 `runner_id=0`、`steps=[]` 结束，未分配 Runner，未执行 gofmt、Go tests、race 或 vet。该状态属于 CI 启动基础设施未验证，不能判定测试通过，也不能判定代码测试失败。
+- 当前计划登记任务完成率：`1171/1880 = 62.29%`。该比例仅表示 DEVELOPMENT_PLAN 中登记任务的勾选率，不代表 VBA 兼容率或产品完成度。
+- 下一步：在 Runner 可用时优先执行新增两个测试与已有 ByRef 刷新回归，再执行 `go test ./...`、`go test -race ./...`、`go vet ./...`；若验证通过，再扩展嵌套 UDT 标量字段及混合参数模式覆盖。
