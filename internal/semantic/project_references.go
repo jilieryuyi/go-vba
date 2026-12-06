@@ -385,6 +385,38 @@ func (r *ProjectReferenceResolver) ReferencedProject(alias string) (*project.Pro
 	return view.project, nil
 }
 
+ 
+// ReferencedProjectPath walks a loaded multi-hop alias path and returns the
+// terminal project. It uses the resolver's immutable nested snapshots and
+// rejects repeated project identities rather than looping through cycles.
+func (r *ProjectReferenceResolver) ReferencedProjectPath(aliases []string) (*project.Project, error) {
+	if r == nil || len(aliases) == 0 {
+		return nil, ErrUnknownProjectReference
+	}
+	current := r
+	visited := map[string]bool{}
+	for index, alias := range aliases {
+		target, err := current.ReferencedProject(alias)
+		if err != nil {
+			return nil, fmt.Errorf("reference path %s: %w", strings.Join(aliases[:index+1], "."), err)
+		}
+		identity := target.Identity()
+		if visited[identity] {
+			return nil, fmt.Errorf("%w: %s", ErrCyclicProjectReference, strings.Join(aliases[:index+1], "."))
+		}
+		visited[identity] = true
+		if index == len(aliases)-1 {
+			return target, nil
+		}
+		next := current.nestedResolvers[identity]
+		if next == nil {
+			return nil, fmt.Errorf("%w: project metadata unavailable for %s", ErrUnknownProjectReference, alias)
+		}
+		current = next
+	}
+	return nil, ErrUnknownProjectReference
+}
+
 // ResolveUnqualifiedType resolves a Public UDT exported by one of this
 // project's direct references and returns the project that owns its declaration.
 func (r *ProjectReferenceResolver) ResolveUnqualifiedType(name string) (ResolvedType, *project.Project, error) {
