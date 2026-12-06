@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"reflect"
 	"runtime"
 	"strings"
 	"time"
@@ -50,10 +49,10 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 		if !argument.ByReference || argument.Reference == nil || strings.EqualFold(strings.TrimSpace(argument.Direction), "out") {
 			continue
 		}
-		identified, ok := argument.Reference.(DispatchReferenceIdentity)
-		if !ok { continue }
-		identity := identified.DispatchReferenceIdentity()
-		if identity == nil || !reflect.TypeOf(identity).Comparable() { continue }
+		identity, err := dispatchReferenceIdentity(argument.Reference)
+		if err != nil {
+			return nil, fmt.Errorf("identify ByRef input %q: %w", argument.Name, err)
+		}
 		if _, exists := initialByRefValues[identity]; exists { continue }
 		initial, err := argument.Reference.Read()
 		if err != nil { return nil, fmt.Errorf("read ByRef input %q: %w", argument.Name, err) }
@@ -66,22 +65,13 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			if argument.Reference == nil {
 				return nil, fmt.Errorf("native DISPPARAMS argument %d is ByRef but has no caller reference", i)
 			}
+			identity, identityErr := dispatchReferenceIdentity(argument.Reference)
+			if identityErr != nil {
+				return nil, fmt.Errorf("identify ByRef argument %d: %w", i, identityErr)
+			}
 			if !strings.EqualFold(strings.TrimSpace(argument.Direction), "out") {
-				if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
-					identity := identified.DispatchReferenceIdentity()
-					if identity != nil && reflect.TypeOf(identity).Comparable() {
-						if initial, exists := initialByRefValues[identity]; exists {
-							variant = initial.Clone()
-						} else {
-							var err error
-							variant, err = argument.Reference.Read()
-							if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
-						}
-					} else {
-						var err error
-						variant, err = argument.Reference.Read()
-						if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
-					}
+				if initial, exists := initialByRefValues[identity]; exists {
+					variant = initial.Clone()
 				} else {
 					var err error
 					variant, err = argument.Reference.Read()
@@ -91,14 +81,9 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				// A pure [out] slot must not read the caller. If an input-bearing
 				// alias exists, use its pre-snapshotted value for the shared cell.
 				aliasedInput := false
-				if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
-					identity := identified.DispatchReferenceIdentity()
-					if identity != nil && reflect.TypeOf(identity).Comparable() {
-						if initial, exists := initialByRefValues[identity]; exists {
-							variant = initial.Clone()
-							aliasedInput = true
-						}
-					}
+				if initial, exists := initialByRefValues[identity]; exists {
+					variant = initial.Clone()
+					aliasedInput = true
 				}
 				if !aliasedInput {
 					base := argument.AutomationType
@@ -122,16 +107,15 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 		}
 		if argument.ByReference {
 			var cell *AutomationReferenceCell
-			if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
-				identity := identified.DispatchReferenceIdentity()
-				if identity != nil && reflect.TypeOf(identity).Comparable() {
-					cell = aliases[identity]
-					if cell == nil {
-						cell, err = NewAutomationReferenceCell(fmt.Sprintf("dispatch:%T:%v", identity, identity), encoded)
-						if err != nil { return nil, err }
-						aliases[identity] = cell
-					}
-				}
+			identity, identityErr := dispatchReferenceIdentity(argument.Reference)
+			if identityErr != nil {
+				return nil, fmt.Errorf("identify ByRef argument %d: %w", i, identityErr)
+			}
+			cell = aliases[identity]
+			if cell == nil {
+				cell, err = NewAutomationReferenceCell(fmt.Sprintf("dispatch:%T:%v", identity, identity), encoded)
+				if err != nil { return nil, err }
+				aliases[identity] = cell
 			}
 			if cell == nil {
 				cell, err = NewAutomationReferenceCell(fmt.Sprintf("dispatch-arg:%d", i), encoded)
@@ -148,17 +132,8 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			if native == nil {
 				pureOut := strings.EqualFold(strings.TrimSpace(argument.Direction), "out")
 				if pureOut {
-					if identified, ok := argument.Reference.(DispatchReferenceIdentity); ok {
-						identity := identified.DispatchReferenceIdentity()
-						if identity != nil && reflect.TypeOf(identity).Comparable() {
-							if _, hasInputAlias := initialByRefValues[identity]; hasInputAlias {
-								native, err = BuildNativeAutomationByRefArgument(descriptor, scope)
-							} else {
-								native, err = BuildNativeAutomationByRefArgumentUninitialized(descriptor, scope)
-							}
-						} else {
-							native, err = BuildNativeAutomationByRefArgumentUninitialized(descriptor, scope)
-						}
+					if _, hasInputAlias := initialByRefValues[identity]; hasInputAlias {
+						native, err = BuildNativeAutomationByRefArgument(descriptor, scope)
 					} else {
 						native, err = BuildNativeAutomationByRefArgumentUninitialized(descriptor, scope)
 					}
