@@ -54,7 +54,15 @@ func nativeFixtureObject(this uintptr) *nativeAutomationDispatchFixtureObject {
 
 func nativeFixtureQueryInterface(this, iid, result uintptr) uintptr {
 	if result != 0 { *(*uintptr)(unsafe.Pointer(result)) = 0 }
-	return nativeFixtureENoInterface
+	if iid == 0 || result == 0 { return nativeFixtureENoInterface }
+	requested := *(*nativeCOMGUID)(unsafe.Pointer(iid))
+	if requested != nativeCOMIIDUnknown && requested != nativeCOMIIDDispatch {
+		return nativeFixtureENoInterface
+	}
+	object := nativeFixtureObject(this)
+	object.references++
+	*(*uintptr)(unsafe.Pointer(result)) = this
+	return nativeFixtureSOK
 }
 
 func nativeFixtureAddRef(this uintptr) uintptr {
@@ -1530,5 +1538,60 @@ func TestNativeAutomationDispatchCloseWaitsForInFlightInvoke(t *testing.T) {
 	if dispatch.Pointer() != 0 { t.Fatalf("Pointer after Close=%#x, want 0", dispatch.Pointer()) }
 	if object.references != 1 { t.Fatalf("final fixture references=%d, want 1", object.references) }
 	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
+
+func TestNativeAutomationDispatchQueryInterfaceReturnsTypedOwnedReferences(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	dispatch, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	if object.references != 2 { t.Fatalf("initial references=%d, want 2", object.references) }
+
+	unknown, err := dispatch.QueryInterfaceUnknown()
+	if err != nil { t.Fatalf("QueryInterfaceUnknown: %v", err) }
+	if unknown.Pointer() != pointer || object.references != 3 {
+		t.Fatalf("IUnknown pointer=%#x refs=%d, want pointer %#x refs=3", unknown.Pointer(), object.references, pointer)
+	}
+	dispatchAgain, err := unknown.QueryInterfaceDispatch()
+	if err != nil { t.Fatalf("IUnknown.QueryInterfaceDispatch: %v", err) }
+	if dispatchAgain.Pointer() != pointer || object.references != 4 {
+		t.Fatalf("IDispatch pointer=%#x refs=%d, want pointer %#x refs=4", dispatchAgain.Pointer(), object.references, pointer)
+	}
+
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if err := unknown.Close(); err != nil { t.Fatal(err) }
+	if object.references != 2 { t.Fatalf("references after closing first two wrappers=%d, want 2", object.references) }
+	if err := dispatchAgain.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(unknown)
+	runtime.KeepAlive(dispatchAgain)
+	runtime.KeepAlive(object)
+}
+
+func TestNativeAutomationUnknownQueryInterfaceRejectsUnsupportedIID(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	unknown, err := NewNativeAutomationUnknownReference(pointer)
+	if err != nil { t.Fatal(err) }
+	original := nativeCOMQueryInterfaceCall
+	defer func() { nativeCOMQueryInterfaceCall = original }()
+	nativeCOMQueryInterfaceCall = func(function, receiver, iid, result uintptr) uintptr {
+		if result != 0 { *(*uintptr)(unsafe.Pointer(result)) = 0 }
+		return uintptr(uint32(nativeFixtureENoInterface))
+	}
+	if _, err := unknown.QueryInterfaceDispatch(); err == nil || !strings.Contains(err.Error(), "QueryInterface failed") {
+		t.Fatalf("QueryInterfaceDispatch error=%v, want E_NOINTERFACE", err)
+	}
+	if unknown.Pointer() != pointer || object.references != 2 {
+		t.Fatalf("source after failed QI: pointer=%#x refs=%d, want pointer %#x refs=2", unknown.Pointer(), object.references, pointer)
+	}
+	if err := unknown.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
+	runtime.KeepAlive(unknown)
 	runtime.KeepAlive(object)
 }
