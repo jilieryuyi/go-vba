@@ -13688,3 +13688,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 下一步：真实 Runner 执行两个 LValue 清理回归及 indexed Property ByRef panic-unwind 测试，再运行全量测试、Race Detector、Vet。
 
 - 对应测试提交 Actions run `47678378274`：Go 1.23 与 Windows native Automation 两个 Job 均显示 failure，但 Jobs API 返回 `steps: null`、无日志 URL，不能确认 Go 命令是否执行；本轮仍未验证。
+
+
+---
+
+## 2026-12-07 continuation — COM clone rollback 重试顺序
+
+- 在共享 runtime 对象引用事务中发现独立于 Environment LValue 列表的顺序缺陷：rollback 逆序收集多个 Release 失败项后直接保存，PendingObjectReferenceCleanup.Retry 再逆序遍历会改变顺序；连续失败时重试顺序可能交替。
+- 修复 rollback 和 Retry：失败子集统一恢复为原获取顺序保存，每轮 Retry 继续逆序释放。
+- 新增 `TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder`，覆盖两个引用连续两轮瞬时 Release 失败、第三轮成功及完成后不重复释放。
+- 提交：runtime `2bdf0995`；测试 `118676a8`；开发记录 `c6cc7155`。
+- 尚未执行 gofmt / go test / race / vet；本轮结果仍待真实 Runner 验证。
+- 下一步：执行 runtime ownership、interpreter LValue cleanup、indexed Property ByRef panic-unwind 测试，再跑全量测试、Race Detector 和 Vet。
