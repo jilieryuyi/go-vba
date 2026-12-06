@@ -1899,3 +1899,13 @@ Next:
 ### CI follow-up — 2026-12-06
 
 - Workflow run `47595428353` for commit `daf72a014d01f5367d45e729584ee380e9cc4dd9` has completed with failure in both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` jobs. The GitHub job response exposes `steps=null` and no logs URL, so the failure remains unclassified (runner/setup/infrastructure versus code); it does not establish that tests executed. Both recent code commits remain unverified pending a runner with usable logs or a local Windows amd64 execution.
+
+
+## 2026-12-06 continuation — Temporary SAFEARRAY VARIANT cleanup ownership
+
+- Fixed a cleanup-ownership gap for stack-local VARIANT values used by native SAFEARRAY insertion and element retrieval.
+- SAFEARRAY insertion registers temporary VARIANT cleanup with the enclosing Automation resource scope. SAFEARRAY element retrieval creates a dedicated cleanup scope and retains it on the SAFEARRAY when immediate VariantClear fails; Close retries pending temporary cleanup before destroying the array.
+- Added a Windows/amd64 regression that injects one failed element-read cleanup and verifies a later Close retries the same native VARIANT address and then destroys the SAFEARRAY.
+- Commits: b94e04b1 (implementation), b41b2d7b (regression), plus the dedicated devlog.
+- No local Windows Go test was run. CI status for the latest commit: [{"id":47596699603,"status":"completed","conclusion":"failure","run_number":9481}]. Treat as unverified until a usable Windows runner completes the test suite.
+- Next: add SAFEARRAY insertion-path retry coverage through the enclosing resource scope, then audit other stack-local native VARIANT creation/clear paths for durable cleanup ownership.
