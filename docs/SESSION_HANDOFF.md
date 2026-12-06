@@ -2088,3 +2088,12 @@ Next:
 - Commits: `9bb8c826`, `12fa90a3`, `d21834c4`.
 - CI run `47600117770` (run 9586) failed both jobs with null steps/log URLs; no actionable test output exists. No local Windows tests or gofmt were run. Treat the batch as unverified.
 - Next: implement explicit promotion helpers only for canonical IUnknown/IDispatch IIDs, then inject generic AddRef/Release failures and tighten QueryInterface failure-output cleanup. Generic interface references must not gain Invoke or be treated as dispatch by inference.
+
+
+## 2026-12-06 continuation — late NativeAutomationVariantArg registration cleanup
+
+- A follow-up ownership audit found the same late-registration double-clear pattern previously fixed in SAFEARRAY element construction: BuildNativeAutomationVariantArg called scope.Own(result.Clear), then called result.Clear again when Own returned an error. AutomationResourceScope.Own already attempts cleanup immediately for a closed scope and retains a failed cleanup callback for retry.
+- Removed the second Clear call. Added TestBuildNativeAutomationVariantArgClosedScopeRetriesLateBSTRCleanup using a real BSTR payload and an injected transient VariantClear failure. The test asserts one attempt during late registration, one retry on the next scope.Close, and no third attempt after success.
+- Commits: 031d3dac (fix), 0d32c28c (regression test).
+- No Windows/amd64 local execution was available. Workflow lookup for the test commit returned no run at handoff time. Do not claim gofmt, compilation, or tests passed; this regression remains unverified until a functioning Windows runner executes it.
+- Next: search all scope.Own call sites for the same "Own error then explicit cleanup" anti-pattern, especially BSTR, IDispatch/IUnknown, SAFEARRAY, and ByRef owners. For every late-registration path, preserve exactly one immediate cleanup attempt and retain failed cleanup obligations for retry.
