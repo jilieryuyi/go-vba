@@ -90,3 +90,12 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - Review of `internal/interpreter/environment.go` confirms variable assignment already has a pending cleanup queue: previous values whose release fails are retained in `pendingObjectCleanup`, retried on subsequent assignment, and retried again during `Environment.Close`.
 - The corresponding retry queue does not yet exist for runtime-owned array elements and UDT fields. `SetArrayAt` and `SetField` therefore report post-commit release failures but cannot currently retry those old values later. This remains an explicit lifecycle gap.
 - Workflow status: 47643336022 completed/failure. Steps unavailable; no pass claim.
+
+
+## Follow-up: deferred cleanup state for runtime composites
+
+- `e302932c` adds a shared deferred-cleanup state to owning Variant containers. A failed release of a replaced array element or UDT field is retained for later retry.
+- The next SetArrayAt/SetField operation retries pending releases before continuing; `CloseOwnedObjectReferences` retries them during explicit owner cleanup. Successfully released entries are removed from the queue.
+- `Variant.Clone()` clears the state so borrowed clones do not release resources belonging to the source owner. Direct Variant copies retain the shared state pointer.
+- `ca0bbdb9` tests array retry on subsequent assignment, UDT retry during Close, no repeat release after successful retry, and clone isolation.
+- Workflow: 47643595403 completed/failure. Job steps unavailable; test execution unverified.
