@@ -136,7 +136,7 @@ func TestClassTerminateRunsOnceWhenCOMCleanupMustBeRetried(t *testing.T) {
 	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
 	classModule := &ast.Module{
 		Name: "TerminateRetryProbe",
-			Kind: ast.ClassModule,
+		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "mCount", Type: &ast.TypeReference{Name: "Long"}},
