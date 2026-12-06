@@ -2163,3 +2163,12 @@ Next:
 - Commits: implementation `20c9cd86`; regression test `6dc5fb67`; removed an invalid test fixture that implied Release could report errors although the current Release seam is void (`6d5deef2`).
 - Verification: Windows/amd64 tests not run locally. CI status must be checked after the regression-test commit; no claim of test success.
 - CI for regression-test commit 6dc5fb67: workflow run 47601765042 (run 9626) reports both Go 1.23 jobs as failure, but both job records again expose `steps=null` and `logs_url=null`. This is non-diagnostic; neither native Windows tests nor the portable suite can be claimed as passing from this result.
+
+## 2026-12-06 continuation — preserve failed decoded COM cleanup
+
+- Follow-up audit found that recursive decoded-reference cleanup errors were ignored on the Invoke result conversion-failure path. A failed `IUnknown::Release` could leave the wrapper alive but lose the only reachable retry owner when the local decoded value was discarded.
+- Added `cleanupDecodedAutomationValue(value, scope)`: it attempts reverse-order graph cleanup; if any Release fails, it registers a retry callback with the invocation resource scope. The retry remains owned by the scope and can run on a later `scope.Close()`.
+- Applied the helper to Invoke result conversion failure, final VARIANT validation failure, partial SAFEARRAY element decode failure, and final SAFEARRAY validation failure.
+- Added `TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope`, which makes the synthetic IUnknown::Release vtable slot unavailable, verifies the pointer remains intact and the cleanup obligation is retained, restores the slot, then verifies scope.Close retries exactly once.
+- Commits: implementation `522bf61e`; regression test `76d4d9d0`.
+- Verification: Windows/amd64 tests not executed locally; inspect GitHub CI after the test commit. Do not claim test success without a successful run.
