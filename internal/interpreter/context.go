@@ -40,6 +40,7 @@ var (
 	ErrInvalidProjectIdentity         = errors.New("invalid VBA project identity")
 	ErrProjectIdentityImmutable       = errors.New("VBA project identity cannot change after module registration")
 	ErrProjectReferencesFrozen        = errors.New("VBA project references cannot change after execution begins")
+	ErrSemanticBindingMismatch        = errors.New("VBA semantic binding does not match runtime declaration")
 )
 
 type controlFlowSignal struct {
@@ -169,6 +170,7 @@ type EvaluationContext struct {
 	staticLocals             map[*ast.ProcedureDeclaration]*Environment
 	moduleSequence           uint64
 	projectIdentity          string
+	semanticBindings         *semantic.BindingTable
 	classes                  map[string]*classDefinition
 	classesByIdentity        map[string]*classDefinition
 	userTypes                map[string]*ast.UserTypeDeclaration
@@ -2102,6 +2104,18 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				access := semantic.EffectiveAccess(moduleTarget.module.Kind, moduleProcedure)
 				if access != ast.PublicAccess && access != ast.GlobalAccess {
 					return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, moduleName, procedureName)
+				}
+				if binding, found := c.semanticBindings.Lookup(member); found && binding.Kind == semantic.QualifiedMemberBinding {
+					if binding.Symbol == nil {
+						return runtime.Variant{}, ErrSemanticBindingMismatch
+					}
+					if binding.Symbol.ProjectIdentity != "" && binding.Symbol.ProjectIdentity != referencedProjectTarget.projectIdentity {
+						return runtime.Variant{}, fmt.Errorf("%w: bound project %q, runtime project %q", ErrSemanticBindingMismatch, binding.Symbol.ProjectIdentity, referencedProjectTarget.projectIdentity)
+					}
+					boundProcedure, valid := binding.Symbol.Node.(*ast.ProcedureDeclaration)
+					if !valid || boundProcedure != moduleProcedure {
+						return runtime.Variant{}, fmt.Errorf("%w: %s.%s", ErrSemanticBindingMismatch, moduleName, procedureName)
+					}
 				}
 			}
 		}
