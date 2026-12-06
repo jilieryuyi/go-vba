@@ -91,6 +91,32 @@ func diagnoseTypeReferenceList(moduleName string, referencesToCheck []*ast.TypeR
 		if reference == nil {
 			continue
 		}
+		if len(reference.ProjectAliases) > 0 {
+			if projectReferences == nil {
+				diagnostics = append(diagnostics, source.Diagnostic{
+					Code: "SEM014", Severity: source.SeverityError,
+					Message: fmt.Sprintf("cannot resolve qualified project type %q: project references are unavailable", reference.Name),
+					Span: reference.GetSpan(),
+				})
+				continue
+			}
+			if _, err := projectReferences.ResolveQualifiedTypeReference(reference); err == nil {
+				continue
+			} else {
+				code := "SEM014"
+				if errors.Is(err, ErrAmbiguousType) || errors.Is(err, ErrAmbiguousReferencedName) {
+					code = "SEM016"
+				} else if errors.Is(err, ErrInvalidTypeTarget) {
+					code = "SEM015"
+				}
+				diagnostics = append(diagnostics, source.Diagnostic{
+					Code: code, Severity: source.SeverityError,
+					Message: fmt.Sprintf("cannot resolve qualified project type %q: %v", reference.Name, err),
+					Span: reference.GetSpan(),
+				})
+				continue
+			}
+		}
 		_, err := scopes.ResolveTypeReference(moduleName, reference)
 		if err == nil {
 			continue
