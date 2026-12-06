@@ -64,6 +64,8 @@ func (s *AutomationResourceScope) Own(cleanup func() error) (*AutomationResource
 // Close releases resources in reverse registration order. Failed cleanups
 // remain owned by the scope and are retried by a later Close call. Cleanup
 // errors are combined and do not prevent later resources from being released.
+// A recursive/concurrent call made while a close pass is active returns nil;
+// the active pass remains responsible for recording its cleanup result.
 func (s *AutomationResourceScope) Close() error {
 	if s == nil {
 		return nil
@@ -119,8 +121,8 @@ func (s *AutomationResourceScope) Close() error {
 
 // Close discharges this resource's cleanup obligation. A failed cleanup
 // remains pending and may be retried; successful cleanup runs exactly once.
-// Concurrent callers wait for the active attempt rather than invoking the
-// cleanup callback more than once at a time.
+// Concurrent or recursive callers return while an attempt is active rather
+// than waiting on a callback that may itself be re-entering this resource.
 func (r *AutomationResource) Close() error {
 	if r == nil {
 		return nil
