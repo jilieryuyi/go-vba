@@ -292,6 +292,8 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		tx, err := BeginAutomationOwnedReferenceTransaction(cells...)
 		if err != nil { return fmt.Errorf("begin ByRef result transaction: %w", err) }
 		if err := tx.StageBatch(staged); err != nil {
+			var cleanupErr *AutomationOwnedReferenceStageCleanupError
+			if errors.As(err, &cleanupErr) { value.pendingByRefTransaction = tx }
 			return errors.Join(fmt.Errorf("stage ByRef result batch: %w", err), tx.Rollback())
 		}
 		if err := tx.Commit(); err != nil {
@@ -336,12 +338,13 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 	// after all runtime cells have been published, and each successful
 	// callback is remembered so retries never repeat completed writebacks.
 	for _, reference := range arguments {
-		if reference.writeback != nil {
+		if reference.writeback != nil && !reference.writebackComplete {
 			var decoded AutomationValue
 			if reference.base == AutomationVTDispatch { decoded = *reference.pendingDispatchValue } else { decoded = *reference.pendingValue }
 			converted, err := AutomationValueToVariant(decoded)
 			if err == nil { err = reference.writeback(converted) }
 			if err != nil { return fmt.Errorf("write back caller ByRef storage: %w", err) }
+			reference.writebackComplete = true
 		}
 		if reference.base == AutomationVTDispatch {
 			reference.pendingDispatchValue = nil
