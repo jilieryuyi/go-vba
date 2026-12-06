@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — Property Get ByRef error flows through caller Resume Next
+
+- Added `TestIndexedPropertyGetByRefAccessorErrorFlowsThroughResumeNext` in commit `01a3e2f7`.
+- The indexed class Property Get mutates its ByRef index and then raises an unresolved-identifier error. Its caller uses `On Error Resume Next`, verifies the failed assignment does not overwrite the destination, captures a non-zero `Err.Number`, and continues after the property read.
+- The test also asserts that completed ByRef writes remain visible and that handler, call-stack, and execute-depth state are cleaned up.
+- Added `docs/DEVLOG_2026-12-06_PROPERTY_GET_BYREF_RESUME_NEXT.md` in commit `1ca0b0e8`.
+- Validation pending: no local Go test was run. Check runner allocation and step logs before interpreting GitHub Actions results; no green test claim is permitted yet.
+
+---
+
 ## 2026-12-06 continuation — caller named Resume preserves GoSub across callee error
 
 - Added `TestCallerNamedResumePreservesGoSubFrameAcrossCalleeError` in commit `ffd8267b`.
