@@ -905,6 +905,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	pendingObjectTypes := make([]pendingExternalObjectType, 0)
 	type seenExternalObjectType struct { definition typelib.Type; identity string }
 	seenObjectTypes := make(map[string]seenExternalObjectType)
+	seenObjectTypeIdentities := make(map[string]typelib.Type)
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
 	registeredLibraries := make(map[string]*typelib.Library)
@@ -980,6 +981,11 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				identityKey := (typelib.TypeIdentity{
 					Library: library.Identity, GUID: externalType.GUID, Name: externalType.Name, Kind: externalType.Kind,
 				}).Key()
+				if previous, exists := seenObjectTypeIdentities[identityKey]; exists {
+					return fmt.Errorf("external type library registration: duplicate canonical type identity %s for %s and %s",
+						identityKey, previous.Name, externalType.Name)
+				}
+				seenObjectTypeIdentities[identityKey] = *externalType.Clone()
 				if previous, exists := seenObjectTypes[key]; exists {
 					// Interface names are scoped by their Type Library identity.
 					// Keep allowing distinct identities with the same VBA-visible
@@ -1204,6 +1210,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			return fmt.Errorf("external type library registration: %w", err)
 		}
 		for _, item := range pendingObjectTypes {
+			if _, exists := current.externalTypeDefinitionsByIdentity[item.identityKey]; exists {
+				return fmt.Errorf("external type library registration: canonical type identity %q is already registered", item.identityKey)
+			}
 			if current.classes[item.key] != nil || current.lookupUserType(item.name) != nil {
 				return fmt.Errorf("external type library registration: object type %s conflicts with a VBA class or UDT", item.name)
 			}
