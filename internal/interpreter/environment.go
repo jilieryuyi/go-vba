@@ -170,7 +170,7 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	if v.writeValue != nil {
 		return v.writeValue(value.Clone(), kind)
 	}
-	next, err := runtime.CloneOwnedObjectReferences(value)
+	next, err := cloneOwnedObjectReferencesSafely(value)
 	if err != nil {
 		v.retainPendingCloneCleanup(err)
 		return fmt.Errorf("retain object references for variable %s: %w", v.name, err)
@@ -408,7 +408,7 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 		}
 		value = converted
 	}
-	ownedValue, err := runtime.CloneOwnedObjectReferences(value)
+	ownedValue, err := cloneOwnedObjectReferencesSafely(value)
 	if err != nil {
 		e.retainPendingCloneCleanup(err)
 		return fmt.Errorf("retain initial object references for variable %s: %w", name, err)
@@ -499,7 +499,7 @@ func (e *Environment) Assign(name string, value runtime.Variant, kind ast.Assign
 func (e *Environment) GetOwned(name string) (runtime.Variant, error) {
 	value, err := e.Get(name)
 	if err != nil { return runtime.Variant{}, err }
-	owned, err := runtime.CloneOwnedObjectReferences(value)
+	owned, err := cloneOwnedObjectReferencesSafely(value)
 	if err != nil {
 		e.retainPendingCloneCleanup(err)
 		return runtime.Variant{}, fmt.Errorf("snapshot owned variable %s: %w", name, err)
