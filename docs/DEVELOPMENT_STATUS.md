@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — GoSub error recovery
+
+- Added tests for errors raised inside GoSub targets and recovered by the procedure-level `On Error GoTo` handler using `Resume Next`.
+- Added nested GoSub regression coverage verifying both LIFO return addresses survive handler execution and resume.
+- The tests are committed but remain unverified because GitHub Actions has not allocated a runner.
+- Devlog: `docs/DEVLOG_2026-12-06_NUMERIC_ERL.md`.
+
+---
+
 ## 2026-12-06 continuation — numeric recovery targets and GoSub/Return
 
 - Added integration coverage for numeric `On Error GoTo 900` and `Resume 200` targets.
