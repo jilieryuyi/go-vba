@@ -47,3 +47,11 @@ The regression is committed in `44fd170e`. It has not been executed locally. The
 - The test raises an error in a GoSub target, transfers from the active error handler to a recovery label with `Resume Recovery`, and checks that `Return` at that recovery label still resumes after the original GoSub.
 - Assertions cover handler entry, recovery execution, caller continuation, and retained `Err.Number`.
 - This extends the matrix beyond Resume Next to explicit Resume-label control transfer. It remains unverified until CI actually executes the test.
+
+
+## Handler re-entry while a GoSub continuation is pending
+
+- Added `TestHandlerReentryInsideGoSubPreservesReturnAddress` in commit `2b2187df`.
+- The GoSub target raises two independent errors. Each error enters the same procedure-level handler, which uses `Resume Next`.
+- The regression asserts both continuation segments execute, the handler is entered twice, and the eventual `Return` resumes after the original GoSub.
+- This is test coverage only; no successful CI execution has yet verified it.
