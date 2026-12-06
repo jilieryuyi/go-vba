@@ -15,7 +15,7 @@
 - [x] Thread the same cursor through composed loop continuations so nested replay updates the remaining GoSub stack rather than reusing a stale snapshot.
 - [x] Route continuation execution through the explicit execution-frame entry point; ordinary nested `Execute` calls receive no suspended frames.
 - [x] Propagate the cursor through For, For Each, Do, While, and Do/While precondition/postcondition retry callbacks.
-- [x] Discard suspended GoSub frames on Exit Sub / Exit Function / Exit Property while retaining them for loop exits.
+- [x] Discard procedure-owned GoSub frames on procedure exit and loop-body-owned frames when a resumed Exit For / Exit Do abandons that loop stream.
 - [x] Add regressions for unrelated Execute isolation, Return consumption, and nested continuation cursor updates.
 - [ ] Run focused GoSub/Resume/loop tests, `gofmt`, full Go 1.23 `go test ./...`, `go vet ./...`, and Windows native Automation tests on a runner with actionable step logs.
 
