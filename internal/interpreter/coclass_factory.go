@@ -92,14 +92,19 @@ func (c *EvaluationContext) RegisterTypeLibraryCoClassFactory(
 	if defaultReference == nil && strings.TrimSpace(coClass.DefaultInterface) != "" {
 		defaultReference = &typelib.TypeReference{Name: coClass.DefaultInterface}
 	}
+	referenceLibraryKey := func(reference typelib.TypeReference) string {
+		if reference.Library == nil {
+			return library.Identity.Key()
+		}
+		return reference.Library.Key()
+	}
 	for _, implemented := range coClass.ImplementedInterfaces {
 		if !implemented.Default {
 			continue
 		}
 		if defaultReference != nil &&
 			(!strings.EqualFold(defaultReference.Name, implemented.Reference.Name) ||
-				(defaultReference.Library != nil && implemented.Reference.Library != nil &&
-					defaultReference.Library.Key() != implemented.Reference.Library.Key())) {
+				referenceLibraryKey(*defaultReference) != referenceLibraryKey(implemented.Reference)) {
 			return fmt.Errorf("register Type Library CoClass: %s has conflicting default interface declarations", coClass.Name)
 		}
 		reference := implemented.Reference
