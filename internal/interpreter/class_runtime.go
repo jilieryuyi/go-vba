@@ -949,6 +949,9 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	if c == nil || definition == nil || definition.module == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: invalid Class definition", ErrUnsupportedStatement)
 	}
+	if c.closing || c.closed {
+		return runtime.Variant{}, ErrEvaluationContextClosed
+	}
 	if err := c.ensureOpen(); err != nil {
 		return runtime.Variant{}, err
 	}
