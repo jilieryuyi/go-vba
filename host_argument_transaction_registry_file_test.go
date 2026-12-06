@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"sync"
+	"sync/atomic"
 )
 
 func TestFileHostArgumentTransactionRegistryPersistsAndRecovers(t *testing.T) {
@@ -101,4 +103,46 @@ func mustMarshalRegistryRecord(t *testing.T, record HostArgumentTransactionRegis
 	data, err := MarshalHostArgumentTransactionRegistryRecord(record)
 	if err != nil { t.Fatal(err) }
 	return data
+}
+
+
+func TestFileHostArgumentTransactionRegistryRollsBackBeforeRenameCommitPoint(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.json")
+	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	id := newRegistryTestID(t, "failed-persist-rollback")
+	// Replacing the target with a directory makes the final rename fail after
+	// the temporary snapshot has been fully written and synced.
+	if err := os.Remove(path); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(path, 0700); err != nil { t.Fatal(err) }
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err == nil {
+		t.Fatal("Reserve unexpectedly succeeded while target path is a directory")
+	}
+	if _, err := registry.Get("workbook", id, registryTestFingerprint); !errors.Is(err, ErrHostArgumentTransactionOperationNotFound) {
+		t.Fatalf("in-memory state after failed rename = %v, want operation not found", err)
+	}
+}
+
+func TestFileHostArgumentTransactionRegistryConcurrentReserve(t *testing.T) {
+	registry, err := OpenFileHostArgumentTransactionOperationRegistry(filepath.Join(t.TempDir(), "registry.json"))
+	if err != nil { t.Fatal(err) }
+	id := newRegistryTestID(t, "file-concurrent-reserve")
+	const workers = 24
+	var wg sync.WaitGroup
+	var created atomic.Int32
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			record, isCreated, err := registry.Reserve("workbook", id, registryTestFingerprint)
+			if err != nil { errs <- err; return }
+			if record.State != HostArgumentTransactionResolutionPrepared { errs <- errors.New("unexpected registry state") }
+			if isCreated { created.Add(1) }
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs { t.Error(err) }
+	if got := created.Load(); got != 1 { t.Fatalf("creator count = %d, want 1", got) }
 }
