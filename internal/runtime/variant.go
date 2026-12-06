@@ -58,6 +58,7 @@ type ObjectReferenceOwner interface { RetainObjectReference() (ObjectReferenceLe
 
 // objectReferenceCloseState is shared by value-copies of one owned leaf. A
 // successful Release is remembered; a failed Release remains retryable.
+// ErrObjectReferenceReleaseInProgress reports a concurrent or reentrant release attempt.
 var ErrObjectReferenceReleaseInProgress = errors.New("VBA object reference release is already in progress")
 
 type objectReferenceCloseState struct {
