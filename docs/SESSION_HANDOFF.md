@@ -3372,3 +3372,6 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commits: `6ecb4dc9`, `008d36e8`, `65b5b192`, `064e3898`, `35f30bb0`, `42507b89`, `905115e8`, `c701a146`, `f842d54a`, `f4a52041`, `e8df46f4`.
 - CI run `47636770951` reports both Linux and Windows jobs failed, but job step summaries and logs are unavailable (`steps: null`, no `logs_url`). Do not infer a source-level failure or claim tests pass until a usable local/CI test result is available.
 - Next: finish formatting/static inspection and test the new lifecycle code in an environment with Go 1.23. Then design context-owned class-instance tracking and safe `Class_Terminate` execution during teardown without reopening public APIs; keep cross-project contexts independently disposable.
+
+- Follow-up hardening: direct `Resolve`, `DeclareVariable`, `DeclareConstant`, `ExecuteModule`, class registration, variable-reference acquisition, and cross-project public procedure invocation now reject a context once teardown starts. A failed shared current/module Environment is retained rather than accidentally detached when the same pointer is encountered twice.
+- Additional commits: `c701a146`, `f4a52041`, `e8df46f4`, `f6cd9b11`, `96561753`, `9c624ce8`, `f4e2c8ec`, `093af3b7`, `a603f747`.
