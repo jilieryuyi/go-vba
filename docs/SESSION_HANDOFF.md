@@ -3863,3 +3863,6 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commits: runtime `878345b3dbef922fd7bfd526bea7782788c43ce1`; test `495f433eb0b1145b682f56ba7aecb4a0783d7857`; devlog `bab1d8df357e385c1000405297203936185c1f52`; status `97fd8fd729fec7d8019235464a20642d8117d71c`.
 - Not execution-verified. No gofmt / go test / race / vet pass is claimed; recent Actions runner-allocation failures remain the blocker.
 - Next: execute the focused cleanup regression together with Environment cleanup, indexed Property ByRef, and panic-unwind suites on a real Go runner; then run the full suite, race detector, and vet.
+
+
+- 本轮新增代码对应 Actions run `47678125801`：Go 1.23 与 Windows native Automation 两个 Job 均显示 failure，但 Jobs API 返回 `steps: null` 且无日志 URL；无法确认是否分配 Runner 或执行测试。当前修复仍标记为未验证。
