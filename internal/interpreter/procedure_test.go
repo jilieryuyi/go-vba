@@ -1964,3 +1964,122 @@ func TestParamArrayPassedToByValVariantIsolatedFromCallerMutation(t *testing.T) 
 		t.Fatalf("caller ParamArray element after callee mutation = %d, want isolated original 17", value)
 	}
 }
+
+
+func TestExitFunctionInsideForEachAndNestedWithRestoresProcedureFrame(t *testing.T) {
+	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	inner := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outerObject": runtime.ObjectValue(outer),
+		"innerObject": runtime.ObjectValue(inner),
+		"items": runtime.ObjectValue(collection),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	module := &ast.Module{Name: "ExitFunctionNestedScopes", Declarations: []ast.Declaration{
+		procedure("LeaveFunction", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"LeaveFunction = 99\n"+
+				"For Each item In items\n"+
+				"  With outerObject\n"+
+				"    .Value = .Value + item\n"+
+				"    With innerObject\n"+
+				"      .Value = .Value + item\n"+
+				"      If item = 2 Then Exit Function\n"+
+				"    End With\n"+
+				"  End With\n"+
+				"Next item\n"+
+				"LeaveFunction = -1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("LeaveFunction()"))
+	if err != nil {
+		t.Fatalf("Exit Function from nested With in For Each: %v", err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 99 {
+		t.Fatalf("LeaveFunction() = %v, %v; want 99", value, valueErr)
+	}
+	for name, object := range map[string]*withTestObject{"outer": outer, "inner": inner} {
+		member, readErr := object.ReadMember("value")
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if got, valueErr := member.Int64(); valueErr != nil || got != 3 {
+			t.Errorf("%s.Value = %v, %v; want 3", name, member, valueErr)
+		}
+	}
+	if collection.calls != 1 {
+		t.Errorf("VBAForEach calls = %d, want 1", collection.calls)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Errorf("With stacks leaked after Exit Function: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
+
+func TestExitSubInsideDoAndNestedWithRestoresProcedureFrame(t *testing.T) {
+	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	inner := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outerObject": runtime.ObjectValue(outer),
+		"innerObject": runtime.ObjectValue(inner),
+		"bodyCount": runtime.Long(0),
+		"afterCount": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "ExitSubNestedScopes", Declarations: []ast.Declaration{
+		procedure("LeaveSub", ast.SubProcedure, nil, nil,
+			"Do While True\n"+
+				"  bodyCount = bodyCount + 1\n"+
+				"  With outerObject\n"+
+				"    .Value = .Value + 1\n"+
+				"    With innerObject\n"+
+				"      .Value = .Value + 1\n"+
+				"      Exit Sub\n"+
+				"    End With\n"+
+				"  End With\n"+
+				"Loop\n"+
+				"afterCount = afterCount + 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("LeaveSub")); err != nil {
+		t.Fatalf("Exit Sub from nested With in Do: %v", err)
+	}
+	for name, object := range map[string]*withTestObject{"outer": outer, "inner": inner} {
+		member, readErr := object.ReadMember("value")
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if got, valueErr := member.Int64(); valueErr != nil || got != 1 {
+			t.Errorf("%s.Value = %v, %v; want 1", name, member, valueErr)
+		}
+	}
+	for name, want := range map[string]int64{"bodyCount": 1, "afterCount": 0} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatal(resolveErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Errorf("With stacks leaked after Exit Sub: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
