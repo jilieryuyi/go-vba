@@ -103,3 +103,111 @@ func TestEvaluationContextCloseRejectsActiveExecution(t *testing.T) {
 		t.Fatal("Close changed lifecycle state while execution was active")
 	}
 }
+
+func TestEvaluationContextCloseTerminatesTrackedClassInstancesOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	if err := ctx.RegisterBuiltinFunction("MarkTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	classModule := &ast.Module{
+		Name: "TrackedLifecycle",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("MarkTermination"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New TrackedLifecycle"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	if len(ctx.classInstances) != 1 || ctx.classInstances[0] != instance {
+		t.Fatal("constructed class instance was not registered with its owner context")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls = %d, want 1", terminationCalls)
+	}
+	if !instance.disposed || len(ctx.classInstances) != 0 {
+		t.Fatal("context Close did not dispose and unregister the class instance")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("repeated Close: %v", err)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate repeated after Close: %d calls", terminationCalls)
+	}
+}
+
+func TestClassTerminateIsNotRepeatedWhenEnvironmentCleanupRetries(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	if err := ctx.RegisterBuiltinFunction("MarkTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "RetryTrackedLifecycle",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "item", Type: &ast.TypeReference{Name: "Object"},
+			}}},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("MarkTermination")},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New RetryTrackedLifecycle"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	state := &environmentOwnedObjectState{failNext: 1}
+	if err := instance.fields.Declare("owned", runtime.ObjectValue(&environmentOwnedObject{state: state}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("expected injected COM Release failure")
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after failed cleanup = %d, want 1", terminationCalls)
+	}
+	if instance.disposed || len(ctx.classInstances) != 1 {
+		t.Fatal("failed instance cleanup was not retained for retry")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate repeated during retry: %d calls", terminationCalls)
+	}
+	if !instance.disposed || len(ctx.classInstances) != 0 || state.releases != 1 {
+		t.Fatal("retry did not finish class instance cleanup")
+	}
+}
