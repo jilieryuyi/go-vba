@@ -420,6 +420,9 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 	}
 	state := v.cleanupState()
 	pendingErr := state.drain()
+	if errors.Is(pendingErr, ErrObjectReferenceReleaseInProgress) {
+		return pendingErr
+	}
 	next, err := CloneOwnedObjectReferences(value)
 	if err != nil {
 		return errors.Join(pendingErr, fmt.Errorf("retain assigned array element: %w", err))
@@ -905,6 +908,9 @@ func (v *Variant) SetField(name string, value Variant) error {
 			}
 			state := v.cleanupState()
 			pendingErr := state.drain()
+			if errors.Is(pendingErr, ErrObjectReferenceReleaseInProgress) {
+				return pendingErr
+			}
 			next, err := CloneOwnedObjectReferences(coerced)
 			if err != nil {
 				return errors.Join(pendingErr, fmt.Errorf("retain assigned UDT field %s: %w", fieldName, err))
