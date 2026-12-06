@@ -18,16 +18,6 @@ func (c *EvaluationContext) ensureOpen() error {
 	return nil
 }
 
-// retainPendingCloneCleanup transfers a failed runtime clone transaction's
-// retry handle to the EvaluationContext so teardown can finish its rollback.
-func (c *EvaluationContext) retainPendingCloneCleanup(err error) {
-	if c == nil || err == nil { return }
-	var pending *runtime.PendingObjectReferenceCleanup
-	if errors.As(err, &pending) && pending != nil {
-		c.pendingCloneCleanup = append(c.pendingCloneCleanup, pending)
-	}
-}
-
 // registerClassInstance records an instance as owned by this context.
 func (c *EvaluationContext) registerClassInstance(instance *classInstance) {
 	if c == nil || instance == nil {
