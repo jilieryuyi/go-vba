@@ -130,6 +130,9 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 		w.poisoned = true
 		return 0, fmt.Errorf("govba: seek transaction WAL end: %w", err)
 	}
+	if w.sequence == ^uint64(0) {
+		return 0, fmt.Errorf("%w: WAL sequence exhausted", ErrHostArgumentTransactionWALCorrupt)
+	}
 	event := hostArgumentTransactionRegistryWALEvent{
 		Version: hostArgumentTransactionRegistryWALVersion,
 		Sequence: w.sequence + 1,
@@ -322,4 +325,24 @@ func writeAll(writer io.Writer, data []byte) error {
 		data = data[n:]
 	}
 	return nil
+}
+
+
+// CurrentRecords returns the latest validated record for each operation.
+// Unlike Entries, it deliberately discards transition history and is suitable
+// for rebuilding the Registry's current lookup index.
+func (w *HostArgumentTransactionRegistryWAL) CurrentRecords() ([]HostArgumentTransactionRegistryRecord, error) {
+	entries, err := w.Entries()
+	if err != nil {
+		return nil, err
+	}
+	baseline, err := BuildHostArgumentTransactionRegistryWALBaseline(entries)
+	if err != nil {
+		return nil, err
+	}
+	records := make([]HostArgumentTransactionRegistryRecord, len(baseline.Records))
+	for i, item := range baseline.Records {
+		records[i] = item.Record
+	}
+	return records, nil
 }
