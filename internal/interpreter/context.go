@@ -3370,9 +3370,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		}
 		return &runtime.RuntimeError{Number: int(number), Description: description}
 	case *ast.OnErrorStatement:
-		// Changing the procedure's error-handling policy does not clear the
-		// public Err object. Err.Clear and successful Resume operations own
-		// that lifecycle; On Error only changes handler configuration.
+		// VBA clears the public Err properties whenever an On Error
+		// statement is executed, independently of the new handler mode.
+		if c.errState != nil {
+			c.errState.clear()
+		}
 		c.resumeState.continuation = nil
 		c.resumeState.retryContinuation = nil
 		switch node.Mode {
