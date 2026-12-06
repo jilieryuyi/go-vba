@@ -1454,6 +1454,88 @@ func TestNativeAutomationUnknownReferenceReleaseLookupFailureCanRetry(t *testing
 }
 
 
+func TestNativeAutomationQueryInterfacePinsSourceDuringReentrantCallback(t *testing.T) {
+	t.Run("IUnknown", func(t *testing.T) {
+		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+		pointer := uintptr(unsafe.Pointer(object)); defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		reference, err := NewNativeAutomationUnknownReference(pointer); if err != nil { t.Fatal(err) }
+		original := nativeCOMQueryInterfaceCall; defer func(){ nativeCOMQueryInterfaceCall = original }()
+		nativeCOMQueryInterfaceCall = func(function, receiver, iid, result uintptr) uintptr {
+			if err := reference.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) { t.Errorf("reentrant Close = %v", err) }
+			return original(function, receiver, iid, result)
+		}
+		queried, err := reference.QueryInterfaceUnknown(); if err != nil { t.Fatal(err) }
+		if queried.Pointer()!=pointer || reference.Pointer()!=pointer || object.references!=3 { t.Fatalf("QI state: source=%#x result=%#x refs=%d",reference.Pointer(),queried.Pointer(),object.references) }
+		nativeCOMQueryInterfaceCall=original; if err:=queried.Close();err!=nil{t.Fatal(err)}; if err:=reference.Close();err!=nil{t.Fatal(err)}
+		runtime.KeepAlive(reference);runtime.KeepAlive(queried);runtime.KeepAlive(object)
+	})
+	t.Run("IDispatch", func(t *testing.T) {
+		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+		pointer := uintptr(unsafe.Pointer(object)); defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		reference, err := NewNativeAutomationDispatchReference(pointer); if err != nil { t.Fatal(err) }
+		original := nativeCOMQueryInterfaceCall; defer func(){ nativeCOMQueryInterfaceCall = original }()
+		nativeCOMQueryInterfaceCall = func(function, receiver, iid, result uintptr) uintptr {
+			if err := reference.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) { t.Errorf("reentrant Close = %v", err) }
+			return original(function, receiver, iid, result)
+		}
+		queried, err := reference.QueryInterfaceUnknown(); if err != nil { t.Fatal(err) }
+		if queried.Pointer()!=pointer || reference.Pointer()!=pointer || object.references!=3 { t.Fatalf("QI state: source=%#x result=%#x refs=%d",reference.Pointer(),queried.Pointer(),object.references) }
+		nativeCOMQueryInterfaceCall=original; if err:=queried.Close();err!=nil{t.Fatal(err)}; if err:=reference.Close();err!=nil{t.Fatal(err)}
+		runtime.KeepAlive(reference);runtime.KeepAlive(queried);runtime.KeepAlive(object)
+	})
+	t.Run("generic interface", func(t *testing.T) {
+		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+		pointer := uintptr(unsafe.Pointer(object)); defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		dispatch, err := NewNativeAutomationDispatchReference(pointer); if err != nil { t.Fatal(err) }
+		reference, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1:0x12345678}); if err != nil { t.Fatal(err) }
+		original := nativeCOMQueryInterfaceCall; defer func(){ nativeCOMQueryInterfaceCall = original }()
+		nativeCOMQueryInterfaceCall = func(function, receiver, iid, result uintptr) uintptr {
+			if err := reference.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) { t.Errorf("reentrant Close = %v", err) }
+			return original(function, receiver, iid, result)
+		}
+		queried, err := reference.QueryInterfaceUnknown(); if err != nil { t.Fatal(err) }
+		if queried.Pointer()!=pointer || reference.Pointer()!=pointer || object.references!=4 { t.Fatalf("QI state: source=%#x result=%#x refs=%d",reference.Pointer(),queried.Pointer(),object.references) }
+		nativeCOMQueryInterfaceCall=original; if err:=queried.Close();err!=nil{t.Fatal(err)}; if err:=reference.Close();err!=nil{t.Fatal(err)}; if err:=dispatch.Close();err!=nil{t.Fatal(err)}
+		runtime.KeepAlive(reference);runtime.KeepAlive(queried);runtime.KeepAlive(dispatch);runtime.KeepAlive(object)
+	})
+}
+
+func TestNativeAutomationAddRefPinsSourceDuringReentrantCallback(t *testing.T) {
+	t.Run("IUnknown", func(t *testing.T) {
+		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+		pointer := uintptr(unsafe.Pointer(object)); defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		reference, err := NewNativeAutomationUnknownReference(pointer); if err != nil { t.Fatal(err) }
+		original := nativeCOMAddRefCall; defer func(){ nativeCOMAddRefCall = original }()
+		nativeCOMAddRefCall = func(function, receiver uintptr) uintptr { if err:=reference.Close();!errors.Is(err,ErrNativeAutomationReferenceCloseInProgress){t.Errorf("reentrant Close = %v",err)}; return original(function,receiver) }
+		owned, err := reference.AddRefPointer(); if err != nil { t.Fatal(err) }; nativeCOMAddRefCall=original
+		clone, err := AdoptNativeAutomationUnknownReference(owned); if err != nil { t.Fatal(err) }
+		if object.references!=3 { t.Fatalf("references=%d, want 3",object.references) }; if err:=clone.Close();err!=nil{t.Fatal(err)};if err:=reference.Close();err!=nil{t.Fatal(err)}
+		runtime.KeepAlive(reference);runtime.KeepAlive(clone);runtime.KeepAlive(object)
+	})
+	t.Run("IDispatch", func(t *testing.T) {
+		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+		pointer := uintptr(unsafe.Pointer(object)); defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		reference, err := NewNativeAutomationDispatchReference(pointer); if err != nil { t.Fatal(err) }
+		original := nativeCOMAddRefCall; defer func(){ nativeCOMAddRefCall = original }()
+		nativeCOMAddRefCall = func(function, receiver uintptr) uintptr { if err:=reference.Close();!errors.Is(err,ErrNativeAutomationReferenceCloseInProgress){t.Errorf("reentrant Close = %v",err)}; return original(function,receiver) }
+		owned, err := reference.AddRefPointer(); if err != nil { t.Fatal(err) }; nativeCOMAddRefCall=original
+		clone, err := AdoptNativeAutomationDispatchReference(owned); if err != nil { t.Fatal(err) }
+		if object.references!=3 { t.Fatalf("references=%d, want 3",object.references) }; if err:=clone.Close();err!=nil{t.Fatal(err)};if err:=reference.Close();err!=nil{t.Fatal(err)}
+		runtime.KeepAlive(reference);runtime.KeepAlive(clone);runtime.KeepAlive(object)
+	})
+	t.Run("generic interface", func(t *testing.T) {
+		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+		pointer := uintptr(unsafe.Pointer(object)); defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		dispatch, err := NewNativeAutomationDispatchReference(pointer); if err != nil { t.Fatal(err) }
+		reference, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1:0x12345678}); if err != nil { t.Fatal(err) }
+		original := nativeCOMAddRefCall; defer func(){ nativeCOMAddRefCall = original }()
+		nativeCOMAddRefCall = func(function, receiver uintptr) uintptr { if err:=reference.Close();!errors.Is(err,ErrNativeAutomationReferenceCloseInProgress){t.Errorf("reentrant Close = %v",err)}; return original(function,receiver) }
+		owned, err := reference.AddRefPointer(); if err != nil { t.Fatal(err) }; nativeCOMAddRefCall=original
+		clone, err := AdoptNativeAutomationUnknownReference(owned); if err != nil { t.Fatal(err) }
+		if object.references!=4 { t.Fatalf("references=%d, want 4",object.references) }; if err:=clone.Close();err!=nil{t.Fatal(err)};if err:=reference.Close();err!=nil{t.Fatal(err)};if err:=dispatch.Close();err!=nil{t.Fatal(err)}
+		runtime.KeepAlive(reference);runtime.KeepAlive(clone);runtime.KeepAlive(dispatch);runtime.KeepAlive(object)
+	})
+}
 func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 	t.Run("IUnknown", func(t *testing.T) {
 		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
