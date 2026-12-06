@@ -1,0 +1,199 @@
+package govba
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+)
+
+// ErrHostArgumentTransactionOperationNotFound indicates that no operation
+// record exists for the requested domain and operation ID.
+var ErrHostArgumentTransactionOperationNotFound = errors.New("govba: Host argument transaction operation not found")
+
+// ErrHostArgumentTransactionStateConflict indicates that a compare-and-transition
+// request observed a state other than its expected state.
+var ErrHostArgumentTransactionStateConflict = errors.New("govba: Host argument transaction state conflict")
+
+// ErrInvalidHostArgumentTransactionState indicates an unsupported state value
+// or a transition that violates the recovery state machine.
+var ErrInvalidHostArgumentTransactionState = errors.New("govba: invalid Host argument transaction state")
+
+// HostArgumentTransactionOperationRegistry atomically reserves operation IDs
+// and stores recovery state. Implementations used for crash recovery must be
+// durable and must atomically couple registry transitions with Host publication.
+// The in-memory implementation below is only a process-local coordination aid.
+type HostArgumentTransactionOperationRegistry interface {
+	Reserve(
+		domainIdentity string,
+		operationID HostArgumentTransactionOperationID,
+		requestFingerprint string,
+	) (resolution HostArgumentTransactionResolution, created bool, err error)
+	Get(
+		domainIdentity string,
+		operationID HostArgumentTransactionOperationID,
+		requestFingerprint string,
+	) (HostArgumentTransactionResolution, error)
+	CompareAndTransition(
+		domainIdentity string,
+		operationID HostArgumentTransactionOperationID,
+		requestFingerprint string,
+		expected HostArgumentTransactionResolutionState,
+		next HostArgumentTransactionResolutionState,
+		resultToken string,
+	) (HostArgumentTransactionResolution, error)
+}
+
+type hostArgumentTransactionRegistryKey struct {
+	domainIdentity string
+	operationID    HostArgumentTransactionOperationID
+}
+
+type memoryHostArgumentTransactionOperation struct {
+	resolution HostArgumentTransactionResolution
+}
+
+// MemoryHostArgumentTransactionOperationRegistry is a concurrency-safe,
+// process-local registry useful for tests and single-process coordination.
+// It is NOT durable: process termination loses all records, and it must not be
+// advertised as providing crash recovery or exactly-once Host publication.
+type MemoryHostArgumentArgumentTransactionOperationRegistry struct {
+	mu         sync.RWMutex
+	operations map[hostArgumentTransactionRegistryKey]memoryHostArgumentTransactionOperation
+}
+
+// NewMemoryHostArgumentTransactionOperationRegistry creates an empty
+// process-local operation registry.
+func NewMemoryHostArgumentTransactionOperationRegistry() *MemoryHostArgumentTransactionOperationRegistry {
+	return &MemoryHostArgumentTransactionOperationRegistry{
+		operations: make(map[hostArgumentTransactionRegistryKey]memoryHostArgumentTransactionOperation),
+	}
+}
+
+// Reserve atomically binds an operation ID to one request fingerprint.
+// Concurrent or repeated reservations with the same binding return the same
+// Prepared record and created=false after the first reservation. A mismatched
+// fingerprint is rejected without exposing the existing record.
+func (r *MemoryHostArgumentTransactionOperationRegistry) Reserve(
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+) (HostArgumentTransactionResolution, bool, error) {
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+		return HostArgumentTransactionResolution{}, false, err
+	}
+	key := hostArgumentTransactionRegistryKey{
+		domainIdentity: strings.TrimSpace(domainIdentity),
+		operationID:    operationID,
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if existing, ok := r.operations[key]; ok {
+		if existing.resolution.Fingerprint != requestFingerprint {
+			return HostArgumentTransactionResolution{}, false, ErrHostArgumentTransactionFingerprintMismatch
+		}
+		return existing.resolution, false, nil
+	}
+	resolution := HostArgumentTransactionResolution{
+		State:       HostArgumentTransactionResolutionPrepared,
+		OperationID: operationID,
+		Fingerprint: requestFingerprint,
+	}
+	r.operations[key] = memoryHostArgumentTransactionOperation{resolution: resolution}
+	return resolution, true, nil
+}
+
+// Get returns the current point-in-time state for an exact ID/fingerprint pair.
+func (r *MemoryHostArgumentTransactionOperationRegistry) Get(
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+) (HostArgumentTransactionResolution, error) {
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	key := hostArgumentTransactionRegistryKey{
+		domainIdentity: strings.TrimSpace(domainIdentity),
+		operationID:    operationID,
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	existing, ok := r.operations[key]
+	if !ok {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound
+	}
+	if existing.resolution.Fingerprint != requestFingerprint {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
+	}
+	return existing.resolution, nil
+}
+
+// CompareAndTransition atomically advances a registered operation. Repeating
+// the same transition is idempotent when expected equals the current state.
+// Terminal Committed and Aborted states cannot be changed. Unknown may only be
+// reconciled to a proven Committed or Aborted result.
+func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+	expected HostArgumentTransactionResolutionState,
+	next HostArgumentTransactionResolutionState,
+	resultToken string,
+) (HostArgumentTransactionResolution, error) {
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	if !validHostArgumentTransactionTransition(expected, next) {
+		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: %q -> %q", ErrInvalidHostArgumentTransactionState, expected, next)
+	}
+	key := hostArgumentTransactionRegistryKey{
+		domainIdentity: strings.TrimSpace(domainIdentity),
+		operationID:    operationID,
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	existing, ok := r.operations[key]
+	if !ok {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound
+	}
+	current := existing.resolution
+	if current.Fingerprint != requestFingerprint {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
+	}
+	if current.State != expected {
+		return current, ErrHostArgumentTransactionStateConflict
+	}
+	if current.State != next {
+		current.State = next
+	}
+	if resultToken != "" {
+		current.ResultToken = resultToken
+	}
+	existing.resolution = current
+	r.operations[key] = existing
+	return current, nil
+}
+
+func validHostArgumentTransactionTransition(from, to HostArgumentTransactionResolutionState) bool {
+	if from == to {
+		return from == HostArgumentTransactionResolutionPrepared ||
+			from == HostArgumentTransactionResolutionCommitDecided ||
+			from == HostArgumentTransactionResolutionCommitted ||
+			from == HostArgumentTransactionResolutionAborted ||
+			from == HostArgumentTransactionResolutionUnknown
+	}
+	switch from {
+	case HostArgumentTransactionResolutionPrepared:
+		return to == HostArgumentTransactionResolutionCommitDecided ||
+			to == HostArgumentTransactionResolutionAborted ||
+			to == HostArgumentTransactionResolutionUnknown
+	case HostArgumentTransactionResolutionCommitDecided:
+		return to == HostArgumentTransactionResolutionCommitted ||
+			to == HostArgumentTransactionResolutionUnknown
+	case HostArgumentTransactionResolutionUnknown:
+		return to == HostArgumentTransactionResolutionCommitted ||
+			to == HostArgumentTransactionResolutionAborted
+	default:
+		return false
+	}
+}
