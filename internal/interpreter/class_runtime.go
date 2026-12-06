@@ -2414,6 +2414,13 @@ func (o *classInstance) memberCell(name string) *variable {
 	}
 }
 
+func (o *classInstance) className() string {
+	if o == nil || o.class == nil || o.class.module == nil {
+		return "<unknown>"
+	}
+	return o.class.module.Name
+}
+
 // finishDispose detaches event relationships and releases every environment
 // owned by the instance. Failed COM releases remain attached to their
 // Environment, so a later ReleaseObject call can retry cleanup without running
