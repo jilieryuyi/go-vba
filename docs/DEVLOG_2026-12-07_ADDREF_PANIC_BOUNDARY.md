@@ -74,3 +74,17 @@ Regression coverage:
 - Existing nested Variant AddRef panic coverage now exercises the context-aware path.
 
 Validation status: commits are present on `main`; Actions and local Go tests still need verification. Do not treat the changes as passing until a runner with usable logs or a local Go toolchain confirms them.
+
+
+## Follow-up: synchronize shared cleanup state
+
+Commits `7dc1fe6` and `3fdccf5` harden the Runtime ownership cleanup state against concurrent access.
+
+- `objectReferenceCleanupState` now serializes pending-reference retention and draining. Multiple aliases that share one owning container cleanup state cannot concurrently mutate the pending slice.
+- `PendingObjectReferenceCleanup` now serializes `Retry()` and `Error()`. Concurrent teardown/retry attempts on the same rollback handle cannot race while examining or replacing its pending slice.
+- Per-object `objectReferenceCloseState` already serialized the actual release operation; the new locks cover the previously unprotected container and retry registries.
+- Added concurrent regression tests with 32 workers for shared container cleanup draining and pending clone cleanup retries. Both assert that the underlying owned reference is released exactly once.
+
+Scope note: this does not make `EvaluationContext` or arbitrary mutable `Variant` containers generally thread-safe. Context execution and container mutation still require external serialization; this change protects the shared ownership-cleanup bookkeeping and idempotent release path.
+
+Validation: the source changes and tests are committed, but no local Go toolchain is available in this workflow. CI status must be checked separately; do not infer passing tests from commit creation.
