@@ -957,6 +957,10 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 		Name: "Widget", ModuleName: "Widget",
 		ProjectAliases: []string{"BridgeAlias", "OwnerAlias"},
 	}
+	localQualifiedWidgetType := &ast.TypeReference{
+		Name: "Widget", ModuleName: "Widget",
+		ProjectAliases: []string{"BridgeAlias", "OwnerAlias"},
+	}
 	mainModule := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
@@ -967,7 +971,11 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 			}}},
 			&ast.ProcedureDeclaration{
 				Name: "CreateWidget", Kind: ast.SubProcedure,
-				Body: parseStatementsForContext("Set widget = New BridgeAlias.OwnerAlias.Widget"),
+				Body: append([]ast.Statement{
+					&ast.LocalDeclarationStatement{Declaration: &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+						Name: "localWidget", Type: localQualifiedWidgetType,
+					}}}},
+				}, parseStatementsForContext("Set widget = New BridgeAlias.OwnerAlias.Widget\nSet localWidget = New BridgeAlias.OwnerAlias.Widget")...),
 			},
 		},
 	}
@@ -990,6 +998,13 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 	}
 	if got, want := binding.Resolved.Name, "Widget"; got != want {
 		t.Fatalf("qualified Class semantic type name = %q, want %q", got, want)
+	}
+	localBinding, ok := analysis.Bindings.LookupType(localQualifiedWidgetType)
+	if !ok {
+		t.Fatal("qualified local Class declaration has no semantic type binding")
+	}
+	if got, want := localBinding.Resolved.ProjectIdentity, owner.Identity(); got != want {
+		t.Fatalf("qualified local Class project identity = %q, want %q", got, want)
 	}
 	if err := ctx.Execute(mainModule.Declarations[1].(*ast.ProcedureDeclaration).Body); err != nil {
 		t.Fatalf("execute project-qualified New statement: %v", err)
