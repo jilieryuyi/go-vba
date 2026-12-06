@@ -104,3 +104,8 @@ The first synchronization pass serialized cleanup queues but held their mutexes 
 Tests now cover 32-way concurrent drains/retries and a Host Close callback that re-enters release on the same object without deadlocking.
 
 Scope remains deliberately narrow: `EvaluationContext` execution and arbitrary mutable Variant/container operations are not declared thread-safe. These locks protect shared ownership state and release idempotency only.
+
+
+A further alias-safety pass adds a container-level close guard. Two direct Variant copies share the same backing array/UDT map and cleanup state; allowing both to traverse and write the same child slots concurrently would still be a data race even though each leaf's Release was idempotent. Composite teardown now marks its shared cleanup state as closing before traversing children and rejects concurrent/reentrant teardown with `ErrObjectReferenceReleaseInProgress`. Ordinary pending-queue drains are coordinated with that close state, while the teardown owner uses a dedicated drain path. The guard is state-based and does not hold a mutex while calling Host code.
+
+A blocking Host Release regression test verifies that a second close through a direct container alias is rejected while the first close is in flight, then succeeds as an idempotent no-op after the first close completes.
