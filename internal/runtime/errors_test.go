@@ -278,3 +278,39 @@ func TestMapErrorClassifiesAdditionalAutomationHRESULTs(t *testing.T) {
 		})
 	}
 }
+
+
+func TestErrorCatalogIncludesCoreTrappableErrors(t *testing.T) {
+	cases := map[int]struct {
+		name, description string
+	}{
+		10: {"ArrayFixedOrLocked", "This array is fixed or temporarily locked"},
+		14: {"OutOfStringSpace", "Out of string space"},
+		16: {"ExpressionTooComplex", "Expression too complex"},
+		17: {"CantPerformRequestedOperation", "Can't perform requested operation"},
+		18: {"UserInterrupt", "User interrupt occurred"},
+		47: {"TooManyDLLApplicationClients", "Too many DLL application clients"},
+		48: {"ErrorLoadingDLL", "Error in loading DLL"},
+		49: {"BadDLLCallingConvention", "Bad DLL calling convention"},
+		51: {"InternalError", "Internal error"},
+		57: {"DeviceIOError", "Device I/O error"},
+		59: {"BadRecordLength", "Bad record length"},
+		63: {"BadRecordNumber", "Bad record number"},
+		67: {"TooManyFiles", "Too many files"},
+		68: {"DeviceUnavailable", "Device unavailable"},
+		71: {"DiskNotReady", "Disk not ready"},
+		93: {"InvalidPatternString", "Invalid pattern string"},
+		97: {"FriendProcedureWrongInstance", "Can't call Friend procedure on an object that is not an instance of the defining class"},
+		98: {"PrivateObjectReference", "A property or method call cannot include a reference to a private object, either as an argument or as a return value"},
+	}
+	for number, want := range cases {
+		definition, ok := ErrorDefinitionFor(number)
+		if !ok {
+			t.Errorf("ErrorDefinitionFor(%d) missing", number)
+			continue
+		}
+		if definition.Number != number || definition.Name != want.name || definition.Description != want.description {
+			t.Errorf("ErrorDefinitionFor(%d) = %#v, want name %q and description %q", number, definition, want.name, want.description)
+		}
+	}
+}
