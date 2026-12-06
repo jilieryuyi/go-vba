@@ -1725,3 +1725,12 @@ Next:
 - Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
 - Workflow lookup had not returned a run at handoff time; no local execution was performed. Keep the regression unverified.
 - Next: broaden to multiple optional holes and explicit Missing syntax with ByRef/ByVal combinations; then verify alias identity when the same caller location is passed through two differently named parameters. Continue checking the Windows native Automation adapter once CI runners become available.
+
+
+## 2026-12-06 continuation — Mixed positional/named ByRef alias identity
+
+- Added TestExternalMixedPositionalNamedByRefAliasesShareIdentityAcrossOptionalHole in internal/interpreter/external_registry_test.go (commit ffd2e245). One caller variable is passed positionally and again by a later named ByRef parameter around an omitted Optional middle slot.
+- The host asserts DispatchReferenceIdentity equality, writes through the first reference, reads the write through the second, then performs a second write. The test checks declaration-order Missing metadata and final caller storage value.
+- Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
+- Workflow lookup had not returned a run; no local Go test was executed. Keep this regression unverified.
+- Next: exercise multiple Optional holes with both positional omission and named trailing parameters, including explicit Missing where supported by the parser. Then test mixed ByVal snapshots alongside the aliased ByRef references to ensure snapshot isolation.
