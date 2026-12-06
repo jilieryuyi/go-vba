@@ -954,7 +954,7 @@ func (v *Variant) SetField(name string, value Variant) error {
 			v.fields[fieldName] = next
 			if variantHasOwnedObjectReferences(previous) {
 				state.retain(previous)
-				if err := state.drain(); err != nil {
+				if err := state.drainForMutation(); err != nil {
 					return errors.Join(pendingErr, fmt.Errorf("release replaced UDT field %s (replacement is committed and cleanup is pending): %w", fieldName, err))
 				}
 			}
