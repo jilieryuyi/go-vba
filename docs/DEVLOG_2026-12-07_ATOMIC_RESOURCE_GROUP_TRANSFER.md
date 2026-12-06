@@ -40,3 +40,13 @@ Changes were committed through the GitHub repository API. No local Go toolchain 
 - Review whether the API should expose a typed sentinel error for partial dependency groups.
 - Add stress/race coverage for concurrent group transfer attempts and target-scope close.
 - Audit all call sites that currently work around the single-resource dependency restriction.
+
+## Follow-up hardening
+
+- Added exported sentinel errors: `ErrAutomationResourceTransferGroupIncomplete`, `ErrAutomationResourceInvalidTransferGroup`, and `ErrAutomationResourceScopeInUse`. Callers can now classify rejected transfers with `errors.Is` rather than parsing error text.
+- Added typed-error regression coverage.
+- Added a 128-iteration race test for group transfer versus target-scope `Close`. The test checks that either the target receives and cleans the whole group, or the source retains and cleans the whole group; both resources must be cleaned exactly once.
+
+## CI diagnostics limitation
+
+The recent GitHub Actions runs report both Linux and Windows jobs as failed. The job-log download endpoint currently returns HTTP 404 and the runs expose no diagnostic artifacts, so the failure cause cannot be established from the available GitHub data. The code has not been represented as passing CI.
