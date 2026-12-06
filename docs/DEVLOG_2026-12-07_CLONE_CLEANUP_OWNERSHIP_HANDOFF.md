@@ -53,3 +53,11 @@ Actions run `47679909296` reports Linux Go 1.23 and Windows native Automation jo
 - Context ownership regression now exercises `ctx.cloneOwnedObjectReferences` directly.
 - Follow-up commits: `15979e59e949e26f75149f00efa293c665514f0a` (GetOwned handoff), `45536df5a744a9ad51de542584458d9dc544edc6` (GetOwned regression), `ba4e8a3a649a6377e5cf2785c29822acc911c9a4` (Context helper regression), `07c469265b22d957950d83d7b56199cc79468f34` (procedure return uses shared cleanup boundary), `fa83b6f183bca2eb97b447f5dec619f8352de0e6` and `3b84db33d094b3126f1caefdb370a24fdd86aec9` (boundary refactor).
 - Actions run `47680382517`: Linux Go 1.23 and Windows native Automation jobs both show failure, but steps are null and logs are unavailable. No execution-level test result can be established.
+
+
+## Final handoff audit
+
+- Removed a duplicate context-level handoff implementation and routed both Host argument and procedure return clone paths through the existing shared safe helper. This avoids double-registering the same pending handle and preserves the helper's panic boundary.
+- Added the missing GetOwned failure capture and regression described above.
+- Latest code correction: `bd5ef6f85ad614a8dc40b6aeea2055c9dfe6a9ff`.
+- Latest Actions run `47680522487`: both jobs report failure, with `steps: null` and no logs. The execution point remains unknown.
