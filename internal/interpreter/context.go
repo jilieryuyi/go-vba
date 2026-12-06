@@ -1577,7 +1577,10 @@ func (c *EvaluationContext) contextForProjectIdentity(identity string, visited m
 }
 
 func (c *EvaluationContext) declaredClassDefinition(reference *ast.TypeReference) *classDefinition {
-	if c == nil || reference == nil || reference.IsVariant || strings.TrimSpace(reference.ModuleName) != "" {
+	if c == nil || reference == nil || reference.IsVariant {
+		return nil
+	}
+	if moduleName := strings.TrimSpace(reference.ModuleName); moduleName != "" && !strings.EqualFold(moduleName, reference.Name) {
 		return nil
 	}
 	// Prefer the semantic snapshot's canonical declaration identity. Runtime
