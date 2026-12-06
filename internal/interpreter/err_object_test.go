@@ -1290,3 +1290,36 @@ func TestReturnWithoutGoSubReportsControlFlowError(t *testing.T) {
 		t.Fatalf("Execute Return without GoSub error = %v, want explicit control-flow error", err)
 	}
 }
+
+
+func TestNestedGoSubUsesLIFOReturnStack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"first", "second", "third"} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"GoSub 100\n" +
+			"first = 1\n" +
+			"GoTo Done\n" +
+			"100 GoSub 200\n" +
+			"second = 2\n" +
+			"Return\n" +
+			"200 third = 3\n" +
+			"Return\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute nested GoSub: %v", err)
+	}
+	for name, want := range map[string]int64{"first": 1, "second": 2, "third": 3} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("%s = %d, want %d", name, got, want)
+		}
+	}
+}
