@@ -4187,3 +4187,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test: TestNativeAutomationVariantArgBufferDecimalSafeArrayRoundTrip; devlog: docs/DEVLOG_2026-12-07_VARIANTARG_DECIMAL_SAFEARRAY.md.
 - Windows/amd64 execution remains pending a runner with actual test steps/logs; no pass is claimed.
 - Next: exercise the same ownership path when decoding fails after one or more SAFEARRAY elements have already been copied, including a transient COM Release failure during rollback.
+
+## 2026-12-07 continuation — SAFEARRAY partial-decode COM Release retry
+
+- Added TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure in internal/runtime/automation_invoke_safearray_bounds_windows_test.go.
+- Scenario: first SAFEARRAY element decodes to VT_DISPATCH and acquires an interface reference; second element has an unsupported VARTYPE; rollback's first Release panics; caller-scope cleanup retries Release and clears the temporary element VARIANT once.
+- Assertions cover AddRef count, failed + successful Release attempts, one-time VariantClear, and idempotent scope Close.
+- Next: inspect actual Windows CI logs once a runner is allocated; then extend rollback coverage to a failed VariantClear and nested SAFEARRAY elements containing acquired COM references.
