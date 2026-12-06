@@ -3849,3 +3849,62 @@ func TestExternalMemberRegistrationRejectsAmbiguousNameOnlyHost(t *testing.T) {
 
 type nameOnlyExternalHost struct{}
 func (*nameOnlyExternalHost) VBATypeName() string { return "ISharedName" }
+
+
+type inheritedInterfaceIdentityHost struct{}
+func (*inheritedInterfaceIdentityHost) VBATypeName() string { return "IDerivedAutomation" }
+func (*inheritedInterfaceIdentityHost) VBATypeIdentity() string {
+	return (typelib.TypeIdentity{
+		Library: typelib.Identity{GUID: "{INHERITANCE-LIB}", Version: "1.0", LCID: "0"},
+		GUID: "{DERIVED-IID}", Name: "IDerivedAutomation", Kind: typelib.KindDispatch,
+	}).Key()
+}
+func (*inheritedInterfaceIdentityHost) VBAInterfaceTypeIdentity(name string) string {
+	var guid string
+	switch normalizeIdentifier(name) {
+	case "iderivedautomation":
+		guid = "{DERIVED-IID}"
+	case "ibaseautomation":
+		guid = "{BASE-IID}"
+	case "isecondaryautomation":
+		guid = "{SECONDARY-IID}"
+	default:
+		return ""
+	}
+	return (typelib.TypeIdentity{
+		Library: typelib.Identity{GUID: "{INHERITANCE-LIB}", Version: "1.0", LCID: "0"},
+		GUID: guid, Name: name, Kind: typelib.KindDispatch,
+	}).Key()
+}
+
+func TestRegisteredExternalMemberResolvesThroughMultipleImplementedInterfaces(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INHERITANCE-LIB}", Version: "1.0", LCID: "0"},
+		Name: "InterfaceInheritance",
+		Types: []typelib.Type{
+			{Name: "IBaseAutomation", GUID: "{BASE-IID}", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "BaseOperation", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+			}},
+			{Name: "ISecondaryAutomation", GUID: "{SECONDARY-IID}", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "SecondaryOperation", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+			}},
+			{Name: "IDerivedAutomation", GUID: "{DERIVED-IID}", Kind: typelib.KindDispatch, ImplementedInterfaces: []typelib.ImplementedInterface{
+				{Reference: typelib.TypeReference{Name: "IBaseAutomation"}},
+				{Reference: typelib.TypeReference{Name: "ISecondaryAutomation"}},
+			}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register interface inheritance library: %v", err)
+	}
+	host := &inheritedInterfaceIdentityHost{}
+	base := ctx.registeredExternalMember(host, "BaseOperation", typelib.InvokeMethod)
+	if base == nil || base.TypeName != "IBaseAutomation" {
+		t.Fatalf("base interface member binding = %#v, want IBaseAutomation.BaseOperation", base)
+	}
+	secondary := ctx.registeredExternalMember(host, "SecondaryOperation", typelib.InvokeMethod)
+	if secondary == nil || secondary.TypeName != "ISecondaryAutomation" {
+		t.Fatalf("secondary interface member binding = %#v, want ISecondaryAutomation.SecondaryOperation", secondary)
+	}
+}
