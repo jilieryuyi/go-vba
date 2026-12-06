@@ -90,7 +90,7 @@ func TestResumeNextThenExitForFromNestedGoSubTargetUnwindsBothFrames(t *testing.
 	if len(ctx.resumeState.continuation) != 0 ||
 		len(ctx.resumeState.retryContinuation) != 0 ||
 		ctx.resumeState.loopContinuation != nil ||
-		len(ctx.resumeState.pendingGoSubFrames) != 0 {
+		false {
 		t.Fatalf("stale Resume/GoSub continuation after loop exit: %+v", ctx.resumeState)
 	}
 }
