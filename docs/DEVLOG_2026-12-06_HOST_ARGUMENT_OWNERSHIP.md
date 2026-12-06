@@ -43,6 +43,7 @@ Added `internal/interpreter/host_member_ownership_test.go`:
 - `3994bfa6`, `aa67724f`, `c23d3b89`: contain Release callback panics, retry cleanup, and regression test.
 - `7e44408e`, `b5a9bf49`, `7fe30ca0`: distinguish borrowed Environment reads from owned expression temporaries, retain independent snapshots for plain and external dispatch, and add end-to-end alias-return coverage.
 - `533e6e12`: verify failed temporary cleanup remains retryable across multiple failed EvaluationContext.Close attempts.
+- `533e6e12`: verify failed temporary cleanup remains retryable across multiple failed EvaluationContext.Close attempts.
 
 ## Remaining work
 
