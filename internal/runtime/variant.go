@@ -149,6 +149,29 @@ type objectReferenceCleanupState struct {
 	mu       sync.Mutex
 	pending  []Variant
 	draining bool
+	closing  bool
+}
+
+func (state *objectReferenceCleanupState) beginClose() error {
+	if state == nil {
+		return nil
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.closing || state.draining {
+		return ErrObjectReferenceReleaseInProgress
+	}
+	state.closing = true
+	return nil
+}
+
+func (state *objectReferenceCleanupState) endClose() {
+	if state == nil {
+		return
+	}
+	state.mu.Lock()
+	state.closing = false
+	state.mu.Unlock()
 }
 
 func (state *objectReferenceCleanupState) retain(value Variant) {
@@ -1264,6 +1287,19 @@ func CloseOwnedObjectReferences(value Variant) error {
 // from the supplied tree. Failed leaves retain their ownership metadata so a
 // deferred cleanup retry never releases already-closed siblings twice.
 func closeOwnedObjectReferencesInPlace(value *Variant) error {
+	if value == nil {
+		return nil
+	}
+	if value.cleanup != nil {
+		if err := value.cleanup.beginClose(); err != nil {
+			return err
+		}
+		defer value.cleanup.endClose()
+	}
+	return closeOwnedObjectReferencesInPlaceBody(value)
+}
+
+func closeOwnedObjectReferencesInPlaceBody(value *Variant) error {
 	if value == nil {
 		return nil
 	}
