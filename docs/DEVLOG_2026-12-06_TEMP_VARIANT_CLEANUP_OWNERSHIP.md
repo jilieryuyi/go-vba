@@ -220,3 +220,13 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commit: `7dd62da8`.
 - CI run `47599924007` (run 9581) again failed both jobs with no exposed steps/log URLs. Previous raw job payloads showed runner ID 0 and empty steps; this run's wrapped Jobs response also has null steps/logs. No local Windows tests or gofmt were run; the native changes remain unverified.
 - Next: add a typed interface capability object for future non-IUnknown/non-IDispatch interfaces, then connect the new typed QueryInterface wrappers to AutomationValue conversion without allowing unsupported interface types to masquerade as dispatch objects.
+
+
+## 2026-12-06 continuation — generic COM interface references
+
+- Added exported `NativeAutomationInterfaceID` and `NativeAutomationInterfaceReference` on Windows/amd64. The generic wrapper owns one arbitrary COM interface reference, remembers the requested IID, and provides `Pointer`, `IID`, `AddRefPointer`, `Register`, and retry-safe `Close`. It intentionally does not expose Invoke or any interface-specific vtable operation.
+- Added `QueryInterface(NativeAutomationInterfaceID)` methods to both `NativeAutomationDispatchReference` and `NativeAutomationUnknownReference`. These serialize with Close and return the generic owner; callers must still explicitly request/construct a known typed wrapper before using interface-specific methods.
+- Extended the dispatch fixture to expose a test custom IID and added `TestNativeAutomationGenericInterfaceReferenceOwnsCustomIID`, covering IID preservation, independent AddRef ownership, scope registration, idempotent Close, and balanced final Release.
+- Commits: `9bb8c826` (initial generic reference addition), `12fa90a3` (integrate generic type into shared Windows file), `d21834c4` (custom IID ownership test).
+- CI run `47600117770` (run 9586) failed both Go 1.23 jobs. Jobs metadata again contains null steps and null log URLs; no actionable compiler/test output is available. No local Windows test or gofmt was run, so this batch remains unverified.
+- Next: add explicit safe promotion helpers from the generic wrapper to IUnknown/IDispatch only when the caller requests those canonical IIDs; add failure-injection coverage for generic AddRef/Release and QueryInterface output cleanup. Do not add generic Invoke or infer capabilities from a pointer.
