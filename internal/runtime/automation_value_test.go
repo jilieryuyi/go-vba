@@ -550,3 +550,22 @@ func TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure(t *te
 	if err:=cell.Close();err!=nil {t.Fatalf("close source cell: %v",err)}
 	if source.closed!=1 {t.Fatalf("source Close count=%d, want 1",source.closed)}
 }
+
+
+func TestAutomationValueToVariantClosesOwnedByRefSnapshotOnTypeMismatch(t *testing.T) {
+	var snapshot *snapshotReentrantOwnedObject
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		snapshot=&snapshotReentrantOwnedObject{}
+		return snapshot,nil
+	}}
+	cell,err:=NewAutomationOwnedReferenceCell("convert/byref-type-mismatch",AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	descriptor:=AutomationValue{VARTYPE:AutomationVTI4|AutomationVTByRef,Reference:cell}
+	if _,err:=AutomationValueToVariant(descriptor);err==nil {
+		t.Fatal("conversion succeeded for a ByRef descriptor with mismatched base VARTYPE")
+	}
+	if snapshot==nil || snapshot.closed!=1 {
+		t.Fatalf("owned ByRef snapshot close count=%v, want 1",snapshot)
+	}
+	if err:=cell.Close();err!=nil {t.Fatal(err)}
+}
