@@ -1571,3 +1571,8 @@ Next:
 - Fixed Host ByRef type-key normalization for interface declarations: `declaredObjectIdentity` now resolves class-module identities even when the `TypeReference` is marked `IsObject`, and the Host type-key path performs that resolution for object declarations. Added `TestHostProcedureInterfaceAliasesRequireMatchingDeclarationIdentity` (`1c650b2b`): aliases of one interface declaration are accepted; two distinct interfaces implemented by the same object are rejected before Host reads/writes.
 
 - Added `TestHostByRefInterfaceTypeKeyIsProjectQualified` (`bbe0f005`): identical interface names in separate VBA projects produce distinct Host ByRef declaration keys, while repeated declarations within the same project produce equal keys. This locks down project-boundary isolation for interface aliases.
+
+### Resolver follow-up correction
+
+- Corrected the external registry clone assignment in `resolveRegisteredTypeReference` to copy the returned `*typelib.Type` into the value snapshot. This is a compile-time type correction discovered during source review after the initial CI run.
+- Follow-up commit: `f964f4fb`. No workflow run was returned for this follow-up commit at the time of inspection; the earlier resolver batch run `47589629709` failed in both jobs with no step summaries or logs, so validation remains pending.
