@@ -1610,7 +1610,7 @@ Next:
 - Added TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers; it covers both same-batch and separate-batch registration of two ISharedAutomation.Ping declarations and checks the corresponding library bindings.
 - Commits: ff084073 (implementation), e28d5161 (final test correction; includes the test).
 - Latest commit: e28d51613d81d0c7ccb8a507ecb1cfb8aaf71b30.
-- Verification remains pending: GitHub returned no push workflow run and no combined status entries for the latest test commit. Do not claim compile or test success.
+- Verification remains pending: Actions Run 47590718662 (run 9324) for the latest test commit failed in both Go 1.23 and Windows native Automation jobs. Both attempts returned no steps or downloadable logs, so the cause is unknown. A rerun was requested and did not produce usable diagnostics. Do not claim compile or test success.
 - Next:
   1. Run go test ./internal/interpreter -run TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers and then go test ./..., go test -race ./..., and go vet ./... on Go 1.23.
   2. Add identity-aware resolution tests for same-named interface member dispatch through host objects that implement both interfaces.
