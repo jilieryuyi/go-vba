@@ -13053,3 +13053,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add a regression where an inner indexed Property Get computes the index for an outer indexed Property Let.
 - [x] Assert bare Resume retries the complete assignment, including getter evaluation and retained ByRef side effects, before the second setter succeeds.
 - [ ] Execute the focused regression, `gofmt`, full `go test ./...`, and `go vet ./...` with actual runner output; no test pass is claimed.
+
+
+## 2026-12-06 continuation — object-valued Property Get recreation on Property Set Resume
+
+- [x] Add an object-valued Property Get that creates a distinct object on every activation.
+- [x] Add an outer Property Set that fails once and is retried by caller bare Resume.
+- [x] Assert the successful setter receives the second getter result, alongside getter/setter counts, Err metadata, continuation, and frame cleanup.
+- [ ] Execute the focused regression, `gofmt`, full `go test ./...`, and `go vet ./...` with actual runner output; no test pass is claimed.
