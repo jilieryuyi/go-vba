@@ -2846,8 +2846,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	previousVariables, previousOptions := c.Variables, c.Options
 	previousModule := c.currentModule
 	previousStaticLocals, previousProcedureStatic := c.currentStaticLocals, c.currentProcedureStatic
-	previousResumeNext, previousErrorLabel := c.resumeState.resumeNext, c.resumeState.errorLabel
-	previousHandlerActive, previousResumeState := c.resumeState.handlerActive, c.resumeState
+	previousResumeState := c.resumeState
 	previousDepth := c.executeDepth
 	frameModule := ""
 	if moduleState != nil && moduleState.module != nil {
@@ -2873,7 +2872,6 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if moduleState != nil {
 		c.Options = moduleState.options
 	}
-	c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = false, "", false
 	c.resumeState = resumeExecutionState{}
 	c.executeDepth = 0
 	c.callDepth++
@@ -2896,8 +2894,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			c.Variables, c.Options = previousVariables, previousOptions
 			c.currentModule = previousModule
 			c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
-			c.resumeState.resumeNext, c.resumeState.errorLabel = previousResumeNext, previousErrorLabel
-			c.resumeState.handlerActive, c.resumeState = previousHandlerActive, previousResumeState
+			c.resumeState = previousResumeState
 			c.executeDepth = previousDepth
 		}()
 		return c.Execute(procedure.Body)
