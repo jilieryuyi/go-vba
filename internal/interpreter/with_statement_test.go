@@ -138,3 +138,49 @@ func TestWithRestoresReceiverAfterBodyError(t *testing.T) {
 		t.Fatalf("With receiver stack leaked %d entries after error", len(ctx.withStack))
 	}
 }
+
+func TestWithResumeNextRestoresReceiverForRemainingBody(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(3)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"With target\n" +
+			"  missingWithResumeVariable = 1\n" +
+			"  .Value = .Value + 4\n" +
+			"End With\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:\n" +
+			"after = 9",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should restore With receiver for remaining body: %v", err)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("target.Value = %v, %v; want 7", value, valueErr)
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 9 {
+		t.Fatalf("after = %v, %v; want 9", after, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries after Resume Next", len(ctx.withStack))
+	}
+}
