@@ -25,3 +25,10 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Add insertion-path coverage proving a failed temporary clear remains owned by the enclosing scope and is retried on scope close.
 - Review all native VARIANT creation paths for stack-local values whose cleanup can fail without a durable owner.
 - Keep Windows Automation ownership separate from the portable VBA Variant model and from the existing Go Office kernel.
+
+
+## Insertion-path regression
+
+- Added a Windows/amd64 integration regression that uses a real one-element SAFEARRAY(VARIANT), injects one failed VariantClear for the stack-local insertion value, and verifies the enclosing AutomationResourceScope retries the same cleanup before destroying the SAFEARRAY.
+- Test commit: 747dbe6a. This complements the element-read retry test.
+- CI status: [{"id":47596738292,"status":"queued","conclusion":null,"run_number":9484}]. Jobs with null steps/log URLs remain unverified; no local Windows run was performed.
