@@ -3294,9 +3294,9 @@ func TestNewReferencedClassInstanceUsesOwningProjectContext(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	created, err := consumer.NewReferencedClassInstance([]string{"SecondAlias", "ThirdAlias"}, "Widget")
+	created, err := consumer.Evaluate(parseExpressionForContext("New SecondAlias.ThirdAlias.Widget"))
 	if err != nil {
-		t.Fatalf("create referenced class: %v", err)
+		t.Fatalf("evaluate project-qualified New expression: %v", err)
 	}
 	object, err := created.Object()
 	if err != nil {
