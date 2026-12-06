@@ -18,14 +18,14 @@ func TestByRefDynamicArrayRefreshesAfterLaterArgumentSideEffect(t *testing.T) {
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{
-				Kind: ast.FunctionProcedure,
-				Name: "EraseAndReturn",
+				Kind:       ast.FunctionProcedure,
+				Name:       "EraseAndReturn",
 				ReturnType: &ast.TypeReference{Name: "Long"},
 				Parameters: []*ast.Parameter{{
-					Name: "values",
-					Type: &ast.TypeReference{Name: "Long"},
-					Passing: ast.ByRef,
-					IsArray: true,
+					Name:       "values",
+					Type:       &ast.TypeReference{Name: "Long"},
+					Passing:    ast.ByRef,
+					IsArray:    true,
 					Dimensions: []*ast.ArrayBound{{}},
 				}},
 				Body: parseStatementsForContext("Erase values\nEraseAndReturn = 7"),
@@ -35,10 +35,10 @@ func TestByRefDynamicArrayRefreshesAfterLaterArgumentSideEffect(t *testing.T) {
 				Name: "RebuildAsTwoDimensional",
 				Parameters: []*ast.Parameter{
 					{
-						Name: "target",
-						Type: &ast.TypeReference{Name: "Long"},
-						Passing: ast.ByRef,
-						IsArray: true,
+						Name:       "target",
+						Type:       &ast.TypeReference{Name: "Long"},
+						Passing:    ast.ByRef,
+						IsArray:    true,
 						Dimensions: []*ast.ArrayBound{{}, {}},
 					},
 					{Name: "trigger", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
@@ -49,8 +49,8 @@ func TestByRefDynamicArrayRefreshesAfterLaterArgumentSideEffect(t *testing.T) {
 				),
 			},
 			&ast.ProcedureDeclaration{
-				Kind: ast.FunctionProcedure,
-				Name: "RunScenario",
+				Kind:       ast.FunctionProcedure,
+				Name:       "RunScenario",
 				ReturnType: &ast.TypeReference{Name: "Long"},
 				Body: parseStatementsForContext(
 					"Dim values() As Long\n" +
