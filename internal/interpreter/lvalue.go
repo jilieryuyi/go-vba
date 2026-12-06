@@ -248,6 +248,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 		declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
 		declaredEnumType: declaredEnumType, declaredEnumIdentity: declaredEnumIdentity,
 		fixedStringLength: fixedElementLength,
+		refreshByRefValue: true,
 		readValue: func() (runtime.Variant, error) {
 			array, err := base.currentValue()
 			if err != nil {
@@ -481,6 +482,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		arrayElementFixedStringLength: func() int { if fixedField && declaredArray { return fixedFieldLength }; return 0 }(),
 		arrayDeclared: declaredArray, arrayFixed: declaredFixed,
 		arrayElementDefault: arrayElementDefault,
+		refreshByRefValue: true,
 		readValue: func() (runtime.Variant, error) {
 			value, err := parent.currentValue()
 			if err != nil {
