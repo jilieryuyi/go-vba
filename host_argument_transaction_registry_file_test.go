@@ -1,0 +1,104 @@
+package govba
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestFileHostArgumentTransactionRegistryPersistsAndRecovers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nested", "registry.json")
+	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	id := newRegistryTestID(t, "file-backed-op")
+	prepared, created, err := registry.Reserve(" workbook ", id, registryTestFingerprint)
+	if err != nil || !created || prepared.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("Reserve = (%+v, %v, %v)", prepared, created, err)
+	}
+	decided, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
+	if err != nil || !decided.CommitDecisionRecorded { t.Fatalf("CommitDecided = (%+v, %v)", decided, err) }
+
+	reopened, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got != decided { t.Fatalf("recovered = (%+v, %v), want %+v", got, err, decided) }
+	if _, created, err := reopened.Reserve("workbook", id, registryTestFingerprint); err != nil || created {
+		t.Fatalf("duplicate Reserve created=%v err=%v", created, err)
+	}
+}
+
+func TestFileHostArgumentTransactionRegistryPersistsAbortEvidenceAtomically(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.json")
+	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	id := newRegistryTestID(t, "file-abort-evidence")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil { t.Fatal(err) }
+	aborted, err := registry.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionAbortEvidence{Authority: "host-wal", Reference: "durable-entry-91"})
+	if err != nil { t.Fatal(err) }
+	reopened, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil { t.Fatal(err) }
+	if got != aborted || got.State != HostArgumentTransactionResolutionAborted ||
+		got.AbortEvidenceAuthority != "host-wal" || got.AbortEvidenceReference != "durable-entry-91" {
+		t.Fatalf("recovered abort = %+v, want evidence-backed %+v", got, aborted)
+	}
+}
+
+func TestFileHostArgumentTransactionRegistryRejectsCorruptAndUnsupportedSnapshots(t *testing.T) {
+	cases := []struct { name, content string; want error }{
+		{name: "malformed", content: `{"version":`, want: ErrHostArgumentTransactionRecordCorrupt},
+		{name: "unsupported version", content: `{"version":77,"records":[]}`, want: ErrHostArgumentTransactionRegistryFileVersion},
+		{name: "unknown field", content: `{"version":1,"records":[],"extra":true}`, want: ErrHostArgumentTransactionRecordCorrupt},
+		{name: "trailing value", content: `{"version":1,"records":[]} {}`, want: ErrHostArgumentTransactionRecordCorrupt},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "registry.json")
+			if err := os.WriteFile(path, []byte(tc.content), 0600); err != nil { t.Fatal(err) }
+			if _, err := OpenFileHostArgumentTransactionOperationRegistry(path); !errors.Is(err, tc.want) {
+				t.Fatalf("open error = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestFileHostArgumentTransactionRegistryRejectsDuplicateKeys(t *testing.T) {
+	id := newRegistryTestID(t, "duplicate-key")
+	record, err := NewHostArgumentTransactionRegistryRecord("workbook", HostArgumentTransactionResolution{
+		State: HostArgumentTransactionResolutionPrepared, OperationID: id, Fingerprint: registryTestFingerprint,
+	})
+	if err != nil { t.Fatal(err) }
+	data := []byte(`{"version":1,"records":[` + string(mustMarshalRegistryRecord(t, record)) + `,` + string(mustMarshalRegistryRecord(t, record)) + `]}`)
+	path := filepath.Join(t.TempDir(), "registry.json")
+	if err := os.WriteFile(path, data, 0600); err != nil { t.Fatal(err) }
+	if _, err := OpenFileHostArgumentTransactionOperationRegistry(path); !errors.Is(err, ErrHostArgumentTransactionRecordCorrupt) {
+		t.Fatalf("duplicate-key open error = %v", err)
+	}
+}
+
+func TestFileHostArgumentTransactionRegistryFingerprintConflictSurvivesRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.json")
+	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	id := newRegistryTestID(t, "file-fingerprint-conflict")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	reopened, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	other := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+	if _, _, err := reopened.Reserve("workbook", id, other); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("reused operation ID error = %v", err)
+	}
+}
+
+func mustMarshalRegistryRecord(t *testing.T, record HostArgumentTransactionRegistryRecord) []byte {
+	t.Helper()
+	data, err := MarshalHostArgumentTransactionRegistryRecord(record)
+	if err != nil { t.Fatal(err) }
+	return data
+}
