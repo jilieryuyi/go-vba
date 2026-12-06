@@ -611,3 +611,60 @@ func TestBuildNativeDISPPARAMSUsesComparableReferenceAsAliasIdentity(t *testing.
 		t.Fatalf("close native ByRef scope: %v", err)
 	}
 }
+
+
+func TestBuildNativeDISPPARAMSPureInByRefDoesNotWriteBack(t *testing.T) {
+	reference := &nativeDispatchComparableByRefReference{value: Long(10)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "input", Value: Long(10), ByReference: true,
+			Reference: reference, Direction: "in", AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	pointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[0].unionBytes()))
+	cell := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(99)}, cell); err != nil {
+		t.Fatal(err)
+	}
+	if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+	if reference.writes != 0 {
+		t.Fatalf("pure [in] caller write count = %d, want 0", reference.writes)
+	}
+	if got, err := reference.value.Int64(); err != nil || got != 10 {
+		t.Fatalf("pure [in] caller value = %d, err=%v; want unchanged 10", got, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestBuildNativeDISPPARAMSAliasedInAndOutWritesBackOnceRegardlessOfOrder(t *testing.T) {
+	reference := &nativeDispatchComparableByRefReference{value: Long(10)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{
+			{Name: "input", Value: Long(10), ByReference: true, Reference: reference, Direction: "in", AutomationType: AutomationVTVariant},
+			{Name: "output", Value: Empty(), ByReference: true, Reference: reference, Direction: "out", AutomationType: AutomationVTVariant},
+		},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	firstPointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[0].unionBytes()))
+	secondPointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[1].unionBytes()))
+	if firstPointer == 0 || firstPointer != secondPointer {
+		t.Fatalf("aliased [in]/[out] cells = %#x and %#x, want same non-NULL cell", firstPointer, secondPointer)
+	}
+	cell := (*nativeVARIANTARGLayout)(unsafe.Pointer(firstPointer))
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(77)}, cell); err != nil {
+		t.Fatal(err)
+	}
+	if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+	if reference.writes != 1 {
+		t.Fatalf("aliased [in]/[out] caller write count = %d, want 1", reference.writes)
+	}
+	if got, err := reference.value.Int64(); err != nil || got != 77 {
+		t.Fatalf("aliased [in]/[out] caller value = %d, err=%v; want 77", got, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
