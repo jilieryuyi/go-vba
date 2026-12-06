@@ -21,8 +21,7 @@ subsequent Get/Put/PutRef dispatches.
 - Added `retainLValueVariantSnapshots`, which clones each Variant's owned
   object-reference graph before the proxy captures it.
 - `indexedMemberCell` now retains its index arguments through that helper.
-- `registeredExternalPropertyCell` now retains evaluated indexed Property Get
-  arguments before capturing them in the proxy closures.
+- `registeredExternalPropertyCell` and `registeredExternalDefaultPropertyCell` now retain evaluated indexed Property Get arguments before capturing them in proxy closures.
 - `EvaluationContext.Close` releases these snapshots deterministically before
   closing the Environment owners. Failed Release calls remain in the registry
   and are retried by a subsequent Close.
