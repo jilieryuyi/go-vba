@@ -3913,7 +3913,7 @@ func TestHostArgumentTransactionFinishRespectsTerminalStatesAndIsIdempotent(t *t
 		hostArgumentTransactionCommitOutcomeUnknown,
 	}
 	for _, state := range terminalStates {
-		t.Run(hostArgumentTransactionStateName(state).String(), func(t *testing.T) {
+		t.Run(string(hostArgumentTransactionStateName(state)), func(t *testing.T) {
 			owner := &atomicHostTransactionCoordinator{}
 			scope := &hostArgumentTransactionScope{
 				ctx: context.Background(),
