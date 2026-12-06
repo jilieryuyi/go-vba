@@ -347,7 +347,11 @@ func BindProjectReferenceStatements(statements []ast.Statement, scope *Scope, re
 					return err
 				}
 			case *ast.LocalDeclarationStatement:
-				// Declaration type binding is handled by the declaration pass.
+				if node.Declaration != nil {
+					if err := BindProjectReferenceDeclarations([]ast.Declaration{node.Declaration}, scope, resolver, table); err != nil {
+						return err
+					}
+				}
 			}
 		}
 		return nil
