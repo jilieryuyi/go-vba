@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unsafe"
@@ -802,4 +803,58 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("idempotent scope.Close: %v", err) }
 	if len(clearOrder) != 3 || len(destroyOrder) != 2 { t.Fatalf("cleanup repeated: VariantClear=%d SafeArrayDestroy=%d", len(clearOrder), len(destroyOrder)) }
+}
+
+func TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose(t *testing.T) {
+	oldClear := variantClearCall
+	defer func() { variantClearCall = oldClear }()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var clearCalls int
+	var clearCallsMu sync.Mutex
+	variantClearCall = func(address uintptr) uintptr {
+		clearCallsMu.Lock()
+		clearCalls++
+		clearCallsMu.Unlock()
+		close(entered)
+		<-release
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+	var scope AutomationResourceScope
+	buffer, err := BuildNativeAutomationVariantArgBuffer([]AutomationValue{
+		{VARTYPE: AutomationVTI4, Value: int32(42)},
+	}, &scope)
+	if err != nil {
+		t.Fatalf("build buffer: %v", err)
+	}
+	clearDone := make(chan error, 1)
+	go func() { clearDone <- buffer.Clear() }()
+	<-entered
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- scope.Close() }()
+	close(release)
+	if err := <-clearDone; err != nil {
+		t.Fatalf("direct buffer.Clear: %v", err)
+	}
+	if err := <-closeDone; err != nil {
+		t.Fatalf("scope.Close: %v", err)
+	}
+	clearCallsMu.Lock()
+	gotCalls := clearCalls
+	clearCallsMu.Unlock()
+	if gotCalls != 1 {
+		t.Fatalf("VariantClear calls=%d, want exactly 1 across concurrent Clear and scope.Close", gotCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("repeated scope.Close: %v", err)
+	}
+	clearCallsMu.Lock()
+	gotCalls = clearCalls
+	clearCallsMu.Unlock()
+	if gotCalls != 1 {
+		t.Fatalf("VariantClear repeated after completion: calls=%d", gotCalls)
+	}
 }
