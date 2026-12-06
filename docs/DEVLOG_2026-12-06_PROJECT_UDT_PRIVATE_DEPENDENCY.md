@@ -32,3 +32,16 @@
 2. 覆盖 Private 类型通过多层 Public UDT 间接依赖的情形。
 3. 覆盖循环 UDT 依赖图，确保循环检测与失败回滚不泄漏部分声明。
 4. 将 Project Reference 别名解析、同名类型冲突和可见性检查统一纳入一个依赖图验收矩阵。
+
+
+## 后续覆盖：多层间接私有依赖
+
+提交 `f23907e` 在 `project_udt_dependency_graph_test.go` 新增 `TestImportReferencedUserTypeGraphRejectsDeepPrivateDependencyAtomically`。依赖链为：
+
+`PublicRoot -> PublicMiddle -> PublicLeaf -> PrivateLeaf`
+
+断言导入失败后四个声明均未进入消费项目，且没有残留任何对应的类型身份。这补充了直接私有字段依赖测试，验证多层递归图不会因中间节点均为 Public 而放过底层 Private 声明。
+
+## CI 状态更新
+
+提交 `f23907e` 对应 GitHub Actions run #10695，两个 job（Windows native Automation、Test Go 1.23）均显示 failure。Job steps 未返回，日志下载返回 BlobNotFound，无法判定失败来自代码测试还是 runner/日志基础设施。本轮不能标记为通过，需恢复可用日志后定位。
