@@ -53,7 +53,9 @@ func BuildNativeAutomationVariantArg(value AutomationValue, scope *AutomationRes
 		return nil, err
 	}
 	if _, err := scope.Own(result.Clear); err != nil {
-		_ = result.Clear()
+		// Own attempts cleanup immediately when the scope is already closed.
+		// A failed late registration remains retained by the scope for retry;
+		// clearing here would issue a second VariantClear for the same VARIANT.
 		return nil, err
 	}
 	return result, nil
