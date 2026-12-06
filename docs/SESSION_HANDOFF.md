@@ -1,3 +1,17 @@
+## 2026-12-06 continuation — Windows Invoke owned ByRef staging and VT_UNKNOWN*
+
+- Extended the `AutomationReference` contract with `Write`, allowing native ByRef adapters to publish decoded values through either legacy or ownership-aware cells. `NativeAutomationByRefArgument` now retains the interface rather than a concrete legacy cell pointer.
+- Updated the Windows DISPPARAMS builder to use an `AutomationOwnedReferenceCell` for COM interface pointer arguments (`VT_DISPATCH*` and `VT_UNKNOWN*`) and for values whose object graph contains explicitly owned native COM wrappers. Other scalar/ordinary Host values retain the legacy cell behavior.
+- Owned staging cells are attached to the corresponding native ByRef argument and closed only after its native pointer cleanup. Build failures also close partially created owned staging cells. Independently owned initial snapshots read by the native argument builder are released after the native pointer has acquired its own reference.
+- Added native `VT_UNKNOWN*` support: AddRef when preparing the pointer cell, adopt the returned IUnknown pointer after Invoke, release retained pointers during cleanup, and support pure [out] initialization / null values. A pointer that remains unchanged is adopted from native storage rather than returning a wrapper that may already have been closed.
+- Added Windows tests for owned `VT_UNKNOWN*` null round-trip and DISPPARAMS staging/writeback. Existing `VT_DISPATCH*` behavior remains supported.
+- Commits: `30d12beb` (reference write contract), `9c3b1430` (native ByRef reference abstraction), `9946867d` (Invoke builder staging), `e8e5ecb6` and `cddba0f7` (writeback ownership correction), `08370e7a` / `a0c6094c` (owned graph detection and staging), `1b15bb8f` (VT_UNKNOWN pointer support), `4dc33b84` / `3055add5` (IUnknown pointer lifetime), `7be2a98a` / `e87b23b2` (Windows tests), `758710a5` (pure [out] VT_UNKNOWN), `6d650a9d` / `f8d0cdbb` (staging cell cleanup), `bf5f91e7` (pointer identity cleanup).
+- CI run `47634864402` completed with failure for both Go and Windows native Automation jobs. GitHub returned null job steps, so there is no compiler/test log to identify the failure. No tests are claimed as passing.
+- Remaining ownership boundary: the native staging cell now owns an independent COM reference, while the caller's existing `DispatchArgument.Reference.Write` still uses the evaluator's Variant storage contract. Audit that evaluator-side object-variable replacement and destruction also releases the transferred wrapper; do not assume the new staging cell alone closes caller-held object variables.
+- Next: add a Windows fixture that returns a non-null IUnknown pointer through `IUnknown**`, then test replacement, unchanged pointer, null replacement, writeback failure, and retryable Release. After that, integrate evaluator-side owned object slots so COM references transferred into VBA object variables have deterministic release on reassignment and scope exit.
+
+---
+
 ## 2026-12-06 continuation — explicit ownership handoff for Invoke results
 
 - Added `AdoptAutomationVariantResult` to transfer object references represented by a VBA Variant into an `AutomationOwnedValue`. This provides a clear owner for COM references returned by the native Invoke path without changing the existing Variant API.
