@@ -55,7 +55,10 @@ func (r HostArgumentTransactionOperationRequest) Begin(
 	if isNilInterface(coordinator) {
 		return HostArgumentTransactionBeginResult{}, fmt.Errorf("%w: coordinator is required", ErrInvalidHostArgumentTransaction)
 	}
-	identity := coordinator.Identity()
+	identity, identityErr := sampleIdempotentCoordinatorIdentity(coordinator)
+	if identityErr != nil {
+		return HostArgumentTransactionBeginResult{}, identityErr
+	}
 	if identity != r.CoordinatorIdentity {
 		return HostArgumentTransactionBeginResult{}, fmt.Errorf("%w: request coordinator %q does not match supplied coordinator %q", ErrInvalidHostArgumentTransaction, r.CoordinatorIdentity, identity)
 	}
@@ -85,4 +88,18 @@ func (r HostArgumentTransactionOperationRequest) Begin(
 		return HostArgumentTransactionBeginResult{}, fmt.Errorf("%w: coordinator returned invalid resolution state %q", ErrInvalidHostArgumentTransactionState, result.Resolution.State)
 	}
 	return result, nil
+}
+
+func sampleIdempotentCoordinatorIdentity(coordinator HostArgumentTransactionCoordinator) (identity string, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			identity = ""
+			err = fmt.Errorf("%w: coordinator identity callback panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+		}
+	}()
+	identity = coordinator.Identity()
+	if identity == "" {
+		return "", fmt.Errorf("%w: coordinator identity is empty", ErrInvalidHostArgumentTransaction)
+	}
+	return identity, nil
 }
