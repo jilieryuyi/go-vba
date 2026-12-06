@@ -39,3 +39,11 @@ The regression is committed in `44fd170e`. It has not been executed locally. The
 - The test raises a trappable error from inside the GoSub target, verifies Resume Next executes the following statement, then verifies Return still resumes after the original GoSub.
 - It also checks that `Err.Number` remains available as 701 after control reaches the completion label.
 - This is regression coverage only; no local Go test run was available, and the latest Actions runs fail without exposing runner steps or logs.
+
+
+## Resume <label> within GoSub
+
+- Added `TestResumeLabelInsideGoSubPreservesReturnAddress` in commit `fc0df093`.
+- The test raises an error in a GoSub target, transfers from the active error handler to a recovery label with `Resume Recovery`, and checks that `Return` at that recovery label still resumes after the original GoSub.
+- Assertions cover handler entry, recovery execution, caller continuation, and retained `Err.Number`.
+- This extends the matrix beyond Resume Next to explicit Resume-label control transfer. It remains unverified until CI actually executes the test.
