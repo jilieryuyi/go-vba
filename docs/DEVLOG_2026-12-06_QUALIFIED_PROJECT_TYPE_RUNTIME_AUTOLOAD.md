@@ -53,3 +53,9 @@ Class runtime metadata now records both the legacy project-local interface names
 A projected `classInterfaceView` now retains the static interface identity separately from the concrete object's `VBATypeIdentity`. The regression test registers same-named contracts and implementations in two distinct project identities, verifies each implementation accepts only its own contract identity, and verifies interface projection preserves both identities.
 
 This is an identity foundation, not yet full source-level cross-project `Implements` syntax support: the AST's current `Module.Implements` entries are still resolved against the registering context's local class table. Qualified interface declarations in source and end-to-end assignment through referenced interface types remain follow-up work.
+
+## Follow-up: source syntax and runtime registration for qualified Implements
+
+The module parser now accepts dotted project-reference paths in `Implements`, preserving the path as a dotted string in the existing AST field. Runtime class registration splits that path into reference aliases plus the terminal interface Class name, traverses the registered `EvaluationContext` reference chain, and validates the implementation against the actual referenced interface definition. The implementation records the referenced interface's canonical project identity. This keeps existing unqualified `Implements IReader` source compatible.
+
+Regression coverage was added at both boundaries: parser coverage for `Implements BridgeAlias.OwnerAlias.IReader`, and runtime registration coverage for `Implements LibraryAlias.IReader` against a separately registered project context. Full source-level end-to-end project bootstrap and static interface dispatch through referenced interface contracts remain follow-up work; this change establishes syntax and registration, not that entire workflow.
