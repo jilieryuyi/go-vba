@@ -115,3 +115,16 @@ The final alias-safety pass also serializes array/UDT field mutation with cleanu
 
 
 Validation note for the concurrency follow-up: Actions run `47673853230` (head `0e3ab3c`) completed with both Go 1.23 Linux and Windows Automation jobs marked failed, but the jobs endpoint returned no steps and the log download returned `BlobNotFound`. A Go 1.23.2 toolchain is present in the working container, but cloning the repository for local execution failed because the container could not resolve `github.com`. Therefore no local `go test` or `go test -race` result is available; this change set remains unverified by execution.
+
+
+## ByRef activation-entry refresh
+
+Commits `a748d1f`, `054501f`, `2942325`, `1cc8985`, `13d9c1c`, `a50a323`, and `9ab162f` address a parameter-evaluation ordering edge case.
+
+VBA evaluates explicit arguments in source order. A ByRef argument denotes a storage location, not a frozen value snapshot. A later argument expression can call a function that mutates that same location before the callee activation frame is constructed. Previously, ByRef declaration validation could inspect the stale Variant captured when the earlier argument was first evaluated, even though the callee's bound cell would read the newer value.
+
+At activation entry, direct ByRef storage cells are now refreshed before type/rank validation. Side-effect-free interpreter-owned proxy cells for array elements and UDT fields explicitly opt into refresh. Host Property Get and indexed-dispatch proxies do not opt in, avoiding an extra external getter invocation during argument binding. The original cell pointer remains the ByRef alias; no new temporary or ownership transfer is introduced.
+
+Regression test `TestByRefDynamicArrayRefreshesAfterLaterArgumentSideEffect` covers a one-dimensional dynamic array passed as the first ByRef argument while evaluation of the second argument calls a ByRef function that Erases that same array. The callee accepts the now-unallocated array as a two-dimensional ByRef parameter, ReDims it to rank two, and writes a value. This verifies both source-order argument evaluation and activation-entry validation against the current storage state.
+
+Validation: Actions run `47674287339` for commit `2942325` completed with both jobs failed, but GitHub returned no job steps or downloadable logs. Later commits in this batch have not yet produced a usable test result. No local test execution was possible because the repository is not available in the local container and outbound GitHub access previously failed. Treat the regression test and implementation as unverified until Go 1.23 tests can run.
