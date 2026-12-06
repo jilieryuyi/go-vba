@@ -63,3 +63,17 @@ then verifies each accessor's independent call counter is exactly one.
 
 Actions run `47663114393` failed before runner allocation for both Linux and
 Windows jobs (`runner_id=0`, `steps=[]`); no Go test commands ran.
+
+## ByRef Property Set binding failure cleanup
+
+Added `TestPropertySetByRefObjectBindingFailurePreservesIndexAndReleasesObject`
+in commit `3ead324f1f7e341535fa9be6453c06e44db9a3b2`. The indexed Property Set
+has a ByRef Long index and a ByRef object value whose declared class is
+incompatible with the supplied host object. The test confirms binding fails
+before the setter body runs (the caller's index remains unchanged), the
+expression's temporary object reference is released (only the source variable
+remains), and context teardown balances AddRef/Release.
+
+Actions run `47663255125` failed before runner allocation on both Linux and
+Windows (`runner_id=0`, `steps=[]`). No Go test command ran; validation remains
+pending.
