@@ -4192,5 +4192,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Added TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure in internal/runtime/automation_invoke_safearray_bounds_windows_test.go.
 - Scenario: first SAFEARRAY element decodes to VT_DISPATCH and acquires an interface reference; second element has an unsupported VARTYPE; rollback's first Release panics; caller-scope cleanup retries Release and clears the temporary element VARIANT once.
-- Assertions cover AddRef count, failed + successful Release attempts, one-time VariantClear, and idempotent scope Close.
-- Next: inspect actual Windows CI logs once a runner is allocated; then extend rollback coverage to a failed VariantClear and nested SAFEARRAY elements containing acquired COM references.
+- Assertions cover AddRef count, failed + successful Release attempts, one-time VariantClear for both fetched elements, and idempotent scope Close.
+- Latest inspected jobs still have runner_id=0 and no steps; inspect actual Windows CI logs once a runner is allocated; then extend rollback coverage to a failed VariantClear and nested SAFEARRAY elements containing acquired COM references.
