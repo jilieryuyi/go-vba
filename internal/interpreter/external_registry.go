@@ -809,6 +809,39 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			typeLibraryTypesByIdentity[identity.Key()] = externalType
 		}
 	}
+	resolveInterfaceReference := func(declaring *typelib.Library, reference typelib.TypeReference, ownerName string) (*typelib.Type, error) {
+		nameKey := normalizeIdentifier(reference.Name)
+		if nameKey == "" {
+			return nil, fmt.Errorf("external type library registration: %s references an empty interface name", ownerName)
+		}
+		if reference.Library == nil {
+			target := typeLibraryTypes[nameKey]
+			if target == nil || (target.Kind != typelib.KindInterface && target.Kind != typelib.KindDispatch) {
+				return nil, fmt.Errorf("external type library registration: %s references invalid interface %q", ownerName, reference.Name)
+			}
+			return target, nil
+		}
+		libraryKey := reference.Library.Key()
+		declared := false
+		for _, item := range declaring.References {
+			if item.Key() == libraryKey { declared = true; break }
+		}
+		if !declared {
+			return nil, fmt.Errorf("external type library registration: %s references interface %q from undeclared library %q", ownerName, reference.Name, libraryKey)
+		}
+		targetLibrary := registeredLibraries[libraryKey]
+		if targetLibrary == nil {
+			return nil, fmt.Errorf("external type library registration: %s references interface %q from unregistered library %q", ownerName, reference.Name, libraryKey)
+		}
+		for typeIndex := range targetLibrary.Types {
+			candidate := &targetLibrary.Types[typeIndex]
+			if strings.EqualFold(strings.TrimSpace(candidate.Name), strings.TrimSpace(reference.Name)) &&
+				(candidate.Kind == typelib.KindInterface || candidate.Kind == typelib.KindDispatch) {
+				return candidate, nil
+			}
+		}
+		return nil, fmt.Errorf("external type library registration: %s references missing interface %q in library %q", ownerName, reference.Name, libraryKey)
+	}
 	for _, library := range libraries {
 		for typeIndex := range library.Types {
 			externalType := &library.Types[typeIndex]
@@ -819,70 +852,65 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				}
 				seenObjectTypes[key] = true
 				baseType := externalType.BaseType
-				if externalType.Kind == typelib.KindCoClass && strings.TrimSpace(externalType.DefaultInterface) != "" {
-					baseType = externalType.DefaultInterface
+				if externalType.Kind == typelib.KindCoClass {
+					defaultReference := externalType.DefaultInterfaceRef
+					if defaultReference == nil && strings.TrimSpace(externalType.DefaultInterface) != "" {
+						defaultReference = &typelib.TypeReference{Name: externalType.DefaultInterface}
+					}
+					for _, implemented := range externalType.ImplementedInterfaces {
+						if implemented.Default {
+							reference := implemented.Reference
+							if defaultReference != nil && normalizeIdentifier(defaultReference.Name) != normalizeIdentifier(reference.Name) {
+								return fmt.Errorf("external type library registration: CoClass %s has conflicting default interface declarations", externalType.Name)
+							}
+							defaultReference = &reference
+						}
+					}
+					if defaultReference != nil {
+						target, err := resolveInterfaceReference(library, *defaultReference, "CoClass "+externalType.Name)
+						if err != nil { return err }
+						baseType = target.Name
+					}
 				}
 				interfaceBases := make([]string, 0, len(externalType.ImplementedInterfaces))
 				seenBases := make(map[string]bool)
+				sourceInterfaces := make([]string, 0, len(externalType.SourceInterfaces)+len(externalType.SourceInterfaceRefs))
+				seenSources := make(map[string]bool)
+				addSource := func(reference typelib.TypeReference) error {
+					target, err := resolveInterfaceReference(library, reference, "CoClass "+externalType.Name)
+					if err != nil { return err }
+					if !target.SourceInterface {
+						return fmt.Errorf("external type library registration: CoClass %s references non-source interface %q as a source interface", externalType.Name, reference.Name)
+					}
+					key := normalizeIdentifier(target.Name)
+					if seenSources[key] {
+						return fmt.Errorf("external type library registration: CoClass %s repeats source interface %s", externalType.Name, target.Name)
+					}
+					seenSources[key] = true
+					sourceInterfaces = append(sourceInterfaces, target.Name)
+					return nil
+				}
 				for _, implemented := range externalType.ImplementedInterfaces {
 					reference := implemented.Reference
-					baseKey := normalizeIdentifier(reference.Name)
-					var baseType *typelib.Type
-					if reference.Library == nil {
-						baseType = typeLibraryTypes[baseKey]
-					} else {
-						referenceLibraryKey := reference.Library.Key()
-						declared := false
-						for _, declaredReference := range library.References {
-							if declaredReference.Key() == referenceLibraryKey {
-								declared = true
-								break
-							}
-						}
-						if !declared {
-							return fmt.Errorf("external type library registration: %s implements interface %q from undeclared library %q", externalType.Name, reference.Name, referenceLibraryKey)
-						}
-						if registeredLibraries[referenceLibraryKey] == nil {
-							return fmt.Errorf("external type library registration: %s implements interface %q from unregistered library %q", externalType.Name, reference.Name, referenceLibraryKey)
-						}
-						identity := typelib.TypeIdentity{Library: *reference.Library, Name: reference.Name}
-						baseType = typeLibraryTypesByIdentity[identity.Key()]
-						if baseType == nil {
-							// Resolve GUID-backed identities by the referenced library
-							// and name when the TypeReference does not carry a type GUID.
-							for _, candidate := range registeredLibraries[referenceLibraryKey].Types {
-								if strings.EqualFold(strings.TrimSpace(candidate.Name), strings.TrimSpace(reference.Name)) {
-									baseType = &candidate
-									break
-								}
-							}
-						}
+					target, err := resolveInterfaceReference(library, reference, externalType.Name)
+					if err != nil { return err }
+					if implemented.Source {
+						if err := addSource(reference); err != nil { return err }
+						continue
 					}
-					if baseKey == "" || baseType == nil ||
-						(baseType.Kind != typelib.KindInterface && baseType.Kind != typelib.KindDispatch) {
-						return fmt.Errorf("external type library registration: %s implements invalid interface %q", externalType.Name, reference.Name)
-					}
+					baseKey := normalizeIdentifier(target.Name)
+					if baseKey == normalizeIdentifier(baseType) && externalType.Kind == typelib.KindCoClass { continue }
 					if seenBases[baseKey] {
-						return fmt.Errorf("external type library registration: %s repeats implemented interface %s", externalType.Name, reference.Name)
+						return fmt.Errorf("external type library registration: %s repeats implemented interface %s", externalType.Name, target.Name)
 					}
 					seenBases[baseKey] = true
 					interfaceBases = append(interfaceBases, baseKey)
 				}
-				sourceInterfaces := make([]string, 0, len(externalType.SourceInterfaces))
-				seenSources := make(map[string]bool)
+				for _, reference := range externalType.SourceInterfaceRefs {
+					if err := addSource(reference); err != nil { return err }
+				}
 				for _, sourceName := range externalType.SourceInterfaces {
-					sourceKey := normalizeIdentifier(sourceName)
-					sourceType := typeLibraryTypes[sourceKey]
-					if sourceKey == "" || sourceType == nil ||
-						(sourceType.Kind != typelib.KindInterface && sourceType.Kind != typelib.KindDispatch) ||
-						!sourceType.SourceInterface {
-						return fmt.Errorf("external type library registration: CoClass %s references invalid source interface %q", externalType.Name, sourceName)
-					}
-					if seenSources[sourceKey] {
-						return fmt.Errorf("external type library registration: CoClass %s repeats source interface %s", externalType.Name, sourceName)
-					}
-					seenSources[sourceKey] = true
-					sourceInterfaces = append(sourceInterfaces, sourceType.Name)
+					if err := addSource(typelib.TypeReference{Name: sourceName}); err != nil { return err }
 				}
 				definition := externalType.Clone()
 				if definition == nil {
