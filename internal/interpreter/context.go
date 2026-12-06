@@ -153,7 +153,6 @@ type EvaluationContext struct {
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
 	resumeState              resumeExecutionState
-	activeGoSubCursor        *goSubFrameCursor
 	executeDepth             int
 	procedures               map[string]*ast.ProcedureDeclaration
 	procedureModules         map[string]*moduleRuntime
@@ -848,7 +847,7 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
 		receiverCell, _ = c.resolveLValue(statement.Receiver)
 	}
 	err = c.withWithContext([]runtime.Variant{receiver.Clone()}, []*variable{receiverCell}, func() error {
-		bodyErr := c.executeNested(statement.Body)
+		bodyErr := c.Execute(statement.Body)
 		var continuation *resumeContinuationError
 		if errors.As(bodyErr, &continuation) {
 			continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
@@ -2968,7 +2967,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		// a resumed tail preserve their own remaining statements while unwinding.
 		var err error
 		err = c.withWithContext(savedWithStack, savedWithCellStack, func() error {
-			blockErr := c.executeNested(node.Statements)
+			blockErr := c.Execute(node.Statements)
 			var continuation *resumeContinuationError
 			if errors.As(blockErr, &continuation) {
 				continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
@@ -3290,22 +3289,22 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				return err
 			}
 			if matched {
-				return c.executeNested(branch.Body)
+				return c.Execute(branch.Body)
 			}
 		}
-		return c.executeNested(node.ElseBody)
+		return c.Execute(node.ElseBody)
 	case *ast.SelectStatement:
 		return c.executeSelect(node)
 	case *ast.WithStatement:
 		return c.executeWith(node)
 	case *ast.ForStatement:
-		return c.executeForWithGoSubCursor(node, c.activeGoSubCursor)
+		return c.executeFor(node)
 	case *ast.DoStatement:
-		return c.executeDoWithGoSubCursor(node, c.activeGoSubCursor)
+		return c.executeDo(node)
 	case *ast.WhileStatement:
-		return c.executeWhileWithGoSubCursor(node, c.activeGoSubCursor)
+		return c.executeWhile(node)
 	case *ast.ForEachStatement:
-		return c.executeForEachWithGoSubCursor(node, c.activeGoSubCursor)
+		return c.executeForEach(node)
 	case *ast.RaiseEventStatement:
 		return c.executeRaiseEvent(node)
 	case *ast.ReDimStatement:
@@ -4331,7 +4330,7 @@ func (c *EvaluationContext) executeCloseFile(statement *ast.CloseFileStatement) 
 }
 
 func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
-	return c.executeForWithGoSubCursor(statement, c.activeGoSubCursor)
+	return c.executeForWithGoSubCursor(statement, &goSubFrameCursor{})
 }
 
 func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatement, cursor *goSubFrameCursor) error {
@@ -4464,7 +4463,7 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 }
 
 func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) error {
-	return c.executeForEachWithGoSubCursor(statement, c.activeGoSubCursor)
+	return c.executeForEachWithGoSubCursor(statement, &goSubFrameCursor{})
 }
 
 func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEachStatement, cursor *goSubFrameCursor) error {
@@ -4564,7 +4563,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 }
 
 func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, error) {
-	if err := c.executeNested(body); err != nil {
+	if err := c.Execute(body); err != nil {
 		var signal *controlFlowSignal
 		if errors.As(err, &signal) && signal.target == ast.ExitFor {
 			return true, nil
@@ -4885,11 +4884,11 @@ func (c *EvaluationContext) executeSelect(statement *ast.SelectStatement) error 
 				return matchErr
 			}
 			if matched {
-				return c.executeNested(clause.Body)
+				return c.Execute(clause.Body)
 			}
 		}
 	}
-	return c.executeNested(elseBody)
+	return c.Execute(elseBody)
 }
 
 func (c *EvaluationContext) matchCaseTest(selector runtime.Variant, test *ast.CaseTestExpression, mode runtime.CompareMode) (bool, error) {
@@ -4973,13 +4972,6 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	return c.executeWithGoSubFrames(statements, &goSubFrameCursor{})
 }
 
-// executeNested runs a structural child block in a separate statement frame
-// while explicitly carrying the current execution's GoSub return stack.
-// Public Execute calls remain isolated and always start with an empty cursor.
-func (c *EvaluationContext) executeNested(statements []ast.Statement) error {
-	return c.executeWithGoSubFrames(statements, c.activeGoSubCursor)
-}
-
 // executeWithGoSubFrames starts an isolated statement execution and explicitly
 // seeds only that execution frame with a suspended GoSub return stack. Ordinary
 // nested Execute calls never consume another continuation's return addresses.
@@ -4987,13 +4979,10 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 	if cursor == nil {
 		cursor = &goSubFrameCursor{}
 	}
-	previousCursor := c.activeGoSubCursor
-	c.activeGoSubCursor = cursor
 	frame := newExecutionFrame(statements, cursor.frames, &c.resumeState)
 	c.executeDepth++
 	defer func() {
 		cursor.frames = append([]goSubReturnFrame(nil), frame.goSubReturnStack...)
-		c.activeGoSubCursor = previousCursor
 		c.executeDepth--
 	}()
 	if err := frame.indexLabels(); err != nil {
