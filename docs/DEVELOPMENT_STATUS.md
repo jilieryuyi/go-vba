@@ -1,3 +1,12 @@
+## 2026-12-07 continuation — Scope late Own / Disown 竞争覆盖
+
+- 审查 `AutomationResourceScope.Own` 在 Close 已开始后的 late registration：失败清理必须留在 scope，且若在正在执行的 Close 回调期间登记，外层 Close 收尾不得覆盖该 obligation。
+- 新增 `TestAutomationResourceScopeRetainsLateOwnFailureDuringClose`：阻塞 scope 原有 cleanup，期间注册 late resource 并注入一次性失败，验证外层 Close 收尾后仍保留 late obligation，第二次 Close 成功重试。
+- 新增 `TestAutomationResourceDisownAndCloseRaceHasSingleOwner`：128 轮并发 Disown/Close，验证只有一种所有权结果——Disown 成功则 cleanup 不执行；Close 获得所有权则 cleanup 恰好执行一次。
+- 测试提交：`fa55fe0a`。未运行 gofmt / go test / race / vet；测试代码尚未执行验证。
+- 下一步：检查 AutomationOwnedValue Replace/Take 与资源 scope Disown 的部分转移失败路径，尤其多个资源中途 Disown 失败时是否会留下半转移状态。
+
+---
 ## 2026-12-07 continuation — ByRef descriptor Clone/AddRef 锁隔离
 
 - `AutomationOwnedByRefValue` 不再持有 `cell.mu` 调用 `owner.Snapshot`；改为锁内登记 Snapshot pin、捕获 owner/version，锁外执行 Clone/AddRef 和快照释放。
