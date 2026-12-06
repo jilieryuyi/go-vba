@@ -1238,7 +1238,7 @@ func TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership(t *testing.
 	if err != nil { t.Fatal(err) }
 	if err := array.SetElement(0, ObjectValue(&ownedVariantObject{state: state})); err != nil { t.Fatal(err) }
 	value := UserDefinedValueWithIdentity("Record", "record-id", map[string]Variant{
-		"Primary": ObjectValue(&ownedVariantObject{state:state}),
+		"Primary": ObjectValue(&ownedVariantObject{state: state}),
 		"Items": array,
 	})
 	cloned, err := CloneOwnedObjectReferences(value)
@@ -1953,9 +1953,9 @@ func TestObjectReferenceReleaseDoesNotHoldLockAcrossHostCallback(t *testing.T) {
 
 
 type blockingReleaseState struct {
-	started chan struct{}
+	started       chan struct{}
 	continueClose chan struct{}
-	releases atomic.Int32
+	releases      atomic.Int32
 }
 
 type blockingReleaseObject struct {
@@ -1979,7 +1979,7 @@ func (o *blockingReleaseObject) Close() error {
 
 func TestSharedVariantContainerRejectsConcurrentCloseWithoutRacing(t *testing.T) {
 	state := &blockingReleaseState{
-		started: make(chan struct{}),
+		started:       make(chan struct{}),
 		continueClose: make(chan struct{}),
 	}
 	owned, err := CloneOwnedObjectReferences(Array([]Variant{
