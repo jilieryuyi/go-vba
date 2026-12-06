@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — SAFEARRAY close/transfer serialization
+
+- Implemented `NativeAutomationSafeArray.closeMu` to serialize `Close` and `TransferToVariant`. This closes a double-destroy race when explicit cleanup and scope-owned cleanup overlap.
+- Added a Windows/amd64 regression for concurrent Close callers; it asserts one `SafeArrayDestroy` call and a stable closed state.
+- Verification state: committed regression only; no local Windows execution. Do not mark this change test-verified until a functioning Windows runner completes it.
+- Follow-up: protect element access against concurrent close/ownership transfer, with explicit rules for synchronous native call lifetime.
+
+
 ## 2026-12-06 continuation — retry-safe VARIANT cleanup
 
 - Fixed a partial-cleanup retry bug in `NativeAutomationVariantArgBuffer.Clear`: it now tracks initialization/ownership per slot, marks each slot cleared only after a successful `VariantClear`, and retries only slots whose clear call failed. This prevents a later retry from clearing already-released BSTR/SAFEARRAY/COM payloads a second time.
