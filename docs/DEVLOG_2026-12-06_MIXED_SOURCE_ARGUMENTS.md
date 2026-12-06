@@ -102,3 +102,11 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - The test requires the returned error to retain both the COM HRESULT (`0x80004005`) and the independent caller writeback error, verifies the caller writer was attempted exactly once, and checks the fixture IDispatch reference count returns to its baseline after scope and wrapper cleanup.
 - This confirms the `errors.Join` path in `InvokeNativeAutomationDispatch` does not hide either failure. It does not claim that failed caller writeback can be rolled back; the reference implementation controls that policy.
 - No local Windows Go test was executed. CI is the remaining verification source.
+
+
+## Native Invoke preserves joined writeback error identity
+
+- Strengthened `TestNativeIDispatchInvokeFixtureJoinsHRESULTAndByRefWritebackErrors` (commit `17c30246`) to assert both the HRESULT text and `errors.Is` identity for the caller-side ByRef writeback sentinel.
+- The fixture now returns a stable sentinel error rather than creating an anonymous formatted error. This verifies that `errors.Join` preserves the independent caller writeback error for programmatic inspection, not merely its rendered message.
+- Also corrected the Windows fixture test import ordering. No local Windows Go test was run; the commit has no Actions run at the time of this note. Treat the regression as unverified.
+- Next: inspect native VARIANT output conversion and cleanup paths when `Sync()` fails before caller writeback; add ownership-focused regressions for BSTR, SAFEARRAY, and IDispatch outputs without assuming the current refcount assertion covers all resource classes.
