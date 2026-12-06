@@ -3711,6 +3711,7 @@ type retryableHostLeaseReference struct {
 	value runtime.Variant
 	held int
 	releaseAttempts int
+	events *[]string
 }
 
 func (r *retryableHostLeaseReference) Read() (runtime.Variant, error) {
@@ -3730,9 +3731,15 @@ func (r *retryableHostLeaseReference) ArgumentReferenceIdentity() string {
 }
 
 func (r *retryableHostLeaseReference) AcquireArgumentLease() (func() error, error) {
+	if r.events != nil {
+		*r.events = append(*r.events, "acquire:"+r.identity)
+	}
 	r.held++
 	return func() error {
 		r.releaseAttempts++
+		if r.events != nil {
+			*r.events = append(*r.events, "release:"+r.identity)
+		}
 		if r.releaseAttempts == 1 {
 			// Model an unlock/lease-release operation that failed before
 			// relinquishing the external resource.
@@ -3869,5 +3876,48 @@ func TestHostProcedureTransfersFailedLeaseCleanupWhenLaterAcquirePanics(t *testi
 	}
 	if len(ctx.pendingHostLeaseCleanup) != 0 {
 		t.Fatalf("pending lease cleanups after successful retry=%d, want 0", len(ctx.pendingHostLeaseCleanup))
+	}
+}
+
+
+func TestAcquireHostArgumentLeasesRetriesFailedReleasesInLIFOOrder(t *testing.T) {
+	events := []string{}
+	first := &retryableHostLeaseReference{identity: "first", value: runtime.Long(1), events: &events}
+	second := &retryableHostLeaseReference{identity: "second", value: runtime.Long(2), events: &events}
+
+	release, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+		{key: "a-first", reference: first},
+		{key: "b-second", reference: second},
+	})
+	if err != nil {
+		t.Fatalf("acquire Host leases: %v", err)
+	}
+	if first.held != 1 || second.held != 1 {
+		t.Fatalf("acquired held leases = %d/%d, want 1/1", first.held, second.held)
+	}
+
+	if err := release(); !errors.Is(err, errTransientHostLeaseRelease) {
+		t.Fatalf("first release pass error = %v, want transient failures", err)
+	}
+	if first.held != 1 || second.held != 1 {
+		t.Fatalf("after failed release pass held = %d/%d, want 1/1", first.held, second.held)
+	}
+	if err := release(); err != nil {
+		t.Fatalf("second release pass: %v", err)
+	}
+	if first.held != 0 || second.held != 0 {
+		t.Fatalf("after retry held = %d/%d, want 0/0", first.held, second.held)
+	}
+	if first.releaseAttempts != 2 || second.releaseAttempts != 2 {
+		t.Fatalf("release attempts = %d/%d, want 2/2", first.releaseAttempts, second.releaseAttempts)
+	}
+
+	want := []string{
+		"acquire:first", "acquire:second",
+		"release:second", "release:first",
+		"release:second", "release:first",
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("lease lifecycle events = %#v, want %#v", events, want)
 	}
 }
