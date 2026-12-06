@@ -5,6 +5,7 @@ package runtime
 import (
 	"encoding/binary"
 	"math"
+	"syscall"
 	"testing"
 	"time"
 	"unsafe"
@@ -534,5 +535,66 @@ func TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease(t *testing.T) {
 	}
 	if len(released) != 2 {
 		t.Fatalf("successful references released again: %#v", released)
+	}
+}
+
+
+func TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns(t *testing.T) {
+	originalInvoke := nativeAutomationInvokeSyscallN
+	defer func() { nativeAutomationInvokeSyscallN = originalInvoke }()
+
+	invokeEntered := make(chan struct{})
+	releaseInvoke := make(chan struct{})
+	nativeAutomationInvokeSyscallN = func(_ uintptr, args ...uintptr) (uintptr, uintptr, syscall.Errno) {
+		if len(args) != 9 {
+			t.Errorf("native Invoke argument count=%d, want 9", len(args))
+		}
+		close(invokeEntered)
+		<-releaseInvoke
+		return 0, 0, 0
+	}
+
+	var vtable [7]uintptr
+	vtable[6] = 0x1234
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	dispatch := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	var scope AutomationResourceScope
+
+	invokeDone := make(chan error, 1)
+	go func() {
+		_, err := InvokeNativeAutomationDispatch(dispatch, AutomationInvokeCall{
+			DISPID:  1,
+			Flags:   AutomationDispatchMethod,
+			HasLCID: true,
+			LCID:    automationLocaleUserDefault,
+		}, &scope)
+		invokeDone <- err
+	}()
+	<-invokeEntered
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- scope.Close() }()
+	waitForAutomationScopeClosing(t, &scope)
+
+	select {
+	case err := <-closeDone:
+		t.Fatalf("scope.Close returned before native Invoke completed: %v", err)
+	default:
+	}
+
+	close(releaseInvoke)
+	if err := <-invokeDone; err != nil {
+		t.Fatalf("InvokeNativeAutomationDispatch: %v", err)
+	}
+	select {
+	case err := <-closeDone:
+		if err != nil {
+			t.Fatalf("scope.Close after Invoke: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("scope.Close did not resume after native Invoke released its lease")
+	}
+	if len(scope.resources) != 0 {
+		t.Fatalf("scope retained %d resources after close", len(scope.resources))
 	}
 }
