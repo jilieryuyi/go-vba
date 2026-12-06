@@ -4623,8 +4623,8 @@ func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault boo
 }
 
 func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitTarget ast.ExitTarget, allowExit bool, continueLoop func() error) error {
-	var schedule func(retry, remaining []ast.Statement, goSubFrames []goSubReturnFrame)
-	schedule = func(retry, remaining []ast.Statement, goSubFrames []goSubReturnFrame) {
+	var schedule func(retry, remaining []ast.Statement)
+	schedule = func(retry, remaining []ast.Statement) {
 		retry = append([]ast.Statement(nil), retry...)
 		remaining = append([]ast.Statement(nil), remaining...)
 		c.pushLoopContinuation(func(skipFault bool, inheritedGoSubFrames []goSubReturnFrame) error {
@@ -4640,7 +4640,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 					}
 					var nested *resumeContinuationError
 					if errors.As(err, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
-						schedule(nested.retry, nested.remaining, nested.goSubFrames)
+						schedule(nested.retry, nested.remaining)
 					}
 					return err
 				}
@@ -4659,7 +4659,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 	}
 	var nested *resumeContinuationError
 	if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
-		schedule(nested.retry, nested.remaining, nested.goSubFrames)
+		schedule(nested.retry, nested.remaining)
 	}
 	return bodyErr
 }
