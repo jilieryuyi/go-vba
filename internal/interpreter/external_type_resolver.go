@@ -58,7 +58,7 @@ func resolveRegisteredTypeReference(
 		if targetIdentity != "" {
 			return typelib.Type{}, "", fmt.Errorf("type reference %q is ambiguous in Type Library %q", name, libraryIdentity.Key())
 		}
-		target = candidate.Clone()
+		target = *candidate.Clone()
 		targetIdentity = identity
 	}
 	if targetIdentity == "" {
