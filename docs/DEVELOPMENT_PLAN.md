@@ -4549,3 +4549,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added direct-close and `AutomationOwnedValue` regression tests for repeated aliases, including mixed VT_UNKNOWN/VT_DISPATCH leaves.
 - Commits: `e10255ef` (direct close), `70424bf0` (owner cleanup), `ec193942` (tests).
 - Validation has not yet run locally; GitHub Actions runner status must be checked before claiming test success.
+
+
+## 2026-12-07 continuation — preserve aliases while cloning owned Automation values
+
+- Updated `CloneOwnedAutomationValue` to memoize pointer-backed owned wrapper identities during one clone operation. Repeated references to the same source wrapper now point to one cloned wrapper, invoke Clone once, and create one rollback cleanup obligation.
+- This makes snapshot semantics consistent with the alias-aware cleanup introduced in the preceding commits: a shared wrapper remains shared in the snapshot and is released once.
+- Added `TestCloneOwnedAutomationValuePreservesRepeatedWrapperAliases`, covering mixed VT_UNKNOWN/VT_DISPATCH aliases, clone count, source independence, and single-release cleanup.
+- Commits: `4e6e8c43` (implementation), `687485df` (regression test).
+- GitHub Actions validation is pending; runner allocation has recently failed before test steps started.
