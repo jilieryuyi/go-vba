@@ -175,3 +175,12 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `6eb10d30` (NULL + failed AddRef cases), `3a6499a7` (fixture raw ownership correction).
 - CI run `47599020070` (run 9554) failed both Go 1.23 jobs with `steps=null`, `logs_url=null`, and no runner IDs. No local Windows test or gofmt was run; this batch remains unverified.
 - Next: add retryable IUnknown Release failure (preserving the wrapper until Release can be retried), then consider extracting the shared three-slot IUnknown lifetime primitive while keeping IDispatch::Invoke as a dispatch-only capability.
+
+
+## 2026-12-06 continuation — retryable IUnknown Release lookup failure
+
+- Added `TestNativeAutomationUnknownReferenceReleaseLookupFailureCanRetry`. The test gives the wrapper an independently owned reference and a private copy of the fixture vtable, temporarily clears the IUnknown::Release slot, and verifies Close reports the lookup failure while preserving the pointer and reference count. After restoring the slot, Close succeeds exactly once and repeated Close is idempotent.
+- This deliberately tests a detectable pre-call failure. COM `IUnknown::Release` returns a reference count, not an HRESULT; a returned zero is a valid final-release result and must not be treated as an error.
+- Test commit: `92f7a59d`.
+- CI run `47599098034` (run 9557) failed both Go 1.23 jobs with `steps=null`, `logs_url=null`, and no runner IDs. No local Windows test or gofmt was run; keep this regression unverified.
+- Next: consolidate duplicated IUnknown vtable AddRef/Release helpers under a small shared interface-reference primitive, then add tests for closed-wrapper concurrency and Register/Close scope ownership. Keep Invoke available only on the IDispatch wrapper.
