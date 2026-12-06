@@ -26,6 +26,7 @@ type Environment struct {
 	parent *Environment
 	closed bool
 	lvalueCleanup []runtime.Variant
+	pendingCloneCleanup []*runtime.PendingObjectReferenceCleanup
 }
 
 type variable struct {
@@ -169,7 +170,10 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		return v.writeValue(value.Clone(), kind)
 	}
 	next, err := runtime.CloneOwnedObjectReferences(value)
-	if err != nil { return fmt.Errorf("retain object references for variable %s: %w", v.name, err) }
+	if err != nil {
+		v.retainPendingCloneCleanup(err)
+		return fmt.Errorf("retain object references for variable %s: %w", v.name, err)
+	}
 	previous := v.value
 	hadPrevious := v.ownsObjectReferences
 	v.value = next
@@ -184,11 +188,21 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 }
 
 func (v *variable) retryObjectCleanup() error {
-	if v == nil || len(v.pendingObjectCleanup) == 0 {
+	if v == nil {
 		return nil
 	}
-	remaining := make([]runtime.Variant, 0, len(v.pendingObjectCleanup))
 	var result error
+	pendingClone := v.pendingCloneCleanup[:0]
+	for _, cleanup := range v.pendingCloneCleanup {
+		if cleanup == nil { continue }
+		if err := cleanup.Retry(); err != nil {
+			pendingClone = append(pendingClone, cleanup)
+			result = errors.Join(result, err)
+		}
+	}
+	v.pendingCloneCleanup = pendingClone
+	if len(v.pendingObjectCleanup) == 0 { return result }
+	remaining := make([]runtime.Variant, 0, len(v.pendingObjectCleanup))
 	// Release in reverse acquisition order, matching composite Variant cleanup.
 	for i := len(v.pendingObjectCleanup) - 1; i >= 0; i-- {
 		pending := v.pendingObjectCleanup[i]
@@ -386,7 +400,10 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 		value = converted
 	}
 	ownedValue, err := runtime.CloneOwnedObjectReferences(value)
-	if err != nil { return fmt.Errorf("retain initial object references for variable %s: %w", name, err) }
+	if err != nil {
+		e.retainPendingCloneCleanup(err)
+		return fmt.Errorf("retain initial object references for variable %s: %w", name, err)
+	}
 	cell := &variable{
 		name: name,
 		value: ownedValue,
@@ -399,6 +416,16 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 	e.values[key] = cell
 	e.order = append(e.order, cell)
 	return nil
+}
+
+// retainPendingCloneCleanup transfers a failed clone transaction's retry handle
+// to the Environment that owns the operation which attempted the clone.
+func (e *Environment) retainPendingCloneCleanup(err error) {
+	if e == nil || err == nil { return }
+	var pending *runtime.PendingObjectReferenceCleanup
+	if errors.As(err, &pending) && pending != nil {
+		e.pendingCloneCleanup = append(e.pendingCloneCleanup, pending)
+	}
 }
 
 // findVariable returns the nearest storage cell for a name. The returned
@@ -525,6 +552,17 @@ func (e *Environment) Close() error {
 			result = errors.Join(result, fmt.Errorf("retry variable %s cleanup: %w", cell.name, err))
 		}
 	}
+	// Retry failed clone-transaction rollback handles owned by this scope.
+	pendingCloneCleanup := e.pendingCloneCleanup[:0]
+	for _, cleanup := range e.pendingCloneCleanup {
+		if cleanup == nil { continue }
+		if err := cleanup.Retry(); err != nil {
+			pendingCloneCleanup = append(pendingCloneCleanup, cleanup)
+			result = errors.Join(result, fmt.Errorf("retry failed clone transaction cleanup: %w", err))
+		}
+	}
+	e.pendingCloneCleanup = pendingCloneCleanup
+
 	// Persistent indexed l-value proxies belong to the activation/environment
 	// in which they were created. Release them after local cells so a proxy
 	// cannot outlive the variables and object references it was evaluated from.
