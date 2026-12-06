@@ -3607,3 +3607,78 @@ func TestInvokePublicProcedurePreservesCrossProjectByRefObjectIdentity(t *testin
 		t.Fatal("caller object reference was not cleared by cross-project ByRef assignment")
 	}
 }
+
+
+func TestInvokePublicProcedureReturnsClassOwnedByReferencedProject(t *testing.T) {
+	library, err := project.New("ObjectReturnLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{OBJECT-RETURN-LIBRARY}"
+	owner := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := owner.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	widget := &ast.Module{
+		Name: "Widget", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		Declarations: []ast.Declaration{
+			procedure("Ping", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Ping = 73"),
+		},
+	}
+	if err := owner.RegisterClassModule(widget); err != nil {
+		t.Fatalf("register referenced Widget: %v", err)
+	}
+	factory := &ast.Module{
+		Name: "Factories", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("CreateWidget", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Object", IsObject: true}, "Set CreateWidget = New Widget"),
+		},
+	}
+	if err := owner.RegisterModule(factory); err != nil {
+		t.Fatalf("register factory: %v", err)
+	}
+	consumer := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := consumer.RegisterProjectReference("Library", owner); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
+
+	returned, err := owner.InvokePublicProcedure("Factories", "CreateWidget", nil)
+	if err != nil {
+		t.Fatalf("invoke object factory: %v", err)
+	}
+	if returned.Kind() != runtime.ObjectKind {
+		t.Fatalf("factory return kind = %s, want Object", returned.Kind())
+	}
+	object, err := returned.Object()
+	if err != nil {
+		t.Fatalf("read returned object: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("returned object = %T, want *classInstance", object)
+	}
+	if instance.context != owner {
+		t.Fatal("returned Class instance lost its declaring project's EvaluationContext")
+	}
+	if instance.VBATypeIdentity() != classDefinitionIdentityKey(library.Identity(), "Widget") {
+		t.Fatalf("returned object identity = %q", instance.VBATypeIdentity())
+	}
+	value, err := instance.InvokeMember("Ping", nil)
+	if err != nil {
+		t.Fatalf("invoke returned object member: %v", err)
+	}
+	if got, _ := value.Int64(); got != 73 {
+		t.Fatalf("returned Widget.Ping() = %d, want 73", got)
+	}
+	if err := consumer.DeclareVariable("widget", returned); err != nil {
+		t.Fatalf("retain returned object in consumer: %v", err)
+	}
+	consumerValue, err := consumer.Evaluate(parseExpressionForContext("widget.Ping()"))
+	if err != nil {
+		t.Fatalf("invoke returned object from consumer context: %v", err)
+	}
+	if got, _ := consumerValue.Int64(); got != 73 {
+		t.Fatalf("consumer Widget.Ping() = %d, want 73", got)
+	}
+}
