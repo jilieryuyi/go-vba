@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — ByRef alias activation boundary
+
+- ByRef aliases borrow the caller's cell; closing a nested callee must not release the caller's indexed Host l-value snapshot. Added a regression test for this forwarding boundary.
+- Clarified that Host `ArgumentReferenceLease` protects one invocation only and cannot be treated as a long-lived retention lease.
+- Commits: `bba74b33`, `2a9672d1`, `66abc83d`; devlog `docs/DEVLOG_2026-12-06_BYREF_ALIAS_ACTIVATION_BOUNDARY.md`.
+- Not execution-verified; CI runner allocation remains unavailable.
+- Next: audit all other ByRef-capable proxy constructors and test forwarding across nested activation depths.
+
+---
+
 ## 2026-12-06 continuation — procedure-activation-scoped l-value cleanup
 
 - Persistent indexed l-value snapshots are now owned by the active Environment, so procedure-local proxies are released when their activation closes. Release failures remain retryable on that Environment.
