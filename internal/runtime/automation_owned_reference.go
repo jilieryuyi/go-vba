@@ -430,6 +430,92 @@ func (tx *AutomationOwnedReferenceTransaction) retainPending(owner *AutomationOw
 	tx.mu.Unlock()
 }
 
+// AutomationOwnedReferenceStageCleanupError means a StageBatch replacement
+// was installed atomically in the transaction, but releasing superseded
+// private staged values failed. The new batch remains staged.
+type AutomationOwnedReferenceStageCleanupError struct {
+	Err error
+}
+
+func (err *AutomationOwnedReferenceStageCleanupError) Error() string {
+	if err == nil || err.Err == nil {
+		return "Automation reference batch staged with cleanup failure"
+	}
+	return fmt.Sprintf("Automation reference batch staged; cleanup failed: %v", err.Err)
+}
+
+func (err *AutomationOwnedReferenceStageCleanupError) Unwrap() error {
+	if err == nil { return nil }
+	return err.Err
+}
+
+// StageBatch clones and validates every replacement before changing the
+// transaction's staged set. A failed clone, membership check, or declared-type
+// check leaves every prior staged value untouched. Repeated aliases must be
+// represented by one map entry; a cell can only have one final ByRef value.
+func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*AutomationOwnedReferenceCell]AutomationValue) error {
+	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
+	if len(values) == 0 { return nil }
+
+	cells := make([]*AutomationOwnedReferenceCell, 0, len(values))
+	for cell := range values {
+		if cell == nil { return fmt.Errorf("owned Automation transaction batch: nil cell") }
+		cells = append(cells, cell)
+	}
+	sortAutomationOwnedReferenceCells(cells)
+
+	next := make(map[*AutomationOwnedReferenceCell]*AutomationOwnedValue, len(cells))
+	for _, cell := range cells {
+		owner, err := NewAutomationOwnedValue(values[cell])
+		if err != nil {
+			cleanupErr := tx.closeOwners(ownedValueMapValues(cells, next))
+			return errors.Join(fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err), cleanupErr)
+		}
+		next[cell] = owner
+	}
+
+	tx.mu.Lock()
+	if tx.closed {
+		tx.mu.Unlock()
+		cleanupErr := tx.closeOwners(ownedValueMapValues(cells, next))
+		return errors.Join(fmt.Errorf("owned Automation transaction is closed"), cleanupErr)
+	}
+	for _, cell := range cells {
+		if _, ok := tx.snapshots[cell]; !ok {
+			tx.mu.Unlock()
+			cleanupErr := tx.closeOwners(ownedValueMapValues(cells, next))
+			return errors.Join(fmt.Errorf("owned Automation cell %q is outside this transaction", cell.identity), cleanupErr)
+		}
+		cell.mu.Lock()
+		declaredType, hasDeclaredType := cell.declaredType, cell.hasDeclaredType
+		cell.mu.Unlock()
+		if hasDeclaredType && declaredType != AutomationVTVariant && next[cell].value.VARTYPE != declaredType {
+			tx.mu.Unlock()
+			cleanupErr := tx.closeOwners(ownedValueMapValues(cells, next))
+			return errors.Join(fmt.Errorf("owned Automation cell %q requires VARTYPE %#x", cell.identity, declaredType), cleanupErr)
+		}
+	}
+
+	previous := make([]*AutomationOwnedValue, 0, len(cells))
+	for _, cell := range cells {
+		if old := tx.staged[cell]; old != nil { previous = append(previous, old) }
+		tx.staged[cell] = next[cell]
+	}
+	tx.mu.Unlock()
+	if err := tx.closeOwners(previous); err != nil {
+		return &AutomationOwnedReferenceStageCleanupError{Err: err}
+	}
+	return nil
+}
+
+func ownedValueMapValues(cells []*AutomationOwnedReferenceCell, owners map[*AutomationOwnedReferenceCell]*AutomationOwnedValue) []*AutomationOwnedValue {
+	result := make([]*AutomationOwnedValue, 0, len(owners))
+	for _, cell := range cells {
+		if owner := owners[cell]; owner != nil { result = append(result, owner) }
+	}
+	return result
+}
+
 // Commit validates every version before transferring any staged owner. Once
 // published, old cell values and transaction snapshots are released outside
 // tx.mu: COM Release callbacks are external code and may re-enter this object.
