@@ -3899,3 +3899,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 提交：runtime `f2105080e096353f5e7058fa8da8fd96ad34656f`；test `1af762da619039e4e3d63fec1f06b8b88252e7d4`；devlog `db09b539e73d4d576458fafc58cbfc76f46147ea`；status `cae7abcd7c2b8cc4284c1dcfdd06e6780e89df9d`。
 - 仍未执行 gofmt / go test / race / vet；本轮 Actions 结果需进一步确认。
 - 下一步：审查 retain panic、rollback panic 与 pending cleanup 接管边界；重点确认每条失败路径都不会丢失已获取的 Lease。
+
+- 对应 Actions run `47679054815` 已重跑，两个 Job 仍 failure、`steps: null`、无 logs URL；直接拉取 Job logs 返回 404 `BlobNotFound`。这不构成 Go 测试已执行的证据，仍待可用 Runner。
