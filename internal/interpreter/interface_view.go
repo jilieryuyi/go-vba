@@ -14,6 +14,7 @@ import (
 type classInterfaceView struct {
 	instance      *classInstance
 	interfaceName string
+	interfaceIdentity string
 }
 
 func interfaceViewValue(value runtime.Variant, expected string) (runtime.Variant, error) {
@@ -64,7 +65,13 @@ func interfaceViewValue(value runtime.Variant, expected string) (runtime.Variant
 	if !instance.ImplementsVBAType(expected) {
 		return value, nil
 	}
-	return runtime.ObjectValue(&classInterfaceView{instance: instance, interfaceName: expected}), nil
+	interfaceIdentity := ""
+	if contract := instance.context.classes[normalizeIdentifier(expected)]; contract != nil {
+		interfaceIdentity = classDefinitionIdentityKey(contract.projectIdentity, contract.module.Name)
+	}
+	return runtime.ObjectValue(&classInterfaceView{
+		instance: instance, interfaceName: expected, interfaceIdentity: interfaceIdentity,
+	}), nil
 }
 
 func (v *classInterfaceView) VBATypeName() string {
@@ -76,6 +83,19 @@ func (v *classInterfaceView) VBATypeName() string {
 
 func (v *classInterfaceView) ImplementsVBAType(name string) bool {
 	return v != nil && v.instance != nil && v.instance.ImplementsVBAType(name)
+}
+
+func (v *classInterfaceView) ImplementsVBATypeIdentity(identity string) bool {
+	return v != nil && v.instance != nil && v.instance.ImplementsVBATypeIdentity(identity)
+}
+
+// VBAInterfaceTypeIdentity identifies the static interface contract carried
+// by this view. VBATypeIdentity continues to identify the concrete instance.
+func (v *classInterfaceView) VBAInterfaceTypeIdentity() string {
+	if v == nil {
+		return ""
+	}
+	return v.interfaceIdentity
 }
 
 // VBATypeIdentity preserves the concrete class identity through an interface
