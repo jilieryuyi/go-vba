@@ -17,6 +17,7 @@ type errState struct {
 	helpFile     string
 	helpContext  int32
 	lastDllError int32
+	erl           int32
 	// lastRaisedNumber/Description survive Err.Clear and Err.Number writes;
 	// Error() without an argument refers to the most recently raised error.
 	lastRaisedNumber int32
@@ -36,6 +37,7 @@ func (s *errState) clear() {
 	s.number, s.description, s.source = 0, "", ""
 	s.helpFile, s.helpContext = "", 0
 	s.lastDllError = 0
+	s.erl = 0
 }
 
 func checkedErrLong(value int64, member string) (int32, error) {
@@ -62,6 +64,8 @@ func (o *errObject) ReadMember(name string) (runtime.Variant, error) {
 		return runtime.Long(o.state.helpContext), nil
 	case "lastdllerror":
 		return runtime.Long(o.state.lastDllError), nil
+	case "erl":
+		return runtime.Long(o.state.erl), nil
 	default:
 		return runtime.Variant{}, fmt.Errorf("%w: Err.%s", ErrUnsupportedMember, name)
 	}
@@ -271,4 +275,19 @@ func (c *EvaluationContext) recordRuntimeError(err error) {
 	c.errState.source = source
 	c.errState.helpFile = mapped.HelpFile
 	c.errState.helpContext = helpContext
+}
+
+
+// recordRuntimeErrorAt attaches the source line of the failed executable
+// statement to Err.Erl. A zero line means the AST did not carry source data.
+func (c *EvaluationContext) recordRuntimeErrorAt(err error, line int) {
+	c.recordRuntimeError(err)
+	if c == nil || c.errState == nil {
+		return
+	}
+	if line < 1 || int64(line) > 2147483647 {
+		c.errState.erl = 0
+		return
+	}
+	c.errState.erl = int32(line)
 }
