@@ -4523,3 +4523,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added a 128-iteration race between dependency registration and final lease release. Registration must be wholly accepted into the close snapshot or rejected without executing/retaining the dependent cleanup.
 - Commit: `f3f59506`.
 - Validation is still pending. The GitHub Actions runner allocation issue has not provided a Go test execution result; do not claim compilation, ordinary tests, or race tests passed.
+
+
+## 2026-12-07 continuation — enforce dependencies on direct resource Close
+
+- Updated `AutomationResource.Close` to check every declared prerequisite before starting its cleanup callback. This closes a bypass where callers could release a dependent resource directly and evade the Scope's topological cleanup scheduler.
+- A prerequisite that is still cleaning up or whose cleanup failed remains pending; dependent cleanup is not invoked until the prerequisite reports successful completion.
+- Added `internal/runtime/automation_resources_direct_close_test.go` for direct-close ordering, retry after prerequisite failure, and a concurrent prerequisite-cleanup boundary.
+- Commits: `24aac335` (runtime guard), `3747a21e` (regression tests).
+- Validation remains unverified until a Go runner executes the test suite. GitHub Actions jobs previously failed before runner assignment.
