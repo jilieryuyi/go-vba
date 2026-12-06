@@ -4122,3 +4122,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] Execute all GoSub/Resume regressions on a runner and inspect real job logs before marking compatibility verified.
 - [ ] Follow with handler re-entry and nested-loop recovery while a GoSub continuation is pending.
 - Test commit: `fc0df093`; devlog commit: `e34942b1`.
+
+
+## Handler re-entry while a GoSub continuation is pending
+
+- Added `TestHandlerReentryInsideGoSubPreservesReturnAddress` in commit `2b2187df`.
+- The GoSub target raises two independent errors. Each error enters the same procedure-level handler, which uses `Resume Next`.
+- The regression asserts both continuation segments execute, the handler is entered twice, and the eventual `Return` resumes after the original GoSub.
+- This is test coverage only; no successful CI execution has yet verified it.
