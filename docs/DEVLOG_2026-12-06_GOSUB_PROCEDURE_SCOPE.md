@@ -31,3 +31,11 @@ The regression is committed in `44fd170e`. It has not been executed locally. The
 - The caller and callee each execute a GoSub/Return pair. The test asserts that the callee returns to its own continuation first, then the caller returns to the statement after its own GoSub.
 - This complements the error-3 case: one test checks isolation under an invalid child Return; the other checks normal nested unwinding.
 - Validation remains pending because the repository's Actions runs currently fail before exposing job steps or logs (`steps=null`, `logs_url=null`). No local Go execution was performed in this session.
+
+
+## Resume Next within a GoSub target
+
+- Added `TestResumeNextInsideGoSubPreservesReturnAddress` in commit `cae2e509`.
+- The test raises a trappable error from inside the GoSub target, verifies Resume Next executes the following statement, then verifies Return still resumes after the original GoSub.
+- It also checks that `Err.Number` remains available as 701 after control reaches the completion label.
+- This is regression coverage only; no local Go test run was available, and the latest Actions runs fail without exposing runner steps or logs.
