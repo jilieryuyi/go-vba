@@ -12994,3 +12994,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commits: `5c847285` (transactional replacement implementation), `c8792725` (regression test).
 - Validation: no local Windows execution is available in this workflow. CI status must be inspected; injected tests are not evidence of a real OLE Automation runtime run.
 - Next: inspect `VT_VARIANT|VT_BYREF` output publication/Sync semantics for a successful replacement returned by a COM callee, including preserving the replacement if caller-cell writeback fails. Do not assume the callee and caller share the same SAFEARRAY destruction responsibility; the native VARIANT cell remains the authoritative owner until VariantClear succeeds.
+
+
+## 2026-12-06 continuation — indexed Property Let caller named handler
+
+- [x] Add an end-to-end regression for an indexed Property Let failure entering the caller's named `On Error GoTo` handler.
+- [x] Verify `Resume Next` continues after the failed setter statement and preserves completed ByRef index/value writes.
+- [x] Verify captured Err metadata and procedure-frame cleanup.
+- [ ] Execute the focused regression, `gofmt`, full `go test ./...`, and `go vet ./...` on a runner with actionable logs. No test pass is claimed in this workflow.
