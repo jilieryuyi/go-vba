@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -10,7 +11,9 @@ import (
 
 type indexedByRefLeaseState struct {
 	clones   int
+	attempts int
 	releases int
+	failNext int
 }
 
 type indexedByRefLeaseObject struct {
@@ -26,6 +29,11 @@ func (o *indexedByRefLeaseObject) CloneAutomationObjectReference() (runtime.Obje
 func (o *indexedByRefLeaseObject) Close() error {
 	if o.closed {
 		return nil
+	}
+	o.state.attempts++
+	if o.state.failNext > 0 {
+		o.state.failNext--
+		return errors.New("transient indexed ByRef Release failure")
 	}
 	o.closed = true
 	o.state.releases++
@@ -79,6 +87,7 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 		t.Fatalf("register service class: %v", err)
 	}
 	if err := ctx.RegisterBuiltinFunction("PanicNow", func([]runtime.Variant) (runtime.Variant, error) {
+		state.failNext = 1
 		panic("indexed ByRef frame unwind")
 	}); err != nil {
 		t.Fatalf("register panic builtin: %v", err)
@@ -134,14 +143,26 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 	if state.clones <= 1 {
 		t.Fatalf("indexed Property Get did not retain any object-valued index snapshots: clones=%d", state.clones)
 	}
-	if state.releases != state.clones-1 {
-		t.Fatalf("releases after caller frame unwind = %d, clones=%d; want all temporary/index snapshots released and source slot retained", state.releases, state.clones)
+	if state.failNext != 0 {
+		t.Fatal("the injected Release failure was not encountered during caller-frame unwind")
+	}
+	if state.releases != state.clones-2 {
+		t.Fatalf("successful Releases after caller-frame unwind = %d, clones=%d; want one failed snapshot plus source slot retained", state.releases, state.clones)
 	}
 
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Context.Close should report the retained indexed snapshot Release failure")
+	}
+	if state.releases != state.clones-1 {
+		t.Fatalf("successful Releases after first Context.Close = %d, clones=%d; want failed snapshot retried while source slot remains", state.releases, state.clones)
+	}
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("close context: %v", err)
+		t.Fatalf("second Context.Close should complete cleanup: %v", err)
 	}
 	if state.releases != state.clones {
 		t.Fatalf("final releases = %d, clones=%d; want all object references released", state.releases, state.clones)
+	}
+	if state.attempts != state.clones+1 {
+		t.Fatalf("Release attempts = %d, clones=%d; want exactly one retry for the injected failure", state.attempts, state.clones)
 	}
 }
