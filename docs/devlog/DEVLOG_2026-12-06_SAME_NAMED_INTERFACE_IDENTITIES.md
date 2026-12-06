@@ -73,3 +73,12 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - Registration now rejects duplicate canonical TypeIdentity values even when declarations use different names, and preflight rejects identities already present in the target project context before mutating any registry.
 - Added regressions for CoClass default/additional/source interfaces, ambiguous name lookup, defensive snapshots, and duplicate canonical identity atomicity.
 - Commits: `9a2b5377`, `7ce4d94d`, `1d3f8cbb`, `b40b20c2`, `2116f304`, `c4e63ab7`.
+
+## CoClass activation identity propagation
+
+- Extended `CoClassActivation` with canonical CoClass and default-interface identities, plus ordered non-source and source interface metadata.
+- Added `CoClassInterfaceIdentity` to preserve interface name, canonical identity, default/source flags, restricted status, and default-vtable status for the host adapter.
+- Factory registration now resolves qualified interface references from the declaring library or an already registered referenced Type Library. It no longer assumes the default interface must be a local name-only type.
+- Activation validates the returned object's default interface by exact identity membership when available. A name-only host is rejected if that interface name is ambiguous across registered Type Libraries.
+- Added tests for activation metadata, additional/source interface flags, ambiguous default-interface rejection, exact identity acceptance, and a qualified cross-library default interface.
+- Commits: `e92dcd3c`, `ed048b67`, `7dbee888`, `4bf0ffd9`, `9af49bd1`.
