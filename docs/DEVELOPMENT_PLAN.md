@@ -4558,3 +4558,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `TestCloneOwnedAutomationValuePreservesRepeatedWrapperAliases`, covering mixed VT_UNKNOWN/VT_DISPATCH aliases, clone count, source independence, and single-release cleanup.
 - Commits: `4e6e8c43` (implementation), `687485df` (regression test).
 - GitHub Actions validation is pending; runner allocation has recently failed before test steps started.
+
+
+## 2026-12-07 continuation — retain invalid clone cleanup failures
+
+- Hardened the clone-contract violation path: if `CloneAutomationObjectReference` returns an object that does not implement `AutomationOwnedObjectReference`, but that object also exposes `Close() error` and its immediate cleanup fails, the failed cleanup callback is now retained in an `AutomationCloneError` cleanup scope.
+- Callers can discover the retryable cleanup through `errors.As` and invoke `RetryCleanup`, matching the existing rollback-failure contract for valid owned wrappers.
+- Added `TestCloneOwnedAutomationValueRetainsInvalidCloneCleanupForRetry`, checking first cleanup attempt, retry success, and idempotent subsequent retry.
+- Commits: `13d50fb7` (implementation), `68053dc1` (regression test).
+- CI runner allocation remains unavailable in recent runs; tests are not yet verified by Actions.
