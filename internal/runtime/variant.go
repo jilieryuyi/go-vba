@@ -124,7 +124,7 @@ type Variant struct {
 // Variant.Clone deliberately drops the state because Clone returns a borrowed
 // value rather than another owner.
 type objectReferenceCleanupState struct {
-	mu sync.Mutex
+	mu      sync.Mutex
 	pending []Variant
 }
 
@@ -1030,7 +1030,7 @@ func closeOwnedObjectReferencesForRollback(value Variant) (err error) {
 // EvaluationContext teardown path; successful leaves are detached, so retries
 // never release them twice.
 type PendingObjectReferenceCleanup struct {
-	mu sync.Mutex
+	mu     sync.Mutex
 	values []Variant
 }
 
