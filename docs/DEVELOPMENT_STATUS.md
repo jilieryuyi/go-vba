@@ -13171,3 +13171,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - Workflow run `47629952680` for the latest documentation commit completed with both Linux and Windows jobs marked failed before runner allocation (`runner_id = 0`, no steps).
 - Earlier runs for the object-identity regression commits show the same pre-runner failure. No compiler, formatter, test, or vet output is available; these failures must not be interpreted as code/test failures or successes.
+
+
+## 2026-12-06 continuation — Property Get UDT object ownership
+
+- Added `TestPropertyGetUDTTransfersNestedObjectOwnership` in `internal/interpreter/property_get_udt_object_ownership_test.go`.
+- The regression stores a typed UDT containing a scalar and a host object through Property Let, reads it through Property Get, releases the returned aggregate, reads it again, and verifies nested object clone/release balance after context teardown.
+- This covers the aggregate return-value ownership boundary for UDT fields; it is not evidence of real COM AddRef/Release behavior.
+- Commit: `b2a879a9` (regression test); development log: `docs/DEVLOG_2026-12-06_PROPERTY_GET_UDT_OBJECT_OWNERSHIP.md`.
+- Validation is pending. Run `gofmt`, the focused interpreter test, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a runner with actionable logs. No test pass is claimed.
+- Next: cover UDT-valued Property Get across nested accessor error unwinding, then array-of-UDT and UDT-containing-array ownership.
