@@ -5211,3 +5211,89 @@ func TestExternalMixedPositionalNamedCallReachesDispatchInParameterOrder(t *test
 		t.Fatalf("argument expressions executed %d times, want 2", got)
 	}
 }
+
+
+type mixedOptionalByRefDispatchHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*mixedOptionalByRefDispatchHost) VBATypeName() string { return "IMixedByRefWidget" }
+
+func (h *mixedOptionalByRefDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.requests = append(h.requests, request)
+	if len(request.Arguments) != 3 {
+		return runtime.Variant{}, fmt.Errorf("got %d arguments, want 3", len(request.Arguments))
+	}
+	if request.Arguments[0].Reference == nil || request.Arguments[2].Reference == nil {
+		return runtime.Variant{}, fmt.Errorf("expected ByRef references at first and last slots")
+	}
+	if err := request.Arguments[0].Reference.Write(runtime.Long(10)); err != nil {
+		return runtime.Variant{}, err
+	}
+	if err := request.Arguments[2].Reference.Write(runtime.Long(20)); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Empty(), nil
+}
+
+func TestExternalMixedNamedByRefArgumentsWriteBackAcrossOptionalHole(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-MIXED-BYREF-OPTIONAL-HOLE}", Version: "1.0", LCID: "0"},
+		Name: "ExternalMixedByRefOptionalHole",
+		Types: []typelib.Type{{
+			Name: "IMixedByRefWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Update", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{
+					{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+					{Name: "middle", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+					{Name: "last", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &mixedOptionalByRefDispatchHost{}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("firstValue", runtime.Long(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("lastValue", runtime.Long(2)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("host.Update firstValue, last:=lastValue")); err != nil {
+		t.Fatalf("execute mixed named ByRef call: %v", err)
+	}
+	if len(host.requests) != 1 || len(host.requests[0].Arguments) != 3 {
+		t.Fatalf("dispatch requests = %#v", host.requests)
+	}
+	arguments := host.requests[0].Arguments
+	if arguments[0].Reference == nil || arguments[0].Missing || arguments[0].Named {
+		t.Fatalf("first ByRef slot = %#v", arguments[0])
+	}
+	if !arguments[1].Missing || arguments[1].Value.Kind() != runtime.MissingKind || !arguments[1].Optional {
+		t.Fatalf("middle Optional slot = %#v", arguments[1])
+	}
+	if arguments[2].Reference == nil || arguments[2].Missing || !arguments[2].Named {
+		t.Fatalf("last named ByRef slot = %#v", arguments[2])
+	}
+	first, err := ctx.Resolve("firstValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	last, err := ctx.Resolve("lastValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.Int64(); got != 10 {
+		t.Fatalf("first caller variable = %v, want 10", first)
+	}
+	if got, _ := last.Int64(); got != 20 {
+		t.Fatalf("last caller variable = %v, want 20", last)
+	}
+}
