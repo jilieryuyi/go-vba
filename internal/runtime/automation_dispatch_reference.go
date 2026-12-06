@@ -159,7 +159,9 @@ func (s *AutomationDispatchReferenceSet) RetryCompensation() error {
 	}
 	var failures []*AutomationDispatchReferenceBinding
 	var result error
-	for i := len(s.compensationPending) - 1; i >= 0; i-- {
+	// compensationPending is recorded in reverse write order; preserve
+	// that order so retries continue to restore caller storage in reverse.
+	for i := 0; i < len(s.compensationPending); i++ {
 		binding := s.compensationPending[i]
 		if err := binding.Reference.Write(binding.initial.Clone()); err != nil {
 			result = errors.Join(result, fmt.Errorf("retry restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
