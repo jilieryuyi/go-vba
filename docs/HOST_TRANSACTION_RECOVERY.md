@@ -138,3 +138,19 @@ Therefore:
 - Resolution errors preserve transport cancellation separately from the durable state result.
 
 Until these tests pass against a durable adapter implementation, the current `ErrHostArgumentCommitOutcomeUnknown` remains an instruction to reconcile manually; it is not automatically recoverable by GoVBA.
+
+
+## 10. Implemented foundation: canonical request fingerprint helper
+
+GoVBA now provides `ComputeHostArgumentTransactionFingerprint` in the root package, together with `HostArgumentTransactionFingerprintInput`.
+
+The helper:
+- Requires coordinator identity, transaction domain, operation kind, and at least one valid opaque location.
+- Trims and sorts location identities, and deduplicates aliases. Reordering ByRef arguments or using another wrapper for the same canonical location therefore does not change the result.
+- Uses length-prefixed fields and SHA-256 with a versioned domain separator, avoiding ambiguous concatenation.
+- Includes caller-supplied canonical adapter metadata, but deliberately excludes opaque handles, mutable Host values, and OperationID.
+- Returns a lowercase 64-character hex digest.
+
+The helper does **not** create or persist an OperationID, register an operation, make Begin/Commit idempotent, or resolve unknown outcomes. Adapters must still bind an externally stable OperationID to the returned fingerprint in durable storage. Metadata canonicalization remains the adapter's responsibility.
+
+Regression tests cover order/alias invariance, changes to coordinator/domain/operation kind/metadata, and invalid inputs. They are committed but have not yet been executed by a functioning Go runner.
