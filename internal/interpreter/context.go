@@ -1560,9 +1560,35 @@ func fixedStringLength(reference *ast.TypeReference) (int, bool, error) {
 
 // declaredClassDefinition resolves a Class declaration without falling back
 // from an explicitly qualified project path to a same-named local class.
+func (c *EvaluationContext) contextForProjectIdentity(identity string, visited map[*EvaluationContext]bool) *EvaluationContext {
+	if c == nil || identity == "" || visited[c] {
+		return nil
+	}
+	visited[c] = true
+	if c.projectIdentity == identity {
+		return c
+	}
+	for _, referenced := range c.projectReferences {
+		if target := referenced.contextForProjectIdentity(identity, visited); target != nil {
+			return target
+		}
+	}
+	return nil
+}
+
 func (c *EvaluationContext) declaredClassDefinition(reference *ast.TypeReference) *classDefinition {
 	if c == nil || reference == nil || reference.IsVariant || strings.TrimSpace(reference.ModuleName) != "" {
 		return nil
+	}
+	// Prefer the semantic snapshot's canonical declaration identity. Runtime
+	// project contexts are located by identity, never by a potentially
+	// ambiguous same-named Class in the consumer project.
+	if binding, ok := c.semanticBindings.LookupType(reference); ok {
+		if target := c.contextForProjectIdentity(binding.Resolved.ProjectIdentity, make(map[*EvaluationContext]bool)); target != nil {
+			if definition := target.classes[normalizeIdentifier(binding.Resolved.Name)]; definition != nil {
+				return definition
+			}
+		}
 	}
 	if len(reference.ProjectAliases) > 0 {
 		target, err := c.resolveReferencedProjectPath(reference.ProjectAliases)
