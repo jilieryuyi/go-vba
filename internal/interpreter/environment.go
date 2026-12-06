@@ -59,6 +59,7 @@ type variable struct {
 	temporary                      bool
 	ownsObjectReferences            bool
 	pendingObjectCleanup            []runtime.Variant
+	pendingCloneCleanup             []*runtime.PendingObjectReferenceCleanup
 }
 
 func (v *variable) currentValue() (runtime.Variant, error) {
@@ -185,6 +186,14 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 		}
 	}
 	return v.retryObjectCleanup()
+}
+
+func (v *variable) retainPendingCloneCleanup(err error) {
+	if v == nil || err == nil { return }
+	var pending *runtime.PendingObjectReferenceCleanup
+	if errors.As(err, &pending) && pending != nil {
+		v.pendingCloneCleanup = append(v.pendingCloneCleanup, pending)
+	}
 }
 
 func (v *variable) retryObjectCleanup() error {
