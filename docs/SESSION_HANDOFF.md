@@ -4425,3 +4425,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `01912bc81b6c1566f17f06b60a1262ca09abe889`.
 - Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_WRITE_SKEW.md` (commit `5852ced2e264565fc254e2f237ad757c0bbc9aeb`).
 - Test-fixture/conformance coverage only; no production code changed. Verification remains pending.
+
+
+## 2026-12-07 continuation — Host transaction read-skew prevention
+
+- Added `TestHostTransactionSnapshotPreventsReadSkewAcrossLocations`: a two-location transaction begins from `(1,1)`, a competing atomic Host update publishes `(2,2)`, and both later transaction reads must still return `(1,1)`.
+- Read-only Commit must detect the stale declared snapshot; the competing values and versions remain intact.
+- Test commit: `57ca58be8dd549b4382054544b41b08843287890`.
+- Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_READ_SKEW.md` (commit `52a924bf6bc45c11d073e521dbd894d4f8c91cdf`).
+- Adapter conformance test only; no production code changed. Runner-backed verification remains pending.
