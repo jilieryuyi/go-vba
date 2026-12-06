@@ -67,6 +67,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Session handoff](docs/SESSION_HANDOFF.md) | Latest session delivery, verification state, and next complete feature chain |
 | [ByRef snapshot cleanup retry devlog](docs/DEVLOG_2026-12-07_BYREF_SNAPSHOT_CLEANUP_RETRY.md) | Retain failed COM Release cleanup for owned VT_BYREF SAFEARRAY snapshots |
 | [Host lease release retry devlog](docs/DEVLOG_2026-12-07_HOST_LEASE_RELEASE_RETRY.md) | Retry failed legacy Host ByRef lease releases during context teardown |
+| [Host lease acquisition panic handoff devlog](docs/DEVLOG_2026-12-07_HOST_LEASE_ACQUIRE_PANIC_HANDOFF.md) | Transfer failed cleanup obligations after a later lease acquisition panics |
 | [With loop-control devlog](docs/DEVLOG_2026-12-06_WITH_LOOP_CONTROL.md) | New Resume Next / Exit For regression coverage and verification limits |
 | [Parenthesized Property Get ByRef devlog](docs/DEVLOG_2026-12-06_PROPERTY_GET_PARENTHESIZED_BYREF_TEMPORARY.md) | Indexed Property Get argument-temporary isolation across recursive error unwind |
 | [Indexed Property Let/Set devlog](docs/DEVLOG_2026-12-06_INDEXED_SETTER_PARENTHESIZED_BYREF_ERROR.md) | Parenthesized ByRef index temporary isolation across recursive setter errors |
