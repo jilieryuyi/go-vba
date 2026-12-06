@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"errors"
 	"testing"
 	"sync"
 	"time"
@@ -590,4 +591,36 @@ func TestAutomationOwnedByRefValueRejectsCellChangedDuringClone(t *testing.T) {
 	cell.mu.Unlock()
 	if declared {t.Fatal("descriptor validation declared a type on a changed cell")}
 	if err:=cell.Close();err!=nil {t.Fatal(err)}
+}
+
+
+func TestAutomationOwnedReferenceCommitCleanupErrorReportsCommittedState(t *testing.T) {
+	initial := &automationOwnedObjectFixture{failClose: true}
+	cell, err := NewAutomationOwnedReferenceCell("com/commit/cleanup-state", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	// Replace the initial scalar with an owned object before beginning the
+	// transaction so the old value's Release can fail after commit publication.
+	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTUnknown, Value: initial}); err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)}); err != nil { t.Fatal(err) }
+
+	err = tx.Commit()
+	var committedErr *AutomationOwnedReferenceCommitCleanupError
+	if !errors.As(err, &committedErr) {
+		t.Fatalf("Commit error = %v, want AutomationOwnedReferenceCommitCleanupError", err)
+	}
+	if committedErr.Unwrap() == nil { t.Fatal("commit cleanup error did not preserve its cause") }
+
+	value, version, readErr := cell.Read()
+	if readErr != nil { t.Fatalf("Read after committed cleanup failure: %v", readErr) }
+	if value.VARTYPE != AutomationVTI4 || value.Value != int32(42) || version != 2 {
+		t.Fatalf("published value = (%#x, %#v), version=%d; want VT_I4 42, version 2", value.VARTYPE, value.Value, version)
+	}
+	if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
+
+	initial.failClose = false
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if initial.closed != 2 { t.Fatalf("old value Release attempts = %d, want 2", initial.closed) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
