@@ -997,3 +997,65 @@ func TestLValueSnapshotCleansEarlierReferencesWhenLaterAddRefPanics(t *testing.T
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+
+func TestHostSetterReleasePanicRemainsRetryable(t *testing.T) {
+	state := &panicReleaseState{panicNext: true}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	borrowed := runtime.ObjectValue(&panicReleaseObject{state: state})
+
+	err := ctx.invokeHostMemberSetter([]runtime.Variant{borrowed}, func(values []runtime.Variant) error {
+		if len(values) != 1 {
+			t.Fatalf("setter snapshot count = %d, want 1", len(values))
+		}
+		if _, err := values[0].Object(); err != nil {
+			t.Fatalf("setter received invalid object snapshot: %v", err)
+		}
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "COM object Release panicked") {
+		t.Fatalf("setter cleanup error = %v, want Release panic boundary error", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending setter cleanup = %d, want 1", len(ctx.pendingVariantCleanup))
+	}
+	if state.releases != 0 {
+		t.Fatalf("successful Releases before retry = %d, want 0", state.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close retry: %v", err)
+	}
+	if state.releases != 1 || len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("after retry releases/pending = %d/%d, want 1/0", state.releases, len(ctx.pendingVariantCleanup))
+	}
+}
+
+func TestLValueReleasePanicRemainsRetryableAcrossContextClose(t *testing.T) {
+	state := &panicReleaseState{panicNext: true}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	owned, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&panicReleaseObject{state: state}),
+	})
+	if err != nil {
+		t.Fatalf("retain l-value snapshot: %v", err)
+	}
+	if len(owned) != 1 {
+		t.Fatalf("retained l-value snapshot count = %d, want 1", len(owned))
+	}
+
+	if err := ctx.Close(); err == nil || !strings.Contains(err.Error(), "COM object Release panicked") {
+		t.Fatalf("first context Close error = %v, want Release panic boundary error", err)
+	}
+	if len(ctx.pendingLValueCleanup) != 1 {
+		t.Fatalf("pending l-value cleanup after panic = %d, want 1", len(ctx.pendingLValueCleanup))
+	}
+	if state.releases != 0 {
+		t.Fatalf("successful Releases before retry = %d, want 0", state.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close: %v", err)
+	}
+	if state.releases != 1 || len(ctx.pendingLValueCleanup) != 0 {
+		t.Fatalf("after retry releases/pending = %d/%d, want 1/0", state.releases, len(ctx.pendingLValueCleanup))
+	}
+}
