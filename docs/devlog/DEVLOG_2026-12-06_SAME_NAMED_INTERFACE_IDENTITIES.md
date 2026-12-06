@@ -49,3 +49,10 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - An object that exposes an explicit type identity no longer falls back to a same-named type's default member when no identity-graph match exists.
 - The same-named interface regression now marks `Run` as a default member and checks both explicit `sharedX.Run()` dispatch and implicit `sharedX()` dispatch.
 - Commits: `283418ef` (identity-aware default lookup), `daffbc91` (regression), `4461651a` (identity graph traversal).
+
+## Default-member identity follow-up
+
+- Default-member discovery now starts from the receiver's canonical identity and traverses the identity-keyed base/interface graph, in the same deterministic order as ordinary member lookup.
+- Explicit host identities no longer fall back to a same-named type's default member.
+- Regression coverage invokes the default member through both same-named interface views.
+- Commits: `283418ef`, `daffbc91`, `4461651a`.
