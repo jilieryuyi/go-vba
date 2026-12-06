@@ -1,3 +1,15 @@
+## 2026-12-06 — With execution and recovery context
+
+- [x] Execute With blocks with a scoped receiver stack.
+- [x] Resolve leading-dot member reads, assignments, and method calls through the active receiver.
+- [x] Preserve receiver values across Resume / Resume Next synthetic continuation blocks.
+- [x] Cover nested With restoration, error cleanup, and Resume Next continuation.
+- [ ] Add With + For / For Each repeated-fault and Exit control-flow coverage.
+- [ ] Design writable UDT With receivers using stable storage cells rather than detached Variant values.
+- [ ] Run focused tests and full Go 1.23 suites when Actions runners are available.
+
+---
+
 ## 2026-12-06 — Mixed For / For Each Resume Next
 
 - [x] Add a mixed-loop regression with a fault in the inner For Each body.
