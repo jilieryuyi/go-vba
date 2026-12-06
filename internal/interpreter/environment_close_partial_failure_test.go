@@ -1,0 +1,76 @@
+package interpreter
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+var errSelectiveRelease = errors.New("selective COM Release failure")
+
+type selectiveReleaseState struct {
+	attempts map[string]int
+	failOnce map[string]bool
+	order    []string
+}
+
+type selectiveReleaseObject struct {
+	state *selectiveReleaseState
+	name  string
+}
+
+func (o *selectiveReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &selectiveReleaseObject{state: o.state, name: o.name}, nil
+}
+
+func (o *selectiveReleaseObject) Close() error {
+	o.state.order = append(o.state.order, o.name)
+	o.state.attempts[o.name]++
+	if o.state.failOnce[o.name] {
+		delete(o.state.failOnce, o.name)
+		return errSelectiveRelease
+	}
+	return nil
+}
+
+func TestEnvironmentCloseContinuesAfterIndependentReleaseFailure(t *testing.T) {
+	state := &selectiveReleaseState{
+		attempts: make(map[string]int),
+		failOnce: map[string]bool{"B": true},
+	}
+	env := NewEnvironment()
+	for _, name := range []string{"A", "B", "C"} {
+		if err := env.Declare(name, runtime.ObjectValue(&selectiveReleaseObject{
+			state: state,
+			name:  name,
+		}), false); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	err := env.Close()
+	if !errors.Is(err, errSelectiveRelease) {
+		t.Fatalf("first Close error = %v, want wrapped selective release error", err)
+	}
+	if want := []string{"C", "B", "A"}; !reflect.DeepEqual(state.order, want) {
+		t.Fatalf("first cleanup order = %v, want %v", state.order, want)
+	}
+	if state.attempts["A"] != 1 || state.attempts["B"] != 1 || state.attempts["C"] != 1 {
+		t.Fatalf("first cleanup attempts = %v, want one attempt per variable", state.attempts)
+	}
+
+	// Successful siblings must be detached even though B failed. A retry must
+	// visit only B, not release A or C a second time.
+	state.order = nil
+	if err := env.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if want := []string{"B"}; !reflect.DeepEqual(state.order, want) {
+		t.Fatalf("retry cleanup order = %v, want %v", state.order, want)
+	}
+	if state.attempts["A"] != 1 || state.attempts["B"] != 2 || state.attempts["C"] != 1 {
+		t.Fatalf("cleanup attempts after retry = %v, want A=1 B=2 C=1", state.attempts)
+	}
+}
