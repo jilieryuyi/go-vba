@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -108,7 +107,7 @@ func TestAutomationResourceScopeBeginUseRejectsClosedScope(t *testing.T) {
 	if _, err := scope.BeginUse(); err == nil {
 		t.Fatal("BeginUse succeeded on closed scope")
 	}
-	if _, err := (*AutomationResourceScope)(nil).BeginUse(); !errors.Is(err, errors.Unwrap(err)) && err == nil {
+	if _, err := (*AutomationResourceScope)(nil).BeginUse(); err == nil {
 		t.Fatal("nil scope unexpectedly accepted")
 	}
 }
