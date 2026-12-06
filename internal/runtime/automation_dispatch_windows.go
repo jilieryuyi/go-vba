@@ -25,6 +25,8 @@ type NativeAutomationDispatchParameters struct {
 	namedDISPIDs []int32
 	byReferences []*NativeAutomationByRefArgument
 	pendingByRefTransaction *AutomationOwnedReferenceTransaction
+	ownedByRefTransaction *AutomationOwnedReferenceTransaction
+	ordinaryByRefTransaction *AutomationReferenceTransaction
 }
 
 func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *AutomationResourceScope) (*NativeAutomationDispatchParameters, error) {
@@ -213,6 +215,41 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 	}
 	result.layout.cArgs = uint32(buffer.Len())
 	result.layout.cNamedArgs = uint32(len(result.namedDISPIDs))
+
+	// Capture caller-cell versions before the native Invoke begins. The
+	// transaction snapshots are retained for the complete native call and
+	// validated when the decoded results are committed.
+	ordinaryCells := make([]*AutomationReferenceCell, 0)
+	ownedCells := make([]*AutomationOwnedReferenceCell, 0)
+	ordinarySeen := make(map[*AutomationReferenceCell]struct{})
+	ownedSeen := make(map[*AutomationOwnedReferenceCell]struct{})
+	for _, reference := range byReferences {
+		if reference == nil { continue }
+		if cell, ok := reference.cell.(*AutomationReferenceCell); ok {
+			if _, exists := ordinarySeen[cell]; !exists {
+				ordinarySeen[cell] = struct{}{}
+				ordinaryCells = append(ordinaryCells, cell)
+			}
+		}
+		if reference.ownedCell != nil {
+			if _, exists := ownedSeen[reference.ownedCell]; !exists {
+				ownedSeen[reference.ownedCell] = struct{}{}
+				ownedCells = append(ownedCells, reference.ownedCell)
+			}
+		}
+	}
+	if len(ordinaryCells) > 0 {
+		result.ordinaryByRefTransaction, err = BeginAutomationReferenceTransaction(ordinaryCells...)
+		if err != nil { return nil, fmt.Errorf("snapshot ordinary ByRef cells before Invoke: %w", err) }
+	}
+	if len(ownedCells) > 0 {
+		result.ownedByRefTransaction, err = BeginAutomationOwnedReferenceTransaction(ownedCells...)
+		if err != nil {
+			var cleanupErr error
+			if result.ordinaryByRefTransaction != nil { cleanupErr = result.ordinaryByRefTransaction.Rollback() }
+			return nil, errors.Join(fmt.Errorf("snapshot owned ByRef cells before Invoke: %w", err), cleanupErr)
+		}
+	}
 	return result, nil
 }
 
