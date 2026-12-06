@@ -112,6 +112,12 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	}
 	converted, err := AutomationValueToVariant(value)
 	if err != nil {
+		// VT_DISPATCH decoding acquired a caller-owned AddRef. If conversion
+		// fails before that reference reaches the returned Variant, release it
+		// here; the native result VARIANT remains independently scope-owned.
+		if reference, ok := value.Value.(*NativeAutomationDispatchReference); ok {
+			_ = reference.Close()
+		}
 		return Variant{}, fmt.Errorf("convert IDispatch::Invoke result: %w", err)
 	}
 	return converted, nil
