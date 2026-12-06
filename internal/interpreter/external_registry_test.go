@@ -5086,3 +5086,61 @@ func (h *sameNameIdentityDispatchHost) InvokeDispatch(request runtime.DispatchRe
 	h.lastRequest = request
 	return runtime.String(request.LibraryName), nil
 }
+
+
+func TestExternalMixedPositionalNamedArgumentsPreserveOptionalHoleAndSourceOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	parameters := []typelib.Parameter{
+		{Name: "first", Type: "Long", Direction: typelib.DirectionIn},
+		{Name: "middle", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+		{Name: "last", Type: "Long", Direction: typelib.DirectionIn},
+	}
+	bound := &semantic.BoundExternalMember{
+		TypeName: "IExternal",
+		Member: typelib.Member{Name: "Combine", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: parameters},
+	}
+	call, ok := parseExpressionForContext("Combine(NextValue(), last:=NextValue())").(*ast.CallExpression)
+	if !ok {
+		t.Fatal("expected CallExpression")
+	}
+	slots, err := ctx.evaluateExternalArgumentSlots(call.Arguments, bound)
+	if err != nil {
+		t.Fatalf("evaluate mixed external arguments: %v", err)
+	}
+	if len(slots) != 3 {
+		t.Fatalf("got %d slots, want 3", len(slots))
+	}
+	first, err := slots[0].Value.(runtime.Variant).Int64()
+	if err != nil || first != 1 || slots[0].Named {
+		t.Fatalf("first positional slot = %v, named=%v, err=%v; want 1/false", first, slots[0].Named, err)
+	}
+	if !slots[1].Missing || slots[1].Value.Kind() != runtime.MissingKind || !slots[1].Parameter.Optional {
+		t.Fatalf("omitted middle Optional slot = %#v", slots[1])
+	}
+	last, err := slots[2].Value.(runtime.Variant).Int64()
+	if err != nil || last != 2 || !slots[2].Named {
+		t.Fatalf("last named slot = %v, named=%v, err=%v; want 2/true", last, slots[2].Named, err)
+	}
+	if len(slots[0].SourceIndices) != 1 || slots[0].SourceIndices[0] != 0 ||
+		len(slots[1].SourceIndices) != 0 ||
+		len(slots[2].SourceIndices) != 1 || slots[2].SourceIndices[0] != 1 {
+		t.Fatalf("source mapping = %#v / %#v / %#v", slots[0].SourceIndices, slots[1].SourceIndices, slots[2].SourceIndices)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sequence.Int64(); err != nil || got != 2 {
+		t.Fatalf("source expressions executed %v times, err=%v; want 2", sequence, err)
+	}
+}
