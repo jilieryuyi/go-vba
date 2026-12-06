@@ -93,3 +93,19 @@ the observable continuation, call-count, index, and ownership assertions.
 
 Actions run `47663379804` failed before runner allocation on Linux and Windows
 (`runner_id=0`, `steps=[]`); no Go tests ran.
+
+## Nested ByRef failure from indexed Property Set getter temporary
+
+Added `TestIndexedPropertySetGetterTemporaryNestedByRefErrorUnwinds` in
+commit `97ad365967ad954521b998dfce75e93fc550de1a`, then initialized its
+continuation marker in follow-up commit
+`bc144598e72a89a8a0b02fddd9e6a16cb0e5e9ad`. An object-valued Property Get is
+passed as the ByRef value argument of an indexed Property Set. The setter
+forwards that value to a nested ByRef helper, which clears it and raises VBA
+error 761. The test checks Resume Next continuation, Err metadata, restored
+procedure frames, survival of the factory's backing field, and final reference
+balance. It also reads the factory property after recovery.
+
+Actions run `47663532989` failed before runner allocation on Linux and Windows
+(`runner_id=0`, `steps=[]`); no Go test command ran. The new scenario therefore
+remains unverified by execution.
