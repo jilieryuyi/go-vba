@@ -47,19 +47,20 @@ func NewAutomationOwnedValue(value AutomationValue) (*AutomationOwnedValue, erro
 
 // Snapshot returns a separately owned copy. The returned value must be
 // closed with CloseOwnedAutomationValue or adopted by another owner.
-func (owned *AutomationOwnedValue) Snapshot() (AutomationValue, error) {
+func (owned *AutomationOwnedValue) beginSnapshot() (AutomationValue, error) {
 	if owned == nil {
 		return AutomationValue{}, fmt.Errorf("Automation owned value is nil")
 	}
 	owned.mu.Lock()
+	defer owned.mu.Unlock()
 	if owned.closed || owned.closing {
-		owned.mu.Unlock()
 		return AutomationValue{}, fmt.Errorf("Automation owned value is closed")
 	}
-	value := owned.value
 	owned.activeSnapshots++
-	owned.mu.Unlock()
+	return owned.value, nil
+}
 
+func (owned *AutomationOwnedValue) snapshotPinned(value AutomationValue) (AutomationValue, error) {
 	snapshot, cloneErr := CloneOwnedAutomationValue(value)
 	cleanupErr := owned.finishSnapshot()
 	if cloneErr != nil {
@@ -69,6 +70,14 @@ func (owned *AutomationOwnedValue) Snapshot() (AutomationValue, error) {
 		return AutomationValue{}, errors.Join(cleanupErr, CloseOwnedAutomationValue(snapshot))
 	}
 	return snapshot, nil
+}
+
+func (owned *AutomationOwnedValue) Snapshot() (AutomationValue, error) {
+	value, err := owned.beginSnapshot()
+	if err != nil {
+		return AutomationValue{}, err
+	}
+	return owned.snapshotPinned(value)
 }
 
 // Replace transfers ownership of replacement into this owner and returns
