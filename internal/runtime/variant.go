@@ -114,7 +114,7 @@ func (state *objectReferenceCleanupState) drain() error {
 	}
 	remaining := make([]Variant, 0, len(state.pending))
 	var result error
-	for i := len(state.pending)-1; i >= 0; i-- {
+	for i := len(state.pending) - 1; i >= 0; i-- {
 		value := state.pending[i]
 		if err := closeOwnedObjectReferencesInPlace(&value); err != nil {
 			remaining = append(remaining, value)
@@ -331,7 +331,7 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 		}
 	}
 	if pendingErr != nil {
-		return fmt.Errorf("retry pending array object cleanup: %w", pendingErr)
+		return fmt.Errorf("retry pending array object cleanup (assignment is committed): %w", pendingErr)
 	}
 	return nil
 }
@@ -816,7 +816,7 @@ func (v *Variant) SetField(name string, value Variant) error {
 				}
 			}
 			if pendingErr != nil {
-				return fmt.Errorf("retry pending UDT object cleanup: %w", pendingErr)
+				return fmt.Errorf("retry pending UDT object cleanup (assignment is committed): %w", pendingErr)
 			}
 			return nil
 		}
