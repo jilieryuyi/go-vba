@@ -428,3 +428,43 @@ func TestBindExternalArgumentsPreservesNamedArgumentOrigin(t *testing.T) {
 		t.Fatalf("positional source argument marked named: %#v", slots[0])
 	}
 }
+
+
+// TestBindExternalArgumentsSupportsPositionalThenNamedWithOptionalDefault
+// locks down the legal mixed form: positional arguments may precede named
+// arguments, while omitted Optional parameters retain their default metadata.
+func TestBindExternalArgumentsSupportsPositionalThenNamedWithOptionalDefault(t *testing.T) {
+	bound, err := BindExternalMember(externalBindingFixture())
+	if err != nil {
+		t.Fatal(err)
+	}
+	slots, err := bound.BindArguments([]ExternalArgument{
+		{Value: "report.xlsx"},
+		{Name: "mode", Value: int64(3)},
+	})
+	if err != nil {
+		t.Fatalf("bind positional-then-named arguments: %v", err)
+	}
+	if len(slots) != 4 {
+		t.Fatalf("got %d slots, want 4", len(slots))
+	}
+	if slots[0].Value != "report.xlsx" || slots[0].Missing || slots[0].Named {
+		t.Fatalf("positional fileName slot = %#v", slots[0])
+	}
+	if slots[1].Value != int64(3) || slots[1].Missing || !slots[1].Named {
+		t.Fatalf("named mode slot = %#v", slots[1])
+	}
+	if len(slots[0].SourceIndices) != 1 || slots[0].SourceIndices[0] != 0 ||
+		len(slots[1].SourceIndices) != 1 || slots[1].SourceIndices[0] != 1 {
+		t.Fatalf("source mapping = %#v / %#v", slots[0].SourceIndices, slots[1].SourceIndices)
+	}
+
+	omitted, err := bound.BindArguments([]ExternalArgument{{Value: "report.xlsx"}})
+	if err != nil {
+		t.Fatalf("bind omitted Optional default: %v", err)
+	}
+	if !omitted[1].Missing || !omitted[1].Parameter.Optional ||
+		!omitted[1].Parameter.HasDefault || omitted[1].Parameter.Default != int64(1) {
+		t.Fatalf("omitted Optional default metadata was lost: %#v", omitted[1])
+	}
+}
