@@ -231,3 +231,68 @@ func TestReadNativeSafeArrayBoundsRejectsZeroDimensionDescriptor(t *testing.T) {
 		t.Fatalf("bounds error=%v, want zero-dimension error", err)
 	}
 }
+
+
+func TestNativeAutomationSafeArrayElementRetriesFailedTemporaryVariantClear(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout.vt = uint16(AutomationVTI4)
+		*(*int32)(unsafe.Pointer(&layout.alignment)) = 42
+		return 0
+	}
+	var clearCalls, destroyCalls int
+	var clearedPointer uintptr
+	variantClearCall = func(pointer uintptr) uintptr {
+		clearCalls++
+		clearedPointer = pointer
+		if clearCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		return 0
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		destroyCalls++
+		if pointer != 0x44 {
+			t.Fatalf("SafeArrayDestroy pointer=%#x, want 0x44", pointer)
+		}
+		return 0
+	}
+
+	array := &NativeAutomationSafeArray{pointer: 0x44}
+	if _, err := array.Element(0); err == nil || !strings.Contains(err.Error(), "VariantClear SAFEARRAY element") {
+		t.Fatalf("Element error=%v, want temporary VariantClear failure", err)
+	}
+	if len(array.pendingScopes) != 1 {
+		t.Fatalf("pending cleanup scopes=%d, want 1", len(array.pendingScopes))
+	}
+	if clearCalls != 1 {
+		t.Fatalf("initial VariantClear calls=%d, want 1", clearCalls)
+	}
+	if err := array.Close(); err != nil {
+		t.Fatalf("Close should retry temporary cleanup: %v", err)
+	}
+	if clearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("clear calls=%d destroy calls=%d, want 2 and 1", clearCalls, destroyCalls)
+	}
+	if clearedPointer == 0 {
+		t.Fatal("VariantClear received a nil temporary VARIANT address")
+	}
+	if len(array.pendingScopes) != 0 || array.pointer != 0 || !array.closed {
+		t.Fatalf("cleanup state pending=%d pointer=%#x closed=%v", len(array.pendingScopes), array.pointer, array.closed)
+	}
+}
