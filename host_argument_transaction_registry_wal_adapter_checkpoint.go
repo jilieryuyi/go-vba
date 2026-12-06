@@ -8,26 +8,12 @@ func (r *WALHostArgumentTransactionOperationRegistry) Checkpoint() (uint64, erro
 	defer r.lock.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if err := r.walCheckpointAndRefresh(); err != nil {
-		return 0, err
-	}
-	return r.walSequence()
-}
-
-func (r *WALHostArgumentTransactionOperationRegistry) walCheckpointAndRefresh() error {
-	if _, err := r.wal.Checkpoint(); err != nil {
-		return err
-	}
-	return r.refreshLocked()
-}
-
-func (r *WALHostArgumentTransactionOperationRegistry) walSequence() (uint64, error) {
-	entries, err := r.wal.Entries()
+	sequence, err := r.wal.Checkpoint()
 	if err != nil {
 		return 0, err
 	}
-	if len(entries) == 0 {
-		return 0, nil
+	if err := r.refreshLocked(); err != nil {
+		return 0, err
 	}
-	return entries[len(entries)-1].Sequence, nil
+	return sequence, nil
 }
