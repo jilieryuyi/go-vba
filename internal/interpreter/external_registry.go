@@ -36,6 +36,9 @@ type pendingExternalObjectType struct {
 	baseType         string
 	sourceInterfaces []string
 	interfaceBases  []string
+	baseIdentity string
+	sourceInterfaceIdentities []string
+	interfaceBaseIdentities []string
 	definition       typelib.Type
 }
 
@@ -833,6 +836,22 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			externalType := &library.Types[typeIndex]
 		}
 	}
+	typeIdentityFor := func(target *typelib.Type) string {
+		if target == nil {
+			return ""
+		}
+		for _, candidateLibrary := range libraries {
+			for typeIndex := range candidateLibrary.Types {
+				if &candidateLibrary.Types[typeIndex] == target {
+					return (typelib.TypeIdentity{
+						Library: candidateLibrary.Identity, GUID: target.GUID,
+						Name: target.Name, Kind: target.Kind,
+					}).Key()
+				}
+			}
+		}
+		return ""
+	}
 	resolveInterfaceReference := func(declaring *typelib.Library, reference typelib.TypeReference, ownerName string) (*typelib.Type, error) {
 		nameKey := normalizeIdentifier(reference.Name)
 		if nameKey == "" {
@@ -885,6 +904,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				}
 				seenObjectTypes[key] = true
 				baseType := externalType.BaseType
+				baseIdentity := ""
 				if externalType.Kind == typelib.KindCoClass {
 					defaultReference := externalType.DefaultInterfaceRef
 					if defaultReference == nil && strings.TrimSpace(externalType.DefaultInterface) != "" {
@@ -915,11 +935,14 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 							return fmt.Errorf("external type library registration: CoClass %s cannot use source interface %q as its default interface", externalType.Name, target.Name)
 						}
 						baseType = target.Name
+						baseIdentity = typeIdentityFor(target)
 					}
 				}
 				interfaceBases := make([]string, 0, len(externalType.ImplementedInterfaces))
+				interfaceBaseIdentities := make([]string, 0, len(externalType.ImplementedInterfaces))
 				seenBases := make(map[string]bool)
 				sourceInterfaces := make([]string, 0, len(externalType.SourceInterfaces)+len(externalType.SourceInterfaceRefs))
+				sourceInterfaceIdentities := make([]string, 0, len(externalType.SourceInterfaces)+len(externalType.SourceInterfaceRefs))
 				seenSources := make(map[string]bool)
 				addSource := func(reference typelib.TypeReference) error {
 					target, err := resolveInterfaceReference(library, reference, "CoClass "+externalType.Name)
@@ -933,6 +956,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					}
 					seenSources[key] = true
 					sourceInterfaces = append(sourceInterfaces, target.Name)
+					sourceInterfaceIdentities = append(sourceInterfaceIdentities, typeIdentityFor(target))
 					return nil
 				}
 				for _, implemented := range externalType.ImplementedInterfaces {
@@ -950,6 +974,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					}
 					seenBases[baseKey] = true
 					interfaceBases = append(interfaceBases, baseKey)
+					interfaceBaseIdentities = append(interfaceBaseIdentities, typeIdentityFor(target))
 				}
 				for _, reference := range externalType.SourceInterfaceRefs {
 					if err := addSource(reference); err != nil { return err }
@@ -964,7 +989,8 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				typeIdentity := typelib.TypeIdentity{Library: library.Identity, GUID: externalType.GUID, Name: externalType.Name, Kind: externalType.Kind}
 				pendingObjectTypes = append(pendingObjectTypes, pendingExternalObjectType{
 					key: key, identityKey: typeIdentity.Key(), name: externalType.Name, baseType: normalizeIdentifier(baseType),
-					sourceInterfaces: sourceInterfaces, interfaceBases: interfaceBases, definition: *definition,
+					sourceInterfaces: sourceInterfaces, interfaceBases: interfaceBases, baseIdentity: baseIdentity,
+					sourceInterfaceIdentities: sourceInterfaceIdentities, interfaceBaseIdentities: interfaceBaseIdentities, definition: *definition,
 				})
 			}
 			for memberIndex := range externalType.Members {
@@ -1114,6 +1140,15 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		if current.externalSourceInterfaces == nil {
 			current.externalSourceInterfaces = make(map[string][]string)
 		}
+		if current.externalObjectBasesByIdentity == nil {
+			current.externalObjectBasesByIdentity = make(map[string]string)
+		}
+		if current.externalObjectInterfacesByIdentity == nil {
+			current.externalObjectInterfacesByIdentity = make(map[string][]string)
+		}
+		if current.externalSourceInterfacesByIdentity == nil {
+			current.externalSourceInterfacesByIdentity = make(map[string][]string)
+		}
 		for _, item := range pendingObjectTypes {
 			current.externalObjectTypes[item.key] = item.name
 			current.externalTypeDefinitions[item.key] = *item.definition.Clone()
@@ -1123,11 +1158,20 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			if item.baseType != "" {
 				current.externalObjectBases[item.key] = item.baseType
 			}
+			if item.baseIdentity != "" {
+				current.externalObjectBasesByIdentity[item.identityKey] = item.baseIdentity
+			}
 			if len(item.interfaceBases) > 0 {
 				current.externalObjectInterfaces[item.key] = append([]string(nil), item.interfaceBases...)
 			}
+			if len(item.interfaceBaseIdentities) > 0 {
+				current.externalObjectInterfacesByIdentity[item.identityKey] = append([]string(nil), item.interfaceBaseIdentities...)
+			}
 			if len(item.sourceInterfaces) > 0 {
 				current.externalSourceInterfaces[item.key] = append([]string(nil), item.sourceInterfaces...)
+			}
+			if len(item.sourceInterfaceIdentities) > 0 {
+				current.externalSourceInterfacesByIdentity[item.identityKey] = append([]string(nil), item.sourceInterfaceIdentities...)
 			}
 		}
 		if current.externalMembers == nil {
