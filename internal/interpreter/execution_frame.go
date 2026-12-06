@@ -25,7 +25,18 @@ type executionFrame struct {
 	resumeState       *resumeExecutionState
 }
 
-// cloneStatementSlice isolates the mutable slice backing array while keeping\n// AST nodes shared. Parsed AST nodes are treated as immutable during execution.\nfunc cloneStatementSlice(statements []ast.Statement) []ast.Statement {\n\tif len(statements) == 0 {\n\t\treturn nil\n\t}\n\tcloned := make([]ast.Statement, len(statements))\n\tcopy(cloned, statements)\n\treturn cloned\n}\n\nfunc cloneGoSubReturnFrames(frames []goSubReturnFrame) []goSubReturnFrame {
+// cloneStatementSlice isolates the mutable slice backing array while keeping
+// AST nodes shared. Parsed AST nodes are treated as immutable during execution.
+func cloneStatementSlice(statements []ast.Statement) []ast.Statement {
+	if len(statements) == 0 {
+		return nil
+	}
+	cloned := make([]ast.Statement, len(statements))
+	copy(cloned, statements)
+	return cloned
+}
+
+func cloneGoSubReturnFrames(frames []goSubReturnFrame) []goSubReturnFrame {
 	if len(frames) == 0 {
 		return nil
 	}
