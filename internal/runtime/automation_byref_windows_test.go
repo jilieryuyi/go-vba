@@ -1088,3 +1088,28 @@ func TestNativeAutomationByRefSyncIsIdempotentAfterSuccessfulWriteback(t *testin
 		t.Fatalf("close ByRef scope: %v", err)
 	}
 }
+
+func TestNativeAutomationUnknownByRefNullRoundTrip(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("unknown-byref-null", AutomationValue{VARTYPE: AutomationVTUnknown})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationOwnedByRefValue(cell, AutomationVTUnknown)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	if argument.VARTYPE() != AutomationVTUnknown|AutomationVTByRef {
+		t.Fatalf("VARTYPE = %#x, want VT_UNKNOWN|VT_BYREF", argument.VARTYPE())
+	}
+	if got := binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)); got != 0 {
+		t.Fatalf("initial IUnknown pointer = %#x, want NULL", got)
+	}
+	if err := argument.Sync(); err != nil { t.Fatal(err) }
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE != AutomationVTUnknown || value.Value != nil {
+		t.Fatalf("null IUnknown result = %#v", value)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
+
