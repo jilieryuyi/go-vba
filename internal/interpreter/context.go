@@ -2622,9 +2622,10 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			// entered and may mutate that same caller cell (for example Erase or
 			// ReDim of a dynamic array). Refresh direct storage cells here so
 			// declaration validation observes the value the callee will read.
-			// Proxy-backed l-values retain their argument-evaluation snapshot:
-			// rereading them here could invoke an external Property Get twice.
-			if argument.cell.readValue == nil {
+			// Side-effect-free local proxies (array elements and UDT fields) opt in
+			// to refresh; Host Property Get and indexed dispatch proxies do not,
+			// because rereading those could invoke external code twice.
+			if argument.cell.readValue == nil || argument.cell.refreshByRefValue {
 				current, currentErr := argument.cell.currentValue()
 				if currentErr != nil {
 					return runtime.Variant{}, fmt.Errorf("refresh ByRef argument %s: %w", parameter.Name, currentErr)
