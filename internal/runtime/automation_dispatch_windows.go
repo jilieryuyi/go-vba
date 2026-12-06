@@ -38,8 +38,8 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 	}
 	values := make([]AutomationValue, len(call.Parameters.Arguments))
 	byReferences := make([]*NativeAutomationByRefArgument, len(call.Parameters.Arguments))
-	aliases := make(map[any]*AutomationReferenceCell)
-	nativeByCell := make(map[*AutomationReferenceCell]*NativeAutomationByRefArgument)
+	aliases := make(map[any]AutomationReference)
+	nativeByCell := make(map[AutomationReference]*NativeAutomationByRefArgument)
 
 	// Resolve aliased ByRef inputs before allocating any native cells. If the
 	// same caller variable is passed to both [out] and [in,out] formals, the
@@ -122,14 +122,19 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			return nil, fmt.Errorf("encode DISPPARAMS argument %d: %w", i, err)
 		}
 		if argument.ByReference {
-			var cell *AutomationReferenceCell
+			var cell AutomationReference
 			identity, identityErr := dispatchReferenceIdentity(argument.Reference)
 			if identityErr != nil {
 				return nil, fmt.Errorf("identify ByRef argument %d: %w", i, identityErr)
 			}
 			cell = aliases[identity]
 			if cell == nil {
-				cell, err = NewAutomationReferenceCell(fmt.Sprintf("dispatch:%T:%v", identity, identity), encoded)
+				cellIdentity := fmt.Sprintf("dispatch:%T:%v", identity, identity)
+				if _, owned := argument.Reference.(*AutomationOwnedReferenceCell); owned {
+					cell, err = NewAutomationOwnedReferenceCell(cellIdentity, encoded)
+				} else {
+					cell, err = NewAutomationReferenceCell(cellIdentity, encoded)
+				}
 				if err != nil { return nil, err }
 				aliases[identity] = cell
 			}
@@ -141,7 +146,12 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			if baseType == AutomationVTEmpty {
 				if encoded.VARTYPE == AutomationVTEmpty { baseType = AutomationVTVariant } else { baseType = encoded.VARTYPE }
 			}
-			descriptor, err := AutomationByRefValue(cell, baseType)
+			var descriptor AutomationValue
+			if ownedCell, ok := cell.(*AutomationOwnedReferenceCell); ok {
+				descriptor, err = AutomationOwnedByRefValue(ownedCell, baseType)
+			} else {
+				descriptor, err = AutomationByRefValue(cell.(*AutomationReferenceCell), baseType)
+			}
 			if err != nil { return nil, fmt.Errorf("prepare ByRef argument %d: %w", i, err) }
 			values[i] = AutomationValue{VARTYPE:AutomationVTEmpty}
 			native := nativeByCell[cell]
