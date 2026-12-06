@@ -1948,3 +1948,11 @@ Next:
 - Commits: `a06d65e0`, `1b0f13c8`.
 - CI run `47597464748` (run 9507) failed both Go 1.23 jobs with `steps=null`; direct job-log retrieval returned BlobNotFound. No local Windows test or gofmt was run; treat tests as unverified.
 - Next: exercise the same scalar result cleanup retry through the full native IDispatch fixture, then cover VARIANTARG buffer partial-build ownership and SAFEARRAY transfer ordering for mixed BSTR/array arguments.
+
+
+## 2026-12-06 continuation — end-to-end scalar BSTR Invoke result cleanup
+
+- Extended the native IDispatch fixture to populate a scalar `pVarResult` VARIANT and added an end-to-end test for a BSTR result. The test executes `dispatch.Invoke`, injects one `VariantClear` failure after result decoding, and verifies the first scope Close reports it while the second retries and releases the result exactly once.
+- Commits: `802713a8`, `914e50f5`.
+- CI run `47597597841` (run 9511) again failed both Go 1.23 jobs with no steps/log URLs. Failed jobs were re-run, but no rerun result was confirmed at handoff. No local Windows test or gofmt was run; keep this regression unverified.
+- Next: audit `NativeAutomationVariantArgBuffer` build/transfer/close ordering for mixed BSTR and SAFEARRAY arguments, especially a later marshal failure after an earlier array has transferred into the contiguous rgvarg buffer.
