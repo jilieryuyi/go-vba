@@ -307,6 +307,14 @@ func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
 	}
 	source := r.owner
 	if source == target {
+		if source == nil {
+			return nil
+		}
+		source.mu.Lock()
+		defer source.mu.Unlock()
+		if source.closed || source.closing {
+			return errors.New("Automation resource scope is closing or already closed")
+		}
 		return nil
 	}
 	if source != nil {
