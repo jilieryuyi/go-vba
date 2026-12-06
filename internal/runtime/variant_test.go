@@ -1703,3 +1703,21 @@ func TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren(t *testing.
 		t.Fatalf("successful sibling was released again: %d attempts, want 1", succeeded.closes)
 	}
 }
+
+
+func TestDirectContainerCopySharesCleanupStateCreatedAtConstruction(t *testing.T) {
+	state := &retryCloseState{failuresRemaining:1}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Nothing())
+	if err != nil { t.Fatal(err) }
+	alias := array // A Go value copy made before the first cleanup failure.
+	if err := array.SetElement(0, ObjectValue(&retryCloseOwnedObject{state:state})); err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, Nothing()); err == nil {
+		t.Fatal("replacement should report transient release failure")
+	}
+	if err := CloseOwnedObjectReferences(alias); err != nil {
+		t.Fatalf("pre-existing direct copy did not share cleanup state: %v", err)
+	}
+	if state.closes != 2 {
+		t.Fatalf("release attempts through pre-existing alias = %d, want 2", state.closes)
+	}
+}
