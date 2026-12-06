@@ -13313,3 +13313,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - CI status is pending inspection for the latest test commit; do not infer test success from a commit alone.
 
 - CI for test commit `7ea39b6d` completed with failure in both Linux `Test (Go 1.23)` and Windows `Windows native Automation (Go 1.23)` (run `47644687018`). GitHub returned `steps: null` for both jobs, so the failing step and test output cannot be identified from the available result. The workflow definition confirms formatting, Go tests, and vet are among the checks; no specific failing check is inferred.
+
+
+## 2026-12-06 continuation — deterministic Environment teardown
+
+- `4a212421` adds an explicit declaration-order registry to `Environment`. `Close()` now releases owned variable cells in reverse declaration order instead of relying on randomized Go map iteration.
+- Bound ByRef aliases are excluded from the registry and remain borrowed. A deterministic reverse-key fallback handles any internally installed owned cell not registered through the normal declaration path.
+- `36727d36` adds `TestEnvironmentCloseUsesReverseDeclarationOrderAndRetriesInThatOrder`, verifying both the initial cleanup and a later retry use C, B, A order after a transient failure.
+- The latest CI result for this test commit is recorded separately after checking GitHub Actions; test execution is not assumed from commit creation.
