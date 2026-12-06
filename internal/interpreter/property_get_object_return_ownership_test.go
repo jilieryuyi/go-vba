@@ -665,6 +665,7 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefErrorUnwinds(t *testing.T) 
 	if err != nil { t.Fatalf("create sink: %v", err) }
 	if err := ctx.DeclareVariable("factory", factory); err != nil { t.Fatal(err) }
 	if err := ctx.DeclareVariable("sink", sink); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil { t.Fatal(err) }
 	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = sourceObject")); err != nil { t.Fatalf("initialize factory: %v", err) }
 	if err := ctx.Execute(parseStatementsForContext(
 		"On Error Resume Next\n" +
