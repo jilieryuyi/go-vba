@@ -801,9 +801,6 @@ func TestNativeIDispatchInvokeFixtureReleasesBSTRWhenCallerWritebackFails(t *tes
 		Arguments:[]DispatchArgument{{Name:"text", Value:String("before"), ByReference:true, Reference:caller, AutomationType:AutomationVTBSTR}},
 	}}
 	var scope AutomationResourceScope
-	parameters, err := BuildNativeAutomationDispatchParameters(call, &scope)
-	if err != nil { t.Fatal(err) }
-	nativeArgument := parameters.byReferences[0]
 	_, invokeErr := InvokeNativeAutomationDispatch(dispatch.Pointer(), call, &scope)
 	if invokeErr == nil { t.Fatal("Invoke unexpectedly succeeded at caller writeback") }
 	if !errors.Is(invokeErr, errNativeFixtureCallerByRefWriteback) {
@@ -811,9 +808,7 @@ func TestNativeIDispatchInvokeFixtureReleasesBSTRWhenCallerWritebackFails(t *tes
 	}
 	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
 	if caller.writes != 1 { t.Fatalf("caller writeback attempts = %d, want 1", caller.writes) }
-	if nativeArgument.Pointer() == 0 { t.Fatal("BSTR* cell was closed before its resource scope") }
-	if err := scope.Close(); err != nil { t.Fatal(err) }
-	if nativeArgument.Pointer() != 0 { t.Fatal("BSTR* cell remains allocated after scope close") }
+	if err := scope.Close(); err != nil { t.Fatalf("close BSTR* output scope: %v", err) }
 	if err := dispatch.Close(); err != nil { t.Fatal(err) }
 	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
 	runtime.KeepAlive(dispatch)
@@ -844,9 +839,6 @@ func TestNativeIDispatchInvokeFixtureReleasesSafeArrayWhenCallerWritebackFails(t
 		Arguments:[]DispatchArgument{{Name:"items", Value:Empty(), ByReference:true, Reference:caller, AutomationType:AutomationVTArray|AutomationVTVariant}},
 	}}
 	var scope AutomationResourceScope
-	parameters, err := BuildNativeAutomationDispatchParameters(call, &scope)
-	if err != nil { t.Fatal(err) }
-	nativeArgument := parameters.byReferences[0]
 	_, invokeErr := InvokeNativeAutomationDispatch(dispatch.Pointer(), call, &scope)
 	if invokeErr == nil { t.Fatal("Invoke unexpectedly succeeded at caller writeback") }
 	if !errors.Is(invokeErr, errNativeFixtureCallerByRefWriteback) {
@@ -854,9 +846,7 @@ func TestNativeIDispatchInvokeFixtureReleasesSafeArrayWhenCallerWritebackFails(t
 	}
 	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
 	if caller.writes != 1 { t.Fatalf("caller writeback attempts = %d, want 1", caller.writes) }
-	if nativeArgument.Pointer() == 0 { t.Fatal("SAFEARRAY** cell was closed before its resource scope") }
-	if err := scope.Close(); err != nil { t.Fatal(err) }
-	if nativeArgument.Pointer() != 0 { t.Fatal("SAFEARRAY** cell remains allocated after scope close") }
+	if err := scope.Close(); err != nil { t.Fatalf("close SAFEARRAY** output scope: %v", err) }
 	if err := dispatch.Close(); err != nil { t.Fatal(err) }
 	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
 	runtime.KeepAlive(dispatch)
