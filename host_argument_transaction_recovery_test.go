@@ -32,6 +32,7 @@ func TestValidateHostArgumentTransactionRecoveryRequest(t *testing.T) {
 	}{
 		{name:"empty domain", domain:" ", id:validID, fingerprint:validFingerprint, want:ErrInvalidHostArgumentOperationID},
 		{name:"empty ID", domain:"workbook", id:" ", fingerprint:validFingerprint, want:ErrInvalidHostArgumentOperationID},
+		{name:"untrimmed ID", domain:"workbook", id:" operation-1 ", fingerprint:validFingerprint, want:ErrInvalidHostArgumentOperationID},
 		{name:"short fingerprint", domain:"workbook", id:validID, fingerprint:"abcd", want:ErrInvalidHostArgumentTransactionFingerprint},
 		{name:"uppercase fingerprint", domain:"workbook", id:validID, fingerprint:"0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF", want:ErrInvalidHostArgumentTransactionFingerprint},
 		{name:"non hexadecimal fingerprint", domain:"workbook", id:validID, fingerprint:"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", want:ErrInvalidHostArgumentTransactionFingerprint},
