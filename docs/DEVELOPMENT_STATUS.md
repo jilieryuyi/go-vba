@@ -13378,3 +13378,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `docs/DEVLOG_2026-12-06_AUTOMATION_CLONE_ROLLBACK.md`.
 - Important remaining limitation: the error is now visible, but this failed-clone path still does not expose a retained retry handle for a wrapper whose rollback Release failed. A subsequent ownership-transaction improvement should preserve that resource for retry rather than merely reporting the failure.
 - Validation pending actual runner allocation and executed Go steps.
+
+
+---
+
+## 2026-12-06 continuation — retained Automation clone rollback
+
+- Reworked `CloneOwnedAutomationValue` to use one acquisition ledger across nested SAFEARRAY cloning. The top-level operation now owns rollback for the complete clone tree.
+- Acquired COM wrappers are rolled back in reverse acquisition order. Successfully released wrappers are discarded from the rollback set; failed releases are retained in an `AutomationResourceScope`.
+- Added typed `AutomationCloneError`, discoverable through `errors.As`, with `RetryCleanup()` for failed rollback releases. The original clone failure and rollback failures remain discoverable in the error chain.
+- Added `TestCloneOwnedAutomationValueRetainsFailedRollbackForRetry` to prove successful cleanup is not repeated, failed cleanup remains retryable, and completed retries are idempotent.
+- Added `docs/DEVLOG_2026-12-06_RETAINED_CLONE_ROLLBACK.md`.
+- Validation remains pending actual Go runner allocation and executed steps.
