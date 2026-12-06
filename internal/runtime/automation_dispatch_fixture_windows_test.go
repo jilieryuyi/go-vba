@@ -1376,3 +1376,36 @@ func TestNativeIDispatchInvokeUnknownAddRefFailureStillClearsResultVariant(t *te
 	runtime.KeepAlive(resultObject)
 	runtime.KeepAlive(serverObject)
 }
+
+
+func TestNativeAutomationUnknownReferenceReleaseLookupFailureCanRetry(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	// Give the wrapper its own reference and a private vtable copy so this
+	// test cannot mutate the shared fixture vtable used by parallel tests.
+	object.references++
+	var privateVTable [7]uintptr
+	copy(privateVTable[:], unsafe.Slice((*uintptr)(unsafe.Pointer(object.vtable)), len(privateVTable)))
+	object.vtable = uintptr(unsafe.Pointer(&privateVTable[0]))
+	reference, err := AdoptNativeAutomationUnknownReference(pointer)
+	if err != nil { t.Fatal(err) }
+	release := privateVTable[2]
+	privateVTable[2] = 0
+	if err := reference.Close(); err == nil || !strings.Contains(err.Error(), "Release vtable entry is NULL") {
+		t.Fatalf("first Close error=%v, want missing Release entry", err)
+	}
+	if reference.Pointer() != pointer || object.references != 2 {
+		t.Fatalf("after failed Release lookup: pointer=%#x refs=%d, want pointer %#x refs=2", reference.Pointer(), object.references, pointer)
+	}
+	privateVTable[2] = release
+	if err := reference.Close(); err != nil { t.Fatalf("retry Close after restoring Release entry: %v", err) }
+	if reference.Pointer() != 0 || object.references != 1 {
+		t.Fatalf("after successful retry: pointer=%#x refs=%d, want pointer 0 refs=1", reference.Pointer(), object.references)
+	}
+	if err := reference.Close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
+	if object.references != 1 { t.Fatalf("reference count after repeated Close=%d, want 1", object.references) }
+	runtime.KeepAlive(reference)
+	runtime.KeepAlive(privateVTable)
+	runtime.KeepAlive(object)
+}
