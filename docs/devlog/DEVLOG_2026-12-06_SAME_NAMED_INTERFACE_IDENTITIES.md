@@ -41,3 +41,11 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - The name graph now preserves its first edge for duplicate interface names instead of allowing later libraries to overwrite it.
 - Added a regression that detects an inheritance cycle between two same-named interfaces from different Type Libraries.
 - Commits: `ccce9d34` (identity graph validation), `891b4542` (cycle regression).
+
+## Identity-aware default-member resolution
+
+- `registeredExternalDefaultMember` now starts from the object's canonical TypeIdentity and reads the matching type definition from the identity index.
+- Default-member search traverses the identity-keyed base and implemented-interface edges in deterministic breadth-first order.
+- An object that exposes an explicit type identity no longer falls back to a same-named type's default member when no identity-graph match exists.
+- The same-named interface regression now marks `Run` as a default member and checks both explicit `sharedX.Run()` dispatch and implicit `sharedX()` dispatch.
+- Commits: `283418ef` (identity-aware default lookup), `daffbc91` (regression), `4461651a` (identity graph traversal).
