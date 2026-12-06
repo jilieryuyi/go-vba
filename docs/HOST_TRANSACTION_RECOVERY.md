@@ -209,3 +209,19 @@ This is a composition utility, not a durable implementation. With `MemoryHostArg
 - `Resolve` delegates to a recovery capability and remains read-only with respect to VBA execution and Host business data.
 
 The request envelope does not execute a procedure and is not a substitute for an idempotent coordinator Begin. The caller must ensure metadata is canonical and must reuse the same OperationID only for the same logical operation. The exported slices mean the value is immutable by convention; validation detects content changes before Reserve/Resolve.
+
+
+## 15. Optional idempotent coordinator Begin contract (implemented API)
+
+GoVBA now exposes an opt-in `HostArgumentTransactionIdempotentCoordinator` extension without changing the legacy `HostArgumentTransactionCoordinator` interface. Its `BeginHostArgumentTransaction` receives the caller's stable OperationID and the canonical request fingerprint together with the domain and location set.
+
+The response is a `HostArgumentTransactionBeginResult`:
+
+- Prepared or CommitDecided must return a transaction handle attached to that exact operation.
+- Committed or Aborted must return no transaction handle and the original terminal resolution.
+- Unknown must return no transaction handle. The caller must Resolve/reconcile; it must not interpret Unknown as permission to execute VBA again.
+- The returned resolution must echo the exact OperationID and fingerprint.
+
+`HostArgumentTransactionOperationRequest.Begin` validates the request, checks the coordinator identity, normalizes nil context, invokes only the optional idempotent method, and validates the response shape. It deliberately never falls back to legacy `Begin`, because silently dropping the idempotency key would invalidate retry safety.
+
+This is an adapter-facing API contract and request-level helper only. The existing Session invocation path still calls the legacy coordinator Begin. The optional interface is not yet connected to interpreter transaction scope or a new Session invocation method. Production adapters must implement durable atomic reservation/publication themselves; the in-memory registry remains unsuitable for crash recovery.
