@@ -186,3 +186,42 @@ func TestImplementedInterfaceIdentityIsProjectScoped(t *testing.T) {
 		t.Fatalf("interface projection changed concrete identity: got %q, want %q", got, firstObject.VBATypeIdentity())
 	}
 }
+
+func TestRegisterClassModuleWithProjectQualifiedImplements(t *testing.T) {
+	library := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	consumer := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := library.RegisterClassModuleWithIdentity("LIBRARY-PROJECT", &ast.Module{
+		Name: "IReader", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatalf("register referenced interface: %v", err)
+	}
+	if err := consumer.RegisterProjectReference("LibraryAlias", library); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
+	implementation := &ast.Module{
+		Name: "ReaderAdapter", Kind: ast.ClassModule,
+		Implements: []string{"LibraryAlias.IReader"},
+	}
+	if err := consumer.RegisterClassModuleWithIdentity("CONSUMER-PROJECT", implementation); err != nil {
+		t.Fatalf("register class with qualified Implements: %v", err)
+	}
+	value, err := consumer.NewClassInstanceByIdentity("CONSUMER-PROJECT", "ReaderAdapter")
+	if err != nil {
+		t.Fatalf("construct ReaderAdapter: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read ReaderAdapter: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("object type = %T, want *classInstance", object)
+	}
+	want := classDefinitionIdentityKey("LIBRARY-PROJECT", "IReader")
+	if !instance.ImplementsVBATypeIdentity(want) {
+		t.Fatalf("ReaderAdapter does not implement referenced interface identity %q", want)
+	}
+	if instance.ImplementsVBATypeIdentity(classDefinitionIdentityKey("CONSUMER-PROJECT", "IReader")) {
+		t.Fatal("ReaderAdapter incorrectly claims a same-named local interface")
+	}
+}
