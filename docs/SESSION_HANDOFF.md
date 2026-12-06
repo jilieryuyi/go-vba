@@ -1771,3 +1771,12 @@ Next:
 - No local Go test was executed. CI must be checked for commit `9074fcf3`; no pass claim is made.
 - Next: inspect native Automation writeback failure handling (`AutomationDispatchReferenceSet.WriteBack` and compensation) against the host-neutral immediate-write contract, then add tests for multi-ByRef partial writeback failure and compensation failure where distinct behavior is observable.
 - Detailed record: `docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md`.
+
+
+## 2026-12-06 continuation — native Automation compensation failure
+
+- Added `TestAutomationDispatchReferenceSetReportsCompensationFailure` to `internal/runtime/automation_dispatch_reference_test.go` (commits `428618a6` and import fix `3e4da3df`). It simulates a successful first caller write, a failing second write, and a failing compensation of the first write.
+- The test checks the combined error includes compensation failure, the first caller location remains partially updated when restoration fails, and the second location retains its original value. The contract is best-effort compensation, not guaranteed atomicity.
+- No local Go test was executed. Check CI for `3e4da3df` and report missing job logs as inconclusive, not as a source failure diagnosis.
+- Prior iteration also added ByRef conversion failure coverage and confirmed explicit omitted-placeholder syntax maps to the existing Missing sentinel; details are in `docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md`.
+- Next: inspect Windows native Automation call sequencing to determine precisely when `SyncByReferences` and `WriteBack` run on Invoke failure/success, then add a platform-independent contract test or Windows-specific regression only where a distinct path is missing.
