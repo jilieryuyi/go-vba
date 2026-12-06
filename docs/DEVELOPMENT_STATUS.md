@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — recursive Property Get ByRef index error unwind
+
+- Added `TestIndexedPropertyGetByRefIndexSurvivesRecursiveErrorUnwind` in commit `911da6b1` (declaration-slice correction in `fa2b732e`).
+- A ByRef index enters an indexed Property Get, is forwarded through three recursive activations, and is incremented before the deepest activation raises. Caller Resume Next must retain index=43, leave the failed result target unchanged, preserve Err metadata, and restore frames/handler state.
+- Added `docs/DEVLOG_2026-12-06_PROPERTY_GET_RECURSIVE_BYREF_ERROR.md` in commit `1fa9381b`.
+- Validation pending: no local Go test execution is available in this workflow. CI status is not a code-test result unless runner steps actually execute.
+
+---
+
 ## 2026-12-06 continuation — recursive ByRef and parenthesized temporary isolation
 
 - Added `TestRecursiveMixedByRefAndParenthesizedByRefTemporaryStayIsolatedOnError` in commit `bd2e7d38`.
