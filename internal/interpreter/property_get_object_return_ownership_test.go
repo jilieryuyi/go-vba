@@ -615,3 +615,81 @@ func TestIndexedPropertySetReplacementReleasesDisplacedObject(t *testing.T) {
 		t.Fatalf("new object references unbalanced: AddRef=%d Release=%d", newState.clones, newState.releases)
 	}
 }
+
+// An object-valued Property Get used as an indexed Property Set's ByRef value
+// must remain a temporary argument: a nested ByRef consumer may clear it and
+// raise an error, but must not corrupt the property's backing field or leak
+// the getter result during Resume Next unwinding.
+func TestIndexedPropertySetGetterTemporaryNestedByRefErrorUnwinds(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
+	factoryModule := &ast.Module{
+		Name: "IndexedByRefGetterTemporaryFactory",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue")},
+			&ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set mValue = newValue")},
+		},
+	}
+	helpers := &ast.Module{
+		Name: "IndexedByRefGetterTemporaryHelpers",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "ClearAndRaiseIndexedValue",
+				Parameters: []*ast.Parameter{{Name: "target", Type: objectType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set target = Nothing\nErr.Raise 761, \"indexed.property.set.byref\", \"nested setter consumer failed\""),
+			},
+		},
+	}
+	sinkModule := &ast.Module{
+		Name: "IndexedByRefGetterTemporarySink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}, {Name: "newValue", Type: objectType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("ClearAndRaiseIndexedValue newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{factoryModule, sinkModule}); err != nil { t.Fatalf("register classes: %v", err) }
+	if err := ctx.RegisterModule(helpers); err != nil { t.Fatalf("register helpers: %v", err) }
+	state := &environmentOwnedObjectState{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil { t.Fatal(err) }
+	factory, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefGetterTemporaryFactory"))
+	if err != nil { t.Fatalf("create factory: %v", err) }
+	sink, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefGetterTemporarySink"))
+	if err != nil { t.Fatalf("create sink: %v", err) }
+	if err := ctx.DeclareVariable("factory", factory); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sink", sink); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = sourceObject")); err != nil { t.Fatalf("initialize factory: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"Set sink.Child(1) = factory.Value\n" +
+			"continued = 1",
+	)); err != nil { t.Fatalf("Resume Next should handle nested ByRef setter error: %v", err) }
+	if value, resolveErr := ctx.Resolve("continued"); resolveErr == nil {
+		if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+			t.Fatalf("continued = %v, %v; want 1", value, valueErr)
+		}
+	} else {
+		t.Fatalf("resolve continuation marker: %v", resolveErr)
+	}
+	assertErrMetadata(t, ctx, 761, "nested setter consumer failed", "indexed.property.set.byref")
+	assertProcedureFrameRestored(t, ctx)
+	if live := state.clones - state.releases; live != 2 {
+		t.Fatalf("live object references after nested setter failure = %d (AddRef=%d Release=%d); want source + factory field only", live, state.clones, state.releases)
+	}
+	if err := ctx.Execute(parseStatementsForContext("continued = 2")); err != nil {
+		t.Fatalf("execute after recovered setter error: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("factory.Value"))
+	if err != nil { t.Fatalf("read factory property after setter failure: %v", err) }
+	if value.Kind() != runtime.ObjectKind { t.Fatalf("factory.Value kind = %s; want Object", value.Kind()) }
+	if err := runtime.CloseOwnedObjectReferences(value); err != nil { t.Fatalf("release factory getter result: %v", err) }
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if state.clones != state.releases { t.Fatalf("object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases) }
+}
