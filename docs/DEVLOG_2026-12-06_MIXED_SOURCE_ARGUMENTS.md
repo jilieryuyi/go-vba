@@ -119,3 +119,12 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - This directly covers the previously identified ownership gap in test coverage. It does not establish BSTR/SAFEARRAY cleanup behavior, which remains the next audit target.
 - No local Windows Go test was run. Workflow lookup for this commit returned no run; keep the regression unverified.
 - Next: add failure-path ownership tests for SAFEARRAY and BSTR output cells, then audit VARIANT output conversion for partial ownership if decoding fails midway.
+
+
+## 2026-12-06 continuation — BSTR and SAFEARRAY ByRef writeback-failure cleanup
+
+- Added two Windows/amd64 native IDispatch fixture regressions in `internal/runtime/automation_dispatch_fixture_windows_test.go` (commit `70893874`): `TestNativeIDispatchInvokeFixtureReleasesBSTRWhenCallerWritebackFails` and `TestNativeIDispatchInvokeFixtureReleasesSafeArrayWhenCallerWritebackFails`.
+- Both exercise the production `InvokeNativeAutomationDispatch` path with a COM fixture that replaces the native output pointer. Caller storage rejects publication with the stable writeback sentinel. The tests assert the caller error remains discoverable with `errors.Is`, the fixture executed without an internal error, exactly one caller write was attempted, and the Automation scope closes without cleanup errors. The BSTR case includes embedded NUL and non-ASCII text; the SAFEARRAY case includes non-zero lower bounds and mixed scalar/BSTR elements.
+- These tests cover scope-owned BSTR/SAFEARRAY output cells after failed caller publication. They do not independently prove allocator-level absence of leaks; that still requires Windows execution or deeper instrumentation.
+- CI run `47594848161` failed both Go 1.23 jobs. GitHub returned `steps=null` and no job logs, so this is inconclusive and does not establish whether compilation/tests ran. No local Windows test was run. Keep the batch unverified.
+- Next: inspect VARIANT* result conversion failure and ensure a successfully populated native VARIANT is always cleared by the scope, including unsupported VARTYPE and malformed SAFEARRAY element cases. Add a fixture where the Invoke result is deliberately unsupported and assert scope cleanup; then audit SAFEARRAY element decode/VariantClear ordering.
