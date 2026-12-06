@@ -3000,3 +3000,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Devlog updated in commit `1ef63401`.
 - No local Go tests were run. CI must provide usable runner steps/logs before this batch can be called verified.
 - Next: cover duplicate named arguments and positional-after-named syntax through Property Let/Set integration, then test that invalid ByRef argument types are rejected before setter body execution and without caller writeback.
+
+---
+
+## 2026-12-06 continuation — indexed setter argument ordering
+
+- Added `TestIndexedPropertySetterInvalidArgumentOrderingDoesNotEvaluateExpressions` in commit `f1621722`.
+- Covers duplicate named index slots and positional-after-named syntax for both Property Let and Property Set.
+- Side-effect counter includes each index function and the Property Set final object expression; every invalid call must fail with `ErrWrongNumberOfArguments` while the counter stays zero.
+- Devlog updated in this batch.
+- Test status is pending CI; do not report it as passing until runner output is available.
+- Next: investigate ByRef conversion/writeback semantics when an indexed setter fails during argument binding or execution, and verify cleanup/error-state restoration.
