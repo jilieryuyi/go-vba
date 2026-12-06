@@ -35,6 +35,7 @@ const (
 	hostArgumentTransactionCommitted
 	hostArgumentTransactionRolledBack
 	hostArgumentTransactionBeginFailed
+	hostArgumentTransactionRollbackFailed
 )
 
 type hostArgumentTransactionScope struct {
@@ -293,12 +294,20 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 
 func (s *hostArgumentTransactionScope) rollback() (err error) {
 		if s == nil || s.state != hostArgumentTransactionActive || s.closeAttempted { return nil }
-	s.state = hostArgumentTransactionRolledBack
 	defer func() {
-		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("Rollback", recovered, false) }
+		if recovered := recover(); recovered != nil {
+			s.state = hostArgumentTransactionRollbackFailed
+			err = hostTransactionPanicError("Rollback", recovered, false)
+		}
 	}()
 	cleanupContext := context.WithoutCancel(s.ctx)
-	return s.transaction.Rollback(cleanupContext)
+	err = s.transaction.Rollback(cleanupContext)
+	if err != nil {
+		s.state = hostArgumentTransactionRollbackFailed
+		return err
+	}
+	s.state = hostArgumentTransactionRolledBack
+	return nil
 }
 
 func (s *hostArgumentTransactionScope) close() (err error) {
