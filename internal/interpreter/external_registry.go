@@ -485,17 +485,33 @@ func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, boun
 	if err != nil {
 		return runtime.Variant{}, true, err
 	}
-	value, err := invokeExternalDispatchSafely(invoker, request)
-	if err == nil && (request.InvokeKind == runtime.DispatchInvokeMethod || request.InvokeKind == runtime.DispatchInvokePropertyGet) {
-		value, err = c.projectExternalDispatchResult(value, bound)
-	}
-	if errors.Is(err, ErrExternalDispatchPanic) {
-		if request.HasDISPID {
-			err = fmt.Errorf("external dispatch %s.%s (DISPID %d, %s): %w", request.TypeName, request.MemberName, request.DISPID, request.InvokeKind, err)
-		} else {
-			err = fmt.Errorf("external dispatch %s.%s (%s): %w", request.TypeName, request.MemberName, request.InvokeKind, err)
+	temporaryArguments := make([]runtime.Variant, 0, len(slots)*2)
+	for _, slot := range slots {
+		if !slot.Missing {
+			if value, ok := slot.Value.(runtime.Variant); ok {
+				temporaryArguments = append(temporaryArguments, value)
+			}
+		}
+		for _, raw := range slot.Variadic {
+			if value, ok := raw.(runtime.Variant); ok {
+				temporaryArguments = append(temporaryArguments, value)
+			}
 		}
 	}
+	value, err := c.invokeHostMemberCall(temporaryArguments, func() (runtime.Variant, error) {
+		result, invokeErr := invokeExternalDispatchSafely(invoker, request)
+		if invokeErr == nil && (request.InvokeKind == runtime.DispatchInvokeMethod || request.InvokeKind == runtime.DispatchInvokePropertyGet) {
+			result, invokeErr = c.projectExternalDispatchResult(result, bound)
+		}
+		if errors.Is(invokeErr, ErrExternalDispatchPanic) {
+			if request.HasDISPID {
+				invokeErr = fmt.Errorf("external dispatch %s.%s (DISPID %d, %s): %w", request.TypeName, request.MemberName, request.DISPID, request.InvokeKind, invokeErr)
+			} else {
+				invokeErr = fmt.Errorf("external dispatch %s.%s (%s): %w", request.TypeName, request.MemberName, request.InvokeKind, invokeErr)
+			}
+		}
+		return result, invokeErr
+	})
 	return value, true, err
 }
 
