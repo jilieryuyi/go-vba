@@ -94,3 +94,10 @@ The recent GitHub Actions runs report both Linux and Windows jobs as failed. The
 - Added regressions for all-or-nothing staging after a later member is invalid and successful multi-cell commit with alias deduplication.
 - Updated Windows native ByRef synchronization to publish concrete `AutomationReferenceCell` results through one ordinary-reference transaction instead of calling `Write` once per cell. Custom `AutomationReference` implementations without a concrete transaction adapter retain the compatibility write path.
 - Important remaining boundary: ordinary and owned-resource cells still use separate transaction implementations and are currently committed in separate phases. This does not yet provide atomicity across a mixed ordinary/owned call. Also, the Windows adapter currently constructs these result transactions during synchronization, after native Invoke; preserving pre-Invoke snapshots across the full native call is the next required correction.
+
+## Pre-Invoke ByRef snapshots
+
+- `BuildNativeAutomationDispatchParameters` now gathers all concrete ordinary and owned reference cells after native argument construction and opens their transactions before returning DISPPARAMS to the caller. This moves version capture to the pre-Invoke boundary.
+- `SyncByReferences` stages decoded native results into those retained transactions instead of taking fresh snapshots after Invoke. A concurrent write between DISPPARAMS construction and result synchronization now produces a transaction conflict rather than being silently overwritten.
+- Added a Windows regression that mutates an ordinary reference cell after Build and verifies Sync reports a conflict and preserves the concurrent value.
+- Transactions are still committed in two phases (owned-resource first, ordinary second). Mixed ordinary/owned all-or-nothing publication is not yet guaranteed; a unified commit coordinator remains the next task. Build-time snapshot acquisition also requires careful cleanup handling if a later native-call setup step aborts without invoking Sync; lifecycle cleanup must own those open transaction snapshots.
