@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — strengthen GoTo -1 handler re-entry assertions
+
+- Fixed the new regression program's newline escaping in commit `69f6d044`; the source now passes actual multiline VBA input to the parser.
+- Consolidated redundant standalone assertions into the existing `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError`, strengthened in `cdde901e`: after `On Error GoTo -1`, the same configured handler handles a second error, and the test checks `Err.Number`, `Err.Source`, and `Err.Description`.
+- Updated the compatibility note in `2383a258`; it distinguishes re-entry while the procedure is active from state cleanup after an error unwinds out of the activation.
+- Validation remains pending. Run `47630634397` failed with empty job steps on both Linux and Windows; no Go test command was observed.
+
+---
+
 ## 2026-12-06 continuation — On Error -1 compatibility note refinement
 
 - Follow-up formatting commit: `9000bb48`; compatibility note refined in `547b9c52`.
