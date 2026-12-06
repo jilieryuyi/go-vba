@@ -1,3 +1,6 @@
+
+
+CI follow-up: Actions run `47687530664` for main head `8e4f0c9d` completed with both Linux Go 1.23 tests and Windows native Automation jobs unassigned (`runner_id=0`, empty steps). No test command ran; this is an infrastructure allocation failure, not a code test result.
 ## 2026-12-07 continuation — block Context.Close during Host ByRef callbacks
 
 - `EvaluationContext.Close` now treats `hostArgumentInvocationActive` as an active execution boundary, returning `ErrResetDuringExecution` instead of tearing down the context from inside a Host adapter callback.
