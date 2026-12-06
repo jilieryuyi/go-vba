@@ -154,24 +154,35 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		// exports between the local module and owning project scopes.
 		if imported := moduleScope.LookupAll(name); len(imported) > 0 {
 			var typeSymbols []*Symbol
+			hasNonType := false
 			for _, candidate := range imported {
 				if candidate == nil {
 					continue
 				}
 				switch candidate.Kind {
 				case ExternalTypeSymbol:
-					if len(imported) != 1 {
-						return ResolvedType{}, fmt.Errorf("%w: %s", ErrAmbiguousType, name)
-					}
-					return resolvedExternalType(candidate)
+					typeSymbols = append(typeSymbols, candidate)
 				case EnumSymbol, UserTypeSymbol, ClassSymbol:
 					typeSymbols = append(typeSymbols, candidate)
+				default:
+					hasNonType = true
 				}
 			}
+			// The imported name group is a single precedence layer. Do not
+			// discard non-type exports when deciding whether that name can
+			// denote a type; doing so would hide cross-module name collisions.
+			if hasNonType {
+				if len(typeSymbols) > 0 || len(imported) > 1 {
+					return ResolvedType{}, fmt.Errorf("%w: %s", ErrAmbiguousType, name)
+				}
+				return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
+			}
 			if len(typeSymbols) > 0 {
+				if len(typeSymbols) == 1 && typeSymbols[0].Kind == ExternalTypeSymbol {
+					return resolvedExternalType(typeSymbols[0])
+				}
 				return resolvedDeclaredType(name, typeSymbols)
 			}
-			// An imported non-type name shadows lower-priority project types.
 			return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
 		}
 	}
