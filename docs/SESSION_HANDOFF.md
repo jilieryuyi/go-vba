@@ -4453,3 +4453,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Verifies final value is one complete winner, version advances once, and both transaction handles close once.
 - Test commit: `f64e0949d62aa5ccf2db1c571396ba2bf9b48710`; devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_CONCURRENT_OVERLAP.md` (commit `78729153dd945681f6de76bb0bc1dd76244d0cf6`); adapter matrix commit: `fefc1a5b736bef87c38198f76bb21c810ed49a26`.
 - Test-only conformance coverage. Runner-backed verification remains pending.
+
+
+## 2026-12-07 continuation — terminal and closed-state contract
+
+- Extended the synchronized conformance transaction with a closed state; Read/Stage/Commit/Rollback reject use after Commit, Rollback, conflict, or Close, and duplicate Close is rejected.
+- Added `TestHostTransactionRejectsOperationsAfterTerminalStateAndClose` for successful Commit, Rollback, and typed conflict terminal paths.
+- Test commits: `1f43707253b3951217fa95b94ce7ef616973cdb8` and `94f2bf05e7eefe13bfc0ce6de33b01957f77d92e`; devlog: `90c97080ded6fa57b892f828bd2b20fb584c0451`.
+- This is adapter conformance test-double coverage, not a production state-machine change. Validation remains pending.
