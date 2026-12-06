@@ -631,6 +631,9 @@ func TestParseNumericLineLabels(t *testing.T) {
 		if !ok || !label.NumericLine || label.Name != tc.number {
 			t.Fatalf("%q: first statement = %#v, want numeric line label %s", tc.source, statements[0], tc.number)
 		}
+		if got := statements[1].(ast.ErlLineNode).GetErlLine(); got == 0 {
+			t.Fatalf("%q: following statement ErlLine = 0, want numeric label", tc.source)
+		}
 	}
 }
 
@@ -642,5 +645,20 @@ func TestParseIdentifierLabelIsNotNumericLine(t *testing.T) {
 	label, ok := statements[0].(*ast.LabelStatement)
 	if !ok || label.NumericLine || label.Name != "retry" {
 		t.Fatalf("label = %#v, want non-numeric retry label", statements[0])
+	}
+}
+
+
+func TestParseNestedStatementsInheritOuterNumericLine(t *testing.T) {
+	statements := parseStatements(t, "100 If True Then\nErr.Raise 5\nEnd If")
+	if len(statements) != 2 {
+		t.Fatalf("got %d statements, want label and If", len(statements))
+	}
+	ifStatement, ok := statements[1].(*ast.IfStatement)
+	if !ok || len(ifStatement.Branches) != 1 || len(ifStatement.Branches[0].Body) != 1 {
+		t.Fatalf("If statement = %#v", statements[1])
+	}
+	if got := ifStatement.Branches[0].Body[0].(ast.ErlLineNode).GetErlLine(); got != 100 {
+		t.Fatalf("nested statement ErlLine = %d, want inherited line 100", got)
 	}
 }
