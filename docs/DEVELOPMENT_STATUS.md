@@ -14224,3 +14224,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `883aa77bab18afab996054aa1da21ea98ec9c323`.
 - Devlog: `docs/DEVLOG_2026-12-07_GROUP_TRANSFER_CLOSE_RACE.md` (commit `9e4fc34c80c018bcf21659990d0b0320e9279f57`).
 - Verification remains pending; no local Go test execution and no successful runner-backed CI result has been observed.
+
+
+## 2026-12-07 continuation — dependency ownership invariants
+
+- Added `internal/runtime/automation_resources_ownership_invariant_test.go` with reusable `assertAutomationResourceOwnershipInvariant` checks for registry uniqueness, owner back-references, live cleanup obligations, and same-scope ownership of every unfinished dependency edge.
+- Added a lifecycle regression that checks invariants before transfer, after rejected partial transfer, after successful complete-group transfer, during prerequisite cleanup failure/retry, and after final cleanup.
+- Test commit: `d7456e2bc10fe3763df19335405fc870c322f544`.
+- Devlog: `docs/DEVLOG_2026-12-07_RESOURCE_OWNERSHIP_INVARIANTS.md` (commit `a3733a9736f3fd146cc2f66d5acc67b622ecb02d`).
+- Verification remains pending; no local Go execution or successful runner-backed CI result has been observed.
+- Next: extend invariant checks over more ownership transitions and audit native Automation invocation for internally enforced scope leases.
