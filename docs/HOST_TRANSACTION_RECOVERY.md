@@ -154,3 +154,18 @@ The helper:
 The helper does **not** create or persist an OperationID, register an operation, make Begin/Commit idempotent, or resolve unknown outcomes. Adapters must still bind an externally stable OperationID to the returned fingerprint in durable storage. Metadata canonicalization remains the adapter's responsibility.
 
 Regression tests cover order/alias invariance, changes to coordinator/domain/operation kind/metadata, and invalid inputs. They are committed but have not yet been executed by a functioning Go runner.
+
+
+## 11. Public recovery capability types (implemented foundation)
+
+GoVBA now defines these public root-package types in `host_argument_transaction_recovery.go`:
+
+- `HostArgumentTransactionOperationID` and `NewHostArgumentTransactionOperationID`: a caller-supplied stable ID. The constructor trims surrounding whitespace and rejects an empty value; it deliberately does not generate IDs.
+- `HostArgumentTransactionResolutionState`: typed Prepared, CommitDecided, Committed, Aborted, and Unknown states.
+- `HostArgumentTransactionResolution`: returns the operation ID, request fingerprint, state, and optional opaque result token.
+- `HostArgumentTransactionRecovery`: optional adapter capability with a context-aware Resolve method.
+- `ValidateHostArgumentTransactionRecoveryRequest`: validates domain, operation ID, and the lowercase 64-character SHA-256 fingerprint format before resolution.
+
+These types do not change the existing `HostArgumentTransactionCoordinator` interface. Existing adapters remain source-compatible and may opt in by implementing the optional recovery interface. GoVBA does not yet wire this capability into `Session.InvokePublicProcedureWithHostArguments`, does not persist operation records, and does not implement idempotent Begin/Commit. Those require a separate explicit invocation API and a durable adapter registry.
+
+The validation helper checks fingerprint syntax, not whether the adapter has bound that fingerprint to the supplied operation ID. That binding is the resolver's mandatory responsibility; mismatch must return `ErrHostArgumentTransactionFingerprintMismatch` and no conflicting transaction state.
