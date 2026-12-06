@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"runtime"
 	"syscall"
@@ -196,11 +197,15 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 	}
 	value, decodeErr := automationValueFromNativeVariant(&native)
 	clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&native)))
+	var clearErr error
 	if int32(uint32(clearHR)) < 0 {
-		return AutomationValue{}, fmt.Errorf("VariantClear SAFEARRAY element failed with HRESULT %#x", uint32(clearHR))
+		clearErr = fmt.Errorf("VariantClear SAFEARRAY element failed with HRESULT %#x", uint32(clearHR))
 	}
-	if decodeErr != nil {
-		return AutomationValue{}, decodeErr
+	// Decoding and releasing the temporary VARIANT are independent obligations.
+	// Preserve both failures so callers can diagnose malformed elements without
+	// losing evidence that native cleanup also failed.
+	if decodeErr != nil || clearErr != nil {
+		return AutomationValue{}, errors.Join(decodeErr, clearErr)
 	}
 	return value, nil
 }
