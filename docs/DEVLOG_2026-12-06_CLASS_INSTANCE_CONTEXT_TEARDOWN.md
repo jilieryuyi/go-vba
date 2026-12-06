@@ -28,3 +28,8 @@ Only instances created by the current EvaluationContext are tracked. Objects cre
 ## Validation status
 
 The source changes and tests are committed, but the available GitHub Actions API has not exposed usable job logs. Run Go 1.23 formatting, unit tests, race tests, and vet before considering the work validated.
+
+## Follow-up hardening
+
+- New class construction is explicitly rejected after teardown begins, including during the temporary `Class_Terminate` execution window. Existing instances may run termination code, but cannot create more instances that would escape the shutdown snapshot.
+- The context lifecycle integration test attempts to construct a child class from the termination callback and asserts `ErrEvaluationContextClosed`.
