@@ -1,3 +1,16 @@
+## 2026-12-06 continuation — explicit GoSub frame handoff is next
+
+- Latest regression: `TestResumeRetryReentersHandlerInsideGoSubAndReturnsOnce`, commit `df36909c`. It retries a failing statement twice inside a GoSub target, re-enters the same procedure handler, repairs the input, then verifies exact-once worker tail / Return / caller continuation and no stale handler, call-stack, or Resume state.
+- Latest CI run observed during this handoff: `47618449903`; both Go 1.23 jobs failed, but each job reports `steps=null` and `logs_url=null`. Treat all recent interpreter regressions as committed but not test-verified.
+- Code audit: `executionFrame` owns its statement stream, labels, PC and GoSub stack. However, `resumeExecutionState.pendingGoSubFrames` is still ambient context state; `Execute` consumes it on entry via `takePendingGoSubFrames`. The loop-recovery path temporarily installs it through `withPendingGoSubFrames` before invoking a continuation closure. This is an implicit handoff: the next Execute reached inside that closure is expected to be the intended continuation executor.
+- Do not convert the frames to a process-global stack. Their PCs and label maps are tied to an owning statement stream. Do not remove the current mechanism until all replay paths carry explicit frame arguments.
+- Next implementation batch: change the loop continuation callback contract to accept the suspended `[]goSubReturnFrame`; add an internal `executeWithGoSubFrames(statements, inheritedFrames)` entry point; route only the intended continuation replay through it; leave ordinary nested `Execute` calls isolated. Then remove `pendingGoSubFrames` / `takePendingGoSubFrames` / `withPendingGoSubFrames` if no remaining call sites need them.
+- Required regressions: nested GoSub + Resume Next in For/For Each/Do; repeated Resume retry; a nested unrelated Execute before the continuation executor; error during replay; early exit via Exit Do/Exit For/Exit Sub/Exit Function; exact cleanup on success and failure.
+- Progress metric: current plan has 1,143 completed and 701 open tasks before this new section (61.98%). Recompute after task additions; this is registered-task completion, not VBA compatibility percentage.
+- Architecture constraint remains: GoVBA owns the VBA language runtime. Office integration is a later Host Adapter to the user's existing Go Office kernel; do not reimplement the Office document engine.
+
+---
+
 ## 2026-12-06 continuation — repeated Resume retry inside GoSub
 
 - Added `TestResumeRetryReentersHandlerInsideGoSubAndReturnsOnce` in `internal/interpreter/gosub_resume_retry_reentry_test.go` (test commit `df36909c15a6b4839d56507f66a3fd5a04ff061b`).
