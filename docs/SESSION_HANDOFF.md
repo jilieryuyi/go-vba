@@ -3050,3 +3050,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Property Set mutates its ByRef index and replaces its ByRef object argument with Nothing before raising error 742; the caller's named handler captures the error and resumes after the failed assignment. Completed ByRef changes remain visible.
 - Both regressions assert Err metadata and procedure-frame cleanup.
 - Validation pending: no local Go test execution was performed. Do not claim passing tests until GitHub Actions exposes actual runner steps and results.
+
+
+## 2026-12-06 continuation — indexed Property Let named Resume retry
+
+- Added `TestIndexedPropertyLetNamedResumeRetriesFailedSetterStatement` in commits `957e511` and `46edaf3` (the latter corrects the fault trigger so the first setter activation fails and the retry succeeds).
+- The first setter activation increments the ByRef index and assigned value, then raises error 751. The caller's named handler records Err.Number and executes bare `Resume`, retrying the exact indexed assignment. The second activation sees the already-mutated ByRef values and completes.
+- Assertions cover two index increments, two value increments, captured Err metadata, committed stored value, caller continuation, and handler/procedure-frame cleanup.
+- Validation pending: test has not been executed in this workflow. Require actual Go test/CI runner steps before claiming success.
