@@ -13273,3 +13273,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - `ca0bbdb9` adds tests for array retry on next assignment, UDT retry on explicit close, idempotent repeated close after successful retry, and borrowed-clone isolation.
 - Workflow: 47643595403 completed/failure. Step details unavailable; execution is unverified.
 - Remaining review: consider synchronization expectations for shared cleanup state and ensure all owning-container copy paths preserve the state while semantic clones do not. Also add retry coverage for a nested composite old value and cleanup errors aggregated with current-value close errors.
+
+
+## 2026-12-06 continuation — partial composite cleanup progress
+
+- `7f9b1e0a` changes recursive object cleanup to mutate the owned value tree in place: successfully closed object leaves have their lease/ownership marker cleared; failed leaves retain ownership metadata for retry.
+- This prevents a deferred retry of a nested Array/UDT from closing siblings a second time after those siblings were already released successfully.
+- `e408765d` adds `TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren`, exercising an Array nested in a UDT nested in another Array, with one transiently failing object and one successful sibling.
+- Latest workflow: 47643841466 completed/failure. Test execution remains unverified until job results/logs are available.
+- Remaining ownership review: current cleanup state is shared across direct Variant copies but is not synchronized; callers must not mutate/close the same owning container concurrently. Next audit should verify that this contract is explicit and inspect assignment/property writeback paths for borrowed versus owned container copies.
