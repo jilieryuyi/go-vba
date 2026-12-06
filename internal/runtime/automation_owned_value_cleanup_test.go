@@ -142,3 +142,98 @@ func TestAutomationOwnedValueCloseReentrantRetryRetainsFailure(t *testing.T) {
 	if err:=owner.Close(); err!=nil { t.Fatal(err) }
 	if callbackCalls!=2 { t.Fatal("successful retry was repeated") }
 }
+
+
+type snapshotReentrantOwnedObject struct {
+	clone func() (Object,error)
+	closed int
+}
+
+func (o *snapshotReentrantOwnedObject) CloneAutomationObjectReference() (Object,error) {
+	if o.clone!=nil { return o.clone() }
+	return &snapshotReentrantOwnedObject{},nil
+}
+
+func (o *snapshotReentrantOwnedObject) Close() error {
+	o.closed++
+	return nil
+}
+
+func TestAutomationOwnedValueSnapshotCloneCanReenterClose(t *testing.T) {
+	var owner *AutomationOwnedValue
+	var source *snapshotReentrantOwnedObject
+	source=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		if err:=owner.Close();err!=nil { return nil,err }
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	var err error
+	owner,err=AdoptAutomationOwnedValue(AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	done:=make(chan struct {
+		value AutomationValue
+		err error
+	},1)
+	go func(){v,e:=owner.Snapshot();done<-struct{value AutomationValue;err error}{v,e}}()
+	select {
+	case result:=<-done:
+		if result.err!=nil {t.Fatalf("Snapshot: %v",result.err)}
+		if source.closed!=1 {t.Fatalf("source released %d times, want 1",source.closed)}
+		if err:=CloseOwnedAutomationValue(result.value);err!=nil {t.Fatal(err)}
+	case <-time.After(2*time.Second):
+		t.Fatal("Snapshot deadlocked when Clone callback re-entered Close")
+	}
+}
+
+func TestAutomationOwnedValueCloseDefersReleaseUntilSnapshotCompletes(t *testing.T) {
+	started:=make(chan struct{})
+	release:=make(chan struct{})
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		close(started)
+		<-release
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	owner,err:=AdoptAutomationOwnedValue(AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	type result struct { value AutomationValue; err error }
+	done:=make(chan result,1)
+	go func(){v,e:=owner.Snapshot();done<-result{v,e}}()
+	<-started
+	if err:=owner.Close();err!=nil {t.Fatalf("Close during Snapshot: %v",err)}
+	if source.closed!=0 {t.Fatal("source released while Clone callback still active")}
+	close(release)
+	select {
+	case got:=<-done:
+		if got.err!=nil {t.Fatalf("Snapshot: %v",got.err)}
+		if source.closed!=1 {t.Fatalf("source close count=%d, want 1",source.closed)}
+		if err:=CloseOwnedAutomationValue(got.value);err!=nil {t.Fatal(err)}
+	case <-time.After(2*time.Second):
+		t.Fatal("Snapshot did not finish after releasing Clone callback")
+	}
+}
+
+func TestAutomationOwnedValueReplaceAndTakeRejectActiveSnapshot(t *testing.T) {
+	started:=make(chan struct{})
+	release:=make(chan struct{})
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		close(started)
+		<-release
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	owner,err:=AdoptAutomationOwnedValue(AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	done:=make(chan error,1)
+	go func(){snapshot,e:=owner.Snapshot();if e==nil {e=CloseOwnedAutomationValue(snapshot)};done<-e}()
+	<-started
+	if _,err:=owner.Replace(AutomationValue{VARTYPE:AutomationVTI4,Value:int32(2)});err==nil {t.Fatal("Replace succeeded during active Snapshot")}
+	if _,err:=owner.Take();err==nil {t.Fatal("Take succeeded during active Snapshot")}
+	if source.closed!=0 {t.Fatal("active Snapshot source was released")}
+	close(release)
+	select {
+	case err:=<-done:
+		if err!=nil {t.Fatalf("Snapshot: %v",err)}
+	case <-time.After(2*time.Second):
+		t.Fatal("Snapshot did not complete")
+	}
+	if err:=owner.Close();err!=nil {t.Fatal(err)}
+	if source.closed!=1 {t.Fatalf("source close count=%d, want 1",source.closed)}
+}
