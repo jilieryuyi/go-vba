@@ -244,13 +244,21 @@ func oleDateToAutomationTime(value float64) (time.Time, error) {
 	return date.Add(time.Duration(math.Round(fraction * float64(24*time.Hour)))), nil
 }
 
+var deferredEXCEPInfoFillCall = func(callback, value uintptr) uintptr {
+	hr, _, _ := syscall.SyscallN(callback, value)
+	return hr
+}
+
 func completeNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 	if value == nil || value.pfnDeferredFillIn == 0 {
 		return nil
 	}
 	callback := value.pfnDeferredFillIn
+	// EXCEPINFO specifies a one-shot deferred fill callback. Clear the
+	// function pointer before calling it so even a failing callback cannot
+	// be invoked a second time by a later cleanup/retry path.
 	value.pfnDeferredFillIn = 0
-	hr, _, _ := syscall.SyscallN(callback, uintptr(unsafe.Pointer(value)))
+	hr := deferredEXCEPInfoFillCall(callback, uintptr(unsafe.Pointer(value)))
 	runtime.KeepAlive(value)
 	if int32(uint32(hr)) < 0 {
 		return fmt.Errorf("EXCEPINFO deferred fill-in failed with HRESULT %#x", uint32(hr))
