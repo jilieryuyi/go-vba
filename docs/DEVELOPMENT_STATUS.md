@@ -13621,3 +13621,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 测试提交：`d2e7342d842c4a822e58075d07377030af0b6207`；修正为借用真实 caller-owned cell：`faa182625c7d03e6be74ac81f1ec75a594ca96b3`。
 - 本轮没有运行时改动。测试尚未实际执行，等待 Actions Runner。
 - 开发记录：`2c1229708834843051eb390b3270be2f01046b53`。
+
+
+---
+
+## 2026-12-07 continuation — LValue 快照生产注册入口覆盖
+
+- 生命周期测试现通过 `retainLValueVariantSnapshots` 生产方法注册 A/B 快照，验证实际 owner 环境归属及 borrower 关闭隔离。
+- 修正 `host_member_ownership.go` 注释，准确说明快照由解析 LValue 时的 Environment 持有。
+- 提交：测试 `7c0fcd01645537ba89eaa386a8cb647a2a039e4e`；注释 `233fc21624476305dcda9e5424e072adab47829c`。
+- 尚未真实执行测试；Actions runner 分配问题待解决。
+- 开发记录：`02a3b83d20b4021fd41f49dbc285bf12e458effb`。
