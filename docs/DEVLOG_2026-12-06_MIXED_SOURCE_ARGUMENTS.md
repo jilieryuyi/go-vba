@@ -57,3 +57,10 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - Added `TestExternalMultipleOptionalHolesPreserveNamedTrailingArgument` in `internal/interpreter/external_registry_test.go` (commit `f8a39019`). The parsed call `host.Combine(, , last:=NextValue())` omits two leading Optional Variant parameters and supplies the required trailing parameter by name.
 - Assertions cover three declaration-order dispatch slots, both Missing/Optional flags with no references, the named trailing Long value, and exactly-once evaluation of the supplied expression.
 - No local Go test was executed. Workflow lookup for this commit returned no run at record time; keep this regression unverified.
+
+
+## ByVal snapshot isolation alongside repeated ByRef aliases
+
+- Added `TestExternalMixedByValSnapshotIsolatedFromRepeatedByRefAliases` in `internal/interpreter/external_registry_test.go` (commit `b7e79e61`). The call passes the same caller variable to two ByRef parameters, also passes it to an intervening named ByVal parameter, and leaves another Optional parameter omitted.
+- The host verifies the ByVal argument has no reference and retains its original value after writing through the first ByRef reference; the second ByRef reference observes the shared identity and can write the final value back to the caller.
+- Assertions also cover declaration-order slots, named-origin metadata, Optional Missing, and final caller storage. No local Go test was executed; keep the test unverified pending usable CI or local Go 1.23 results.
