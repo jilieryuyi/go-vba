@@ -54,6 +54,8 @@ type HostArgumentTransactionRegistryWAL struct {
 	entries []HostArgumentTransactionRegistryWALEntry
 	writeFrame func([]byte) error
 	syncFile func() error
+	publishSnapshot func(string, []byte) error
+	truncateFile func(int64) error
 }
 
 // OpenHostArgumentTransactionRegistryWAL opens the journal, replays valid
