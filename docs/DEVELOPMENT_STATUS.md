@@ -12364,3 +12364,8 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Updated `TestExternalOptionalArgumentHolesPreserveFollowingArguments` so its omitted placeholder is an Optional Variant parameter, matching the current VBA Missing-placeholder contract enforced by the shared argument planner. The later `second As Long` value remains supplied in both positional-hole and named-argument forms (commit `b2c91282`).
 - Added `TestExternalInvalidArgumentShapesFailBeforeEvaluationOrDispatch` (commit `f2b9e3e3`). It checks unknown named arguments, duplicate names differing only by case, and positional arguments following named arguments. Each invalid call includes a side-effecting `NextValue()` expression; the test asserts the expression is not evaluated and the external host is never invoked.
 - These are committed tests, not verified results: no local Go execution was performed. CI must be inspected for actionable job steps/logs before classifying test outcomes.
+
+
+### CI follow-up — 2026-12-06
+
+- Workflow run `47595428353` for commit `daf72a014d01f5367d45e729584ee380e9cc4dd9` has completed with failure in both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` jobs. The GitHub job response exposes `steps=null` and no logs URL, so the failure remains unclassified (runner/setup/infrastructure versus code); it does not establish that tests executed. Both recent code commits remain unverified pending a runner with usable logs or a local Windows amd64 execution.
