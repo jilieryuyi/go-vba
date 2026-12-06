@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"testing"
 	"unsafe"
 )
@@ -1520,13 +1521,18 @@ func TestNativeAutomationDispatchCloseWaitsForInFlightInvoke(t *testing.T) {
 	}()
 
 	<-state.invokeEntered
+	closeStarted := make(chan struct{})
 	closeDone := make(chan error, 1)
-	go func() { closeDone <- dispatch.Close() }()
+	go func() {
+		close(closeStarted)
+		closeDone <- dispatch.Close()
+	}()
+	<-closeStarted
 
 	select {
 	case err := <-closeDone:
 		t.Fatalf("Close returned while Invoke was blocked: %v", err)
-	default:
+	case <-time.After(25 * time.Millisecond):
 	}
 	if object.references != 2 {
 		t.Fatalf("references while Invoke is blocked=%d, want 2", object.references)
