@@ -148,10 +148,10 @@ var keywords = map[string]struct{}{
 	"and": {}, "as": {}, "boolean": {}, "byref": {}, "byval": {}, "call": {}, "case": {}, "class": {}, "const": {}, "currency": {},
 	"date": {}, "declare": {}, "dim": {}, "do": {}, "double": {}, "each": {}, "else": {}, "elseif": {}, "end": {}, "enum": {},
 	"eqv": {}, "erase": {}, "error": {}, "event": {}, "exit": {}, "explicit": {}, "false": {}, "for": {}, "friend": {}, "function": {},
-	"get": {}, "global": {}, "goto": {}, "if": {}, "imp": {}, "integer": {}, "is": {}, "let": {}, "like": {}, "long": {},
+	"get": {}, "global": {}, "goto": {}, "gosub": {}, "if": {}, "imp": {}, "integer": {}, "is": {}, "let": {}, "like": {}, "long": {},
 	"loop": {}, "me": {}, "mod": {}, "new": {}, "next": {}, "not": {}, "nothing": {}, "object": {}, "on": {}, "option": {},
 	"optional": {}, "or": {}, "paramarray": {}, "preserve": {}, "private": {}, "property": {}, "public": {}, "raiseevent": {},
-	"redim": {}, "resume": {}, "select": {}, "set": {}, "single": {}, "static": {}, "step": {}, "stop": {}, "string": {}, "sub": {},
+	"redim": {}, "resume": {}, "return": {}, "select": {}, "set": {}, "single": {}, "static": {}, "step": {}, "stop": {}, "string": {}, "sub": {},
 	"then": {}, "to": {}, "true": {}, "type": {}, "until": {}, "variant": {}, "wend": {}, "while": {}, "with": {}, "withevents": {},
 	"write": {}, "xor": {}, "empty": {}, "null": {},
 }
