@@ -61,3 +61,11 @@ A re-entrant or concurrent `Close` returns `ErrNativeAutomationReferenceCloseInP
 Windows amd64 fixture tests cover re-entrant Close for IUnknown, IDispatch, and generic interfaces, plus the active-Invoke pin rule and retryable concurrent Close behavior.
 
 An additional regression test registers an IDispatch wrapper in an `AutomationResourceScope`, simulates an active Invoke pin, verifies the first scope Close returns the in-progress error and retains the callback, then drops the pin and confirms a second scope Close releases the interface exactly once. The Invoke pin is decremented with `defer`, so a panic in host-side Invoke processing cannot permanently block wrapper cleanup.
+
+## QueryInterface and AddRef callback pinning
+
+Extended the wrapper lifecycle pin to every native `QueryInterface` and `AddRefPointer` path for IUnknown, IDispatch, and generic interface references. Each operation now captures the pointer and increments `activeCalls` under the wrapper mutex, releases the mutex before entering COM, and decrements the pin with `defer`. `Close` returns `ErrNativeAutomationReferenceCloseInProgress` while any such operation is active, allowing the owning resource scope to retry without releasing a pointer used by native code.
+
+QueryInterface wrappers adopt the actual returned interface pointer, not the source pointer. This matters for COM objects that return a distinct interface view or tear-off interface.
+
+Added Windows fixture coverage for re-entrant Close from QueryInterface and AddRef callbacks across IUnknown, IDispatch, and generic interface wrappers. The tests verify that the source remains alive throughout the callback and that returned references are independently released.
