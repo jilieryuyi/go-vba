@@ -18,6 +18,8 @@ type NativeAutomationUnknownReference struct {
 	closed bool
 	closing bool
 	activeCalls int
+	registeredScope *AutomationResourceScope
+	registering bool
 }
 
 // NewNativeAutomationUnknownReference acquires an owned IUnknown reference
@@ -77,12 +79,31 @@ func (reference *NativeAutomationUnknownReference) Register(scope *AutomationRes
 		return fmt.Errorf("nil Automation resource scope")
 	}
 	reference.mu.Lock()
-	closed := reference.closed || reference.closing || reference.pointer == 0
-	reference.mu.Unlock()
-	if closed {
+	if reference.closed || reference.closing || reference.pointer == 0 {
+		reference.mu.Unlock()
 		return fmt.Errorf("IUnknown reference is closed")
 	}
+	if reference.registering || reference.registeredScope != nil {
+		reference.mu.Unlock()
+		return fmt.Errorf("COM reference is already registered with an Automation resource scope")
+	}
+	// Reserve the single ownership transfer before calling Own. Own may run
+	// the callback synchronously when scope is already closed, so do not hold
+	// the wrapper mutex across it.
+	reference.registering = true
+	reference.mu.Unlock()
+
 	_, err := scope.Own(reference.Close)
+
+	reference.mu.Lock()
+	reference.registering = false
+	// A failed late registration can still leave a retryable cleanup callback
+	// inside the closed scope. Retain the scope association while the wrapper
+	// remains live; a successful immediate cleanup has already closed it.
+	if !reference.closed && reference.pointer != 0 {
+		reference.registeredScope = scope
+	}
+	reference.mu.Unlock()
 	return err
 }
 
