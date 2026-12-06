@@ -1,0 +1,127 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestExitForInsideWithForEachStopsEnumerationAndRestoresReceiver(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For Each item In items\n" +
+			"  With target\n" +
+			"    .Value = .Value + item\n" +
+			"    If item = 2 Then Exit For\n" +
+			"  End With\n" +
+			"Next item\n" +
+			"after = 9",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Exit For inside With nested in For Each: %v", err)
+	}
+
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach calls = %d, want 1", collection.calls)
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 9 {
+		t.Fatalf("after = %v, %v; want 9", after, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries after Exit For", len(ctx.withStack))
+	}
+}
+
+func TestNestedWithInsideForEachResumeNextPreservesBothReceivers(t *testing.T) {
+	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	inner := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(10)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	for name, value := range map[string]runtime.Variant{
+		"outerObject": runtime.ObjectValue(outer),
+		"innerObject": runtime.ObjectValue(inner),
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Long(0),
+		"errorsSeen": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"  With outerObject\n" +
+			"    With innerObject\n" +
+			"      missingNestedWithVariable = item\n" +
+			"      .Value = .Value + item\n" +
+			"    End With\n" +
+			"    .Value = .Value + item\n" +
+			"  End With\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"errorsSeen = errorsSeen + 1\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("nested With inside For Each with Resume Next: %v", err)
+	}
+
+	outerValue, err := outer.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := outerValue.Int64(); valueErr != nil || got != 3 {
+		t.Fatalf("outer.Value = %v, %v; want 3", outerValue, valueErr)
+	}
+	innerValue, err := inner.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := innerValue.Int64(); valueErr != nil || got != 13 {
+		t.Fatalf("inner.Value = %v, %v; want 13", innerValue, valueErr)
+	}
+	errorsSeen, err := ctx.Resolve("errorsSeen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := errorsSeen.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("errorsSeen = %v, %v; want 2", errorsSeen, valueErr)
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach calls = %d, want 1", collection.calls)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries", len(ctx.withStack))
+	}
+}
