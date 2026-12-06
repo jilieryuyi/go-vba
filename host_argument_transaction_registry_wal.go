@@ -50,6 +50,8 @@ type HostArgumentTransactionRegistryWAL struct {
 	closed bool
 	poisoned bool
 	entries []HostArgumentTransactionRegistryWALEntry
+	writeFrame func([]byte) error
+	syncFile func() error
 }
 
 // OpenHostArgumentTransactionRegistryWAL opens the journal, replays valid
@@ -140,11 +142,19 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 	binary.BigEndian.PutUint32(frame[:4], uint32(len(payload)))
 	copy(frame[4:], payload)
 	binary.BigEndian.PutUint32(frame[4+len(payload):], crc32.ChecksumIEEE(payload))
-	if err := writeAll(w.file, frame); err != nil {
+	writeFrame := w.writeFrame
+	if writeFrame == nil {
+		writeFrame = func(data []byte) error { return writeAll(w.file, data) }
+	}
+	if err := writeFrame(frame); err != nil {
 		w.poisoned = true
 		return 0, fmt.Errorf("govba: append transaction WAL frame: %w", err)
 	}
-	if err := w.file.Sync(); err != nil {
+	syncFile := w.syncFile
+	if syncFile == nil {
+		syncFile = w.file.Sync
+	}
+	if err := syncFile(); err != nil {
 		w.poisoned = true
 		return 0, fmt.Errorf("govba: sync transaction WAL frame: %w", err)
 	}
