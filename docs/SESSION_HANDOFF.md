@@ -3818,3 +3818,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Devlog commit: `2c1229708834843051eb390b3270be2f01046b53`.
 - Test has not executed on a real runner. No runtime code changed.
 - Next: run this test with indexed property ByRef, recursive forwarding/error unwind, and environment cleanup suites once Actions assigns a runner; only make runtime changes if execution demonstrates a defect.
+
+
+## 2026-12-07 continuation — LValue snapshot registration path
+
+- Strengthened `TestBorrowedActivationDoesNotReleaseCallerLValueSnapshots` to call production method `retainLValueVariantSnapshots` rather than manually appending snapshots to `lvalueCleanup`.
+- Clarified in `host_member_ownership.go` that the environment active during LValue resolution owns snapshots; a callee borrowing the proxy must not release them.
+- Commits: test `7c0fcd01645537ba89eaa386a8cb647a2a039e4e`; comment `233fc21624476305dcda9e5424e072adab47829c`.
+- Tests remain unexecuted on a real runner.
+- Devlog: `02a3b83d20b4021fd41f49dbc285bf12e458effb`.
+- Next: add integration coverage where the caller procedure frame itself closes and releases its snapshots, then run cleanup/ByRef/indexed-property suites.
