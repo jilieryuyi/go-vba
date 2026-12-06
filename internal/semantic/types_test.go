@@ -575,3 +575,69 @@ func TestFixedArrayEraseRetainsDeclaredShape(t *testing.T) {
 	if _, err := fixed.ReDim([]ArrayDimension{{Lower: 1, Upper: 20}}, false); !errors.Is(err, ErrInvalidReDim) { t.Fatalf("fixed array ReDim error = %v", err) }
 }
 
+
+
+func TestResolvedTypeIdentityIsStableAndProjectQualified(t *testing.T) {
+	first, _ := project.New("First")
+	second, _ := project.New("Second")
+	for _, item := range []struct {
+		model *project.Project
+	}{
+		{first}, {second},
+	} {
+		_, err := item.model.AddModule(&ast.Module{
+			Name: "Definitions", Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record"},
+			},
+		}, "Definitions.bas")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	firstScopes, err := BuildProjectScopes(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondScopes, err := BuildProjectScopes(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstType, err := firstScopes.ResolveTypeReference("Definitions", &ast.TypeReference{Name: "Record"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondType, err := secondScopes.ResolveTypeReference("Definitions", &ast.TypeReference{Name: "Record"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstType.IdentityKey() == secondType.IdentityKey() {
+		t.Fatal("same-named UDTs in different projects must have different identities")
+	}
+	if firstType.IdentityKey() != firstType.Identity().Key() {
+		t.Fatal("IdentityKey and Identity.Key disagree")
+	}
+	if err := firstType.Validate(); err != nil {
+		t.Fatalf("resolved UDT identity is invalid: %v", err)
+	}
+}
+
+func TestResolvedTypeIdentityNormalizesIntrinsicNames(t *testing.T) {
+	longType := ResolvedType{Name: "Long", Kind: IntrinsicType}
+	otherCase := ResolvedType{Name: "LONG", Kind: IntrinsicType}
+	if longType.IdentityKey() != otherCase.IdentityKey() {
+		t.Fatalf("intrinsic identities differ by case: %q != %q", longType.IdentityKey(), otherCase.IdentityKey())
+	}
+	if err := longType.Validate(); err != nil {
+		t.Fatalf("intrinsic type identity is invalid: %v", err)
+	}
+}
+
+func TestResolvedTypeValidateRejectsIncompleteProjectIdentity(t *testing.T) {
+	typeDescriptor := ResolvedType{
+		Name: "Record", Kind: UserDefinedType, ModuleName: "Definitions",
+	}
+	if err := typeDescriptor.Validate(); !errors.Is(err, ErrInvalidTypeIdentity) {
+		t.Fatalf("Validate error = %v, want ErrInvalidTypeIdentity", err)
+	}
+}
