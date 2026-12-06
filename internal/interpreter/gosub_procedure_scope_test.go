@@ -358,3 +358,46 @@ func TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator(t *testing.T) {
 		t.Fatal("handler should be inactive after the final Resume Next")
 	}
 }
+
+
+// GoSub and Return labels declared in a Do loop body must be resolved by that
+// body's execution frame, and the return address must remain local to each
+// iteration.
+func TestGoSubInsideDoWhileUsesBodyLocalReturnAddress(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"i": true, "workerCount": true, "afterGoSub": true, "afterLoop": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"i = 0\n" +
+			"Do While i < 3\n" +
+			"  i = i + 1\n" +
+			"  GoSub Worker\n" +
+			"  afterGoSub = afterGoSub + i\n" +
+			"  GoTo IterationDone\n" +
+			"Worker:\n" +
+			"  workerCount = workerCount + 1\n" +
+			"  Return\n" +
+			"IterationDone:\n" +
+			"Loop\n" +
+			"afterLoop = 99",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("GoSub inside Do While should use the loop body's labels: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"i": 3, "workerCount": 3, "afterGoSub": 6, "afterLoop": 99,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
