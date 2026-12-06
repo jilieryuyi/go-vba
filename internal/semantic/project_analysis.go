@@ -12,6 +12,7 @@ import (
 type ProjectAnalysis struct {
 	Scopes          *ProjectScopes
 	References      *ProjectReferenceResolver
+	Bindings        *BindingTable
 	UDTDependencies *UDTDependencyGraph
 	ModuleOptions   map[string]ModuleOptions
 	Diagnostics     []source.Diagnostic
@@ -45,6 +46,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 	result := &ProjectAnalysis{
 		Scopes:          scopes,
 		References:      references,
+		Bindings:        NewBindingTable(),
 		UDTDependencies: udtDependencies,
 		ModuleOptions:   make(map[string]ModuleOptions, len(model.Modules)),
 	}
@@ -98,10 +100,13 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		var declarationBindings []IdentifierBinding
 		for _, declaration := range module.Syntax.Declarations {
 			declarationBindings = append(declarationBindings, resolveDeclarationExpressions(declaration, moduleScope)...)
+			if err := result.Bindings.bindIdentifiers(resolveDeclarationExpressions(declaration, moduleScope)); err != nil { return nil, err }
 			result.Diagnostics = append(result.Diagnostics, DiagnoseDeclarationTypesWithReferences(module.Name, declaration, scopes, references)...)
 			if procedure, ok := declaration.(*ast.ProcedureDeclaration); ok && procedure != nil {
 				if procedureScope, found := scopes.ProcedureScope(procedure); found {
 					bindings := ResolveStatements(procedure.Body, procedureScope)
+					if err := result.Bindings.bindIdentifiers(bindings); err != nil { return nil, err }
+					if err := BindProjectReferenceStatements(procedure.Body, procedureScope, references, result.Bindings); err != nil { return nil, err }
 					result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiersWithReferences(bindings, options, references)...)
 					result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceStatements(procedure.Body, procedureScope, references)...)
 					result.Diagnostics = append(result.Diagnostics, diagnoseLocalDeclarationExpressions(procedure.Body, procedureScope, options)...)
@@ -109,7 +114,10 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 				}
 			}
 		}
-		declarationBindings = append(declarationBindings, ResolveStatements(module.Syntax.Body, moduleScope)...)
+		moduleBodyBindings := ResolveStatements(module.Syntax.Body, moduleScope)
+		if err := result.Bindings.bindIdentifiers(moduleBodyBindings); err != nil { return nil, err }
+		if err := BindProjectReferenceStatements(module.Syntax.Body, moduleScope, references, result.Bindings); err != nil { return nil, err }
+		declarationBindings = append(declarationBindings, moduleBodyBindings...)
 		result.Diagnostics = append(result.Diagnostics, DiagnoseLocalDeclarationTypesWithReferences(module.Name, module.Syntax.Body, scopes, references)...)
 		result.Diagnostics = append(result.Diagnostics, DiagnoseUndeclaredIdentifiersWithReferences(declarationBindings, options, references)...)
 		result.Diagnostics = append(result.Diagnostics, DiagnoseProjectReferenceStatements(module.Syntax.Body, moduleScope, references)...)
