@@ -49,7 +49,7 @@ var VBAErrorCatalog = map[int]ErrorDefinition{
 	93:  {Number: 93, Name: "InvalidPatternString", Description: "Invalid pattern string"},
 	97:  {Number: 97, Name: "FriendProcedureWrongInstance", Description: "Can't call Friend procedure on an object that is not an instance of the defining class"},
 	98:  {Number: 98, Name: "PrivateObjectReference", Description: "A property or method call cannot include a reference to a private object, either as an argument or as a return value"},
-	3:   {Number: 3, Name: "ReturnWithoutGoSub", Description: "Return without GoSub"},
+
 	5:   {Number: 5, Name: "InvalidProcedureCall", Description: "Invalid procedure call or argument"},
 	6:   {Number: 6, Name: "Overflow", Description: "Overflow"},
 	7:   {Number: 7, Name: "OutOfMemory", Description: "Out of memory"},
