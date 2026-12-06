@@ -5057,8 +5057,8 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				frame.pc = resumeLabelTarget
 			} else if loopContinuation != nil {
 				c.resumeState.handlerActive = false
+				cursor := &goSubFrameCursor{frames: append([]goSubReturnFrame(nil), savedGoSubFrames...)}
 				continuationErr := c.withResumeContinuationContext(savedWithStack, savedWithCellStack, func() error {
-					cursor := &goSubFrameCursor{frames: append([]goSubReturnFrame(nil), savedGoSubFrames...)}
 					return loopContinuation(resume.next, cursor)
 				})
 				frame.goSubReturnStack = append([]goSubReturnFrame(nil), cursor.frames...)
