@@ -401,3 +401,61 @@ func TestGoSubInsideDoWhileUsesBodyLocalReturnAddress(t *testing.T) {
 		}
 	}
 }
+
+
+// Two nested GoSub frames must survive a Resume Next round-trip from inside a
+// For Each body. Each Return must restore its own owning statement stream.
+func TestResumeNextInsideNestedGoSubFramesInForEach(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.Array([]runtime.Variant{runtime.Long(4), runtime.Long(7)}),
+		"item": runtime.Long(0),
+		"handlerCount": runtime.Long(0),
+		"innerAfter": runtime.Long(0),
+		"outerAfter": runtime.Long(0),
+		"bodyAfter": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n"+
+			"For Each item In items\n"+
+			"  GoSub OuterWorker\n"+
+			"  bodyAfter = bodyAfter + item\n"+
+			"  GoTo IterationDone\n"+
+			"OuterWorker:\n"+
+			"  GoSub InnerWorker\n"+
+			"  outerAfter = outerAfter + item\n"+
+			"  Return\n"+
+			"InnerWorker:\n"+
+			"  Err.Raise 739, \"gosub.nested.foreach\", \"nested worker failure\"\n"+
+			"  innerAfter = innerAfter + item\n"+
+			"  Return\n"+
+			"IterationDone:\n"+
+			"Next item\n"+
+			"GoTo Finished\n"+
+			"Handler:\n"+
+			"  handlerCount = handlerCount + 1\n"+
+			"  Resume Next\n"+
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should preserve both nested GoSub frames: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handlerCount": 2,
+		"innerAfter": 11,
+		"outerAfter": 11,
+		"bodyAfter": 11,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
