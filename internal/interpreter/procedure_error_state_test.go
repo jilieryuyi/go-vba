@@ -711,3 +711,70 @@ func TestCalleeRestoresCallersPendingResumeContinuations(t *testing.T) {
 		t.Fatalf("restored caller loop continuation calls = %d, want 1", loopContinuationCalls)
 	}
 }
+
+
+func TestExitSubFromActiveErrorHandlerRestoresProcedureAndCallerState(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ExitSubFromHandler", Declarations: []ast.Declaration{
+		procedure("HandleAndExitSub", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\nErr.Raise 720, \"handler.exit\", \"stop in handler\"\nafterRaise = 1\nExit Sub\nFailed:\nhandlerReached = handlerReached + 1\nExit Sub"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"handlerReached": runtime.Long(0),
+		"afterRaise": runtime.Long(0),
+		"callerContinued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("HandleAndExitSub\ncallerContinued = 1")); err != nil {
+		t.Fatalf("Exit Sub from active error handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handlerReached": 1,
+		"afterRaise": 0,
+		"callerContinued": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
+
+func TestExitFunctionFromActiveErrorHandlerPreservesAssignedReturnValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ExitFunctionFromHandler", Declarations: []ast.Declaration{
+		procedure("HandleAndExitFunction", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"HandleAndExitFunction = 721\nOn Error GoTo Failed\nErr.Raise 722, \"handler.exit\", \"return from handler\"\nHandleAndExitFunction = -1\nExit Function\nFailed:\nhandlerReached = handlerReached + 1\nExit Function"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.DeclareVariable("handlerReached", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("HandleAndExitFunction()"))
+	if err != nil {
+		t.Fatalf("Exit Function from active error handler: %v", err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 721 {
+		t.Errorf("function result = %v, %v; want 721", value, valueErr)
+	}
+	reached, err := ctx.Resolve("handlerReached")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := reached.Int64(); valueErr != nil || got != 1 {
+		t.Errorf("handlerReached = %v, %v; want 1", reached, valueErr)
+	}
+	assertProcedureFrameRestored(t, ctx)
+}
