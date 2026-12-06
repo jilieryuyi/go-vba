@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — opaque Host Let/Set argument ownership
+
+- Added `EvaluationContext.invokeHostMemberSetter` and integrated it into direct and indexed Host l-value Let/Set operations. Each callback receives independent snapshots; retained values must be cloned by the Host adapter.
+- Added regression coverage for all four paths, borrowed Environment values, and callback error/panic cleanup. Devlog: `docs/DEVLOG_2026-12-06_HOST_LET_SET_OWNERSHIP.md`.
+- Commits: `59e84aba`, `0a1a1ef9`, `02a3d425`, `8bd1093f`, `248948b8`, `2a1385d7`, `56cb8b2a`.
+- Not execution-verified; Actions jobs still fail before runner allocation (`runner_id: 0`, empty steps).
+- Next: add explicit ownership and deterministic disposal for captured indexed Host and external Property Get l-value argument graphs.
+
+---
+
 ## 2026-12-06 continuation — external Property Put/PutRef borrowed RHS ownership
 
 - Fixed external setter RHS ownership: setter assignment now snapshots a potentially borrowed Environment value before the trailing-argument binder takes ownership. The binder releases transferred input snapshots exactly once, including early signature-binding failure.
