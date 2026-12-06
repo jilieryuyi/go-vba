@@ -70,10 +70,11 @@ func cloneTypeDescriptor(descriptor TypeDescriptor) TypeDescriptor {
 }
 
 // LookupField finds a UDT field by its case-insensitive VBA name.
+func (d TypeDescriptor) LookupField(name string) (UDTFieldDescriptor, bool) {
 	key := normalizeName(name)
 	for _, field := range d.Fields {
 		if normalizeName(field.Name) == key {
-			return field, true
+			return cloneUDTFieldDescriptor(field), true
 		}
 	}
 	return UDTFieldDescriptor{}, false
