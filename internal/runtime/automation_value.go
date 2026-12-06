@@ -428,13 +428,21 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 			return Variant{}, err
 		}
 		baseType := value.VARTYPE &^ AutomationVTByRef
+		_, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() })
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
-			return Variant{}, fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
+			conversionErr := fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
+			if independentlyOwned { return Variant{}, errors.Join(conversionErr, CloseOwnedAutomationValue(current)) }
+			return Variant{}, conversionErr
 		}
 		if err := current.Validate(); err != nil {
+			if independentlyOwned { return Variant{}, errors.Join(err, CloseOwnedAutomationValue(current)) }
 			return Variant{}, err
 		}
-		return AutomationValueToVariant(current)
+		converted, conversionErr := AutomationValueToVariant(current)
+		if conversionErr != nil && independentlyOwned {
+			conversionErr = errors.Join(conversionErr, CloseOwnedAutomationValue(current))
+		}
+		return converted, conversionErr
 	}
 	if err := value.Validate(); err != nil {
 		return Variant{}, err
