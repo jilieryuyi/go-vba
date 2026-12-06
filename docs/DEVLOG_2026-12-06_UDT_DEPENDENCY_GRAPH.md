@@ -1,0 +1,14 @@
+# UDT dependency graph
+
+## Change
+
+- Added UDT dependency nodes keyed by project identity, module, and type name.
+- Indexed UDTs across all transitively loaded project references.
+- Added field-type edges for locally resolved and directly imported UDTs.
+- Added cycle extraction for local and cross-project UDT dependencies.
+- Added opt-in SEM019 diagnostics. The analysis is not automatically wired into project validation while recursive UDT compatibility rules are still being specified.
+- Added local-cycle, cross-project-cycle, and intrinsic-field tests.
+
+## Validation
+
+GitHub Actions runner allocation has repeatedly failed before any job steps start (runner_id=0); this is infrastructure failure, not a passing test result. Go tests still need execution in a functioning runner or local Go environment.
