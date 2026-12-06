@@ -31,6 +31,7 @@ type externalEnumRuntime struct {
 
 type pendingExternalObjectType struct {
 	key              string
+	identityKey      string
 	name             string
 	baseType         string
 	sourceInterfaces []string
@@ -81,6 +82,23 @@ func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbo
 		return fmt.Errorf("external member registration: %s.%s (%s) for type identity %q already registered", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind, bound.TypeIdentity.Key())
 	}
 	invocations[invokeKey] = bound
+	identityKey := externalBoundTypeIdentity(bound)
+	if identityKey != "" {
+		if c.externalMembersByIdentity == nil {
+			c.externalMembersByIdentity = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
+		}
+		identityMembers := c.externalMembersByIdentity[identityKey]
+		if identityMembers == nil {
+			identityMembers = make(map[string]map[string]*semantic.BoundExternalMember)
+			c.externalMembersByIdentity[identityKey] = identityMembers
+		}
+		identityInvocations := identityMembers[memberKey]
+		if identityInvocations == nil {
+			identityInvocations = make(map[string]*semantic.BoundExternalMember)
+			identityMembers[memberKey] = identityInvocations
+		}
+		identityInvocations[invokeKey] = bound
+	}
 	return nil
 }
 
@@ -789,6 +807,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 
 	type pendingBinding struct {
 		typeKey string
+		identityKey string
 		memberKey string
 		invokeKey string
 		bound *semantic.BoundExternalMember
@@ -932,8 +951,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				if definition == nil {
 					return fmt.Errorf("external type library registration: unable to clone type %s", externalType.Name)
 				}
+				typeIdentity := typelib.TypeIdentity{Library: library.Identity, GUID: externalType.GUID, Name: externalType.Name, Kind: externalType.Kind}
 				pendingObjectTypes = append(pendingObjectTypes, pendingExternalObjectType{
-					key: key, name: externalType.Name, baseType: normalizeIdentifier(baseType),
+					key: key, identityKey: typeIdentity.Key(), name: externalType.Name, baseType: normalizeIdentifier(baseType),
 					sourceInterfaces: sourceInterfaces, interfaceBases: interfaceBases, definition: *definition,
 				})
 			}
@@ -962,7 +982,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					return fmt.Errorf("external type library registration: duplicate binding %s.%s (%s)", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind)
 				}
 				seen[registryKey] = struct{}{}
-				pending = append(pending, pendingBinding{typeKey: typeKey, memberKey: memberKey, invokeKey: invokeKey, bound: bound})
+				pending = append(pending, pendingBinding{typeKey: typeKey, identityKey: externalBoundTypeIdentity(bound), memberKey: memberKey, invokeKey: invokeKey, bound: bound})
 			}
 		}
 	}
@@ -1040,6 +1060,12 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			}
 		}
 		for _, item := range pending {
+			if item.identityKey != "" && current.externalMembersByIdentity[item.identityKey] != nil &&
+				current.externalMembersByIdentity[item.identityKey][item.memberKey] != nil &&
+				current.externalMembersByIdentity[item.identityKey][item.memberKey][item.invokeKey] != nil {
+				return fmt.Errorf("external type library registration: %s.%s (%s) already registered for type identity %q",
+					item.bound.TypeName, item.bound.Member.Name, item.bound.Member.InvokeKind, item.identityKey)
+			}
 			if current.externalMembers[item.typeKey] != nil &&
 				current.externalMembers[item.typeKey][item.memberKey] != nil &&
 				current.externalMembers[item.typeKey][item.memberKey][item.invokeKey] != nil {
@@ -1063,6 +1089,12 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		if current.externalTypeDefinitions == nil {
 			current.externalTypeDefinitions = make(map[string]typelib.Type)
 		}
+		if current.externalTypeDefinitionsByIdentity == nil {
+			current.externalTypeDefinitionsByIdentity = make(map[string]typelib.Type)
+		}
+		if current.externalMembersByIdentity == nil {
+			current.externalMembersByIdentity = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
+		}
 		if current.externalObjectBases == nil {
 			current.externalObjectBases = make(map[string]string)
 		}
@@ -1075,6 +1107,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		for _, item := range pendingObjectTypes {
 			current.externalObjectTypes[item.key] = item.name
 			current.externalTypeDefinitions[item.key] = *item.definition.Clone()
+			if item.identityKey != "" {
+				current.externalTypeDefinitionsByIdentity[item.identityKey] = *item.definition.Clone()
+			}
 			if item.baseType != "" {
 				current.externalObjectBases[item.key] = item.baseType
 			}
@@ -1100,6 +1135,19 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				members[item.memberKey] = invocations
 			}
 			invocations[item.invokeKey] = item.bound
+			if item.identityKey != "" {
+				identityMembers := current.externalMembersByIdentity[item.identityKey]
+				if identityMembers == nil {
+					identityMembers = make(map[string]map[string]*semantic.BoundExternalMember)
+					current.externalMembersByIdentity[item.identityKey] = identityMembers
+				}
+				identityInvocations := identityMembers[item.memberKey]
+				if identityInvocations == nil {
+					identityInvocations = make(map[string]*semantic.BoundExternalMember)
+					identityMembers[item.memberKey] = identityInvocations
+				}
+				identityInvocations[item.invokeKey] = item.bound
+			}
 		}
 		if current.externalEnums == nil {
 			current.externalEnums = make(map[string]externalEnumRuntime)
