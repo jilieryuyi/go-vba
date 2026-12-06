@@ -7,6 +7,23 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+// cloneOwnedObjectReferencesSafely converts a panic from a host-provided
+// Automation reference cloner into an ordinary boundary error. Clone hooks are
+// external code just like Invoke/Let/Set hooks: a panic must not bypass the
+// caller's cleanup path for snapshots already acquired in the same operation.
+func cloneOwnedObjectReferencesSafely(value runtime.Variant) (clone runtime.Variant, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("COM object AddRef panicked: %w", cause)
+			} else {
+				err = fmt.Errorf("COM object AddRef panicked: %v", recovered)
+			}
+		}
+	}()
+	return runtime.CloneOwnedObjectReferences(value)
+}
+
 // closeTemporaryVariants releases temporary object-reference graphs in reverse
 // argument order. Failed releases remain attached to the EvaluationContext so
 // Close can retry them even when the caller is unwinding a Go panic.
@@ -60,7 +77,7 @@ func (c *EvaluationContext) invokeHostMemberCall(
 		return runtime.Variant{}, errors.Join(invokeErr, rawCloseErr, argumentCloseErr)
 	}
 
-	retained, cloneErr := runtime.CloneOwnedObjectReferences(raw)
+	retained, cloneErr := cloneOwnedObjectReferencesSafely(raw)
 	rawCloseErr := c.closeTemporaryVariants([]runtime.Variant{raw})
 	argumentCloseErr := c.closeTemporaryVariants(arguments)
 	argumentsClosed = true
@@ -89,7 +106,7 @@ func (c *EvaluationContext) invokeHostMemberSetter(
 ) (resultErr error) {
 	owned := make([]runtime.Variant, 0, len(arguments))
 	for i, argument := range arguments {
-		clone, err := runtime.CloneOwnedObjectReferences(argument)
+		clone, err := cloneOwnedObjectReferencesSafely(argument)
 		if err != nil {
 			return errors.Join(
 				fmt.Errorf("retain Host setter argument %d: %w", i+1, err),
