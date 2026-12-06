@@ -4104,3 +4104,13 @@ Devlog: `docs/DEVLOG_2026-12-06_GOSUB_PROCEDURE_SCOPE.md` (test commit `44fd170e
 - [ ] Continue with GoSub/Resume interaction and label-resolution edge cases after validating this batch.
 
 Implementation/test commit: `6c1a09a8`; devlog commit: `4384ea71`.
+
+
+## 2026-12-06 — GoSub and Resume Next interaction
+
+- [x] Add regression coverage for a trappable error raised inside a GoSub target: Resume Next advances to the next statement, and Return still resumes after the original GoSub.
+- [x] Assert that the error number remains observable after normal control flow reaches the completion label.
+- [ ] Execute the GoSub scope and Resume Next focused tests, then the full Go 1.23 suite on an allocated runner. Latest workflow results remain infrastructure-unverified (job steps/logs absent).
+- [ ] Next inspect Resume / Resume label interactions while a GoSub return address is pending, including handler re-entry and nested statement blocks.
+
+Test commit: `cae2e509`; devlog commit: `5af721ce`.
