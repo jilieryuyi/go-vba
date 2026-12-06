@@ -136,3 +136,12 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - CI run `47598349608` (run 9530) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; this regression remains unverified.
 - Current native fixture coverage now exercises mixed BSTR/SAFEARRAY payloads on both successful Invoke and failed HRESULT, including COM argument reversal and retryable caller-owned cleanup.
 - Next: harden the fixture's decode-failure path so an error while decoding a SAFEARRAY argument cannot obscure or leak caller-owned argument cleanup; then add `VT_DISPATCH` / `VT_UNKNOWN` return support with explicit AddRef/Release ownership tests.
+
+
+## 2026-12-06 continuation — VT_DISPATCH Invoke result ownership
+
+- Added `AutomationVTDispatch` decoding in `automationValueFromNativeVariantWithScope`. A non-NULL `VT_DISPATCH` result is wrapped with `NewNativeAutomationDispatchReference`, which acquires an independent AddRef. This is intentional: the native result VARIANT remains owned by the Invoke resource scope and its later VariantClear must not invalidate the VBA Object returned to the caller. NULL `VT_DISPATCH` maps to a nil object value.
+- Replaced the former unsupported-dispatch-result regression with `TestNativeIDispatchInvokeFixtureReturnsOwnedDispatchReference`. It verifies the returned Variant contains a live `*NativeAutomationDispatchReference`, checks AddRef/Release counts before and after scope closure, and confirms the returned object remains valid after the result VARIANT has been cleared.
+- Commits: `5ef89a02` (decoder), `f9edffcc` (ownership regression).
+- CI run `47598500214` (run 9534) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; implementation and regression remain unverified.
+- Next: add cleanup for the newly acquired dispatch reference if conversion to a VBA Variant fails; then cover NULL `VT_DISPATCH`, failed AddRef, and the parallel `VT_UNKNOWN` result ownership model. Preserve the rule that returned object references outlive the Invoke scope while the result VARIANT's own reference is released by VariantClear.
