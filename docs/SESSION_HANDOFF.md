@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — repair GoTo -1 Err metadata assertion placement
+
+- Commit `cdde901e` put two assertions in the wrong nested-handler test. Corrected by `bdb3e83c`: the assertions now belong to `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError` and verify the second error's `Err.Source` and `Err.Description`.
+- Updated `docs/DEVLOG_2026-12-06_ON_ERROR_MINUS_ONE_VS_ZERO.md` to match the tests that remain in the repository.
+- Workflow run `47630956920` failed before exposing steps for both OS jobs; no Go test command has been verified. Do not claim pass/fail for the Go test suite itself.
+- Source inspection confirms `err_object.go` already handles Err.Clear/Raise, optional and Missing arguments, LastDllError, Erl, overflow boundaries, and last-raised Error() history. Continue by inspecting an uncovered runtime path rather than adding redundant Err object tests.
+
+---
+
 ## 2026-12-06 continuation — On Error GoTo -1 handler re-entry and Err metadata
 
 - Fixed newline escaping in the newly added test source (`69f6d044`).
