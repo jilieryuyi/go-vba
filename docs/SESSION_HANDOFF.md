@@ -3041,3 +3041,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The indexed Property Let accessor updates both ByRef index and value arguments, then raises error 731. The caller catches it with `On Error GoTo Failed`, captures `Err.Number`, executes `Resume Next`, and continues after the failed setter statement.
 - Assertions cover preserved ByRef writes, caller continuation, Err metadata, and procedure-frame cleanup.
 - Validation is pending: no local Go test execution was performed; do not describe this regression as passing until a runner exposes actual test steps and results.
+
+
+## 2026-12-06 continuation — indexed Property Get/Set caller named handlers
+
+- Added `TestIndexedPropertyGetByRefErrorUsesCallerNamedHandler` and `TestIndexedPropertySetByRefErrorUsesCallerNamedHandler` in commit `998c7ca`.
+- Property Get mutates its ByRef index and raises error 741; the caller's named handler captures Err.Number, executes `Resume Next`, and verifies the failed assignment target remains unchanged while execution continues.
+- Property Set mutates its ByRef index and replaces its ByRef object argument with Nothing before raising error 742; the caller's named handler captures the error and resumes after the failed assignment. Completed ByRef changes remain visible.
+- Both regressions assert Err metadata and procedure-frame cleanup.
+- Validation pending: no local Go test execution was performed. Do not claim passing tests until GitHub Actions exposes actual runner steps and results.
