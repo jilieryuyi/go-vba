@@ -98,3 +98,12 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - Added cross-library coverage for a CoClass whose default, additional, and source interfaces all come from a referenced Type Library. Exact identities and interface flags are verified, while source interfaces remain separate from ordinary membership checks.
 - Commits: `6b2cf750` (metadata isolation), `39e28046` (mutation regression), `6ee15209` (cross-library interface regression).
 - CI for `6ee15209` was queued as run `47589091430` at the time of this update; results are not yet known.
+
+## CoClass factory registration lifecycle and interface-role validation
+
+- `RegisterTypeLibraryCoClassFactory` now uses the project execution coordinator, matching external Type Library/member registration: it rejects registration after the project graph is frozen or while execution is active, and checks call/execute depth before publishing aliases.
+- Alias publication remains at the end of registration, after Type Library and interface metadata validation, so a rejected registration cannot partially install name/CLSID/ProgID factories.
+- Added a regression asserting a frozen project graph rejects CoClass factory registration and receives no partial aliases.
+- Tightened interface-role checks so a canonical interface identity cannot be accepted in both ordinary and source-interface collections.
+- Commits: `eaff39c6`, `1f8e19b2`, `07c53570`.
+- CI run `47589415399` failed in both Windows and Go test jobs; GitHub again returned no step summaries or downloadable logs. Cause remains unknown and this batch is not verified.
