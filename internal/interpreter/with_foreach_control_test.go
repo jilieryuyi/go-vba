@@ -125,3 +125,63 @@ func TestNestedWithInsideForEachResumeNextPreservesBothReceivers(t *testing.T) {
 		t.Fatalf("With receiver stack leaked %d entries", len(ctx.withStack))
 	}
 }
+
+
+func TestExitForInsideNestedWithForEachRestoresAllReceivers(t *testing.T) {
+	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	inner := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"outerObject": runtime.ObjectValue(outer),
+		"innerObject": runtime.ObjectValue(inner),
+		"items":       runtime.ObjectValue(collection),
+		"item":        runtime.Long(0),
+		"after":       runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For Each item In items\n" +
+			"  With outerObject\n" +
+			"    .Value = .Value + item\n" +
+			"    With innerObject\n" +
+			"      .Value = .Value + item\n" +
+			"      If item = 2 Then Exit For\n" +
+			"    End With\n" +
+			"  End With\n" +
+			"Next item\n" +
+			"after = 17",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Exit For inside nested With in For Each: %v", err)
+	}
+
+	for name, object := range map[string]*withTestObject{"outer": outer, "inner": inner} {
+		value, err := object.ReadMember("value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+			t.Fatalf("%s.Value = %v, %v; want 3", name, value, valueErr)
+		}
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach calls = %d, want 1", collection.calls)
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 17 {
+		t.Fatalf("after = %v, %v; want 17", after, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("nested With stacks leaked after Exit For: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
