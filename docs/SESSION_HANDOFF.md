@@ -3033,3 +3033,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Next: inspect nested setter-to-procedure error propagation and verify `On Error GoTo` handler transfer (not only Resume Next), including whether the handler resumes at the correct statement boundary.
 
 - CI for commit `6f9863ff`: workflow `47627823487` (run 10274), both Go 1.23 jobs failed; job summaries had no steps/log URL, and direct log retrieval returned GitHub BlobNotFound (404). Treat tests as unverified pending a usable runner log.
+
+
+## 2026-12-06 continuation — indexed Property Let caller named handler
+
+- Added `TestIndexedPropertyLetByRefErrorUsesCallerNamedHandler` in commit `6d4eb5f`.
+- The indexed Property Let accessor updates both ByRef index and value arguments, then raises error 731. The caller catches it with `On Error GoTo Failed`, captures `Err.Number`, executes `Resume Next`, and continues after the failed setter statement.
+- Assertions cover preserved ByRef writes, caller continuation, Err metadata, and procedure-frame cleanup.
+- Validation is pending: no local Go test execution was performed; do not describe this regression as passing until a runner exposes actual test steps and results.
