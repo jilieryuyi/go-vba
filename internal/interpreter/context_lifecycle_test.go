@@ -568,3 +568,41 @@ func TestCloseOwnedObjectReferencesDoesNotCloseBorrowedHostObject(t *testing.T) 
 		t.Fatalf("closing a borrowed Variant released host object %d times", state.releases)
 	}
 }
+
+func TestTemporaryByRefPropertyArgumentReleasesAssignedObject(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "TemporaryArgumentReceiver", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "TemporaryArgumentPayload", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	receiverValue, err := ctx.Evaluate(parseExpressionForContext("New TemporaryArgumentReceiver"))
+	if err != nil { t.Fatal(err) }
+	receiverObject, _ := receiverValue.Object()
+	receiver := receiverObject.(*classInstance)
+	payloadValue, err := ctx.Evaluate(parseExpressionForContext("New TemporaryArgumentPayload"))
+	if err != nil { t.Fatal(err) }
+	payloadObject, _ := payloadValue.Object()
+	payload := payloadObject.(*classInstance)
+
+	argument, err := receiver.hostMemberArgument(&ast.Parameter{Name: "value", Passing: ast.ByRef}, payloadValue)
+	if err != nil { t.Fatal(err) }
+	if argument.cell == nil || !argument.cell.temporary {
+		t.Fatal("host ByRef argument did not receive a marked temporary cell")
+	}
+	if err := argument.cell.assignValue(payloadValue, ast.SetAssignment); err != nil { t.Fatal(err) }
+	if payload.references != 1 {
+		t.Fatalf("temporary ByRef cell retained payload %d times, want 1", payload.references)
+	}
+	if err := receiver.cleanupTemporaryArgumentCells([]procedureArgument{argument}); err != nil {
+		t.Fatal(err)
+	}
+	if payload.references != 0 || !payload.disposed {
+		t.Fatalf("temporary ByRef cleanup left payload refs=%d disposed=%v", payload.references, payload.disposed)
+	}
+	if len(receiver.pendingArgumentCells) != 0 {
+		t.Fatalf("successful cleanup retained %d pending temporary cells", len(receiver.pendingArgumentCells))
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
