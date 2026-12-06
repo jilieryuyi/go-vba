@@ -1,3 +1,12 @@
+## 2026-12-07 continuation — multi-lease LIFO retry and Close reentrancy guard
+
+- Added a regression test proving two failed Host lease releases are retried in strict reverse-acquisition order, and that both obligations remain held after the first failed pass until the retry succeeds.
+- Added `EvaluationContext.closeActive` and `ErrEvaluationContextCloseReentrant`. A cleanup callback that recursively calls `Close` now receives a deterministic error instead of recursively traversing and mutating the same teardown registries. The guard is cleared with `defer`, so a later sequential Close remains available after an unsuccessful teardown.
+- Added `TestEvaluationContextCloseRejectsReentrantCloseFromHostLeaseCleanup` to verify nested Close rejection, one-time cleanup callback execution, and idempotent later Close.
+- Commits: Close guard state/sentinel `852b5536`; Close reentrancy implementation `42c50fa0`; LIFO retry regression `49072323`; Close reentrancy regression `f63a1569`.
+- These are targeted tests added to the repository; no local test execution is claimed. Check CI runner assignment before reporting verification.
+
+---
 ### CI follow-up
 
 - Actions run `47686630287` for the current `main` head `312bbca4` completed without assigning either Linux or Windows runner (`runner_id=0`, `steps=[]`). This is infrastructure-level failure evidence only; no compilation or test result was produced.
