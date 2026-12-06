@@ -34,3 +34,8 @@ Exercise UDT-valued Property Get across nested getter/setter error unwinding and
 ## Follow-up: nested aggregates
 
 Commit `a08247d7` expands the regression to verify object references inside a nested UDT and inside a one-based array of UDT elements, in addition to the direct object field. Both the initial and repeated Property Get results are traversed before release. Validation remains pending.
+
+
+## Follow-up: partial retain rollback
+
+Commit `6ec1b60a` adds a deterministic array test in which the first element is retained successfully and the second element fails. It asserts error identity via `errors.Is` and exactly one rollback release. Existing runtime code already attempts this rollback; the change closes a test-coverage gap. Execution remains unverified.
