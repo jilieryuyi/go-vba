@@ -198,3 +198,62 @@ func (reference *NativeAutomationInterfaceReference) Close() error {
 	runtime.KeepAlive(reference)
 	return nil
 }
+
+// QueryInterface requests another IID from this interface and returns a
+// separately owned generic reference. This allows arbitrary interface views
+// to be queried repeatedly without assuming that the current IID is dispatch.
+func (reference *NativeAutomationInterfaceReference) QueryInterface(iid NativeAutomationInterfaceID) (*NativeAutomationInterfaceReference, error) {
+	if reference == nil {
+		return nil, fmt.Errorf("nil COM interface reference")
+	}
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed || reference.pointer == 0 {
+		return nil, fmt.Errorf("COM interface reference is closed")
+	}
+	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMGUID(iid))
+	if err != nil {
+		return nil, err
+	}
+	runtime.KeepAlive(reference)
+	return &NativeAutomationInterfaceReference{pointer: pointer, iid: iid}, nil
+}
+
+// QueryInterfaceUnknown explicitly requests IID_IUnknown and returns a
+// separately owned typed wrapper. The caller must Close the returned wrapper.
+func (reference *NativeAutomationInterfaceReference) QueryInterfaceUnknown() (*NativeAutomationUnknownReference, error) {
+	if reference == nil {
+		return nil, fmt.Errorf("nil COM interface reference")
+	}
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed || reference.pointer == 0 {
+		return nil, fmt.Errorf("COM interface reference is closed")
+	}
+	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDUnknown)
+	if err != nil {
+		return nil, err
+	}
+	runtime.KeepAlive(reference)
+	return &NativeAutomationUnknownReference{pointer: pointer}, nil
+}
+
+// QueryInterfaceDispatch explicitly requests IID_IDispatch and returns a
+// separately owned dispatch wrapper. The caller must Close the returned wrapper.
+func (reference *NativeAutomationInterfaceReference) QueryInterfaceDispatch() (*NativeAutomationDispatchReference, error) {
+	if reference == nil {
+		return nil, fmt.Errorf("nil COM interface reference")
+	}
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed || reference.pointer == 0 {
+		return nil, fmt.Errorf("COM interface reference is closed")
+	}
+	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDDispatch)
+	if err != nil {
+		return nil, err
+	}
+	runtime.KeepAlive(reference)
+	return &NativeAutomationDispatchReference{pointer: pointer}, nil
+}
+
