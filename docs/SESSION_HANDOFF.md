@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — recursive ByRef writes survive forwarded errors
+
+- Added `TestRecursiveByRefMutationsSurviveForwardedErrorAndCallerResumeNext` in commits `03ca44ca` and `0d789e10`.
+- Three recursive activations mutate the same ByRef Long cell. The deepest activation raises an unhandled VBA error; the outer caller's `On Error Resume Next` must receive it without rolling back any completed writes.
+- Assertions cover final ByRef value 3, caller continuation, Err.Number/Source/Description, and complete procedure/Resume frame restoration.
+- Added `docs/DEVLOG_2026-12-06_RECURSIVE_BYREF_ERROR_PROPAGATION.md` in commit `c6dde53e`.
+- Validation pending: no local Go test was executed; CI must show allocated runners and test steps before results can be claimed.
+
+---
+
 ## 2026-12-06 continuation — recursive Resume retry inside GoSub
 
 - Added `TestRecursiveResumeRetryInsideGoSubRestoresEachActivation` in commit `dff04027`.
