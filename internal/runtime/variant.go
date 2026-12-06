@@ -1017,14 +1017,52 @@ func closeOwnedObjectReferencesForRollback(value Variant) (err error) {
 	return CloseOwnedObjectReferences(value)
 }
 
+// PendingObjectReferenceCleanup preserves references whose release failed
+// while a clone transaction was rolling back. Call Retry from the owning
+// EvaluationContext teardown path; successful leaves are detached, so retries
+// never release them twice.
+type PendingObjectReferenceCleanup struct {
+	values []Variant
+}
+
+func (p *PendingObjectReferenceCleanup) Error() string {
+	if p == nil || len(p.values) == 0 {
+		return "pending object-reference cleanup"
+	}
+	return fmt.Sprintf("pending cleanup for %d acquired object reference(s)", len(p.values))
+}
+
+func (p *PendingObjectReferenceCleanup) Retry() error {
+	if p == nil {
+		return nil
+	}
+	remaining := p.values[:0]
+	var result error
+	for i := len(p.values) - 1; i >= 0; i-- {
+		value := p.values[i]
+		if err := closeOwnedObjectReferencesForRollback(value); err != nil {
+			remaining = append(remaining, value)
+			result = errors.Join(result, fmt.Errorf("retry acquired object reference cleanup: %w", err))
+		}
+	}
+	p.values = remaining
+	return result
+}
+
 func (tx *objectReferenceTransaction) rollback() error {
 	var result error
+	pending := make([]Variant, 0)
 	for i := len(tx.acquired) - 1; i >= 0; i-- {
-		if err := closeOwnedObjectReferencesForRollback(tx.acquired[i]); err != nil {
+		value := tx.acquired[i]
+		if err := closeOwnedObjectReferencesForRollback(value); err != nil {
+			pending = append(pending, value)
 			result = errors.Join(result, fmt.Errorf("rollback acquired object reference %d: %w", i, err))
 		}
 	}
 	tx.acquired = nil
+	if len(pending) > 0 {
+		return errors.Join(result, &PendingObjectReferenceCleanup{values: pending})
+	}
 	return result
 }
 
