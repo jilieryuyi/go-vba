@@ -1,3 +1,15 @@
+## 2026-12-06 follow-up — connect owned cells to VT_BYREF descriptors
+
+- Generalized `AutomationValue.Reference` to the `AutomationReference` interface so both legacy and ownership-aware cells can back a native `VT_BYREF` descriptor.
+- Added `AutomationOwnedByRefValue`, including base-VARTYPE declaration and enforcement in owned cell writes and transaction staging.
+- Added an ownership marker for independent snapshots. Validation closes only snapshots explicitly marked as independently owned; it must not close the shallow/borrowed snapshot returned by the legacy `AutomationReferenceCell`. A regression test protects that compatibility boundary.
+- Added `CloseAutomationVariantObjects` to explicitly release native wrappers returned through an owned ByRef decode. Callers receiving an object-containing Variant from this path must invoke the helper when finished; the returned Variant itself does not carry an automatic finalizer.
+- Commits: `ffccd62e` (reference interface), `0a3f546d` (owned ByRef descriptor), `3ed3b071` (generalized AutomationValue reference field), `73378603` (owned snapshot marker), `6f2c75ce` (preserve legacy borrowed snapshot), `8f7382e5` (regression test), plus `2c262e13`, `c9864521`, `a3db8082`, `fdce8f9a` for cleanup and descriptor tests.
+- CI run `47633832460` completed as failure for both Windows native Automation and general Go tests; job steps are null, so there is no actionable compiler or test output. No pass is claimed.
+- Next: review all call sites of `AutomationValueToVariant` for owned ByRef object results and define an explicit return-value ownership handoff into the evaluator's object lifetime. Then connect the owned reference cell to the Windows Invoke argument builder and native pointer writeback.
+
+---
+
 ## 2026-12-06 continuation — ownership-aware ByRef cells and transactions
 
 - Added `AutomationReference` as the interface retained by a `VT_BYREF` descriptor and generalized `AutomationValue.Reference` from the legacy concrete cell pointer to that interface. The original `AutomationReferenceCell` and its shallow-copy semantics remain available for ordinary Host/VBA object identity.
