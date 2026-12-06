@@ -17,6 +17,10 @@ import (
 var (
 	oleaut32Variant  = syscall.NewLazyDLL("oleaut32.dll")
 	procVariantClear = oleaut32Variant.NewProc("VariantClear")
+	variantClearCall = func(pointer uintptr) uintptr {
+		hr, _, _ := procVariantClear.Call(pointer)
+		return hr
+	}
 )
 
 // nativeVARIANTARGLayout is the 24-byte Windows/amd64 VARIANT ABI layout.
@@ -153,9 +157,10 @@ func (value *NativeAutomationVariantArg) Clear() error {
 
 // NativeAutomationVariantArgBuffer owns a contiguous rgvarg-compatible array.
 type NativeAutomationVariantArgBuffer struct {
-	layouts     []nativeVARIANTARGLayout
-	mu          sync.Mutex
-	initialized bool
+	layouts           []nativeVARIANTARGLayout
+	elementInitialized []bool
+	mu                sync.Mutex
+	initialized       bool
 }
 
 // BuildNativeAutomationVariantArgBuffer creates a contiguous native argument
@@ -165,8 +170,14 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 		return nil, fmt.Errorf("nil Automation resource scope")
 	}
 	buffer := &NativeAutomationVariantArgBuffer{
-		layouts:     make([]nativeVARIANTARGLayout, len(values)),
-		initialized: true,
+		layouts:            make([]nativeVARIANTARGLayout, len(values)),
+		elementInitialized: make([]bool, len(values)),
+		initialized:        true,
+	}
+	for i := range buffer.elementInitialized {
+		// A zero-value VARIANT is VT_EMPTY and is safe to clear, including
+		// slots not reached if a later argument fails to marshal.
+		buffer.elementInitialized[i] = true
 	}
 	if _, err := scope.Own(buffer.Clear); err != nil {
 		return nil, err
@@ -226,10 +237,15 @@ func (buffer *NativeAutomationVariantArgBuffer) Clear() error {
 	}
 	var result error
 	for i := len(buffer.layouts) - 1; i >= 0; i-- {
-		hr, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&buffer.layouts[i])))
-		if int32(hr) < 0 {
-			result = errors.Join(result, fmt.Errorf("VariantClear argument %d failed with HRESULT %#x", i, uint32(hr)))
+		if !buffer.elementInitialized[i] {
+			continue
 		}
+		hr := variantClearCall(uintptr(unsafe.Pointer(&buffer.layouts[i])))
+		if int32(uint32(hr)) < 0 {
+			result = errors.Join(result, fmt.Errorf("VariantClear argument %d failed with HRESULT %#x", i, uint32(hr)))
+			continue
+		}
+		buffer.elementInitialized[i] = false
 		runtime.KeepAlive(buffer)
 	}
 	if result == nil {
