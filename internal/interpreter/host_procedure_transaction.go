@@ -40,13 +40,28 @@ const (
 	hostArgumentTransactionCommitOutcomeUnknown
 )
 
+// HostArgumentTransactionState identifies the terminal state of a Host
+// ByRef transaction.
+type HostArgumentTransactionState string
+
+const (
+	HostArgumentTransactionStateActive                HostArgumentTransactionState = "active"
+	HostArgumentTransactionStateCommitAttempted        HostArgumentTransactionState = "commit-attempted"
+	HostArgumentTransactionStateCommitted              HostArgumentTransactionState = "committed"
+	HostArgumentTransactionStateRolledBack             HostArgumentTransactionState = "rolled-back"
+	HostArgumentTransactionStateBeginFailed            HostArgumentTransactionState = "begin-failed"
+	HostArgumentTransactionStateRollbackFailed         HostArgumentTransactionState = "rollback-failed"
+	HostArgumentTransactionStateCommitFailed           HostArgumentTransactionState = "commit-failed"
+	HostArgumentTransactionStateCommitOutcomeUnknown   HostArgumentTransactionState = "commit-outcome-unknown"
+)
+
 // HostArgumentTransactionOutcome is a snapshot of the terminal lifecycle of
 // one Host ByRef transaction. It is attached to HostArgumentTransactionError
 // whenever execution or transaction cleanup fails, so callers can distinguish
 // a definite commit failure from an unknown publication outcome and cleanup
 // failures without parsing error strings.
 type HostArgumentTransactionOutcome struct {
-	State                 string
+	State                 HostArgumentTransactionState
 	CommitAttempted       bool
 	CommitSucceeded       bool
 	CommitOutcomeUnknown  bool
@@ -71,7 +86,11 @@ func (e *HostArgumentTransactionError) Error() string {
 	if e == nil {
 		return "Host argument transaction failed"
 	}
-	joined := errors.Join(e.Outcome.PrimaryError, e.Outcome.RollbackError, e.Outcome.CloseError)
+	primary := e.Outcome.PrimaryError
+	if primary == nil {
+		primary = e.Outcome.CommitError
+	}
+	joined := errors.Join(primary, e.Outcome.RollbackError, e.Outcome.CloseError)
 	if joined == nil {
 		return "Host argument transaction failed"
 	}
@@ -83,7 +102,11 @@ func (e *HostArgumentTransactionError) Unwrap() []error {
 		return nil
 	}
 	causes := make([]error, 0, 3)
-	for _, cause := range []error{e.Outcome.PrimaryError, e.Outcome.RollbackError, e.Outcome.CloseError} {
+	primary := e.Outcome.PrimaryError
+	if primary == nil {
+		primary = e.Outcome.CommitError
+	}
+	for _, cause := range []error{primary, e.Outcome.RollbackError, e.Outcome.CloseError} {
 		if cause != nil {
 			causes = append(causes, cause)
 		}
@@ -434,26 +457,26 @@ func (s *hostArgumentTransactionScope) finish(primary error) error {
 	}}
 }
 
-func hostArgumentTransactionStateName(state hostArgumentTransactionState) string {
+func hostArgumentTransactionStateName(state hostArgumentTransactionState) HostArgumentTransactionState {
 	switch state {
 	case hostArgumentTransactionActive:
-		return "active"
+		return HostArgumentTransactionStateActive
 	case hostArgumentTransactionCommitAttempted:
-		return "commit-attempted"
+		return HostArgumentTransactionStateCommitAttempted
 	case hostArgumentTransactionCommitted:
-		return "committed"
+		return HostArgumentTransactionStateCommitted
 	case hostArgumentTransactionRolledBack:
-		return "rolled-back"
+		return HostArgumentTransactionStateRolledBack
 	case hostArgumentTransactionBeginFailed:
-		return "begin-failed"
+		return HostArgumentTransactionStateBeginFailed
 	case hostArgumentTransactionRollbackFailed:
-		return "rollback-failed"
+		return HostArgumentTransactionStateRollbackFailed
 	case hostArgumentTransactionCommitFailed:
-		return "commit-failed"
+		return HostArgumentTransactionStateCommitFailed
 	case hostArgumentTransactionCommitOutcomeUnknown:
-		return "commit-outcome-unknown"
+		return HostArgumentTransactionStateCommitOutcomeUnknown
 	default:
-		return "invalid"
+		return HostArgumentTransactionState("invalid")
 	}
 }
 
