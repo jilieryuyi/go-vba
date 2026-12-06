@@ -3833,3 +3833,27 @@ func TestInvokeReferencedPublicProcedurePathUsesTerminalProjectContext(t *testin
 		t.Fatalf("missing terminal alias error = %v, want ErrUnknownProcedure", err)
 	}
 }
+
+
+func TestInvokeReferencedPublicProcedurePathRejectsReferenceCycle(t *testing.T) {
+	first := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	second := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := first.RegisterProjectReference("Second", second); err != nil {
+		t.Fatalf("register first-to-second reference: %v", err)
+	}
+	if err := second.RegisterProjectReference("First", first); err != nil {
+		t.Fatalf("register second-to-first reference: %v", err)
+	}
+	if _, err := first.InvokeReferencedPublicProcedurePath(
+		[]string{"Second", "First", "Second"}, "Api", "Answer", nil,
+	); !errors.Is(err, semantic.ErrCyclicProjectReference) {
+		t.Fatalf("cyclic path error = %v, want ErrCyclicProjectReference", err)
+	}
+}
+
+func TestInvokeReferencedPublicProcedurePathRejectsEmptyPath(t *testing.T) {
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if _, err := caller.InvokeReferencedPublicProcedurePath(nil, "Api", "Answer", nil); !errors.Is(err, ErrUnknownProcedure) {
+		t.Fatalf("empty path error = %v, want ErrUnknownProcedure", err)
+	}
+}
