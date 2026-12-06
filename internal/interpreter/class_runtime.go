@@ -2502,11 +2502,14 @@ func (o *classInstance) className() string {
 // Environment, so a later ReleaseObject call can retry cleanup without running
 // Class_Terminate a second time.
 func (o *classInstance) finishDispose() error {
-	if o == nil || o.disposing {
+	if o == nil {
 		return nil
 	}
-	o.disposing = true
-	defer func() { o.disposing = false }()
+	ownsGuard := !o.disposing
+	if ownsGuard {
+		o.disposing = true
+		defer func() { o.disposing = false }()
+	}
 	o.terminating = false
 	o.detachWithEvents()
 	o.listeners = nil
