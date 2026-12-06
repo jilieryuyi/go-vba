@@ -1001,7 +1001,7 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 	if err != nil {
 		t.Fatalf("invoke owner class method: %v", err)
 	}
-	if got, _ := result.StringValue(); got != "owner" {
+	if got, _ := result.Text(); got != "owner" {
 		t.Fatalf("owner method result = %q, want owner", got)
 	}
 }
