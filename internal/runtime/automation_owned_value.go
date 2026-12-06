@@ -103,3 +103,33 @@ func (owned *AutomationOwnedValue) Close() error {
 	owned.closed = true
 	return nil
 }
+
+// AdoptAutomationVariantResult transfers the object references represented by
+// a returned VBA Variant into an explicit Automation owner. The caller must
+// keep the owner alive for as long as the result is used and Close it when done.
+func AdoptAutomationVariantResult(value Variant) (*AutomationOwnedValue, error) {
+	automation, err := VariantToAutomationValue(value)
+	if err != nil {
+		return nil, fmt.Errorf("adopt Automation Variant result: %w", err)
+	}
+	owner, err := AdoptAutomationOwnedValue(automation)
+	if err != nil {
+		cleanupErr := CloseOwnedAutomationValue(automation)
+		return nil, errors.Join(fmt.Errorf("adopt Automation Variant result: %w", err), cleanupErr)
+	}
+	return owner, nil
+}
+
+// SnapshotAutomationVariantResult returns an independent VBA Variant copy
+// from an owned result. Object wrappers in the returned Variant belong to the
+// caller and must be released with CloseAutomationVariantObjects.
+func SnapshotAutomationVariantResult(owner *AutomationOwnedValue) (Variant, error) {
+	if owner == nil { return Variant{}, fmt.Errorf("Automation owned result is nil") }
+	snapshot, err := owner.Snapshot()
+	if err != nil { return Variant{}, err }
+	value, err := AutomationValueToVariant(snapshot)
+	if err != nil {
+		return Variant{}, errors.Join(err, CloseOwnedAutomationValue(snapshot))
+	}
+	return value, nil
+}
