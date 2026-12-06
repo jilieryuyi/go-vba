@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — caller Resume retries a nested call after callee-handler failure
+
+- Added `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError`; implementation/test commits: `25efd353`, `6b9ff3a5`, `eb8f9cd0`.
+- Scenario: the caller invokes a callee with its own enabled handler. The callee's first error enters that handler; the handler raises a second explicit error while active. The caller catches that second error and executes plain `Resume`, which must retry the original procedure-call statement.
+- The retry is checked end-to-end: the callee is invoked exactly twice; its Static local survives the retry and causes the second pass to take the non-failing recovery path; caller execution reaches the post-call continuation; the caller captured the second error's number (787), source, and description before Resume; all procedure/execution frames unwind and caller handler state is restored.
+- This closes a gap between existing tests for caller Resume Next on nested failures and caller Resume retry on a direct nested call failure: it specifically covers a failure originating inside the callee's already-active error handler.
+- Validation remains pending. GitHub Actions has returned failed jobs without step details in recent runs; do not claim execution success until a run supplies usable logs or a green result.
+
+---
+
 ## 2026-12-06 continuation — nested active-handler propagation
 
 - Added `TestOuterHandlerReceivesErrorRaisedByNestedActiveHandler` in commit `0b727a69`.
