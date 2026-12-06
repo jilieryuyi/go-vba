@@ -816,3 +816,17 @@ func TestNativeAutomationSafeArrayElementSerializesAgainstTransfer(t *testing.T)
 		t.Fatalf("scope Close after transfer: %v", err)
 	}
 }
+
+func TestNativeAutomationSafeArrayDecimalElementRoundTrip(t *testing.T) {
+	input:=AutomationValue{VARTYPE:AutomationVTArray|AutomationVTVariant,Value:[]AutomationValue{
+		{VARTYPE:AutomationVTDecimal,Value:"0.125"},
+		{VARTYPE:AutomationVTDecimal,Value:"-79228162514264337593543950335"},
+	},Bounds:[]ArrayBound{{Lower:-1,Upper:0}}}
+	var scope AutomationResourceScope
+	array,err:=BuildNativeAutomationSafeArray(input,&scope); if err!=nil { t.Fatalf("build SAFEARRAY(VARIANT): %v",err) }
+	for i,want:=range []string{"1/8","-79228162514264337593543950335"} {
+		got,err:=array.ElementWithScope(i,&scope); if err!=nil { t.Fatalf("read Decimal element %d: %v",i,err) }
+		if got.VARTYPE!=AutomationVTDecimal || got.Value!=want { t.Fatalf("element %d=%#v, want Decimal %q",i,got,want) }
+	}
+	if err:=scope.Close(); err!=nil { t.Fatalf("scope Close: %v",err) }
+}

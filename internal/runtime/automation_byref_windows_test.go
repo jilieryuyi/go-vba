@@ -1165,3 +1165,18 @@ func TestNativeAutomationByRefDecimalRejectsUnrepresentableScale(t *testing.T) {
 	err:=writeNativeAutomationDecimal(uintptr(unsafe.Pointer(&storage[0])),"0.00000000000000000000000000001")
 	if err==nil { t.Fatal("expected scale overflow error") }
 }
+
+func TestNativeAutomationVariantByRefDecimalRoundTrip(t *testing.T) {
+	initial:=AutomationValue{VARTYPE:AutomationVTDecimal,Value:"123456789.00001234"}
+	cell,err:=NewAutomationReferenceCell("variant-decimal",initial); if err!=nil { t.Fatal(err) }
+	descriptor,err:=AutomationByRefValue(cell,AutomationVTVariant); if err!=nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument,err:=BuildNativeAutomationByRefArgument(descriptor,&scope); if err!=nil { t.Fatalf("build VT_VARIANT ByRef: %v",err) }
+	layout:=(*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	if layout.vt!=uint16(AutomationVTDecimal) { t.Fatalf("initial nested VARTYPE=%#x",layout.vt) }
+	replacement:=AutomationValue{VARTYPE:AutomationVTDecimal,Value:"-79228162514264337593543950335"}
+	if err:=argument.writeNative(replacement); err!=nil { t.Fatalf("replace nested DECIMAL: %v",err) }
+	got,err:=argument.readNative(); if err!=nil { t.Fatalf("read nested DECIMAL: %v",err) }
+	if got.VARTYPE!=AutomationVTDecimal || got.Value!="-79228162514264337593543950335" { t.Fatalf("nested Decimal round trip=%#v",got) }
+	if err:=scope.Close(); err!=nil { t.Fatalf("scope Close: %v",err) }
+}
