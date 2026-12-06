@@ -21,11 +21,15 @@ func TestBuildUDTDependencyGraphFindsLocalCycle(t *testing.T) {
 		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Beta", Fields: []*ast.VariableDeclarator{{Name: "Owner", Type: &ast.TypeReference{Name: "Alpha"}}}},
 	)
 	graph, err := BuildUDTDependencyGraph(p)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(graph.Nodes) != 2 || len(graph.Edges) != 2 || !graph.HasCycles() {
 		t.Fatalf("unexpected graph: nodes=%d edges=%d cycles=%#v", len(graph.Nodes), len(graph.Edges), graph.Cycles)
 	}
-	if len(graph.Cycles[0].Fields) != 2 { t.Fatalf("cycle fields = %#v", graph.Cycles[0].Fields) }
+	if len(graph.Cycles[0].Fields) != 2 {
+		t.Fatalf("cycle fields = %#v", graph.Cycles[0].Fields)
+	}
 	diagnostics := DiagnoseUDTDependencyCycles(graph)
 	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM019" {
 		t.Fatalf("cycle diagnostics = %#v", diagnostics)
@@ -42,18 +46,28 @@ func TestBuildUDTDependencyGraphFindsCrossProjectCycle(t *testing.T) {
 	addUDTModule(t, b, "BType",
 		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Beta", Fields: []*ast.VariableDeclarator{{Name: "Peer", Type: &ast.TypeReference{Name: "Alpha"}}}},
 	)
-	if err := a.AddProjectReference("B", b); err != nil { t.Fatal(err) }
-	if err := b.AddProjectReference("A", a); err != nil { t.Fatal(err) }
+	if err := a.AddProjectReference("B", b); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.AddProjectReference("A", a); err != nil {
+		t.Fatal(err)
+	}
 	graph, err := BuildUDTDependencyGraph(a)
-	if err != nil { t.Fatal(err) }
-	if !graph.HasCycles() { t.Fatal("expected cross-project UDT cycle") }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !graph.HasCycles() {
+		t.Fatal("expected cross-project UDT cycle")
+	}
 	foundCrossProject := false
 	for _, cycle := range graph.Cycles {
 		if len(cycle.Nodes) > 1 && cycle.Nodes[0].ProjectIdentity != cycle.Nodes[1].ProjectIdentity {
 			foundCrossProject = true
 		}
 	}
-	if !foundCrossProject { t.Fatalf("no cross-project cycle found: %#v", graph.Cycles) }
+	if !foundCrossProject {
+		t.Fatalf("no cross-project cycle found: %#v", graph.Cycles)
+	}
 }
 
 func TestBuildUDTDependencyGraphDoesNotTreatIntrinsicAsUDTEdge(t *testing.T) {
@@ -62,37 +76,51 @@ func TestBuildUDTDependencyGraphDoesNotTreatIntrinsicAsUDTEdge(t *testing.T) {
 		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "String"}}}},
 	)
 	graph, err := BuildUDTDependencyGraph(p)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(graph.Nodes) != 1 || len(graph.Edges) != 0 || graph.HasCycles() {
 		t.Fatalf("unexpected primitive dependency graph: %#v", graph)
 	}
 }
 
-
 func TestUDTDependencyGraphValidateAcceptsBuiltGraph(t *testing.T) {
- p, _ := project.New("UDTValidate")
- addUDTModule(t, p, "Types",
-  &ast.UserTypeDeclaration{Access:ast.PublicAccess, Name:"First", Fields:[]*ast.VariableDeclarator{{Name:"SecondValue", Type:&ast.TypeReference{Name:"Second"}}}},
-  &ast.UserTypeDeclaration{Access:ast.PublicAccess, Name:"Second", Fields:[]*ast.VariableDeclarator{{Name:"FirstValue", Type:&ast.TypeReference{Name:"First"}}}},
- )
- graph, err := BuildUDTDependencyGraph(p)
- if err != nil { t.Fatal(err) }
- if err := graph.Validate(); err != nil { t.Fatalf("built graph failed validation: %v", err) }
+	p, _ := project.New("UDTValidate")
+	addUDTModule(t, p, "Types",
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "First", Fields: []*ast.VariableDeclarator{{Name: "SecondValue", Type: &ast.TypeReference{Name: "Second"}}}},
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Second", Fields: []*ast.VariableDeclarator{{Name: "FirstValue", Type: &ast.TypeReference{Name: "First"}}}},
+	)
+	graph, err := BuildUDTDependencyGraph(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := graph.Validate(); err != nil {
+		t.Fatalf("built graph failed validation: %v", err)
+	}
 }
 
 func TestUDTDependencyGraphValidateRejectsDanglingEdge(t *testing.T) {
- first := UDTDependencyNode{ProjectIdentity:"project", ModuleName:"Types", TypeName:"First"}
- missing := UDTDependencyNode{ProjectIdentity:"project", ModuleName:"Types", TypeName:"Missing"}
- graph := &UDTDependencyGraph{Nodes:[]UDTDependencyNode{first}, Edges:[]UDTDependencyEdge{{From:first, To:missing, Field:"MissingValue"}}}
- if err := graph.Validate(); err == nil { t.Fatal("expected dangling edge to be rejected") }
+	first := UDTDependencyNode{ProjectIdentity: "project", ModuleName: "Types", TypeName: "First"}
+	missing := UDTDependencyNode{ProjectIdentity: "project", ModuleName: "Types", TypeName: "Missing"}
+	graph := &UDTDependencyGraph{
+		Nodes: []UDTDependencyNode{first},
+		Edges: []UDTDependencyEdge{{From: first, To: missing, Field: "MissingValue"}},
+	}
+	if err := graph.Validate(); err == nil {
+		t.Fatal("expected dangling edge to be rejected")
+	}
 }
 
 func TestUDTDependencyGraphValidateRejectsMalformedCycle(t *testing.T) {
- node := UDTDependencyNode{ProjectIdentity:"project", ModuleName:"Types", TypeName:"First"}
- graph := &UDTDependencyGraph{Nodes:[]UDTDependencyNode{node}, Cycles:[]UDTDependencyCycle{{Nodes:[]UDTDependencyNode{node,node}}}}
- if err := graph.Validate(); err == nil { t.Fatal("expected malformed cycle to be rejected") }
+	node := UDTDependencyNode{ProjectIdentity: "project", ModuleName: "Types", TypeName: "First"}
+	graph := &UDTDependencyGraph{
+		Nodes:  []UDTDependencyNode{node},
+		Cycles: []UDTDependencyCycle{{Nodes: []UDTDependencyNode{node, node}}},
+	}
+	if err := graph.Validate(); err == nil {
+		t.Fatal("expected malformed cycle to be rejected")
+	}
 }
-
 
 func TestUDTDependencyGraphDynamicArrayDoesNotCreateInlineLayoutCycle(t *testing.T) {
 	p, _ := project.New("UDTDynamicArray")
@@ -121,6 +149,9 @@ func TestUDTDependencyGraphDynamicArrayDoesNotCreateInlineLayoutCycle(t *testing
 	if len(graph.LayoutCycles) != 0 {
 		t.Fatalf("layout cycles = %#v", graph.LayoutCycles)
 	}
+	if diagnostics := DiagnoseUDTLayoutCycles(graph); len(diagnostics) != 0 {
+		t.Fatalf("dynamic array produced layout diagnostics: %#v", diagnostics)
+	}
 }
 
 func TestUDTDependencyGraphScalarFieldCreatesInlineLayoutCycle(t *testing.T) {
@@ -143,5 +174,8 @@ func TestUDTDependencyGraphScalarFieldCreatesInlineLayoutCycle(t *testing.T) {
 	}
 	if !graph.HasLayoutCycles() {
 		t.Fatal("scalar self-reference must be reported as an inline layout cycle")
+	}
+	if diagnostics := DiagnoseUDTLayoutCycles(graph); len(diagnostics) != 1 {
+		t.Fatalf("layout diagnostics = %#v", diagnostics)
 	}
 }
