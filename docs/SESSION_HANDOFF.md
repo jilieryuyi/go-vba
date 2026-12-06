@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — panic-safe GoSub cursor regression added
+
+- Latest code commits: `4769098d` updates two stale `loopContinuation` test callbacks to the explicit cursor signature; `ca11cefd` adds panic-unwind coverage.
+- New test `TestGoSubCursorSurvivesPanicDuringContinuationExecution` uses a registered builtin that panics after a GoSub jump. It verifies the execution defer writes the suspended GoSub frames back to the cursor and restores `executeDepth`; a subsequent explicit Return execution consumes only the worker frame and preserves the older caller frame.
+- CI run `47621420715`: Go 1.23 and Windows Automation jobs failed with no step data or per-job logs. Run-level log retrieval did not yield diagnostics. Do not report test success.
+- Next: search remaining interpreter tests for stale loop-continuation callback signatures, then obtain a working runner and execute focused tests, `gofmt`, `go test ./...`, `go vet ./...`, and Windows Automation.
+- Maintain the architecture boundary: GoVBA is the VBA runtime; Office integration remains a future Host Adapter to the user's existing Go Office kernel.
+
+---
+
 ## 2026-12-06 continuation — direct loop exits fixed; repeated For Each retry added
 
 - Latest code/test commits: `7ca4066b` (clear loop-owned cursor on direct Exit For / Exit Do), `483412cf` (repeated Resume faults inside a For Each GoSub target), `fe0fb7af` (normalize indentation), and `be24ed5f` (direct loop-exit cleanup regressions).
