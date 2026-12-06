@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — OwnedValue Replace / Take 原子资源转移
+
+- 发现 `AutomationOwnedValue.Replace` / `Take` 逐个调用 `AutomationResource.Disown`：若中途某个 resource 正在 closing，前面已成功 Disown 的资源无法回滚，旧 owner 仍持有原 cleanup scope 却已经丢失部分清理责任。
+- 新增 `disownAutomationResources`：按固定切片顺序取得全部 resource mutex，先完整检查不存在 in-flight close，再一次性标记未完成资源为 transferred；若检查失败，全部锁释放且不改变任何资源状态。已成功关闭的资源允许跳过。
+- Replace 原子转移失败时，锁外关闭新 replacement scope；若清理失败，将其保留在 owner.pendingCleanup，避免失败分支泄漏 replacement 引用。
+- 新增 `TestAutomationOwnedValueReplaceAndTakeDoNotPartiallyDisown`：人为构造第二个旧资源处于 closing，验证 Replace/Take 均失败但第一个资源仍由旧 owner 持有；拒绝的 replacement 立即释放；恢复后旧 owner.Close 完整释放两项旧资源。
+- 提交：runtime `00f92831`；测试 `87bc5263`。
+- Actions run `47683919985` 的 Go 1.23 和 Windows native Automation jobs 均 failure，Jobs API 仍无 steps/logs；不能确认是否真正分配 Runner。未执行本地 gofmt / go test / race / vet。
+- 下一步：继续审查 Owner Snapshot 与 Close/Replace/Take 的状态机，重点处理多个 active snapshots 下 Close 延迟清理与并发失败 retry；取得真实执行环境后先验证全部未执行测试。
+
+---
 ## 2026-12-07 continuation — Scope late Own / Disown 竞争覆盖
 
 - 审查 `AutomationResourceScope.Own` 在 Close 已开始后的 late registration：失败清理必须留在 scope，且若在正在执行的 Close 回调期间登记，外层 Close 收尾不得覆盖该 obligation。
