@@ -463,3 +463,88 @@ func TestBuildNativeDISPPARAMSRejectsAliasedByRefTypeMismatch(t *testing.T) {
 		t.Fatalf("close partially built parameter scope: %v", err)
 	}
 }
+
+
+type nativeDispatchPartialSyncReference struct {
+	value Variant
+	identity string
+	writes int
+	failuresRemaining int
+}
+
+func (reference *nativeDispatchPartialSyncReference) Read() (Variant, error) {
+	return reference.value.Clone(), nil
+}
+
+func (reference *nativeDispatchPartialSyncReference) Write(value Variant) error {
+	reference.writes++
+	if reference.failuresRemaining > 0 {
+		reference.failuresRemaining--
+		return fmt.Errorf("injected caller writeback failure")
+	}
+	reference.value = value.Clone()
+	return nil
+}
+
+func (reference *nativeDispatchPartialSyncReference) DispatchReferenceIdentity() any {
+	return reference.identity
+}
+
+func TestNativeDISPPARAMSSyncRetriesOnlyFailedByRefReference(t *testing.T) {
+	first := &nativeDispatchPartialSyncReference{
+		value: Long(1), identity: "first",
+	}
+	second := &nativeDispatchPartialSyncReference{
+		value: Long(2), identity: "second", failuresRemaining: 1,
+	}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{
+			{Name: "first", Value: Long(1), ByReference: true, Reference: first, AutomationType: AutomationVTVariant},
+			{Name: "second", Value: Long(2), ByReference: true, Reference: second, AutomationType: AutomationVTVariant},
+		},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range []int32{11, 22} {
+		pointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[i].unionBytes()))
+		if pointer == 0 {
+			t.Fatalf("ByRef VARIANT pointer %d is NULL", i)
+		}
+		if err := populateNativeAutomationVariantArg(
+			AutomationValue{VARTYPE: AutomationVTI4, Value: value},
+			(*nativeVARIANTARGLayout)(unsafe.Pointer(pointer)),
+		); err != nil {
+			t.Fatalf("populate ByRef argument %d: %v", i, err)
+		}
+	}
+	if err := native.SyncByReferences(); err == nil {
+		t.Fatal("first synchronization unexpectedly succeeded despite injected second writeback failure")
+	}
+	if first.writes != 1 || second.writes != 1 {
+		t.Fatalf("first pass write attempts = (%d, %d), want (1, 1)", first.writes, second.writes)
+	}
+	if got, _ := first.value.Int64(); got != 11 {
+		t.Fatalf("first caller value = %d, want 11", got)
+	}
+	if got, _ := second.value.Int64(); got != 2 {
+		t.Fatalf("second caller value after failed writeback = %d, want original 2", got)
+	}
+	if err := native.SyncByReferences(); err != nil {
+		t.Fatalf("retry synchronization: %v", err)
+	}
+	if first.writes != 1 {
+		t.Fatalf("already committed first reference was written %d times, want 1", first.writes)
+	}
+	if second.writes != 2 {
+		t.Fatalf("failed second reference write attempts = %d, want 2", second.writes)
+	}
+	if got, _ := second.value.Int64(); got != 22 {
+		t.Fatalf("second caller value after retry = %d, want 22", got)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close ByRef scope: %v", err)
+	}
+}
