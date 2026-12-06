@@ -1,0 +1,241 @@
+package govba
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"hash/crc32"
+	"io"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+const (
+	hostArgumentTransactionRegistryWALVersion uint32 = 1
+	hostArgumentTransactionRegistryWALMaxFrame = 16 << 20
+)
+
+var (
+	ErrHostArgumentTransactionWALCorrupt = errors.New("govba: corrupt Host argument transaction WAL")
+	ErrHostArgumentTransactionWALClosed  = errors.New("govba: Host argument transaction WAL is closed")
+	ErrHostArgumentTransactionWALPoisoned = errors.New("govba: Host argument transaction WAL requires reopen after uncertain append")
+)
+
+type hostArgumentTransactionRegistryWALEvent struct {
+	Version uint32 `json:"version"`
+	Sequence uint64 `json:"sequence"`
+	Record HostArgumentTransactionRegistryRecord `json:"record"`
+}
+
+// HostArgumentTransactionRegistryWALEntry is one validated, ordered registry
+// update recovered from the append-only journal.
+type HostArgumentTransactionRegistryWALEntry struct {
+	Sequence uint64
+	Record HostArgumentTransactionRegistryRecord
+}
+
+// HostArgumentTransactionRegistryWAL is an append-only, checksummed journal
+// for registry records. It is process-local: callers must not open the same
+// path for writing from multiple processes. A failed Sync poisons the instance
+// because durability of the just-appended frame is then uncertain.
+type HostArgumentTransactionRegistryWAL struct {
+	mu sync.Mutex
+	path string
+	file *os.File
+	lock *sync.Mutex
+	sequence uint64
+	closed bool
+	poisoned bool
+	entries []HostArgumentTransactionRegistryWALEntry
+}
+
+// OpenHostArgumentTransactionRegistryWAL opens the journal, replays valid
+// frames, and truncates only an incomplete final frame. A complete frame with
+// a checksum, sequence, version, or record error is treated as corruption.
+func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransactionRegistryWAL, error) {
+	if path == "" {
+		return nil, fmt.Errorf("%w: WAL path is required", ErrInvalidHostArgumentTransaction)
+	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("govba: resolve transaction WAL path: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(absolute), 0700); err != nil {
+		return nil, fmt.Errorf("govba: create transaction WAL directory: %w", err)
+	}
+	lock := hostArgumentTransactionFileLock(absolute)
+	lock.Lock()
+	defer lock.Unlock()
+	file, err := os.OpenFile(absolute, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, fmt.Errorf("govba: open transaction WAL: %w", err)
+	}
+	if err := file.Chmod(0600); err != nil {
+		_ = file.Close()
+		return nil, fmt.Errorf("govba: set transaction WAL permissions: %w", err)
+	}
+	wal := &HostArgumentTransactionRegistryWAL{path:absolute, file:file, lock:lock}
+	if err := wal.replayAndRepairTail(); err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	if _, err := file.Seek(0, io.SeekEnd); err != nil {
+		_ = file.Close()
+		return nil, fmt.Errorf("govba: seek transaction WAL: %w", err)
+	}
+	return wal, nil
+}
+
+// Append validates and durably appends one complete record. Sequence numbers
+// are assigned by the journal and increase monotonically from one.
+func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransactionRegistryRecord) (uint64, error) {
+	if err := ValidateHostArgumentTransactionRegistryRecord(record); err != nil {
+		return 0, err
+	}
+	w.lock.Lock()
+	defer w.lock.Unlock()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed {
+		return 0, ErrHostArgumentTransactionWALClosed
+	}
+	if w.poisoned {
+		return 0, ErrHostArgumentTransactionWALPoisoned
+	}
+	event := hostArgumentTransactionRegistryWALEvent{
+		Version: hostArgumentTransactionRegistryWALVersion,
+		Sequence: w.sequence + 1,
+		Record: record,
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return 0, fmt.Errorf("govba: encode transaction WAL event: %w", err)
+	}
+	if len(payload) > hostArgumentTransactionRegistryWALMaxFrame {
+		return 0, fmt.Errorf("%w: frame exceeds maximum size", ErrHostArgumentTransactionWALCorrupt)
+	}
+	frame := make([]byte, 4+len(payload)+4)
+	binary.BigEndian.PutUint32(frame[:4], uint32(len(payload)))
+	copy(frame[4:], payload)
+	binary.BigEndian.PutUint32(frame[4+len(payload):], crc32.ChecksumIEEE(payload))
+	if err := writeAll(w.file, frame); err != nil {
+		w.poisoned = true
+		return 0, fmt.Errorf("govba: append transaction WAL frame: %w", err)
+	}
+	if err := w.file.Sync(); err != nil {
+		w.poisoned = true
+		return 0, fmt.Errorf("govba: sync transaction WAL frame: %w", err)
+	}
+	w.sequence = event.Sequence
+	w.entries = append(w.entries, HostArgumentTransactionRegistryWALEntry{Sequence:event.Sequence, Record:record})
+	return event.Sequence, nil
+}
+
+// Entries returns a copy of the journal's validated replay entries.
+func (w *HostArgumentTransactionRegistryWAL) Entries() ([]HostArgumentTransactionRegistryWALEntry, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed {
+		return nil, ErrHostArgumentTransactionWALClosed
+	}
+	if w.poisoned {
+		return nil, ErrHostArgumentTransactionWALPoisoned
+	}
+	entries := make([]HostArgumentTransactionRegistryWALEntry, len(w.entries))
+	copy(entries, w.entries)
+	return entries, nil
+}
+
+// Close closes the journal. It is safe to call more than once.
+func (w *HostArgumentTransactionRegistryWAL) Close() error {
+	w.lock.Lock()
+	defer w.lock.Unlock()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed {
+		return nil
+	}
+	w.closed = true
+	return w.file.Close()
+}
+
+func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
+	info, err := w.file.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: stat transaction WAL: %w", err)
+	}
+	size := info.Size()
+	var offset int64
+	var expected uint64 = 1
+	for offset < size {
+		remaining := size - offset
+		if remaining < 4 {
+			return w.truncateTail(offset)
+		}
+		var header [4]byte
+		if _, err := w.file.ReadAt(header[:], offset); err != nil {
+			return fmt.Errorf("govba: read transaction WAL header: %w", err)
+		}
+		length := binary.BigEndian.Uint32(header[:])
+		if length == 0 || length > hostArgumentTransactionRegistryWALMaxFrame {
+			return fmt.Errorf("%w: invalid frame length %d at offset %d", ErrHostArgumentTransactionWALCorrupt, length, offset)
+		}
+		frameSize := int64(4) + int64(length) + 4
+		if remaining < frameSize {
+			return w.truncateTail(offset)
+		}
+		payload := make([]byte, int(length))
+		if _, err := w.file.ReadAt(payload, offset+4); err != nil {
+			return fmt.Errorf("govba: read transaction WAL payload: %w", err)
+		}
+		var checksum [4]byte
+		if _, err := w.file.ReadAt(checksum[:], offset+4+int64(length)); err != nil {
+			return fmt.Errorf("govba: read transaction WAL checksum: %w", err)
+		}
+		if binary.BigEndian.Uint32(checksum[:]) != crc32.ChecksumIEEE(payload) {
+			return fmt.Errorf("%w: checksum mismatch at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
+		}
+		var event hostArgumentTransactionRegistryWALEvent
+		decoderErr := json.Unmarshal(payload, &event)
+		if decoderErr != nil {
+			return fmt.Errorf("%w: decode event at offset %d: %v", ErrHostArgumentTransactionWALCorrupt, offset, decoderErr)
+		}
+		if event.Version != hostArgumentTransactionRegistryWALVersion || event.Sequence != expected {
+			return fmt.Errorf("%w: unexpected version/sequence at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
+		}
+		if err := ValidateHostArgumentTransactionRegistryRecord(event.Record); err != nil {
+			return fmt.Errorf("%w: invalid record at offset %d: %v", ErrHostArgumentTransactionWALCorrupt, offset, err)
+		}
+		w.entries = append(w.entries, HostArgumentTransactionRegistryWALEntry{Sequence:event.Sequence, Record:event.Record})
+		w.sequence = event.Sequence
+		expected++
+		offset += frameSize
+	}
+	return nil
+}
+
+func (w *HostArgumentTransactionRegistryWAL) truncateTail(offset int64) error {
+	if err := w.file.Truncate(offset); err != nil {
+		return fmt.Errorf("govba: truncate incomplete transaction WAL tail: %w", err)
+	}
+	if err := w.file.Sync(); err != nil {
+		return fmt.Errorf("govba: sync repaired transaction WAL: %w", err)
+	}
+	return nil
+}
+
+func writeAll(writer io.Writer, data []byte) error {
+	for len(data) > 0 {
+		n, err := writer.Write(data)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return io.ErrShortWrite
+		}
+		data = data[n:]
+	}
+	return nil
+}
