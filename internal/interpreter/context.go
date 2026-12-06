@@ -4763,6 +4763,11 @@ func caseComparisonOperator(kind token.Kind) (runtime.ComparisonOperator, error)
 }
 
 func (c *EvaluationContext) Execute(statements []ast.Statement) error {
+	// Resume recovery inserts synthetic continuation blocks into this local
+	// execution stream. Never let those insertions reuse and overwrite the
+	// caller's backing array: callers may retain the parsed AST slice for
+	// repeated execution, diagnostics, or project-level caching.
+	statements = append([]ast.Statement(nil), statements...)
 	c.executeDepth++
 	defer func() { c.executeDepth-- }()
 	labels := make(map[string]int)
