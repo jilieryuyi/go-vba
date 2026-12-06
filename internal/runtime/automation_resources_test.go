@@ -502,3 +502,55 @@ func TestAutomationResourceScopeCleanupCanRecursivelyCloseScope(t *testing.T) {
 	if err:=scope.Close();err!=nil {t.Fatal(err)}
 	if calls!=1 {t.Fatal("recursive Close repeated successful cleanup")}
 }
+
+
+func TestAutomationResourceScopeRetainsLateOwnFailureDuringClose(t *testing.T) {
+	started:=make(chan struct{})
+	release:=make(chan struct{})
+	var scope AutomationResourceScope
+	_,err:=scope.Own(func() error {
+		close(started)
+		<-release
+		return nil
+	})
+	if err!=nil {t.Fatal(err)}
+	firstDone:=make(chan error,1)
+	go func(){firstDone<-scope.Close()}()
+	<-started
+
+	transient:=errors.New("late resource release failed once")
+	attempts:=0
+	_,ownErr:=scope.Own(func() error {
+		attempts++
+		if attempts==1 {return transient}
+		return nil
+	})
+	if !errors.Is(ownErr,transient) {t.Fatalf("late Own error=%v, want transient failure",ownErr)}
+	close(release)
+	if err:=<-firstDone;err!=nil {t.Fatalf("outer Close: %v",err)}
+	if attempts!=1 {t.Fatalf("late cleanup attempts=%d, want 1",attempts)}
+	if err:=scope.Close();err!=nil {t.Fatalf("retry Close: %v",err)}
+	if attempts!=2 {t.Fatalf("late cleanup attempts after retry=%d, want 2",attempts)}
+}
+
+func TestAutomationResourceDisownAndCloseRaceHasSingleOwner(t *testing.T) {
+	for i:=0;i<128;i++ {
+		var calls atomic.Int32
+		resource:=&AutomationResource{cleanup:func() error {calls.Add(1);return nil}}
+		start:=make(chan struct{})
+		var wg sync.WaitGroup
+		wg.Add(2)
+		var disownErr,closeErr error
+		go func(){defer wg.Done();<-start;disownErr=resource.Disown()}()
+		go func(){defer wg.Done();<-start;closeErr=resource.Close()}()
+		close(start)
+		wg.Wait()
+		if closeErr!=nil {t.Fatalf("iteration %d Close: %v",i,closeErr)}
+		got:=calls.Load()
+		if disownErr==nil {
+			if got!=0 {t.Fatalf("iteration %d: Disown won but cleanup ran %d times",i,got)}
+		} else if got!=1 {
+			t.Fatalf("iteration %d: Close won but cleanup ran %d times",i,got)
+		}
+	}
+}
