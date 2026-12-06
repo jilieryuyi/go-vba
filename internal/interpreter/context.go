@@ -154,6 +154,9 @@ type EvaluationContext struct {
 	externalObjectBases      map[string]string
 	externalObjectInterfaces map[string][]string
 	externalSourceInterfaces map[string][]string
+	externalObjectBasesByIdentity map[string]string
+	externalObjectInterfacesByIdentity map[string][]string
+	externalSourceInterfacesByIdentity map[string][]string
 	externalEnums            map[string]externalEnumRuntime
 	pendingCallSite          source.Span
 	random                   *rand.Rand
@@ -188,6 +191,9 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		externalTypeDefinitions: make(map[string]typelib.Type),
 		externalTypeDefinitionsByIdentity: make(map[string]typelib.Type),
 		externalObjectBases: make(map[string]string),
+		externalObjectBasesByIdentity: make(map[string]string),
+		externalObjectInterfacesByIdentity: make(map[string][]string),
+		externalSourceInterfacesByIdentity: make(map[string][]string),
 		externalSourceInterfaces: make(map[string][]string),
 		random:              rand.New(rand.NewSource(1)),
 	}
