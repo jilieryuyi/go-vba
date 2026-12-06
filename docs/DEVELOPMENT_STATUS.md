@@ -13181,3 +13181,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commit: `b2a879a9` (regression test); development log: `docs/DEVLOG_2026-12-06_PROPERTY_GET_UDT_OBJECT_OWNERSHIP.md`.
 - Validation is pending. Run `gofmt`, the focused interpreter test, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a runner with actionable logs. No test pass is claimed.
 - Next: cover UDT-valued Property Get across nested accessor error unwinding, then array-of-UDT and UDT-containing-array ownership.
+
+
+## 2026-12-06 continuation — nested UDT and array ownership through Property Get
+
+- Expanded `TestPropertyGetUDTTransfersNestedObjectOwnership` in commit `a08247d7`.
+- The returned UDT now contains three ownership paths: a direct object field, a nested UDT containing an object, and a one-based array whose element is another UDT containing an object.
+- The test reads all three paths, releases the returned aggregate, retrieves the property again, and checks that each nested object path remains readable before final context teardown and Clone/Release balance assertions.
+- This is still a deterministic runtime ownership regression using the host-owned test double; it does not validate native COM reference counting or prove the test has executed.
+- Validation pending: run `gofmt`, the focused test, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a runner with actionable logs.
+- Next: exercise aggregate ownership when Property Get itself raises during nested accessor evaluation, then cover assignment rollback if retaining one nested object fails partway through an aggregate.
