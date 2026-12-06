@@ -4582,3 +4582,54 @@ func TestRegisteredExternalMemberResolvesQualifiedCrossLibraryBaseType(t *testin
 		t.Fatalf("cross-library base name = %q, want IBaseByBaseType", got)
 	}
 }
+
+func TestExternalMemberRegistrationValidatesQualifiedParameterAndReturnTypes(t *testing.T) {
+	sharedLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{SHARED-MEMBER-TYPES-LIB}", Version: "1.0", LCID: "0"},
+		Name: "SharedMemberTypes",
+		Types: []typelib.Type{{
+			Name: "SharedRecord", GUID: "{SHARED-RECORD-TYPE}", Kind: typelib.KindRecord,
+		}},
+	}
+	sharedIdentity := sharedLibrary.Identity
+	declaringLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DECLARING-MEMBER-TYPES-LIB}", Version: "1.0", LCID: "0"},
+		Name: "DeclaringMemberTypes",
+		References: []typelib.Identity{sharedIdentity},
+		Types: []typelib.Type{{
+			Name: "IMemberTypeReferences", GUID: "{MEMBER-TYPE-REFERENCES-IID}", Kind: typelib.KindInterface,
+			Members: []typelib.Member{{
+				Name: "Transform", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				ReturnType: "SharedRecord", ReturnTypeLibrary: &sharedIdentity,
+				Parameters: []typelib.Parameter{{
+					Name: "inputValue", Type: "SharedRecord", TypeLibrary: &sharedIdentity,
+				}},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{sharedLibrary, declaringLibrary}); err != nil {
+		t.Fatalf("register qualified member parameter and return types: %v", err)
+	}
+}
+
+func TestExternalMemberRegistrationRejectsMissingQualifiedParameterType(t *testing.T) {
+	sharedIdentity := typelib.Identity{GUID: "{MISSING-MEMBER-TYPES-LIB}", Version: "1.0", LCID: "0"}
+	declaringLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DECLARING-MISSING-MEMBER-TYPES-LIB}", Version: "1.0", LCID: "0"},
+		Name: "DeclaringMissingMemberTypes",
+		References: []typelib.Identity{sharedIdentity},
+		Types: []typelib.Type{{
+			Name: "IMissingMemberType", GUID: "{MISSING-MEMBER-TYPE-IID}", Kind: typelib.KindInterface,
+			Members: []typelib.Member{{
+				Name: "Consume", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{{Name: "value", Type: "MissingRecord", TypeLibrary: &sharedIdentity}},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	err := ctx.registerExternalTypeLibraries([]*typelib.Library{declaringLibrary})
+	if err == nil || !strings.Contains(err.Error(), "not registered in referenced Type Library") {
+		t.Fatalf("registration error = %v, want missing qualified type diagnostic", err)
+	}
+}
