@@ -4269,3 +4269,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Next: deterministic Disown/Transfer versus OwnAfter race coverage, then three-level dependency failure/retry and WaitForClose pass-identity tests.
 
 - Lock-order follow-up: OwnAfter also serializes against multi-resource transfers via the shared transfer mutex, preventing deadlock with group transfers that lock selected resources in caller order. Commit `36a905952fd9aeb6c006c20681587f32430d7d9c`.
+
+
+### Verification follow-up — Actions runner allocation
+
+- Latest workflow run observed for this continuation: `47706390229` (head `57f53719`). Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` completed as failure with `runner_id=0` and empty `steps`; no Go command ran. This is infrastructure allocation failure evidence, not a code test result.
+- No local checkout is available in this execution environment, so gofmt, `go test ./...`, `go test -race ./...`, and `go vet ./...` remain unexecuted. Keep verification status explicitly pending.
