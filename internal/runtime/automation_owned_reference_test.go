@@ -111,6 +111,45 @@ func TestAutomationOwnedReferenceCellCloseFailureCanBeRetried(t *testing.T) {
 	if object.closed != 2 { t.Fatal("successful cleanup was repeated") }
 }
 
+func TestAutomationOwnedReferenceCellRetainsInvalidSnapshotCleanupForRetry(t *testing.T) {
+	object := &automationOwnedObjectFixture{failClose: true}
+	cell := &AutomationOwnedReferenceCell{identity: "com/byref/invalid-snapshot"}
+
+	// The nested object is a valid owned leaf, but the second array element
+	// makes the snapshot invalid. Cleanup must still retain the first leaf.
+	snapshot := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: object},
+			{VARTYPE: AutomationVTI4, Value: "not an int32"},
+		},
+	}
+	err := cell.closeSnapshot(snapshot)
+	if err == nil {
+		t.Fatal("closeSnapshot succeeded for an invalid snapshot")
+	}
+	if object.closed != 1 {
+		t.Fatalf("initial cleanup attempts = %d, want 1", object.closed)
+	}
+	if len(cell.pendingCleanup) != 1 {
+		t.Fatalf("pending cleanup scopes = %d, want 1", len(cell.pendingCleanup))
+	}
+
+	object.failClose = false
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if object.closed != 2 || len(cell.pendingCleanup) != 0 {
+		t.Fatalf("cleanup attempts=%d pending scopes=%d, want 2 and 0", object.closed, len(cell.pendingCleanup))
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if object.closed != 2 {
+		t.Fatal("successful snapshot cleanup was repeated")
+	}
+}
+
 func TestAutomationOwnedReferenceTransactionRollbackFailureCanBeRetried(t *testing.T) {
 	initial := &automationOwnedObjectFixture{}
 	cell, err := NewAutomationOwnedReferenceCell("com/retry/rollback", AutomationValue{VARTYPE: AutomationVTUnknown, Value: initial})
