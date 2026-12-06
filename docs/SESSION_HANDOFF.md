@@ -3388,3 +3388,6 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commits: `dd0356c0`, `d1a98ab5`, `2cb3c935`, `80efcdba`, `59d9fb7f`, `a35f3bf4`.
 - Validation is still pending. GitHub Actions history has repeatedly reported failed Linux/Windows jobs without exposing step logs. Do not claim the new tests pass until Go 1.23 test output is available.
 - Remaining lifecycle work: decide how to dispose class instances held only by externally owned host Variants and how to report/retain `Class_Terminate` errors when resource cleanup itself succeeds. Current context ownership intentionally covers only instances created by this context.
+
+- Teardown hardening: new class construction is explicitly rejected once context shutdown starts, even inside the temporary `Class_Terminate` execution window. The window exists to run termination code against existing objects, not to expand the set of owned instances during shutdown. Added a regression assertion for this case.
+- Additional commits: `d0e9b830`, `7322e657`, `d4ca6381`, `f6798930`, `e31e4cb8`.
