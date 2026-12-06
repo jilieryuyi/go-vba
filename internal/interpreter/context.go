@@ -4889,12 +4889,18 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			c.resumeState.retryContinuation = nil
 			loopContinuation := c.resumeState.loopContinuation
 			c.resumeState.loopContinuation = nil
+			savedWithStack := c.resumeState.withStack
+			c.resumeState.withStack = nil
 			resumeFailed := false
 			if resume.label != "" {
 				pc = resumeLabelTarget
 			} else if loopContinuation != nil {
 				c.handlerActive = false
-				if continuationErr := loopContinuation(resume.next); continuationErr != nil {
+				withDepth := len(c.withStack)
+				c.withStack = append(c.withStack, savedWithStack...)
+				continuationErr := loopContinuation(resume.next)
+				c.withStack = c.withStack[:withDepth]
+				if continuationErr != nil {
 					// Re-dispatch a fault raised while replaying a saved loop
 					// continuation through this procedure's normal On Error path.
 					err = continuationErr
@@ -4907,6 +4913,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				}
 			} else if resume.next {
 				if len(continuation) > 0 {
+					c.resumeState.withStack = savedWithStack
 					insertAt := c.resumeState.index + 1
 					block := &ast.BlockStatement{Statements: continuation}
 					statements = append(statements[:insertAt], append([]ast.Statement{block}, statements[insertAt:]...)...)
@@ -4918,6 +4925,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				}
 				pc = c.resumeState.index + 1
 			} else if len(retryContinuation) > 0 {
+				c.resumeState.withStack = savedWithStack
 				insertAt := c.resumeState.index
 				block := &ast.BlockStatement{Statements: retryContinuation}
 				statements = append(statements[:insertAt], append([]ast.Statement{block}, statements[insertAt+1:]...)...)
