@@ -107,8 +107,9 @@ func (reference *NativeAutomationUnknownReference) Register(scope *AutomationRes
 	return err
 }
 
-// Close releases exactly the reference owned by this wrapper. Concurrent
-// or re-entrant calls return ErrNativeAutomationReferenceCloseInProgress.
+// Close releases exactly the reference owned by this wrapper. Registration
+// in progress returns ErrNativeAutomationReferenceRegistrationInProgress;
+// concurrent or re-entrant calls return ErrNativeAutomationReferenceCloseInProgress.
 func (reference *NativeAutomationUnknownReference) Close() error {
 	if reference == nil {
 		return nil
