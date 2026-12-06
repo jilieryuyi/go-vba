@@ -1476,12 +1476,15 @@ func TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease(t *testing.T) {
 
 type testObjectReferenceLease struct {
 	closed int
-	err error
+	errors []error
 }
 
 func (lease *testObjectReferenceLease) Close() error {
 	lease.closed++
-	return lease.err
+	if lease.closed <= len(lease.errors) {
+		return lease.errors[lease.closed-1]
+	}
+	return nil
 }
 
 type retainErrorWithLeaseObject struct {
@@ -1493,10 +1496,10 @@ func (o *retainErrorWithLeaseObject) RetainObjectReference() (ObjectReferenceLea
 	return o.lease, o.err
 }
 
-func TestCloneOwnedObjectReferencesClosesLeaseReturnedWithRetainError(t *testing.T) {
+func TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError(t *testing.T) {
 	retainErr := errors.New("retain failed after acquiring native reference")
 	releaseErr := errors.New("cleanup of partial native reference failed")
-	lease := &testObjectReferenceLease{err: releaseErr}
+	lease := &testObjectReferenceLease{errors: []error{releaseErr}}
 	_, err := CloneOwnedObjectReferences(ObjectValue(&retainErrorWithLeaseObject{
 		lease: lease,
 		err: retainErr,
@@ -1508,7 +1511,23 @@ func TestCloneOwnedObjectReferencesClosesLeaseReturnedWithRetainError(t *testing
 		t.Fatalf("clone error = %v, want partial-lease cleanup error %v", err, releaseErr)
 	}
 	if lease.closed != 1 {
-		t.Fatalf("partial lease close calls = %d, want 1", lease.closed)
+		t.Fatalf("initial partial lease Release calls = %d, want 1", lease.closed)
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) {
+		t.Fatalf("clone error %v does not expose pending partial-lease cleanup", err)
+	}
+	if retryErr := pending.Retry(); retryErr != nil {
+		t.Fatalf("retry partial lease cleanup: %v", retryErr)
+	}
+	if lease.closed != 2 {
+		t.Fatalf("partial lease Release calls after retry = %d, want 2", lease.closed)
+	}
+	if retryErr := pending.Retry(); retryErr != nil {
+		t.Fatalf("retry after successful cleanup: %v", retryErr)
+	}
+	if lease.closed != 2 {
+		t.Fatalf("successful partial lease was released again: calls = %d", lease.closed)
 	}
 }
 
