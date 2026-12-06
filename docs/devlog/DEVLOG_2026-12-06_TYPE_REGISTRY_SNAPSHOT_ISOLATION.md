@@ -156,3 +156,16 @@ go test -race ./...
 - `ee7dd42` 递归构建引用项目的类型语义上下文。
 - `af30179` 增加多级引用 UDT 字段回归测试。
 - `f2b8342` 补充测试错误断言导入。
+
+## 多级引用类型描述符的传递索引与循环缓存验证
+
+上一轮已能解析 Middle.Envelope 的字段类型 Base.Core，但 Consumer 的 TypeRegistry 只遍历直接引用视图，导致字段中的 Base.Core 身份虽然正确，仍可能无法通过 Consumer 的 `LookupType` 查询到其描述符。本轮将注册范围扩展为引用图中已加载的全部导出快照：按 ProjectIdentity 排序以保证确定性，登记 Enum、UDT、Class 的公开描述符；跳过与当前分析项目相同的身份，避免循环引用时把根项目的另一份快照重复注册。传递描述符只进入身份索引，不会被摊平到 Consumer 的名称解析 Scope。
+
+扩展多级 UDT 测试：现在还验证 Consumer 可通过 `Base.Core` 的规范身份查询描述符，并检查其 `Value As Long` 字段元数据完整。
+
+另新增 `TestProjectReferenceResolverPreservesResolverIdentityAcrossCycle`，验证 A -> B -> A 的循环引用中，反向引用会复用根 resolver，继续前进也会复用 B resolver，不会为同一 ProjectIdentity 重建不同 resolver。
+
+提交：
+- `2228677` 验证循环引用图中的 resolver 身份复用。
+- `59cb58a` 将传递引用类型描述符加入身份索引。
+- `1b52390` 验证传递 UDT 描述符及字段元数据。
