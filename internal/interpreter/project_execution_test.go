@@ -3257,3 +3257,94 @@ func TestCrossProjectPanicUnwindsEveryFrameAndPreservesStaticStorage(t *testing.
 		t.Fatalf("shared coordinator depth after retry = %d, want 0", got)
 	}
 }
+
+
+func TestNewReferencedClassInstanceUsesOwningProjectContext(t *testing.T) {
+	thirdProject, err := project.New("ReferencedClassOwner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	thirdProject.GUID = "{REFERENCED-CLASS-OWNER}"
+	third := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := third.SetProjectIdentity(thirdProject.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	classModule := &ast.Module{
+		Name: "Widget",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "Counter", Type: &ast.TypeReference{Name: "Long"}}}},
+			procedure("Increment", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Counter = Counter + 1\nIncrement = Counter"),
+		},
+	}
+	if err := third.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register owner class: %v", err)
+	}
+
+	second := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := second.RegisterProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	consumer := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := consumer.RegisterProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := consumer.NewReferencedClassInstance([]string{"SecondAlias", "ThirdAlias"}, "Widget")
+	if err != nil {
+		t.Fatalf("create referenced class: %v", err)
+	}
+	object, err := created.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("created object = %T, want *classInstance", object)
+	}
+	if instance.context != third {
+		t.Fatal("referenced class instance was not created in its declaring project's context")
+	}
+	if got := instance.VBAProjectIdentity(); got != thirdProject.Identity() {
+		t.Fatalf("instance project identity = %q, want %q", got, thirdProject.Identity())
+	}
+
+	first, err := instance.InvokeMember("Increment", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondResult, err := instance.InvokeMember("Increment", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := first.Int64(); got != 1 {
+		t.Fatalf("first Increment result = %d, want 1", got)
+	}
+	if got, _ := secondResult.Int64(); got != 2 {
+		t.Fatalf("second Increment result = %d, want 2", got)
+	}
+}
+
+func TestNewReferencedClassInstanceRejectsMissingAliasAndPrivateModule(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity("target-project"); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterClassModule(&ast.Module{
+		Name: "HiddenWidget",
+		Kind: ast.ClassModule,
+		Options: []*ast.OptionStatement{{Name: "PrivateModule"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := caller.NewReferencedClassInstance([]string{"Missing"}, "HiddenWidget"); !errors.Is(err, ErrUnknownProcedure) {
+		t.Fatalf("missing alias error = %v, want ErrUnknownProcedure", err)
+	}
+	if _, err := caller.NewReferencedClassInstance([]string{"Lib"}, "HiddenWidget"); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("private class error = %v, want ErrMemberNotAccessible", err)
+	}
+}
