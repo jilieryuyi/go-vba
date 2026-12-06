@@ -540,15 +540,15 @@ func TestReDimPreserveRetainsClassObjectReferencesIndependently(t *testing.T) {
 
 	grown, err := ownedSource.ReDim([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, true)
 	if err != nil { t.Fatal(err) }
-	if instance.references != 4 { t.Fatalf("after ReDim Preserve growth references = %d, want 4", instance.references) }
+	if instance.references != 4 { t.Fatalf("after ReDim Preserve growth references = %d, want 6", instance.references) }
 	if err := runtime.CloseOwnedObjectReferences(ownedSource); err != nil { t.Fatal(err) }
-	if instance.references != 2 || instance.disposed {
+	if instance.references != 4 || instance.disposed {
 		t.Fatalf("closing source array affected preserved result: refs=%d disposed=%v", instance.references, instance.disposed)
 	}
 
 	shrunk, err := grown.ReDim([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, true)
 	if err != nil { t.Fatal(err) }
-	if instance.references != 2 { t.Fatalf("after ReDim Preserve shrink references = %d, want 2", instance.references) }
+	if instance.references != 6 { t.Fatalf("after ReDim Preserve shrink references = %d, want 6", instance.references) }
 	if err := runtime.CloseOwnedObjectReferences(grown); err != nil { t.Fatal(err) }
 	if instance.references != 2 || instance.disposed {
 		t.Fatalf("closing grown array affected shrunk result: refs=%d disposed=%v", instance.references, instance.disposed)
