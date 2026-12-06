@@ -234,6 +234,7 @@ type concurrentContractTransaction struct {
 	allowed map[string]bool
 	staged map[string]runtime.Variant
 	terminal bool
+	closed bool
 }
 
 func (c *concurrentContractCoordinator) Identity() string { return "concurrent-contract-coordinator" }
@@ -260,7 +261,7 @@ func (c *concurrentContractCoordinator) Begin(_ context.Context, _ string, locat
 }
 
 func (tx *concurrentContractTransaction) Read(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
-	if tx.terminal || !tx.allowed[location.Identity] {
+	if tx.terminal || tx.closed || !tx.allowed[location.Identity] {
 		return runtime.Variant{}, fmt.Errorf("invalid transaction read %q", location.Identity)
 	}
 	if value, ok := tx.staged[location.Identity]; ok {
@@ -278,8 +279,8 @@ func (tx *concurrentContractTransaction) Stage(_ context.Context, location runti
 }
 
 func (tx *concurrentContractTransaction) Commit(_ context.Context) error {
-	if tx.terminal {
-		return errors.New("transaction already terminal")
+	if tx.terminal || tx.closed {
+		return errors.New("transaction already terminal or closed")
 	}
 	tx.owner.mu.Lock()
 	defer tx.owner.mu.Unlock()
@@ -299,8 +300,8 @@ func (tx *concurrentContractTransaction) Commit(_ context.Context) error {
 }
 
 func (tx *concurrentContractTransaction) Rollback(context.Context) error {
-	if tx.terminal {
-		return errors.New("transaction already terminal")
+	if tx.terminal || tx.closed {
+		return errors.New("transaction already terminal or closed")
 	}
 	tx.terminal = true
 	return nil
@@ -309,6 +310,10 @@ func (tx *concurrentContractTransaction) Rollback(context.Context) error {
 func (tx *concurrentContractTransaction) Close() error {
 	tx.owner.mu.Lock()
 	defer tx.owner.mu.Unlock()
+	if tx.closed {
+		return errors.New("transaction already closed")
+	}
+	tx.closed = true
 	tx.owner.closeCalls++
 	return nil
 }
@@ -663,4 +668,39 @@ func TestHostTransactionConcurrentOverlappingCommitsHaveSingleWinner(t *testing.
 	if coordinator.beginCalls != 2 || coordinator.commitCalls != 1 || coordinator.closeCalls != 2 {
 		t.Fatalf("Begin/Commit/Close calls = %d/%d/%d, want 2/1/2", coordinator.beginCalls, coordinator.commitCalls, coordinator.closeCalls)
 	}
+}
+
+
+func TestHostTransactionRejectsOperationsAfterTerminalStateAndClose(t *testing.T) {
+	const identity = "sheet1!A1"
+	location := runtime.HostArgumentTransactionLocation{Identity: identity, Handle: "opaque:" + identity}
+	newTransaction := func() *concurrentContractTransaction {
+		coordinator := &concurrentContractCoordinator{
+			values: map[string]runtime.Variant{identity: runtime.Long(1)},
+			versions: map[string]uint64{identity: 1},
+		}
+		raw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{location})
+		if err != nil { t.Fatalf("Begin: %v", err) }
+		return raw.(*concurrentContractTransaction)
+	}
+	assertInactive := func(name string, tx *concurrentContractTransaction) {
+		t.Helper()
+		if _, err := tx.Read(context.Background(), location); err == nil { t.Errorf("%s: Read after terminal/close unexpectedly succeeded", name) }
+		if err := tx.Stage(context.Background(), location, runtime.Long(2)); err == nil { t.Errorf("%s: Stage after terminal/close unexpectedly succeeded", name) }
+		if err := tx.Commit(context.Background()); err == nil { t.Errorf("%s: Commit after terminal/close unexpectedly succeeded", name) }
+		if err := tx.Rollback(context.Background()); err == nil { t.Errorf("%s: Rollback after terminal/close unexpectedly succeeded", name) }
+	}
+
+	committed := newTransaction()
+	if err := committed.Commit(context.Background()); err != nil { t.Fatalf("Commit: %v", err) }
+	assertInactive("committed", committed)
+	if err := committed.Close(); err != nil { t.Fatalf("Close committed: %v", err) }
+	assertInactive("committed and closed", committed)
+	if err := committed.Close(); err == nil { t.Fatal("second Close unexpectedly succeeded") }
+
+	rolledBack := newTransaction()
+	if err := rolledBack.Rollback(context.Background()); err != nil { t.Fatalf("Rollback: %v", err) }
+	assertInactive("rolled back", rolledBack)
+	if err := rolledBack.Close(); err != nil { t.Fatalf("Close rolled back: %v", err) }
+	assertInactive("rolled back and closed", rolledBack)
 }
