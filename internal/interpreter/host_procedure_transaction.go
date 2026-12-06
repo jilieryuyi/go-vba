@@ -273,6 +273,10 @@ func beginHostArgumentTransaction(ctx context.Context, descriptors map[int]runti
 func callHostTransactionBegin(ctx context.Context, coordinator runtime.HostArgumentTransactionCoordinator, domain string, locations []runtime.HostArgumentTransactionLocation) (tx runtime.HostArgumentTransaction, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("Host transaction Begin panicked: %w", cause)
+				return
+			}
 			err = fmt.Errorf("Host transaction Begin panicked: %v", recovered)
 		}
 	}()
