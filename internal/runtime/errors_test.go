@@ -325,3 +325,11 @@ func TestErrorCatalogIncludesReturnWithoutGoSub(t *testing.T) {
 		t.Fatalf("ErrorDefinitionFor(3) = %#v, want ReturnWithoutGoSub", definition)
 	}
 }
+
+
+func TestMapErrorClassifiesReturnWithoutGoSubAsErrorThree(t *testing.T) {
+	mapped := MapError(ErrReturnWithoutGoSub)
+	if mapped == nil || mapped.Number != 3 || mapped.Description != "Return without GoSub" {
+		t.Fatalf("MapError(ErrReturnWithoutGoSub) = %#v, want VBA error 3", mapped)
+	}
+}
