@@ -12195,3 +12195,8 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commits: `a2f99051`, `98f10856`, `68bf5b81`, `c7186b3e`, `91254e37`, `8b4e8f69`; devlog: `docs/devlog/DEVLOG_2026-12-06_TYPE_IDENTITY_GRAPH.md`.
 - Remaining: migrate other name-only consumers and remove the duplicate object-type-name restriction only after ambiguity handling is complete.
 - Verification pending: no local Go test/gofmt/vet result is confirmed.
+
+### Resolver follow-up correction
+
+- Corrected the external registry clone assignment in `resolveRegisteredTypeReference` to copy the returned `*typelib.Type` into the value snapshot. This is a compile-time type correction discovered during source review after the initial CI run.
+- Follow-up commit: `f964f4fb`. No workflow run was returned for this follow-up commit at the time of inspection; the earlier resolver batch run `47589629709` failed in both jobs with no step summaries or logs, so validation remains pending.
