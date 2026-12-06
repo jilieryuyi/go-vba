@@ -1,0 +1,238 @@
+package runtime
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+)
+
+// AutomationOwnedReferenceCell is an ownership-aware counterpart to
+// AutomationReferenceCell. It is intended for native COM-backed ByRef slots;
+// the original cell remains unchanged for ordinary Host/VBA object aliases.
+type AutomationOwnedReferenceCell struct {
+	mu sync.Mutex
+	identity string
+	owner *AutomationOwnedValue
+	version uint64
+}
+
+// NewAutomationOwnedReferenceCell adopts initial: after success the caller
+// must not close or mutate its owned wrappers independently.
+func NewAutomationOwnedReferenceCell(identity string, initial AutomationValue) (*AutomationOwnedReferenceCell, error) {
+	identity = strings.TrimSpace(identity)
+	if identity == "" {
+		return nil, fmt.Errorf("owned Automation reference cell: identity is required")
+	}
+	owner, err := AdoptAutomationOwnedValue(initial)
+	if err != nil {
+		return nil, err
+	}
+	return &AutomationOwnedReferenceCell{identity: identity, owner: owner}, nil
+}
+
+// Identity returns the stable alias identity for this reference slot.
+func (cell *AutomationOwnedReferenceCell) Identity() string {
+	if cell == nil { return "" }
+	return cell.identity
+}
+
+// Read returns a separately owned snapshot. The caller must close or adopt it.
+func (cell *AutomationOwnedReferenceCell) Read() (AutomationValue, uint64, error) {
+	if cell == nil { return AutomationValue{}, 0, fmt.Errorf("owned Automation reference cell is nil") }
+	cell.mu.Lock()
+	defer cell.mu.Unlock()
+	value, err := cell.owner.Snapshot()
+	return value, cell.version, err
+}
+
+// Write clones the incoming value before publishing it, then releases the
+// previous value after the atomic pointer swap.
+func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
+	if cell == nil { return fmt.Errorf("owned Automation reference cell is nil") }
+	next, err := NewAutomationOwnedValue(value)
+	if err != nil { return err }
+	cell.mu.Lock()
+	old := cell.owner
+	cell.owner = next
+	cell.version++
+	cell.mu.Unlock()
+	return old.Close()
+}
+
+// Close releases the cell's currently owned value.
+func (cell *AutomationOwnedReferenceCell) Close() error {
+	if cell == nil { return nil }
+	cell.mu.Lock()
+	owner := cell.owner
+	cell.owner = nil
+	cell.version++
+	cell.mu.Unlock()
+	if owner == nil { return nil }
+	return owner.Close()
+}
+
+// AutomationOwnedReferenceTransaction stages independent owned snapshots and
+// transfers staged owners into cells only after every version check succeeds.
+type AutomationOwnedReferenceTransaction struct {
+	mu sync.Mutex
+	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
+	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
+	closed bool
+}
+
+type automationOwnedReferenceSnapshot struct {
+	owner *AutomationOwnedValue
+	version uint64
+}
+
+var automationOwnedReferenceCommitMu sync.Mutex
+
+// BeginAutomationOwnedReferenceTransaction snapshots each distinct cell once.
+// Repeated pointers are aliases; distinct cells must have distinct identities.
+func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReferenceCell) (*AutomationOwnedReferenceTransaction, error) {
+	tx := &AutomationOwnedReferenceTransaction{
+		snapshots: make(map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot, len(cells)),
+		staged: make(map[*AutomationOwnedReferenceCell]*AutomationOwnedValue),
+	}
+	identities := make(map[string]*AutomationOwnedReferenceCell, len(cells))
+	automationOwnedReferenceCommitMu.Lock()
+	defer automationOwnedReferenceCommitMu.Unlock()
+	ordered := make([]*AutomationOwnedReferenceCell, 0, len(cells))
+	for _, cell := range cells {
+		if cell == nil { return nil, fmt.Errorf("owned Automation transaction: nil cell") }
+		if prior, ok := identities[cell.identity]; ok && prior != cell {
+			return nil, fmt.Errorf("owned Automation transaction: identity %q belongs to multiple cells", cell.identity)
+		}
+		identities[cell.identity] = cell
+		if _, ok := tx.snapshots[cell]; !ok {
+			ordered = append(ordered, cell)
+		}
+	}
+	sortAutomationOwnedReferenceCells(ordered)
+	for _, cell := range ordered { cell.mu.Lock() }
+	for _, cell := range ordered {
+		snapshot, err := cell.owner.Snapshot()
+		if err != nil {
+			for _, prior := range tx.snapshots { _ = prior.owner.Close() }
+			for i := len(ordered)-1; i >= 0; i-- { ordered[i].mu.Unlock() }
+			return nil, fmt.Errorf("snapshot owned Automation cell %q: %w", cell.identity, err)
+		}
+		owner, err := AdoptAutomationOwnedValue(snapshot)
+		if err != nil {
+			_ = CloseOwnedAutomationValue(snapshot)
+			for _, prior := range tx.snapshots { _ = prior.owner.Close() }
+			for i := len(ordered)-1; i >= 0; i-- { ordered[i].mu.Unlock() }
+			return nil, err
+		}
+		tx.snapshots[cell] = automationOwnedReferenceSnapshot{owner: owner, version: cell.version}
+	}
+	for i := len(ordered)-1; i >= 0; i-- { ordered[i].mu.Unlock() }
+	return tx, nil
+}
+
+// Read returns a fresh independently owned copy of the staged value or
+// begin-time snapshot. The caller is responsible for closing that copy.
+func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferenceCell) (AutomationValue, error) {
+	if tx == nil { return AutomationValue{}, fmt.Errorf("owned Automation transaction is nil") }
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	if tx.closed { return AutomationValue{}, fmt.Errorf("owned Automation transaction is closed") }
+	if _, ok := tx.snapshots[cell]; !ok { return AutomationValue{}, fmt.Errorf("owned Automation cell is outside this transaction") }
+	if staged := tx.staged[cell]; staged != nil { return staged.Snapshot() }
+	return tx.snapshots[cell].owner.Snapshot()
+}
+
+// Stage creates a private owned copy. Re-staging releases the previous staged
+// copy only after the replacement copy has been created successfully.
+func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedReferenceCell, value AutomationValue) error {
+	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
+	next, err := NewAutomationOwnedValue(value)
+	if err != nil { return err }
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	if tx.closed {
+		_ = next.Close()
+		return fmt.Errorf("owned Automation transaction is closed")
+	}
+	if _, ok := tx.snapshots[cell]; !ok {
+		_ = next.Close()
+		return fmt.Errorf("owned Automation cell is outside this transaction")
+	}
+	old := tx.staged[cell]
+	tx.staged[cell] = next
+	if old != nil { return old.Close() }
+	return nil
+}
+
+// Commit validates every version before transferring any staged owner. Once
+// published, old cell values and transaction snapshots are released.
+func (tx *AutomationOwnedReferenceTransaction) Commit() error {
+	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	if tx.closed { return fmt.Errorf("owned Automation transaction is closed") }
+	automationOwnedReferenceCommitMu.Lock()
+	defer automationOwnedReferenceCommitMu.Unlock()
+	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
+	for cell := range tx.snapshots { cells = append(cells, cell) }
+	sortAutomationOwnedReferenceCells(cells)
+	for _, cell := range cells { cell.mu.Lock() }
+	for cell, snapshot := range tx.snapshots {
+		if cell.version != snapshot.version {
+			for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
+			tx.closed = true
+			return errors.Join(fmt.Errorf("owned Automation transaction conflict at %q", cell.identity), tx.closePendingLocked())
+		}
+	}
+	oldOwners := make([]*AutomationOwnedValue, 0, len(tx.staged))
+	for cell, next := range tx.staged {
+		oldOwners = append(oldOwners, cell.owner)
+		cell.owner = next
+		cell.version++
+		tx.staged[cell] = nil
+	}
+	for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
+	tx.closed = true
+	var cleanupErr error
+	for _, old := range oldOwners { cleanupErr = errors.Join(cleanupErr, old.Close()) }
+	cleanupErr = errors.Join(cleanupErr, tx.closeSnapshotsLocked())
+	return cleanupErr
+}
+
+// Rollback releases staged replacements and snapshots without mutating cells.
+func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
+	if tx == nil { return nil }
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	if tx.closed { return fmt.Errorf("owned Automation transaction is closed") }
+	tx.closed = true
+	return tx.closePendingLocked()
+}
+
+func (tx *AutomationOwnedReferenceTransaction) closePendingLocked() error {
+	var result error
+	for cell, owner := range tx.staged {
+		if owner != nil { result = errors.Join(result, fmt.Errorf("staged cell %q: %w", cell.identity, owner.Close())) }
+	}
+	tx.staged = nil
+	result = errors.Join(result, tx.closeSnapshotsLocked())
+	return result
+}
+
+func (tx *AutomationOwnedReferenceTransaction) closeSnapshotsLocked() error {
+	var result error
+	for cell, snapshot := range tx.snapshots {
+		result = errors.Join(result, fmt.Errorf("snapshot cell %q: %w", cell.identity, snapshot.owner.Close()))
+	}
+	tx.snapshots = nil
+	return result
+}
+
+func sortAutomationOwnedReferenceCells(cells []*AutomationOwnedReferenceCell) {
+	for i := 1; i < len(cells); i++ {
+		for j := i; j > 0 && cells[j].identity < cells[j-1].identity; j-- {
+			cells[j], cells[j-1] = cells[j-1], cells[j]
+		}
+	}
+}
