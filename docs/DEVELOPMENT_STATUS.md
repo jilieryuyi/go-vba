@@ -1,5 +1,17 @@
 
 
+## 2026-12-06 continuation — SAFEARRAY bounds and element-read failure handling
+
+- Centralized native SAFEARRAY descriptor inspection in `readNativeSafeArrayBounds`. It checks null pointers, zero dimensions, each `SafeArrayGetLBound` / `SafeArrayGetUBound` HRESULT, inverted bounds, and restores the portable model's dimension order. `Len` and `Element` now share this path; `Element` reports descriptor errors rather than collapsing them into a generic out-of-range result.
+- Added narrow injectable call seams for dimension, lower/upper-bound, and element reads. A failed `SafeArrayGetElement` returns its HRESULT without calling `VariantClear` on an output VARIANT that was never successfully initialized.
+- Added `nativeSafeArrayBounds` to validate both lower and upper bounds against Windows LONG and element counts against ULONG before calling `SafeArrayCreate`. This closes a prior gap where an in-range lower bound plus an out-of-range upper bound could overflow the Windows representation.
+- Added Windows/amd64 tests for dimension reversal, count calculation, lower/upper-bound HRESULT failures, inverted bounds, zero-rank descriptors, failed element reads, and native LONG conversion.
+- Code commits: `523c686f` (shared bounds/read path), `bfb7608d` (array count type alignment), `5441a352` (bounds and read failure tests), `cd77312a` and `0f118881` (syscall seam result arity fixes), `d48eaa27` (LONG/ULONG validation), `faabab8a` (native bounds tests), `c6558265` (upper-bound/rank tests).
+- Workflow run `47596133809` for the earlier bounds/read refactor failed both Go 1.23 jobs with `steps=null` and no job logs. Later commits currently have no workflow run visible. No local Windows test run was performed; this batch remains unverified.
+- Open issue retained for the next pass: establish the exact Windows SAFEARRAY representation and VBA semantics for allocated zero-element arrays before changing the portable array model. Do not infer that an inverted native upper/lower pair is necessarily a corrupt descriptor without confirming the API contract. Next also test VariantClear failure and native read cleanup on a functioning Windows runner.
+- Architecture constraint unchanged: GoVBA implements the VBA language/runtime; Office object-model integration will be an adapter to the user's existing Go Office kernel.
+
+
 ## 2026-12-06 continuation — concurrent cleanup and SAFEARRAY destroy retry
 
 - Refined `AutomationResource.Close`: cleanup callbacks now run outside the resource mutex, while an in-flight marker/channel serializes concurrent callers. This avoids holding the resource lock across OS cleanup calls; concurrent Close callers wait for the active attempt. `Disown` rejects resources currently closing.
