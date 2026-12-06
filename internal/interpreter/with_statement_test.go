@@ -267,3 +267,58 @@ func TestWithRepeatedResumeNextFaultRetainsReceiverStack(t *testing.T) {
 		t.Fatalf("With receiver stack leaked %d entries after repeated Resume Next", len(ctx.withStack))
 	}
 }
+
+func TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Long(0),
+		"count": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"  With target\n" +
+			"    count = count + 1\n" +
+			"    If item = 1 Then\n" +
+			"      missingWithLoopVariable = 1\n" +
+			"    End If\n" +
+			"    .Value = .Value + item\n" +
+			"  End With\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("With inside For Each Resume Next: %v", err)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
+	}
+	count, err := ctx.Resolve("count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := count.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("count = %v, %v; want 2", count, valueErr)
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach calls = %d, want 1", collection.calls)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries", len(ctx.withStack))
+	}
+}
