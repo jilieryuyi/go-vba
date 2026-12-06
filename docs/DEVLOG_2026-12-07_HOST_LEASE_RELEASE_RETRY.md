@@ -32,3 +32,8 @@ TestHostProcedureRetainsFailedLeaseReleaseUntilContextCloseRetry checks that Hos
 ## Validation
 
 No local Go toolchain verification was performed in this session. Do not claim gofmt, tests, race, or vet passed. GitHub Actions must be inspected for actual runner assignment and step logs; earlier jobs frequently failed with runner_id=0 and empty steps.
+
+## Follow-up
+
+- Corrected Context.Close error accumulator declaration order and ensured the pending Host lease registry is cleared on successful final teardown: `5095880d361c5ca9b029c781766fbf0255bad974`.
+- Current Actions run `47686221960` still has `runner_id=0` and empty steps for both Linux and Windows jobs. Container Go 1.23.2 is present, but private-repository checkout is blocked by unavailable outbound DNS; no local gofmt/test result is claimed.
