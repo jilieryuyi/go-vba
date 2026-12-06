@@ -8,7 +8,7 @@ This change closes the temporary object-reference ownership gap at the interpret
 
 ## Runtime contract
 
-- Values returned by Environment reads are borrowed snapshots; the declaring Environment remains their owner. Before passing them to a Host member, the interpreter now calls `runtime.CloneOwnedObjectReferences` and passes the independent owned snapshot.
+- `Variant.Clone` deliberately drops ownership metadata. Values returned by Environment reads are borrowed snapshots; the declaring Environment remains their owner. Before passing them to a Host member, the interpreter calls `runtime.CloneOwnedObjectReferences` and passes the independent owned snapshot. If expression evaluation itself produced an owned temporary (for example, a Function result), that temporary is closed after the independent snapshot is created; closing a borrowed Environment read is a no-op.
 - `MemberInvoker`, `NamedMemberInvoker`, and `DispatchMemberInvoker` now document that argument Variant object references are borrowed for the duration of the callback. Adapters that retain arguments must clone their owned object references.
 - A Host callback's returned Variant transfers its owned object references to the interpreter. The interpreter clones the result before releasing callback temporaries. This keeps a result valid even when it aliases one of the input arguments.
 - Callback errors release any owned partial result and all argument snapshots. Successful calls return the independent result snapshot.
@@ -20,7 +20,7 @@ This change closes the temporary object-reference ownership gap at the interpret
 - Temporary cleanup contains a panic raised by a COM Release callback and records it as a cleanup error, allowing the original Host invocation panic to continue unchanged.
 - `EvaluationContext.Close` retries pending temporary Variant cleanup before closing parent environments. Failed items remain attached; successfully released items are pruned.
 - Registered external Automation argument slots now own independent snapshots. Partial slot evaluation and setter RHS failures clean those snapshots.
-- Indexed external Property Get l-values retain their original evaluated index values; each read/write dispatch receives a separate owned clone so dispatch cleanup cannot consume the persistent snapshot.
+- Indexed external Property Get l-values retain their original evaluated index values; each read/write dispatch receives a separate owned clone so dispatch cleanup cannot consume the persistent snapshot. Deterministic disposal of the persistent l-value snapshot itself remains open.
 
 ## Regression coverage
 
@@ -41,6 +41,7 @@ Added `internal/interpreter/host_member_ownership_test.go`:
 - `1dc5f255`, `0ec4f620`, `84239e1e`: result cleanup, retry, and regression tests.
 - `c0b943e8`, `70b2a30e`, `d5f9ae82`, `352d1196`, `a42dd707`, `48898e70`: registered Automation argument ownership and failure cleanup.
 - `3994bfa6`, `aa67724f`, `c23d3b89`: contain Release callback panics, retry cleanup, and regression test.
+- `7e44408e`, `b5a9bf49`, `7fe30ca0`: distinguish borrowed Environment reads from owned expression temporaries, retain independent snapshots for plain and external dispatch, and add end-to-end alias-return coverage.
 
 ## Remaining work
 
@@ -51,4 +52,4 @@ Added `internal/interpreter/host_member_ownership_test.go`:
 
 ## Verification status
 
-No passing test result is claimed. The last observed Actions run for this workstream (`47667066539`) reported both Go and Windows jobs as failed with `steps: null`; log retrieval returned `BlobNotFound`. Later commits did not return a new workflow run through the repository integration at the time this note was written. This is a verification/runner visibility blocker, not evidence that the tests passed or that the code failed to compile.
+No passing test result is claimed. The latest observed Actions run (`47667551892`) reported both Go and Windows jobs as failed with `steps: null`; log retrieval remains unavailable. This is a verification/runner visibility blocker, not evidence that the tests passed or that the code failed to compile. No passing result is claimed.
