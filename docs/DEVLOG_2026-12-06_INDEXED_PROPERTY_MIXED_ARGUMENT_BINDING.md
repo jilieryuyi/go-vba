@@ -88,3 +88,12 @@ The assertions verify that the supplied value does not shift into the omitted in
 ## CI status for Optional index batch
 
 The Optional-index test commit `6ba6b1c6` triggered workflow run `47627109769` (run 10253). Both Go 1.23 jobs concluded failure, but the Jobs API again returned `steps: null` and no per-job log URLs. The available integration therefore provides no actionable compiler or test output. The new cases remain unverified; no pass/fail conclusion about the source changes can be drawn from this metadata alone.
+
+## Invalid named-index preflight must suppress all argument side effects
+
+Commit `84777606` adds two integration regressions in `internal/interpreter/property_setter_binding_atomicity_test.go`:
+
+- `TestPropertyLetUnknownNamedIndexDoesNotEvaluateAnyIndexExpression`
+- `TestPropertySetUnknownNamedIndexDoesNotEvaluateIndexOrValueExpressions`
+
+Both calls put a side-effecting function in the first positional index and then provide an unknown named index. Property Set additionally uses a side-effecting object-valued final assignment expression. The expected result is `ErrNamedArgumentNotFound` with the shared side-effect counter unchanged at zero. This verifies that structural argument planning rejects the call before evaluating any index or final value expression.
