@@ -1,3 +1,11 @@
+## 2026-12-06 — Identity member-index key correction
+
+- Found and corrected a mismatch: identity-qualified member lookup requests the inner key by `InvokeKind`, so both direct registration and batch registration now store identity-index entries under `string(Member.InvokeKind)`.
+- The legacy name index continues using the composite registration key, allowing multiple same-named declarations to coexist for ambiguity-aware fallback.
+- Transactional preflight now checks the same invocation-kind key as runtime lookup.
+- Commit: `7fad6d5b`; devlog: `0d69e7f5`.
+- CI run `47587711072` initially failed immediately; rerunning its failed jobs also failed without retrievable job logs. A newer push run is queued for the current head. Do not claim tests pass until that run completes and logs are inspected.
+
 ## 2026-12-06 — Default-member lookup identity migration
 
 - Default-member discovery now starts from `VBATypeIdentity()`, resolves the definition in `externalTypeDefinitionsByIdentity`, and traverses identity-keyed base and implemented-interface edges breadth-first.
