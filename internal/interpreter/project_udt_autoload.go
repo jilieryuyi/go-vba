@@ -205,7 +205,11 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				if alias == "" {
 					return fmt.Errorf("referenced UDT %s is exported by an unknown project identity %s", name, symbol.ProjectIdentity)
 				}
-				if err := context.ImportReferencedUserTypeGraphFromResolver(analysis.References, alias, symbol.ModuleName, symbol.Name); err != nil {
+				if len(typeReference.ProjectAliases) > 0 {
+					if err := context.ImportReferencedUserTypeGraphPathFromResolver(analysis.References, typeReference.ProjectAliases, symbol.ModuleName, symbol.Name); err != nil {
+						return fmt.Errorf("auto-import referenced UDT %s from %s.%s: %w", name, alias, symbol.ModuleName, err)
+					}
+				} else if err := context.ImportReferencedUserTypeGraphFromResolver(analysis.References, alias, symbol.ModuleName, symbol.Name); err != nil {
 					return fmt.Errorf("auto-import referenced UDT %s from %s.%s: %w", name, alias, symbol.ModuleName, err)
 				}
 				seen[dependencyKey] = true
