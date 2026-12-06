@@ -1752,3 +1752,12 @@ Next:
 - Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
 - Workflow lookup returned no run at record time; no local Go test was executed. Keep this regression unverified.
 - Next: test explicit Missing forms against omitted placeholders and distinguish their dispatch metadata, then investigate error propagation when a host mutates one ByRef argument and subsequently fails.
+
+
+## 2026-12-06 continuation — ByRef mutation followed by host failure
+
+- Added TestExternalByRefWriteRemainsVisibleWhenHostReturnsError in internal/interpreter/external_registry_test.go (commit 15cea1e5). The host mutates the caller's ByRef Long value, then returns a sentinel error.
+- The test requires the interpreter to surface the host error while retaining the already successful immediate write. This matches the documented DispatchReference contract in internal/runtime/dispatch.go: ByRef writes are not transactional and are not rolled back after a later host error/panic.
+- Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
+- Workflow lookup returned no run at record time; no local Go test was executed. Keep this regression unverified.
+- Next: add a conversion-failure case proving a failed ByRef write does not publish a partially converted value, and inspect whether explicit Missing has a source-level expression distinct from an omitted argument in the current parser/runtime.
