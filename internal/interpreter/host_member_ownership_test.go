@@ -407,3 +407,50 @@ func TestExternalPropertyPutAndPutRefDoNotConsumeBorrowedEnvironmentValue(t *tes
 		})
 	}
 }
+
+
+func TestExternalSetterBindingFailureReleasesOnlyItsOwnedValueSnapshot(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	cell, err := ctx.findVisibleVariable("sourceObject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	borrowed, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bound := &semantic.BoundExternalMember{
+		TypeName: "ISetterOwnership",
+		Member: typelib.Member{
+			Name: "IndexedValue", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+			Parameters: []typelib.Parameter{
+				{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "rhs", Type: "Variant", Direction: typelib.DirectionIn},
+			},
+		},
+	}
+	host := &setterOwnershipDispatchHost{expectedKind: runtime.DispatchInvokePropertyPutRef}
+	if _, err := ctx.assignRegisteredExternalSlots(host, bound, nil, borrowed); err == nil {
+		t.Fatal("expected binding failure for missing required index")
+	}
+	if host.observed {
+		t.Fatal("setter dispatched despite incomplete required index arguments")
+	}
+	if _, err := borrowed.Object(); err != nil {
+		t.Fatalf("binding failure consumed borrowed Environment object: %v", err)
+	}
+	if state.releases != 1 {
+		t.Fatalf("owned setter snapshot releases after binding failure = %d, want 1", state.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("final Release count = %d, want 2 including Environment owner", state.releases)
+	}
+}
