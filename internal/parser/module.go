@@ -48,8 +48,22 @@ func (p *Parser) parseModule(name string, kind ast.ModuleKind) *ast.Module {
 			} else {
 				p.advance()
 				p.advance()
-				module.Implements = append(module.Implements, name.Lexeme)
-				last = name.Span.End
+				parts := []string{name.Lexeme}
+				end := name.Span.End
+				for p.peek().Kind == token.Dot {
+					dot := p.advance()
+					next := p.peek()
+					if next.Kind != token.Identifier && next.Kind != token.Keyword {
+						p.errorAt(next, diagPAR232, "expected name after dot in qualified Implements clause")
+						break
+					}
+					p.advance()
+					parts = append(parts, next.Lexeme)
+					end = next.Span.End
+					_ = dot
+				}
+				module.Implements = append(module.Implements, strings.Join(parts, "."))
+				last = end
 			}
 		case "public", "private", "friend", "global", "dim", "static", "const", "withevents", "enum", "type", "declare", "event":
 			var decl ast.Declaration
