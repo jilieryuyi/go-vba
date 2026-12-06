@@ -2038,3 +2038,12 @@ Next:
 - Commits: `6eb10d30`, `3a6499a7`.
 - CI run `47599020070` (run 9554) failed both Go 1.23 jobs with no steps/log URLs/runner IDs. No local Windows test or gofmt was run; keep tests unverified.
 - Next: verify retryable IUnknown Release failure, then consider a shared IUnknown lifetime primitive without giving IUnknown an Invoke capability.
+
+
+## 2026-12-06 continuation — retryable IUnknown Release lookup
+
+- Added `TestNativeAutomationUnknownReferenceReleaseLookupFailureCanRetry`: temporarily removes the Release vtable slot in a private fixture vtable, verifies Close retains its pointer and ownership on lookup failure, then restores the slot and retries successfully. Repeated Close is idempotent.
+- COM Release returns a reference count rather than HRESULT; zero is valid and is not a detectable failure.
+- Test commit: `92f7a59d`.
+- CI run `47599098034` (run 9557) failed both Go 1.23 jobs with no steps/log URLs/runner IDs. No local Windows test or gofmt was run; test remains unverified.
+- Next: consolidate common IUnknown AddRef/Release mechanics without adding Invoke to IUnknown; then cover wrapper concurrency and scope Register/Close behavior.
