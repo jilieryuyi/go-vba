@@ -19,7 +19,7 @@ const hostArgumentTransactionRegistryFileVersion uint32 = 1
 var ErrHostArgumentTransactionRegistryFileVersion = errors.New("govba: unsupported transaction registry file version")
 
 type hostArgumentTransactionRegistryFileSnapshot struct {
-	Version uint32 `json:"version"`
+	Version uint32                                  `json:"version"`
 	Records []HostArgumentTransactionRegistryRecord `json:"records"`
 }
 
@@ -28,8 +28,8 @@ type hostArgumentTransactionRegistryFileSnapshot struct {
 // instance, but intentionally does not claim cross-process or multi-instance
 // locking. Use one instance per path in a process.
 type FileHostArgumentTransactionOperationRegistry struct {
-	mu sync.Mutex
-	path string
+	mu     sync.Mutex
+	path   string
 	memory *MemoryHostArgumentTransactionOperationRegistry
 }
 
@@ -49,7 +49,7 @@ func OpenFileHostArgumentTransactionOperationRegistry(path string) (*FileHostArg
 		return nil, fmt.Errorf("govba: create registry directory: %w", err)
 	}
 	registry := &FileHostArgumentTransactionOperationRegistry{
-		path: absolute,
+		path:   absolute,
 		memory: NewMemoryHostArgumentTransactionOperationRegistry(),
 	}
 	if err := registry.load(); err != nil {
@@ -86,7 +86,7 @@ func (r *FileHostArgumentTransactionOperationRegistry) load() error {
 		}
 		key := hostArgumentTransactionRegistryKey{
 			domainIdentity: record.DomainIdentity,
-			operationID: record.Resolution.OperationID,
+			operationID:    record.Resolution.OperationID,
 		}
 		if _, exists := loaded[key]; exists {
 			return fmt.Errorf("%w: duplicate domain/operation key", ErrHostArgumentTransactionRecordCorrupt)
