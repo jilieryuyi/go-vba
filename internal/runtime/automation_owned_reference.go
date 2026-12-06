@@ -53,13 +53,30 @@ func AutomationOwnedByRefValue(cell *AutomationOwnedReferenceCell, baseType Auto
 		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: unsupported base VARTYPE %#x", baseType)
 	}
 	cell.mu.Lock()
-	defer cell.mu.Unlock()
-	if cell.closed || cell.owner == nil { return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: reference cell is closed") }
-	current, err := cell.owner.Snapshot()
+	if cell.closed || cell.owner == nil {
+		cell.mu.Unlock()
+		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: reference cell is closed")
+	}
+	owner, version := cell.owner, cell.version
+	value, err := owner.beginSnapshot()
+	cell.mu.Unlock()
 	if err != nil { return AutomationValue{}, err }
-	defer CloseOwnedAutomationValue(current)
+
+	current, cloneErr := owner.snapshotPinned(value)
+	if cloneErr != nil { return AutomationValue{}, cloneErr }
 	if baseType != AutomationVTVariant && current.VARTYPE != baseType {
-		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: cell contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
+		actual := current.VARTYPE
+		cleanupErr := CloseOwnedAutomationValue(current)
+		return AutomationValue{}, errors.Join(fmt.Errorf("owned Automation ByRef value: cell contains VARTYPE %#x, descriptor requires %#x", actual, baseType), cleanupErr)
+	}
+	if err := CloseOwnedAutomationValue(current); err != nil {
+		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: release validation snapshot: %w", err)
+	}
+
+	cell.mu.Lock()
+	defer cell.mu.Unlock()
+	if cell.closed || cell.owner != owner || cell.version != version {
+		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: reference cell changed during validation")
 	}
 	if cell.hasDeclaredType && cell.declaredType != baseType {
 		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: cell %q already declared as VARTYPE %#x", cell.identity, cell.declaredType)
