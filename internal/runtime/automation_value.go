@@ -111,7 +111,10 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 			rollbackErr = errors.Join(rollbackErr, fmt.Errorf("rollback COM reference %d: %w", i, closeErr))
 		}
 	}
-	if len(rollbackFailures) == 0 {
+
+	var nestedCloneErr *AutomationCloneError
+	hasNestedCleanup := errors.As(err, &nestedCloneErr) && nestedCloneErr != nil && nestedCloneErr.Cleanup != nil
+	if len(rollbackFailures) == 0 && !hasNestedCleanup {
 		return AutomationValue{}, fmt.Errorf("clone Automation value: %w", err)
 	}
 
@@ -122,6 +125,14 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 		reference := rollbackFailures[i]
 		if _, ownErr := cleanup.Own(reference.Close); ownErr != nil {
 			rollbackErr = errors.Join(rollbackErr, ownErr)
+		}
+	}
+	// A nested clone can fail its own immediate cleanup before this frame
+	// rolls back earlier acquisitions. Register it last so reverse-order
+	// scope cleanup retries that later failure first.
+	if hasNestedCleanup {
+		if _, ownErr := cleanup.Own(nestedCloneErr.RetryCleanup); ownErr != nil {
+			rollbackErr = errors.Join(rollbackErr, fmt.Errorf("retain nested clone cleanup: %w", ownErr))
 		}
 	}
 	return AutomationValue{}, &AutomationCloneError{
