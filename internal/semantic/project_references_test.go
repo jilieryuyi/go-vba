@@ -1400,3 +1400,65 @@ func TestProjectReferenceResolverPreservesResolverIdentityAcrossCycle(t *testing
 		t.Fatalf("root edge could not resolve referenced project's exported enum: %v", err)
 	}
 }
+
+
+func TestAnalyzeProjectSemanticsBindsTransitiveQualifiedNewClassExpression(t *testing.T) {
+	third, err := project.New("NewBindingThird")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := third.AddModule(&ast.Module{
+		Name: "Widget", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+	}, "Widget.cls"); err != nil {
+		t.Fatal(err)
+	}
+	second, err := project.New("NewBindingSecond")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("NewBindingConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+
+	newExpression := &ast.NewExpression{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		TypeName: "SecondAlias.ThirdAlias.Widget",
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Create", Kind: ast.SubProcedure,
+		Body: []ast.Statement{&ast.ExpressionStatement{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Expression: newExpression,
+		}},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{procedure},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, ok := analysis.Bindings.Lookup(newExpression)
+	if !ok {
+		t.Fatal("project-qualified New expression has no semantic binding")
+	}
+	if binding.Kind != QualifiedMemberBinding || binding.Symbol == nil {
+		t.Fatalf("qualified New binding = %#v", binding)
+	}
+	if binding.Symbol.Kind != ClassSymbol || binding.Symbol.Name != "Widget" ||
+		binding.Symbol.ProjectIdentity != third.Identity() {
+		t.Fatalf("New binding lost declaring Class identity: %#v", binding.Symbol)
+	}
+}
