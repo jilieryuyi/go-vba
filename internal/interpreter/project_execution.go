@@ -348,6 +348,43 @@ func referencedClassIsExposed(module *ast.Module) bool {
 	return false
 }
 
+// NewReferencedClassInterface constructs a referenced Class instance and
+// projects it through one of the interfaces implemented by that class. The
+// interface contract is resolved in the declaring project's context, so
+// same-named interfaces in the consumer cannot change dispatch semantics.
+func (c *EvaluationContext) NewReferencedClassInterface(aliases []string, className, interfaceName string) (runtime.Variant, error) {
+	if strings.TrimSpace(interfaceName) == "" {
+		return runtime.Variant{}, fmt.Errorf("%w: referenced interface name is empty", ErrInvalidInterfaceImplementation)
+	}
+	created, err := c.NewReferencedClassInstance(aliases, className)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	object, err := created.Object()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	instance, ok := object.(*classInstance)
+	if !ok || instance == nil || instance.class == nil || instance.context == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: referenced class factory returned %T", ErrInvalidInterfaceImplementation, object)
+	}
+	contract := instance.context.classes[normalizeIdentifier(interfaceName)]
+	if contract == nil || contract.module == nil || !referencedClassIsExposed(contract.module) {
+		return runtime.Variant{}, fmt.Errorf("%w: interface %s is not exposed by the declaring project", ErrMemberNotAccessible, interfaceName)
+	}
+	if !instance.ImplementsVBAType(contract.module.Name) {
+		return runtime.Variant{}, fmt.Errorf("%w: class %s does not implement %s", ErrInvalidInterfaceImplementation, className, interfaceName)
+	}
+	projected, err := interfaceViewValue(created, contract.module.Name)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if projected.Kind() != runtime.ObjectKind {
+		return runtime.Variant{}, fmt.Errorf("%w: interface projection did not produce an object", ErrInvalidInterfaceImplementation)
+	}
+	return projected, nil
+}
+
 // NewReferencedClassInstance constructs a class declared by a referenced
 // project. The instance is created by the owning project's EvaluationContext,
 // not by the consumer, so its fields, Static locals, lifecycle handlers, and
