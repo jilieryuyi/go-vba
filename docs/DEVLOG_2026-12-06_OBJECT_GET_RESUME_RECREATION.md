@@ -26,3 +26,8 @@ When an outer object-valued Property Set fails and the caller executes bare `Res
 ## Scope and validation
 
 This test targets interpreter-level statement re-evaluation and object identity. It does not prove native COM reference-counting or temporary-object destruction semantics. The test has been committed but not executed in this workflow; no pass is claimed.
+
+
+## CI status update
+
+The associated push workflow run `47629591621` and its retry both failed before any runner was allocated. Linux and Windows jobs expose no steps or logs (`runner_id = 0`). No formatting, Go tests, or vet commands are confirmed to have run. This is an infrastructure limitation, not a pass or a test failure.
