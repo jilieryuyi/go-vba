@@ -423,7 +423,8 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 			return nil
 		}
 		if visiting[identity] {
-			return fmt.Errorf("cyclic referenced VBA UDT dependency at %s via %s", identity, strings.Join(referencePath, " -> "))
+			cyclePath := append(append([]string(nil), referencePath...), resolved.ModuleName+"."+declaration.Name)
+			return fmt.Errorf("cyclic referenced VBA UDT dependency: %s", strings.Join(cyclePath, " -> "))
 		}
 		visiting[identity] = true
 		for _, field := range declaration.Fields {
@@ -444,7 +445,7 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 				return fmt.Errorf("field %s.%s in project %s (reference path %s): %w",
 					declaration.Name, field.Name, sourceProject.Name, strings.Join(referencePath, " -> "), resolveErr)
 			}
-			nextPath := append(append([]string(nil), referencePath...), dependency.ProjectIdentity)
+			nextPath := append(append([]string(nil), referencePath...), dependency.ModuleName+"."+dependency.Name)
 			if err := visit(dependency, dependencyProject, nextPath); err != nil {
 				return err
 			}
@@ -456,7 +457,8 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 		imported[identity] = true
 		return nil
 	}
-	if err := visit(rootType, rootProject, []string{resolver.OwnerIdentity(), rootProject.Identity()}); err != nil {
+	rootPath := []string{rootType.ModuleName + "." + rootType.Name}
+	if err := visit(rootType, rootProject, rootPath); err != nil {
 		return err
 	}
 	// Publish the staged maps only after every node and edge has validated.
