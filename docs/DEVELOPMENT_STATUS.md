@@ -14419,3 +14419,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: resolver `abdca794`; resolver tests `154115c8`; recovery docs `627e9e40081f6f0a2cfc1ffe3a6459e265eab02c`.
 - Not yet wired into Session or automatically installed on coordinators. No durable registry, idempotent Begin/Commit, or crash-safe publication exists.
 - No local Go test/race/vet execution is claimed; CI result must be checked separately.
+
+
+## 2026-12-07 continuation — validated transaction operation request
+
+- Added `HostArgumentTransactionOperationRequest` to bind a caller-supplied OperationID to coordinator/domain/operation kind, declared locations, canonical metadata, and a computed fingerprint.
+- Added constructor, `Validate` (recomputes the fingerprint to detect post-construction mutation), `Reserve` (delegates exact ID/fingerprint reservation), and `Resolve` (uses read-only recovery capability).
+- Added tests covering first reservation, duplicate reservation, resolver round-trip, and request mutation detection.
+- Commits: request envelope `6949e5bc`; constructor validation correction `e32a29aa`; tests `c178c14c`; protocol docs `a051c4f5e1be04be330db6887a44a0632f389dc5`.
+- This is still a preflight/reservation API, not invocation integration. It does not make Coordinator.Begin idempotent, does not execute VBA, and does not guarantee durable recovery when backed by the memory registry.
+- No local Go test/gofmt/race/vet result is claimed.
