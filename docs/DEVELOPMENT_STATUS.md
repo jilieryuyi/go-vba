@@ -1,3 +1,15 @@
+## 2026-12-06 continuation — external Property Put/PutRef borrowed RHS ownership
+
+- Fixed a COM lifetime bug in external setter argument construction. `assignRegisteredExternalSlots` could pass a borrowed Environment value into a helper that released trailing Variant inputs as temporaries.
+- Setter assignment now creates an independent owned RHS snapshot before transferring it to the trailing-argument binder. The binder releases transferred inputs exactly once, retains cleanup responsibility on early signature-binding failure, and keeps dispatch-slot snapshots independently owned.
+- Added regression tests for both Property Put and Property PutRef: the borrowed source Environment object remains usable after setter dispatch, temporary setter snapshots are released, and the source owner is released only at context teardown.
+- Added a binding-failure regression proving the private RHS snapshot is released without dispatch or consuming the borrowed source.
+- Commits: `61074a63` (initial borrowed-value correction), `fda00184` / `25af7b80` (explicit transfer cleanup and duplicate-release guard), `287ed0f7` (Put/PutRef regression tests), `09656ea9` (binding-failure cleanup test). Devlog: `docs/DEVLOG_2026-12-06_EXTERNAL_PROPERTY_SETTER_OWNERSHIP.md`.
+- Not execution-verified. Latest Actions run `47668202512` failed with both jobs reporting `runner_id: 0` and empty step arrays; this is not evidence of a code/test failure or success. No passing tests are claimed.
+- Next: audit opaque Host `LetMemberWithArguments` / `SetMemberWithArguments` ownership paths, then provide deterministic disposal for persistent indexed external Property Get l-value argument snapshots.
+
+---
+
 ## 2026-12-06 continuation — repeated Host temporary cleanup retries
 
 - Added `TestHostMemberCallCleanupRemainsRetryableAcrossRepeatedContextClose` in commit `533e6e12`.
