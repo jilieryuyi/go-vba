@@ -1,0 +1,87 @@
+package govba
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestHostArgumentTransactionRegistryWALCheckpointTruncatesAndRestores(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-first")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-second")
+	if _, err := wal.Append(first); err != nil { t.Fatal(err) }
+	if _, err := wal.Append(second); err != nil { t.Fatal(err) }
+	sequence, err := wal.Checkpoint()
+	if err != nil { t.Fatal(err) }
+	if sequence != 2 { t.Fatalf("checkpoint sequence = %d, want 2", sequence) }
+	info, err := os.Stat(path)
+	if err != nil { t.Fatal(err) }
+	if info.Size() != 0 { t.Fatalf("WAL size after checkpoint = %d, want 0", info.Size()) }
+	if _, err := os.Stat(path+".snapshot"); err != nil { t.Fatalf("snapshot missing: %v", err) }
+
+	third := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-third")
+	if seq, err := wal.Append(third); err != nil || seq != 3 {
+		t.Fatalf("append after checkpoint sequence=%d err=%v", seq, err)
+	}
+	if _, err := wal.Checkpoint(); err != nil { t.Fatalf("second checkpoint: %v", err) }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("reopen checkpoint: %v", err) }
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 3 || entries[0].Record != first || entries[1].Record != second || entries[2].Record != third {
+		t.Fatalf("checkpoint replay entries = %+v, want three original records", entries)
+	}
+	if seq, err := reopened.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-fourth")); err != nil || seq != 4 {
+		t.Fatalf("append after checkpoint reopen sequence=%d err=%v", seq, err)
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALCheckpointRecoversCrashBeforeTruncate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-overlap")
+	if _, err := wal.Append(record); err != nil { t.Fatal(err) }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+	oldWAL, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+
+	wal, err = OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	if _, err := wal.Checkpoint(); err != nil { t.Fatal(err) }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	// Simulate a crash after snapshot publication but before WAL truncation.
+	if err := os.WriteFile(path, oldWAL, 0600); err != nil { t.Fatal(err) }
+	recovered, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("recover overlapping snapshot/WAL: %v", err) }
+	defer recovered.Close()
+	entries, err := recovered.Entries()
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 1 || entries[0].Record != record {
+		t.Fatalf("overlap recovery entries = %+v, want one record", entries)
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALRejectsCorruptCheckpointSnapshot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	if _, err := wal.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-corrupt")); err != nil { t.Fatal(err) }
+	if _, err := wal.Checkpoint(); err != nil { t.Fatal(err) }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+	snapshot, err := os.ReadFile(path+".snapshot")
+	if err != nil { t.Fatal(err) }
+	snapshot[len(snapshot)-1] ^= 0x1
+	if err := os.WriteFile(path+".snapshot", snapshot, 0600); err != nil { t.Fatal(err) }
+	if _, err := OpenHostArgumentTransactionRegistryWAL(path); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("open corrupt snapshot error = %v, want WAL corruption", err)
+	}
+}
