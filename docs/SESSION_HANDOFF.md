@@ -1917,3 +1917,6 @@ Next:
 - Test commit: 747dbe6a; details appended to docs/DEVLOG_2026-12-06_TEMP_VARIANT_CLEANUP_OWNERSHIP.md.
 - CI workflow state for this test commit: [{"id":47596738292,"status":"queued","conclusion":null,"run_number":9484}]. The prior run 47596699603 failed both Go 1.23 jobs with steps=null and logs_url=null; no test execution is established. Do not mark these Windows regressions verified.
 - Next: audit remaining native VARIANT creation/clear sites, particularly native Invoke result decoding and ByRef result conversion, and give each temporary native allocation a retry-capable owner.
+
+
+- CI follow-up: run 47596738292 (run 9484) completed with both jobs failed and returned steps=null/logs_url=null. The source tests remain unverified; no conclusion about code correctness can be drawn from this run.
