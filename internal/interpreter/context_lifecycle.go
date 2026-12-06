@@ -88,18 +88,6 @@ func (c *EvaluationContext) Close() error {
 	}
 	c.pendingVariantCleanup = pendingVariants
 
-	// Persistent ByRef and indexed Property Get proxies own their evaluated
-	// index graphs until context teardown. Keep failed releases attached so a
-	// later Close can retry them without losing the only owner.
-	pendingLValues := c.pendingLValueCleanup[:0]
-	for _, value := range c.pendingLValueCleanup {
-		if err := closeOwnedObjectReferencesSafely(value); err != nil {
-			pendingLValues = append(pendingLValues, value)
-			result = errors.Join(result, fmt.Errorf("retry persistent l-value cleanup: %w", err))
-		}
-	}
-	c.pendingLValueCleanup = pendingLValues
-
 	// Procedure activations normally close during invocation unwind. If a
 	// host Release failed while a Go panic was propagating, the activation is
 	// retained here so context teardown can retry it before closing parents.
@@ -114,6 +102,18 @@ func (c *EvaluationContext) Close() error {
 		}
 	}
 	c.pendingFrameCleanup = pendingFrames
+
+	// Pending procedure activations are closed before persistent l-value
+	// snapshots: a retained activation may still own a ByRef proxy that refers
+	// to one of these index graphs.
+	pendingLValues := c.pendingLValueCleanup[:0]
+	for _, value := range c.pendingLValueCleanup {
+		if err := closeOwnedObjectReferencesSafely(value); err != nil {
+			pendingLValues = append(pendingLValues, value)
+			result = errors.Join(result, fmt.Errorf("retry persistent l-value cleanup: %w", err))
+		}
+	}
+	c.pendingLValueCleanup = pendingLValues
 
 	// The module reset helper already implements retry-safe Static cleanup.
 	if err := c.ResetAllModuleStaticLocals(); err != nil {
