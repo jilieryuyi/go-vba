@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 )
 
@@ -220,7 +221,7 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 	}
 	size := info.Size()
 	var offset int64
-	var expected uint64 = 1
+	var expected uint64
 	for offset < size {
 		remaining := size - offset
 		if remaining < 4 {
@@ -262,14 +263,33 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 		if decoderErr != nil {
 			return fmt.Errorf("%w: decode event at offset %d: %v", ErrHostArgumentTransactionWALCorrupt, offset, decoderErr)
 		}
-		if event.Version != hostArgumentTransactionRegistryWALVersion || event.Sequence != expected {
-			return fmt.Errorf("%w: unexpected version/sequence at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
+		if event.Version != hostArgumentTransactionRegistryWALVersion {
+			return fmt.Errorf("%w: unexpected version at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
+		}
+		if expected == 0 {
+			if event.Sequence != 1 && event.Sequence != w.sequence+1 {
+				return fmt.Errorf("%w: unexpected initial WAL sequence %d", ErrHostArgumentTransactionWALCorrupt, event.Sequence)
+			}
+			expected = event.Sequence
+		}
+		if event.Sequence != expected {
+			return fmt.Errorf("%w: unexpected sequence at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
 		}
 		if err := ValidateHostArgumentTransactionRegistryRecord(event.Record); err != nil {
 			return fmt.Errorf("%w: invalid record at offset %d: %v", ErrHostArgumentTransactionWALCorrupt, offset, err)
 		}
-		w.entries = append(w.entries, HostArgumentTransactionRegistryWALEntry{Sequence:event.Sequence, Record:event.Record})
-		w.sequence = event.Sequence
+		if event.Sequence <= w.sequence {
+			if event.Sequence == 0 || event.Sequence > uint64(len(w.entries)) ||
+				!reflect.DeepEqual(w.entries[event.Sequence-1].Record, event.Record) {
+				return fmt.Errorf("%w: WAL/snapshot mismatch at sequence %d", ErrHostArgumentTransactionWALCorrupt, event.Sequence)
+			}
+		} else {
+			if event.Sequence != w.sequence+1 {
+				return fmt.Errorf("%w: WAL sequence does not continue snapshot at %d", ErrHostArgumentTransactionWALCorrupt, event.Sequence)
+			}
+			w.entries = append(w.entries, HostArgumentTransactionRegistryWALEntry{Sequence:event.Sequence, Record:event.Record})
+			w.sequence = event.Sequence
+		}
 		expected++
 		offset += frameSize
 	}
