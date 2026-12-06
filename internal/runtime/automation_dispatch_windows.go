@@ -269,6 +269,36 @@ func (value *NativeAutomationDispatchParameters) KeepAlive() {
 	runtime.KeepAlive(value)
 }
 
+ 
+// CloseTransactions releases snapshots when a prepared DISPPARAMS is abandoned
+// before SyncByReferences can commit them. It is registered with the call
+// scope so every early Invoke failure has a deterministic cleanup path.
+func (value *NativeAutomationDispatchParameters) CloseTransactions() error {
+	if value == nil { return nil }
+	var result error
+	if value.pendingByRefTransaction != nil {
+		if err := value.pendingByRefTransaction.RetryCleanup(); err != nil {
+			result = errors.Join(result, fmt.Errorf("retry pending ByRef cleanup: %w", err))
+		} else {
+			value.pendingByRefTransaction = nil
+			value.ownedByRefTransaction = nil
+		}
+	}
+	if value.ownedByRefTransaction != nil && value.pendingByRefTransaction == nil {
+		if err := value.ownedByRefTransaction.Rollback(); err != nil && !strings.Contains(err.Error(), "closed") {
+			result = errors.Join(result, fmt.Errorf("rollback owned ByRef snapshot: %w", err))
+		}
+		value.ownedByRefTransaction = nil
+	}
+	if value.ordinaryByRefTransaction != nil {
+		if err := value.ordinaryByRefTransaction.Rollback(); err != nil && !strings.Contains(err.Error(), "closed") {
+			result = errors.Join(result, fmt.Errorf("rollback ordinary ByRef snapshot: %w", err))
+		}
+		value.ordinaryByRefTransaction = nil
+	}
+	return result
+}
+
 func NativeAutomationDISPPARAMSSize() uintptr { return unsafe.Sizeof(nativeDISPPARAMSLayout{}) }
 
 
