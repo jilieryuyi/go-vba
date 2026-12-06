@@ -12480,3 +12480,6 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - CI and local Windows amd64 execution have not yet validated this test. Do not report it as passing without actionable runner logs.
 - Next: exercise a multi-element SAFEARRAY containing both IDispatch and IUnknown references, then inject partial cleanup failures and verify the pending graph remains retryable without double Release.
 - Architecture remains unchanged: GoVBA owns the VBA language/runtime; Office integration remains a future Host Adapter to the user's existing Go Office kernel.
+
+
+- CI follow-up for the SAFEARRAY regression commit 201fcda2: workflow run 47603028718 marks both Go 1.23 jobs failed, but the jobs endpoint again returns steps=null and logs_url=null. This run provides no actionable compiler or test output; the SAFEARRAY regression remains unverified.
