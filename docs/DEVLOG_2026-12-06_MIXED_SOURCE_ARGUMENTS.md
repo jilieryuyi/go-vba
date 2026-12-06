@@ -139,3 +139,12 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - This exercises the production result VARIANT's registered `Clear` cleanup on a post-Invoke decode failure. It does not expand supported result VARTYPEs; VT_DISPATCH result decoding remains a separate compatibility task.
 - Workflow lookup for commit `3ee65626fdd719d5b50574da96b05aae63207a5c` returned no run. No local Windows test was run. Keep this regression unverified until Windows CI executes with actionable logs.
 - Next: add a malformed SAFEARRAY(VARIANT) result fixture that fails during element decoding after at least one element has been copied, and verify the containing result VARIANT still destroys the original SAFEARRAY. Then audit SAFEARRAY.Element so VariantClear is attempted even when decoding fails, while preserving both errors.
+
+
+## 2026-12-06 continuation — SAFEARRAY element decode and cleanup
+
+- Updated `NativeAutomationSafeArray.Element` in `internal/runtime/automation_safearray_windows.go` (commit `aaeff174`) to retain both the element conversion error and a subsequent `VariantClear` HRESULT failure using `errors.Join`. The function already attempted VariantClear after conversion; the previous branch order could hide a decode error whenever cleanup also failed. It now reports either or both errors without changing the cleanup attempt.
+- Added a native IDispatch result fixture path for returning an owned `SAFEARRAY(VARIANT)` and regression `TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFailure` (commit `64095736`). The array contains a VARIANT holding a real IDispatch reference, which the current element decoder rejects. The test checks that Element clears its temporary copy and that closing the Invoke result scope destroys the original SAFEARRAY and releases its contained COM reference.
+- The test is specifically a mid-array decode failure at the first element; additional coverage should add a valid first element followed by an unsupported element to prove partial Go-side copy does not affect native container cleanup.
+- Workflow lookup for commit `6409573646c62ed5f239182f7f2002e3822e5213` returned no run. No local Windows test or gofmt/build was run. Keep this batch unverified.
+- Next: inspect and test SAFEARRAY dimension/bounds failures, partial element-copy failures, and errors.Join identity for simultaneous decode/VariantClear failures. Then run gofmt and Windows amd64 tests when a Windows runner is available.
