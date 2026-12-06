@@ -1780,3 +1780,12 @@ Next:
 - No local Go test was executed. Check CI for `3e4da3df` and report missing job logs as inconclusive, not as a source failure diagnosis.
 - Prior iteration also added ByRef conversion failure coverage and confirmed explicit omitted-placeholder syntax maps to the existing Missing sentinel; details are in `docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md`.
 - Next: inspect Windows native Automation call sequencing to determine precisely when `SyncByReferences` and `WriteBack` run on Invoke failure/success, then add a platform-independent contract test or Windows-specific regression only where a distinct path is missing.
+
+
+## 2026-12-06 continuation — native ByRef sync after per-argument write failure
+
+- Added `TestNativeDISPPARAMSByRefSyncContinuesAfterCallerWriteFailure` in `internal/runtime/automation_dispatch_windows_test.go` (commit `bd2d3ce9`). Two native VARIANT ByRef cells are changed; first caller writeback rejects, second succeeds. The test requires the aggregate sync error while verifying the second caller reference is still updated.
+- Confirmed `InvokeNativeAutomationDispatch` always calls `parameters.SyncByReferences()` immediately after `IDispatch::Invoke`, before checking HRESULT. Existing native fixture tests cover BSTR, VARIANT, SAFEARRAY, and IDispatch output publication even when Invoke returns E_FAIL. This is intentional: a COM server may write output storage before returning failure.
+- No local Windows Go test was executed. Check CI for commit `bd2d3ce9`; if jobs fail without logs, report that limitation rather than attributing it to the code.
+- Next: inspect the behavior of failed `Sync()` for native IDispatch output and resource ownership, then decide whether an explicit regression is missing for writeback error combined with failed HRESULT (both errors must remain observable).
+- Detailed record: `docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md`.
