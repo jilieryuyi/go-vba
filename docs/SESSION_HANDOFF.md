@@ -1,3 +1,15 @@
+## 2026-12-06 continuation — direct loop exits fixed; repeated For Each retry added
+
+- Latest code/test commits: `7ca4066b` (clear loop-owned cursor on direct Exit For / Exit Do), `483412cf` (repeated Resume faults inside a For Each GoSub target), `fe0fb7af` (normalize indentation), and `be24ed5f` (direct loop-exit cleanup regressions).
+- Direct Exit For in both For and For Each now clears the cursor owned by that loop body. Direct Exit Do in the resumable Do body path does the same. This matches the existing resumed Exit For / Exit Do cleanup behavior.
+- New regression `TestForEachGoSubResumeRetriesTwiceWithoutRestartingEnumerator` drives two faults at the same GoSub target statement, re-enters the handler, repairs the divisor, and verifies the For Each enumerator is created exactly once, every item is visited once, GoSub Return and caller continuation complete exactly once, and execution/handler frames are clean.
+- New `TestDirectLoopExitDiscardsLoopOwnedGoSubFrames` covers direct Exit For for For / For Each and direct Exit Do for Do.
+- CI run `47621045732` for `be24ed5f` failed before steps started: both jobs have `steps=[]`, `runner_id=0`, and empty runner identity. This is a runner infrastructure failure; it provides no compile or test result. No local tests could be run here. Do not report validation as passed.
+- Next: restore a functioning runner; run focused interpreter tests, `gofmt`, full `go test ./...`, `go vet ./...`, and Windows Automation. Then continue cursor cleanup on replay errors and panic unwinding.
+- Keep the architecture boundary: VBA runtime only; future Office integration is through a Host Adapter to the user's existing Go Office kernel.
+
+---
+
 ## 2026-12-06 continuation — loop cursor ownership refined, validation blocked
 
 - Latest code commit: `f4773a3b` (loop executors initialize scoped cursors); preceding implementation commits include `f782cf85` (For/For Each pass the callback cursor through iteration replay) and `83f6fc90` (clear loop-owned frames on resumed loop exit).
