@@ -1,0 +1,144 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"errors"
+	"sync/atomic"
+	"testing"
+)
+
+func TestNativeAutomationReferenceReleasePanicIsRetryable(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+
+	tests := []struct {
+		name string
+		newReference func(uintptr) (close func() error, pointer func() uintptr)
+	}{
+		{
+			name: "IUnknown",
+			newReference: func(pointer uintptr) (func() error, func() uintptr) {
+				ref := &NativeAutomationUnknownReference{pointer: pointer}
+				return ref.Close, ref.Pointer
+			},
+		},
+		{
+			name: "IDispatch",
+			newReference: func(pointer uintptr) (func() error, func() uintptr) {
+				ref := &NativeAutomationDispatchReference{pointer: pointer}
+				return ref.Close, ref.Pointer
+			},
+		},
+		{
+			name: "generic interface",
+			newReference: func(pointer uintptr) (func() error, func() uintptr) {
+				ref := &NativeAutomationInterfaceReference{pointer: pointer}
+				return ref.Close, ref.Pointer
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+			closeReference, currentPointer := test.newReference(pointer)
+			var attempts atomic.Int32
+			panicCause := errors.New("injected Release panic")
+			nativeCOMReleaseCall = func(function, pointer uintptr) {
+				if function != 3 {
+					t.Errorf("Release function = %#x, want fake vtable entry 3", function)
+				}
+				if attempts.Add(1) == 1 {
+					panic(panicCause)
+				}
+			}
+
+			if err := closeReference(); err == nil {
+				t.Fatal("first Close succeeded; want recovered Release panic")
+			}
+			if got := currentPointer(); got != pointer {
+				t.Fatalf("pointer after failed Release = %#x, want %#x", got, pointer)
+			}
+			if err := closeReference(); err != nil {
+				t.Fatalf("Close retry: %v", err)
+			}
+			if got := currentPointer(); got != 0 {
+				t.Fatalf("pointer after successful retry = %#x, want zero", got)
+			}
+			if got := attempts.Load(); got != 2 {
+				t.Fatalf("Release attempts = %d, want 2", got)
+			}
+			if err := closeReference(); err != nil {
+				t.Fatalf("Close after success: %v", err)
+			}
+			if got := attempts.Load(); got != 2 {
+				t.Fatalf("Release attempts after idempotent Close = %d, want 2", got)
+			}
+			keepAlive()
+		})
+	}
+}
+
+func TestNativeAutomationReferenceCannotRegisterWithTwoScopes(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	var releases atomic.Int32
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		releases.Add(1)
+	}
+
+	tests := []struct {
+		name string
+		newReference func(uintptr) (register func(*AutomationResourceScope) error)
+	}{
+		{
+			name: "IUnknown",
+			newReference: func(pointer uintptr) func(*AutomationResourceScope) error {
+				ref := &NativeAutomationUnknownReference{pointer: pointer}
+				return ref.Register
+			},
+		},
+		{
+			name: "IDispatch",
+			newReference: func(pointer uintptr) func(*AutomationResourceScope) error {
+				ref := &NativeAutomationDispatchReference{pointer: pointer}
+				return ref.Register
+			},
+		},
+		{
+			name: "generic interface",
+			newReference: func(pointer uintptr) func(*AutomationResourceScope) error {
+				ref := &NativeAutomationInterfaceReference{pointer: pointer}
+				return ref.Register
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+			register := test.newReference(pointer)
+			var first, second AutomationResourceScope
+			if err := register(&first); err != nil {
+				t.Fatalf("first Register: %v", err)
+			}
+			if err := register(&second); err == nil {
+				t.Fatal("second Register succeeded; want duplicate ownership rejection")
+			}
+			if err := second.Close(); err != nil {
+				t.Fatalf("second scope Close: %v", err)
+			}
+			if got := releases.Load(); got != 0 {
+				t.Fatalf("second scope released reference: count=%d", got)
+			}
+			if err := first.Close(); err != nil {
+				t.Fatalf("first scope Close: %v", err)
+			}
+			if got := releases.Load(); got != 1 {
+				t.Fatalf("Release count = %d, want 1", got)
+			}
+			keepAlive()
+		})
+	}
+}
