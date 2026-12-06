@@ -765,3 +765,27 @@ func TestNativeDISPPARAMSOrdinaryByRefDetectsMutationSinceBuild(t *testing.T) {
 	if caller.writes != 0 { t.Fatalf("caller write count = %d, want 0 after transaction conflict", caller.writes) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeDISPPARAMSCloseTransactionsReleasesAbandonedSnapshots(t *testing.T) {
+	caller := &nativeDispatchComparableByRefReference{value: Long(10)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "value", Value: Long(10), ByReference: true,
+			Reference: caller, Direction: "inout", AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	tx := native.ordinaryByRefTransaction
+	if tx == nil { t.Fatal("Build did not capture ordinary ByRef snapshot") }
+	if err := native.CloseTransactions(); err != nil { t.Fatal(err) }
+	if !tx.closed {
+		t.Fatal("abandoned ordinary ByRef transaction remained open")
+	}
+	if native.ordinaryByRefTransaction != nil {
+		t.Fatal("ordinary ByRef transaction was not detached after cleanup")
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
