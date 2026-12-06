@@ -1672,3 +1672,34 @@ func TestVariantCloneDoesNotInheritPendingCleanupOwnership(t *testing.T) {
 	if err := CloseOwnedObjectReferences(array); err != nil { t.Fatal(err) }
 	if state.closes != 2 { t.Fatalf("owner close retry count = %d, want 2", state.closes) }
 }
+
+
+func TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren(t *testing.T) {
+	failed := &retryCloseState{failuresRemaining:1}
+	succeeded := &retryCloseState{}
+	inner, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:1}}, Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := inner.SetElement(0, ObjectValue(&retryCloseOwnedObject{state:failed})); err != nil { t.Fatal(err) }
+	if err := inner.SetElement(1, ObjectValue(&retryCloseOwnedObject{state:succeeded})); err != nil { t.Fatal(err) }
+
+	record := UserDefinedValue("NestedRecord", map[string]Variant{"Items":inner})
+	outer, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := outer.SetElement(0, record); err != nil { t.Fatal(err) }
+
+	if err := outer.SetElement(0, Nothing()); err == nil {
+		t.Fatal("replacement should report nested release failure")
+	}
+	if failed.closes != 1 || succeeded.closes != 1 {
+		t.Fatalf("first cleanup attempts: failed=%d succeeded=%d, want 1 each", failed.closes, succeeded.closes)
+	}
+	if err := CloseOwnedObjectReferences(outer); err != nil {
+		t.Fatalf("retry nested cleanup: %v", err)
+	}
+	if failed.closes != 2 {
+		t.Fatalf("failed object retry attempts = %d, want 2", failed.closes)
+	}
+	if succeeded.closes != 1 {
+		t.Fatalf("successful sibling was released again: %d attempts, want 1", succeeded.closes)
+	}
+}
