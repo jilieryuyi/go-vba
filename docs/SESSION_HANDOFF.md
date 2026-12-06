@@ -2047,3 +2047,12 @@ Next:
 - Test commit: `92f7a59d`.
 - CI run `47599098034` (run 9557) failed both Go 1.23 jobs with no steps/log URLs/runner IDs. No local Windows test or gofmt was run; test remains unverified.
 - Next: consolidate common IUnknown AddRef/Release mechanics without adding Invoke to IUnknown; then cover wrapper concurrency and scope Register/Close behavior.
+
+
+## 2026-12-06 continuation — shared COM interface lifetime
+
+- Added interface-neutral AddRef/Release helpers in `automation_interface_reference_windows.go`, based only on IUnknown's first three vtable slots. IDispatch delegates reference lifetime to this primitive; `Invoke` remains dispatch-only. IUnknown now uses the same primitive and supports scope registration.
+- Added tests for concurrent IUnknown Close, scope-managed ownership, and independent AddRefPointer lifetime.
+- Commits: `2419fecc`, `0a7c1593`, `c93b1d2a`, `c8289e8a`, `c76a54fd`.
+- CI run `47599294742` (run 9563) failed both Go 1.23 jobs; job metadata had no steps/log URL/runner ID and log retrieval returned 404 BlobNotFound. No run was visible yet for final commit `c76a54fd`. No local Windows test or gofmt was run; do not mark tests passed.
+- Next: inspect Actions workflow trigger/matrix, add a blocking-fixture IDispatch Invoke-vs-Close concurrency test, then model QueryInterface as an explicit typed capability.
