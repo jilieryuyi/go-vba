@@ -86,6 +86,13 @@ func TestBorrowedActivationDoesNotReleaseCallerLValueSnapshots(t *testing.T) {
 		failOnce: map[string]bool{"B": true},
 	}
 	owner := NewEnvironment()
+	if err := owner.Declare("target", runtime.Long(1), false); err != nil {
+		t.Fatalf("declare caller target: %v", err)
+	}
+	target, err := owner.findVariable("target")
+	if err != nil {
+		t.Fatalf("find caller target: %v", err)
+	}
 	for _, name := range []string{"A", "B"} {
 		snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(
 			&selectiveReleaseObject{state: state, name: name},
@@ -96,7 +103,7 @@ func TestBorrowedActivationDoesNotReleaseCallerLValueSnapshots(t *testing.T) {
 		owner.lvalueCleanup = append(owner.lvalueCleanup, snapshot)
 	}
 	borrower := NewChildEnvironment(owner)
-	if err := borrower.BindReference("left", &variable{name: "left"}); err != nil {
+	if err := borrower.BindReference("left", target); err != nil {
 		t.Fatalf("bind borrowed ByRef alias: %v", err)
 	}
 	if err := borrower.Close(); err != nil {
