@@ -1,5 +1,15 @@
 
 
+## 2026-12-06 continuation — retry-safe VARIANT cleanup
+
+- Fixed a partial-cleanup retry bug in `NativeAutomationVariantArgBuffer.Clear`: it now tracks initialization/ownership per slot, marks each slot cleared only after a successful `VariantClear`, and retries only slots whose clear call failed. This prevents a later retry from clearing already-released BSTR/SAFEARRAY/COM payloads a second time.
+- Added the `variantClearCall` seam and routed scalar `NativeAutomationVariantArg.Clear` through it. Added Windows/amd64 tests for a failed scalar clear followed by success, and for a three-slot buffer where the middle clear fails once; the second pass must call VariantClear only for that middle slot.
+- Code commits: `ca22cec0` (per-slot retry state), `6e7c59e6` (clear-call seam), `4543c41a` (buffer retry regression test), `f1a51bb4` (scalar retry test).
+- Workflow runs `47596424818`, `47596446556`, `47596464211`, and `47596503951` all report failure in both Go 1.23 jobs. Although the run metadata exposes a logs URL, the jobs endpoint still returns `steps=null` and `logs_url=null`; no actionable test output is available. No local Windows amd64 test was run. Treat this batch as unverified, not as a code-test failure or a pass.
+- Remaining lifecycle concern: a failed `VariantClear` for a stack-local VARIANT produced by SAFEARRAY element retrieval or temporary SAFEARRAY insertion currently has no durable owner to retry cleanup. Next work should give those temporary VARIANTs explicit resource-scope ownership or another durable cleanup owner, then test clear-failure retry without double-clearing successful slots.
+- Also still open: confirm zero-element SAFEARRAY representation against Windows API/VBA semantics before changing portable array semantics. GoVBA remains a VBA runtime; Office integration stays in an adapter to the user's existing Go Office kernel.
+
+
 ## 2026-12-06 continuation — SAFEARRAY bounds and element-read failure handling
 
 - Centralized native SAFEARRAY descriptor inspection in `readNativeSafeArrayBounds`. It checks null pointers, zero dimensions, each `SafeArrayGetLBound` / `SafeArrayGetUBound` HRESULT, inverted bounds, and restores the portable model's dimension order. `Len` and `Element` now share this path; `Element` reports descriptor errors rather than collapsing them into a generic out-of-range result.
