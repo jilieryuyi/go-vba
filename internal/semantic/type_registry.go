@@ -330,8 +330,18 @@ func buildTypeRegistry(scopes *ProjectScopes, references ...*ProjectReferenceRes
 		if resolver == nil {
 			continue
 		}
-		for _, view := range resolver.views {
-			if view == nil || view.scopes == nil {
+		// Include transitive views as well: a directly imported UDT may
+		// contain fields whose declared types come from a dependency of that
+		// project. These descriptors are addressable by identity, but their
+		// names are not added to the consumer's import-resolution scope.
+		identities := make([]string, 0, len(resolver.nestedViews))
+		for identity := range resolver.nestedViews {
+			identities = append(identities, identity)
+		}
+		sort.Strings(identities)
+		for _, identity := range identities {
+			view := resolver.nestedViews[identity]
+			if view == nil || view.scopes == nil || view.scopes.ProjectIdentity == scopes.ProjectIdentity {
 				continue
 			}
 			for _, symbols := range view.Symbols {
