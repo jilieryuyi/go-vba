@@ -453,6 +453,12 @@ func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
 		if source.closed || source.closing {
 			return errors.New("source Automation resource scope is closing or already closed")
 		}
+		// A source-scope lease protects resources from teardown while callers
+		// use them. Moving one resource out from under that lease would let the
+		// target scope release it before the source use has finished.
+		if source.activeUses > 0 {
+			return errors.New("cannot transfer Automation resource while source scope has active uses")
+		}
 		if automationResourceHasDependencyLinksLocked(source, r) {
 			return errors.New("Automation resource with dependency links cannot be transferred independently")
 		}
