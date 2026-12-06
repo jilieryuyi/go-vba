@@ -13413,3 +13413,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added tests for partial SAFEARRAY leaf cleanup, replacement/take ownership transfer, and resource-scope retry pruning.
 - Added `docs/DEVLOG_2026-12-06_PER_LEAF_AUTOMATION_CLEANUP.md`.
 - Validation remains pending an actual Go runner.
+
+
+---
+
+## 2026-12-06 continuation — rejected owner replacements remain retryable
+
+- Fixed `AutomationOwnedValue.Replace` after owner closure: a rejected replacement's cleanup scope remains attached to the closed owner when immediate COM Release fails.
+- A later `Close` retries only the outstanding rejected replacement resources; successful cleanup clears the pending scope.
+- Added `internal/runtime/automation_owned_value_rejected_replace_test.go` covering failed immediate cleanup, successful retry, and idempotent repeated Close.
+- Added `docs/DEVLOG_2026-12-06_REJECTED_OWNER_REPLACEMENT.md`.
+- Validation remains pending an actual Go runner.
