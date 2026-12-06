@@ -1323,3 +1323,73 @@ func TestNestedGoSubUsesLIFOReturnStack(t *testing.T) {
 		}
 	}
 }
+
+
+func TestGoSubErrorResumeNextPreservesReturnAddress(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"subValue", "afterCall"} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub 100\n" +
+			"afterCall = 1\n" +
+			"GoTo Done\n" +
+			"100 Err.Raise 731, \"gosub.error\", \"recover inside GoSub\"\n" +
+			"subValue = 2\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute GoSub error recovery: %v", err)
+	}
+	for name, want := range map[string]int64{"subValue": 2, "afterCall": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("%s = %d, want %d", name, got, want)
+		}
+	}
+}
+
+func TestNestedGoSubErrorResumeNextPreservesBothReturnAddresses(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"outerValue", "innerValue", "afterOuter"} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub 100\n" +
+			"afterOuter = 1\n" +
+			"GoTo Done\n" +
+			"100 GoSub 200\n" +
+			"outerValue = 2\n" +
+			"Return\n" +
+			"200 Err.Raise 732, \"gosub.nested.error\", \"recover inside nested GoSub\"\n" +
+			"innerValue = 3\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute nested GoSub error recovery: %v", err)
+	}
+	for name, want := range map[string]int64{"outerValue": 2, "innerValue": 3, "afterOuter": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("%s = %d, want %d", name, got, want)
+		}
+	}
+}
