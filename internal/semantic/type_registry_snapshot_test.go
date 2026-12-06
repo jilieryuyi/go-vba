@@ -68,3 +68,38 @@ func TestTypeRegistryOwnsUDTArrayDescriptorSnapshots(t *testing.T) {
 		t.Fatalf("a lookup accessor mutated registry state: %+v", final.Fields[0].Array.Bounds)
 	}
 }
+
+func TestTypeRegistryReRegistrationChecksDescriptorContent(t *testing.T) {
+	variant := ResolvedType{Name: "Variant", Kind: VariantType}
+	resolved := ResolvedType{
+		Name: "Record", Kind: UserDefinedType,
+		ProjectIdentity: "project-a", ModuleName: "Types",
+	}
+	registry := NewTypeRegistry()
+	descriptor := TypeDescriptor{
+		Resolved: resolved,
+		Fields: []UDTFieldDescriptor{{
+			Name: "Value", Index: 0, Type: variant, TypeResolved: true,
+			StorageKind: UDTFieldStorageInline,
+		}},
+	}
+	if err := registry.Register(descriptor); err != nil {
+		t.Fatalf("first Register() error = %v", err)
+	}
+	if err := registry.Register(descriptor); err != nil {
+		t.Fatalf("idempotent Register() error = %v", err)
+	}
+	conflict := descriptor
+	conflict.Fields = append([]UDTFieldDescriptor(nil), descriptor.Fields...)
+	conflict.Fields[0].Name = "Changed"
+	if err := registry.Register(conflict); err == nil {
+		t.Fatal("Register() accepted conflicting fields for the same type identity")
+	}
+	if registry.Len() != 1 {
+		t.Fatalf("Len() = %d, want 1", registry.Len())
+	}
+	got, ok := registry.Lookup(resolved.Identity())
+	if !ok || got.Fields[0].Name != "Value" {
+		t.Fatalf("conflicting registration changed stored descriptor: %+v", got)
+	}
+}
