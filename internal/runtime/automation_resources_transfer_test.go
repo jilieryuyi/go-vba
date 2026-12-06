@@ -124,3 +124,72 @@ func TestAutomationResourceTransferRacingSourceCloseHasSingleOwner(t *testing.T)
 		}
 	}
 }
+
+func TestAutomationResourceTransferRacingTargetCloseHasSingleOutcome(t *testing.T) {
+	for i := 0; i < 128; i++ {
+		var source, target AutomationResourceScope
+		var cleanupCalls atomic.Int32
+		resource, err := source.Own(func() error {
+			cleanupCalls.Add(1)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		var transferErr, closeErr error
+		done := make(chan struct{}, 2)
+		go func() {
+			<-start
+			transferErr = resource.TransferTo(&target)
+			done <- struct{}{}
+		}()
+		go func() {
+			<-start
+			closeErr = target.Close()
+			done <- struct{}{}
+		}()
+		close(start)
+		<-done
+		<-done
+		if closeErr != nil {
+			t.Fatalf("iteration %d target Close: %v", i, closeErr)
+		}
+		if transferErr == nil {
+			if cleanupCalls.Load() != 0 {
+				t.Fatalf("iteration %d: target closed resource before transfer returned", i)
+			}
+			if err := target.Close(); err != nil {
+				t.Fatalf("iteration %d target retry Close: %v", i, err)
+			}
+			if cleanupCalls.Load() != 1 {
+				t.Fatalf("iteration %d: target retry cleanup calls=%d, want 1", i, cleanupCalls.Load())
+			}
+		} else if cleanupCalls.Load() != 0 {
+			t.Fatalf("iteration %d: failed transfer unexpectedly cleaned resource", i)
+		}
+		if err := source.Close(); err != nil {
+			t.Fatalf("iteration %d source Close: %v", i, err)
+		}
+		if cleanupCalls.Load() != 1 {
+			t.Fatalf("iteration %d: final cleanup calls=%d, want 1", i, cleanupCalls.Load())
+		}
+	}
+}
+
+func TestAutomationResourceTransferToSameScopeIsIdempotent(t *testing.T) {
+	var scope AutomationResourceScope
+	resource, err := scope.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := resource.TransferTo(&scope); err != nil {
+		t.Fatalf("same-scope transfer: %v", err)
+	}
+	if len(scope.resources) != 1 || scope.resources[0] != resource {
+		t.Fatal("same-scope transfer changed registry")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
