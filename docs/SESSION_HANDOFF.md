@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — nested COM graph cleanup retry is per-reference idempotent
+
+- Added TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease. A nested object graph contains an IDispatch whose Release succeeds and an IUnknown whose Release vtable entry is temporarily unavailable.
+- The first cleanup must release the dispatch, retain the failed unknown reference in the resource scope, and report the failure. After restoring the unknown Release entry, scope retry must release only that remaining reference; it must not double-release the already closed dispatch.
+- This validates recursive cleanup plus retry of the original object graph as an idempotent operation at each wrapper boundary.
+- Windows/amd64 execution remains unverified until Actions exposes actionable job logs.
+
+
 ## 2026-12-06 continuation — preserve Invoke-result SAFEARRAY ownership on partial decode failure
 
 - Audited automationValueFromNativeSafeArray: its local wrapper is a non-owning view over the SAFEARRAY pointer held by the containing native result VARIANT. It must never destroy that source array during element-copy or decode failure; the outer VARIANT remains the sole destruction owner.
