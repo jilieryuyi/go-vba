@@ -345,6 +345,11 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 				return nil, err
 			}
 		}
+		ownedValue, retainErr := runtime.CloneOwnedObjectReferences(value)
+		if retainErr != nil {
+			return nil, fmt.Errorf("retain external argument %d: %w", i+1, retainErr)
+		}
+		value = ownedValue
 		if parameter.IsParamArray {
 			offset := variadicOffsets[parameterIndex]
 			if offset >= len(slots[parameterIndex].Variadic) {
@@ -369,7 +374,15 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 		if slots[parameterIndex].Parameter.IsParamArray {
 			return nil, fmt.Errorf("%w: trailing setter value cannot target ParamArray", ErrUnsupportedArgument)
 		}
-		slots[parameterIndex].Value = trailing[sourceIndex-len(arguments)].Value
+		trailingValue := trailing[sourceIndex-len(arguments)].Value
+		if variant, ok := trailingValue.(runtime.Variant); ok && !trailing[sourceIndex-len(arguments)].Missing {
+			ownedValue, retainErr := runtime.CloneOwnedObjectReferences(variant)
+			if retainErr != nil {
+				return nil, fmt.Errorf("retain trailing external argument %d: %w", sourceIndex-len(arguments)+1, retainErr)
+			}
+			trailingValue = ownedValue
+		}
+		slots[parameterIndex].Value = trailingValue
 		slots[parameterIndex].Missing = trailing[sourceIndex-len(arguments)].Missing
 	}
 	return slots, nil
@@ -819,7 +832,14 @@ func (c *EvaluationContext) assignRegisteredExternalExpression(
 	}
 	for i := range slots {
 		if strings.EqualFold(slots[i].Parameter.Name, valueParameter) {
-			slots[i].Value = value.Clone()
+			ownedValue, retainErr := runtime.CloneOwnedObjectReferences(value)
+			if retainErr != nil {
+				return true, errors.Join(
+					fmt.Errorf("retain external setter value: %w", retainErr),
+					c.closeTemporaryVariants(externalSlotTemporaryValues(slots)),
+				)
+			}
+			slots[i].Value = ownedValue
 			slots[i].Missing = false
 			_, handled, dispatchErr := c.invokeBoundExternalSlots(object, bound, slots)
 			return handled, dispatchErr
