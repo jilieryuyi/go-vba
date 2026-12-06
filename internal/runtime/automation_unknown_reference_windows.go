@@ -21,7 +21,7 @@ type NativeAutomationUnknownReference struct {
 // NewNativeAutomationUnknownReference acquires an owned IUnknown reference
 // from a borrowed interface pointer.
 func NewNativeAutomationUnknownReference(borrowed uintptr) (*NativeAutomationUnknownReference, error) {
-	if err := addRefNativeAutomationDispatch(borrowed); err != nil {
+	if err := addRefNativeAutomationInterface(borrowed); err != nil {
 		return nil, fmt.Errorf("IUnknown::AddRef: %w", err)
 	}
 	return &NativeAutomationUnknownReference{pointer: borrowed}, nil
@@ -56,13 +56,31 @@ func (reference *NativeAutomationUnknownReference) AddRefPointer() (uintptr, err
 	return reference.pointer, nil
 }
 
+// Register transfers cleanup responsibility to an Automation call scope.
+func (reference *NativeAutomationUnknownReference) Register(scope *AutomationResourceScope) error {
+	if reference == nil {
+		return fmt.Errorf("nil IUnknown reference")
+	}
+	if scope == nil {
+		return fmt.Errorf("nil Automation resource scope")
+	}
+	reference.mu.Lock()
+	closed := reference.closed || reference.pointer == 0
+	reference.mu.Unlock()
+	if closed {
+		return fmt.Errorf("IUnknown reference is closed")
+	}
+	_, err := scope.Own(reference.Close)
+	return err
+}
+
 // Close releases exactly the reference owned by this wrapper.
 func (reference *NativeAutomationUnknownReference) Close() error {
 	if reference == nil { return nil }
 	reference.mu.Lock()
 	defer reference.mu.Unlock()
 	if reference.closed { return nil }
-	if err := releaseNativeAutomationDispatch(reference.pointer); err != nil { return err }
+	if err := releaseNativeAutomationInterface(reference.pointer); err != nil { return err }
 	reference.pointer = 0
 	reference.closed = true
 	runtime.KeepAlive(reference)
