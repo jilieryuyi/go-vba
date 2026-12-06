@@ -78,3 +78,54 @@ func TestClassInstanceDisposeRetriesFailedCOMReleaseWithoutRepeatingTermination(
 		t.Fatalf("successful releases after retry = %d, want 1", state.releases)
 	}
 }
+
+// A failed temporary ByRef cleanup must not prevent later temporary arguments
+// from being released, and a retry must visit only the failed cells.
+func TestClassInstanceTemporaryArgumentCleanupRetriesOnlyFailedCells(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 1}
+	firstEnv := newCleanupTestEnvironment(t, state)
+	secondEnv := newCleanupTestEnvironment(t, state)
+	first, err := firstEnv.findVariable("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := secondEnv.findVariable("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.temporary = true
+	second.temporary = true
+
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "CleanupProbe"}},
+	}
+	args := []procedureArgument{{cell: first}, {cell: second}}
+	if err := instance.cleanupTemporaryArgumentCells(args); err == nil {
+		t.Fatal("expected first temporary argument cleanup to fail")
+	}
+	if len(instance.pendingArgumentCells) != 1 || instance.pendingArgumentCells[0] != first {
+		t.Fatalf("pending cleanup cells = %v, want only first argument", instance.pendingArgumentCells)
+	}
+	if state.releases != 1 {
+		t.Fatalf("successful releases before retry = %d, want 1", state.releases)
+	}
+	if first.ownsObjectReferences == false {
+		t.Fatal("failed first argument lost its ownership marker")
+	}
+	if second.ownsObjectReferences {
+		t.Fatal("successfully released second argument still owns references")
+	}
+
+	if err := instance.retryTemporaryArgumentCleanup(); err != nil {
+		t.Fatalf("retry temporary argument cleanup: %v", err)
+	}
+	if len(instance.pendingArgumentCells) != 0 {
+		t.Fatalf("pending cleanup cells after retry = %d, want 0", len(instance.pendingArgumentCells))
+	}
+	if first.ownsObjectReferences || second.ownsObjectReferences {
+		t.Fatal("temporary argument ownership remained after successful retry")
+	}
+	if state.releases != 2 {
+		t.Fatalf("successful releases after retry = %d, want 2 (no duplicate release)", state.releases)
+	}
+}
