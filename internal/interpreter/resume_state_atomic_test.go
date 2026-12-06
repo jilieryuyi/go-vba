@@ -17,7 +17,7 @@ func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 	ctx.resumeState.continuation = []ast.Statement{pending}
 	ctx.resumeState.retryContinuation = []ast.Statement{pending}
 	loopContinuationCalled := false
-	ctx.resumeState.loopContinuation = func(bool) error {
+	ctx.resumeState.loopContinuation = func(bool, *goSubFrameCursor) error {
 		loopContinuationCalled = true
 		return nil
 	}
@@ -49,7 +49,7 @@ func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
 	ctx.resumeState.continuation = []ast.Statement{pending}
 	ctx.resumeState.retryContinuation = []ast.Statement{pending}
 	loopContinuationCalled := false
-	ctx.resumeState.loopContinuation = func(bool) error {
+	ctx.resumeState.loopContinuation = func(bool, *goSubFrameCursor) error {
 		loopContinuationCalled = true
 		return nil
 	}
