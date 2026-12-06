@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — ByRef unwind review and array forwarding
+
+- Reviewed activation Close, ByRef alias ownership, panic-unwind retention, and Context.Close retry ordering. Failed frames are retained and retried before context l-value snapshots and parent/module environments; no ownership transfer change was warranted.
+- Extended `TestDuplicateArrayElementByRefAliasesSurviveNestedForwarding` to pass the same array element through three procedure layers (outer forwarder → inner forwarder → mutator) as duplicate ByRef aliases.
+- Existing multidimensional nested UDT field test already covers the same three-layer duplicate-alias path; existing panic cleanup test covers retained activation retry.
+- Commits: `da83171b` (array ByRef forwarding depth), `84268829` (devlog).
+- Not execution-verified; Actions runner allocation failure persists.
+- Next: test mutation followed by panic across nested ByRef frames and repeated cleanup retry failures.
+
+---
+
 ## 2026-12-06 continuation — ByRef proxy ownership audit
 
 - Audited l-value construction groups: array-element and UDT-field proxies are cell-backed borrowed views; class/module member proxies remain owned by their instance/module storage; indexed Host/external property proxies retain argument snapshots in the active Environment.
