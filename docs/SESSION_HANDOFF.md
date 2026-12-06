@@ -3526,3 +3526,10 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - An indexed setter has a ByRef index and an incompatible ByRef object value. The test verifies binding fails before setter execution, the caller index is unchanged, the evaluated object temporary is released, and references balance after context close.
 - Actions run `47663255125` failed before runner allocation on both platforms (`runner_id=0`, `steps=[]`); no Go tests ran.
 - Next: exercise the same failure through `On Error Resume Next`, then retry with a valid object and assert no stale argument slots or reference leaks.
+
+## 2026-12-06 continuation — Resume Next after binding failure
+
+- Added `TestPropertySetByRefBindingFailureResumeNextAllowsValidRetry` in commit `80eb42c5`: an incompatible ByRef object assignment is skipped under Resume Next, then a valid object assignment succeeds. The ByRef index and setter call counter prove only the valid invocation ran; rejected object temporary is released.
+- Commit `2542f8cb` removed an over-specific Err metadata assertion; observable behavior and ownership checks remain.
+- Actions run `47663379804` failed before runner allocation on Linux and Windows (`runner_id=0`, `steps=[]`); no Go tests ran.
+- Next: inspect and cover nested setter invocation/error unwinding where a Property Get temporary is forwarded into the ByRef value slot, then confirm retry does not retain stale frame or argument state.
