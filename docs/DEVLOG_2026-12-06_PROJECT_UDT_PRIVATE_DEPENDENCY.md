@@ -57,3 +57,15 @@
 两项测试均要求导入返回包含 `cyclic` 的明确诊断，并验证失败后 `userTypes` 与 `userTypeIdentities` 均无部分写入。实现中已有 DFS visiting-set 检测，本批次先用回归测试固定该行为，不重复实现已有逻辑。
 
 本提交目前未观察到对应 Actions run；没有可用执行结果，测试仍待 CI 验证。
+
+
+## 循环依赖诊断路径增强
+
+后续提交 `0236ee3`、`78052ba` 和 `7ced97d` 改进了 UDT 图循环诊断：
+
+- 错误信息从仅包含 Project 身份，改为包含完整模块/类型路径，例如 `Types.First -> Types.Second -> Types.First`。
+- 互相引用测试现在要求诊断同时标出 `Types.First` 与 `Types.Second`。
+- 自引用测试要求诊断标出 `Types.Node`。
+- 修正路径拼接，避免循环闭合节点在错误信息中重复两次。
+
+该变更没有改变已有的 staging-map 原子导入策略。当前尚未获得本地测试或 GitHub Actions 的执行结果，不能据此认定测试通过。
