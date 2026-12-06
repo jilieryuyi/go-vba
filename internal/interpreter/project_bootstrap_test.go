@@ -78,6 +78,96 @@ func TestNewEvaluationContextFromProjectPreservesIdentityOrderOptionsAndReferenc
 	}
 }
 
+
+func TestBootstrappedTransitiveProjectCallUsesSemanticBindingAndTerminalContext(t *testing.T) {
+	third, err := project.New("ThirdProject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	third.GUID = "{THIRD-PROJECT}"
+	thirdAPI := &ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Answer", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Calls = Calls + 1\nAnswer = Calls"),
+	}}
+	if _, err := third.AddModule(thirdAPI, "Api.bas"); err != nil {
+		t.Fatal(err)
+	}
+	thirdContext, _, err := NewEvaluationContextFromProject(third, nil)
+	if err != nil {
+		t.Fatalf("bootstrap third project: %v", err)
+	}
+
+	second, err := project.New("SecondProject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.GUID = "{SECOND-PROJECT}"
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	secondContext, _, err := NewEvaluationContextFromProject(second, map[string]*EvaluationContext{
+		"ThirdAlias": thirdContext,
+	})
+	if err != nil {
+		t.Fatalf("bootstrap second project: %v", err)
+	}
+
+	consumer, err := project.New("ConsumerProject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{CONSUMER-PROJECT}"
+	if err := consumer.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+	run := procedure("Run", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+		"Run = SecondAlias.ThirdAlias.Api.Answer()")
+	client := &ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{run}}
+	if _, err := consumer.AddModule(client, "Client.bas"); err != nil {
+		t.Fatal(err)
+	}
+	consumerContext, analysis, err := NewEvaluationContextFromProject(consumer, map[string]*EvaluationContext{
+		"SecondAlias": secondContext,
+	})
+	if err != nil {
+		t.Fatalf("bootstrap consumer project: %v", err)
+	}
+	statement, ok := run.Body[0].(*ast.AssignmentStatement)
+	if !ok {
+		t.Fatalf("Run body statement = %T, want AssignmentStatement", run.Body[0])
+	}
+	call, ok := statement.Value.(*ast.CallExpression)
+	if !ok {
+		t.Fatalf("Run expression = %T, want CallExpression", statement.Value)
+	}
+	binding, found := analysis.Bindings.Lookup(call.Callee)
+	if !found || binding.Kind != semantic.QualifiedMemberBinding {
+		t.Fatalf("transitive call binding = %#v, found=%v", binding, found)
+	}
+	boundProcedure, ok := binding.Symbol.Node.(*ast.ProcedureDeclaration)
+	if !ok || boundProcedure != thirdAPI.Declarations[1] {
+		t.Fatalf("binding target = %#v, want terminal project's Answer declaration", binding.Symbol.Node)
+	}
+
+	result, err := consumerContext.Evaluate(parseExpressionForContext("Run()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := result.Int64(); got != 1 {
+		t.Fatalf("Run result = %d, want 1", got)
+	}
+	calls, err := thirdContext.modules["api"].variables.Get("Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("terminal project's Calls = %d, want 1", got)
+	}
+	if consumerContext.semanticBindings != analysis.Bindings {
+		t.Fatal("bootstrapped context did not retain its semantic binding table")
+	}
+}
+
 func TestNewEvaluationContextFromProjectRequiresRuntimeContextsForProjectReferences(t *testing.T) {
 	library, _ := project.New("Library")
 	consumer, _ := project.New("Consumer")
