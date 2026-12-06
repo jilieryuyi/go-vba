@@ -1,3 +1,14 @@
+## 2026-12-06 correction — restore VBA On Error GoTo -1
+
+- Microsoft MS-VBAL §5.4.4.1 explicitly includes `On Error GoTo -1` in the VBA grammar. The earlier removal was incorrect; restore and retain this feature.
+- Runtime model: `GoTo -1` clears the active error condition and resets Err while leaving the procedure able to configure another handler; `GoTo 0` disables error handling. Do not conflate the two.
+- Restored parser/AST/interpreter support in commits `127ddb02`, `d522067e`, `4db16371`; restored parser/runtime regressions in `ef2ff008` and `a4288504`.
+- Added conformance coverage for installing a second handler after GoTo -1 in the current batch.
+- Normative reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a
+- The previous statement that GoTo -1 is VB.NET-only is superseded. CI remains non-actionable because failed jobs have no steps/logs; no successful test claim is permitted.
+
+---
+
 ## 2026-12-06 continuation — enforce documented VBA On Error grammar
 
 - Removed support for `On Error GoTo -1` from the VBA parser. Microsoft Office VBA documents only `On Error GoTo line`, `On Error Resume Next`, and `On Error GoTo 0`; `GoTo -1` is a Visual Basic .NET construct and must not be treated as a VBA reset mode.
