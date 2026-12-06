@@ -86,13 +86,25 @@ func validateIdempotentBeginResult(request HostArgumentTransactionOperationReque
 		return fmt.Errorf("%w: coordinator returned a resolution for a different operation", ErrInvalidHostArgumentTransaction)
 	}
 	switch result.Resolution.State {
-	case HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided:
-		if isNilInterface(result.Transaction) {
-			return fmt.Errorf("%w: non-terminal idempotent Begin returned no transaction", ErrInvalidHostArgumentTransaction)
+	case HostArgumentTransactionResolutionPrepared:
+		if result.Resolution.CommitDecisionRecorded || isNilInterface(result.Transaction) {
+			return fmt.Errorf("%w: Prepared resolution has inconsistent commit decision or transaction handle", ErrInvalidHostArgumentTransaction)
 		}
-	case HostArgumentTransactionResolutionCommitted, HostArgumentTransactionResolutionAborted, HostArgumentTransactionResolutionUnknown:
+	case HostArgumentTransactionResolutionCommitDecided:
+		if !result.Resolution.CommitDecisionRecorded || isNilInterface(result.Transaction) {
+			return fmt.Errorf("%w: CommitDecided resolution must record the decision and include a transaction", ErrInvalidHostArgumentTransaction)
+		}
+	case HostArgumentTransactionResolutionCommitted:
+		if !result.Resolution.CommitDecisionRecorded || !isNilInterface(result.Transaction) {
+			return fmt.Errorf("%w: Committed resolution must record the decision and have no transaction handle", ErrInvalidHostArgumentTransaction)
+		}
+	case HostArgumentTransactionResolutionAborted:
+		if result.Resolution.CommitDecisionRecorded || !isNilInterface(result.Transaction) {
+			return fmt.Errorf("%w: Aborted resolution cannot retain a commit decision or transaction handle", ErrInvalidHostArgumentTransaction)
+		}
+	case HostArgumentTransactionResolutionUnknown:
 		if !isNilInterface(result.Transaction) {
-			return fmt.Errorf("%w: terminal or unknown idempotent Begin returned a transaction handle", ErrInvalidHostArgumentTransaction)
+			return fmt.Errorf("%w: Unknown resolution must not include a transaction handle", ErrInvalidHostArgumentTransaction)
 		}
 	default:
 		return fmt.Errorf("%w: coordinator returned invalid resolution state %q", ErrInvalidHostArgumentTransactionState, result.Resolution.State)
