@@ -14,6 +14,11 @@ import (
 // Calls are serialized against Close so the pointer cannot be released while
 // Invoke is using it. COM apartment initialization and thread affinity remain
 // the caller's responsibility.
+var nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+	count, _, _ := syscall.SyscallN(function, pointer)
+	return count
+}
+
 type NativeAutomationDispatchReference struct {
 	mu      sync.Mutex
 	pointer uintptr
@@ -28,7 +33,7 @@ func addRefNativeAutomationDispatch(pointer uintptr) error {
 	if vtable == 0 { return fmt.Errorf("IDispatch vtable pointer is NULL") }
 	addRef := *(*uintptr)(unsafe.Pointer(vtable + unsafe.Sizeof(uintptr(0))))
 	if addRef == 0 { return fmt.Errorf("IUnknown::AddRef vtable entry is NULL") }
-	count, _, _ := syscall.SyscallN(addRef, pointer)
+	count := nativeCOMAddRefCall(addRef, pointer)
 	runtime.KeepAlive(pointer)
 	if count == 0 { return fmt.Errorf("IUnknown::AddRef returned zero") }
 	return nil
@@ -60,7 +65,7 @@ func NewNativeAutomationDispatchReference(borrowed uintptr) (*NativeAutomationDi
 	if addRef == 0 {
 		return nil, fmt.Errorf("IUnknown::AddRef vtable entry is NULL")
 	}
-	count, _, _ := syscall.SyscallN(addRef, borrowed)
+	count := nativeCOMAddRefCall(addRef, borrowed)
 	runtime.KeepAlive(borrowed)
 	if count == 0 {
 		return nil, fmt.Errorf("IUnknown::AddRef returned zero")
