@@ -40,3 +40,7 @@ Introduced `beginSnapshot` and `snapshotPinned` so cell/transaction state locks 
 ## Follow-up: ByRef descriptor validation outside cell locks
 
 `AutomationOwnedByRefValue` now pins the current owner and captures the cell version under `cell.mu`, then clones/releases the validation snapshot outside the lock. It reacquires the lock and registers the declared VARTYPE only if the cell still references the same owner at the same version. Added tests for Clone callback reentry into Cell.Close and concurrent Write during validation. Commits: runtime `0776dbc5`, tests `f8cf68be`. `automation_owned_reference.go` no longer contains direct `.Snapshot()` calls. Actions run `47683605217` reports both Go and Windows jobs failed, but the Jobs API exposes no steps/logs; local Go validation remains pending.
+
+## Follow-up: late Own and Disown/Close race coverage
+
+Added `TestAutomationResourceScopeRetainsLateOwnFailureDuringClose` to prove a late registration whose immediate cleanup fails remains reachable after the active Close pass finishes and is retried by a later Close. Added `TestAutomationResourceDisownAndCloseRaceHasSingleOwner` (128 iterations) to assert exactly one ownership outcome between concurrent Disown and Close. Test commit: `fa55fe0a`. Not gofmt/test/race/vet verified.
