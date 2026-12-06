@@ -4503,3 +4503,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] 将 fake 引用身份细分为源引用、索引快照与调用临时引用，确保失败归属可精确断言。
 
 提交：测试 `bdd89056041bca2c38e5c9da373a675f10d1d36e`；开发记录 `9f283181f5dd6b85ec42b347ec76abc4d03a40d9`。
+
+
+## 2026-12-07 — Indexed ByRef Release 失败引用身份
+
+- [x] 为 indexed ByRef panic 测试 fake 增加 Clone 引用 ID。
+- [x] 将瞬时 Release 故障绑定到 Panic 边界记录的最后一个已取得引用，并断言失败 ID 与目标 ID 一致。
+- [ ] 审核 Clone 顺序的稳定性；若不稳定，使用专用测试 seam 标记持久索引快照。
+- [ ] 在真实 Go Runner 执行 focused test 及解释器回归集。
+
+提交：`f8b44da9420cc48029ac8142766bad99cd9ec748`；开发记录：`d02ad6f570868e6b77e34c5faeab799a4125593e`。
