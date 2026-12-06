@@ -144,6 +144,12 @@ func resolveDeclarationExpressions(declaration ast.Declaration, scope *Scope) []
 		if reference == nil || reference.Name == "" {
 			return
 		}
+		// Qualified type paths are validated by the reference-aware type
+		// diagnostics. Their final type segment is not a lexical variable name
+		// and must not be reported as undeclared under Option Explicit.
+		if len(reference.ProjectAliases) > 0 {
+			return
+		}
 		var symbol *Symbol
 		if scope != nil {
 			symbol, _ = scope.Lookup(reference.Name)
