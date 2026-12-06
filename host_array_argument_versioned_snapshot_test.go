@@ -13,6 +13,7 @@ type versionedPublicArraySnapshotFixture struct {
 	version          string
 	emptyReadVersion bool
 	emptyWriteVersion bool
+	readPanic          any
 }
 
 func (r *versionedPublicArraySnapshotFixture) Read() (Value, error) {
@@ -37,6 +38,9 @@ func (r *versionedPublicArraySnapshotFixture) ArrayStorageIdentity() string {
 }
 
 func (r *versionedPublicArraySnapshotFixture) ReadArrayWithMetadataAndVersion() (Value, HostArrayArgumentMetadata, string, error) {
+	if r.readPanic != nil {
+		panic(r.readPanic)
+	}
 	version := r.version
 	if r.emptyReadVersion {
 		version = ""
@@ -226,5 +230,38 @@ func TestPublicVersionedHostArrayAdapterReportsEmptyPostWriteVersion(t *testing.
 	}
 	if len(gotBounds) != 1 || gotBounds[0] != (runtime.ArrayBound{Lower: 1, Upper: 1}) {
 		t.Fatalf("post-write array bounds = %#v, want [1..1]", gotBounds)
+	}
+}
+
+func TestPublicVersionedHostArrayAdapterConvertsSnapshotPanicToError(t *testing.T) {
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	panicCause := errors.New("Host snapshot callback panic")
+	fixture := &versionedPublicArraySnapshotFixture{
+		value: value,
+		metadata: HostArrayArgumentMetadata{
+			ElementDefault: Long(0),
+			Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		},
+		version: "v1",
+		readPanic: panicCause,
+	}
+	adapted, err := adaptPublicHostArrayArgumentReference(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	versioned := adapted.(runtime.VersionedArrayArgumentReference)
+	_, _, _, err = versioned.ReadArrayWithMetadataAndVersion()
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("snapshot panic error = %v, want wrapped cause %v", err, panicCause)
+	}
+	var capabilityPanic *HostArgumentCapabilityPanicError
+	if !errors.As(err, &capabilityPanic) {
+		t.Fatalf("snapshot panic error type = %T, want *HostArgumentCapabilityPanicError", err)
+	}
+	if capabilityPanic.Capability != "versioned array snapshot" {
+		t.Fatalf("panic capability = %q, want versioned array snapshot", capabilityPanic.Capability)
 	}
 }
