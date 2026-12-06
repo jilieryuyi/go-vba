@@ -724,3 +724,43 @@ func TestNativeDISPPARAMSByRefDecodeFailurePublishesNoOwnedCells(t *testing.T) {
 	if err := left.Close(); err != nil { t.Fatal(err) }
 	if err := right.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeDISPPARAMSOrdinaryByRefDetectsMutationSinceBuild(t *testing.T) {
+	caller := &nativeDispatchComparableByRefReference{value: Long(10)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "value", Value: Long(10), ByReference: true,
+			Reference: caller, Direction: "inout", AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	argument := native.byReferences[0]
+	cell, ok := argument.cell.(*AutomationReferenceCell)
+	if !ok { t.Fatalf("runtime cell type = %T, want *AutomationReferenceCell", argument.cell) }
+
+	// Simulate a concurrent runtime write after DISPPARAMS construction but
+	// before native Invoke returns. The transaction must retain the build-time
+	// version instead of silently taking a fresh snapshot during Sync.
+	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(55)}); err != nil { t.Fatal(err) }
+	pointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[0].unionBytes()))
+	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	if err := populateNativeAutomationVariantArg(
+		AutomationValue{VARTYPE: AutomationVTI4, Value: int32(77)}, layout,
+	); err != nil { t.Fatal(err) }
+
+	if err := native.SyncByReferences(); err == nil || !strings.Contains(err.Error(), "conflict") {
+		t.Fatalf("SyncByReferences error = %v, want pre-Invoke snapshot conflict", err)
+	}
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	decoded, err := AutomationValueToVariant(value)
+	if err != nil { t.Fatal(err) }
+	if got, _ := decoded.Int64(); got != 55 {
+		t.Fatalf("concurrent runtime value = %d, want 55; native result must not overwrite it", got)
+	}
+	if caller.writes != 0 { t.Fatalf("caller write count = %d, want 0 after transaction conflict", caller.writes) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
