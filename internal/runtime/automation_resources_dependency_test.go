@@ -138,9 +138,8 @@ func TestAutomationResourceScopeCloseOrderDetectsDependencyCycle(t *testing.T) {
 	}
 }
 
-func TestAutomationResourceScopeOwnAfterAcceptsAlreadyReleasedPrerequisite(t *testing.T) {
+func TestAutomationResourceScopeOwnAfterRejectsReleasedPrerequisite(t *testing.T) {
 	var scope AutomationResourceScope
-	var dependentCalls int
 	prerequisite, err := scope.Own(func() error { return nil })
 	if err != nil {
 		t.Fatal(err)
@@ -148,17 +147,18 @@ func TestAutomationResourceScopeOwnAfterAcceptsAlreadyReleasedPrerequisite(t *te
 	if err := prerequisite.Close(); err != nil {
 		t.Fatal(err)
 	}
+	cleanupCalls := 0
 	if _, err := scope.OwnAfter(func() error {
-		dependentCalls++
+		cleanupCalls++
 		return nil
-	}, prerequisite); err != nil {
-		t.Fatal(err)
+	}, prerequisite); err == nil {
+		t.Fatal("OwnAfter accepted a prerequisite no longer owned by the scope")
+	}
+	if cleanupCalls != 0 {
+		t.Fatalf("cleanup calls = %d, want 0", cleanupCalls)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatal(err)
-	}
-	if dependentCalls != 1 {
-		t.Fatalf("dependent cleanup calls = %d, want 1", dependentCalls)
 	}
 }
 
