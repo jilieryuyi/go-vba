@@ -205,3 +205,19 @@ func TestGoSubCursorSurvivesPanicDuringContinuationExecution(t *testing.T) {
 		t.Fatalf("result = %v, %v; want 0 (worker tail must not run after panic)", value, valueErr)
 	}
 }
+
+ 
+func TestCloneStatementSliceIsolatesBackingArray(t *testing.T) {
+	original := parseStatementsForContext("first = 1\nsecond = 2")
+	cloned := cloneStatementSlice(original)
+	if len(cloned) != len(original) {
+		t.Fatalf("clone length = %d, want %d", len(cloned), len(original))
+	}
+	cloned[0] = parseStatementsForContext("replacement = 3")[0]
+	if original[0] == cloned[0] {
+		t.Fatal("replacing a cloned statement mutated the source slice")
+	}
+	if original[1] != cloned[1] {
+		t.Fatal("cloning a statement slice should preserve untouched AST node identity")
+	}
+}
