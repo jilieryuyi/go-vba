@@ -385,33 +385,33 @@ func TestAutomationOwnedReferenceTransactionStageCommitRollbackRace(t *testing.T
 
 		start := make(chan struct{})
 		var wg sync.WaitGroup
-		results := make(chan error, 3)
+		stageResult := make(chan error, 1)
+		commitResult := make(chan error, 1)
+		rollbackResult := make(chan error, 1)
 		wg.Add(3)
 		go func() {
 			defer wg.Done()
 			<-start
-			results <- tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+			stageResult <- tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
 		}()
 		go func() {
 			defer wg.Done()
 			<-start
-			results <- tx.Commit()
+			commitResult <- tx.Commit()
 		}()
 		go func() {
 			defer wg.Done()
 			<-start
-			results <- tx.Rollback()
+			rollbackResult <- tx.Rollback()
 		}()
 		close(start)
 		wg.Wait()
-		close(results)
-		var terminalSuccesses int
-		for err := range results {
-			if err == nil { terminalSuccesses++ }
+		if ( <-commitResult == nil ) == ( <-rollbackResult == nil ) {
+			t.Fatalf("iteration %d: exactly one of Commit and Rollback must win", iteration)
 		}
-		if terminalSuccesses != 1 {
-			t.Fatalf("iteration %d: successful Stage/Commit/Rollback operations = %d, want exactly one terminal transaction operation (Stage may also succeed)", iteration, terminalSuccesses)
-		}
+		// Stage may win the transaction mutex before either terminal operation,
+		// or may observe the transaction after it has already closed.
+		_ = <-stageResult
 
 		value, version, err := cell.Read()
 		if err != nil { t.Fatalf("iteration %d Read: %v", iteration, err) }
