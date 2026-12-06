@@ -14299,3 +14299,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added a synchronized adapter conformance fixture and 48 concurrent independent transactions exercising Begin/Read/Stage/Commit/Close.
 - This adds coverage for the documented concurrency contract without changing production code. Race-detector execution is still pending.
 - Test commit: `357e5819d877b6142885318ce83c10df23dd3840`; devlog commit: `571fa9298f8b8605b15f93b079f384c094997ee7`.
+ 
+
+## 2026-12-07 — Host transaction snapshot isolation coverage
+
+- Added a race-safe regression proving repeatable reads from the Begin snapshot after a competing Host write and typed stale-Commit conflict detection without overwriting the competing value.
+- Test commit: `9c4cfd3f8ff76d0ddb1b0b9d804ba25385e1ac62`; devlog commit: `34cb0a3acb560b00a9c4f12b6bdeff355aea6317`.
+- No production behavior changed. Runner-backed verification remains pending.
