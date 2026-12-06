@@ -340,3 +340,44 @@ func TestBuildNativeAutomationSafeArrayRetriesFailedTemporaryVariantClearFromSco
 		t.Fatalf("cleanup repeated after success: VariantClear=%d SafeArrayDestroy=%d", clearCalls, destroyCalls)
 	}
 }
+
+
+func TestNativeAutomationSafeArrayElementWithClosedScopeDoesNotDoubleClear(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout.vt = uint16(AutomationVTI4)
+		*(*int32)(unsafe.Pointer(&layout.alignment)) = 7
+		return 0
+	}
+	clearCalls := 0
+	variantClearCall = func(uintptr) uintptr {
+		clearCalls++
+		return 0
+	}
+	var scope AutomationResourceScope
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	array := &NativeAutomationSafeArray{pointer: 0x55}
+	if _, err := array.ElementWithScope(0, &scope); err == nil || !strings.Contains(err.Error(), "already closed") {
+		t.Fatalf("ElementWithScope error=%v, want closed-scope registration error", err)
+	}
+	if clearCalls != 1 {
+		t.Fatalf("VariantClear calls=%d, want exactly one immediate cleanup", clearCalls)
+	}
+}
