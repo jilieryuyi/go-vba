@@ -4344,3 +4344,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `a4df185af48f4999a2757d50f6350a6f1d092566`.
 - Devlog: `docs/DEVLOG_2026-12-07_BYREF_DISPATCH_RELEASE_RETRY.md` (commit `46cd1f27f1344c04e4d21ecd84a5228e1c0d6d51`).
 - Windows/amd64 execution is pending; no test pass is claimed.
+
+
+## 2026-12-07 continuation — recursive SAFEARRAY(VARIANT)
+
+- `BuildNativeAutomationSafeArray` now recursively marshals nested `VT_ARRAY | VT_VARIANT` elements into temporary VARIANTs. `SafeArrayPutElement` copies the nested array value; clearing the temporary releases the source descriptor while the outer array retains its own copy.
+- Added success-path and rollback/retry tests, including a failed temporary `VariantClear` that must be retried before the outer SAFEARRAY is destroyed.
+- Implementation: `b281416f`; tests: `08638fb8`, `15d663de`.
+- Devlog: `docs/DEVLOG_2026-12-07_NESTED_SAFEARRAY_VARIANT.md` (commit `d8f853811e5e0086cf7e4fcd01358bcabd6ab89f`).
+- Windows/amd64 execution remains pending; no test pass is claimed.
