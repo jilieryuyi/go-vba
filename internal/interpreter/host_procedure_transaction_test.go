@@ -3350,6 +3350,19 @@ func TestHostProcedureCommitFailureClosesWithoutRollbackAndRestoresContext(t *te
 	if !errors.Is(err, commitFailure) {
 		t.Fatalf("invoke error = %v, want primary Commit failure", err)
 	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("invoke error type = %T, want *HostArgumentTransactionError", err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitFailed || !outcome.CommitAttempted ||
+		outcome.CommitSucceeded || outcome.CommitOutcomeUnknown || !errors.Is(outcome.CommitError, commitFailure) {
+		t.Fatalf("Commit outcome = %#v, want definite CommitFailed with original Commit error", outcome)
+	}
+	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil ||
+		!outcome.CloseAttempted || !outcome.CloseSucceeded || outcome.CloseError != nil {
+		t.Fatalf("cleanup outcome = %#v, want no Rollback and successful Close", outcome)
+	}
 	if !errors.Is(err, closeFailure) {
 		t.Fatalf("invoke error = %v, want aggregated Close failure", err)
 	}
@@ -3402,6 +3415,20 @@ func TestHostProcedureCommitPanicMarksOutcomeUnknownAndClosesWithoutRollback(t *
 	})
 	if !errors.Is(err, runtime.ErrHostArgumentCommitOutcomeUnknown) {
 		t.Fatalf("invoke error = %v, want ErrHostArgumentCommitOutcomeUnknown", err)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("invoke error type = %T, want *HostArgumentTransactionError", err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitOutcomeUnknown || !outcome.CommitAttempted ||
+		outcome.CommitSucceeded || !outcome.CommitOutcomeUnknown ||
+		!errors.Is(outcome.CommitError, runtime.ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("Commit outcome = %#v, want unknown publication outcome", outcome)
+	}
+	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil ||
+		!outcome.CloseAttempted || !outcome.CloseSucceeded || outcome.CloseError != nil {
+		t.Fatalf("cleanup outcome = %#v, want no Rollback and successful Close", outcome)
 	}
 	if !errors.Is(err, closeFailure) {
 		t.Fatalf("invoke error = %v, want aggregated Close failure", err)
