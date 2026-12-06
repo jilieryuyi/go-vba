@@ -1,3 +1,16 @@
+## 2026-12-07 continuation — retryable Host ByRef lease release
+
+- 修复 legacy Host ByRef lease 的释放失败路径：此前 acquireHostArgumentLeases 返回的 release closure 采用一次性 released 标记；即使某个 unlock/lease release 返回瞬时错误，也无法再次调用同一 closure 重试。
+- release closure 现在只保留失败项，成功项立即从待释放集合移除；每轮仍按获取顺序的逆序释放，后续重试只触及尚未成功释放的 lease。
+- Host 调用结束时若释放失败，EvaluationContext 接管 closure；Close 首先重试这些外部锁/lease，再执行 Class_Terminate 和其他对象资源清理。若仍失败，保留到下一次 Close。
+- 部分获取后返回 error 的 lease 也纳入同一 LIFO 清理与重试链；Host procedure 在 acquisition error 路径接管剩余 closure。
+- 明确公共 HostArgumentLease 契约：release 返回非 nil error 必须保证 lease 仍处于 held 状态且同一 release 函数可安全重试；结果不确定的释放操作不能通过此 capability 暴露。
+- 新增 TestHostProcedureRetainsFailedLeaseReleaseUntilContextCloseRetry：验证写回已提交、首次 release 失败、Context.Close 重试成功、第二次 Close 不重复释放。
+- 提交：lease retry e59c99ec；partial acquisition handoff bb30ef47；context registry 67af2243；invocation handoff e066914a；context teardown retry 9cd2d5cd；integration test 2a9198e6；public contract 5b42ce84。
+- 尚未执行本地 gofmt / go test / go test -race / go vet。历史 Actions Job 未分配 Runner（runner_id=0、空 steps），本轮也必须以实际 Job steps/logs 为验证依据。
+- 下一步：补齐 Acquire panic 时失败 lease closure 的交接；随后验证部分获取错误、panic unwind、Context.Close 多次重试和多 lease LIFO 顺序。
+
+---
 ## 2026-12-07 continuation — failed owned ByRef snapshot Release remains retryable
 
 - 修复 `AutomationValue.Validate` 与 `AutomationValueToVariant` 对 owned VT_BYREF Read 快照的清理路径：此前虽然将 Release 错误并入主错误，但快照 Release 失败后，独立快照所有权没有交还给引用 Cell，后续 teardown 无法重试。
