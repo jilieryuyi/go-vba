@@ -2475,3 +2475,13 @@ Next:
 - Commits: `5c847285` (transactional replacement implementation), `c8792725` (regression test).
 - Validation: no local Windows execution is available in this workflow. CI status must be inspected; injected tests are not evidence of a real OLE Automation runtime run.
 - Next: inspect `VT_VARIANT|VT_BYREF` output publication/Sync semantics for a successful replacement returned by a COM callee, including preserving the replacement if caller-cell writeback fails. Do not assume the callee and caller share the same SAFEARRAY destruction responsibility; the native VARIANT cell remains the authoritative owner until VariantClear succeeds.
+
+
+## 2026-12-06 — GoSub procedure activation isolation
+
+- [x] Add a source-to-interpreter regression proving that a child procedure's `Return` without its own `GoSub` raises runtime error 3 and cannot consume the caller's active GoSub return address.
+- [x] Verify in the test assertions that caller `On Error Resume Next` continues inside the GoSub target, the caller's subsequent `Return` resumes after its GoSub, and `Err.Number` remains 3.
+- [ ] Execute the focused regression and full Go 1.23 suite on an allocated runner; do not infer a pass from a workflow failure with missing steps/logs.
+- [ ] Add the complementary nested caller/callee GoSub stack case and audit recovery inside nested control-flow blocks.
+
+Devlog: `docs/DEVLOG_2026-12-06_GOSUB_PROCEDURE_SCOPE.md` (test commit `44fd170e`; devlog commit `8d12da58`).
