@@ -1,3 +1,14 @@
+## 2026-12-06 — Same-named external interface identity support
+
+- Registration now permits different canonical interface identities to share one VBA-visible name across Type Libraries. Duplicate canonical identities remain invalid; CoClass name collisions remain rejected.
+- Name-only compatibility indexes preserve the first declaration. Identity-sensitive definitions, member bindings, base-interface edges, and source-interface edges use the canonical identity indexes.
+- Added `QueryExternalInterfaceByIdentity` and identity-carrying interface views so dispatch lookup retains the selected TypeIdentity.
+- Added `ExternalInterfaceIdentityMembershipProvider.ImplementsVBAInterfaceIdentity(identityKey)` for exact host-side membership checks where interface names collide. Ambiguous queries fail closed if the host can only report a name.
+- Cross-library return projection prefers exact identity membership. Added regression coverage for two `IShared` declarations in different libraries, distinct `Run` dispatch, and rejection of name-only ambiguous hosts.
+- Commits: `2f811a4a`, `e3ecf8ed`, `c4e87ccc`, `d8f5b113`, `47433df5`, `78133903`, `b0dbdfa6`, `572ad714`, `46f53ffb`, `10e851ac`, `7062225c`, `d0a2a36d`, `9841328d`, `176bddfd`, devlog `71e3d3b6`.
+- Verification remains pending: no local Go test/gofmt/vet run was available; check Actions before claiming the suite passes.
+- Next: make the public name-based type-definition/default-member APIs identity-aware or explicitly ambiguity-reporting; then add cross-library CoClass implementation tests with same-named interfaces and verify event/source-interface identities remain distinct.
+
 ## 2026-12-06 — Qualified cross-library Automation return interface projection
 
 - `projectExternalDispatchResult` resolves declared return interfaces through the canonical TypeIdentity index. Explicit `ReturnTypeLibrary` metadata selects the exact library; unqualified return types prefer the declaring member's library before the legacy name index.
