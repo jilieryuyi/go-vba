@@ -14526,3 +14526,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 修正文件 Registry 类型注释，准确描述同进程同路径实例共享锁、跨进程锁尚未提供的边界。
 - 提交：持久化边界 `0e30a311`；提交点故障测试 `dea1b05c`。
 - 本轮未执行完整仓库 go test/race/vet；GitHub Actions 需确认 Runner 实际分配后才能认定验证结果。
+
+
+## 2026-12-07 continuation — append-only transaction registry WAL primitive
+
+- 新增 `host_argument_transaction_registry_wal.go`：标准库 append-only WAL，帧采用长度前缀 + versioned JSON event + 单调 sequence + IEEE CRC-32。
+- Append 对 RegistryRecord 做完整校验，写完整帧并 Sync；write/Sync 不确定失败后 poison 当前实例，要求关闭并重新打开以恢复磁盘事实，避免在未知持久化结果上复用 sequence。
+- Open 重放完整帧；仅截断不完整的末尾 header/payload，完整帧 checksum 错误、非法长度、未知版本、序号断档或记录校验失败均拒绝打开。
+- 同进程多个 WAL 实例共享 path lock；Append 和 Entries 在锁内刷新日志，避免实例间 sequence 与读取视图陈旧。跨进程锁仍未实现。
+- 新增测试覆盖追加/重启重放、尾部截断修复、checksum 损坏、非法帧长度和多实例序号/读取一致性。
+- 明确当前 WAL 是可复用日志原语，尚未替换 File Registry、尚未做状态机跨事件校验、压缩/快照、Session 接线或 Office Host 原子发布；不宣称 exactly-once。
+- 提交：WAL `a6bc9faa`；多实例刷新修复 `a5269e85`；测试 `dfbd692f`；严格解码与 Entries 刷新 `15580319`；测试调整 `e2db0c9b`；协议文档 `3b13c7f0`。
+- 未获得真实 Go Runner 的测试步骤与日志；本轮不宣称 go test/race/vet 通过。
