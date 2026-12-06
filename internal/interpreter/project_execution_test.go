@@ -3274,7 +3274,11 @@ func TestNewReferencedClassInstanceUsesOwningProjectContext(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "Counter", Type: &ast.TypeReference{Name: "Long"}}}},
-			procedure("Increment", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Counter = Counter + 1\nIncrement = Counter"),
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Increment",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext("Counter = Counter + 1\nIncrement = Counter"),
+			},
 		},
 	}
 	if err := third.RegisterClassModule(classModule); err != nil {
