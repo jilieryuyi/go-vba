@@ -28,3 +28,14 @@ Add named-first mixed binding with reordered parameter positions, optional index
 ## CI follow-up
 
 The test commit triggered workflow run `47626401331` (run 10234). Both Go 1.23 jobs concluded `failure`, but the Jobs API returned `steps=null` and `logs_url=null`. There is no actionable compiler or test output; the new tests remain unverified.
+
+## Duplicate ByRef alias coverage
+
+A follow-up test batch was added in commit `eb275f5f` (newline-escaping normalization in `193dde8f`):
+
+- `TestIndexedPropertyLetMixedArgumentsPreserveDuplicateByRefAlias`
+- `TestIndexedPropertySetMixedArgumentsPreserveDuplicateByRefAlias`
+
+Both calls bind the same caller variable to two distinct ByRef index formals, one positional and one named. The accessor mutates the first formal and then the second. Correct aliasing means the second mutation observes the first mutation and both formals continue to address the same caller storage. The Let case also checks the computed scalar value; the Set case checks stored index and object identity.
+
+This is a stronger alias invariant than merely checking independent ByRef writeback. It does not imply that all VBA aliasing edge cases or COM marshaling rules are complete.
