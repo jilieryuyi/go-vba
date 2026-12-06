@@ -113,3 +113,12 @@ AutomationResource now keeps a non-owning link to the scope that registered it. 
 When a scope close pass is already active, detachment deliberately leaves its snapshot stable. A resource not yet being cleaned may still be disowned; the close pass subsequently observes it as already complete and skips its callback. A resource whose own cleanup callback has started still rejects Disown. Added tests for early-close/disown detachment, disown during an active scope close pass, and a 128-iteration race between scope Close and Disown.
 
 Validation remains pending because Actions jobs continue to fail before runner assignment; the Go test suite has not executed in CI.
+
+
+## 2026-12-07 follow-up — atomic resource ownership transfer
+
+Added `AutomationResource.TransferTo` to move an active cleanup obligation directly between scopes without exposing or re-wrapping its cleanup callback. The operation serializes transfers and holds the resource plus participating scope locks while removing the old registration and adding the new one. Scope close only holds its scope mutex while changing/snapshotting scope state and releases it before touching resource locks, so it cannot form a lock cycle with the transfer path.
+
+Transfers are rejected if the resource is done or closing, if the target scope has started closing, if the source scope has started closing, or if the resource is missing from its recorded source registry. An unscoped resource can be adopted by a scope; transferring to the current owner is an idempotent no-op. Added tests for source/target close races, unscoped adoption, same-scope transfer, exactly-once cleanup, and unchanged ownership after a rejected transfer.
+
+Validation remains pending: no Go compiler or test runner has executed these changes in this session.
