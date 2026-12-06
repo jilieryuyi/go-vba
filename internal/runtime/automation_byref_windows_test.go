@@ -3,7 +3,7 @@
 package runtime
 
 import (
-	"encoding/binary"
+	"encoding/binary"\n\t"fmt"
 	"testing"
 	"unsafe"
 )
@@ -248,5 +248,116 @@ func TestNativeAutomationSafeArrayByRefNullRoundTrip(t *testing.T) {
 		t.Fatalf("empty SAFEARRAY pointer = %#x, want NULL", got)
 	}
 	if err := argument.Sync(); err != nil { t.Fatal(err) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
+
+
+func TestNativeAutomationByRefInitializeOutputRetainsBSTRWhenFreeFails(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-out-bstr", AutomationValue{VARTYPE: AutomationVTBSTR})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTBSTR)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	native, err := AllocNativeAutomationBSTR(NewAutomationBSTR("owned output"))
+	if err != nil { t.Fatal(err) }
+	pointer, err := native.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	original := freeNativeAutomationBSTRCall
+	defer func() { freeNativeAutomationBSTRCall = original }()
+	freeNativeAutomationBSTRCall = func(uintptr) error { return fmt.Errorf("injected SysFreeString failure") }
+	if err := argument.InitializeOutput(); err == nil {
+		t.Fatal("InitializeOutput succeeded despite injected BSTR cleanup failure")
+	}
+	if got := uintptr(binary.LittleEndian.Uint64(storage)); got != pointer {
+		t.Fatalf("BSTR pointer after failed cleanup = %#x, want retained %#x", got, pointer)
+	}
+
+	freeNativeAutomationBSTRCall = original
+	if err := argument.InitializeOutput(); err != nil { t.Fatalf("InitializeOutput retry: %v", err) }
+	if got := binary.LittleEndian.Uint64(storage); got != 0 {
+		t.Fatalf("BSTR pointer after successful cleanup = %#x, want NULL", got)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestNativeAutomationByRefInitializeOutputRetainsDispatchWhenReleaseFails(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-out-dispatch", AutomationValue{VARTYPE: AutomationVTDispatch})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDispatch)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	const ownedPointer = uintptr(0x123450)
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(ownedPointer))
+
+	original := releaseNativeAutomationByRefDispatchCall
+	defer func() { releaseNativeAutomationByRefDispatchCall = original }()
+	releases := 0
+	releaseNativeAutomationByRefDispatchCall = func(pointer uintptr) error {
+		if pointer != ownedPointer { t.Fatalf("released pointer = %#x, want %#x", pointer, ownedPointer) }
+		releases++
+		if releases == 1 { return fmt.Errorf("injected IUnknown::Release failure") }
+		return nil
+	}
+	if err := argument.InitializeOutput(); err == nil {
+		t.Fatal("InitializeOutput succeeded despite injected Release failure")
+	}
+	if got := uintptr(binary.LittleEndian.Uint64(storage)); got != ownedPointer {
+		t.Fatalf("dispatch pointer after failed release = %#x, want retained %#x", got, ownedPointer)
+	}
+	if err := argument.InitializeOutput(); err != nil { t.Fatalf("InitializeOutput retry: %v", err) }
+	if got := binary.LittleEndian.Uint64(storage); got != 0 {
+		t.Fatalf("dispatch pointer after successful release = %#x, want NULL", got)
+	}
+	if releases != 2 { t.Fatalf("Release calls = %d, want 2", releases) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestNativeAutomationByRefInitializeOutputRetainsSafeArrayWhenDestroyFails(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-out-array", AutomationValue{VARTYPE: AutomationVTArray|AutomationVTVariant, Value: []AutomationValue{}})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	var arrayScope AutomationResourceScope
+	array, err := BuildNativeAutomationSafeArray(AutomationValue{
+		VARTYPE: AutomationVTArray|AutomationVTVariant,
+		Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(5)}},
+	}, &arrayScope)
+	if err != nil { t.Fatal(err) }
+	pointer, err := array.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	original := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = original }()
+	calls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer { t.Fatalf("SafeArrayDestroy pointer = %#x, want %#x", got, pointer) }
+		calls++
+		if calls == 1 { return uintptr(uint32(0x80004005)) }
+		return original(got)
+	}
+	if err := argument.InitializeOutput(); err == nil {
+		t.Fatal("InitializeOutput succeeded despite injected SafeArrayDestroy failure")
+	}
+	if got := uintptr(binary.LittleEndian.Uint64(storage)); got != pointer {
+		t.Fatalf("SAFEARRAY pointer after failed destroy = %#x, want retained %#x", got, pointer)
+	}
+	if err := argument.InitializeOutput(); err != nil { t.Fatalf("InitializeOutput retry: %v", err) }
+	if got := binary.LittleEndian.Uint64(storage); got != 0 {
+		t.Fatalf("SAFEARRAY pointer after successful destroy = %#x, want NULL", got)
+	}
+	if calls != 2 { t.Fatalf("SafeArrayDestroy calls = %d, want 2", calls) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
