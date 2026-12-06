@@ -671,3 +671,79 @@ func TestInvokeNativeAutomationDispatchReleasesScopeLeaseOnFailure(t *testing.T)
 		})
 	}
 }
+
+
+func TestAutomationValueFromNativeVariantDecodesNestedSafeArrays(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+	}()
+
+	safeArrayGetDimCall = func(pointer uintptr) (uintptr, uintptr) {
+		if pointer != 0x1000 && pointer != 0x2000 { t.Fatalf("unexpected SAFEARRAY pointer %#x", pointer) }
+		return 1, 0
+	}
+	safeArrayGetLBoundCall = func(pointer, dimension, output uintptr) uintptr {
+		if dimension != 1 { t.Fatalf("LBound dimension=%d", dimension) }
+		if pointer == 0x1000 { *(*int32)(unsafe.Pointer(output)) = 4
+		} else { *(*int32)(unsafe.Pointer(output)) = -3 }
+		return 0
+	}
+	safeArrayGetUBoundCall = func(pointer, dimension, output uintptr) uintptr {
+		if dimension != 1 { t.Fatalf("UBound dimension=%d", dimension) }
+		if pointer == 0x1000 { *(*int32)(unsafe.Pointer(output)) = 4
+		} else { *(*int32)(unsafe.Pointer(output)) = -3 }
+		return 0
+	}
+	getCalls := 0
+	safeArrayGetElementCall = func(pointer, indices, output uintptr) uintptr {
+		getCalls++
+		if indices == 0 { t.Fatal("SafeArrayGetElement received NULL indices") }
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		switch pointer {
+		case 0x1000:
+			if *(*int32)(unsafe.Pointer(indices)) != 4 { t.Fatalf("outer index=%d, want 4", *(*int32)(unsafe.Pointer(indices))) }
+			layout.vt = uint16(AutomationVTArray | AutomationVTVariant)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), 0x2000)
+		case 0x2000:
+			if *(*int32)(unsafe.Pointer(indices)) != -3 { t.Fatalf("nested index=%d, want -3", *(*int32)(unsafe.Pointer(indices))) }
+			layout.vt = uint16(AutomationVTI4)
+			binary.LittleEndian.PutUint32(layout.unionBytes(), 1234)
+		default:
+			t.Fatalf("SafeArrayGetElement pointer=%#x", pointer)
+		}
+		return 0
+	}
+	clearCalls := 0
+	variantClearCall = func(pointer uintptr) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+
+	var native nativeVARIANTARGLayout
+	native.vt = uint16(AutomationVTArray | AutomationVTVariant)
+	binary.LittleEndian.PutUint64(native.unionBytes(), 0x1000)
+	var scope AutomationResourceScope
+	decoded, err := automationValueFromNativeVariantWithScope(&native, &scope)
+	if err != nil { t.Fatalf("decode nested SAFEARRAY: %v", err) }
+	if getCalls != 2 { t.Fatalf("SafeArrayGetElement calls=%d, want 2", getCalls) }
+	outer, ok := decoded.Value.([]AutomationValue)
+	if !ok || len(outer) != 1 { t.Fatalf("outer payload=%T (%v)", decoded.Value, decoded.Value) }
+	if !reflect.DeepEqual(decoded.Bounds, []ArrayBound{{Lower: 4, Upper: 4}}) { t.Fatalf("outer bounds=%v", decoded.Bounds) }
+	nested := outer[0]
+	if nested.VARTYPE != AutomationVTArray|AutomationVTVariant { t.Fatalf("nested VARTYPE=%#x", nested.VARTYPE) }
+	if !reflect.DeepEqual(nested.Bounds, []ArrayBound{{Lower: -3, Upper: -3}}) { t.Fatalf("nested bounds=%v", nested.Bounds) }
+	inner, ok := nested.Value.([]AutomationValue)
+	if !ok || len(inner) != 1 || inner[0].VARTYPE != AutomationVTI4 || inner[0].Value != int32(1234) {
+		t.Fatalf("nested payload=%#v", nested.Value)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close: %v", err) }
+	if clearCalls != 2 { t.Fatalf("temporary VARIANT clears=%d, want 2", clearCalls) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close idempotence: %v", err) }
+	if clearCalls != 2 { t.Fatalf("VariantClear repeated after close: %d", clearCalls) }
+}
