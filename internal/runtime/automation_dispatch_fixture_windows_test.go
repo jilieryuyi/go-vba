@@ -35,6 +35,7 @@ type nativeAutomationDispatchFixtureState struct {
 	err         error
 	invokeResult uintptr
 	resultDispatch *NativeAutomationDispatchReference
+	resultNullDispatch bool
 	resultArray uintptr
 	resultValue *AutomationValue
 	expectedValues []AutomationValue
@@ -144,6 +145,11 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result))
 			layout.vt = uint16(AutomationVTDispatch)
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
+		}
+		if state.resultNullDispatch {
+			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result))
+			layout.vt = uint16(AutomationVTDispatch)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), 0)
 		}
 		if state.resultArray != 0 {
 			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result))
@@ -1196,6 +1202,25 @@ func TestNativeIDispatchInvokeFixtureFailedHRESULTRetriesMixedArgumentCleanup(t 
 	if len(cleared) != 5 { t.Fatalf("VariantClear calls=%d, want 5 (result, tail, failed array, head, array retry)", len(cleared)) }
 	if cleared[2] != failedPointer || cleared[4] != failedPointer { t.Fatalf("failed slot pointer=%#x retry pointer=%#x; want same address", failedPointer, cleared[4]) }
 	if err := scope.Close(); err != nil || len(cleared) != 5 { t.Fatalf("Close after retry: err=%v calls=%d", err, len(cleared)) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("fixture references=%d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
+
+func TestNativeIDispatchInvokeFixtureReturnsNullDispatchAsNothing(t *testing.T) {
+	state := &nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}, resultNullDispatch: true}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	got, err := dispatch.Invoke(AutomationInvokeCall{DISPID: 77, Flags: AutomationDispatchMethod, Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{}}}, &scope)
+	if err != nil { t.Fatalf("Invoke NULL VT_DISPATCH: %v (fixture: %v)", err, state.err) }
+	if got.Kind() != NothingKind { t.Fatalf("NULL VT_DISPATCH result kind=%v, want Nothing", got.Kind()) }
+	if err := scope.Close(); err != nil { t.Fatalf("close Invoke scope: %v", err) }
 	if err := dispatch.Close(); err != nil { t.Fatal(err) }
 	if object.references != 1 { t.Fatalf("fixture references=%d, want 1", object.references) }
 	runtime.KeepAlive(dispatch)
