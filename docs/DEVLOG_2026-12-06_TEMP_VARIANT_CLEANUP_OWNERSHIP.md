@@ -198,3 +198,15 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 
 - Follow-up cleanup: `NewNativeAutomationDispatchReference` now delegates its constructor AddRef to `addRefNativeAutomationInterface`, removing the remaining duplicated vtable lookup path (`62b0324c`).
 - CI recheck for `62b0324c`: run `47599459997` (run 9567) again failed both Go 1.23 jobs immediately; Jobs API returned `steps=null`, `logs_url=null`, and no runner IDs. This repeats the diagnostics gap and does not establish a source-level failure.
+
+
+## 2026-12-06 continuation — IDispatch concurrency and typed QueryInterface
+
+- Added blocking behavior to the native IDispatch fixture and `TestNativeAutomationDispatchCloseWaitsForInFlightInvoke`. The test holds the native Invoke callback open, starts Close on another goroutine, verifies Close cannot complete while Invoke owns the wrapper mutex, then releases Invoke and confirms Close releases the COM reference exactly once.
+- Added a shared `nativeCOMGUID` layout, canonical IID_IUnknown / IID_IDispatch values, and `queryNativeAutomationInterface`. QueryInterface uses the IUnknown vtable's first slot, checks HRESULT, rejects successful NULL output, and releases an unexpected non-NULL output if a broken implementation returns failure with an owned pointer.
+- Added typed methods on both wrappers: `QueryInterfaceUnknown` and `QueryInterfaceDispatch`. Each method serializes against Close and returns a separately owned, correctly typed wrapper. Unsupported interfaces remain HRESULT errors; IUnknown never gains Invoke.
+- Updated the native fixture to implement QueryInterface for IID_IUnknown and IID_IDispatch with AddRef ownership. Added tests for all typed conversion directions, unsupported IID, and cleanup of an unexpected pointer on failed QueryInterface.
+- Added `TestNativeAutomationDispatchCloseWaitsForInFlightInvoke`; its blocking fixture uses channels and a bounded wait to assert Close is blocked while Invoke is in flight.
+- Commits: `212d4c85` (Invoke/Close concurrency test), `3d702aa5` (shared QueryInterface primitive), `fed9c3f4` (typed QI from Dispatch), `7f071c7f` (typed QI from Unknown), `8d247643` (fixture and QI tests), `af2da0b2` (IUnknown AddRef helper cleanup), `32cb6c21` (deterministic concurrency assertion), `568549bc` (failed QI output cleanup), `3e505e04` (all typed QI directions).
+- CI run `47599814383` (run 9578) again failed both Linux and Windows jobs after approximately two seconds. Raw Jobs API shows `steps: []`, `runner_id: 0`, and empty runner names; no job steps ran and no logs/artifacts were produced. This points to a runner/dispatch-level failure pattern, but there is insufficient evidence to assign a definitive root cause. No local Windows test or gofmt was run; native changes remain unverified.
+- Next: make CI diagnostics available even for runner-start failures if possible; add a fixture that exposes a non-dispatch IUnknown-only vtable and verify QueryInterfaceDispatch returns E_NOINTERFACE; add typed QueryInterface tests for a successful IUnknown-only source and validate pointer cleanup on malformed success output.
