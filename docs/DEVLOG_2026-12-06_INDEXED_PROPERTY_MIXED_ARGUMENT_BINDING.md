@@ -50,3 +50,7 @@ Commit `f8e1503e` adds:
 The same caller variable is passed twice, but the first actual argument is parenthesized and the second is a true ByRef actual. The first formal must receive an isolated temporary; the second must retain the caller alias. The accessor mutates both in sequence. Expected caller storage is 15 (not 16), while the stored Let result is 22 and the Set index is 21. Object identity remains checked for Property Set.
 
 This distinguishes alias identity from equal initial values: both formals begin at 5, but they must not share storage when one actual is parenthesized.
+
+## Latest CI status
+
+The parenthesized-temporary test commit `f8e1503e` triggered run `47626672657` (run 10244). Both Go 1.23 jobs concluded failure, but the Jobs API again returned `steps=null` and `logs_url=null`. No compiler/test output is available. All regression tests in this batch remain unverified.
