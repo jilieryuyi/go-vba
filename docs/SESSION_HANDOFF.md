@@ -3112,3 +3112,10 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Assertions expect both the getter and setter to execute twice, and the object ultimately stored by the successful setter to expose `Value = 2`. This distinguishes the second getter result from the first temporary object (`Value = 1`) and guards against reusing a stale object result across statement retry.
 - The regression is committed but not executed in this workflow. It specifies expected statement re-evaluation and object identity behavior; it does not establish COM reference-counting or deterministic temporary-object destruction.
 - Validation pending: no local Go test execution or actionable Actions runner output is available.
+
+
+## 2026-12-06 CI availability note — nested Property Get Resume regressions
+
+- The push workflow for commit `109936d90331f10609d249ec46d20676c084a746` was created (`Go`, run `47629591621`) but both Linux and Windows jobs ended as `failure` before runner allocation: `runner_id = 0`, empty `steps`, and no downloadable job logs.
+- Retried the failed jobs (run attempt 2); both again completed as `failure` with no runner allocation and no steps. This is an infrastructure/runner availability failure, not evidence that Go tests failed or passed.
+- Consequently, the two Resume re-evaluation regressions from commits `ce36f661` and `d4e8b18d` remain unverified. Do not report `gofmt`, `go test ./...`, or `go vet ./...` as executed.
