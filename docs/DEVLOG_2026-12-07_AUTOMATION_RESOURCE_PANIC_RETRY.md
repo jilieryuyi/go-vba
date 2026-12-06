@@ -59,3 +59,5 @@ A re-entrant or concurrent `Close` returns `ErrNativeAutomationReferenceCloseInP
 `IDispatch.Invoke` now increments an active-call pin, releases the wrapper mutex before entering native COM, and drops the pin afterward. `Close` refuses to release the pointer while an Invoke is active and returns the same retryable in-progress error. This permits callbacks to re-enter the wrapper without releasing the interface beneath an active invocation.
 
 Windows amd64 fixture tests cover re-entrant Close for IUnknown, IDispatch, and generic interfaces, plus the active-Invoke pin rule and retryable concurrent Close behavior.
+
+An additional regression test registers an IDispatch wrapper in an `AutomationResourceScope`, simulates an active Invoke pin, verifies the first scope Close returns the in-progress error and retains the callback, then drops the pin and confirms a second scope Close releases the interface exactly once. The Invoke pin is decremented with `defer`, so a panic in host-side Invoke processing cannot permanently block wrapper cleanup.
