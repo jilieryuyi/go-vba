@@ -98,12 +98,11 @@ func TestEnvironmentAssignmentRetainsFailedPartialCloneCleanup(t *testing.T) {
 
 func TestEvaluationContextOwnsFailedCloneCleanupUntilClose(t *testing.T) {
 	state, source := newPartialCloneCleanupSource()
-	_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	_, cloneErr := ctx.cloneOwnedObjectReferences(source)
 	if !errors.Is(cloneErr, errPartialCloneForEnvironment) || !errors.Is(cloneErr, errPartialCloneRelease) {
 		t.Fatalf("clone error = %v, want clone and rollback Release errors", cloneErr)
 	}
-	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	ctx.retainPendingCloneCleanup(cloneErr)
 	if len(ctx.pendingCloneCleanup) != 1 {
 		t.Fatalf("context pending clone cleanup handles = %d, want 1", len(ctx.pendingCloneCleanup))
 	}
