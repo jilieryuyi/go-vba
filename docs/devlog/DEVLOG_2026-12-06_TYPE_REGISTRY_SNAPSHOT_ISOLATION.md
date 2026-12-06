@@ -88,3 +88,9 @@ go test -race ./...
 - `e5b3f54` 增加跨 Project UDT 字段回归测试。
 
 验证仍需有效 Go Runner；此前 Actions jobs 为 `runner_id=0` 且 `steps=[]`，不能作为测试执行结果。
+
+补充验证范围：同一回归测试还覆盖了 Consumer 模块中的普通变量声明。变量的 `DeclaredType` 必须与 UDT 字段引用解析到同一个源项目 Symbol，并保留引用项目身份和声明模块；这防止只修复 UDT 元数据、却遗漏参数/变量声明绑定的半成品状态。
+
+补充提交：
+- `058911b` 整理 ProjectAnalysis 结果结构体格式。
+- `dc68e04` 扩展测试，验证普通变量声明的跨 Project 类型绑定。
