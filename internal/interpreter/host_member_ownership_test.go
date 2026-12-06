@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"testing"
+	"errors"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -561,4 +562,51 @@ func TestOpaqueHostLetAndSetUseIndependentArgumentSnapshots(t *testing.T) {
 			}
 		})
 	}
+}
+
+
+func TestOpaqueHostSetterReleasesSnapshotsOnErrorAndPanic(t *testing.T) {
+	t.Run("callback error", func(t *testing.T) {
+		state := &environmentOwnedObjectState{}
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		borrowed := runtime.ObjectValue(&environmentOwnedObject{state: state})
+		wantErr := ErrUnsupportedMember
+		err := ctx.invokeHostMemberSetter([]runtime.Variant{borrowed}, func(arguments []runtime.Variant) error {
+			if _, objectErr := arguments[0].Object(); objectErr != nil {
+				return objectErr
+			}
+			return wantErr
+		})
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("setter error = %v, want %v", err, wantErr)
+		}
+		if state.releases != 1 {
+			t.Fatalf("snapshot releases after callback error = %d, want 1", state.releases)
+		}
+		if _, err := borrowed.Object(); err != nil {
+			t.Fatalf("callback error consumed borrowed source: %v", err)
+		}
+	})
+
+	t.Run("callback panic", func(t *testing.T) {
+		state := &environmentOwnedObjectState{}
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		borrowed := runtime.ObjectValue(&environmentOwnedObject{state: state})
+		var recovered any
+		func() {
+			defer func() { recovered = recover() }()
+			_ = ctx.invokeHostMemberSetter([]runtime.Variant{borrowed}, func(arguments []runtime.Variant) error {
+				panic("Host setter panic")
+			})
+		}()
+		if recovered != "Host setter panic" {
+			t.Fatalf("panic = %#v, want original Host setter panic", recovered)
+		}
+		if state.releases != 1 {
+			t.Fatalf("snapshot releases after callback panic = %d, want 1", state.releases)
+		}
+		if _, err := borrowed.Object(); err != nil {
+			t.Fatalf("callback panic consumed borrowed source: %v", err)
+		}
+	})
 }
