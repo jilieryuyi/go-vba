@@ -111,7 +111,7 @@ func BuildProjectReferenceGraph(root *project.Project) (*ProjectReferenceGraph, 
 					cycle.Aliases = append(cycle.Aliases, stackEdges[index].Alias)
 				}
 				cycle.Aliases = append(cycle.Aliases, reference.Name)
-				key := strings.Join(cycle.Projects, "\x00") + "\x01" + strings.Join(cycle.Aliases, "\x00")
+				key := strings.Join(cycle.Identities, "\x00") + "\x01" + strings.Join(cycle.Aliases, "\x00")
 				if !cycleKeys[key] {
 					cycleKeys[key] = true
 					graph.Cycles = append(graph.Cycles, cycle)
