@@ -566,3 +566,66 @@ func TestNativeAutomationVariantDecimalUsesOverlayLayout(t *testing.T) {
 	actual:=new(big.Rat); actual.SetString(got.Value.(string))
 	if got.VARTYPE!=AutomationVTDecimal || actual.Cmp(want)!=0 { t.Fatalf("decoded=%#v want %s",got,want.RatString()) }
 }
+
+func TestNativeAutomationVariantArgBufferDecimalSafeArrayRoundTrip(t *testing.T) {
+	input := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTDecimal, Value: "0.125"},
+			{VARTYPE: AutomationVTDecimal, Value: "-79228162514264337593543950335"},
+		},
+		Bounds: []ArrayBound{{Lower: -1, Upper: 0}, {Lower: 3, Upper: 3}},
+	}
+	var scope AutomationResourceScope
+	buffer, err := BuildNativeAutomationVariantArgBuffer([]AutomationValue{input}, &scope)
+	if err != nil {
+		t.Fatalf("build VARIANTARG buffer containing SAFEARRAY(VARIANT): %v", err)
+	}
+	if buffer.Len() != 1 {
+		t.Fatalf("buffer length=%d, want 1", buffer.Len())
+	}
+	layout := &buffer.layouts[0]
+	if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
+		t.Fatalf("argument VARTYPE=%#x, want VT_ARRAY|VT_VARIANT", layout.vt)
+	}
+	if pointer := binary.LittleEndian.Uint64(layout.unionBytes()); pointer == 0 {
+		t.Fatal("SAFEARRAY pointer is NULL")
+	}
+
+	decoded, err := automationValueFromNativeVariantWithScope(layout, &scope)
+	if err != nil {
+		t.Fatalf("decode VARIANTARG SAFEARRAY: %v", err)
+	}
+	if decoded.VARTYPE != AutomationVTArray|AutomationVTVariant {
+		t.Fatalf("decoded VARTYPE=%#x", decoded.VARTYPE)
+	}
+	if !reflect.DeepEqual(decoded.Bounds, input.Bounds) {
+		t.Fatalf("decoded bounds=%v, want %v", decoded.Bounds, input.Bounds)
+	}
+	items, ok := decoded.Value.([]AutomationValue)
+	if !ok || len(items) != 2 {
+		t.Fatalf("decoded array payload=%T (%v), want two AutomationValue elements", decoded.Value, decoded.Value)
+	}
+	for i, want := range []string{"1/8", "-79228162514264337593543950335"} {
+		if items[i].VARTYPE != AutomationVTDecimal {
+			t.Fatalf("element %d VARTYPE=%#x, want VT_DECIMAL", i, items[i].VARTYPE)
+		}
+		gotRat, ok := new(big.Rat).SetString(items[i].Value.(string))
+		if !ok {
+			t.Fatalf("element %d has invalid decoded Decimal %q", i, items[i].Value)
+		}
+		wantRat, ok := new(big.Rat).SetString(want)
+		if !ok || gotRat.Cmp(wantRat) != 0 {
+			t.Fatalf("element %d Decimal=%s, want %s", i, gotRat, want)
+		}
+	}
+	// The decoded elements are borrowed copies. Closing the shared scope must
+	// clear their temporary VARIANTs before clearing the owning argument
+	// VARIANT, which in turn destroys the transferred SAFEARRAY exactly once.
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close VARIANTARG/SAFEARRAY resource scope: %v", err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent resource-scope Close: %v", err)
+	}
+}
