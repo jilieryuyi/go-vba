@@ -60,6 +60,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
+| [P10 execution backlog](docs/P10_EXECUTION_BACKLOG_2026-12-06.md) | Consolidated Resume/error-handling, Host Adapter, and verification acceptance criteria |
 | [Session handoff](docs/SESSION_HANDOFF.md) | Latest session delivery, verification state, and next complete feature chain |
 | [With loop-control devlog](docs/DEVLOG_2026-12-06_WITH_LOOP_CONTROL.md) | New Resume Next / Exit For regression coverage and verification limits |
 | [Parenthesized Property Get ByRef devlog](docs/DEVLOG_2026-12-06_PROPERTY_GET_PARENTHESIZED_BYREF_TEMPORARY.md) | Indexed Property Get argument-temporary isolation across recursive error unwind |
