@@ -5,6 +5,7 @@ package runtime
 import (
 	"encoding/binary"
 	"fmt"
+	"strings"
 	"testing"
 	"unsafe"
 )
