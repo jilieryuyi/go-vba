@@ -26,8 +26,12 @@ func TestUnrelatedExecuteCannotConsumeSuspendedGoSubFrames(t *testing.T) {
 		t.Fatalf("unrelated Execute Return error = %v, want ErrReturnWithoutGoSub", err)
 	}
 
-	if err := ctx.executeWithGoSubFrames(parseStatementsForContext("Return"), &goSubFrameCursor{frames: suspended}); err != nil {
+	cursor := &goSubFrameCursor{frames: suspended}
+	if err := ctx.executeWithGoSubFrames(parseStatementsForContext("Return"), cursor); err != nil {
 		t.Fatalf("explicit continuation Return: %v", err)
+	}
+	if len(cursor.frames) != 0 {
+		t.Fatalf("GoSub cursor retained returned frames: %#v", cursor.frames)
 	}
 	value, err := ctx.Resolve("tail")
 	if err != nil {
