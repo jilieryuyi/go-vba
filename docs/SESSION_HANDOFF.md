@@ -1,3 +1,11 @@
+## 2026-12-06 continuation — make identity callback guard tests reach the callbacks
+
+- Review of the zero-sized-object rejection exposed a test-fixture flaw: `panickingIdentityView` and `nilIdentityView` were zero-sized structs, so `objectIdentity` rejected them before invoking `VBAObjectIdentity()`. Their tests therefore passed without exercising panic containment or nil-result validation.
+- Commit `37d3a815` gives both fixtures a non-zero-sized marker field. The existing panic and nil-result tests now reach the callback boundary and validate the intended behavior.
+- This is a test-correctness fix; runtime behavior is unchanged. Do not infer test success until GitHub Actions exposes actual executed steps/logs.
+
+---
+
 ## 2026-12-06 continuation — reject nil identity targets from Host object views
 
 - Follow-up review found that `VBAObjectIdentity()` could return a nil interface or typed-nil pointer. The prior resolver converted either result to the zero identity key, allowing two unrelated invalid views to compare equal under `Is`.
