@@ -50,3 +50,17 @@ func TestHostArgumentTransactionOperationRequestDetectsMutation(t *testing.T) {
 		t.Fatalf("mutated request error = %v", err)
 	}
 }
+
+func TestHostArgumentTransactionOperationRequestRejectsInvalidOperationID(t *testing.T) {
+	location, err := NewHostArgumentLocation("sheet!A1", new(int))
+	if err != nil { t.Fatal(err) }
+	_, err = NewHostArgumentTransactionOperationRequest("", HostArgumentTransactionFingerprintInput{
+		CoordinatorIdentity: "excel-adapter",
+		DomainIdentity: "workbook-1",
+		OperationKind: "procedure-call",
+		Locations: []HostArgumentLocation{location},
+	})
+	if !errors.Is(err, ErrInvalidHostArgumentOperationID) {
+		t.Fatalf("invalid operation ID error = %v", err)
+	}
+}
