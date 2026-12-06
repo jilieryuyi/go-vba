@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
-	"io"
 	"os"
 	"path/filepath"
 	"sync"
