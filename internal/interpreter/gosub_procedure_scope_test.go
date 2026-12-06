@@ -249,3 +249,56 @@ func TestHandlerReentryInsideGoSubPreservesReturnAddress(t *testing.T) {
 		t.Fatal("handler should be inactive after the final Resume Next")
 	}
 }
+
+
+// GoSub return addresses created inside a resumable For body must survive an
+// error-handler round trip. Resume Next continues the GoSub target, Return
+// returns to the remainder of the current iteration, and the loop advances.
+func TestResumeNextInsideGoSubNestedInForPreservesBothContinuations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"i": true, "handlerCount": true, "workerCount": true,
+		"afterGoSub": true, "afterLoop": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For i = 1 To 2\n" +
+			"  GoSub Worker\n" +
+			"  afterGoSub = afterGoSub + i\n" +
+			"  GoTo IterationDone\n" +
+			"Worker:\n" +
+			"  Err.Raise 721, \"gosub.for\", \"failure in loop GoSub\"\n" +
+			"  workerCount = workerCount + 1\n" +
+			"  Return\n" +
+			"IterationDone:\n" +
+			"Next i\n" +
+			"afterLoop = 99\n" +
+			"GoTo Finished\n" +
+			"Handler:\n" +
+			"handlerCount = handlerCount + 1\n" +
+			"Resume Next\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should preserve nested GoSub and For continuations: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handlerCount": 2, "workerCount": 2,
+		"afterGoSub": 3, "afterLoop": 99,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler should be inactive after the final Resume Next")
+	}
+}
