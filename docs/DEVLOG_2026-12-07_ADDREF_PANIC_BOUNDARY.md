@@ -137,3 +137,12 @@ Commit `b701cc1` adds `TestByRefUDTArrayFieldRefreshesAfterLaterArgumentErasesIt
 This exercises the existing `refreshByRefValue` opt-in on UDT field cells and protects the distinction between a stable l-value identity and a value snapshot that can become stale during subsequent argument evaluation.
 
 Validation: Actions run `47674773532` for commit `b701cc1` shows both Go 1.23 jobs failed; the jobs endpoint again returned no step details or logs. No local Go test result is available. This regression remains unverified until CI logs or a reproducible local run are available.
+
+
+## Nested UDT-array-element field ByRef refresh regression
+
+Commit `877da48` adds `TestByRefNestedUDTArrayElementFieldRefreshesAfterLaterArgumentErasesIt`. This exercises the composed l-value path `records(0).Items`: the array-element proxy owns the UDT record snapshot and the nested field proxy resolves the dynamic array stored inside it. The first call argument captures that field location; evaluation of the later argument Erases the same field through another ByRef call. The receiving procedure then ReDims the field to rank two and writes through the original alias.
+
+This complements the direct UDT field regression by checking that activation-entry refresh remains effective across both proxy layers rather than only a single field proxy. The implementation intentionally keeps refresh opt-in on the local proxies and does not add rereads to host dispatch properties.
+
+Validation: the preceding Actions run `47674832959` for the documentation-only follow-up commit still reported both Go 1.23 jobs failed with no step details or downloadable logs. This new regression has not yet been validated locally or by a usable CI run.
