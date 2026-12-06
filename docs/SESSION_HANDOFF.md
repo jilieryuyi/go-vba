@@ -3058,3 +3058,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The first setter activation increments the ByRef index and assigned value, then raises error 751. The caller's named handler records Err.Number and executes bare `Resume`, retrying the exact indexed assignment. The second activation sees the already-mutated ByRef values and completes.
 - Assertions cover two index increments, two value increments, captured Err metadata, committed stored value, caller continuation, and handler/procedure-frame cleanup.
 - Validation pending: test has not been executed in this workflow. Require actual Go test/CI runner steps before claiming success.
+
+
+## 2026-12-06 continuation — indexed Property Set named Resume retry
+
+- Added `TestIndexedPropertySetNamedResumeRetriesFailedSetterStatement` in commit `693f949d`.
+- The indexed Property Set increments a class-local attempt counter and both ByRef arguments, replaces the caller's object variable with `Nothing`, then raises error 752 on the first activation. The caller captures Err.Number and executes bare `Resume`; the retried assignment invokes the setter again and completes.
+- Assertions cover two setter activations, two index increments, persistent ByRef object replacement, caller continuation, Err metadata, and procedure/handler cleanup.
+- This complements the indexed Property Let retry regression and checks the object-valued setter path independently.
+- Validation pending: this regression has not been executed in this workflow. Do not claim a pass without actual runner/test-step output.
