@@ -5144,3 +5144,70 @@ func TestExternalMixedPositionalNamedArgumentsPreserveOptionalHoleAndSourceOrder
 		t.Fatalf("source expressions executed %v times, err=%v; want 2", sequence, err)
 	}
 }
+
+
+func TestExternalMixedPositionalNamedCallReachesDispatchInParameterOrder(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-MIXED-POSITIONAL-NAMED}", Version: "1.0", LCID: "0"},
+		Name: "ExternalMixedPositionalNamed",
+		Types: []typelib.Type{{
+			Name: "IMixedArgumentWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Combine", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{
+					{Name: "first", Type: "Long", Direction: typelib.DirectionIn},
+					{Name: "middle", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+					{Name: "last", Type: "Long", Direction: typelib.DirectionIn},
+				},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &optionalPairDispatchHost{}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextValue = sequence"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("host.Combine(NextValue(), last:=NextValue())")); err != nil {
+		t.Fatalf("execute mixed external call: %v", err)
+	}
+	if len(host.requests) != 1 || len(host.requests[0].Arguments) != 3 {
+		t.Fatalf("dispatch requests = %#v, want one call with three declaration-order slots", host.requests)
+	}
+	arguments := host.requests[0].Arguments
+	first, middle, last := arguments[0], arguments[1], arguments[2]
+	if first.Name != "first" || first.Missing || first.Value.Kind() != runtime.LongKind || first.Named {
+		t.Fatalf("first dispatch slot = %#v", first)
+	}
+	if got, _ := first.Value.Int64(); got != 1 {
+		t.Fatalf("first dispatch value = %d, want 1", got)
+	}
+	if middle.Name != "middle" || !middle.Missing || middle.Value.Kind() != runtime.MissingKind || !middle.Optional {
+		t.Fatalf("middle dispatch slot = %#v, want Optional Missing", middle)
+	}
+	if last.Name != "last" || last.Missing || last.Value.Kind() != runtime.LongKind || !last.Named {
+		t.Fatalf("last dispatch slot = %#v, want named Long", last)
+	}
+	if got, _ := last.Value.Int64(); got != 2 {
+		t.Fatalf("last dispatch value = %d, want 2", got)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sequence.Int64(); got != 2 {
+		t.Fatalf("argument expressions executed %d times, want 2", got)
+	}
+}
