@@ -244,3 +244,55 @@ func TestTypedAutomationByRefCellRejectsVARTYPEChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestAutomationReferenceTransactionStageBatchIsAtomicOnValidationFailure(t *testing.T) {
+	first, err := NewAutomationReferenceCell("batch/A", automationTestValue(t, Long(1)))
+	if err != nil { t.Fatal(err) }
+	second, err := NewAutomationReferenceCell("batch/B", automationTestValue(t, Long(2)))
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationReferenceTransaction(first, second)
+	if err != nil { t.Fatal(err) }
+	if err := tx.StageBatch(map[*AutomationReferenceCell]AutomationValue{
+		first: automationTestValue(t, Long(10)),
+		second: automationTestValue(t, Long(20)),
+	}); err != nil { t.Fatal(err) }
+
+	if err := tx.StageBatch(map[*AutomationReferenceCell]AutomationValue{
+		first: automationTestValue(t, Long(100)),
+		second: {VARTYPE: AutomationVTI4 | AutomationVTByRef, Value: int32(200)},
+	}); err == nil {
+		t.Fatal("StageBatch accepted a VT_BYREF descriptor")
+	}
+	for cell, want := range map[*AutomationReferenceCell]int64{first: 10, second: 20} {
+		value, err := tx.Read(cell)
+		if err != nil { t.Fatal(err) }
+		decoded, err := AutomationValueToVariant(value)
+		if err != nil { t.Fatal(err) }
+		if got, _ := decoded.Int64(); got != want {
+			t.Fatalf("staged value after rejected batch = %d, want previous %d", got, want)
+		}
+	}
+	if err := tx.Commit(); err != nil { t.Fatal(err) }
+}
+
+func TestAutomationReferenceTransactionStageBatchCommitsMultipleCells(t *testing.T) {
+	first, _ := NewAutomationReferenceCell("batch-commit/A", automationTestValue(t, Long(1)))
+	second, _ := NewAutomationReferenceCell("batch-commit/B", automationTestValue(t, Long(2)))
+	tx, err := BeginAutomationReferenceTransaction(first, second, first)
+	if err != nil { t.Fatal(err) }
+	if err := tx.StageBatch(map[*AutomationReferenceCell]AutomationValue{
+		first: automationTestValue(t, Long(11)),
+		second: automationTestValue(t, Long(22)),
+	}); err != nil { t.Fatal(err) }
+	if err := tx.Commit(); err != nil { t.Fatal(err) }
+	for cell, want := range map[*AutomationReferenceCell]int64{first: 11, second: 22} {
+		value, version, err := cell.Read()
+		if err != nil { t.Fatal(err) }
+		decoded, err := AutomationValueToVariant(value)
+		if err != nil { t.Fatal(err) }
+		if got, _ := decoded.Int64(); got != want || version != 1 {
+			t.Fatalf("committed cell = %d version %d, want %d version 1", got, version, want)
+		}
+	}
+}
