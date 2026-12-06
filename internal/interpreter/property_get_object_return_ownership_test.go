@@ -536,3 +536,82 @@ func TestIndexedPropertySetRetainsPropertyGetObjectAfterTemporaryRelease(t *test
 		t.Fatalf("successful indexed Property Set left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
+
+// Replacing an indexed property's existing object must release the displaced
+// value while retaining the new Property Get result independently.
+func TestIndexedPropertySetReplacementReleasesDisplacedObject(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
+	factoryModule := &ast.Module{
+		Name: "IndexedReplacementObjectFactory",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set mValue = value")},
+		},
+	}
+	sinkModule := &ast.Module{
+		Name: "IndexedReplacementObjectSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mStored", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}, {Name: "newValue", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mStored = newValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType, Body: parseStatementsForContext("Set Child = mStored"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{factoryModule, sinkModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+	oldState, newState := &environmentOwnedObjectState{}, &environmentOwnedObjectState{}
+	for name, state := range map[string]*environmentOwnedObjectState{"oldObject": oldState, "newObject": newState} {
+		if err := ctx.DeclareVariable(name, runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	factory, err := ctx.Evaluate(parseExpressionForContext("New IndexedReplacementObjectFactory"))
+	if err != nil { t.Fatalf("create factory: %v", err) }
+	sink, err := ctx.Evaluate(parseExpressionForContext("New IndexedReplacementObjectSink"))
+	if err != nil { t.Fatalf("create sink: %v", err) }
+	if err := ctx.DeclareVariable("factory", factory); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sink", sink); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = oldObject\nSet sink.Child(1) = factory.Value")); err != nil {
+		t.Fatalf("store initial indexed object: %v", err)
+	}
+	if live := oldState.clones - oldState.releases; live != 3 {
+		t.Fatalf("old object owners before replacement = %d; want source + factory + sink", live)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = newObject")); err != nil {
+		t.Fatalf("replace factory value: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set sink.Child(1) = factory.Value")); err != nil {
+		t.Fatalf("replace indexed object: %v", err)
+	}
+
+	// The old object is now owned only by its source variable. The new object
+	// is owned by its source, factory field, and indexed sink field.
+	if live := oldState.clones - oldState.releases; live != 1 {
+		t.Fatalf("old object live references after replacement = %d (AddRef=%d Release=%d); want source only", live, oldState.clones, oldState.releases)
+	}
+	if live := newState.clones - newState.releases; live != 3 {
+		t.Fatalf("new object live references after replacement = %d (AddRef=%d Release=%d); want source + factory + sink", live, newState.clones, newState.releases)
+	}
+
+	if err := ctx.Close(); err != nil { t.Fatalf("close evaluation context: %v", err) }
+	if oldState.clones != oldState.releases {
+		t.Fatalf("old object references unbalanced: AddRef=%d Release=%d", oldState.clones, oldState.releases)
+	}
+	if newState.clones != newState.releases {
+		t.Fatalf("new object references unbalanced: AddRef=%d Release=%d", newState.clones, newState.releases)
+	}
+}
