@@ -31,3 +31,13 @@ The interpreter now resolves a Class-typed `TypeReference` carrying `ProjectAlia
 A regression test registers two different projects that both declare `Widget`, exposes the first through a two-hop `FirstAlias.OwnerAlias` runtime reference path, declares a variable using that qualified path, accepts an instance from the first project, rejects an instance from the second project with `ErrObjectTypeMismatch`, and verifies that the failed assignment leaves the original object stored. This exercises the existing object-assignment identity guard with project-qualified declaration metadata.
 
 This change covers qualified Class declaration metadata and assignment identity validation. It does not yet implement a general semantic-bound type binding for every source expression, nor multi-hop class type syntax beyond the AST's explicit alias-path representation.
+
+## Follow-up: canonical semantic bindings for qualified object types
+
+The semantic binding table now has a dedicated type-reference channel (`BindType` / `LookupType`) alongside expression symbol bindings. `BindQualifiedTypeReferences` resolves explicitly project-qualified module declarations, parameters, return types, constants, UDT fields, events, and external declarations through the project reference resolver, storing the full `ResolvedType` identity. `BindQualifiedLocalTypeReferences` also walks nested procedure statement blocks and binds local Dim/Static declarations.
+
+The interpreter's declared-Class lookup now prefers this semantic result. It locates the runtime project context by the bound `ProjectIdentity`, then resolves the Class declaration there. Alias-path traversal remains as a compatibility fallback when no semantic binding exists. Class-module references where `ModuleName` equals the Class name are treated as Class declarations; references to a separate module's UDT remain outside this Class lookup.
+
+The qualified New-Class bootstrap regression now declares both a module-level and a procedure-local variable with a two-hop project-qualified Class type, asserts both semantic bindings point to the owner project's identity, and executes New assignments. This closes the semantic-to-runtime identity handoff for these qualified Class declarations.
+
+The binding pass is intentionally scoped to explicit project-qualified type references. It is not yet a complete type checker for every VBA expression, inferred variable, or unqualified imported type.
