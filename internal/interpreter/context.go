@@ -148,6 +148,7 @@ type EvaluationContext struct {
 	formatLocale             FormatLocaleProvider
 	rootVariables            *Environment
 	currentObject            runtime.Variant
+	withStack                []runtime.Variant
 	errState                 *errState
 	callDepth                int
 	projectExecution         *ProjectExecutionCoordinator
@@ -796,9 +797,50 @@ func (c *EvaluationContext) moduleMemberCell(module *moduleRuntime, name string)
 	return cell, nil
 }
 
+func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
+	if statement == nil || statement.Receiver == nil {
+		return ErrUnsupportedStatement
+	}
+	receiver, err := c.Evaluate(statement.Receiver)
+	if err != nil {
+		return err
+	}
+	if receiver.Kind() != runtime.ObjectKind && receiver.Kind() != runtime.UserDefinedKind {
+		return fmt.Errorf("%w: With expression must evaluate to an object", ErrUnsupportedExpression)
+	}
+	c.withStack = append(c.withStack, receiver.Clone())
+	defer func() {
+		c.withStack = c.withStack[:len(c.withStack)-1]
+	}()
+	return c.Execute(statement.Body)
+}
+
 func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (runtime.Variant, bool, error) {
-	if member == nil || member.Receiver == nil {
+	if member == nil {
 		return runtime.Variant{}, false, nil
+	}
+	if member.Receiver == nil {
+		if len(c.withStack) == 0 {
+			return runtime.Variant{}, false, nil
+		}
+		receiver := c.withStack[len(c.withStack)-1]
+		if receiver.Kind() == runtime.UserDefinedKind {
+			value, err := receiver.Field(member.Name)
+			return value, true, err
+		}
+		object, err := receiver.Object()
+		if err != nil {
+			return runtime.Variant{}, true, err
+		}
+		if value, handled, dispatchErr := c.readRegisteredExternalMember(object, member.Name); handled {
+			return value, true, dispatchErr
+		}
+		reader, ok := object.(runtime.MemberReader)
+		if !ok {
+			return runtime.Variant{}, true, fmt.Errorf("%w: With receiver does not expose member %s", ErrUnsupportedMember, member.Name)
+		}
+		value, err := reader.ReadMember(member.Name)
+		return value, true, err
 	}
 	identifier, ok := member.Receiver.(*ast.IdentifierExpression)
 	if !ok || identifier == nil {
@@ -3155,6 +3197,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return c.Execute(node.ElseBody)
 	case *ast.SelectStatement:
 		return c.executeSelect(node)
+	case *ast.WithStatement:
+		return c.executeWith(node)
 	case *ast.ForStatement:
 		return c.executeFor(node)
 	case *ast.DoStatement:
