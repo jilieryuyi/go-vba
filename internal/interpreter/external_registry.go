@@ -274,9 +274,9 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 		}
 	}
 	trailingConsumed := false
-	trailingDetached := false
+	trailingOwnedBySlots := false
 	defer func() {
-		if !trailingConsumed && trailingDetached {
+		if !trailingConsumed && !trailingOwnedBySlots {
 			resultErr = errors.Join(resultErr, c.closeTemporaryVariants(trailingOwned))
 		}
 	}()
@@ -295,6 +295,7 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedArgument, err)
 	}
+	trailingOwnedBySlots = true
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			_ = c.closeTemporaryVariants(externalSlotTemporaryValues(slots))
@@ -325,7 +326,7 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 			slots[parameterIndex].Value = runtime.Empty()
 		}
 	}
-	trailingDetached = true
+	trailingOwnedBySlots = false
 	variadicOffsets := make([]int, len(slots))
 	// Evaluate in source order to preserve VBA expression side effects while
 	// writing each result directly into its final parameter slot.
