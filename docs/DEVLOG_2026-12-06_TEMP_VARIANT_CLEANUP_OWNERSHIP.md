@@ -86,3 +86,13 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `802713a8` (fixture result path and end-to-end regression), `914e50f5` (use the correct Variant text accessor).
 - CI run `47597597841` (run 9511) failed both Go 1.23 jobs with no steps/log URLs. Failed jobs were re-run successfully requested, but the rerun result is not yet confirmed. No local Windows test or gofmt was run; keep the regression unverified.
 - Next: audit the complete `NativeAutomationVariantArgBuffer` build/transfer/close ordering with mixed BSTR and SAFEARRAY arguments; add a regression that fails a later argument after an earlier SAFEARRAY has transferred into the contiguous rgvarg buffer and confirms every native allocation is released once.
+
+
+## 2026-12-06 continuation — partial VARIANTARG build with transferred SAFEARRAY cleanup retry
+
+- Added `TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray` in `internal/runtime/automation_variant_windows_test.go`.
+- The test builds a three-slot contiguous `rgvarg`: first a SAFEARRAY(VARIANT) containing both scalar and BSTR elements, then a scalar BSTR, then a deliberately unsupported IDispatch argument. The first two slots are therefore fully marshalled before the trailing argument fails.
+- Injected `VariantClear` failure specifically for slot zero (the transferred SAFEARRAY). The immediate partial-build cleanup still clears later slots in reverse order, retains the failed array slot in the registered buffer cleanup callback, and `scope.Close()` retries that exact slot. Assertions verify the same native slot address is retried, the scalar BSTR is not cleared twice, reverse-order cleanup is preserved, and later scope Close is idempotent.
+- Commits: `7e0314d0` (regression), `98ae2190` (correct contiguous offset tracking in the test).
+- CI run `47597796019` (run 9515) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; keep this regression unverified.
+- Next: add the complementary case where SAFEARRAY construction itself fails after one or more elements were inserted and temporary element cleanup also fails; verify array destruction is deferred until all temporary element VARIANT obligations are discharged. Then test multiple failed rgvarg slots in a single cleanup pass and retry.
