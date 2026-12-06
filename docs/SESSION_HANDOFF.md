@@ -8,7 +8,7 @@
 - Added internal/interpreter/host_member_ownership_test.go for aliasing results, adapter errors, transient Release failures, invocation panics, Release callback panics, and registered external dispatch.
 - Devlog: docs/DEVLOG_2026-12-06_HOST_ARGUMENT_OWNERSHIP.md. Later commits 7e44408e, b5a9bf49, and 7fe30ca0 ensure borrowed Environment reads are not consumed, owned expression temporaries are released after snapshotting, and plain Host calls preserve alias-returned objects.
 - Remaining audit: deterministic disposal of persistent indexed Property Get snapshots; Host Let/Set and Property Put/PutRef ownership paths; adapter retention contract fixtures.
-- Verification is not complete. Latest observed Actions run 47667551892 had both jobs fail with steps:null and logs unavailable. No passing test claim is permitted until an actual runner exposes logs.
+- Verification is not complete. Latest observed Actions run 47667680352 had both jobs fail with steps:null and logs unavailable. No passing test claim is permitted until an actual runner exposes logs.
 
 ---
 
