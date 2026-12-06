@@ -79,10 +79,13 @@ func TestMemoryHostArgumentTransactionRegistryUnknownRequiresProofToResolve(t *t
 		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionCommitDecided, ""); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
 		t.Fatalf("Unknown -> CommitDecided error = %v", err)
 	}
-	resolved, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
-		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionAborted, "")
-	if err != nil || resolved.State != HostArgumentTransactionResolutionAborted {
-		t.Fatalf("Unknown -> proven Aborted = %+v, %v", resolved, err)
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionAborted, ""); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+		t.Fatalf("unproven Unknown -> Aborted error = %v, want invalid state", err)
+	}
+	stillUnknown, err := registry.Get("workbook", id, registryTestFingerprint)
+	if err != nil || stillUnknown.State != HostArgumentTransactionResolutionUnknown {
+		t.Fatalf("unproven abort changed record: %+v, %v", stillUnknown, err)
 	}
 }
 
@@ -208,13 +211,23 @@ func TestMemoryHostArgumentTransactionRegistryPreparedUnknownCanStillAbort(t *te
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil {
 		t.Fatal(err)
 	}
-	aborted, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
-		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionAborted, "")
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionAborted, ""); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+		t.Fatalf("unproven Unknown -> Aborted error = %v, want invalid state", err)
+	}
+	if _, err := registry.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint, HostArgumentTransactionAbortEvidence{}); !errors.Is(err, ErrHostArgumentTransactionAbortEvidenceRequired) {
+		t.Fatalf("empty abort evidence error = %v", err)
+	}
+	aborted, err := registry.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionAbortEvidence{Authority: "host-wal", Reference: "wal-checkpoint-42"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if aborted.State != HostArgumentTransactionResolutionAborted || aborted.CommitDecisionRecorded {
-		t.Fatalf("Prepared -> Unknown -> Aborted = %+v", aborted)
+		t.Fatalf("evidence-backed Unknown -> Aborted = %+v", aborted)
+	}
+	if aborted.AbortEvidenceAuthority != "host-wal" || aborted.AbortEvidenceReference != "wal-checkpoint-42" {
+		t.Fatalf("abort evidence not retained: %+v", aborted)
 	}
 }
 
