@@ -14093,3 +14093,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The fixture covers a negative lower bound, a one-element second dimension, a fractional Decimal, and the maximum negative Decimal magnitude.
 - The test closes the shared resource scope twice to assert idempotent cleanup after temporary element VARIANTs and the owning SAFEARRAY-bearing VARIANTARG are released.
 - This is a Windows/amd64 regression addition only. It is not execution-verified until a Windows runner actually executes the test and publishes logs.
+
+## 2026-12-07 continuation — SAFEARRAY partial-decode COM Release retry
+
+- Added TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure.
+- The fixture returns a valid VT_DISPATCH element first, then an unsupported VARTYPE. Rollback of the first decoded element injects a one-shot panic in IUnknown::Release.
+- The test asserts the failed Release remains owned by the caller's AutomationResourceScope, scope.Close retries it successfully, and the temporary SAFEARRAY-element VARIANT is cleared exactly once.
+- Repeated scope closure must not repeat either Release or VariantClear.
+- Windows/amd64 regression coverage only; execution must be confirmed by a runner that actually executes the Windows job.
