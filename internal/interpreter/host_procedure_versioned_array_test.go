@@ -2727,3 +2727,81 @@ func TestHostByRefInterfaceTypeKeyIsProjectQualified(t *testing.T) {
 		t.Fatalf("same-named interface declarations in different projects share Host ByRef key %q", first)
 	}
 }
+
+
+type panicAfterVersionedScalarWriteReference struct {
+	*versionedHostArgumentReference
+	panicValue any
+}
+
+func (r *panicAfterVersionedScalarWriteReference) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	r.compareCalls++
+	if expected != fmt.Sprintf("%d", r.version) {
+		return "", ErrHostArgumentVersionConflict
+	}
+	// Simulate a Host adapter that publishes the scalar value and then loses
+	// control before it can return the new version token.
+	r.value = value.Clone()
+	r.version++
+	r.writes++
+	panic(r.panicValue)
+}
+
+func TestHostProcedureScalarCASPanicPreservesEarlierArrayCompensation(t *testing.T) {
+	const moduleName = "HostScalarCASPanicAfterArrayCommit"
+	ctx, array, _ := newVersionedArrayTestFixture(
+		t,
+		moduleName,
+		"ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1",
+		true,
+	)
+	panicCause := errors.New("scalar CAS published then panicked")
+	scalar := &panicAfterVersionedScalarWriteReference{
+		versionedHostArgumentReference: &versionedHostArgumentReference{value: runtime.Long(5)},
+		panicValue: panicCause,
+	}
+
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Empty(), Reference: scalar},
+	})
+	if invokeErr == nil {
+		t.Fatal("expected scalar CAS panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(invokeErr, &writeErr) {
+		t.Fatalf("invoke error = %T %v, want HostArgumentWriteError", invokeErr, invokeErr)
+	}
+	if writeErr.InputIndex != 2 || !errors.Is(invokeErr, panicCause) {
+		t.Fatalf("write error = %#v, want scalar input 2 and original panic cause", writeErr)
+	}
+	var adapterPanic *HostArgumentAdapterPanicError
+	if !errors.As(writeErr.Cause, &adapterPanic) || adapterPanic.Operation != "CompareAndWrite" {
+		t.Fatalf("primary cause = %#v, want CompareAndWrite adapter panic", writeErr.Cause)
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 2 {
+		t.Fatalf("rollback errors = %#v, want only uncertain scalar input 2", writeErr.RollbackErrors)
+	}
+	if !errors.Is(writeErr.RollbackErrors[0].Err, panicCause) || !writeErr.StorageMayBeInconsistent() {
+		t.Fatalf("uncertain scalar commit not represented in rollback outcome: %#v", writeErr.RollbackErrors)
+	}
+
+	// The first array commit must be compensated with its post-commit token.
+	// The scalar's own outcome is unknown, so it must not be blindly retried.
+	if array.compareCalls != 2 || array.version != "v1-next-next" {
+		t.Fatalf("array CAS/version = %d/%q, want commit and compensation", array.compareCalls, array.version)
+	}
+	if !reflect.DeepEqual(array.metadata.Bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("array metadata after compensation = %#v, want original bounds", array.metadata.Bounds)
+	}
+	bounds, boundsErr := array.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(bounds, []runtime.ArrayBound{{Lower: 0, Upper: 1}}) {
+		t.Fatalf("array bounds after compensation = %#v, %v", bounds, boundsErr)
+	}
+	if scalar.compareCalls != 1 || scalar.writes != 1 {
+		t.Fatalf("scalar CAS/writes = %d/%d, want one uncertain publication", scalar.compareCalls, scalar.writes)
+	}
+	if got, _ := scalar.value.Int64(); got != 6 {
+		t.Fatalf("scalar value = %d, want adapter-published value 6", got)
+	}
+}
