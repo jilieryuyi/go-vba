@@ -25,6 +25,7 @@ type classDefinition struct {
 	withEventsTypes  map[string]string
 	defaultMember    string
 	implements       []string
+	implementsIdentities []string
 }
 
 type classInstance struct {
@@ -158,6 +159,7 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 			return err
 		}
 		definition.implements = append(definition.implements, contract.module.Name)
+		definition.implementsIdentities = append(definition.implementsIdentities, classDefinitionIdentityKey(contract.projectIdentity, contract.module.Name))
 	}
 	defaultMember, err := resolveClassDefaultMember(module.Name, module.Attributes, definition.procedures)
 	if err != nil {
@@ -883,6 +885,20 @@ func (o *classInstance) ImplementsVBAType(name string) bool {
 	}
 	for _, implemented := range o.class.implements {
 		if strings.EqualFold(implemented, name) {
+			return true
+		}
+	}
+	return false
+}
+
+ // ImplementsVBATypeIdentity checks the declaring project's canonical
+ // interface identity, not merely its project-local VBA name.
+func (o *classInstance) ImplementsVBATypeIdentity(identity string) bool {
+	if o == nil || o.class == nil || strings.TrimSpace(identity) == "" {
+		return false
+	}
+	for _, implemented := range o.class.implementsIdentities {
+		if implemented == identity {
 			return true
 		}
 	}
