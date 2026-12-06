@@ -1,3 +1,13 @@
+## 2026-12-06 — CoClass multi-interface identities and ambiguity-safe type lookup
+
+- Added public identity APIs for CoClass metadata: `ExternalDefaultInterfaceIdentity` and `ExternalImplementedInterfaceIdentities`. The latter returns default interface first, then additional non-source interfaces in declaration order; source interfaces remain separately available.
+- Added ambiguity-aware name lookup: `ExternalTypeDefinitionIdentitiesByName`, `ExternalTypeDefinitionsByName`, and strict `ExternalTypeDefinitionByName`. The legacy `ExternalTypeDefinition` remains for compatibility and should not be used when a name may collide.
+- Registration now rejects duplicate canonical TypeIdentity keys even if two declarations use different names, and rejects an identity already present in the target context during preflight.
+- Added regression coverage for CoClass default/additional/source interface identity lists, strict name ambiguity, defensive copies, and duplicate identity rejection without partial registry mutation.
+- Commits: `9a2b5377`, `7ce4d94d`, `1d3f8cbb`, `b40b20c2`, `2116f304`, `c4e63ab7`; devlog `aaa1f64f`.
+- CI run `47588280569` for the preceding CoClass test commit ended in failure with no step summaries/logs available. The current batch has not yet been verified; check Actions and do not claim tests pass without a usable run or local test execution.
+- Next: carry canonical CoClass/default-interface identities into `CoClassActivation` so host adapters can activate without name-only resolution; validate the returned host object's default and additional interface membership using exact identity evidence.
+
 ## CI observation — identity migration batch
 
 - GitHub Actions runs `47587711072` (run 9252) and `47587840057` (run 9254) both ended in failure for the Windows native Automation and Linux test jobs.
