@@ -1,7 +1,7 @@
 package govba
 
 import (
-	"strings"
+	"errors"
 	"testing"
 )
 
@@ -68,8 +68,8 @@ func TestComputeHostArgumentTransactionFingerprintRejectsInvalidInput(t *testing
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := ComputeHostArgumentTransactionFingerprint(test.input)
-			if err == nil || !strings.Contains(err.Error(), ErrInvalidHostArgumentTransaction.Error()) {
-				t.Fatalf("error = %v, want ErrInvalidHostArgumentTransaction", err)
+			if !errors.Is(err, ErrInvalidHostArgumentLocation) {
+				t.Fatalf("error = %v, want ErrInvalidHostArgumentLocation", err)
 			}
 		})
 	}
