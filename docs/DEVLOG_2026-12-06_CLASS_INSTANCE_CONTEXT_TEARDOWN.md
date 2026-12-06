@@ -69,3 +69,5 @@ Borrowed host object safety: `CloseOwnedObjectReferences` now calls `Close` only
 ## Temporary ByRef property argument ownership
 
 Host-supplied ByRef class-member arguments use detached temporary variable cells when no caller reference is supplied. These cells are now marked as temporary. After `invokeBound` completes, it releases any object references assigned into those cells; caller-backed aliases are not touched. Failed cleanup is retained on the class instance and retried during `finishDispose`, preventing the instance from being considered disposed while temporary argument references remain. Regression test: `TestTemporaryByRefPropertyArgumentReleasesAssignedObject`.
+
+Retry coverage: `TestTemporaryByRefArgumentCleanupRetriesFailedFinalRelease` verifies that a failed final release remains attached to the owner instance, can be retried, and does not execute the one-shot `Class_Terminate` callback twice.
