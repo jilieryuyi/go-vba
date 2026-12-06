@@ -3280,6 +3280,16 @@ func TestNewReferencedClassInstanceUsesOwningProjectContext(t *testing.T) {
 				ReturnType: &ast.TypeReference{Name: "Long"},
 				Body: parseStatementsForContext("Counter = Counter + 1\nIncrement = Counter"),
 			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext("Value = Counter"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Counter = newValue"),
+			},
 		},
 	}
 	if err := third.RegisterClassModule(classModule); err != nil {
@@ -3310,6 +3320,19 @@ func TestNewReferencedClassInstanceUsesOwningProjectContext(t *testing.T) {
 	if instance.context != third {
 		t.Fatal("referenced class instance was not created in its declaring project's context")
 	}
+	if err := consumer.DeclareVariable("widget", created); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.Execute(parseStatementsForContext("widget.Value = 10")); err != nil {
+		t.Fatalf("assign referenced Property Let: %v", err)
+	}
+	propertyValue, err := consumer.Evaluate(parseExpressionForContext("widget.Value"))
+	if err != nil {
+		t.Fatalf("read referenced Property Get: %v", err)
+	}
+	if got, _ := propertyValue.Int64(); got != 10 {
+		t.Fatalf("referenced Property Get = %d, want 10", got)
+	}
 	if got := instance.VBAProjectIdentity(); got != thirdProject.Identity() {
 		t.Fatalf("instance project identity = %q, want %q", got, thirdProject.Identity())
 	}
@@ -3322,11 +3345,11 @@ func TestNewReferencedClassInstanceUsesOwningProjectContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := first.Int64(); got != 1 {
-		t.Fatalf("first Increment result = %d, want 1", got)
+	if got, _ := first.Int64(); got != 11 {
+		t.Fatalf("first Increment result = %d, want 11", got)
 	}
-	if got, _ := secondResult.Int64(); got != 2 {
-		t.Fatalf("second Increment result = %d, want 2", got)
+	if got, _ := secondResult.Int64(); got != 12 {
+		t.Fatalf("second Increment result = %d, want 12", got)
 	}
 	independent, err := consumer.NewReferencedClassInstance([]string{"SecondAlias", "ThirdAlias"}, "Widget")
 	if err != nil {
