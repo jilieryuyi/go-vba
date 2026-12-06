@@ -13254,3 +13254,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This closes a concrete ownership gap: `SetField` previously stored a plain `Clone()` of the coerced value, which strips object leases and did not release a replaced owned field.
 - Latest workflow: 47643205113 completed/failure. CI step detail unavailable; test execution remains unverified.
 - Next: audit `Environment`/variable assignment and Property Let/Set mutation paths; then decide how to retain failed-release values for deterministic retry rather than merely reporting committed replacement.
+
+
+## 2026-12-06 continuation — UDT replacement release failure and environment audit
+
+- `f3df9abf` adds a committed-replacement regression for `SetField`: if releasing the previous field fails, the new field remains installed, the old release error is returned, and the replacement remains independently closable.
+- Audited `internal/interpreter/environment.go`: variable assignment already retains the complete next value before publishing it, moves a failed previous-value release into `pendingObjectCleanup`, and retries pending cleanup on later assignment and `Environment.Close`. No duplicate implementation was added.
+- Property Let/Set and class field paths continue to require targeted end-to-end tests for temporary values and setter error exits; this pass focused on the runtime's concrete `Variant.SetField` ownership hole.
+- Latest workflow: 47643336022 completed/failure. Job step details unavailable; test execution unverified.
+- Remaining design gap: runtime composite containers (`Variant` arrays and UDTs) currently report an old-value release failure after replacement but do not retain a retry queue comparable to interpreter variables. A container-level cleanup ownership design is needed before claiming full retry safety.
