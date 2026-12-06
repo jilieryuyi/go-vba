@@ -23,8 +23,9 @@ type HostArgumentTransactionDescriptor struct {
 
 // DescribeHostArgumentTransactionReference samples and validates the
 // transaction capability exactly once. It is intended for adapter-side
-// preflight and conformance checks; Session invocation does not yet negotiate
-// this capability automatically.
+// preflight and conformance checks. Session invocation also negotiates this
+// capability automatically for eligible Host ByRef calls; this helper exposes
+// the same validation contract to adapters.
 func DescribeHostArgumentTransactionReference(reference HostArgumentReference) (descriptor HostArgumentTransactionDescriptor, err error) {
 	if isNilPublicHostArgumentReference(reference) {
 		return descriptor, fmt.Errorf("%w: nil reference", ErrInvalidHostArgumentTransaction)
