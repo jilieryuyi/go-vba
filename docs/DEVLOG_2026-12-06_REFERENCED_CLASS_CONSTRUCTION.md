@@ -59,3 +59,17 @@ Added an integration regression test around `InvokePublicProcedure` using a call
 - ByVal object parameter: the referenced project's procedure mutates the same underlying instance, so the caller sees the mutation; assigning `Nothing` only rebinds the callee's local parameter slot and does not clear the caller's variable.
 
 This confirms the intended VBA distinction across project boundaries: ByVal object parameters copy the object reference, not the object; ByRef parameters alias the caller's variable cell. The new coverage is in `TestInvokePublicProcedurePreservesCrossProjectByRefObjectIdentity`.
+
+
+## Referenced-project Class object return
+
+Added `TestInvokePublicProcedureReturnsClassOwnedByReferencedProject`.
+
+A public factory Function in a referenced project returns a newly constructed, exposed Class instance. The test verifies:
+
+- The returned Variant retains Object kind after the Function activation frame closes.
+- The returned `classInstance` retains the declaring project's `EvaluationContext`.
+- Its VBA type identity remains the exact project-qualified Class identity, not a name-only identity.
+- The returned instance can be stored in the consumer context and invoked there; member dispatch still executes against the owning project.
+
+This exercises the object-return path across the project boundary independently of ByRef/ByVal argument passing. It does not yet establish source-level interface-typed factory return declarations or automatic interface projection for project-qualified Class return types.
