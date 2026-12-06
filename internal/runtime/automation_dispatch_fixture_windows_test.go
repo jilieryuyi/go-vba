@@ -1670,6 +1670,29 @@ func TestNativeAutomationQueryInterfaceFailureReleasesUnexpectedOutput(t *testin
 }
 
 
+func TestNativeAutomationReferenceCompensationRetainsFailedRelease(t *testing.T) {
+	badVTable := [...]uintptr{syscall.NewCallback(nativeFixtureQueryInterface), syscall.NewCallback(nativeFixtureAddRef), 0}
+	object := &nativeAutomationDispatchFixtureObject{vtable: uintptr(unsafe.Pointer(&badVTable[0])), references: 2}
+	pointer := uintptr(unsafe.Pointer(object))
+	cause := errors.New("synthetic wrapper adoption failure")
+	cleanupErr := cleanupNativeAutomationReferenceAfterFailure(pointer, cause)
+	if cleanupErr == nil || !errors.Is(cleanupErr, cause) {
+		t.Fatalf("compensation error = %v, want cause and failed Release", cleanupErr)
+	}
+	var retained *NativeAutomationReferenceCleanupError
+	if !errors.As(cleanupErr, &retained) { t.Fatalf("error type = %T, want *NativeAutomationReferenceCleanupError", cleanupErr) }
+	if object.references != 2 { t.Fatalf("references after failed compensation = %d, want 2", object.references) }
+	if err := retained.RetryCleanup(); err == nil { t.Fatal("RetryCleanup succeeded with NULL Release entry") }
+
+	badVTable[2] = syscall.NewCallback(nativeFixtureRelease)
+	if err := retained.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after restoring Release: %v", err) }
+	if object.references != 1 { t.Fatalf("references after compensation retry = %d, want 1", object.references) }
+	if err := retained.RetryCleanup(); err != nil { t.Fatalf("idempotent RetryCleanup: %v", err) }
+	if object.references != 1 { t.Fatal("compensation Release was repeated") }
+	runtime.KeepAlive(retained)
+	runtime.KeepAlive(object)
+	runtime.KeepAlive(badVTable)
+}
 func TestNativeAutomationQueryInterfaceRetainsUnexpectedOutputWhenReleaseFails(t *testing.T) {
 	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
 	pointer := uintptr(unsafe.Pointer(object))
