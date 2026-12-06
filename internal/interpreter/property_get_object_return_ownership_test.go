@@ -412,3 +412,127 @@ func TestIndexedPropertySetFailureReleasesPropertyGetObjectTemporary(t *testing.
 		t.Fatalf("indexed Property Set failure left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
+
+// A successful indexed Property Set must retain its own reference to an
+// object-valued Property Get result. Releasing the expression temporary must
+// not invalidate the object stored by the indexed property.
+func TestIndexedPropertySetRetainsPropertyGetObjectAfterTemporaryRelease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
+
+	factoryModule := &ast.Module{
+		Name: "IndexedSetterSuccessObjectFactory",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "Value",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = value"),
+			},
+		},
+	}
+	sinkModule := &ast.Module{
+		Name: "IndexedSetterObjectSuccessSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "mStored", Type: objectType}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set mStored = newValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set Child = mStored"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{factoryModule, sinkModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+
+	state := &environmentOwnedObjectState{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	factory, err := ctx.Evaluate(parseExpressionForContext("New IndexedSetterSuccessObjectFactory"))
+	if err != nil {
+		t.Fatalf("create factory: %v", err)
+	}
+	sink, err := ctx.Evaluate(parseExpressionForContext("New IndexedSetterObjectSuccessSink"))
+	if err != nil {
+		t.Fatalf("create sink: %v", err)
+	}
+	if err := ctx.DeclareVariable("factory", factory); err != nil {
+		t.Fatalf("declare factory: %v", err)
+	}
+	if err := ctx.DeclareVariable("sink", sink); err != nil {
+		t.Fatalf("declare sink: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = sourceObject")); err != nil {
+		t.Fatalf("initialize getter field: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set sink.Child(1) = factory.Value")); err != nil {
+		t.Fatalf("indexed Property Set should retain getter result: %v", err)
+	}
+
+	// The expression result and setter parameter are temporary; the indexed
+	// sink now owns a third durable reference alongside source and factory.
+	if live := state.clones - state.releases; live != 3 {
+		t.Fatalf("live references after successful indexed Property Set = %d (AddRef=%d Release=%d); want source + factory + sink", live, state.clones, state.releases)
+	}
+	stored, err := ctx.Evaluate(parseExpressionForContext("sink.Child(1)"))
+	if err != nil {
+		t.Fatalf("read object retained by indexed Property Set: %v", err)
+	}
+	if stored.Kind() != runtime.ObjectKind {
+		t.Fatalf("indexed Property Get result kind = %s, want Object", stored.Kind())
+	}
+	object, err := stored.Object()
+	if err != nil {
+		t.Fatalf("read retained object: %v", err)
+	}
+	if _, ok := object.(*environmentOwnedObject); !ok {
+		t.Fatalf("indexed Property Get returned %T, want environment-owned object", object)
+	}
+	if err := runtime.CloseOwnedObjectReferences(stored); err != nil {
+		t.Fatalf("release indexed Property Get result: %v", err)
+	}
+	if live := state.clones - state.releases; live != 3 {
+		t.Fatalf("live references after releasing readback temporary = %d; want three durable owners", live)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("successful indexed Property Set left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
