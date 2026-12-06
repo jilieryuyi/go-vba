@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — distinguish On Error GoTo -1 and GoTo 0
+
+- Added `TestOnErrorGoToMinusOneClearsActiveErrorButPreservesHandlerPolicy` and `TestOnErrorGoToZeroDisablesHandlerPolicy` in commits `e931f1fd` and `c4925bb2`.
+- The regressions assert the public `Err.Number` is cleared in both cases while the procedure-local policy differs: `GoTo -1` retains the named handler; `GoTo 0` disables it.
+- Added `docs/DEVLOG_2026-12-06_ON_ERROR_MINUS_ONE_VS_ZERO.md` in commit `604c0267`.
+- Validation pending: no actual test-step output has yet been observed for these tests. Do not mark them passing until a runner executes them.
+
+---
+
 ## 2026-12-06 continuation — CI verification depth
 
 - Updated `.github/workflows/ci.yml` to run uncached package tests with a coverage profile on Linux and Windows.
