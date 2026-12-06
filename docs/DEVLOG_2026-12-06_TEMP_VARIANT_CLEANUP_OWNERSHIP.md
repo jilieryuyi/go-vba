@@ -117,3 +117,12 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - CI run `47597998671` (run 9522) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; keep the test unverified.
 - Current ownership coverage now includes: partial rgvarg build after a transferred SAFEARRAY, later argument marshal failure, multiple failed buffer slots, SAFEARRAY insertion failure plus temporary VARIANT cleanup failure, and deferred array destruction until temporary cleanup succeeds.
 - Next: exercise mixed BSTR/SAFEARRAY arguments through the complete native IDispatch fixture, checking the native DISPPARAMS argument ordering and cleanup after Invoke success and failure.
+
+
+## 2026-12-06 continuation — mixed BSTR and SAFEARRAY through native IDispatch::Invoke
+
+- Extended the Windows/amd64 native dispatch fixture state with expected decoded Automation argument values. When configured, the fixture now decodes each incoming `rgvarg` using the production native VARIANT decoder and checks the complete value, not only the VARTYPE. Temporary VARIANTs created while decoding SAFEARRAY elements are closed before the fixture returns.
+- Added `TestNativeIDispatchInvokeFixtureReceivesMixedBSTRAndSafeArrayArguments`. The caller submits arguments in source order `tail BSTR`, `SAFEARRAY(VARIANT)` containing BSTR/I4/BOOL, `head BSTR`; the fixture asserts COM `rgvarg` order is reversed (`head`, array, `tail`) and checks the SAFEARRAY's lower bound and all element payloads.
+- Commits: `82483159` (fixture value inspection), `7b8e9971` (end-to-end mixed argument test), `3b1f861a` (correct expected SAFEARRAY lower bound to match VBA `Array()` zero-based construction).
+- CI run `47598248505` (run 9527) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; this test remains unverified.
+- Next: add the corresponding Invoke-failure case for mixed BSTR/SAFEARRAY inputs and verify the caller scope still releases every argument exactly once after a failed HRESULT. Then add targeted fault injection for array-element decode cleanup in the fixture, without allowing fixture-side verification to mask caller ownership bugs.
