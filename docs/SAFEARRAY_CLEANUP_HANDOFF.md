@@ -12,20 +12,21 @@ BuildNativeAutomationSafeArray 为每个待插入元素创建栈上的 native VA
 
 - BuildNativeAutomationSafeArray 在临时 VARIANT 的 scope.Own 失败时直接返回错误，不再执行第二次 VariantClear。
 - 保留 AutomationResourceScope.Own 对失败 late registration 的持有行为；后续 scope.Close() 负责重试。
-- 新增 Windows/amd64 回归测试：在第一个元素插入回调中关闭 scope，使第二个元素进入 late-registration 路径；注入第二次 VariantClear 失败，验证构建过程只尝试一次，后续 scope retry 恰好再尝试一次，成功后不重复清理。
+- 新增 Windows/amd64 回归测试：在第一个元素插入回调中关闭 scope，使第二个元素进入 late-registration 路径；第二个元素持有真实 BSTR，注入其首次 VariantClear 失败，验证构建过程不重复清理，后续 scope retry 恰好再清理一次，成功后不重复释放。
 
 ## 提交
 
 - 336c016319f3b8efb6a2811422efd35b4f653cce — 修复重复清理。
 - 054d857d977c74aa586e13918ae4dbafb47ecff0 — 增加回归测试。
 - a2e80ddd77bc02d743e27ea01d6b84bc3d0e4e3c — 精简回归测试。
+- 1af6cc83a515193470cad47e433851833032738b — 使用真实 BSTR 覆盖资源所有权路径。
 
 ## 验证状态
 
 - 本轮没有可用的 Windows/amd64 本地执行环境。
 - Push workflow run 47600306309（run 9591）报告两个 Job 均为 failure：Test (Go 1.23) 与 Windows native Automation (Go 1.23)。
 - GitHub Jobs API 返回 steps=null、logs_url=null，未提供可诊断的步骤或日志。因此该结果不能证明测试已执行，也不能归因为源码测试失败；本批仍未验证。
-- 该回归测试带有 windows && amd64 build constraint，必须在 Windows/amd64 runner 上实际执行。
+- 新增回归测试带有 windows && amd64 build constraint，必须在 Windows/amd64 runner 上实际执行。
 
 ## 下一步
 
