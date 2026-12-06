@@ -6,6 +6,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 var (
@@ -91,5 +92,24 @@ func TestEnvironmentAssignmentRetainsFailedPartialCloneCleanup(t *testing.T) {
 	}
 	if state.attempts != 2 || len(cell.pendingCloneCleanup) != 0 {
 		t.Fatalf("after Close retry: Release attempts=%d pending=%d, want 2 and 0", state.attempts, len(cell.pendingCloneCleanup))
+	}
+}
+
+func TestEvaluationContextOwnsFailedCloneCleanupUntilClose(t *testing.T) {
+	state, source := newPartialCloneCleanupSource()
+	_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+	if !errors.Is(cloneErr, errPartialCloneForEnvironment) || !errors.Is(cloneErr, errPartialCloneRelease) {
+		t.Fatalf("clone error = %v, want clone and rollback Release errors", cloneErr)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.retainPendingCloneCleanup(cloneErr)
+	if len(ctx.pendingCloneCleanup) != 1 {
+		t.Fatalf("context pending clone cleanup handles = %d, want 1", len(ctx.pendingCloneCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close retry: %v", err)
+	}
+	if state.attempts != 2 || len(ctx.pendingCloneCleanup) != 0 {
+		t.Fatalf("after context Close: Release attempts=%d pending=%d, want 2 and 0", state.attempts, len(ctx.pendingCloneCleanup))
 	}
 }
