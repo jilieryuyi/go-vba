@@ -2150,3 +2150,68 @@ func equalRetryOrder(got, want []int) bool {
 	}
 	return true
 }
+
+
+type partialCloneReleaseState struct {
+	attempts int
+	errors []error
+}
+
+type partialCloneReleaseObject struct {
+	state *partialCloneReleaseState
+}
+
+func (o *partialCloneReleaseObject) Close() error {
+	o.state.attempts++
+	if o.state.attempts <= len(o.state.errors) {
+		return o.state.errors[o.state.attempts-1]
+	}
+	return nil
+}
+
+type partialCloneErrorSource struct {
+	partial Object
+	err error
+}
+
+func (o *partialCloneErrorSource) CloneAutomationObjectReference() (Object, error) {
+	return o.partial, o.err
+}
+
+func TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError(t *testing.T) {
+	cloneErr := errors.New("clone failed after creating native wrapper")
+	releaseErr := errors.New("release of partial native wrapper failed")
+	state := &partialCloneReleaseState{errors: []error{releaseErr}}
+	partial := &partialCloneReleaseObject{state: state}
+
+	_, err := CloneOwnedObjectReferences(ObjectValue(&partialCloneErrorSource{
+		partial: partial,
+		err: cloneErr,
+	}))
+	if !errors.Is(err, cloneErr) {
+		t.Fatalf("clone error = %v, want %v", err, cloneErr)
+	}
+	if !errors.Is(err, releaseErr) {
+		t.Fatalf("clone error = %v, want partial clone Release error %v", err, releaseErr)
+	}
+	if state.attempts != 1 {
+		t.Fatalf("initial partial clone Release attempts = %d, want 1", state.attempts)
+	}
+
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) {
+		t.Fatalf("clone error %v does not expose pending partial-clone cleanup", err)
+	}
+	if retryErr := pending.Retry(); retryErr != nil {
+		t.Fatalf("retry partial clone cleanup: %v", retryErr)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("partial clone Release attempts after retry = %d, want 2", state.attempts)
+	}
+	if retryErr := pending.Retry(); retryErr != nil {
+		t.Fatalf("retry after successful partial clone cleanup: %v", retryErr)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("successfully released partial clone was released again: attempts = %d", state.attempts)
+	}
+}
