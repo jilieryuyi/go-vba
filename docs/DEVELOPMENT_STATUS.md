@@ -14306,3 +14306,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added a race-safe regression proving repeatable reads from the Begin snapshot after a competing Host write and typed stale-Commit conflict detection without overwriting the competing value.
 - Test commit: `9c4cfd3f8ff76d0ddb1b0b9d804ba25385e1ac62`; devlog commit: `34cb0a3acb560b00a9c4f12b6bdeff355aea6317`.
 - No production behavior changed. Runner-backed verification remains pending.
+
+
+## 2026-12-07 — Host transaction write-skew coverage
+
+- Added a two-location write-skew regression requiring conflict validation to include all declared read dependencies, not only staged writes.
+- Test commit: `01912bc81b6c1566f17f06b60a1262ca09abe889`; devlog commit: `5852ced2e264565fc254e2f237ad757c0bbc9aeb`.
+- No production behavior changed. CI-backed execution remains pending.
