@@ -1604,3 +1604,71 @@ func TestSetFieldReportsCommittedReplacementWhenOldReleaseFails(t *testing.T) {
 		t.Fatalf("old and replacement object releases = %d, want 2", state.releases)
 	}
 }
+
+
+type retryCloseState struct {
+	clones int
+	closes int
+	failuresRemaining int
+}
+
+type retryCloseOwnedObject struct {
+	state *retryCloseState
+}
+
+func (o *retryCloseOwnedObject) CloneAutomationObjectReference() (Object, error) {
+	o.state.clones++
+	return &retryCloseOwnedObject{state:o.state}, nil
+}
+
+func (o *retryCloseOwnedObject) Close() error {
+	o.state.closes++
+	if o.state.failuresRemaining > 0 {
+		o.state.failuresRemaining--
+		return errors.New("transient release failure")
+	}
+	return nil
+}
+
+func TestArrayReplacementRetriesPendingObjectCleanup(t *testing.T) {
+	state := &retryCloseState{failuresRemaining:1}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, ObjectValue(&retryCloseOwnedObject{state:state})); err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, ObjectValue(&ownedVariantObject{state:&ownedVariantObjectState{}})); err == nil {
+		t.Fatal("replacement should report the first old-value release failure")
+	}
+	if state.closes != 1 { t.Fatalf("first release attempts = %d, want 1", state.closes) }
+	// The next mutation must retry the pending release before replacing again.
+	if err := array.SetElement(0, Nothing()); err != nil { t.Fatalf("second replacement did not retry pending cleanup: %v", err) }
+	if state.closes != 2 { t.Fatalf("release attempts after retry = %d, want 2", state.closes) }
+	if err := CloseOwnedObjectReferences(array); err != nil { t.Fatal(err) }
+}
+
+func TestUDTFieldReplacementRetriesPendingObjectCleanupOnClose(t *testing.T) {
+	state := &retryCloseState{failuresRemaining:1}
+	record := UserDefinedValue("Record", map[string]Variant{"Payload":ObjectValue(&retryCloseOwnedObject{state:state})})
+	owned, err := CloneOwnedObjectReferences(record)
+	if err != nil { t.Fatal(err) }
+	if err := owned.SetField("Payload", Nothing()); err == nil {
+		t.Fatal("replacement should report the first old-value release failure")
+	}
+	if state.closes != 1 { t.Fatalf("first release attempts = %d, want 1", state.closes) }
+	if err := CloseOwnedObjectReferences(owned); err != nil { t.Fatalf("Close did not retry pending field cleanup: %v", err) }
+	if state.closes != 2 { t.Fatalf("release attempts after Close retry = %d, want 2", state.closes) }
+	if err := CloseOwnedObjectReferences(owned); err != nil { t.Fatal(err) }
+	if state.closes != 2 { t.Fatalf("repeated Close retried already released value: %d attempts", state.closes) }
+}
+
+func TestVariantCloneDoesNotInheritPendingCleanupOwnership(t *testing.T) {
+	state := &retryCloseState{failuresRemaining:1}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, ObjectValue(&retryCloseOwnedObject{state:state})); err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, Nothing()); err == nil { t.Fatal("expected initial release failure") }
+	borrowed := array.Clone()
+	if err := CloseOwnedObjectReferences(borrowed); err != nil { t.Fatal(err) }
+	if state.closes != 1 { t.Fatalf("borrowed clone attempted owner cleanup: %d", state.closes) }
+	if err := CloseOwnedObjectReferences(array); err != nil { t.Fatal(err) }
+	if state.closes != 2 { t.Fatalf("owner close retry count = %d, want 2", state.closes) }
+}
