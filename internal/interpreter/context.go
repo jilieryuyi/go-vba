@@ -74,6 +74,11 @@ type resumeSignal struct {
 // entry/exit an atomic save-and-restore operation instead of a collection of
 // independently maintained fields.
 type resumeExecutionState struct {
+	// Error-handler policy and active-handler status belong to one procedure
+	// activation alongside its saved recovery cursor.
+	resumeNext        bool
+	errorLabel        string
+	handlerActive     bool
 	index             int
 	continuation      []ast.Statement
 	retryContinuation []ast.Statement
@@ -147,9 +152,6 @@ type EvaluationContext struct {
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
-	resumeNext               bool
-	errorLabel               string
-	handlerActive            bool
 	resumeState              resumeExecutionState
 	pendingGoSubFrames       []goSubReturnFrame
 	executeDepth             int
@@ -2844,8 +2846,8 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	previousVariables, previousOptions := c.Variables, c.Options
 	previousModule := c.currentModule
 	previousStaticLocals, previousProcedureStatic := c.currentStaticLocals, c.currentProcedureStatic
-	previousResumeNext, previousErrorLabel := c.resumeNext, c.errorLabel
-	previousHandlerActive, previousResumeState := c.handlerActive, c.resumeState
+	previousResumeNext, previousErrorLabel := c.resumeState.resumeNext, c.resumeState.errorLabel
+	previousHandlerActive, previousResumeState := c.resumeState.handlerActive, c.resumeState
 	previousDepth := c.executeDepth
 	frameModule := ""
 	if moduleState != nil && moduleState.module != nil {
