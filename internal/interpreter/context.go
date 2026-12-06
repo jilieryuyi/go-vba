@@ -2316,6 +2316,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				}
 				ownedValue, cloneErr := runtime.CloneOwnedObjectReferences(value)
 				if cloneErr != nil {
+					c.retainPendingCloneCleanup(cloneErr)
 					return runtime.Variant{}, errors.Join(
 						fmt.Errorf("retain Host member argument %d: %w", i+1, cloneErr),
 						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
@@ -3156,6 +3157,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		// members) cannot expose a wrapper released with the local frame.
 		returned, err := runtime.CloneOwnedObjectReferences(value)
 		if err != nil {
+			c.retainPendingCloneCleanup(err)
 			return runtime.Variant{}, fmt.Errorf("retain %s return value: %w", procedure.Name, err)
 		}
 		return returned, nil
