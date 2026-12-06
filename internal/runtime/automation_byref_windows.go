@@ -82,7 +82,8 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 		}
 	}
 	if _, err := scope.Own(result.Close); err != nil {
-		_ = result.Close()
+		// Own already attempted cleanup for a closed scope. A failed late
+		// registration remains retained for a later scope.Close retry.
 		return nil, err
 	}
 	return result, nil
