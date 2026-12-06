@@ -2056,3 +2056,7 @@ Next:
 - Commits: `2419fecc`, `0a7c1593`, `c93b1d2a`, `c8289e8a`, `c76a54fd`.
 - CI run `47599294742` (run 9563) failed both Go 1.23 jobs; job metadata had no steps/log URL/runner ID and log retrieval returned 404 BlobNotFound. No run was visible yet for final commit `c76a54fd`. No local Windows test or gofmt was run; do not mark tests passed.
 - Next: inspect Actions workflow trigger/matrix, add a blocking-fixture IDispatch Invoke-vs-Close concurrency test, then model QueryInterface as an explicit typed capability.
+
+
+- Follow-up: Dispatch reference construction now also delegates to the shared `addRefNativeAutomationInterface` primitive (`62b0324c`), removing the last duplicated AddRef vtable lookup.
+- CI run `47599459997` (run 9567) again failed both Go 1.23 jobs immediately with no steps/log URL/runner ID. This is not enough evidence to attribute the failure to code or infrastructure.
