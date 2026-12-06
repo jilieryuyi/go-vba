@@ -13245,3 +13245,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Together with `94323bf2` and `d584fda7`, the retain contract now explicitly handles nil-success and partial-success-with-error outcomes.
 - Array-default coverage: `2743c729` tests successful retention/release of an unallocated array default; `1fd9fef4` injects a later element failure and verifies the default acquisition is rolled back.
 - Latest workflow status: 47642982759 completed/failure. Job step details unavailable; no test pass is claimed.
+
+
+## 2026-12-06 continuation — UDT field replacement ownership
+
+- `b4862e88` changes `Variant.SetField` to validate/coerce first, acquire the complete replacement object-reference tree transactionally, publish it only after successful acquisition, and then release the previous field value. A previous-value release error is reported as a committed replacement, matching `SetArrayAt` semantics.
+- `d028c867` adds regressions for successful object replacement (new reference retained, old reference released, new reference released on final close) and failed replacement retention (old field remains intact and owned).
+- This closes a concrete ownership gap: `SetField` previously stored a plain `Clone()` of the coerced value, which strips object leases and did not release a replaced owned field.
+- Latest workflow: 47643205113 completed/failure. CI step detail unavailable; test execution remains unverified.
+- Next: audit `Environment`/variable assignment and Property Let/Set mutation paths; then decide how to retain failed-release values for deterministic retry rather than merely reporting committed replacement.
