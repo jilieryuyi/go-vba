@@ -146,11 +146,29 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 	// index before the legacy name graph. This avoids selecting a same-named
 	// binding from a different Type Library.
 	if requestedIdentity != "" {
-		if invocations := c.externalMembersByIdentity[requestedIdentity][memberKey]; invocations != nil {
-			if bound := invocations[invokeKey]; bound != nil {
-				return bound
+		// Traverse the canonical identity graph. A host that provides an
+		// identity must never fall back to a same-named declaration from
+		// another Type Library when its exact identity has no matching member.
+		queue := []string{requestedIdentity}
+		visited := make(map[string]bool)
+		for len(queue) > 0 {
+			currentIdentity := queue[0]
+			queue = queue[1:]
+			if currentIdentity == "" || visited[currentIdentity] {
+				continue
 			}
+			visited[currentIdentity] = true
+			if invocations := c.externalMembersByIdentity[currentIdentity][memberKey]; invocations != nil {
+				if bound := invocations[invokeKey]; bound != nil {
+					return bound
+				}
+			}
+			if base := c.externalObjectBasesByIdentity[currentIdentity]; base != "" {
+				queue = append(queue, base)
+			}
+			queue = append(queue, c.externalObjectInterfacesByIdentity[currentIdentity]...)
 		}
+		return nil
 	}
 	// Breadth-first traversal gives the directly declared interface priority,
 	// then follows implemented interfaces in Type Library declaration order.
