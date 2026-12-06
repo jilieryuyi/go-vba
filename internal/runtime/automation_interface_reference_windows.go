@@ -280,9 +280,13 @@ func (reference *NativeAutomationInterfaceReference) Close() error {
 		return nil
 	}
 	reference.mu.Lock()
-	if reference.closed || reference.closing {
+	if reference.closed {
 		reference.mu.Unlock()
 		return nil
+	}
+	if reference.closing {
+		reference.mu.Unlock()
+		return ErrNativeAutomationReferenceCloseInProgress
 	}
 	pointer := reference.pointer
 	if pointer == 0 {
