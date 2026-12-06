@@ -43,3 +43,11 @@ The source changes and tests are committed, but the available GitHub Actions API
 ## Stable teardown iteration
 
 The context close path snapshots the registered instances before invoking any user termination code. A termination callback may explicitly release a peer instance, mutating the live registry; snapshot iteration ensures every originally owned instance is visited and avoids index shifts. Regression coverage: `TestContextCloseUsesStableSnapshotWhenTerminationReleasesPeer`.
+
+## VBA class object reference leases
+
+The runtime now distinguishes a borrowed Variant copy from an independently owned object reference. The `ObjectReferenceOwner` / `ObjectReferenceLease` contract is used by `CloneOwnedObjectReferences`; `Variant.Clone` deliberately drops lease ownership. `classInstance` increments its count for each lease and disposes only after the final lease is released. A failed final disposal can be retried using the same lease without decrementing twice. Nested arrays and UDTs are traversed in-place during cleanup so borrowed accessor clones do not erase lease metadata.
+
+Tests added: `TestClassInstanceObjectReferencesDisposeAfterLastOwnedLease`, `TestClassInstanceReferenceLeaseRetriesFailedFinalDisposal`, and `TestNestedArrayObjectLeaseReleasesClassInstanceReference`.
+
+Important: this is the first interpreter-owned class object lease implementation. The existing raw value returned directly by `Evaluate(New ...)` remains an unleased host-facing handle; callers that store a value through Environment storage get leases, while callers retaining raw host Variants must still use the explicit context release/ownership contract. Cross-project and cyclic-reference policy remains a follow-up.
