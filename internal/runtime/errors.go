@@ -29,6 +29,7 @@ var (
 
 // VBAErrorCatalog is the canonical set of common VBA runtime errors.
 var VBAErrorCatalog = map[int]ErrorDefinition{
+	3:   {Number: 3, Name: "ReturnWithoutGoSub", Description: "Return without GoSub"},
 	10:  {Number: 10, Name: "ArrayFixedOrLocked", Description: "This array is fixed or temporarily locked"},
 	14:  {Number: 14, Name: "OutOfStringSpace", Description: "Out of string space"},
 	16:  {Number: 16, Name: "ExpressionTooComplex", Description: "Expression too complex"},
