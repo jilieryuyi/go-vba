@@ -13726,3 +13726,5 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 提交：runtime 887e312a；测试 976d752d；开发记录 70acf7c5。
 - 尚未执行 gofmt / go test / race / vet；待真实 Runner 验证。
 - 下一步：检查 pending cleanup 并发 Retry / 新失败项合并时的生命周期竞争，以及所有者 API 的 panic 契约。
+
+- 对应 Actions run `47679330910`：Linux Go 1.23 与 Windows native Automation Job 均显示 failure，但 Jobs API 返回 `steps: null`、无日志 URL，且 run 无 artifacts；不能确认 workflow 是否执行到 Go 命令，不作测试通过或代码失败结论。
