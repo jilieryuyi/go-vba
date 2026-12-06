@@ -4146,3 +4146,37 @@ func TestExternalCoClassRejectsInvalidDefaultInterfaceFlagsAtomically(t *testing
 		})
 	}
 }
+
+
+func TestExternalTypeDefinitionAndMemberIndexesUseCanonicalIdentity(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{IDENTITY-INDEX-LIB}", Version: "2.1", LCID: "1033"},
+		Name: "IdentityIndexLibrary",
+		Types: []typelib.Type{{
+			Name: "IIdentityIndexed", GUID: "{IDENTITY-INDEX-IID}", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{Name: "IdentifyIndexed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{library}); err != nil {
+		t.Fatalf("register identity-indexed library: %v", err)
+	}
+	identity := (typelib.TypeIdentity{
+		Library: library.Identity, GUID: library.Types[0].GUID,
+		Name: library.Types[0].Name, Kind: library.Types[0].Kind,
+	}).Key()
+	host := &identityAwareExternalHost{libraryGUID: library.Identity.GUID, typeGUID: library.Types[0].GUID}
+	bound := ctx.registeredExternalMember(host, "IdentifyIndexed", typelib.InvokeMethod)
+	if bound == nil || externalBoundTypeIdentity(bound) != identity {
+		t.Fatalf("identity-indexed member lookup = %#v, want identity %q", bound, identity)
+	}
+	definition, ok := ctx.ExternalTypeDefinitionByIdentity(identity)
+	if !ok || definition.Name != "IIdentityIndexed" {
+		t.Fatalf("identity-indexed type definition = %#v, %v", definition, ok)
+	}
+	definition.Name = "MutatedCopy"
+	again, ok := ctx.ExternalTypeDefinitionByIdentity(identity)
+	if !ok || again.Name != "IIdentityIndexed" {
+		t.Fatalf("identity definition accessor did not return a defensive copy: %#v, %v", again, ok)
+	}
+}
