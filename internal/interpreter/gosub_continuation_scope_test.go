@@ -3,14 +3,12 @@ package interpreter
 import (
 	"errors"
 	"testing"
-
-	"github.com/jilieryuyi/go-vba/internal/ast"
 )
 
 func TestPendingGoSubFramesRestorePreviousScope(t *testing.T) {
 	ctx := &EvaluationContext{}
-	outer := []goSubReturnFrame{{statements: []ast.Statement{&ast.EmptyStatement{}}, pc: 7}}
-	inner := []goSubReturnFrame{{statements: []ast.Statement{&ast.EmptyStatement{}}, pc: 11}}
+	outer := []goSubReturnFrame{{pc: 7}}
+	inner := []goSubReturnFrame{{pc: 11}}
 	ctx.pendingGoSubFrames = append([]goSubReturnFrame(nil), outer...)
 
 	err := ctx.withPendingGoSubFrames(inner, func() error {
