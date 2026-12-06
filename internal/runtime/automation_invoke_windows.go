@@ -408,6 +408,13 @@ func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResour
 	if err != nil {
 		return AutomationValue{}, fmt.Errorf("invalid native SAFEARRAY bounds: %w", err)
 	}
+	// Decoding can acquire COM references while walking nested VARIANTs. A
+	// caller-provided scope is the durable owner for rollback retries; a
+	// function-local scope would become unreachable if Release/VariantClear
+	// failed while this function was returning an error.
+	if scope == nil {
+		return AutomationValue{}, fmt.Errorf("native SAFEARRAY decoding requires an Automation resource scope")
+	}
 	array := &NativeAutomationSafeArray{pointer:pointer}
 	items := make([]AutomationValue, count)
 	for i := range items {
