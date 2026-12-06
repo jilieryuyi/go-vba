@@ -2097,3 +2097,13 @@ Next:
 - Commits: 031d3dac (fix), 0d32c28c (regression test).
 - No Windows/amd64 local execution was available. Workflow lookup for the test commit returned no run at handoff time. Do not claim gofmt, compilation, or tests passed; this regression remains unverified until a functioning Windows runner executes it.
 - Next: search all scope.Own call sites for the same "Own error then explicit cleanup" anti-pattern, especially BSTR, IDispatch/IUnknown, SAFEARRAY, and ByRef owners. For every late-registration path, preserve exactly one immediate cleanup attempt and retain failed cleanup obligations for retry.
+
+
+## 2026-12-06 continuation — audit of late resource registration cleanup
+
+- Extended the late-registration audit beyond SAFEARRAYs. Found the same redundant immediate retry in BuildNativeAutomationVariantArg: after scope.Own(result.Clear) failed on a closed scope, the builder called Clear a second time even though Own had already attempted cleanup and retained failures. Removed that second call.
+- Added TestBuildNativeAutomationVariantArgClosedScopeRetriesLateBSTRCleanup. It uses a real BSTR payload, injects a transient first VariantClear failure, checks exactly one attempt during registration, then checks one successful retry on scope.Close and idempotence afterward.
+- Found the same pattern in buildNativeAutomationByRefArgument after scope.Own(result.Close). Removed the explicit second Close so the scope remains the single retry coordinator for failed late registration.
+- Commits: 031d3dac (VARIANT fix), 0d32c28c (VARIANT regression), 2b5fb0c0 (ByRef audit fix).
+- CI: run 47600518298 (run 9599) for the VARIANT regression and run 47600594125 (run 9600) for the ByRef fix both report failure in both Go 1.23 jobs. The jobs API returned steps=null/logs_url=null; direct log retrieval returned BlobNotFound. These runs provide no evidence that tests executed and do not establish a source failure. No local Windows/amd64 test or gofmt was run; both changes remain unverified.
+- Next: continue auditing every late-registration path and add focused tests where failure can be injected deterministically. Then restore actionable Windows CI before claiming native compatibility or test success.
