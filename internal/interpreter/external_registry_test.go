@@ -4802,6 +4802,79 @@ func TestSameNamedExternalInterfacesPreserveNamedByRefArguments(t *testing.T) {
 }
 
 
+func TestOptionalOutExternalParameterEndToEnd(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{OPTIONAL-OUT-END-TO-END}", Version: "1.0", LCID: "0"},
+		Name: "OptionalOutAutomation",
+		Types: []typelib.Type{{
+			Name: "IOptionalOutWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Fill", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{{
+					Name: "result", Type: "Long", Direction: typelib.DirectionOut,
+					ByReference: true, Optional: true,
+				}},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &optionalOutDispatchHost{}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("result", runtime.Long(5)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext("host.Fill()\nhost.Fill result")
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("invoke optional [out] external member: %v", err)
+	}
+	if len(host.requests) != 2 {
+		t.Fatalf("host received %d calls, want omitted and supplied calls", len(host.requests))
+	}
+	omitted := host.requests[0].Arguments
+	if len(omitted) != 1 || !omitted[0].Missing || omitted[0].Value.Kind() != runtime.MissingKind || omitted[0].ByReference || omitted[0].Reference != nil {
+		t.Fatalf("omitted optional [out] argument = %#v", omitted)
+	}
+	supplied := host.requests[1].Arguments
+	if len(supplied) != 1 || supplied[0].Missing || !supplied[0].ByReference || supplied[0].Reference == nil || supplied[0].Value.Kind() != runtime.EmptyKind {
+		t.Fatalf("supplied optional [out] argument = %#v", supplied)
+	}
+	value, err := ctx.Variables.Get("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("caller variable after [out] writeback = %v, want 42", value)
+	}
+}
+
+type optionalOutDispatchHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*optionalOutDispatchHost) VBATypeName() string { return "IOptionalOutWidget" }
+
+func (h *optionalOutDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.requests = append(h.requests, request)
+	if len(request.Arguments) != 1 {
+		return runtime.Variant{}, fmt.Errorf("got %d arguments, want 1", len(request.Arguments))
+	}
+	argument := request.Arguments[0]
+	if !argument.Missing {
+		if argument.Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("supplied [out] argument has no caller reference")
+		}
+		if err := argument.Reference.Write(runtime.Long(42)); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	return runtime.Empty(), nil
+}
+
 type sameNameNamedByRefDispatchHost struct {
 	libraryGUID string
 	lastRequest runtime.DispatchRequest
