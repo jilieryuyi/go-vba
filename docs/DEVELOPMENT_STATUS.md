@@ -1,3 +1,15 @@
+## 2026-12-06 — isolate GoSub frame snapshots across continuation boundaries
+
+- Added `cloneGoSubReturnFrames` in `execution_frame.go`. It copies each suspended frame's statement slice, label map, and PC instead of only copying the outer slice of frame structs.
+- Updated `newExecutionFrame` and all GoSub stack handoffs in `context.go` to use isolated snapshots. This covers cursor import/export, Resume's saved frames, nested continuation errors, and loop continuation replay.
+- Added `TestCloneGoSubReturnFramesIsolatesSnapshots`, which mutates a cloned PC, label namespace, and statement slice and verifies the original snapshot is unchanged.
+- Commits: `38a1c236` (clone helper and frame constructor), `ef54df0c` (all Resume/Execute handoffs), `0ce020ae` (snapshot isolation regression).
+- CI run `47621767573` again reports both Go 1.23 and Windows Automation jobs failed with `steps=null` and `logs_url=null`. This is not evidence of a code compilation failure or a passing test run; there is still no actionable runner output.
+- No local Go toolchain execution was available. The new regression and full suite remain unverified.
+- Next: inspect remaining frame-sharing paths beyond direct GoSub stack copies, then restore actionable CI and run focused Resume/GoSub tests, formatting, full tests, vet, and Windows Automation.
+
+---
+
 ## 2026-12-06 — panic-safe GoSub cursor handoff and callback signature audit
 
 - Added `TestGoSubCursorSurvivesPanicDuringContinuationExecution`. It deliberately panics inside a registered host-style builtin after a GoSub jump, checks that the deferred frame cleanup restores `executeDepth` and copies the in-flight GoSub return stack into the explicit cursor, then resumes with Return and verifies the caller frame remains intact.
