@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — Exit Sub unwinds GoSub and loop continuations
+
+- Added source-level regression `TestExitSubFromErrorHandlerUnwindsGoSubInsideForEach`: a trappable error raised in a GoSub target inside For Each is handled by the procedure handler, which exits the Sub.
+- The test asserts the GoSub tail, post-GoSub body, next enumerator item, and post-loop statement are skipped; the caller continues under its own Resume Next policy; and handler/call/execution state is restored.
+- Test commit: `6373844683a128d02eee9a42e075ebbaae81a97e`; devlog commit: `9f66a15519878b2b64d1ed6af58f2e10392df0f2`.
+- Validation is pending. The prior Actions run `47617113885` failed before runner allocation (`runner_id=0`, `steps=[]`) for both Go 1.23 jobs. Inspect the new commit's run before claiming any test result.
+
+---
+
 ## 2026-12-06 compatibility correction — normative On Error GoTo -1
 
 - Important correction: MS-VBAL §5.4.4.1 explicitly includes `On Error GoTo -1` in its grammar. The earlier statement rejecting it was incorrect; do not reintroduce that rejection.
