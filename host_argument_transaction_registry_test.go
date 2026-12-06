@@ -160,3 +160,60 @@ func TestMemoryHostArgumentTransactionRegistryZeroValueAndTokenStability(t *test
 		t.Fatalf("changed result token error = %v, want state conflict", err)
 	}
 }
+
+
+func TestMemoryHostArgumentTransactionRegistryCommitDecisionCannotBeAbortedAfterUnknown(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-commit-decision-unknown")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	decided, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !decided.CommitDecisionRecorded {
+		t.Fatal("CommitDecided must record an irreversible commit decision")
+	}
+	unknown, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unknown.State != HostArgumentTransactionResolutionUnknown || !unknown.CommitDecisionRecorded {
+		t.Fatalf("Unknown must preserve commit decision: %+v", unknown)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionAborted, ""); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+		t.Fatalf("Unknown after CommitDecided -> Aborted error = %v, want invalid state", err)
+	}
+	committed, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionCommitted, "result-after-recovery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted || !committed.CommitDecisionRecorded {
+		t.Fatalf("Unknown after CommitDecided -> Committed = %+v", committed)
+	}
+}
+
+func TestMemoryHostArgumentTransactionRegistryPreparedUnknownCanStillAbort(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-prepared-unknown-abort")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil {
+		t.Fatal(err)
+	}
+	aborted, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionAborted, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aborted.State != HostArgumentTransactionResolutionAborted || aborted.CommitDecisionRecorded {
+		t.Fatalf("Prepared -> Unknown -> Aborted = %+v", aborted)
+	}
+}
