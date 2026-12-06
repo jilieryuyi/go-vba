@@ -8,9 +8,9 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
-// A bare Resume of an outer Property Set must re-evaluate its object-valued
-// Property Get expression. The successful retry must receive the fresh
-// object created by the second getter activation, not the first temporary.
+// Bare Resume must re-evaluate an object-valued Property Get. The factory
+// retains the first result so the first and second object instances can both
+// be inspected after the failed setter frame has unwound.
 func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
@@ -30,7 +30,10 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 		Name: "ResumeRetryObjectFactory",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType},\n\t\t\t\t{Name: "firstCreated", Type: objectType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "getAttempts", Type: longType},
+				{Name: "firstCreated", Type: objectType},
+			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Value",
@@ -38,8 +41,15 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 				Body: parseStatementsForContext(
 					"getAttempts = getAttempts + 1\n" +
 						"Set Value = New ResumeRetryObjectChild\n" +
-						"Value.Value = getAttempts\\n" +\n\t\t\t\t\t"If getAttempts = 1 Then Set firstCreated = Value",
+						"Value.Value = getAttempts\n" +
+						"If getAttempts = 1 Then Set firstCreated = Value",
 				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "FirstCreated",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set FirstCreated = firstCreated"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure,
@@ -123,7 +133,8 @@ func TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet(t *testing.
 		"continued": 1,
 		"factory.Attempts": 2,
 		"sink.Attempts": 2,
-		"sink.Child.Value": 2,\n\t\t"factory.FirstCreated.Value": 1,
+		"factory.FirstCreated.Value": 1,
+		"sink.Child.Value": 2,
 	} {
 		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
 		if evalErr != nil {
