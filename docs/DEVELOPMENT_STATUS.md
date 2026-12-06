@@ -13632,3 +13632,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 提交：测试 `7c0fcd01645537ba89eaa386a8cb647a2a039e4e`；注释 `233fc21624476305dcda9e5424e072adab47829c`。
 - 尚未真实执行测试；Actions runner 分配问题待解决。
 - 开发记录：`02a3b83d20b4021fd41f49dbc285bf12e458effb`。
+
+
+---
+
+## 2026-12-07 continuation — Indexed Property ByRef caller-frame panic cleanup
+
+- 新增 `TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds`：对象型索引进入 indexed Property Get/Let ByRef 代理；callee 写入后触发 panic；验证 caller frame 清理快照、保留根环境源引用、恢复过程状态。
+- 测试提交：`9999e9302826c5b74cdfcfb45b76241793fb38fd`；开发记录：`a643373da5f3352a2697aa0c7931bba460ed1635`。
+- 未执行验证；Actions Runner 分配问题仍待解决。没有运行时改动。
+- 下一步：真实 Runner 执行该测试；随后组合一次 Release 瞬时失败并验证 Context.Close 重试。
