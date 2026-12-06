@@ -12252,3 +12252,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The fake host records DispatchRequest and returns its LibraryName. Assertions cover selected library, per-library DISPID (101 / 202), and returned Variant text.
 - Commit: 17a5848e57806ed05c46cf4c8b6e6300edb3a345.
 - GitHub Actions run 47591120253 completed with both Windows native Automation and Go 1.23 Test jobs failed. Job metadata contains no steps or log URL; downloading the Go job log returned BlobNotFound. The test outcome is therefore unverified and the failure cause is unknown; no pass is claimed.
+
+
+## 2026-12-06 — Qualified dispatch metadata assertions
+
+- Extended the same-name cross-library dispatch regression to verify the outgoing request retains canonical TypeIdentity, TypeName (`ISharedAutomation`), MemberName (`Ping`), and method InvokeKind, in addition to the selected library, per-library DISPID, and returned Variant.
+- Commit: `47b1363ee2ea3935c2e170e4b84b4922f3d3f291`.
+- CI workflow `.github/workflows/ci.yml` was inspected. The previous run's two jobs failed within 2–3 seconds, each reported `runner_id: 0`, empty `steps`, and no uploaded artifacts. This points to a failure before normal runner execution rather than an observed Go test failure, but the exact platform cause remains unknown.
+- A new push run (`47591367699`) was queued for this commit at status update time; its outcome must be checked separately.
