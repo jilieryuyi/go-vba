@@ -338,6 +338,7 @@ func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T
 			},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
+				{Name: "observed", Type: &ast.TypeReference{Name: "Long"}},
 			}},
 		},
 	}
