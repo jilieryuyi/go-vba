@@ -1193,3 +1193,27 @@ func TestProjectReferenceResolverRequiresRebuildAfterNestedReferenceMutation(t *
 		t.Fatalf("refreshed type = %#v, want terminal enum identity %q", resolved, terminal.Identity())
 	}
 }
+
+func TestProjectReferenceResolverPreservesResolverIdentityAcrossCycle(t *testing.T) {
+	first, err := project.New("CycleFirst")
+	if err != nil { t.Fatal(err) }
+	second, err := project.New("CycleSecond")
+	if err != nil { t.Fatal(err) }
+	if err := first.AddProjectReference("SecondAlias", second); err != nil { t.Fatal(err) }
+	if err := second.AddProjectReference("FirstAlias", first); err != nil { t.Fatal(err) }
+
+	root, err := BuildProjectReferenceResolver(first)
+	if err != nil { t.Fatal(err) }
+	secondResolver, err := root.ReferencedResolver("SecondAlias")
+	if err != nil { t.Fatal(err) }
+	backToRoot, err := secondResolver.ReferencedResolver("FirstAlias")
+	if err != nil { t.Fatal(err) }
+	if backToRoot != root {
+		t.Fatalf("cycle resolver identity was not reused: got %p, want root %p", backToRoot, root)
+	}
+	rootAgain, err := backToRoot.ReferencedResolver("SecondAlias")
+	if err != nil { t.Fatal(err) }
+	if rootAgain != secondResolver {
+		t.Fatalf("second cycle edge rebuilt resolver: got %p, want %p", rootAgain, secondResolver)
+	}
+}
