@@ -884,7 +884,7 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 		bounds, err := value.ArrayBounds()
 		if err != nil { _ = CloseOwnedObjectReferences(clonedDefault); return Variant{}, err }
 		if len(bounds) == 0 {
-			return Variant{kind: ArrayKind, arrayDefault: variantPointer(clonedDefault)}, nil
+			return Variant{kind: ArrayKind, arrayDefault: &clonedDefault}, nil
 		}
 		elements, err := value.Elements()
 		if err != nil { _ = CloseOwnedObjectReferences(clonedDefault); return Variant{}, err }
@@ -892,7 +892,7 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 			kind: ArrayKind,
 			array: make([]Variant, len(elements)),
 			arrayBounds: append([]ArrayBound(nil), bounds...),
-			arrayDefault: variantPointer(clonedDefault),
+			arrayDefault: &clonedDefault,
 		}
 		for i, element := range elements {
 			cloned, cloneErr := CloneOwnedObjectReferences(element)
