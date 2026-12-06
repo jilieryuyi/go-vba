@@ -1,0 +1,140 @@
+package interpreter
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+type withTestObject struct {
+	values map[string]runtime.Variant
+}
+
+func (o *withTestObject) ReadMember(name string) (runtime.Variant, error) {
+	value, ok := o.values[strings.ToLower(name)]
+	if !ok {
+		return runtime.Variant{}, ErrUnknownIdentifier
+	}
+	return value, nil
+}
+
+func (o *withTestObject) LetMember(name string, value runtime.Variant) error {
+	o.values[strings.ToLower(name)] = value
+	return nil
+}
+
+func (o *withTestObject) SetMember(name string, value runtime.Variant) error {
+	o.values[strings.ToLower(name)] = value
+	return nil
+}
+
+func TestWithExecutesImplicitMemberReadsAndAssignments(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{
+		"value": runtime.Long(10),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("target", runtime.ObjectValue(object)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"With target\n" +
+			"  result = .Value\n" +
+			"  .Value = result + 5\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute With block: %v", err)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := result.Int64(); valueErr != nil || got != 10 {
+		t.Fatalf("result = %v, %v; want 10", result, valueErr)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 15 {
+		t.Fatalf("target.Value = %v, %v; want 15", value, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries", len(ctx.withStack))
+	}
+}
+
+func TestNestedWithRestoresOuterReceiver(t *testing.T) {
+	outer := &withTestObject{values: map[string]runtime.Variant{
+		"value": runtime.Long(1),
+	}}
+	inner := &withTestObject{values: map[string]runtime.Variant{
+		"value": runtime.Long(2),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outerObject": runtime.ObjectValue(outer),
+		"innerObject": runtime.ObjectValue(inner),
+		"result": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"With outerObject\n" +
+			"  With innerObject\n" +
+			"    result = .Value\n" +
+			"    .Value = 20\n" +
+			"  End With\n" +
+			"  .Value = .Value + 4\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute nested With blocks: %v", err)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := result.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("result = %v, %v; want 2", result, valueErr)
+	}
+	outerValue, _ := outer.ReadMember("value")
+	if got, valueErr := outerValue.Int64(); valueErr != nil || got != 5 {
+		t.Fatalf("outer.Value = %v, %v; want 5", outerValue, valueErr)
+	}
+	innerValue, _ := inner.ReadMember("value")
+	if got, valueErr := innerValue.Int64(); valueErr != nil || got != 20 {
+		t.Fatalf("inner.Value = %v, %v; want 20", innerValue, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries", len(ctx.withStack))
+	}
+}
+
+func TestWithRestoresReceiverAfterBodyError(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(1)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("target", runtime.ObjectValue(object)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"With target\n" +
+			"  missingWithVariable = 1\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err == nil {
+		t.Fatal("expected unresolved variable error")
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries after error", len(ctx.withStack))
+	}
+}
