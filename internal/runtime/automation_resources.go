@@ -28,6 +28,10 @@ type automationResourceScopeCloseAttempt struct {
 	err  error
 }
 
+// ErrAutomationResourceCleanupInProgress indicates that a scope close pass
+// encountered a resource whose independent cleanup attempt is still active.
+var ErrAutomationResourceCleanupInProgress = errors.New("Automation resource cleanup is still in progress")
+
 // AutomationResource represents one cleanup obligation. Close releases the
 // resource once; Disown transfers responsibility to another owner without
 // running the cleanup callback.
@@ -133,10 +137,14 @@ func (s *AutomationResourceScope) Close() error {
 	var result error
 	var pending []*AutomationResource
 	for i := len(resources) - 1; i >= 0; i-- {
-		if err := resources[i].Close(); err != nil {
+		err := resources[i].Close()
+		if err != nil {
 			result = errors.Join(result, fmt.Errorf("Automation resource %d cleanup: %w", i, err))
-			if !resources[i].isDone() {
-				pending = append(pending, resources[i])
+		}
+		if !resources[i].isDone() {
+			pending = append(pending, resources[i])
+			if err == nil {
+				result = errors.Join(result, fmt.Errorf("Automation resource %d cleanup: %w", i, ErrAutomationResourceCleanupInProgress))
 			}
 		}
 	}
