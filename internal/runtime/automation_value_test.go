@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 	"math/big"
+	"strings"
 	"testing"
 	"time"
 )
@@ -242,6 +243,35 @@ func TestCloneOwnedAutomationValueRecursesArraysAndPreservesHostIdentity(t *test
 	}
 	if owned.closed != 1 {
 		t.Fatalf("original nested wrapper close count = %d, want 1", owned.closed)
+	}
+}
+
+func TestCloneOwnedAutomationValueReportsRollbackReleaseFailure(t *testing.T) {
+	first := &automationOwnedObjectFixture{failClose: true}
+	failing := &automationOwnedObjectFixture{failClone: true}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: first},
+			{VARTYPE: AutomationVTUnknown, Value: failing},
+		},
+	}
+	_, err := CloneOwnedAutomationValue(value)
+	if err == nil {
+		t.Fatal("expected nested clone failure")
+	}
+	if !strings.Contains(err.Error(), "fixture clone failure") {
+		t.Fatalf("clone error does not preserve the original failure: %v", err)
+	}
+	if !strings.Contains(err.Error(), "fixture close failure") {
+		t.Fatalf("clone error does not report rollback Release failure: %v", err)
+	}
+	if first.closed != 0 {
+		t.Fatalf("source object was closed during rollback: %d", first.closed)
+	}
+	if first.clones != 1 {
+		t.Fatalf("first clone attempts = %d, want 1", first.clones)
 	}
 }
 
