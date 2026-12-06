@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — nested For Resume Next regression
+
+- Added a source-level regression with an error inside an If nested in an inner For, itself nested in an outer For.
+- The test asserts that Resume Next executes the inner-loop tail once, completes the remaining inner iterations, and then completes both outer iterations: innerCount=4 and outerCount=2.
+- Both For control variables are explicitly declared under Option Explicit.
+- CI result is pending; do not treat the regression as passing until a runner executes the Go test suite.
+
+---
+
 ## 2026-12-06 continuation — complete Resume-state test migration
 
 - Migrated `resume_state_atomic_test.go` to the procedure-scoped `resumeExecutionState` aggregate: `index`, `continuation`, `retryContinuation`, and `loopContinuation`.
