@@ -151,3 +151,44 @@ func TestHostArgumentTransactionErrorReportsPartialBeginAndCloseFailure(t *testi
 			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+func TestHostArgumentTransactionErrorPreservesRollbackAndClosePanicCauses(t *testing.T) {
+	primary := errors.New("VBA execution failed")
+	rollbackFailure := errors.New("adapter rollback failed")
+	closePanic := errors.New("adapter Close panicked")
+	coordinator := &atomicHostTransactionCoordinator{
+		rollbackErr: rollbackFailure,
+		panicCloseCause: closePanic,
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: &atomicHostTransaction{owner: coordinator},
+		state: hostArgumentTransactionActive,
+	}
+
+	err := scope.finish(primary)
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError: %v", err, err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateRollbackFailed ||
+		!outcome.RollbackAttempted || outcome.RollbackSucceeded ||
+		!errors.Is(outcome.RollbackError, rollbackFailure) {
+		t.Fatalf("Rollback outcome = %#v, want retained rollback failure", outcome)
+	}
+	if !outcome.CloseAttempted || outcome.CloseSucceeded ||
+		!errors.Is(outcome.CloseError, closePanic) {
+		t.Fatalf("Close outcome = %#v, want retained Close panic", outcome)
+	}
+	for _, cause := range []error{primary, rollbackFailure, closePanic} {
+		if !errors.Is(err, cause) {
+			t.Fatalf("aggregate error %v does not preserve cause %v", err, cause)
+		}
+	}
+	if coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 ||
+		coordinator.commitCalls != 0 {
+		t.Fatalf("transaction lifecycle Commit/Rollback/Close = %d/%d/%d, want 0/1/1",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
