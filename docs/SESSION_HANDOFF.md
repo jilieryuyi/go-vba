@@ -1652,3 +1652,11 @@ Next:
 - Relevant commits: `df126ba1`, `13de7a9e`, `c1ce5e19`.
 - Run `47591644036` failed both jobs with no step/log metadata, repeating the runner-side failure signature. Do not treat this as evidence that the new Go test itself failed or passed. CI remains unverified.
 - Next: validate this test in a working Go 1.23 environment; then add Optional/Missing and `[out]` parameter coverage to the same cross-library execution path. Review `Named` metadata and ByRef writeback against the existing dispatch contract before changing production code.
+
+
+## 2026-12-06 continuation — Optional [out] call semantics
+
+- Added `TestOptionalOutExternalParameterEndToEnd` (commit `b3f1b45b`). It executes an omitted Optional [out] call and a supplied Optional [out] call through the registered external dispatch path.
+- Assertions cover Missing/no-reference semantics for omission, output-only value/no stale input for the supplied argument, and caller-variable writeback from the host.
+- CI workflow lookup for this commit had not yet returned a run at handoff time; no local execution was performed. Validate under Go 1.23 before marking this test verified.
+- Next: test Optional [in] defaults and explicit Missing in end-to-end calls, then test multiple [out]/[in,out] slots and host errors after partial writes.
