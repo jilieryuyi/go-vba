@@ -24,6 +24,18 @@ func cloneOwnedObjectReferencesSafely(value runtime.Variant) (clone runtime.Vari
 	return runtime.CloneOwnedObjectReferences(value)
 }
 
+func (c *EvaluationContext) cloneOwnedObjectReferences(value runtime.Variant) (runtime.Variant, error) {
+	clone, err := c.cloneOwnedObjectReferences(value)
+	if err == nil {
+		return clone, nil
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if errors.As(err, &pending) {
+		c.pendingCloneCleanup = append(c.pendingCloneCleanup, pending)
+	}
+	return runtime.Variant{}, err
+}
+
 // closeTemporaryVariants releases temporary object-reference graphs in reverse
 // argument order. Failed releases remain attached to the EvaluationContext so
 // Close can retry them even when the caller is unwinding a Go panic.
@@ -77,7 +89,7 @@ func (c *EvaluationContext) invokeHostMemberCall(
 		return runtime.Variant{}, errors.Join(invokeErr, rawCloseErr, argumentCloseErr)
 	}
 
-	retained, cloneErr := cloneOwnedObjectReferencesSafely(raw)
+	retained, cloneErr := c.cloneOwnedObjectReferences(raw)
 	rawCloseErr := c.closeTemporaryVariants([]runtime.Variant{raw})
 	argumentCloseErr := c.closeTemporaryVariants(arguments)
 	argumentsClosed = true
@@ -106,7 +118,7 @@ func (c *EvaluationContext) invokeHostMemberSetter(
 ) (resultErr error) {
 	owned := make([]runtime.Variant, 0, len(arguments))
 	for i, argument := range arguments {
-		clone, err := cloneOwnedObjectReferencesSafely(argument)
+		clone, err := c.cloneOwnedObjectReferences(argument)
 		if err != nil {
 			return errors.Join(
 				fmt.Errorf("retain Host setter argument %d: %w", i+1, err),
