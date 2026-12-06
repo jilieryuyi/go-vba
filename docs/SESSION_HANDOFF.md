@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — owned VT_BYREF SAFEARRAY 转换失败回滚
+
+- 新增 TestAutomationValueToVariantReleasesOwnedByRefArraySnapshotOnNestedConversionFailure：构造由 owned reference cell 管理的 SAFEARRAY，首元素为拥有独立 COM wrapper 的对象，后续 Decimal 元素超出 VBA Decimal 范围，触发递归转换失败。
+- 验证最外层 ByRef 转换会释放整个独立快照：已转换对象 wrapper 恰好 Close 一次，cell 中的源 wrapper 不会被误释放；cell 最终 Close 时源 wrapper 恰好 Close 一次。
+- 本测试覆盖此前修复的失败路径：递归转换失败后，ByRef 分支释放完整快照，而不是仅清理已转换的局部 Variant。
+- 测试提交：48236b6359c0ac64c395e09d238d6344ca17a2de。
+- 尚未执行 gofmt / go test / race / vet；CI 需要确认 Runner 是否实际启动。
+
+---
+
 ## 2026-12-07 continuation — VT_BYREF owned snapshot 清理错误传播
 
 - 修复 `AutomationValue.Validate`：当 VT_BYREF 引用实现 owned snapshot 契约时，Read 返回的独立快照必须释放；原实现 defer 调用 CloseOwnedAutomationValue 却丢弃 Release 错误。现在校验错误与快照释放错误通过 `errors.Join` 一并返回，VARTYPE 不匹配分支同样执行清理。
