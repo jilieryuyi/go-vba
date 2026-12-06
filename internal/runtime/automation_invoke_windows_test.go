@@ -748,3 +748,69 @@ func TestAutomationValueFromNativeVariantDecodesNestedSafeArrays(t *testing.T) {
 	if err := scope.Close(); err != nil { t.Fatalf("scope.Close idempotence: %v", err) }
 	if clearCalls != 2 { t.Fatalf("VariantClear repeated after close: %d", clearCalls) }
 }
+
+
+func TestAutomationValueFromNativeSafeArrayReleasesEarlierDispatchWhenLaterElementDecodeFails(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	var vtable [3]uintptr
+	vtable[1], vtable[2] = 0xA1, 0xA2
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	dispatchPointer := uintptr(unsafe.Pointer(&object[0]))
+	addRefs, releases, clearCalls := 0, 0, 0
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if function != 0xA1 || pointer != dispatchPointer { t.Fatalf("AddRef function=%#x pointer=%#x", function, pointer) }
+		addRefs++
+		return 2
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 0xA2 || pointer != dispatchPointer { t.Fatalf("Release function=%#x pointer=%#x", function, pointer) }
+		releases++
+		if releases == 1 { panic("injected first Release failure") }
+	}
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_, _, output uintptr) uintptr { *(*int32)(unsafe.Pointer(output)) = 0; return 0 }
+	safeArrayGetUBoundCall = func(_, _, output uintptr) uintptr { *(*int32)(unsafe.Pointer(output)) = 1; return 0 }
+	safeArrayGetElementCall = func(pointer, indices, output uintptr) uintptr {
+		if pointer != 0x5000 { t.Fatalf("SAFEARRAY pointer=%#x", pointer) }
+		index := *(*int32)(unsafe.Pointer(indices))
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		switch index {
+		case 0:
+			layout.vt = uint16(AutomationVTDispatch)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(dispatchPointer))
+		case 1:
+			layout.vt = uint16(AutomationVTArray | AutomationVTI4) // deliberately unsupported
+		default:
+			t.Fatalf("unexpected element index %d", index)
+		}
+		return 0
+	}
+	variantClearCall = func(pointer uintptr) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+
+	var scope AutomationResourceScope
+	_, err := automationValueFromNativeSafeArray(0x5000, &scope)
+	if err == nil { t.Fatal("decode succeeded despite unsupported second element") }
+	if addRefs != 1 { t.Fatalf("AddRef calls=%d, want 1", addRefs) }
+	if releases != 1 { t.Fatalf("initial rollback Release calls=%d, want 1", releases) }
+	if clearCalls != 0 { t.Fatalf("temporary VARIANTs cleared before scope close: %d", clearCalls) }
+
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close retry: %v", err) }
+	if releases != 2 { t.Fatalf("Release retry calls=%d, want 2", releases) }
+	if clearCalls != 2 { t.Fatalf("temporary VARIANT clear calls=%d, want 2", clearCalls) }
+	if err := scope.Close(); err != nil { t.Fatalf("idempotent scope.Close: %v", err) }
+	if releases != 2 || clearCalls != 2 { t.Fatalf("cleanup repeated: Release=%d VariantClear=%d", releases, clearCalls) }
+}
