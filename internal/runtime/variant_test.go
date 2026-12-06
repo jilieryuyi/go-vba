@@ -1236,7 +1236,7 @@ func TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership(t *testing.
 	state := &ownedVariantObjectState{}
 	array, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Nothing())
 	if err != nil { t.Fatal(err) }
-	if err := array.SetElement(0, ObjectValue(&ownedVariantObject{state:state})); err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, ObjectValue(&ownedVariantObject{state: state})); err != nil { t.Fatal(err) }
 	value := UserDefinedValueWithIdentity("Record", "record-id", map[string]Variant{
 		"Primary": ObjectValue(&ownedVariantObject{state:state}),
 		"Items": array,
@@ -1828,7 +1828,7 @@ func TestCloneRollbackReleasePanicIsRetainedForRetry(t *testing.T) {
 
 
 type concurrentReleaseState struct {
-	clones atomic.Int32
+	clones   atomic.Int32
 	releases atomic.Int32
 }
 
@@ -1848,7 +1848,7 @@ func (o *concurrentReleaseObject) Close() error {
 
 func TestSharedContainerCleanupQueueIsConcurrentSafe(t *testing.T) {
 	state := &concurrentReleaseState{}
-	owned, err := CloneOwnedObjectReferences(ObjectValue(&concurrentReleaseObject{state:state}))
+	owned, err := CloneOwnedObjectReferences(ObjectValue(&concurrentReleaseObject{state: state}))
 	if err != nil {
 		t.Fatal(err)
 	}
