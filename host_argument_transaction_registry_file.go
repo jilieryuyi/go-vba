@@ -23,10 +23,10 @@ type hostArgumentTransactionRegistryFileSnapshot struct {
 	Records []HostArgumentTransactionRegistryRecord `json:"records"`
 }
 
-// FileHostArgumentTransactionOperationRegistry persists a complete registry
-// snapshot using write-sync-rename. It coordinates goroutines through one
-// instance, but intentionally does not claim cross-process or multi-instance
-// locking. Use one instance per path in a process.
+// FileHostArgumentTransactionOperationRegistry persists complete registry
+// snapshots using write-sync-rename. Instances for the same canonical path
+// share an in-process lock and reload before every operation. Cross-process
+// locking is intentionally not provided.
 var hostArgumentTransactionFileLocks = struct {
 	sync.Mutex
 	byPath map[string]*sync.Mutex
@@ -44,9 +44,10 @@ func hostArgumentTransactionFileLock(path string) *sync.Mutex {
 }
 
 type FileHostArgumentTransactionOperationRegistry struct {
-	lock   *sync.Mutex
-	path   string
-	memory *MemoryHostArgumentTransactionOperationRegistry
+	lock           *sync.Mutex
+	path           string
+	memory         *MemoryHostArgumentTransactionOperationRegistry
+	writeSnapshot  func(path string, data []byte) (renamed bool, err error)
 }
 
 // OpenFileHostArgumentTransactionOperationRegistry opens or initializes a
@@ -69,7 +70,8 @@ func OpenFileHostArgumentTransactionOperationRegistry(path string) (*FileHostArg
 	registry := &FileHostArgumentTransactionOperationRegistry{
 		lock:   hostArgumentTransactionFileLock(absolute),
 		path:   absolute,
-		memory: NewMemoryHostArgumentTransactionOperationRegistry(),
+		memory:        NewMemoryHostArgumentTransactionOperationRegistry(),
+		writeSnapshot: writeHostArgumentTransactionRegistrySnapshot,
 	}
 	registry.lock.Lock()
 	defer registry.lock.Unlock()
@@ -150,7 +152,11 @@ func (r *FileHostArgumentTransactionOperationRegistry) persistLockedWithCommitPo
 	if err != nil {
 		return false, fmt.Errorf("govba: encode transaction registry snapshot: %w", err)
 	}
-	return writeHostArgumentTransactionRegistrySnapshot(r.path, data)
+	write := r.writeSnapshot
+	if write == nil {
+		write = writeHostArgumentTransactionRegistrySnapshot
+	}
+	return write(r.path, data)
 }
 
 func writeHostArgumentTransactionRegistrySnapshot(path string, data []byte) (bool, error) {
