@@ -1123,3 +1123,73 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 		t.Fatalf("EnumItems bounds = %#v, want 0 To 21", got)
 	}
 }
+
+
+// ProjectReferenceResolver is an immutable semantic snapshot. Mutating a
+// referenced project's graph does not mutate already-built nested resolvers;
+// callers must rebuild the root resolver to observe reference changes.
+func TestProjectReferenceResolverRequiresRebuildAfterNestedReferenceMutation(t *testing.T) {
+	terminal, err := project.New("ResolverTerminal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	terminal.GUID = "{RESOLVER-TERMINAL}"
+	if _, err := terminal.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "TerminalMode", Members: []*ast.EnumMember{{Name: "Ready"}}},
+		},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	intermediate, err := project.New("ResolverIntermediate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	intermediate.GUID = "{RESOLVER-INTERMEDIATE}"
+	consumer, err := project.New("ResolverConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{RESOLVER-CONSUMER}"
+	if err := consumer.AddProjectReference("Intermediate", intermediate); err != nil {
+		t.Fatal(err)
+	}
+
+	initialResolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initialNested, err := initialResolver.ReferencedResolver("Intermediate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := intermediate.AddProjectReference("Terminal", terminal); err != nil {
+		t.Fatal(err)
+	}
+
+	// The previously-created nested resolver remains a snapshot and cannot
+	// unexpectedly observe graph mutations behind its back.
+	if _, err := initialNested.ResolveQualifiedType("Terminal", "Types", "TerminalMode"); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("old nested resolver observed a later reference mutation: %v", err)
+	}
+	if again, err := initialResolver.ReferencedResolver("Intermediate"); err != nil || again != initialNested {
+		t.Fatalf("nested resolver cache changed unexpectedly: got=%p want=%p err=%v", again, initialNested, err)
+	}
+
+	// Rebuilding from the root project observes the updated reference graph.
+	refreshedResolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := refreshedResolver.ResolveQualifiedTypePath(
+		[]string{"Intermediate", "Terminal"}, "Types", "TerminalMode",
+	)
+	if err != nil {
+		t.Fatalf("fresh resolver did not observe newly-added nested reference: %v", err)
+	}
+	if resolved.Kind != EnumType || resolved.ProjectIdentity != terminal.Identity() {
+		t.Fatalf("refreshed type = %#v, want terminal enum identity %q", resolved, terminal.Identity())
+	}
+}
