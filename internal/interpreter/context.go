@@ -2314,7 +2314,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
 					)
 				}
-				ownedValue, cloneErr := runtime.CloneOwnedObjectReferences(value)
+				ownedValue, cloneErr := c.cloneOwnedObjectReferences(value)
 				if cloneErr != nil {
 					c.retainPendingCloneCleanup(cloneErr)
 					return runtime.Variant{}, errors.Join(
