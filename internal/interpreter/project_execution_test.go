@@ -253,6 +253,75 @@ func TestRegisterProjectReferenceRoutesAndSharesExecutionCoordinator(t *testing.
 	}
 }
 
+
+func TestSourceLevelTransitiveProjectQualifiedCallPreservesByRefAndProjectScope(t *testing.T) {
+	third := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := third.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Calls", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Bump", ast.FunctionProcedure,
+			[]*ast.Parameter{{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}}},
+			&ast.TypeReference{Name: "Long"},
+			"value = value + 1\nCalls = Calls + 1\nBump = value"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	second := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := second.RegisterProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+	if caller.projectExecution != second.projectExecution || second.projectExecution != third.projectExecution {
+		t.Fatal("transitive project contexts do not share one execution coordinator")
+	}
+
+	client := &ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "Counter", Type: &ast.TypeReference{Name: "Long"}}}},
+		procedure("Run", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"Run = SecondAlias.ThirdAlias.Api.Bump(Counter)"),
+	}}
+	if err := caller.RegisterModule(client); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := caller.Evaluate(parseExpressionForContext("Run()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := result.Int64(); got != 1 {
+		t.Fatalf("Run result = %d, want 1", got)
+	}
+	counter, _ := caller.modules["client"].variables.Get("Counter")
+	if got, _ := counter.Int64(); got != 1 {
+		t.Fatalf("caller Counter = %d, want ByRef write-through value 1", got)
+	}
+	calls, _ := third.modules["api"].variables.Get("Calls")
+	if got, _ := calls.Int64(); got != 1 {
+		t.Fatalf("terminal project Calls = %d, want 1", got)
+	}
+}
+
+func TestResolveReferencedProjectPathRejectsRuntimeReferenceCycle(t *testing.T) {
+	first := NewEvaluationContext(semantic.ModuleOptions{})
+	second := NewEvaluationContext(semantic.ModuleOptions{})
+	third := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := first.RegisterProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.RegisterProjectReference("Third", third); err != nil {
+		t.Fatal(err)
+	}
+	if err := third.RegisterProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.resolveReferencedProjectPath([]string{"Second", "Third", "First"}); !errors.Is(err, semantic.ErrCyclicProjectReference) {
+		t.Fatalf("runtime path error = %v, want semantic.ErrCyclicProjectReference", err)
+	}
+}
+
 func TestProjectExecutionCoordinatorEnforcesSharedCallDepth(t *testing.T) {
 	coordinator := NewProjectExecutionCoordinator()
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
