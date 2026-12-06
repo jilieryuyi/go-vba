@@ -265,6 +265,12 @@ func TestContextCloseDoesNotDisposeAnotherContextsClassInstances(t *testing.T) {
 		t.Fatal(err)
 	}
 	instance := object.(*classInstance)
+	if err := first.ReleaseObject(value); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("foreign ReleaseObject error = %v, want ErrUnsupportedArgument", err)
+	}
+	if instance.disposed || len(second.classInstances) != 1 {
+		t.Fatal("foreign context was able to dispose the instance")
+	}
 	if err := first.Close(); err != nil {
 		t.Fatalf("close first context: %v", err)
 	}
