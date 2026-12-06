@@ -97,3 +97,7 @@ Commit `84777606` adds two integration regressions in `internal/interpreter/prop
 - `TestPropertySetUnknownNamedIndexDoesNotEvaluateIndexOrValueExpressions`
 
 Both calls put a side-effecting function in the first positional index and then provide an unknown named index. Property Set additionally uses a side-effecting object-valued final assignment expression. The expected result is `ErrNamedArgumentNotFound` with the shared side-effect counter unchanged at zero. This verifies that structural argument planning rejects the call before evaluating any index or final value expression.
+
+## CI status for invalid named-index preflight batch
+
+The test commit `84777606` triggered workflow run `47627341662` (run 10259). Both Go 1.23 jobs concluded failure, but the Jobs API returned `steps: null` and no per-job log URLs. There is no actionable compiler or test output, so this batch remains unverified and the workflow conclusion alone is not evidence of a source-level failure.
