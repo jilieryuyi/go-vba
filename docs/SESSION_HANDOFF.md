@@ -3434,3 +3434,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - GitHub Actions runs for this branch continue to report failure, but the GitHub job API provides no steps/log URLs and the log endpoint returns 404. Local tests have not been run in this environment; do not claim validation passed.
 
 - Additional ownership correction: `CloseOwnedObjectReferences` no longer calls `Close` on an arbitrary borrowed host object. Only a Variant carrying an explicit object lease or `objectOwned` marker may release a wrapper. Added `TestCloseOwnedObjectReferencesDoesNotCloseBorrowedHostObject`. Commits: `06c664da`, `cfdef22b`.
+
+## 2026-12-06 continuation — temporary ByRef property argument ownership
+
+- Host-bound ByRef class-member arguments now mark detached temporary variable cells explicitly. Caller-backed ByRef cells are not marked and remain borrowed aliases.
+- `classInstance.invokeBound` cleans temporary argument cells after the procedure activation has completed, including when the procedure returns an error or panics during unwinding. If a setter assigns an object into a temporary ByRef cell, its owned lease is released at call exit.
+- Failed cleanup is retained in `classInstance.pendingArgumentCells`; `finishDispose` retries those cells and does not mark the instance disposed while any remain.
+- Added `TestTemporaryByRefPropertyArgumentReleasesAssignedObject`.
+- Commits: `49f359da`, `a3138c6f`, `7edebc84`.
+- CI/local validation must be checked separately; no test-pass claim without execution evidence.
