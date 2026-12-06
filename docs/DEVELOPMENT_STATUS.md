@@ -1,3 +1,12 @@
+## 2026-12-07 continuation — block Context.Close during Host ByRef callbacks
+
+- `EvaluationContext.Close` now treats `hostArgumentInvocationActive` as an active execution boundary, returning `ErrResetDuringExecution` instead of tearing down the context from inside a Host adapter callback.
+- This closes a lifecycle hole specific to Host lease release callbacks: without the guard, an adapter could close the context before a failing release callback's retry handle was transferred to the context, leaving a cleanup obligation attached to an already-closed context.
+- Added `TestEvaluationContextCloseRejectsCallFromHostLeaseReleaseCallback`, which attempts Close from the release callback, verifies the context remains open and the lease is released, then closes the context successfully after the Host invocation returns.
+- Commits: Close execution guard `1f3d219885ef69a3f2cbd29967bdadf069bb1ad7`; regression test `b01f5bca7069e06fa35eb19c5c06f9c824f8d473`.
+- No local test execution is claimed; verify CI runner assignment and executed steps.
+
+---
 ### CI check for this continuation
 
 - Actions run `47687066751` for main head `512c71eb` completed with both Go 1.23 Linux test and Windows native Automation jobs unassigned (`runner_id=0`, `steps=[]`). No test process ran; this is not a code test failure and does not verify the changes.
