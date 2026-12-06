@@ -1216,6 +1216,57 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 // ProjectReferenceResolver is an immutable semantic snapshot. Mutating a
 // referenced project's graph does not mutate already-built nested resolvers;
 // callers must rebuild the root resolver to observe reference changes.
+
+func TestAnalyzeProjectSemanticsBindsTransitiveQualifiedMemberToAST(t *testing.T) {
+	third := referenceProject(t, "BindingThird", "PublicAPI", "ExternalFunc", ast.PublicAccess)
+	second, err := project.New("BindingSecond")
+	if err != nil { t.Fatal(err) }
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil { t.Fatal(err) }
+	consumer, err := project.New("BindingConsumer")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("SecondAlias", second); err != nil { t.Fatal(err) }
+
+	identifier := &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "SecondAlias"}
+	firstHop := &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver: identifier, Name: "ThirdAlias"}
+	moduleHop := &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver: firstHop, Name: "PublicAPI"}
+	qualified := &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver: moduleHop, Name: "ExternalFunc"}
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Run", Kind: ast.SubProcedure,
+		Body: []ast.Statement{
+			&ast.ExpressionStatement{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Expression: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: qualified,
+				},
+			},
+		},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{procedure},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	binding, ok := analysis.Bindings.Lookup(qualified)
+	if !ok {
+		t.Fatal("qualified AST member has no semantic binding")
+	}
+	if binding.Kind != QualifiedMemberBinding || binding.Symbol == nil {
+		t.Fatalf("qualified binding = %#v", binding)
+	}
+	if binding.Symbol.Name != "ExternalFunc" || binding.Symbol.ProjectIdentity != third.Identity() {
+		t.Fatalf("binding lost declaring symbol identity: %#v", binding.Symbol)
+	}
+	if _, ok := analysis.Bindings.Lookup(identifier); !ok {
+		t.Fatal("reference alias identifier has no lexical binding")
+	}
+}
+
 func TestProjectReferenceResolverRequiresRebuildAfterNestedReferenceMutation(t *testing.T) {
 	terminal, err := project.New("ResolverTerminal")
 	if err != nil {
