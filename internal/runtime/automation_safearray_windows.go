@@ -168,7 +168,9 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	result := &NativeAutomationSafeArray{pointer: pointer}
 	resource, err := scope.Own(result.Close)
 	if err != nil {
-		_ = result.Close()
+		// Own already attempted cleanup. If that cleanup failed, the scope
+		// retains the resource for a later Close retry; retrying here would
+		// invoke SafeArrayDestroy twice in the same construction path.
 		return nil, err
 	}
 	result.resource = resource
