@@ -258,3 +258,36 @@ func TestCompleteNativeEXCEPINFOFailedDeferredFillRemainsCleanupOwned(t *testing
 		t.Fatal("scope did not release BSTRs populated by failed deferred fill")
 	}
 }
+
+
+func TestCompleteNativeEXCEPINFOOnlyRunsDeferredFillForDISPException(t *testing.T) {
+	originalFill := deferredEXCEPInfoFillCall
+	defer func() { deferredEXCEPInfoFillCall = originalFill }()
+	calls := 0
+	deferredEXCEPInfoFillCall = func(callback, pointer uintptr) uintptr {
+		calls++
+		return 0
+	}
+	for _, hr := range []uint32{0, 0x80004005, 0x80020005, 0x80020009} {
+		info := nativeEXCEPINFOLayout{pfnDeferredFillIn: 0x1234}
+		err := completeNativeEXCEPINFOForHRESULT(hr, &info)
+		if hr == automationDISPExceptionHRESULT {
+			if err != nil {
+				t.Fatalf("DISP_E_EXCEPTION deferred fill: %v", err)
+			}
+			if info.pfnDeferredFillIn != 0 {
+				t.Fatalf("DISP_E_EXCEPTION callback pointer=%#x, want cleared", info.pfnDeferredFillIn)
+			}
+		} else {
+			if err != nil {
+				t.Fatalf("HRESULT %#x should not invoke deferred fill: %v", hr, err)
+			}
+			if info.pfnDeferredFillIn != 0x1234 {
+				t.Fatalf("HRESULT %#x changed callback pointer to %#x", hr, info.pfnDeferredFillIn)
+			}
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("deferred callback calls=%d, want exactly 1 for DISP_E_EXCEPTION", calls)
+	}
+}
