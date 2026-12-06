@@ -16,6 +16,12 @@ func (p *Parser) ParseStatements() ([]ast.Statement, []source.Diagnostic) {
 	return statements, append([]source.Diagnostic(nil), p.diagnostics...)
 }
 
+func (p *Parser) applyCurrentErlLine(statement ast.Statement) {
+	if lineNode, ok := statement.(ast.ErlLineNode); ok {
+		lineNode.SetErlLine(p.currentErlLine)
+	}
+}
+
 func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
 	previousErlLine := p.currentErlLine
 	defer func() { p.currentErlLine = previousErlLine }()
@@ -35,9 +41,7 @@ func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
 					p.currentErlLine = 0
 				}
 			}
-			if lineNode, ok := stmt.(ast.ErlLineNode); ok {
-				lineNode.SetErlLine(p.currentErlLine)
-			}
+			p.applyCurrentErlLine(stmt)
 			statements = append(statements, stmt)
 		} else if !p.atStatementBoundary(stop) {
 			// A failed statement may have consumed only its prefix. Discard the
@@ -570,11 +574,13 @@ func (p *Parser) parseIfStatement() ast.Statement {
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
 		var body []ast.Statement
 		if stmt := p.parseStatement(); stmt != nil {
+			p.applyCurrentErlLine(stmt)
 			body = append(body, stmt)
 		}
 		var elseBody []ast.Statement
 		if p.matchKeyword("else") {
 			if stmt := p.parseStatement(); stmt != nil {
+				p.applyCurrentErlLine(stmt)
 				elseBody = append(elseBody, stmt)
 			}
 		}
