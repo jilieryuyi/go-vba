@@ -154,3 +154,93 @@ func TestAutomationResourceScopeConcurrentCloseWaitsForCleanup(t *testing.T) {
 		t.Fatal("concurrent Close did not complete")
 	}
 }
+
+
+func TestAutomationResourceRetriesCleanupAfterFailure(t *testing.T) {
+	wantErr := errors.New("transient release failure")
+	attempts := 0
+	resource := &AutomationResource{cleanup: func() error {
+		attempts++
+		if attempts == 1 {
+			return wantErr
+		}
+		return nil
+	}}
+	if err := resource.Close(); !errors.Is(err, wantErr) {
+		t.Fatalf("first Close error = %v, want transient failure", err)
+	}
+	if resource.isDone() {
+		t.Fatal("resource marked done after failed cleanup")
+	}
+	if err := resource.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if !resource.isDone() || attempts != 2 {
+		t.Fatalf("done=%v attempts=%d, want true and 2", resource.isDone(), attempts)
+	}
+	if err := resource.Close(); err != nil || attempts != 2 {
+		t.Fatalf("Close after success: err=%v attempts=%d", err, attempts)
+	}
+}
+
+func TestAutomationResourceScopeRetriesFailedCleanup(t *testing.T) {
+	wantErr := errors.New("transient SAFEARRAY destroy failure")
+	attempts := 0
+	var scope AutomationResourceScope
+	_, err := scope.Own(func() error {
+		attempts++
+		if attempts == 1 {
+			return wantErr
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := scope.Close(); !errors.Is(err, wantErr) {
+		t.Fatalf("first scope Close error = %v, want transient failure", err)
+	}
+	if attempts != 1 {
+		t.Fatalf("cleanup attempts after first Close = %d, want 1", attempts)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("second scope Close retry: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("cleanup attempts after retry = %d, want 2", attempts)
+	}
+	if err := scope.Close(); err != nil || attempts != 2 {
+		t.Fatalf("third scope Close: err=%v attempts=%d", err, attempts)
+	}
+}
+
+func TestAutomationResourceScopeKeepsFailedResourcesWhileReleasingOthers(t *testing.T) {
+	wantErr := errors.New("first resource transient failure")
+	attempts := 0
+	var order []string
+	var scope AutomationResourceScope
+	_, _ = scope.Own(func() error {
+		order = append(order, "retry")
+		attempts++
+		if attempts == 1 {
+			return wantErr
+		}
+		return nil
+	})
+	_, _ = scope.Own(func() error {
+		order = append(order, "release-once")
+		return nil
+	})
+	if err := scope.Close(); !errors.Is(err, wantErr) {
+		t.Fatalf("first Close error = %v, want transient failure", err)
+	}
+	if !reflect.DeepEqual(order, []string{"release-once", "retry"}) {
+		t.Fatalf("first cleanup order = %v", order)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if !reflect.DeepEqual(order, []string{"release-once", "retry", "retry"}) {
+		t.Fatalf("cleanup order after retry = %v", order)
+	}
+}
