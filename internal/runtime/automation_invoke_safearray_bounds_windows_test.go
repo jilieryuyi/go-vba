@@ -249,7 +249,7 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure
 	runtime.KeepAlive(vtable)
 }
 
-func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRollsBackReferences(t *testing.T) {
+func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseFailure(t *testing.T) {
 	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
 	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
 	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
@@ -315,6 +315,7 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRollsBackReference
 	nativeCOMReleaseCall = func(function, pointer uintptr) {
 		if function != 3 || pointer != objectPointer { t.Errorf("unexpected Release(%#x, %#x)", function, pointer) }
 		releases++
+		if releases == 1 { panic("injected nested COM Release failure") }
 	}
 	variantClearCall = func(address uintptr) uintptr {
 		clears++
@@ -339,15 +340,16 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRollsBackReference
 		t.Fatalf("temporary VARIANTs cleared before scope Close=%d, want 0", clears)
 	}
 	if err := scope.Close(); err != nil {
-		t.Fatalf("close nested SAFEARRAY element VARIANTs: %v", err)
+		t.Fatalf("scope Close should retry nested COM Release and clear temporary VARIANTs: %v", err)
 	}
+	if releases != 2 { t.Fatalf("nested COM Release attempts=%d, want 2", releases) }
 	if clears != 3 {
 		t.Fatalf("temporary VARIANT clear count=%d, want outer array element + inner dispatch element + failing outer element (3)", clears)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("idempotent scope Close: %v", err)
 	}
-	if addRefs != 1 || releases != 1 || clears != 3 {
+	if addRefs != 1 || releases != 2 || clears != 3 {
 		t.Fatalf("cleanup repeated: AddRef=%d Release=%d VariantClear=%d", addRefs, releases, clears)
 	}
 	runtime.KeepAlive(object)
