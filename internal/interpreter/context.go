@@ -64,6 +64,7 @@ type resumeExecutionState struct {
 	continuation      []ast.Statement
 	retryContinuation []ast.Statement
 	loopContinuation  func(skipFault bool) error
+	withStack         []runtime.Variant
 }
 
 // resumeContinuationError carries statements that follow a fault inside a
@@ -73,6 +74,7 @@ type resumeContinuationError struct {
 	cause     error
 	remaining []ast.Statement
 	retry     []ast.Statement
+	withStack []runtime.Variant
 }
 
 func (e *resumeContinuationError) Error() string {
@@ -812,7 +814,12 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
 	defer func() {
 		c.withStack = c.withStack[:len(c.withStack)-1]
 	}()
-	return c.Execute(statement.Body)
+	err = c.Execute(statement.Body)
+	var continuation *resumeContinuationError
+	if errors.As(err, &continuation) {
+		continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
+	}
+	return err
 }
 
 func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (runtime.Variant, bool, error) {
@@ -2882,6 +2889,15 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	}
 	switch node := statement.(type) {
 	case *ast.BlockStatement:
+		// Preserve the exact With receivers captured at the original fault.
+		savedWithStack := c.resumeState.withStack
+		c.resumeState.withStack = nil
+		if len(savedWithStack) > 0 {
+			c.withStack = append(c.withStack, savedWithStack...)
+			defer func() {
+				c.withStack = c.withStack[:len(c.withStack)-len(savedWithStack)]
+			}()
+		}
 		// Run synthetic continuation blocks through Execute so failures inside
 		// a resumed tail preserve their own remaining statements while unwinding.
 		return c.Execute(node.Statements)
@@ -4953,6 +4969,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			if nestedContinuation != nil {
 				c.resumeState.continuation = nestedContinuation.remaining
 				c.resumeState.retryContinuation = nestedContinuation.retry
+				c.resumeState.withStack = append([]runtime.Variant(nil), nestedContinuation.withStack...)
 			}
 			c.resumeState.index, c.handlerActive = pc, true
 			pc = target
