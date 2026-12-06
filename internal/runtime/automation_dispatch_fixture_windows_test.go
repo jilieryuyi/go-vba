@@ -1454,6 +1454,58 @@ func TestNativeAutomationUnknownReferenceReleaseLookupFailureCanRetry(t *testing
 }
 
 
+func TestNativeAutomationReferenceAllowsOnlyOneOwningScope(t *testing.T) {
+	t.Run("IUnknown", func(t *testing.T) {
+		object:=newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{}); pointer:=uintptr(unsafe.Pointer(object)); defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		reference,err:=NewNativeAutomationUnknownReference(pointer);if err!=nil{t.Fatal(err)}
+		var first,second AutomationResourceScope
+		if err:=reference.Register(&first);err!=nil{t.Fatal(err)}
+		if err:=reference.Register(&first);err==nil{t.Fatal("duplicate registration in same scope succeeded")}
+		if err:=reference.Register(&second);err==nil{t.Fatal("registration in second scope succeeded")}
+		if err:=first.Close();err!=nil{t.Fatal(err)}
+		if reference.Pointer()!=0||object.references!=1{t.Fatalf("pointer=%#x refs=%d, want 0/1",reference.Pointer(),object.references)}
+		if err:=second.Close();err!=nil{t.Fatal(err)};runtime.KeepAlive(reference);runtime.KeepAlive(object)
+	})
+	t.Run("IDispatch", func(t *testing.T) {
+		object:=newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{});pointer:=uintptr(unsafe.Pointer(object));defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		reference,err:=NewNativeAutomationDispatchReference(pointer);if err!=nil{t.Fatal(err)}
+		var first,second AutomationResourceScope
+		if err:=reference.Register(&first);err!=nil{t.Fatal(err)}
+		if err:=reference.Register(&first);err==nil{t.Fatal("duplicate registration in same scope succeeded")}
+		if err:=reference.Register(&second);err==nil{t.Fatal("registration in second scope succeeded")}
+		if err:=first.Close();err!=nil{t.Fatal(err)}
+		if reference.Pointer()!=0||object.references!=1{t.Fatalf("pointer=%#x refs=%d, want 0/1",reference.Pointer(),object.references)}
+		if err:=second.Close();err!=nil{t.Fatal(err)};runtime.KeepAlive(reference);runtime.KeepAlive(object)
+	})
+	t.Run("generic interface", func(t *testing.T) {
+		object:=newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{});pointer:=uintptr(unsafe.Pointer(object));defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		dispatch,err:=NewNativeAutomationDispatchReference(pointer);if err!=nil{t.Fatal(err)}
+		reference,err:=dispatch.QueryInterface(NativeAutomationInterfaceID{Data1:0x12345678,Data2:0x9abc,Data3:0xdef0,Data4:[8]byte{1,2,3,4,5,6,7,8}});if err!=nil{t.Fatal(err)}
+		var first,second AutomationResourceScope
+		if err:=reference.Register(&first);err!=nil{t.Fatal(err)}
+		if err:=reference.Register(&first);err==nil{t.Fatal("duplicate registration in same scope succeeded")}
+		if err:=reference.Register(&second);err==nil{t.Fatal("registration in second scope succeeded")}
+		if err:=first.Close();err!=nil{t.Fatal(err)}
+		if reference.Pointer()!=0||object.references!=2{t.Fatalf("pointer=%#x refs=%d, want 0/2",reference.Pointer(),object.references)}
+		if err:=dispatch.Close();err!=nil{t.Fatal(err)};if err:=second.Close();err!=nil{t.Fatal(err)}
+		runtime.KeepAlive(reference);runtime.KeepAlive(dispatch);runtime.KeepAlive(object)
+	})
+}
+
+func TestNativeAutomationReferenceLateScopeRegistrationRetainsRetry(t *testing.T) {
+	object:=newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{});pointer:=uintptr(unsafe.Pointer(object));defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	reference,err:=NewNativeAutomationDispatchReference(pointer);if err!=nil{t.Fatal(err)}
+	var closedScope,otherScope AutomationResourceScope
+	if err:=closedScope.Close();err!=nil{t.Fatal(err)}
+	reference.mu.Lock();reference.activeCalls++;reference.mu.Unlock()
+	if err:=reference.Register(&closedScope);err==nil{t.Fatal("late registration with failed cleanup unexpectedly succeeded")}
+	if err:=reference.Register(&otherScope);err==nil{t.Fatal("reference with retained late cleanup registered in another scope")}
+	if reference.Pointer()!=pointer||object.references!=2{t.Fatalf("pointer=%#x refs=%d, want source retained",reference.Pointer(),object.references)}
+	reference.mu.Lock();reference.activeCalls--;reference.mu.Unlock()
+	if err:=closedScope.Close();err!=nil{t.Fatalf("retry late scope cleanup: %v",err)}
+	if reference.Pointer()!=0||object.references!=1{t.Fatalf("after retry pointer=%#x refs=%d, want 0/1",reference.Pointer(),object.references)}
+	if err:=otherScope.Close();err!=nil{t.Fatal(err)};runtime.KeepAlive(reference);runtime.KeepAlive(object)
+}
 func TestNativeAutomationQueryInterfacePinsSourceDuringReentrantCallback(t *testing.T) {
 	t.Run("IUnknown", func(t *testing.T) {
 		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
