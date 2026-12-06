@@ -6,6 +6,12 @@ import (
 	"sync"
 )
 
+// AutomationReference is the minimal storage contract retained by a VT_BYREF descriptor.
+type AutomationReference interface {
+	Identity() string
+	Read() (AutomationValue, uint64, error)
+}
+
 // AutomationReferenceCell is a stable, platform-neutral storage cell for a
 // COM VT_BYREF argument. Multiple parameter descriptors that refer to the
 // same native location must share this cell (and therefore its identity).
