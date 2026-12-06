@@ -528,7 +528,11 @@ func (e *Environment) Close() error {
 	// Persistent indexed l-value proxies belong to the activation/environment
 	// in which they were created. Release them after local cells so a proxy
 	// cannot outlive the variables and object references it was evaluated from.
-	pendingLValues := e.lvalueCleanup[:0]
+	// Use a fresh backing slice: appending to e.lvalueCleanup[:0] while
+	// iterating it backwards can overwrite entries that have not yet been
+	// visited, causing successful snapshots to be skipped or failed ones
+	// to be retried twice in the same Close call.
+	pendingLValues := make([]runtime.Variant, 0, len(e.lvalueCleanup))
 	for i := len(e.lvalueCleanup) - 1; i >= 0; i-- {
 		value := e.lvalueCleanup[i]
 		if err := closeOwnedObjectReferencesSafely(value); err != nil {
