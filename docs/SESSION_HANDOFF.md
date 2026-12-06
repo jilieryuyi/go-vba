@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — UDT field ByRef panic unwind
+
+- Added nested UDT-field ByRef mutation followed by Host panic; verifies the caller's UDT field retains the committed write and procedure state is restored.
+- Commits: `672675be`, `a14038ae`; see `docs/DEVLOG_2026-12-06_BYREF_PANIC_UNWIND_RETRY.md`.
+- Not execution-verified (Actions runner allocation failure).
+- Next: Host indexed-property l-value panic unwind and cleanup retry interaction.
+
+---
+
 ## 2026-12-06 continuation — ByRef panic unwind and repeated activation retry
 
 - Added nested array-element ByRef mutation followed by Host panic; asserts the completed write remains in caller storage and all procedure state unwinds.
