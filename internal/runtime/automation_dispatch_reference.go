@@ -19,6 +19,15 @@ type AutomationDispatchReferenceBinding struct {
 	initial       Variant
 }
 
+// DispatchReferenceLifecycle is an optional capability for references whose
+// validity is tied to an invocation, transaction, or native resource scope.
+// Implementations should return an error once the reference can no longer be
+// safely read or written. RetryCompensation checks this capability before
+// invoking Write, so expired references remain pending without unsafe access.
+type DispatchReferenceLifecycle interface {
+	ValidateDispatchReference() error
+}
+
 // AutomationDispatchReferenceSet retains one binding per distinct caller
 // storage location and maps every ByRef argument slot to its shared binding.
 // Aliases are identified with DispatchReferenceIdentity when available;
@@ -163,6 +172,11 @@ func (s *AutomationDispatchReferenceSet) RetryCompensation() error {
 	// that order so retries continue to restore caller storage in reverse.
 	for i := 0; i < len(s.compensationPending); i++ {
 		binding := s.compensationPending[i]
+		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
+			result = errors.Join(result, fmt.Errorf("retry restore Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err))
+			failures = append(failures, binding)
+			continue
+		}
 		if err := binding.Reference.Write(binding.initial.Clone()); err != nil {
 			result = errors.Join(result, fmt.Errorf("retry restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 			failures = append(failures, binding)
@@ -228,4 +242,20 @@ func isNilDispatchReference(reference DispatchReference) bool {
 	default:
 		return false
 	}
+}
+
+// validateDispatchReferenceLifecycle checks optional reference lifetime
+// metadata. A panic is converted to an ordinary error so adapter callbacks do
+// not escape the runtime's compensation error path.
+func validateDispatchReferenceLifecycle(reference DispatchReference) (err error) {
+	lifecycle, ok := reference.(DispatchReferenceLifecycle)
+	if !ok {
+		return nil
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("lifecycle validation panicked: %v", recovered)
+		}
+	}()
+	return lifecycle.ValidateDispatchReference()
 }
