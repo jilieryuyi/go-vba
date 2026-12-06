@@ -362,3 +362,47 @@ func TestNativeAutomationByRefInitializeOutputRetainsSafeArrayWhenDestroyFails(t
 	if calls != 2 { t.Fatalf("SafeArrayDestroy calls = %d, want 2", calls) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationByRefSyncRetainsRejectedDispatchUntilReleaseSucceeds(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-rejected-dispatch", AutomationValue{VARTYPE: AutomationVTDispatch})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDispatch)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	// A non-NULL object pointer with a NULL vtable is safely rejected by the
+	// adapter before any COM method call. The release seam models the
+	// compensating Release failing once and succeeding on retry.
+	var invalidObject [2]uintptr
+	pointer := uintptr(unsafe.Pointer(&invalidObject[0]))
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	original := releaseNativeAutomationByRefDispatchCall
+	defer func() { releaseNativeAutomationByRefDispatchCall = original }()
+	releases := 0
+	releaseNativeAutomationByRefDispatchCall = func(got uintptr) error {
+		if got != pointer { t.Fatalf("Release pointer = %#x, want %#x", got, pointer) }
+		releases++
+		if releases == 1 { return fmt.Errorf("injected Release failure") }
+		return nil
+	}
+
+	if err := argument.Sync(); err == nil {
+		t.Fatal("Sync accepted an IDispatch pointer with a NULL vtable")
+	}
+	if got := uintptr(binary.LittleEndian.Uint64(storage)); got != pointer {
+		t.Fatalf("dispatch pointer after failed compensating Release = %#x, want retained %#x", got, pointer)
+	}
+	if err := argument.Sync(); err == nil {
+		t.Fatal("Sync accepted an IDispatch pointer with a NULL vtable on retry")
+	}
+	if got := binary.LittleEndian.Uint64(storage); got != 0 {
+		t.Fatalf("dispatch pointer after successful compensating Release = %#x, want NULL", got)
+	}
+	if releases != 2 { t.Fatalf("compensating Release calls = %d, want 2", releases) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
