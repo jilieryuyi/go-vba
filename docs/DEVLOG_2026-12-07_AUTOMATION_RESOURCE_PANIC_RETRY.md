@@ -27,3 +27,9 @@ This change hardens the platform-neutral Automation cleanup primitive used for C
 ## Follow-up edge cases
 
 Extended coverage for non-error panic payloads and resources registered after their scope has already closed. A late registration whose immediate cleanup panics must remain reachable in the closed scope's pending list; a later `Close` retries only that failed cleanup. This also verifies that the panic wrapper is not limited to `error` panic values.
+
+## Owned ByRef snapshot cleanup follow-up
+
+A second ownership edge case was found in `AutomationOwnedReferenceCell.closeSnapshot`: when adopting a snapshot failed validation, fallback cleanup ran directly. If a nested COM leaf then failed Release, the error was returned but no owner retained the retry obligation.
+
+The cell now stores failed fallback cleanup scopes separately from adopted-value owners. `RetryCleanup` drains both queues, keeps failed scopes reachable, and preserves cleanup work queued reentrantly while callbacks execute. A regression test uses an invalid nested SAFEARRAY snapshot with a transient object Release failure and verifies that retry releases the leaf exactly once after success.
