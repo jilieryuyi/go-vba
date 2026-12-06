@@ -1630,5 +1630,5 @@ Next:
 
 - Added full registered-member invocation coverage for the same-name interface scenario. Two host instances with distinct TypeIdentity values invoke Ping through invokeRegisteredExternalMember; the test checks the outgoing DispatchRequest LibraryName and per-library DISPID and validates the returned Variant.
 - Commit: 17a5848e57806ed05c46cf4c8b6e6300edb3a345.
-- Actions run 47591120253 was queued when last checked. Poll it and inspect job logs before treating the test as verified.
+- Actions run 47591120253 completed with both jobs failed. The jobs response contained no steps/logs; fetch_workflow_job_logs for the Go job returned BlobNotFound. Cause remains unknown; do not claim test success. Next inspect workflow configuration/runner diagnostics or restore a working CI log path before adding more test scope.
 - Next: if CI passes, expand to argument binding and ByRef/Optional semantics for same-name interfaces; if it fails, diagnose and fix the exact failure first.
