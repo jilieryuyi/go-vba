@@ -14320,3 +14320,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added multi-location snapshot regression: reads after a competing atomic Host publication must remain on the original Begin snapshot, and stale read-only Commit must conflict.
 - Test commit: `57ca58be8dd549b4382054544b41b08843287890`; devlog commit: `52a924bf6bc45c11d073e521dbd894d4f8c91cdf`.
 - Adapter conformance coverage only; no production code changed. CI-backed execution remains pending.
+
+
+## 2026-12-07 — mixed scalar/array transaction conflict coverage
+
+- Added public Host Procedure invocation regression for conflicts at either scalar or array location after both writes have been staged.
+- Verifies all-or-nothing publication across locations and preservation of array value/metadata as one pair.
+- Test commit: `5733931fefa145db329955ae44d165804a92e9a6`; devlog commit: `534abd1460d835bc4d1b10116dcf1031ceec211c`; Adapter matrix commit: `5ad86cd4678485fac1f8785e4d7e3c998d64540f`.
+- No production code changed. Runner-backed validation is pending.
