@@ -1,3 +1,11 @@
+## 2026-12-06 continuation — Resume Next followed by nested GoSub Exit Do
+
+- Added `TestResumeNextThenExitDoFromNestedGoSubTargetUnwindsBothFrames` in `internal/interpreter/gosub_resume_next_nested_exit_do_test.go` (test commit `5a8d5d9c666bee8eb73bdb7311cca203f012cfa0`).
+- The regression mirrors the nested GoSub/Resume Next/Exit For scenario with a Do While loop. It verifies the resumed inner target can exit the enclosing Do, both GoSub Return paths and their tails are abandoned, code after the loop and in the caller runs, and handler/procedure/Resume/loop/GoSub state is clean.
+- The regression is committed; CI execution and logs are not yet available for confirmation.
+
+---
+
 ## 2026-12-06 continuation — Resume Next followed by nested GoSub Exit For
 
 - Added `TestResumeNextThenExitForFromNestedGoSubTargetUnwindsBothFrames` in `internal/interpreter/gosub_resume_next_nested_exit_for_test.go` (test commit `4dc0bc7a24b135330a94807ccf5142b2b42d8afe`).
