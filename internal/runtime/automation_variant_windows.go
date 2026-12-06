@@ -146,9 +146,9 @@ func (value *NativeAutomationVariantArg) Clear() error {
 	if err := procVariantClear.Find(); err != nil {
 		return err
 	}
-	hr, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&value.layout)))
+	hr := variantClearCall(uintptr(unsafe.Pointer(&value.layout)))
 	runtime.KeepAlive(value)
-	if int32(hr) < 0 {
+	if int32(uint32(hr)) < 0 {
 		return fmt.Errorf("VariantClear failed with HRESULT %#x", uint32(hr))
 	}
 	value.initialized = false
