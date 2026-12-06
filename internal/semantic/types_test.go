@@ -756,7 +756,7 @@ func TestProjectScopesBuildResolvedUDTFieldDescriptors(t *testing.T) {
 
 func TestUDTFieldDescriptorRejectsInvalidArrayStorageMetadata(t *testing.T) {
 	field := UDTFieldDescriptor{
-		Name: "Items", Type: ResolvedType{Name: "Long", Kind: IntrinsicType},
+		Name: "Items", Type: ResolvedType{Name: "Long", Kind: IntrinsicType}, TypeResolved: true,
 		StorageKind: UDTFieldStorageInline,
 		Array: &ArrayTypeDescriptor{
 			Element: ResolvedType{Name: "Long", Kind: IntrinsicType},
@@ -765,5 +765,34 @@ func TestUDTFieldDescriptorRejectsInvalidArrayStorageMetadata(t *testing.T) {
 	}
 	if err := field.Validate(); !errors.Is(err, ErrInvalidTypeIdentity) {
 		t.Fatalf("Validate error = %v, want ErrInvalidTypeIdentity", err)
+	}
+}
+
+
+func TestProjectScopesRetainsUDTFieldsWithUnresolvedTypes(t *testing.T) {
+	model, _ := project.New("UnresolvedField")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Record",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Missing", Type: &ast.TypeReference{Name: "NoSuchType"}},
+				},
+			},
+		},
+	}, "Types.bas")
+	if err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatalf("scope construction must retain unresolved declarations for diagnostics: %v", err)
+	}
+	descriptors := scopes.LookupTypesByName("Record")
+	if len(descriptors) != 1 || len(descriptors[0].Fields) != 1 {
+		t.Fatalf("unexpected UDT descriptor: %#v", descriptors)
+	}
+	field := descriptors[0].Fields[0]
+	if field.TypeResolved || field.ResolutionError == "" {
+		t.Fatalf("unresolved field state was not preserved: %#v", field)
 	}
 }
