@@ -4951,6 +4951,56 @@ func TestExternalOptionalArgumentHolesPreserveFollowingArguments(t *testing.T) {
 	}
 }
 
+
+func TestExternalInvalidArgumentShapesFailBeforeEvaluationOrDispatch(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-INVALID-ARGUMENT-SHAPES}", Version: "1.0", LCID: "0"},
+		Name: "ExternalInvalidArgumentShapes",
+		Types: []typelib.Type{{
+			Name: "IArgumentShapeWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Combine", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{
+					{Name: "first", Type: "Long", Direction: typelib.DirectionIn},
+					{Name: "second", Type: "Long", Direction: typelib.DirectionIn, Optional: true},
+				},
+			}},
+		}},
+	}
+	for _, source := range []struct {
+		name string
+		call string
+	}{
+		{name: "unknown named argument", call: "host.Combine(NextValue(), unknown:=1)"},
+		{name: "duplicate named argument", call: "host.Combine(first:=NextValue(), FIRST:=2)"},
+		{name: "positional after named argument", call: "host.Combine(first:=1, NextValue())"},
+	} {
+		t.Run(source.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+			host := &optionalPairDispatchHost{}
+			if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+			if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+			module := &ast.Module{Declarations: []ast.Declaration{
+				procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+					"sequence = sequence + 1\nNextValue = sequence"),
+			}}
+			if err := ctx.RegisterModule(module); err != nil { t.Fatal(err) }
+			if err := ctx.Execute(parseStatementsForContext(source.call)); err == nil {
+				t.Fatalf("%s: expected argument binding error", source.name)
+			}
+			if len(host.requests) != 0 {
+				t.Fatalf("%s dispatched despite invalid argument shape: %#v", source.name, host.requests)
+			}
+			value, err := ctx.Resolve("sequence")
+			if err != nil { t.Fatal(err) }
+			if got, _ := value.Int64(); got != 0 {
+				t.Fatalf("%s evaluated an argument before rejecting the call: sequence = %d, want 0", source.name, got)
+			}
+		})
+	}
+}
+
 type optionalPairDispatchHost struct {
 	requests []runtime.DispatchRequest
 }
