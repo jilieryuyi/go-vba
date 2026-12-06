@@ -923,6 +923,16 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				seenObjectTypes[key] = true
 				baseType := externalType.BaseType
 				baseIdentity := ""
+				if strings.TrimSpace(baseType) != "" {
+					for typeIndex := range library.Types {
+						candidate := &library.Types[typeIndex]
+						if normalizeIdentifier(candidate.Name) == normalizeIdentifier(baseType) &&
+							(candidate.Kind == typelib.KindInterface || candidate.Kind == typelib.KindDispatch) {
+							baseIdentity = typeIdentityFor(candidate)
+							break
+						}
+					}
+				}
 				if externalType.Kind == typelib.KindCoClass {
 					defaultReference := externalType.DefaultInterfaceRef
 					if defaultReference == nil && strings.TrimSpace(externalType.DefaultInterface) != "" {
@@ -1361,6 +1371,16 @@ func (c *EvaluationContext) ExternalSourceInterfaces(coClassName string) []strin
 	return append([]string(nil), names...)
 }
 
+
+// ExternalSourceInterfaceIdentities returns the canonical identities of a
+// CoClass's source interfaces. Source interfaces are deliberately kept out of
+// the ordinary inherited-member graph.
+func (c *EvaluationContext) ExternalSourceInterfaceIdentities(coClassIdentity string) []string {
+	if c == nil || strings.TrimSpace(coClassIdentity) == "" {
+		return nil
+	}
+	return append([]string(nil), c.externalSourceInterfacesByIdentity[strings.TrimSpace(coClassIdentity)]...)
+}
 
 // ExternalTypeDefinitionByIdentity returns a defensive snapshot selected
 // by the canonical typelib.TypeIdentity.Key(). Unlike the legacy name-based
