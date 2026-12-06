@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — repeated Resume retry inside GoSub
+
+- Added `TestResumeRetryReentersHandlerInsideGoSubAndReturnsOnce` in `internal/interpreter/gosub_resume_retry_reentry_test.go` (test commit `df36909c15a6b4839d56507f66a3fd5a04ff061b`).
+- A GoSub target faults on division by zero. The first handler retries the same statement without changing the divisor, forcing a second error and handler re-entry; the second handler repairs the divisor and retries successfully.
+- Assertions verify exactly two handler entries, one execution of the target tail, exactly one GoSub return/caller continuation, correct result, and no leaked procedure or Resume/GoSub state.
+- This regression is committed but not confirmed by a successful CI execution; current workflow jobs do not expose usable step logs.
+
+---
+
 ## 2026-12-06 continuation — Resume Next followed by nested GoSub Exit Do
 
 - Added `TestResumeNextThenExitDoFromNestedGoSubTargetUnwindsBothFrames` in `internal/interpreter/gosub_resume_next_nested_exit_do_test.go` (test commit `5a8d5d9c666bee8eb73bdb7311cca203f012cfa0`).
