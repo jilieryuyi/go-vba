@@ -49,6 +49,18 @@ type AutomationOwnedObjectReference interface {
 	Close() error
 }
 
+// automationValueHasOwnedObjectReference reports whether a value graph
+// contains native COM wrappers with explicit independent ownership.
+func automationValueHasOwnedObjectReference(value AutomationValue) bool {
+	if _, ok := value.Value.(AutomationOwnedObjectReference); ok { return true }
+	if values, ok := value.Value.([]AutomationValue); ok {
+		for _, element := range values {
+			if automationValueHasOwnedObjectReference(element) { return true }
+		}
+	}
+	return false
+}
+
 // CloneOwnedAutomationValue duplicates every explicitly owned native object
 // reference in a value, including nested SAFEARRAY elements. Ordinary Host
 // objects remain identity-preserving references. VT_BYREF descriptors retain
