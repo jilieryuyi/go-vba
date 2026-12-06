@@ -151,6 +151,7 @@ type objectReferenceCleanupState struct {
 	pending  []Variant
 	draining bool
 	closing  bool
+	mutating bool
 }
 
 func (state *objectReferenceCleanupState) beginClose() error {
@@ -159,11 +160,33 @@ func (state *objectReferenceCleanupState) beginClose() error {
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	if state.closing || state.draining {
+	if state.closing || state.draining || state.mutating {
 		return ErrObjectReferenceReleaseInProgress
 	}
 	state.closing = true
 	return nil
+}
+
+func (state *objectReferenceCleanupState) beginMutation() error {
+	if state == nil {
+		return nil
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.closing || state.draining || state.mutating {
+		return ErrObjectReferenceReleaseInProgress
+	}
+	state.mutating = true
+	return nil
+}
+
+func (state *objectReferenceCleanupState) endMutation() {
+	if state == nil {
+		return
+	}
+	state.mu.Lock()
+	state.mutating = false
+	state.mu.Unlock()
 }
 
 func (state *objectReferenceCleanupState) endClose() {
@@ -185,19 +208,23 @@ func (state *objectReferenceCleanupState) retain(value Variant) {
 }
 
 func (state *objectReferenceCleanupState) drain() error {
-	return state.drainPending(false)
+	return state.drainPending(false, false)
 }
 
 func (state *objectReferenceCleanupState) drainForClose() error {
-	return state.drainPending(true)
+	return state.drainPending(true, false)
 }
 
-func (state *objectReferenceCleanupState) drainPending(allowClosing bool) error {
+func (state *objectReferenceCleanupState) drainForMutation() error {
+	return state.drainPending(false, true)
+}
+
+func (state *objectReferenceCleanupState) drainPending(allowClosing, allowMutation bool) error {
 	if state == nil {
 		return nil
 	}
 	state.mu.Lock()
-	if state.draining || (state.closing && !allowClosing) {
+	if state.draining || (state.closing && !allowClosing) || (state.mutating && !allowMutation) {
 		state.mu.Unlock()
 		return ErrObjectReferenceReleaseInProgress
 	}
@@ -419,7 +446,11 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 		}
 	}
 	state := v.cleanupState()
-	pendingErr := state.drain()
+	if err := state.beginMutation(); err != nil {
+		return err
+	}
+	defer state.endMutation()
+	pendingErr := state.drainForMutation()
 	if errors.Is(pendingErr, ErrObjectReferenceReleaseInProgress) {
 		return pendingErr
 	}
@@ -907,7 +938,11 @@ func (v *Variant) SetField(name string, value Variant) error {
 				return err
 			}
 			state := v.cleanupState()
-			pendingErr := state.drain()
+			if err := state.beginMutation(); err != nil {
+				return err
+			}
+			defer state.endMutation()
+			pendingErr := state.drainForMutation()
 			if errors.Is(pendingErr, ErrObjectReferenceReleaseInProgress) {
 				return pendingErr
 			}
