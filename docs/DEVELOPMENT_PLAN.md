@@ -1,3 +1,13 @@
+## 2026-12-06 — Resume Next then nested GoSub Exit Do
+
+- [x] Cover Err.Raise in an inner GoSub target inside an outer GoSub and Do While.
+- [x] Resume Next into the inner target and execute Exit Do.
+- [x] Assert both GoSub return frames are abandoned and no stale recovery state remains.
+- [x] Assert post-loop/caller execution and procedure-frame cleanup.
+- [ ] Run focused interpreter tests and full Go 1.23 test/vet suites on an allocated runner.
+
+---
+
 ## 2026-12-06 — Resume Next then nested GoSub Exit For
 
 - [x] Cover an error raised from an inner GoSub target inside an outer GoSub and For Each.
