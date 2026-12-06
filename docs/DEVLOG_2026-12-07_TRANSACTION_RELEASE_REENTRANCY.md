@@ -56,3 +56,7 @@ Added `TestAutomationOwnedValueCloseWaitsForAllConcurrentSnapshots`, covering tw
 ## Follow-up: propagate owned VT_BYREF snapshot cleanup failures
 
 `AutomationValue.Validate` previously deferred `CloseOwnedAutomationValue(current)` for owned VT_BYREF snapshots but discarded the Release error. It now joins validation and cleanup errors, including base-type mismatch. `AutomationValueToVariant` now closes owned ByRef snapshots on type mismatch, validation failure, or conversion failure; successful conversion transfers the cloned references to the returned Variant for caller cleanup. Added `TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure` and `TestAutomationValueToVariantClosesOwnedByRefSnapshotOnTypeMismatch`. Commits: `8a25a1df`, `121d87bb`, `82d8de08`, `1c82ab58`. No local Go validation performed.
+
+## Owned VT_BYREF SAFEARRAY nested conversion failure
+
+Added TestAutomationValueToVariantReleasesOwnedByRefArraySnapshotOnNestedConversionFailure. The test builds an owned ByRef SAFEARRAY whose first element is an explicitly owned COM wrapper and whose following Decimal value exceeds VBA Decimal range. Recursive conversion fails after visiting the object. The outer ByRef conversion must close the complete independent snapshot exactly once while leaving the cell's original wrapper untouched; closing the cell then releases the original exactly once. Test commit: 48236b6359c0ac64c395e09d238d6344ca17a2de. No local Go tests or formatting commands were run.
