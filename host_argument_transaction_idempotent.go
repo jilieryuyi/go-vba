@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 // ErrHostArgumentTransactionIdempotencyUnsupported indicates that a caller
@@ -97,7 +98,7 @@ func sampleIdempotentCoordinatorIdentity(coordinator HostArgumentTransactionCoor
 			err = fmt.Errorf("%w: coordinator identity callback panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
 		}
 	}()
-	identity = coordinator.Identity()
+	identity = strings.TrimSpace(coordinator.Identity())
 	if identity == "" {
 		return "", fmt.Errorf("%w: coordinator identity is empty", ErrInvalidHostArgumentTransaction)
 	}
