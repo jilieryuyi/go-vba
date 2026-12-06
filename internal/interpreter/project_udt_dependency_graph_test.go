@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -1207,5 +1208,106 @@ func TestImportReferencedUserTypeGraphRejectsDeepPrivateDependencyAtomically(t *
 		if identity := context.userTypeIdentity(name); identity != "" {
 			t.Errorf("failed graph import leaked identity for %s: %q", name, identity)
 		}
+	}
+}
+
+
+func TestImportReferencedUserTypeGraphRejectsMutualCycleAtomically(t *testing.T) {
+	library, err := project.New("MutualCycleLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{MUTUAL-CYCLE-LIBRARY}"
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "First",
+				Fields: []*ast.VariableDeclarator{{Name: "Next", Type: &ast.TypeReference{Name: "Second"}}},
+			},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Second",
+				Fields: []*ast.VariableDeclarator{{Name: "Previous", Type: &ast.TypeReference{Name: "First"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatalf("add mutually-referencing UDT declarations: %v", err)
+	}
+
+	consumer, err := project.New("MutualCycleConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{MUTUAL-CYCLE-CONSUMER}"
+	if err := consumer.AddProjectReference("CycleLib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+
+	err = context.ImportReferencedUserTypeGraphFromResolver(resolver, "CycleLib", "Types", "First")
+	if err == nil {
+		t.Fatal("expected mutually recursive UDT dependency graph to be rejected")
+	}
+	if !strings.Contains(strings.ToLower(err.Error()), "cyclic") {
+		t.Fatalf("cycle error = %v, want an explicit cyclic dependency diagnostic", err)
+	}
+	if len(context.userTypes) != 0 || len(context.userTypeIdentities) != 0 {
+		t.Fatalf("failed cyclic graph import leaked staged declarations: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
+	}
+}
+
+func TestImportReferencedUserTypeGraphRejectsSelfCycleAtomically(t *testing.T) {
+	library, err := project.New("SelfCycleLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{SELF-CYCLE-LIBRARY}"
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Node",
+				Fields: []*ast.VariableDeclarator{{Name: "Child", Type: &ast.TypeReference{Name: "Node"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatalf("add self-referencing UDT declaration: %v", err)
+	}
+
+	consumer, err := project.New("SelfCycleConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{SELF-CYCLE-CONSUMER}"
+	if err := consumer.AddProjectReference("SelfCycleLib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+
+	err = context.ImportReferencedUserTypeGraphFromResolver(resolver, "SelfCycleLib", "Types", "Node")
+	if err == nil {
+		t.Fatal("expected self-referencing UDT dependency graph to be rejected")
+	}
+	if !strings.Contains(strings.ToLower(err.Error()), "cyclic") {
+		t.Fatalf("self-cycle error = %v, want an explicit cyclic dependency diagnostic", err)
+	}
+	if len(context.userTypes) != 0 || len(context.userTypeIdentities) != 0 {
+		t.Fatalf("failed self-cycle import leaked staged declarations: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
 	}
 }
