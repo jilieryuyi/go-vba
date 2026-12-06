@@ -78,8 +78,36 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			return nil, ErrInvalidAssignment
 		}
 		if member, ok := node.Callee.(*ast.MemberExpression); ok {
-			if member == nil || member.Receiver == nil {
+			if member == nil {
 				return nil, ErrInvalidAssignment
+			}
+			if member.Receiver == nil {
+				if len(c.withStack) == 0 {
+					return nil, ErrInvalidAssignment
+				}
+				receiver := c.withStack[len(c.withStack)-1]
+				if receiver.Kind() == runtime.UserDefinedKind {
+					if len(c.withCellStack) == 0 || c.withCellStack[len(c.withCellStack)-1] == nil {
+						return nil, fmt.Errorf("%w: With UDT receiver is not an assignable storage location", ErrUnsupportedMember)
+					}
+					field, fieldErr := c.udtFieldCell(c.withCellStack[len(c.withCellStack)-1], member.Name)
+					if fieldErr != nil {
+						return nil, fieldErr
+					}
+					return c.arrayElementCellFromBase(member.Name, field, node.Arguments)
+				}
+				object, objectErr := receiver.Object()
+				if objectErr != nil {
+					return nil, objectErr
+				}
+				if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
+					return cell, cellErr
+				}
+				indices, indexErr := c.evaluateIndexedArguments(node.Arguments)
+				if indexErr != nil {
+					return nil, indexErr
+				}
+				return indexedMemberCell(object, member.Name, indices)
 			}
 			if moduleIdentifier, isModule := member.Receiver.(*ast.IdentifierExpression); isModule {
 				if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
