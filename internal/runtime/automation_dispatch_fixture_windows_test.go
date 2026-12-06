@@ -42,6 +42,8 @@ type nativeAutomationDispatchFixtureState struct {
 	resultArray uintptr
 	resultValue *AutomationValue
 	expectedValues []AutomationValue
+	invokeEntered chan struct{}
+	allowInvokeReturn chan struct{}
 }
 
 var nativeAutomationDispatchFixtureStates sync.Map
@@ -88,6 +90,10 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 	if !ok { return nativeFixtureEFail }
 	state := stateValue.(*nativeAutomationDispatchFixtureState)
 	state.invoked = true
+	if state.invokeEntered != nil && state.allowInvokeReturn != nil {
+		close(state.invokeEntered)
+		<-state.allowInvokeReturn
+	}
 	if dispid != 77 {
 		state.err = fmt.Errorf("fixture DISPID = %d, want 77", int32(dispid))
 		return nativeFixtureEFail
@@ -1478,5 +1484,51 @@ func TestNativeAutomationUnknownReferenceAddRefPointerHasIndependentLifetime(t *
 	if err := releaseNativeAutomationInterface(duplicate); err != nil { t.Fatalf("release duplicated reference: %v", err) }
 	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
 	runtime.KeepAlive(reference)
+	runtime.KeepAlive(object)
+}
+
+
+func TestNativeAutomationDispatchCloseWaitsForInFlightInvoke(t *testing.T) {
+	state := &nativeAutomationDispatchFixtureState{
+		expectedArguments: []AutomationVARTYPE{},
+		invokeEntered: make(chan struct{}),
+		allowInvokeReturn: make(chan struct{}),
+	}
+	object := newNativeAutomationDispatchFixture(state)
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	dispatch, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+
+	invokeDone := make(chan error, 1)
+	go func() {
+		var scope AutomationResourceScope
+		_, invokeErr := dispatch.Invoke(AutomationInvokeCall{
+			DISPID: 77, Flags: AutomationDispatchMethod,
+			Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{}},
+		}, &scope)
+		if closeErr := scope.Close(); invokeErr == nil { invokeErr = closeErr }
+		invokeDone <- invokeErr
+	}()
+
+	<-state.invokeEntered
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- dispatch.Close() }()
+
+	select {
+	case err := <-closeDone:
+		t.Fatalf("Close returned while Invoke was blocked: %v", err)
+	default:
+	}
+	if object.references != 2 {
+		t.Fatalf("references while Invoke is blocked=%d, want 2", object.references)
+	}
+
+	close(state.allowInvokeReturn)
+	if err := <-invokeDone; err != nil { t.Fatalf("Invoke: %v", err) }
+	if err := <-closeDone; err != nil { t.Fatalf("Close after Invoke: %v", err) }
+	if dispatch.Pointer() != 0 { t.Fatalf("Pointer after Close=%#x, want 0", dispatch.Pointer()) }
+	if object.references != 1 { t.Fatalf("final fixture references=%d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
 }
