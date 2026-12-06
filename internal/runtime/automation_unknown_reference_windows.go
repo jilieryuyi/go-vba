@@ -68,3 +68,6 @@ func (reference *NativeAutomationUnknownReference) Close() error {
 	runtime.KeepAlive(reference)
 	return nil
 }
+
+// isNativeAutomationUnknownReference marks this wrapper for Automation round-tripping.
+func (*NativeAutomationUnknownReference) isNativeAutomationUnknownReference() {}
