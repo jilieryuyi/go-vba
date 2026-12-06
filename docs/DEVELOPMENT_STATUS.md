@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — ByRef descriptor Clone/AddRef 锁隔离
+
+- `AutomationOwnedByRefValue` 不再持有 `cell.mu` 调用 `owner.Snapshot`；改为锁内登记 Snapshot pin、捕获 owner/version，锁外执行 Clone/AddRef 和快照释放。
+- 克隆及临时快照释放完成后重新取得 cell.mu，核对 cell 仍然引用同一 owner 且 version 未变化，才登记 declared VARTYPE。并发 Write/Close 导致版本变化时拒绝创建描述符，不污染新值的类型声明。
+- 新增 `TestAutomationOwnedByRefValueCloneCanReenterCellClose`：Clone callback 关闭源 Cell，构造过程必须返回错误而不死锁，源引用只释放一次。
+- 新增 `TestAutomationOwnedByRefValueRejectsCellChangedDuringClone`：Clone 阻塞期间并发 Write，描述符创建必须因版本变化失败，且不得写入 declared type。
+- 本轮提交：runtime `0776dbc5`；测试 `f8cf68be`。
+- 当前 `automation_owned_reference.go` 已无直接 `.Snapshot()` 调用；Cell.Read、Transaction.Read、BeginTransaction 和 ByRef descriptor validation 均通过 pin API 在锁外执行 Clone/AddRef。
+- Actions run `47683605217` 的 Go 1.23 与 Windows native Automation jobs 均失败；Jobs API 无 steps/logs，不能确认是否实际启动 Runner 或执行测试。尚未运行本地 gofmt / go test / race / vet。
+- 下一步：审计 `AutomationOwnedValue` 的所有外部 Clone/Release 入口和 `AutomationResourceScope.Own/Disown` 与 Close 的交错；优先获取可运行验证环境，避免继续叠加未经编译的改动。
+
+---
 ## 2026-12-07 continuation — Cell / Transaction Snapshot callback 锁隔离
 
 - 抽出 `AutomationOwnedValue.beginSnapshot` / `snapshotPinned`：调用方可在保护 owner 生命周期的锁区内登记快照 pin，随后在锁外执行 Clone/AddRef callback。
