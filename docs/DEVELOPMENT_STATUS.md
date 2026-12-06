@@ -14215,3 +14215,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Devlog: `docs/DEVLOG_2026-12-07_DEPENDENCY_GROUP_TRANSFER_RACE.md` (commit `516d341bd41a14fddff0a4a20d36b50342a7015f`).
 - Verification remains pending; no local Go execution is available, and recent Actions jobs have failed before steps because no runner was allocated.
 - Next: add a reusable dependency-graph ownership invariant assertion, then exercise group transfer against Close/BeginUse boundaries and audit native Adapter lease enforcement.
+
+
+## 2026-12-07 continuation — group transfer versus source Close
+
+- Added `internal/runtime/automation_resources_group_transfer_close_race_test.go` with 256 synchronized races between `TransferResourcesTo` moving a complete prerequisite/dependent group and `source.Close`.
+- Verifies either transfer commits and target owns both cleanup obligations, or source Close wins and transfer is rejected. In both cases both callbacks run exactly once and both registries end empty.
+- Test commit: `883aa77bab18afab996054aa1da21ea98ec9c323`.
+- Devlog: `docs/DEVLOG_2026-12-07_GROUP_TRANSFER_CLOSE_RACE.md` (commit `9e4fc34c80c018bcf21659990d0b0320e9279f57`).
+- Verification remains pending; no local Go test execution and no successful runner-backed CI result has been observed.
