@@ -3414,3 +3414,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Validation remains pending. GitHub Actions jobs still report failure without accessible step logs; do not claim test success.
 
 - Reentrancy hardening: lease locks are released before running `Class_Terminate` or closing instance fields. This avoids deadlock when a field holds a reference to the instance itself. Added `TestContextCloseReleasesSelfReferenceWithoutReentrantDeadlock`. Commits: `4ab7d687`, `2c1e84fe`.
+
+- Array-default ownership hardening: the independently retained default Variant is now stored without a borrowed `Clone`, and cleanup traverses it directly. Regression test now covers both an allocated array element and an unallocated array's object-valued default. `Class_Terminate` may also create temporary object leases inside its scoped teardown execution window; ordinary final-reference termination still cannot resurrect the object. Commits: `63cbb061`, `0b2c78e1`, `94837bd2`.
