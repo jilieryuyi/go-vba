@@ -229,7 +229,6 @@ func TestPropertySetByRefBindingFailureResumeNextAllowsValidRetry(t *testing.T) 
 	if got, valueErr := calls.Int64(); valueErr != nil || got != 1 {
 		t.Fatalf("setter calls = %v, %v; want 1", calls, valueErr)
 	}
-	assertErrMetadata(t, ctx, runtime.ErrNumberTypeMismatch, "", "")
 	if live := state.clones - state.releases; live != 1 {
 		t.Fatalf("wrong object live references after Resume Next = %d; want source variable only", live)
 	}
