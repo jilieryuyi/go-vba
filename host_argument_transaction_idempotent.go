@@ -99,8 +99,10 @@ func validateIdempotentBeginResult(request HostArgumentTransactionOperationReque
 			return fmt.Errorf("%w: Committed resolution must record the decision and have no transaction handle", ErrInvalidHostArgumentTransaction)
 		}
 	case HostArgumentTransactionResolutionAborted:
-		if result.Resolution.CommitDecisionRecorded || !isNilInterface(result.Transaction) {
-			return fmt.Errorf("%w: Aborted resolution cannot retain a commit decision or transaction handle", ErrInvalidHostArgumentTransaction)
+		if result.Resolution.CommitDecisionRecorded || !isNilInterface(result.Transaction) ||
+			strings.TrimSpace(result.Resolution.AbortEvidenceAuthority) == "" ||
+			strings.TrimSpace(result.Resolution.AbortEvidenceReference) == "" {
+			return fmt.Errorf("%w: Aborted resolution requires audit evidence, no commit decision, and no transaction handle", ErrInvalidHostArgumentTransaction)
 		}
 	case HostArgumentTransactionResolutionUnknown:
 		if !isNilInterface(result.Transaction) {
