@@ -3760,3 +3760,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commit `35ba86a0` extends `TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership`: execute the invalid nested-identity assignment under `On Error Resume Next`, assert the following statement executes, assert `Err.Number` is nonzero, then compare AddRef/Release deltas and re-read the original Property Get value.
 - This specifically exercises cleanup when a runtime assignment error is handled by VBA error-resume semantics, not only when the Go-level execution call propagates the error.
 - Test remains unverified locally. CI currently fails before job steps start (`runner_id=0`, empty steps); do not interpret that as a test failure or success.
+
+
+## 2026-12-07 continuation — ByRef 代理刷新顺序回归
+
+- 代码提交：`a83fde62d959a9f82f4120a8af4d8333f9f3540e`。
+- 新增 `internal/interpreter/byref_proxy_refresh_order_test.go`，覆盖两个代理类别：数组元素和 UDT 标量字段。两个测试均让后续实参通过函数调用修改已绑定的 ByRef 目标，再验证被调过程观察到的是修改后的值（7），而不是第一次绑定时的快照（1）。
+- 仅增加测试，没有修改运行时；已有 `refreshByRefValue` 仍只允许对无外部副作用的本地代理进行激活入口刷新。
+- 开发记录提交：`6cfa117d78ef7d811a010bdba59ea2726f2bf849`，文件为 `docs/DEVLOG_2026-12-07_BYREF_PROXY_REFRESH_ORDER.md`。
+- Actions run `47675113965` 的 Linux/Windows Job 均为 `runner_id=0` 且 `steps=[]`。尚无实际 gofmt、编译、测试、Race Detector 或 Vet 结果；不可报告为通过。
+- 下一步验证顺序：两个新增测试和 `byref_argument_refresh_test.go` / `byref_udt_array_field_refresh_test.go` / `byref_nested_udt_array_element_field_refresh_test.go`；随后全量测试、race、vet。验证前不扩展外部属性代理的自动重读。
