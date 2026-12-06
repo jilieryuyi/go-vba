@@ -13366,3 +13366,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This tests synchronization of the per-leaf close state only. It does not expand the thread-safety contract to arbitrary Variant/container mutation.
 - Added `docs/DEVLOG_2026-12-06_CONCURRENT_OBJECT_RELEASE.md`.
 - Validation remains pending until Go formatting, focused tests, race tests, full tests, and vet execute on an actual runner.
+
+
+---
+
+## 2026-12-06 continuation — preserve Automation array clone rollback failures
+
+- Source review found that `CloneOwnedAutomationValue` discarded errors from releasing already-cloned SAFEARRAY elements when a later element clone failed. This could hide a failed native COM Release behind the original clone error.
+- Commit `746c793d` now releases prior elements in reverse order and joins rollback failures with the original clone error, including the element index.
+- Commits `c10aa610` and `ec948f6a` add a regression where a later clone fails and rollback of an earlier acquired wrapper also fails. The test asserts that both failures remain observable and that the source wrapper is not closed.
+- Added `docs/DEVLOG_2026-12-06_AUTOMATION_CLONE_ROLLBACK.md`.
+- Important remaining limitation: the error is now visible, but this failed-clone path still does not expose a retained retry handle for a wrapper whose rollback Release failed. A subsequent ownership-transaction improvement should preserve that resource for retry rather than merely reporting the failure.
+- Validation pending actual runner allocation and executed Go steps.
