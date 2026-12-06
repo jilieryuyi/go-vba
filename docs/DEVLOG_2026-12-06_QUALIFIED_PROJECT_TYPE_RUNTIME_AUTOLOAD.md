@@ -14,7 +14,7 @@ This closes the bootstrap/autoload gap for explicitly qualified project type dec
 
 ## Validation
 
-The latest GitHub Actions run observed for this work is `47661162668` on commit `8d265a091f10f940fb0610cad09d319b6be59bd6`; the workflow reports failure. GitHub returned no job steps or logs (`steps: null`) for either job, so the metadata does not establish whether compilation or tests executed. No local test pass is claimed.
+The latest GitHub Actions run observed for this work is `47661632585` on commit `046d44acbac0633bfb6e4db4417a9b45c83dec34`; at inspection it was queued. The preceding run `47661619943` reports failure, but GitHub returned no job steps or logs (`steps: null`). The metadata does not establish whether compilation or tests executed. No local test pass is claimed.
 
 ## Follow-up: discover classes used only by New expressions
 
