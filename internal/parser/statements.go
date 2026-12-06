@@ -1,8 +1,8 @@
 package parser
 
 import (
-	"strings"
 	"strconv"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
@@ -85,7 +85,8 @@ func (p *Parser) parseStatement() ast.Statement {
 		next := p.peekN(1)
 		isNumericLine := t.Kind == token.IntegerLiteral &&
 			(next.Kind == token.Colon || next.Kind == token.Identifier ||
-				next.Kind == token.Keyword || next.Kind == token.Dot)
+				next.Kind == token.Keyword || next.Kind == token.Dot ||
+				next.Kind == token.Newline || next.Kind == token.EOF || next.Kind == token.Comment)
 		if next.Kind == token.Colon || isNumericLine {
 			p.advance()
 			end := t.Span.End
