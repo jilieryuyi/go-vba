@@ -38,6 +38,18 @@ var ErrAutomationResourceDependencyPending = errors.New("Automation resource dep
 
 var ErrAutomationResourceDependencyCycle = errors.New("Automation resource dependency cycle")
 
+// ErrAutomationResourceTransferGroupIncomplete indicates that a transfer set
+// splits a dependency edge and therefore cannot preserve cleanup ordering.
+var ErrAutomationResourceTransferGroupIncomplete = errors.New("Automation resource transfer group is incomplete")
+
+// ErrAutomationResourceInvalidTransferGroup indicates malformed or ineligible
+// resources were supplied to a group-transfer operation.
+var ErrAutomationResourceInvalidTransferGroup = errors.New("invalid Automation resource transfer group")
+
+// ErrAutomationResourceScopeInUse indicates that a scope still has active
+// leases and its resources cannot be moved to another owner.
+var ErrAutomationResourceScopeInUse = errors.New("Automation resource scope has active uses")
+
 // automationResourceTransferMu serializes two-scope ownership transfers.
 // Scope operations never acquire it, so it cannot form a lock cycle.
 var automationResourceTransferMu sync.Mutex
@@ -493,7 +505,7 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 		return errors.New("nil target Automation resource scope")
 	}
 	if len(resources) == 0 {
-		return errors.New("no Automation resources supplied for group transfer")
+		return fmt.Errorf("%w: no resources supplied", ErrAutomationResourceInvalidTransferGroup)
 	}
 	if s == target {
 		return errors.New("source and target Automation resource scopes are identical")
@@ -505,10 +517,10 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 	selected := make(map[*AutomationResource]struct{}, len(resources))
 	for _, resource := range resources {
 		if resource == nil {
-			return errors.New("nil Automation resource in transfer group")
+			return fmt.Errorf("%w: nil resource", ErrAutomationResourceInvalidTransferGroup)
 		}
 		if _, duplicate := selected[resource]; duplicate {
-			return errors.New("duplicate Automation resource in transfer group")
+			return fmt.Errorf("%w: duplicate resource", ErrAutomationResourceInvalidTransferGroup)
 		}
 		selected[resource] = struct{}{}
 	}
@@ -536,7 +548,7 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 		return errors.New("target Automation resource scope is closing or already closed")
 	}
 	if s.activeUses > 0 {
-		return errors.New("cannot transfer Automation resources while source scope has active uses")
+		return ErrAutomationResourceScopeInUse
 	}
 
 	registered := make(map[*AutomationResource]struct{}, len(s.resources))
@@ -545,13 +557,13 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 	}
 	for _, resource := range resources {
 		if resource.owner != s {
-			return errors.New("every Automation resource must be owned by the source scope")
+			return fmt.Errorf("%w: resource is not owned by source scope", ErrAutomationResourceInvalidTransferGroup)
 		}
 		if resource.done || resource.closing || resource.cleanup == nil {
-			return errors.New("transfer group contains a closed, closing, or disowned Automation resource")
+			return fmt.Errorf("%w: resource is closed, closing, or disowned", ErrAutomationResourceInvalidTransferGroup)
 		}
 		if _, ok := registered[resource]; !ok {
-			return errors.New("Automation resource is missing from source scope registry")
+			return fmt.Errorf("%w: resource is missing from source registry", ErrAutomationResourceInvalidTransferGroup)
 		}
 	}
 
@@ -561,7 +573,7 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 	for _, resource := range resources {
 		for _, dependency := range resource.after {
 			if _, included := selected[dependency]; !included {
-				return errors.New("partial Automation resource group: prerequisite is outside transfer set")
+				return fmt.Errorf("%w: prerequisite is outside transfer set", ErrAutomationResourceTransferGroupIncomplete)
 			}
 		}
 	}
@@ -570,7 +582,7 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 		for _, dependency := range candidate.after {
 			_, dependencySelected := selected[dependency]
 			if candidateSelected != dependencySelected {
-				return errors.New("partial Automation resource group: dependency edge crosses transfer set")
+				return fmt.Errorf("%w: dependency edge crosses transfer set", ErrAutomationResourceTransferGroupIncomplete)
 			}
 		}
 	}
@@ -588,7 +600,7 @@ func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResource
 		}
 	}
 	if len(moved) != len(selected) {
-		return errors.New("Automation resource transfer group is not fully registered")
+		return fmt.Errorf("%w: not all resources are registered", ErrAutomationResourceInvalidTransferGroup)
 	}
 	s.resources = remaining
 	target.resources = append(target.resources, moved...)
