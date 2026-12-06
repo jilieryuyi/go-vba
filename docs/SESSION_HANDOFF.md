@@ -3585,3 +3585,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `TestPropertyGetUDTAssignmentSurvivesSubsequentResumeNextError` in commit `1f86a0a2`. It performs the same recovery check for a UDT with direct and nested object leaves.
 - These tests cover preservation after a later handled error; they do not yet simulate an error occurring during the assignment operation itself. They are not execution-verified.
 - Next: identify a deterministic VBA-level assignment failure that can exercise aggregate destination rollback without relying on an unsupported or artificial runtime fault. Then add error-unwind/retry coverage and verify with actual CI execution.
+
+## 2026-12-06 continuation — rejected Property Get assignment preserves interface destination
+
+- Added `TestInterfaceAssignmentFromPropertyGetFailurePreservesDestination` in commit `fdd12ca6`.
+- The test initializes an interface-typed destination with a valid implementation, then attempts `Set target = factory.Candidate`, where the Property Get returns an unrelated object.
+- It verifies the incompatible assignment is rejected without replacing the destination, then evaluates the Property Get again to exercise the post-failure path.
+- This is a deterministic language-level assignment failure and covers object-reference rollback adjacent to aggregate ownership. It does not yet prove aggregate-array/UDT rollback for a failure occurring mid-copy.
+- Not execution-verified; no test pass is claimed.
+- Next: extend the same failed-assignment scenario with explicit ownership counters if the fixture can expose them, and investigate a supported typed-array/UDT mismatch that can fail during assignment rather than during expression evaluation. Then run focused tests when CI allocates runners.
