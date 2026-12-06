@@ -1,0 +1,138 @@
+package govba
+
+import (
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+const registryTestFingerprint = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+func newRegistryTestID(t *testing.T, value string) HostArgumentTransactionOperationID {
+	t.Helper()
+	id, err := NewHostArgumentTransactionOperationID(value)
+	if err != nil { t.Fatal(err) }
+	return id
+}
+
+func TestMemoryHostArgumentTransactionRegistryReserveIsIdempotent(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-idempotent")
+	first, created, err := registry.Reserve(" workbook ", id, registryTestFingerprint)
+	if err != nil { t.Fatal(err) }
+	if !created || first.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("first reserve = (%+v, created=%v), want new Prepared record", first, created)
+	}
+	second, created, err := registry.Reserve("workbook", id, registryTestFingerprint)
+	if err != nil { t.Fatal(err) }
+	if created || second != first {
+		t.Fatalf("repeat reserve = (%+v, created=%v), want original record and created=false", second, created)
+	}
+}
+
+func TestMemoryHostArgumentTransactionRegistryRejectsFingerprintReuse(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-conflict")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	other := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+	if _, created, err := registry.Reserve("workbook", id, other); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) || created {
+		t.Fatalf("mismatched reserve = created:%v err:%v, want fingerprint mismatch", created, err)
+	}
+	if _, err := registry.Get("workbook", id, other); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("mismatched get error = %v", err)
+	}
+}
+
+func TestMemoryHostArgumentTransactionRegistryCompareAndTransition(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-state")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	decided, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
+	if err != nil || decided.State != HostArgumentTransactionResolutionCommitDecided {
+		t.Fatalf("Prepared -> CommitDecided = %+v, %v", decided, err)
+	}
+	committed, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted, "result-1")
+	if err != nil || committed.State != HostArgumentTransactionResolutionCommitted || committed.ResultToken != "result-1" {
+		t.Fatalf("CommitDecided -> Committed = %+v, %v", committed, err)
+	}
+	repeated, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitted, HostArgumentTransactionResolutionCommitted, "result-1")
+	if err != nil || repeated != committed {
+		t.Fatalf("idempotent terminal transition = %+v, %v", repeated, err)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitted, HostArgumentTransactionResolutionAborted, ""); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+		t.Fatalf("Committed -> Aborted error = %v", err)
+	}
+}
+
+func TestMemoryHostArgumentTransactionRegistryUnknownRequiresProofToResolve(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-unknown")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil { t.Fatal(err) }
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionCommitDecided, ""); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+		t.Fatalf("Unknown -> CommitDecided error = %v", err)
+	}
+	resolved, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionAborted, "")
+	if err != nil || resolved.State != HostArgumentTransactionResolutionAborted {
+		t.Fatalf("Unknown -> proven Aborted = %+v, %v", resolved, err)
+	}
+}
+
+func TestMemoryHostArgumentTransactionRegistryConcurrentReserveHasSingleCreator(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-concurrent")
+	const workers = 128
+	var createdCount atomic.Int32
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			record, created, err := registry.Reserve("workbook", id, registryTestFingerprint)
+			if err != nil { errs <- err; return }
+			if created { createdCount.Add(1) }
+			if record.State != HostArgumentTransactionResolutionPrepared { errs <- errors.New("unexpected initial state") }
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs { t.Error(err) }
+	if got := createdCount.Load(); got != 1 {
+		t.Fatalf("successful creator count = %d, want 1", got)
+	}
+}
+
+func TestMemoryHostArgumentTransactionRegistryConcurrentTransitionsUseCAS(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-cas")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	const workers = 64
+	var succeeded atomic.Int32
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+				HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
+			if err == nil { succeeded.Add(1); return }
+			if !errors.Is(err, ErrHostArgumentTransactionStateConflict) { errs <- err }
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs { t.Error(err) }
+	if got := succeeded.Load(); got != 1 {
+		t.Fatalf("successful CAS transitions = %d, want 1", got)
+	}
+}
