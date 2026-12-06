@@ -146,3 +146,62 @@ func TestDirectLoopExitDiscardsLoopOwnedGoSubFrames(t *testing.T) {
 		assertCleared(t, "Do", cursor)
 	})
 }
+
+
+func TestGoSubCursorSurvivesPanicDuringContinuationExecution(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterBuiltinFunction("PanicNow", func([]runtime.Variant) (runtime.Variant, error) {
+		panic("intentional continuation panic")
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	cursor := &goSubFrameCursor{frames: []goSubReturnFrame{{
+		statements: parseStatementsForContext("result = result + 1"),
+		labels:     map[string]int{},
+		pc:         0,
+	}}}
+	program := parseStatementsForContext(
+		"GoSub Worker\n" +
+			"GoTo Done\n" +
+			"Worker:\n" +
+			"result = PanicNow()\n" +
+			"Return\n" +
+			"Done:",
+	)
+
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != "intentional continuation panic" {
+				t.Fatalf("panic = %v, want intentional continuation panic", recovered)
+			}
+		}()
+		_ = ctx.executeWithGoSubFrames(program, cursor)
+	}()
+
+	if ctx.executeDepth != 0 {
+		t.Fatalf("executeDepth after panic = %d, want 0", ctx.executeDepth)
+	}
+	if len(cursor.frames) != 2 {
+		t.Fatalf("GoSub cursor after panic has %d frames, want 2", len(cursor.frames))
+	}
+
+	// The cursor can be resumed after the panic: Return consumes the worker
+	// frame, then the caller stream reaches Done without losing its outer frame.
+	if err := ctx.executeWithGoSubFrames(parseStatementsForContext("Return"), cursor); err != nil {
+		t.Fatalf("resume GoSub cursor after panic: %v", err)
+	}
+	if len(cursor.frames) != 1 {
+		t.Fatalf("GoSub cursor after Return has %d frames, want 1", len(cursor.frames))
+	}
+	value, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 0 {
+		t.Fatalf("result = %v, %v; want 0 (worker tail must not run after panic)", value, valueErr)
+	}
+}
