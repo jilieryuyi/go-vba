@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — procedure-activation-scoped l-value cleanup
+
+- Indexed l-value snapshots now attach to the active `Environment` (normally the current procedure activation) rather than always living until EvaluationContext teardown.
+- `Environment.Close` releases its own cells first, then l-value snapshots in reverse creation order. Failed releases remain attached and retry on a later Close.
+- Added regression coverage for activation-local release, caller object preservation, and failed-release retry.
+- Commits: `ffac82fd` (Environment ownership), `9d974d86` (attach snapshots to active environment), `2688f18f` (activation lifetime tests). Devlog: `docs/DEVLOG_2026-12-06_ACTIVATION_LVALUE_LIFETIME.md`.
+- Not execution-verified; no Go/race/vet/Windows Automation pass is claimed.
+- Next: explicitly classify ByRef proxies that cross activation boundaries and add a retention/lease protocol for Host adapters before allowing escape beyond the callback lifetime.
+
+---
+
 ## 2026-12-06 continuation — persistent indexed l-value argument ownership
 
 - Added a context-owned registry for persistent l-value index snapshots. Indexed Host proxies and registered external indexed Property Get proxies now capture independent object-reference graphs rather than borrowed Variant wrappers.
