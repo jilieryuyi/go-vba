@@ -99,3 +99,12 @@ The regression is committed in `44fd170e`. It has not been executed locally. The
 - The existing For Each + GoSub + Resume Next regression is the primary scenario for this change. This is an initial implementation and has not been locally compiled or tested in this environment.
 - GitHub Actions run `47614302435` reports Failure for both Test (Go 1.23) and Windows native Automation (Go 1.23), but the Jobs API returned no steps or log URLs. The cause is unknown; do not claim the change passes CI.
 - Follow-up review must verify pending-frame cleanup on all early exits, nested loop continuation composition, procedure activation isolation, and repeated Resume/handler re-entry. In particular, ensure the one-shot pending frame handoff cannot be consumed by an unrelated nested Execute.
+
+
+## Nested GoSub frame regression coverage
+
+- Added `TestResumeNextInsideNestedGoSubFramesInForEach` in `internal/interpreter/gosub_procedure_scope_test.go`.
+- The scenario nests two GoSub calls inside a For Each body, raises a trappable error in the innermost target, resumes with Resume Next, and checks that both Return statements restore their respective continuation points without restarting enumeration.
+- Commit: `e510d8ef`.
+- GitHub Actions run `47614458707` reports Failure for both Go 1.23 jobs; the Jobs API again exposes neither step details nor logs. The test has not been independently executed here.
+- The remaining implementation risk is the temporary context-level `pendingGoSubFrames` handoff used while replaying loop continuations. Review whether it can be consumed by an unexpected nested Execute before the intended continuation starts; a future refactor should make the handoff explicit in the continuation invocation rather than ambient context state.
