@@ -3327,6 +3327,25 @@ func TestNewReferencedClassInstanceUsesOwningProjectContext(t *testing.T) {
 	if got, _ := secondResult.Int64(); got != 2 {
 		t.Fatalf("second Increment result = %d, want 2", got)
 	}
+	independent, err := consumer.NewReferencedClassInstance([]string{"SecondAlias", "ThirdAlias"}, "Widget")
+	if err != nil {
+		t.Fatalf("create second referenced class instance: %v", err)
+	}
+	independentObject, err := independent.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	independentInstance, ok := independentObject.(*classInstance)
+	if !ok {
+		t.Fatalf("second created object = %T, want *classInstance", independentObject)
+	}
+	independentResult, err := independentInstance.InvokeMember("Increment", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := independentResult.Int64(); got != 1 {
+		t.Fatalf("independent instance Increment result = %d, want 1", got)
+	}
 }
 
 func TestNewReferencedClassInstanceRejectsMissingAliasAndPrivateModule(t *testing.T) {
