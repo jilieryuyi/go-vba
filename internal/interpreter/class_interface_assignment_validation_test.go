@@ -60,6 +60,7 @@ func TestQualifiedObjectAssignmentChecksReferencedProjectIdentity(t *testing.T) 
 	options := semantic.ModuleOptions{Explicit: true}
 	first := NewEvaluationContext(options)
 	second := NewEvaluationContext(options)
+	bridge := NewEvaluationContext(options)
 	consumer := NewEvaluationContext(options)
 
 	widgetModule := func() *ast.Module {
@@ -71,14 +72,15 @@ func TestQualifiedObjectAssignmentChecksReferencedProjectIdentity(t *testing.T) 
 	if err := second.RegisterClassModuleWithIdentity("PROJECT-SECOND", widgetModule()); err != nil {
 		t.Fatalf("register second Widget: %v", err)
 	}
+	bridge.projectReferences = map[string]*EvaluationContext{"owneralias": first}
 	consumer.projectReferences = map[string]*EvaluationContext{
-		"firstalias": first,
+		"firstalias": bridge,
 		"secondalias": second,
 	}
 
 	declaration := &ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
 		Name: "target",
-		Type: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"FirstAlias"}},
+		Type: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"FirstAlias", "OwnerAlias"}},
 	}}}
 	if err := consumer.declareLocal(declaration); err != nil {
 		t.Fatalf("declare project-qualified Widget: %v", err)
