@@ -1734,3 +1734,12 @@ Next:
 - Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
 - Workflow lookup had not returned a run; no local Go test was executed. Keep this regression unverified.
 - Next: exercise multiple Optional holes with both positional omission and named trailing parameters, including explicit Missing where supported by the parser. Then test mixed ByVal snapshots alongside the aliased ByRef references to ensure snapshot isolation.
+
+
+## 2026-12-06 continuation — Multiple Optional argument holes
+
+- Added TestExternalMultipleOptionalHolesPreserveNamedTrailingArgument in internal/interpreter/external_registry_test.go (commit f8a39019). It executes `host.Combine(, , last:=NextValue())`, preserving two omitted leading Optional Variant slots and a required trailing named argument.
+- The regression asserts declaration-order Missing slots, absence of references on omitted arguments, named trailing value, and exactly-once source evaluation.
+- Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
+- Workflow lookup returned no run and no local Go test was executed. Keep the test unverified.
+- Next: combine ByVal snapshot parameters with repeated ByRef aliases in a single mixed call, then investigate explicit Missing syntax and host writeback error behavior.
