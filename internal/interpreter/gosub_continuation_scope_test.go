@@ -5,12 +5,13 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 // A suspended GoSub return stack belongs only to the continuation execution
 // that receives it explicitly. An unrelated nested Execute must not inherit it.
 func TestUnrelatedExecuteCannotConsumeSuspendedGoSubFrames(t *testing.T) {
-	ctx := NewEvaluationContext(structModuleOptionsForTest())
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("tail", runtime.Long(0)); err != nil {
 		t.Fatalf("declare tail: %v", err)
 	}
