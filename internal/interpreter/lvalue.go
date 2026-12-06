@@ -34,7 +34,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			}
 			receiver := c.withStack[len(c.withStack)-1]
 			if receiver.Kind() == runtime.UserDefinedKind {
-				return c.udtFieldCell(receiver, node.Name)
+				return nil, fmt.Errorf("%w: implicit With assignment to a UDT field is not supported", ErrUnsupportedMember)
 			}
 			object, err := receiver.Object()
 			if err != nil {
