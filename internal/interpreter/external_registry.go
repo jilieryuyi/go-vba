@@ -1576,6 +1576,27 @@ func (c *EvaluationContext) registeredExternalDefaultMember(
 	if !ok {
 		return nil
 	}
+	if identityProvider, ok := object.(ExternalTypeIdentityProvider); ok {
+		identity := strings.TrimSpace(identityProvider.VBATypeIdentity())
+		if identity != "" {
+			visited := make(map[string]bool)
+			for identity != "" && !visited[identity] {
+				visited[identity] = true
+				definition, exists := c.externalTypeDefinitionsByIdentity[identity]
+				if exists {
+					if member, found := definition.FindDefaultMember(invokeKind); found {
+						if bound := c.registeredExternalMember(object, member.Name, invokeKind); bound != nil {
+							return bound
+						}
+					}
+				}
+				identity = c.externalObjectBasesByIdentity[identity]
+			}
+			// An explicit host identity must never fall back to an unrelated
+			// same-named type's default member.
+			return nil
+		}
+	}
 	typeKey := normalizeIdentifier(provider.VBATypeName())
 	visited := make(map[string]bool)
 	for typeKey != "" && !visited[typeKey] {
