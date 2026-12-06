@@ -12295,3 +12295,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Covers a non-trailing omitted Optional `[in]` parameter with a later supplied value in two source forms: positional hole `host.Combine(, 12)` and named argument `host.Combine second:=12`.
 - Assertions verify declaration-order argument slots, Missing state for the first parameter, preservation of the second value and parameter name, and Named metadata for the named-call form.
 - Not locally executed. CI status must be checked; a workflow failure without job steps/logs is not evidence of a Go test failure.
+
+
+## 2026-12-06 — External argument preflight matrix
+
+- Updated `TestExternalOptionalArgumentHolesPreserveFollowingArguments` so its omitted placeholder is an Optional Variant parameter, matching the current VBA Missing-placeholder contract enforced by the shared argument planner. The later `second As Long` value remains supplied in both positional-hole and named-argument forms (commit `b2c91282`).
+- Added `TestExternalInvalidArgumentShapesFailBeforeEvaluationOrDispatch` (commit `f2b9e3e3`). It checks unknown named arguments, duplicate names differing only by case, and positional arguments following named arguments. Each invalid call includes a side-effecting `NextValue()` expression; the test asserts the expression is not evaluated and the external host is never invoked.
+- These are committed tests, not verified results: no local Go execution was performed. CI must be inspected for actionable job steps/logs before classifying test outcomes.
