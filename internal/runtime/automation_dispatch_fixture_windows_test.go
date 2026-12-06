@@ -1486,6 +1486,20 @@ func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 		object.references++
 		reference, err := AdoptNativeAutomationDispatchReference(pointer)
 		if err != nil { t.Fatal(err) }
+		// An in-flight Invoke pins the pointer. Close must report a retryable
+		// state rather than releasing the interface underneath the call.
+		reference.mu.Lock()
+		reference.activeCalls++
+		reference.mu.Unlock()
+		if err := reference.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) {
+			t.Fatalf("Close during active Invoke = %v, want in-progress error", err)
+		}
+		if reference.Pointer() != pointer || object.references != 2 {
+			t.Fatalf("Close released an in-flight interface: pointer=%#x refs=%d", reference.Pointer(), object.references)
+		}
+		reference.mu.Lock()
+		reference.activeCalls--
+		reference.mu.Unlock()
 		original := nativeCOMReleaseCall
 		defer func() { nativeCOMReleaseCall = original }()
 		calls := 0
