@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — reject nil identity targets from Host object views
+
+- Follow-up review found that `VBAObjectIdentity()` could return a nil interface or typed-nil pointer. The prior resolver converted either result to the zero identity key, allowing two unrelated invalid views to compare equal under `Is`.
+- Commit `1df8fa43` rejects nil and typed-nil identity-provider targets with `ErrNotComparable`; the check covers all nil-able Go reflection kinds returned through the Object interface.
+- Commit `87dceb46` adds table-driven regression coverage for nil-interface and typed-nil-pointer provider results.
+- Existing callback panic containment, composite `(dynamic pointer type, address)` identity keys, zero-size rejection, and cycle detection remain in place.
+- CI status remains unverified: recent runs fail with `steps:null`, so there is no evidence that Go tests ran. Do not mark the tests as passing until actual step logs are available.
+
+---
+
 ## 2026-12-06 continuation — strengthen VBA object identity keys
 
 - `runtime.ObjectIs` previously reduced pointer-backed Host objects to `uintptr`. This discarded the dynamic pointer type and could equate distinct typed references if their addresses coincided.
