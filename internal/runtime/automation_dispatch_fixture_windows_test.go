@@ -34,6 +34,7 @@ type nativeAutomationDispatchFixtureState struct {
 	err         error
 	invokeResult uintptr
 	resultDispatch *NativeAutomationDispatchReference
+	resultArray uintptr
 }
 
 var nativeAutomationDispatchFixtureStates sync.Map
@@ -115,6 +116,12 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result))
 			layout.vt = uint16(AutomationVTDispatch)
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
+		}
+		if state.resultArray != 0 {
+			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result))
+			layout.vt = uint16(AutomationVTArray | AutomationVTVariant)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(state.resultArray))
+			state.resultArray = 0
 		}
 		return nativeFixtureSOK
 	}
@@ -899,6 +906,68 @@ func TestNativeIDispatchInvokeFixtureClearsUnsupportedDispatchResult(t *testing.
 	if resultObject.references != 2 {
 		t.Fatalf("result references after scope close = %d, want 2 (fixture, wrapper)", resultObject.references)
 	}
+	if err := serverReference.Close(); err != nil { t.Fatal(err) }
+	if err := resultReference.Close(); err != nil { t.Fatal(err) }
+	if resultObject.references != 1 || serverObject.references != 1 {
+		t.Fatalf("final references = result:%d server:%d, want 1 each", resultObject.references, serverObject.references)
+	}
+	runtime.KeepAlive(serverReference)
+	runtime.KeepAlive(resultReference)
+	runtime.KeepAlive(serverObject)
+	runtime.KeepAlive(resultObject)
+}
+
+
+func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFailure(t *testing.T) {
+	resultObject := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}})
+	resultPointer := uintptr(unsafe.Pointer(resultObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(resultPointer)
+	resultReference, err := NewNativeAutomationDispatchReference(resultPointer)
+	if err != nil { t.Fatal(err) }
+
+	if err := procSafeArrayCreate.Find(); err != nil { t.Fatal(err) }
+	bound := nativeSAFEARRAYBOUND{elements:1, lower:0}
+	arrayPointer, _, callErr := procSafeArrayCreate.Call(uintptr(AutomationVTVariant), 1, uintptr(unsafe.Pointer(&bound)))
+	runtime.KeepAlive(&bound)
+	if arrayPointer == 0 { t.Fatalf("SafeArrayCreate failed: %v", callErr) }
+	if err := procSafeArrayPutElement.Find(); err != nil { procSafeArrayDestroy.Call(arrayPointer); t.Fatal(err) }
+	dispatchPointer, err := resultReference.AddRefPointer()
+	if err != nil { procSafeArrayDestroy.Call(arrayPointer); t.Fatal(err) }
+	var element nativeVARIANTARGLayout
+	element.vt = uint16(AutomationVTDispatch)
+	binary.LittleEndian.PutUint64(element.unionBytes(), uint64(dispatchPointer))
+	index := int32(0)
+	hr, _, _ := procSafeArrayPutElement.Call(arrayPointer, uintptr(unsafe.Pointer(&index)), uintptr(unsafe.Pointer(&element)))
+	runtime.KeepAlive(&element)
+	if int32(uint32(hr)) < 0 {
+		procSafeArrayDestroy.Call(arrayPointer)
+		releaseNativeAutomationDispatch(dispatchPointer)
+		t.Fatalf("SafeArrayPutElement failed: HRESULT %#x", uint32(hr))
+	}
+	clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&element)))
+	if int32(uint32(clearHR)) < 0 { procSafeArrayDestroy.Call(arrayPointer); t.Fatalf("VariantClear source element failed: %#x", uint32(clearHR)) }
+	if resultObject.references != 3 { t.Fatalf("references after array insertion = %d, want 3", resultObject.references) }
+
+	state := &nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}, resultArray:arrayPointer}
+	serverObject := newNativeAutomationDispatchFixture(state)
+	serverPointer := uintptr(unsafe.Pointer(serverObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(serverPointer)
+	serverReference, err := NewNativeAutomationDispatchReference(serverPointer)
+	if err != nil { procSafeArrayDestroy.Call(arrayPointer); t.Fatal(err) }
+	var scope AutomationResourceScope
+	_, invokeErr := serverReference.Invoke(AutomationInvokeCall{
+		DISPID:77, Flags:1,
+		Parameters:AutomationDispatchParameters{Arguments:[]DispatchArgument{}},
+	}, &scope)
+	if invokeErr == nil || !strings.Contains(invokeErr.Error(), "not yet supported") {
+		t.Fatalf("Invoke error = %v, want unsupported SAFEARRAY element VARTYPE", invokeErr)
+	}
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	// Element() clears its temporary VARIANT copy; the original array owns
+	// the remaining reference until the Invoke result scope is closed.
+	if resultObject.references != 3 { t.Fatalf("references before result scope close = %d, want 3", resultObject.references) }
+	if err := scope.Close(); err != nil { t.Fatalf("close malformed result scope: %v", err) }
+	if resultObject.references != 2 { t.Fatalf("references after result scope close = %d, want 2", resultObject.references) }
 	if err := serverReference.Close(); err != nil { t.Fatal(err) }
 	if err := resultReference.Close(); err != nil { t.Fatal(err) }
 	if resultObject.references != 1 || serverObject.references != 1 {
