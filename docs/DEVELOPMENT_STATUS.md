@@ -13741,3 +13741,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 代码提交：Environment 24df957a / 4eee39af；Context 885e5273 / 694d89c7；测试 4e60a53f / 7612155c / 3faf71fa；开发记录 6a83bdbc。
 - Actions run 47679909296：Linux 与 Windows jobs 均显示 failure，但 steps=null、无日志 URL、无 artifacts；无法确认是否执行到 Go 命令。本轮未声称 gofmt、go test、race、vet 通过。
 - 下一步：审计其他 CloneOwnedObjectReferences 调用点、检查 scope teardown 的跨队列释放顺序，并继续 Host Adapter panic/reentrancy 契约。
+
+
+- 后续审计补齐 Environment.GetOwned：失败快照克隆的 pending 句柄现在由 Environment 接管；新增 GetOwned 回归测试验证 Environment.Close 同时释放原持有引用并重试失败快照，不重复释放。
+- Host 参数和过程返回值的 clone 调用统一改走既有 EvaluationContext.cloneOwnedObjectReferences 安全边界，避免绕开 panic 捕获和 pending 句柄接管；新增 Context helper 路径测试。
+- 补充提交：GetOwned 修复 15979e59；GetOwned 测试 45536df5；Context helper 测试 ba4e8a3a；过程返回边界修复 07c46926；devlog 更新 7636a399。
+- Actions run 47680382517：两个 job 均 failure，但 steps=null 且无日志 URL，不能确认 Go 命令是否执行。未声称测试通过。
