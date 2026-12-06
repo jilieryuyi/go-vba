@@ -3911,3 +3911,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 提交：runtime 887e312af57df700fbeb3bedcdef19ff5dd9b6a0；test 976d752ddc5fa027d865218c1cbe345b4afa9d7e；devlog 70acf7c582f4e7dbb2390b521c2cfe740fd9deeb。
 - 未执行 gofmt / go test / race / vet；本轮未验证。
 - 下一步：检查 PendingObjectReferenceCleanup.Retry 的并发与错误合并语义，尤其是 Retry 运行期间新待清理项是否会被覆盖。
+
+- 对应 Actions run `47679330910`：Linux 与 Windows 两个 Job 均 failure，但 steps 为 null、无日志 URL、无 artifacts；无法确认 Go 命令是否执行，本轮修复仍待真实 Runner 验证。
