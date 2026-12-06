@@ -1072,7 +1072,7 @@ func TestNestedVariantCloneRollsBackEarlierReferencesWhenLaterAddRefPanics(t *te
 	})
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 
-	_, err := ctx.cloneOwnedObjectReferencesSafely(value)
+	_, err := cloneOwnedObjectReferencesSafely(value)
 	if err == nil || !strings.Contains(err.Error(), "COM object AddRef panicked") {
 		t.Fatalf("nested clone error = %v, want AddRef panic boundary error", err)
 	}
