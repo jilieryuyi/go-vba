@@ -147,8 +147,10 @@ type EvaluationContext struct {
 	projectReferences        map[string]*EvaluationContext
 	referencedEnums          []*moduleRuntime
 	externalMembers          map[string]map[string]map[string]*semantic.BoundExternalMember
+	externalMembersByIdentity map[string]map[string]map[string]*semantic.BoundExternalMember
 	externalObjectTypes      map[string]string
 	externalTypeDefinitions  map[string]typelib.Type
+	externalTypeDefinitionsByIdentity map[string]typelib.Type
 	externalObjectBases      map[string]string
 	externalObjectInterfaces map[string][]string
 	externalSourceInterfaces map[string][]string
@@ -181,8 +183,10 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		errState:            &errState{defaultSource: "GoVBA"},
 		projectExecution:    NewProjectExecutionCoordinator(),
 		externalMembers:     make(map[string]map[string]map[string]*semantic.BoundExternalMember),
+		externalMembersByIdentity: make(map[string]map[string]map[string]*semantic.BoundExternalMember),
 		externalObjectTypes: make(map[string]string),
 		externalTypeDefinitions: make(map[string]typelib.Type),
+		externalTypeDefinitionsByIdentity: make(map[string]typelib.Type),
 		externalObjectBases: make(map[string]string),
 		externalSourceInterfaces: make(map[string][]string),
 		random:              rand.New(rand.NewSource(1)),
