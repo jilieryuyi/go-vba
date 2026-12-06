@@ -237,3 +237,45 @@ func TestAutomationOwnedValueReplaceAndTakeRejectActiveSnapshot(t *testing.T) {
 	if err:=owner.Close();err!=nil {t.Fatal(err)}
 	if source.closed!=1 {t.Fatalf("source close count=%d, want 1",source.closed)}
 }
+
+
+func TestAutomationOwnedValueReplaceAndTakeDoNotPartiallyDisown(t *testing.T) {
+	var oldClosed [2]int
+	var oldScope AutomationResourceScope
+	first,err:=oldScope.Own(func()error{oldClosed[0]++;return nil})
+	if err!=nil {t.Fatal(err)}
+	second,err:=oldScope.Own(func()error{oldClosed[1]++;return nil})
+	if err!=nil {t.Fatal(err)}
+	owner:=&AutomationOwnedValue{
+		value:AutomationValue{VARTYPE:AutomationVTI4,Value:int32(1)},
+		cleanup:&oldScope,
+		resources:[]*AutomationResource{first,second},
+	}
+	// Simulate another cleanup path already owning the second resource's
+	// in-flight close. Transfer must fail atomically without disowning first.
+	second.mu.Lock()
+	second.closing=true
+	second.mu.Unlock()
+
+	replacement:=&snapshotReentrantOwnedObject{}
+	if _,err:=owner.Replace(AutomationValue{VARTYPE:AutomationVTUnknown,Value:replacement});err==nil {
+		t.Fatal("Replace succeeded while one old resource was closing")
+	}
+	first.mu.Lock()
+	firstDone:=first.done
+	first.mu.Unlock()
+	if firstDone {t.Fatal("Replace partially disowned the first old resource")}
+	if replacement.closed!=1 {t.Fatalf("rejected replacement close count=%d, want 1",replacement.closed)}
+
+	if _,err:=owner.Take();err==nil {t.Fatal("Take succeeded while one old resource was closing")}
+	first.mu.Lock()
+	firstDone=first.done
+	first.mu.Unlock()
+	if firstDone {t.Fatal("Take partially disowned the first old resource")}
+
+	second.mu.Lock()
+	second.closing=false
+	second.mu.Unlock()
+	if err:=owner.Close();err!=nil {t.Fatalf("Close original owner: %v",err)}
+	if oldClosed != [2]int{1,1} {t.Fatalf("old cleanup counts=%v, want [1 1]",oldClosed)}
+}
