@@ -1,0 +1,42 @@
+# Atomic Automation Resource Group Transfer
+
+Date: 2026-12-07
+
+## Context
+
+Single-resource `TransferTo` intentionally rejects resources participating in dependency links. Moving only one node would leave a prerequisite or dependent resource in the old scope, splitting one cleanup graph across two independent close passes.
+
+## Implementation
+
+Added `AutomationResourceScope.TransferResourcesTo(target, resources...)`.
+
+The operation:
+
+- Rejects nil, duplicate, empty, unowned, closed, closing, or currently-cleaning resources.
+- Rejects transfer while the source scope has active `BeginUse` leases.
+- Requires every dependency edge touching the selected set to remain entirely inside the set. This checks both selected prerequisites and outside resources that depend on selected resources.
+- Validates the entire operation before mutating either scope.
+- Moves the selected resources in their original source-registration order and updates each resource's owner while the scope locks are held.
+- Preserves cleanup callbacks and dependency pointers; the target scope's existing topological cleanup scheduler remains responsible for release order.
+
+The API deliberately rejects identical source and target scopes rather than treating a group transfer as a no-op. Single-resource `TransferTo` retains its existing same-scope idempotency behavior.
+
+## Regression coverage
+
+Added tests for:
+
+- Transferring a three-node prerequisite chain with the input slice in a different order, then verifying reverse dependency cleanup order.
+- Rejecting a partial transfer when the selected resource has a dependent outside the set.
+- Rejecting a partial transfer when a selected dependent references a prerequisite outside the set.
+- Rejecting empty, nil, and duplicate resource sets without mutation.
+- Rejecting transfer during an active source-scope use and allowing it after the lease is released.
+
+## Verification
+
+Changes were committed through the GitHub repository API. No local Go toolchain execution is available in this session. GitHub Actions results must be inspected separately; no test or race-detector pass is claimed.
+
+## Follow-up
+
+- Review whether the API should expose a typed sentinel error for partial dependency groups.
+- Add stress/race coverage for concurrent group transfer attempts and target-scope close.
+- Audit all call sites that currently work around the single-resource dependency restriction.
