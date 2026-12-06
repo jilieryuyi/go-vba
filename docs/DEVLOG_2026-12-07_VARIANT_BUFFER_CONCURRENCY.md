@@ -48,3 +48,14 @@ EXCEPINFO cleanup is registered with the scope before the COM call. Failure-path
 ## Validation
 
 The Windows/amd64 concurrency test added in the preceding change was not executed in that session. No test pass is claimed.
+
+
+## 2026-12-07 implementation — Automation scope-use leases
+
+Implemented `AutomationResourceScope.BeginUse` with an idempotent release closure and an active-use counter protected by the scope mutex. `Close` marks the scope closed to new leases, waits for active users to drain, and only then snapshots and releases owned resources. Resources registered by an already-active lease while Close is waiting remain owned by the scope and are included in that cleanup pass.
+
+`InvokeNativeAutomationDispatch` now acquires a scope-use lease before preparing native call resources and defers release across all setup, syscall, ByRef write-back, EXCEPINFO completion, and result-decoding paths.
+
+Added platform-neutral regression tests for Close-vs-active-use, late resource registration during an active use, idempotent release, and rejecting new leases after Close begins.
+
+Validation status: changes were committed, but no Go test or Windows/amd64 execution result has been obtained in this session. In particular, the native Invoke path still requires Windows CI validation.
