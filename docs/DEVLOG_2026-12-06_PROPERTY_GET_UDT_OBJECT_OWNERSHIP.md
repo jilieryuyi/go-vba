@@ -46,3 +46,10 @@ Commit `6ec1b60a` adds a deterministic array test in which the first element is 
 - Runtime fix `b8d5a000` joins array setup/element retain failures with rollback cleanup failures; UDT field rollback now collects contextual close errors for all prior fields.
 - Regression `b93fc105` makes both the second retain and the first clone's rollback release fail, then asserts both sentinel errors survive through `errors.Is` and that release is attempted once.
 - Validation has not yet been run in a Go environment.
+
+
+## Follow-up: transaction-wide aggregate ownership
+
+- `7aeb7445` changes recursive `CloneOwnedObjectReferences` to use a single top-level transaction. Successful leaf acquisitions are tracked immediately; any failure unwinds all prior acquisitions in reverse order.
+- `5ffe4f3e` covers failure inside a nested UDT stored in an array after two prior UDT elements have acquired owned references.
+- Cleanup errors are joined with the original failure. CI run `47642410259` has failed jobs with `steps:null`, so execution remains unverified.
