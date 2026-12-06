@@ -13991,3 +13991,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 
 CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with the Go 1.23 test job and Windows native Automation job both unassigned (`runner_id=0`, empty steps). No test process ran; this is runner allocation infrastructure failure, not a passing or failing code test result.
+
+
+---
+
+## 2026-12-07 continuation — Host transaction Begin panic cause preservation
+
+- 修复 callHostTransactionBegin：当适配器以 error 值 panic 时，恢复边界使用 %w 保留原始 cause；非 error panic 仍转换为带操作上下文的错误文本。
+- 新增 TestBeginHostArgumentTransactionPreservesErrorPanicCause，验证 errors.Is 可以识别 panic cause，且不会进入 coordinator 的正常 Begin 实现。
+- 代码提交：运行时 50e2b3d6c97091c115815761eff46dc8cbad42c5；测试 6c83dac2a2c4978a66bd3f1b4ce61968814f73f7；开发记录 5a0860b94ac6f6bd925b6fb0de33f79737e4cde9。
+- Actions run 47688405328 的 Go 1.23 与 Windows native Automation jobs 均 failure，但 runner_id=0、steps=null、无日志 URL；没有 Go 测试进程执行证据。因此本轮不声称测试通过或代码测试失败。
+- 下一步：恢复可用 Runner 后执行新增回归、go test ./...、go test -race ./... 和 go vet ./...；继续审查 Host transaction panic 恢复路径的 cause/cleanup 语义。
