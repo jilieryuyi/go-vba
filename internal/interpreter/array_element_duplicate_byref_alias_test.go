@@ -27,6 +27,10 @@ func TestDuplicateArrayElementByRefAliasesSurviveNestedForwarding(t *testing.T) 
 			{Name: "left", Type: longType, Passing: ast.ByRef},
 			{Name: "right", Type: longType, Passing: ast.ByRef},
 		}, nil, "MutateBoth left, right"),
+		procedure("ForwardOuterBoth", ast.SubProcedure, []*ast.Parameter{
+			{Name: "outerLeft", Type: longType, Passing: ast.ByRef},
+			{Name: "outerRight", Type: longType, Passing: ast.ByRef},
+		}, nil, "ForwardBoth outerLeft, outerRight"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -35,7 +39,7 @@ func TestDuplicateArrayElementByRefAliasesSurviveNestedForwarding(t *testing.T) 
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("values(0) = 2")); err != nil {
 		t.Fatalf("initialize array element: %v", err)
 	}
-	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardBoth values(0), values(0)")); err != nil {
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardOuterBoth values(0), values(0)")); err != nil {
 		t.Fatalf("forward duplicate array-element aliases: %v", err)
 	}
 	array, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("values")
