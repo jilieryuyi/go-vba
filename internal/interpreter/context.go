@@ -4926,8 +4926,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	// Each Execute invocation owns its statement stream, label namespace,
 	// program counter, and GoSub return stack. Nested Execute calls therefore
 	// cannot accidentally reinterpret a caller's continuation state.
-	frame := newExecutionFrame(statements, c.pendingGoSubFrames)
-	frame.resumeState = &c.resumeState
+	frame := newExecutionFrame(statements, c.pendingGoSubFrames, &c.resumeState)
 	c.pendingGoSubFrames = nil
 	c.executeDepth++
 	defer func() { c.executeDepth-- }()
