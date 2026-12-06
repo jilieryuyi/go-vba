@@ -13046,3 +13046,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Extend the three-frame nested Property regression with Err.Clear in both the inner Getter handler and outer Let handler.
 - [x] Assert inner Err.Clear resets public Err.Number while outer and caller handlers remain independently available for errors 755 and 756.
 - [ ] Execute focused and full Go tests with actionable runner output; no test pass is claimed.
+
+
+## 2026-12-06 continuation — nested Property Get re-evaluation on bare Resume
+
+- [x] Add a regression where an inner indexed Property Get computes the index for an outer indexed Property Let.
+- [x] Assert bare Resume retries the complete assignment, including getter evaluation and retained ByRef side effects, before the second setter succeeds.
+- [ ] Execute the focused regression, `gofmt`, full `go test ./...`, and `go vet ./...` with actual runner output; no test pass is claimed.
