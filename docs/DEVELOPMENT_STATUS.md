@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — expanded built-in VBA error catalog
+
+- Added 18 missing documented trappable errors (10, 14, 16, 17, 18, 47, 48, 49, 51, 57, 59, 63, 67, 68, 71, 93, 97, 98) to the runtime catalog.
+- Added runtime catalog tests and interpreter integration tests for `Error(number)` and `Err.Raise` descriptions.
+- Source reference: Microsoft Learn, [Trappable errors](https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/trappable-errors).
+- Code/test commits: `11a9502`, `ae41a8a`, `9468421`; devlog: `docs/DEVLOG_2026-12-06_ERROR_CATALOG.md`.
+- Test execution pending; no CI pass is claimed.
+
+---
+
 ## 2026-12-06 continuation — repeated Resume retry fault recovery
 
 - Added a source-level regression where `Resume` retries a failing statement, that retry fails again, and the handler is entered a second time to repair the cause and retry successfully.
