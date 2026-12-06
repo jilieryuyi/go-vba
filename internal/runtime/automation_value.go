@@ -90,7 +90,16 @@ func (err *AutomationCloneError) Unwrap() error {
 // RetryCleanup retries only native references whose rollback Release failed.
 func (err *AutomationCloneError) RetryCleanup() error {
 	if err == nil || err.Cleanup == nil { return nil }
-	return err.Cleanup.Close()
+	closeErr := err.Cleanup.Close()
+	// Scope.Close intentionally returns immediately for a concurrent or
+	// re-entrant close pass. RetryCleanup is an external observation API:
+	// wait for that pass so a concurrent caller cannot mistake "in progress"
+	// for successful release.
+	waitErr := err.Cleanup.WaitForClose()
+	if waitErr != nil {
+		return waitErr
+	}
+	return closeErr
 }
 
 // CloneOwnedAutomationValue duplicates every explicitly owned native object
