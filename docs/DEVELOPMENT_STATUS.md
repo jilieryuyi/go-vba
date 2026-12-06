@@ -12200,3 +12200,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - Corrected the external registry clone assignment in `resolveRegisteredTypeReference` to copy the returned `*typelib.Type` into the value snapshot. This is a compile-time type correction discovered during source review after the initial CI run.
 - Follow-up commit: `f964f4fb`. No workflow run was returned for this follow-up commit at the time of inspection; the earlier resolver batch run `47589629709` failed in both jobs with no step summaries or logs, so validation remains pending.
+
+## Cross-library interface base resolution
+
+- Migrated external interface relationship resolution to the shared `resolveRegisteredTypeReference` helper. Batch registration builds a temporary canonical type-definition view across already-registered and incoming libraries, allowing forward references within a registration batch while retaining exact library identity.
+- Cross-library references must still be explicitly declared in the referring library's `References`; unresolved, ambiguous and inconsistent identities fail closed.
+- Interface/dispatch `BaseType` now honors `BaseTypeLibrary`, resolves cross-library bases through the same helper, and stores both the readable base name and canonical base identity.
+- Added `TestRegisteredExternalMemberResolvesQualifiedCrossLibraryBaseType` to verify the identity-keyed and legacy inheritance edges.
+- Commits: `86641829`, `d3a2704d`, `459ab17e`.
