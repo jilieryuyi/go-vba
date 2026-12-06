@@ -58,3 +58,19 @@ Previously, `CloneOwnedObjectReferences` rolled back acquired references when re
 A regression test builds a nested Variant tree where an initial object reference clones successfully and a later object inside a UDT field panics. It verifies the earlier acquired reference is released exactly once and the borrowed object whose AddRef panicked is not released.
 
 Validation remains blocked: Actions run `47672267118` reports both Go 1.23 Linux and Windows Automation jobs failed with no steps and no logs. No local Go toolchain execution has been performed. The changes are committed but not yet runtime-verified.
+
+
+## Follow-up: retain failed rollback releases for EvaluationContext.Close
+
+Commits `34aa046`, `674729f`, `7cf833c`, `1706dfa`, `c6b188a`, `872868b`, `9425515`, `8d001fb`, and `1949579` extend nested clone rollback to cover a second failure during cleanup.
+
+Runtime now exposes `PendingObjectReferenceCleanup` as a retry handle. If a Release hook panics while a failed clone transaction is rolling back previously acquired references, the failed leaves remain in that handle instead of being discarded. Successful leaves are detached from their close state, and retry operates on a stable copy of the pending slice so a retry cannot overwrite entries that have not yet been visited.
+
+Interpreter clone boundaries register retry handles on the owning `EvaluationContext`. `EvaluationContext.Close()` retries these handles before ordinary temporary and persistent l-value cleanup. The Host member result, setter argument, and persistent l-value snapshot paths use the context-aware clone boundary.
+
+Regression coverage:
+- Runtime: a later nested AddRef panic plus a one-shot Release panic leaves a retryable cleanup handle; retry releases the acquired reference exactly once.
+- Interpreter: the same failure combination is registered on the context and successfully retried by `EvaluationContext.Close()`.
+- Existing nested Variant AddRef panic coverage now exercises the context-aware path.
+
+Validation status: commits are present on `main`; Actions and local Go tests still need verification. Do not treat the changes as passing until a runner with usable logs or a local Go toolchain confirms them.
