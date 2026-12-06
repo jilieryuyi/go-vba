@@ -3402,3 +3402,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 
 - Teardown iteration is now based on a snapshot of the class-instance registry. `Class_Terminate` can release a peer instance and mutate the live registry; iterating the snapshot prevents skipped instances or index invalidation. Added `TestContextCloseUsesStableSnapshotWhenTerminationReleasesPeer`.
 - Commits: `5cd04cb1`, `a41ddd3b`.
+
+## 2026-12-06 continuation — VBA class object reference leases
+
+- Runtime `Variant` now has a hidden per-value `ObjectReferenceLease`. `CloneOwnedObjectReferences` asks `ObjectReferenceOwner` for a distinct lease; ordinary `Variant.Clone` intentionally strips ownership and remains a borrowed copy. `CloseOwnedObjectReferences` releases the exact lease.
+- `classInstance` implements `RetainObjectReference` with a per-instance reference count. Each owned variable/array/UDT copy gets an independent lease. Releasing a non-final lease preserves the object; releasing the final lease invokes `Class_Terminate` and disposes the instance.
+- A lease commits its decrement once. If final disposal fails, retrying the same lease retries disposal without decrementing again. Reentrant disposal is guarded so self-references released while closing instance fields cannot recursively enter `dispose`.
+- Recursive owned-reference cleanup now walks array and UDT storage directly. Public `Elements`/`Fields` return borrowed clones and would otherwise discard the hidden lease metadata.
+- Added tests: `TestClassInstanceObjectReferencesDisposeAfterLastOwnedLease`, `TestClassInstanceReferenceLeaseRetriesFailedFinalDisposal`, and `TestNestedArrayObjectLeaseReleasesClassInstanceReference`.
+- Commits: `601623cf`, `9b682011`, `56fcbfa5`, `5ede4dfc`, `f405239c`, `2e81d06f`, `00b1278a`.
+- Validation remains pending. GitHub Actions jobs still report failure without accessible step logs; do not claim test success.
