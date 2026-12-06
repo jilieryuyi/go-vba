@@ -3921,3 +3921,78 @@ func TestAcquireHostArgumentLeasesRetriesFailedReleasesInLIFOOrder(t *testing.T)
 		t.Fatalf("lease lifecycle events = %#v, want %#v", events, want)
 	}
 }
+
+
+type closeDuringHostLeaseReleaseReference struct {
+	value runtime.Variant
+	ctx *EvaluationContext
+	closeErr error
+	held bool
+}
+
+func (r *closeDuringHostLeaseReleaseReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *closeDuringHostLeaseReleaseReference) Write(value runtime.Variant) error {
+	if !r.held {
+		return errors.New("Host write occurred without lease")
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *closeDuringHostLeaseReleaseReference) ArgumentReferenceIdentity() string {
+	return "close-during-release"
+}
+
+func (r *closeDuringHostLeaseReleaseReference) AcquireArgumentLease() (func() error, error) {
+	r.held = true
+	return func() error {
+		r.closeErr = r.ctx.Close()
+		r.held = false
+		return nil
+	}, nil
+}
+
+func TestEvaluationContextCloseRejectsCallFromHostLeaseReleaseCallback(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseReleaseCloseGuard",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	reference := &closeDuringHostLeaseReleaseReference{
+		value: runtime.Long(8),
+		ctx: ctx,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"HostLeaseReleaseCloseGuard", "Mutate",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("Host invocation: %v", err)
+	}
+	if !errors.Is(reference.closeErr, ErrResetDuringExecution) {
+		t.Fatalf("nested Close error = %v, want ErrResetDuringExecution", reference.closeErr)
+	}
+	if ctx.closed {
+		t.Fatal("EvaluationContext was closed from inside its Host lease release callback")
+	}
+	if reference.held {
+		t.Fatal("Host lease remained held after invocation")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after Host invocation returned: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("EvaluationContext did not close after invocation completed")
+	}
+}
