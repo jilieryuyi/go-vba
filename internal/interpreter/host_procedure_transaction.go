@@ -293,7 +293,7 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 }
 
 func (s *hostArgumentTransactionScope) rollback() (err error) {
-		if s == nil || s.state != hostArgumentTransactionActive || s.closeAttempted { return nil }
+	if s == nil || s.state != hostArgumentTransactionActive || s.closeAttempted { return nil }
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			s.state = hostArgumentTransactionRollbackFailed
