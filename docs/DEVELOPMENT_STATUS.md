@@ -14065,3 +14065,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 新增 `docs/HOST_ARGUMENT_TRANSACTION_ADAPTER_CONTRACT.md`，列明快照、锁粒度、冲突分类、生命周期和 Adapter 并发测试矩阵，并明确内置 atomic coordinator 只是测试替身，不等同真实 Office Adapter。
 - 提交：sentinel `84e936d6`；接口契约 `1166f768`；测试 `d15b2597`；文档：e486d4912e15cd2cded20ecbc8c8c6f643f79e7b。
 - 本轮尚未获得本地 Go 测试执行结果；CI 待检查，不能将提交视为通过。
+
+
+## 2026-12-07 continuation — Office COM apartment dispatch design
+
+- 新增 `docs/COM_APARTMENT_DISPATCH_DESIGN.md`，明确 STA-bound Excel/Word Automation 必须通过专属、锁定 OS thread 的 apartment dispatcher 执行；Go mutex 只能提供互斥，不能提供 COM apartment affinity。
+- 设计覆盖 COM 初始化/反初始化配对、消息泵、跨 apartment marshaling、队列与关闭语义、Context cancellation 边界、Commit 超时结果分类、重入死锁、锁顺序及 apartment 内资源释放。
+- 明确事务 Begin/Read/Stage/Commit/Rollback/Close 必须回到同一 owning apartment；VBA 执行期间不得持有 Workbook 锁；解释器不承诺 adapter 方法位于固定 goroutine 或 OS thread。
+- 暂不添加没有真实调用方的通用 Dispatcher API。COM 初始化、消息泵和 Excel/Word 对象模型必须由具体 Windows Adapter 实现并用 Windows 集成测试验证。
+- 提交：设计文档 `2e0b3ec0`；运行时接口线程亲和契约 `ed74b4d21597ff7d250481c83f2ed338b028a9e8`。
+- 尚未执行本地 Go 测试；本轮验证状态以 Actions 实际分配 runner 和执行步骤为准。
