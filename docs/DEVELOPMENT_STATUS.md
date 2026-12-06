@@ -13599,3 +13599,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 
 - 父字段替换测试已扩展为重复 ByRef 别名：两个参数绑定同一个 `source.Payload.Value`，后续实参替换 `source.Payload`，第一个别名加 1、第二个别名再加 6，最终断言 14。提交：`b3a56538c194b5d5838ab58615cedc55658074d8`。仍未执行验证。
+
+
+---
+
+## 2026-12-07 continuation — 三层嵌套 UDT ByRef 别名转发
+
+- 新增 `internal/interpreter/byref_three_level_nested_udt_alias_forwarding_test.go`。
+- 同一个 `source.Payload.Value` 作为两个 ByRef 实参，经过第一层、第二层过程转发到第三层；第三层分别经两个别名增加 1 和 10，调用方最终字段断言为 11。
+- 该测试组合验证嵌套 UDT 字段代理、重复别名身份和多层过程帧转发。仅新增测试，没有改运行时。
+- 提交：`2235be7180c732f31f3b27b2410e834e572c3334`；开发记录：`6ed547be620f1cb00bfa064377d0f8235223ea76`。
+- 尚未执行测试：GitHub Actions Runner 分配问题未解决。
