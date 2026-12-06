@@ -19,6 +19,25 @@ func (c *EvaluationContext) ensureOpen() error {
 }
 
 // registerClassInstance records an instance as owned by this context.
+// retainPendingHostLeaseCleanup transfers a failed lease-release obligation
+// to context teardown. The closure itself retains only leases whose release
+// has not yet succeeded.
+func (c *EvaluationContext) retainPendingHostLeaseCleanup(release func() error) {
+	if c == nil || release == nil {
+		return
+	}
+	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, release)
+}
+
+func retryHostLeaseCleanup(release func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("Host lease cleanup panicked: %v", recovered)
+		}
+	}()
+	return release()
+}
+
 func (c *EvaluationContext) registerClassInstance(instance *classInstance) {
 	if c == nil || instance == nil {
 		return
@@ -54,6 +73,20 @@ func (c *EvaluationContext) Close() error {
 		return ErrResetDuringExecution
 	}
 	c.closing = true
+
+	// Host leases protect external storage, so retry failed unlocks before
+	// invoking class termination or releasing any dependent object graph.
+	pendingHostLeases := c.pendingHostLeaseCleanup[:0]
+	for _, release := range c.pendingHostLeaseCleanup {
+		if release == nil {
+			continue
+		}
+		if err := retryHostLeaseCleanup(release); err != nil {
+			pendingHostLeases = append(pendingHostLeases, release)
+			result = errors.Join(result, fmt.Errorf("retry Host ByRef lease cleanup: %w", err))
+		}
+	}
+	c.pendingHostLeaseCleanup = pendingHostLeases
 
 	var result error
 	// Snapshot the registry before invoking user code. Class_Terminate may
@@ -217,6 +250,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingVariantCleanup = nil
 	c.pendingCloneCleanup = nil
 	c.pendingLValueCleanup = nil
+	c.pendingHostLeaseCleanup = nil
 	c.modules = make(map[string]*moduleRuntime)
 	c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
 	c.openFiles = make(map[int]*vbaOpenFile)
