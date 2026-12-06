@@ -1,3 +1,11 @@
+## 2026-12-06 — Exit Do through nested With inside For Each
+
+- [x] Add a nested With / Do / For Each Exit Do regression.
+- [x] Assert receiver-stack cleanup, enumerator preservation, exact item effects, and continuation after the loop.
+- [ ] Run focused interpreter tests and full Go 1.23 test/vet suites on an allocated runner.
+
+---
+
 ## 2026-12-06 — Exit Function from active error handler with nested GoSub
 
 - [x] Add Function-level regression parallel to Exit Sub: raise inside GoSub within For Each, then Exit Function from procedure error handler.
