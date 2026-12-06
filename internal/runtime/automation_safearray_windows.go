@@ -39,6 +39,10 @@ var (
 		hr, _, _ := procSafeArrayGetElement.Call(pointer, indices, value)
 		return hr
 	}
+	safeArrayPutElementCall = func(pointer uintptr, indices uintptr, value uintptr) uintptr {
+		hr, _, _ := procSafeArrayPutElement.Call(pointer, indices, value)
+		return hr
+	}
 )
 
 type nativeSAFEARRAYBOUND struct {
@@ -180,7 +184,7 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 		if ownErr != nil {
 			return nil, errors.Join(ownErr, clearTemporaryNativeVariant(&native, fmt.Sprintf("temporary SAFEARRAY element %d", flatIndex)))
 		}
-		hr, _, _ := procSafeArrayPutElement.Call(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
+		hr := safeArrayPutElementCall(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
 		runtime.KeepAlive(indices)
 		runtime.KeepAlive(&native)
 		var putErr error
