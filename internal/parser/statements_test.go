@@ -558,17 +558,18 @@ func TestParseErrorStatementRequiresNumber(t *testing.T) {
 	}
 }
 
-func TestParseOnErrorGoToMinusOneIsRejected(t *testing.T) {
-	tokens, lexDiagnostics := lexer.New("On Error GoTo -1").Scan()
-	if len(lexDiagnostics) != 0 {
-		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+func TestParseOnErrorGoToMinusOneAsResetMode(t *testing.T) {
+	statements := parseStatements(t, "On Error GoTo -1\nOn Error GoTo 0")
+	if len(statements) != 2 {
+		t.Fatalf("got %d statements, want 2", len(statements))
 	}
-	statements, diagnostics := New(tokens).ParseStatements()
-	if len(statements) != 0 {
-		t.Fatalf("got %d statements, want invalid syntax to be rejected", len(statements))
+	reset, ok := statements[0].(*ast.OnErrorStatement)
+	if !ok || reset.Mode != ast.OnErrorReset {
+		t.Fatalf("first statement = %#v, want OnErrorReset", statements[0])
 	}
-	if len(diagnostics) == 0 {
-		t.Fatal("expected syntax diagnostic because VBA On Error GoTo accepts 0 or a label, not -1")
+	disable, ok := statements[1].(*ast.OnErrorStatement)
+	if !ok || disable.Mode != ast.OnErrorDisable {
+		t.Fatalf("second statement = %#v, want OnErrorDisable", statements[1])
 	}
 }
 
