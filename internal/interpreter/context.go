@@ -156,6 +156,7 @@ type EvaluationContext struct {
 	teardownDepth            int
 	classInstances           []*classInstance
 	pendingFrameCleanup      []*Environment
+	pendingVariantCleanup    []runtime.Variant
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
