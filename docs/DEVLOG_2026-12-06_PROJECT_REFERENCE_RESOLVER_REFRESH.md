@@ -4,7 +4,7 @@
 
 - Added `ProjectReferenceResolver.Refresh` as the explicit lifecycle operation for rebuilding a semantic export snapshot from its owning project's current reference graph.
 - Kept existing resolver instances immutable. Refresh returns a new resolver and does not mutate previously published snapshots or their cached Symbol identities.
-- Added regression coverage proving that a referenced project's newly-added exported type is invisible to the old resolver and becomes visible after refresh; repeated refreshes remain valid.
+- Added regression coverage proving that a referenced project's newly-added exported type and a newly-added project reference are invisible to the old resolver and become visible after refresh; repeated refreshes remain valid.
 - Added nil-receiver behavior using the existing `ErrNilProject` contract.
 
 ## Validation
