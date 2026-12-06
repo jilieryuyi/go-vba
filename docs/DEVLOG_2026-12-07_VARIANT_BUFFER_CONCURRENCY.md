@@ -86,3 +86,12 @@ Added regression coverage for multiple goroutines waiting on one active scope cl
 Investigated the repeated failed GitHub Actions runs through the Jobs API. Both Linux and Windows jobs report `runner_id: 0`, empty `steps`, and completion within approximately two seconds. The one-time formatting workflow showed the same runner state. This means the jobs failed before a runner started and before any checkout, formatting, compilation, or test command ran; these failures are infrastructure/runner-allocation failures, not evidence of a Go test failure. No Go test result is available yet.
 
 A temporary formatting workflow was created while investigating and then removed; it is not part of the ongoing CI configuration.
+
+
+## 2026-12-07 follow-up — scope close must not report an active leaf cleanup as success
+
+Fixed a lifecycle edge case where an AutomationResource was being closed directly by another caller while its containing scope began closing. The resource's reentrancy-safe `Close` returns without waiting when a cleanup callback is already active. Previously the scope could interpret that nil return as success even though the resource was not done.
+
+The scope now retains the unfinished resource and joins the exported `ErrAutomationResourceCleanupInProgress` sentinel into the close result. Callers can use `errors.Is` to distinguish this incomplete pass, wait for the independent resource owner, and retry scope close. Added a regression test for this sequence, including the observable `WaitForClose` result.
+
+Validation remains pending until a GitHub Actions runner successfully starts and executes the Go test steps.
