@@ -5554,29 +5554,25 @@ func TestExternalMixedByValSnapshotIsolatedFromRepeatedByRefAliases(t *testing.T
 }
 
 
-type writeThenFailDispatchHost struct {
-	writeErr error
-}
+type invalidByRefWriteDispatchHost struct{}
 
-func (*writeThenFailDispatchHost) VBATypeName() string { return "IWriteThenFailWidget" }
+func (*invalidByRefWriteDispatchHost) VBATypeName() string { return "IInvalidByRefWriteWidget" }
 
-func (h *writeThenFailDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+func (*invalidByRefWriteDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
 	if len(request.Arguments) != 1 || request.Arguments[0].Reference == nil {
 		return runtime.Variant{}, errors.New("expected one ByRef argument")
 	}
-	if err := request.Arguments[0].Reference.Write(runtime.Long(99)); err != nil {
-		return runtime.Variant{}, err
-	}
-	return runtime.Variant{}, h.writeErr
+	// A Long caller variable must reject this non-numeric String without
+	// publishing a partially converted value.
+	return runtime.Variant{}, request.Arguments[0].Reference.Write(runtime.String("not a number"))
 }
 
-func TestExternalByRefWriteRemainsVisibleWhenHostReturnsError(t *testing.T) {
-	hostFailure := errors.New("host failed after mutating caller storage")
+func TestExternalByRefWriteConversionFailurePreservesCallerValue(t *testing.T) {
 	library := &typelib.Library{
-		Identity: typelib.Identity{GUID: "{EXTERNAL-BYREF-WRITE-THEN-FAIL}", Version: "1.0", LCID: "0"},
-		Name: "ExternalByRefWriteThenFail",
+		Identity: typelib.Identity{GUID: "{EXTERNAL-BYREF-WRITE-CONVERSION-FAILURE}", Version: "1.0", LCID: "0"},
+		Name: "ExternalByRefWriteConversionFailure",
 		Types: []typelib.Type{{
-			Name: "IWriteThenFailWidget", Kind: typelib.KindDispatch,
+			Name: "IInvalidByRefWriteWidget", Kind: typelib.KindDispatch,
 			Members: []typelib.Member{{
 				Name: "Update", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
 				Parameters: []typelib.Parameter{{
@@ -5589,25 +5585,21 @@ func TestExternalByRefWriteRemainsVisibleWhenHostReturnsError(t *testing.T) {
 	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
 		t.Fatal(err)
 	}
-	host := &writeThenFailDispatchHost{writeErr: hostFailure}
-	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(&invalidByRefWriteDispatchHost{})); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.DeclareVariable("value", runtime.Long(5)); err != nil {
 		t.Fatal(err)
 	}
 	err := ctx.Execute(parseStatementsForContext("host.Update value"))
-	if err == nil {
-		t.Fatal("expected host invocation error after successful ByRef write")
-	}
-	if !errors.Is(err, hostFailure) && !strings.Contains(err.Error(), hostFailure.Error()) {
-		t.Fatalf("execution error = %v, want wrapped host error %q", err, hostFailure)
+	if !errors.Is(err, runtime.ErrDispatchReferenceWrite) {
+		t.Fatalf("execution error = %v, want ErrDispatchReferenceWrite", err)
 	}
 	value, resolveErr := ctx.Resolve("value")
 	if resolveErr != nil {
 		t.Fatal(resolveErr)
 	}
-	if got, _ := value.Int64(); got != 99 {
-		t.Fatalf("caller variable after host error = %d, want successful immediate ByRef write 99", got)
+	if got, _ := value.Int64(); got != 5 {
+		t.Fatalf("caller variable after rejected ByRef write = %v, want original Long 5", value)
 	}
 }
