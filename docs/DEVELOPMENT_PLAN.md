@@ -4540,3 +4540,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The test asserts the scope reports both cleanup-in-progress and dependency-pending, does not invoke or mark the dependent resource complete, and releases the dependent exactly once after a subsequent scope Close retry.
 - Commit: `1f3fee00`.
 - Test execution is still pending a functioning GitHub Actions runner; do not interpret commit creation as test success.
+
+
+## 2026-12-07 continuation — deduplicate aliased owned Automation wrappers
+
+- Fixed an ownership edge case where the same pointer-backed `AutomationOwnedObjectReference` appeared in multiple SAFEARRAY/VARIANT leaves and could receive multiple Release calls despite representing one wrapper-owned reference.
+- Added pointer identity tracking to `CloseOwnedAutomationValue` and `automationValueCleanupScope`. Repeated aliases to the same concrete pointer wrapper are now discharged once; distinct wrappers remain independently owned. VT_BYREF remains borrowed and is not traversed for release.
+- Added direct-close and `AutomationOwnedValue` regression tests for repeated aliases, including mixed VT_UNKNOWN/VT_DISPATCH leaves.
+- Commits: `e10255ef` (direct close), `70424bf0` (owner cleanup), `ec193942` (tests).
+- Validation has not yet run locally; GitHub Actions runner status must be checked before claiming test success.
