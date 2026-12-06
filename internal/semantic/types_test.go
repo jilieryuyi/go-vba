@@ -641,3 +641,71 @@ func TestResolvedTypeValidateRejectsIncompleteProjectIdentity(t *testing.T) {
 		t.Fatalf("Validate error = %v, want ErrInvalidTypeIdentity", err)
 	}
 }
+
+
+func TestProjectScopesBuildCanonicalTypeRegistry(t *testing.T) {
+	model, _ := project.New("Registry")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Definitions", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Color"},
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Point"},
+		},
+	}, "Definitions.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = model.AddModule(&ast.Module{Name: "Customer", Kind: ast.ClassModule}, "Customer.cls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scopes.TypeRegistry == nil {
+		t.Fatal("ProjectScopes.TypeRegistry is nil")
+	}
+	if got, want := scopes.TypeRegistry.Len(), 3; got != want {
+		t.Fatalf("registry length = %d, want %d", got, want)
+	}
+	for _, name := range []string{"Color", "Point", "Customer"} {
+		descriptors := scopes.TypeRegistry.LookupByName(name)
+		if len(descriptors) != 1 {
+			t.Fatalf("LookupByName(%q) returned %d descriptors, want 1", name, len(descriptors))
+		}
+		got, ok := scopes.TypeRegistry.Lookup(descriptors[0].Identity)
+		if !ok || got.Resolved.IdentityKey() != descriptors[0].Identity.Key() {
+			t.Fatalf("identity lookup for %q failed: %#v, %v", name, got, ok)
+		}
+	}
+}
+
+func TestTypeRegistryPreservesSameNamedTypesAsDistinctIdentities(t *testing.T) {
+	model, _ := project.New("Registry")
+	for _, moduleName := range []string{"First", "Second"} {
+		_, err := model.AddModule(&ast.Module{
+			Name: moduleName, Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Record"},
+			},
+		}, moduleName+".bas")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptors := scopes.TypeRegistry.LookupByName("record")
+	if len(descriptors) != 2 {
+		t.Fatalf("LookupByName returned %d descriptors, want 2", len(descriptors))
+	}
+	if descriptors[0].Identity.Key() == descriptors[1].Identity.Key() {
+		t.Fatal("same-named declarations in different modules share an identity")
+	}
+	if _, err := scopes.ResolveTypeReference("First", &ast.TypeReference{Name: "Record"}); err != nil {
+		t.Fatalf("local declaration should resolve despite registry name multiplicity: %v", err)
+	}
+}
