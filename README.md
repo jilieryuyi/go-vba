@@ -88,7 +88,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Dependency ownership races](docs/DEVLOG_2026-12-07_DEPENDENCY_OWNERSHIP_RACES.md) | Concurrent OwnAfter versus prerequisite Disown and TransferTo ownership invariants |
 | [Dependency group transfer race](docs/DEVLOG_2026-12-07_DEPENDENCY_GROUP_TRANSFER_RACE.md) | Concurrent OwnAfter versus complete TransferResourcesTo dependency-group movement |
 | [Group transfer versus Close](docs/DEVLOG_2026-12-07_GROUP_TRANSFER_CLOSE_RACE.md) | Concurrent complete dependency-group transfer versus source-scope shutdown |
-| [Resource ownership invariants](docs/DEVLOG_2026-12-07_RESOURCE_OWNERSHIP_INVARIANTS.md) | Reusable cross-scope dependency and cleanup-ownership invariant assertions |\n| [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
+| [Resource ownership invariants](docs/DEVLOG_2026-12-07_RESOURCE_OWNERSHIP_INVARIANTS.md) | Reusable cross-scope dependency and cleanup-ownership invariant assertions |
+| [Native Invoke scope lease](docs/DEVLOG_2026-12-07_NATIVE_INVOKE_SCOPE_LEASE.md) | Regression coverage that scope.Close waits for the synchronous native Invoke lifetime |\n| [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
 | [Host Adapter API](docs/HOST_ADAPTER.md) | Public Go embedding API, Variant values, and host object invocation |
 | [Host Array versioning](docs/HOST_ARRAY_VERSIONING.md) | Versioned array snapshots, conditional writes, rollback, and compatibility contract |
 | [Project references](docs/PROJECT_REFERENCES.md) | Loaded project references, export visibility, and cross-project resolution contract |
