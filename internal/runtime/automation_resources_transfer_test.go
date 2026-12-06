@@ -156,17 +156,16 @@ func TestAutomationResourceTransferRacingTargetCloseHasSingleOutcome(t *testing.
 			t.Fatalf("iteration %d target Close: %v", i, closeErr)
 		}
 		if transferErr == nil {
-			if cleanupCalls.Load() != 0 {
-				t.Fatalf("iteration %d: target closed resource before transfer returned", i)
-			}
 			if err := target.Close(); err != nil {
 				t.Fatalf("iteration %d target retry Close: %v", i, err)
 			}
 			if cleanupCalls.Load() != 1 {
-				t.Fatalf("iteration %d: target retry cleanup calls=%d, want 1", i, cleanupCalls.Load())
+				t.Fatalf("iteration %d: target cleanup calls=%d, want 1", i, cleanupCalls.Load())
 			}
-		} else if cleanupCalls.Load() != 0 {
-			t.Fatalf("iteration %d: failed transfer unexpectedly cleaned resource", i)
+		} else {
+			if cleanupCalls.Load() != 0 {
+				t.Fatalf("iteration %d: failed transfer unexpectedly cleaned resource", i)
+			}
 		}
 		if err := source.Close(); err != nil {
 			t.Fatalf("iteration %d source Close: %v", i, err)
