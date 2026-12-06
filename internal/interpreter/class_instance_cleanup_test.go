@@ -129,3 +129,70 @@ func TestClassInstanceTemporaryArgumentCleanupRetriesOnlyFailedCells(t *testing.
 		t.Fatalf("successful releases after retry = %d, want 2 (no duplicate release)", state.releases)
 	}
 }
+
+func TestClassTerminateRunsOnceWhenCOMCleanupMustBeRetried(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "TerminateRetryProbe",
+			Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mCount", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "mObject", Type: objectType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("mCount = mCount + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New TerminateRetryProbe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+
+	state := &environmentOwnedObjectState{failNext: 1}
+	if err := instance.fields.Assign("mObject", runtime.ObjectValue(&environmentOwnedObject{state: state}), ast.SetAssignment); err != nil {
+		t.Fatal(err)
+	}
+	if state.clones != 1 {
+		t.Fatalf("COM references retained by class field = %d, want 1", state.clones)
+	}
+
+	if err := ctx.ReleaseObject(value); err == nil {
+		t.Fatal("expected first COM Release to fail")
+	}
+	if !instance.terminationDone {
+		t.Fatal("Class_Terminate was not marked complete after its first invocation")
+	}
+	countCell := instance.fields.values["mCount"]
+	if countCell == nil {
+		t.Fatal("Class_Terminate counter field disappeared")
+	}
+	if count, _ := countCell.value.Int64(); count != 1 {
+		t.Fatalf("Class_Terminate invocation count after failed cleanup = %d, want 1", count)
+	}
+
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("retry ReleaseObject: %v", err)
+	}
+	if count, _ := countCell.value.Int64(); count != 1 {
+		t.Fatalf("Class_Terminate ran again during cleanup retry: count = %d, want 1", count)
+	}
+	if state.releases != 1 {
+		t.Fatalf("successful COM releases = %d, want 1", state.releases)
+	}
+	if !instance.disposed {
+		t.Fatal("instance did not finish disposal after successful retry")
+	}
+}
