@@ -561,3 +561,73 @@ func TestNestedUDTIdentityGraphRejectsForeignProjectFieldAndArrayElement(t *test
 		t.Fatalf("foreign nested UDT array element = %v, want ErrUDTTypeMismatch", err)
 	}
 }
+
+// A failed cross-project UDT assignment through the language execution path
+// must preserve the destination's prior value and declaration identity.
+func TestTypedUDTVariableRejectsForeignIdentityWithoutMutation(t *testing.T) {
+	newContext := func(t *testing.T, guid string) *EvaluationContext {
+		t.Helper()
+		model, err := project.New("TypedUDTAssignment")
+		if err != nil {
+			t.Fatal(err)
+		}
+		model.GUID = guid
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.SetProjectIdentity(model.Identity()); err != nil {
+			t.Fatal(err)
+		}
+		module := &ast.Module{
+			Name: "Types",
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{
+					Name: "Record",
+					Access: ast.PrivateAccess,
+					Fields: []*ast.VariableDeclarator{udtField("Value", "Long")},
+				},
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+					{Name: "target", Type: udtType("Record")},
+				}},
+			},
+		}
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatal(err)
+		}
+		return ctx
+	}
+
+	owner := newContext(t, "{TYPED-UDT-ASSIGNMENT-OWNER}")
+	foreign := newContext(t, "{TYPED-UDT-ASSIGNMENT-FOREIGN}")
+	if err := owner.ExecuteModule("Types", parseStatementsForContext("target.Value = 41")); err != nil {
+		t.Fatalf("initialize typed destination: %v", err)
+	}
+	foreignValue := runtime.UserDefinedValueWithIdentity(
+		"Record", foreign.userTypeIdentity("Record"),
+		map[string]runtime.Variant{"Value": runtime.Long(99)},
+	)
+	if err := owner.DeclareVariable("foreignRecord", foreignValue); err != nil {
+		t.Fatalf("declare foreign source value: %v", err)
+	}
+
+	err := owner.ExecuteModule("Types", parseStatementsForContext("target = foreignRecord"))
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("assign foreign-project UDT = %v, want ErrUDTTypeMismatch", err)
+	}
+	stored, err := owner.modules[normalizeIdentifier("Types")].variables.Get("target")
+	if err != nil {
+		t.Fatalf("read destination after rejected assignment: %v", err)
+	}
+	value, err := stored.Field("Value")
+	if err != nil {
+		t.Fatalf("read retained destination field: %v", err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 41 {
+		t.Fatalf("failed assignment changed target.Value = %v, %v; want 41", value, valueErr)
+	}
+	identity, err := stored.UserDefinedTypeIdentity()
+	if err != nil {
+		t.Fatalf("read retained destination identity: %v", err)
+	}
+	if want := owner.userTypeIdentity("Record"); identity != want {
+		t.Fatalf("failed assignment changed target identity = %q, want %q", identity, want)
+	}
+}
