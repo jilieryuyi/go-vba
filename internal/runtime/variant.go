@@ -51,6 +51,9 @@ var (
 // provide an implementation, but the core does not know Office object types.
 type Object interface{}
 
+type ObjectReferenceLease interface { Close() error }
+type ObjectReferenceOwner interface { RetainObjectReference() (ObjectReferenceLease, error) }
+
 // ObjectTypeProvider exposes the VBA-visible class or interface name used by
 // typed object variables. Host adapters can implement this without depending
 // on interpreter internals.
@@ -76,6 +79,7 @@ type Variant struct {
 	date         time.Time
 	decimal      *big.Rat
 	object       Object
+	objectLease  ObjectReferenceLease
 	array        []Variant
 	arrayBounds  []ArrayBound
 	arrayDefault *Variant
@@ -859,6 +863,11 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 	case ObjectKind:
 		object, err := value.Object()
 		if err != nil { return Variant{}, err }
+		if owner, ok := object.(ObjectReferenceOwner); ok {
+			lease, retainErr := owner.RetainObjectReference()
+			if retainErr != nil { return Variant{}, fmt.Errorf("retain object reference: %w", retainErr) }
+			return Variant{kind: ObjectKind, object: object, objectLease: lease}, nil
+		}
 		if owned, ok := object.(interface {
 			CloneAutomationObjectReference() (Object, error)
 		}); ok {
@@ -922,6 +931,7 @@ func CloseOwnedObjectReferences(value Variant) error {
 	case ObjectKind:
 		object, err := value.Object()
 		if err != nil { return err }
+		if value.objectLease != nil { return value.objectLease.Close() }
 		if owned, ok := object.(interface{ Close() error }); ok {
 			return owned.Close()
 		}
@@ -952,6 +962,7 @@ func CloseOwnedObjectReferences(value Variant) error {
 // Clone copies mutable language-owned payloads. Host objects retain identity.
 func (v Variant) Clone() Variant {
 	out := v
+	out.objectLease = nil
 	if v.decimal != nil {
 		out.decimal = new(big.Rat).Set(v.decimal)
 	}
