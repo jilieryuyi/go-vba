@@ -219,3 +219,70 @@ func TestNativeAutomationReferenceScopeRetriesReleasePanic(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeAutomationReferenceRegisterWithClosedScopeReleasesImmediately(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	var releases atomic.Int32
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 3 {
+			t.Errorf("Release function = %#x, want fake vtable entry 3", function)
+		}
+		releases.Add(1)
+	}
+
+	tests := []struct {
+		name string
+		newReference func(uintptr) (register func(*AutomationResourceScope) error, pointer func() uintptr)
+	}{
+		{
+			name: "IUnknown",
+			newReference: func(pointer uintptr) (func(*AutomationResourceScope) error, func() uintptr) {
+				ref := &NativeAutomationUnknownReference{pointer: pointer}
+				return ref.Register, ref.Pointer
+			},
+		},
+		{
+			name: "IDispatch",
+			newReference: func(pointer uintptr) (func(*AutomationResourceScope) error, func() uintptr) {
+				ref := &NativeAutomationDispatchReference{pointer: pointer}
+				return ref.Register, ref.Pointer
+			},
+		},
+		{
+			name: "generic interface",
+			newReference: func(pointer uintptr) (func(*AutomationResourceScope) error, func() uintptr) {
+				ref := &NativeAutomationInterfaceReference{pointer: pointer}
+				return ref.Register, ref.Pointer
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			releases.Store(0)
+			pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+			register, currentPointer := test.newReference(pointer)
+			var scope AutomationResourceScope
+			if err := scope.Close(); err != nil {
+				t.Fatalf("close empty scope: %v", err)
+			}
+			if err := register(&scope); err == nil {
+				t.Fatal("Register with a closed scope succeeded; want closed-scope error")
+			}
+			if got := currentPointer(); got != 0 {
+				t.Fatalf("pointer after late registration cleanup = %#x, want zero", got)
+			}
+			if got := releases.Load(); got != 1 {
+				t.Fatalf("Release count after late registration = %d, want 1", got)
+			}
+			if err := scope.Close(); err != nil {
+				t.Fatalf("scope Close after immediate cleanup: %v", err)
+			}
+			if got := releases.Load(); got != 1 {
+				t.Fatalf("Release count after repeated scope Close = %d, want 1", got)
+			}
+			keepAlive()
+		})
+	}
+}

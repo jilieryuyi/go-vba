@@ -113,7 +113,7 @@ func (reference *NativeAutomationDispatchReference) Register(scope *AutomationRe
 	reference.registering = true
 	reference.mu.Unlock()
 
-	_, err := scope.Own(reference.Close)
+	_, err := scope.Own(reference.closeFromScope)
 
 	reference.mu.Lock()
 	reference.registering = false
@@ -167,6 +167,17 @@ func (reference *NativeAutomationDispatchReference) Pointer() uintptr {
 // returns ErrNativeAutomationReferenceRegistrationInProgress; concurrent or
 // re-entrant calls return ErrNativeAutomationReferenceCloseInProgress.
 func (reference *NativeAutomationDispatchReference) Close() error {
+	return reference.close(false)
+}
+
+// closeFromScope is used only after the resource scope has accepted the
+// cleanup callback. Unlike a direct Close call, it may run while Register is
+// still returning from Own: the cleanup obligation is already attached.
+func (reference *NativeAutomationDispatchReference) closeFromScope() error {
+	return reference.close(true)
+}
+
+func (reference *NativeAutomationDispatchReference) close(registeredCleanup bool) error {
 	if reference == nil {
 		return nil
 	}
@@ -175,7 +186,7 @@ func (reference *NativeAutomationDispatchReference) Close() error {
 		reference.mu.Unlock()
 		return nil
 	}
-	if reference.registering {
+	if reference.registering && !registeredCleanup {
 		reference.mu.Unlock()
 		return ErrNativeAutomationReferenceRegistrationInProgress
 	}
