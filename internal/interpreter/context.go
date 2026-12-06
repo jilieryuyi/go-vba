@@ -1558,6 +1558,22 @@ func fixedStringLength(reference *ast.TypeReference) (int, bool, error) {
 	return int(length), true, nil
 }
 
+// declaredClassDefinition resolves a Class declaration without falling back
+// from an explicitly qualified project path to a same-named local class.
+func (c *EvaluationContext) declaredClassDefinition(reference *ast.TypeReference) *classDefinition {
+	if c == nil || reference == nil || reference.IsVariant {
+		return nil
+	}
+	if len(reference.ProjectAliases) > 0 {
+		target, err := c.resolveReferencedProjectPath(reference.ProjectAliases)
+		if err != nil || target == nil {
+			return nil
+		}
+		return target.classes[normalizeIdentifier(reference.Name)]
+	}
+	return c.classes[normalizeIdentifier(reference.Name)]
+}
+
 func (c *EvaluationContext) declaredObjectIdentity(reference *ast.TypeReference) string {
 	if c == nil || reference == nil || reference.IsVariant {
 		return ""
@@ -1566,7 +1582,7 @@ func (c *EvaluationContext) declaredObjectIdentity(reference *ast.TypeReference)
 	// their declaration identity even when the TypeReference is marked
 	// IsObject; otherwise two interface views with equal names can be merged
 	// by Host ByRef alias normalization without checking their declaration.
-	if definition := c.classes[normalizeIdentifier(reference.Name)]; definition != nil {
+	if definition := c.declaredClassDefinition(reference); definition != nil && definition.module != nil {
 		return classDefinitionIdentityKey(definition.projectIdentity, definition.module.Name)
 	}
 	return ""
@@ -1580,12 +1596,11 @@ func (c *EvaluationContext) declaredObjectType(reference *ast.TypeReference) str
 	case "variant", "object", "boolean", "byte", "integer", "long", "longlong", "longptr", "single", "double", "currency", "date", "string", "decimal":
 		return ""
 	default:
-		if c != nil {
-			key := normalizeIdentifier(reference.Name)
-			if _, exists := c.classes[key]; exists {
-				return reference.Name
-			}
-			if externalName, exists := c.externalObjectTypes[key]; exists {
+		if definition := c.declaredClassDefinition(reference); definition != nil && definition.module != nil {
+			return definition.module.Name
+		}
+		if len(reference.ProjectAliases) == 0 && c != nil {
+			if externalName, exists := c.externalObjectTypes[normalizeIdentifier(reference.Name)]; exists {
 				return externalName
 			}
 		}
