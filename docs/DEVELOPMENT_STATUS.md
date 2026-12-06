@@ -14470,3 +14470,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 新增 `TestMemoryHostArgumentTransactionRegistryRecoveredCommittedRecordsDecision`，覆盖 Prepared -> Unknown -> Committed，验证恢复结果 token 与提交决定标记。
 - 提交：运行时代码 e76dc18e；回归测试 6a43136d；开发记录 51480d49。
 - 尚未取得真实 Runner 执行结果；不宣称 gofmt、go test、race 或 vet 已通过。
+
+
+## 2026-12-07 continuation — evidence-backed Unknown abort
+
+- Generic registry CAS 不再允许 `Unknown -> Aborted`，因为普通状态转换请求无法携带“确定未提交”的证明。
+- 新增可选能力 `HostArgumentTransactionUnknownAbortResolver`；显式恢复方法要求证据 authority 与 durable reference，并在同一临界区保存证据和 Aborted 状态。
+- Memory registry 仍拒绝带有 `CommitDecisionRecorded` 的中止请求；缺少证据、非 Unknown 状态均拒绝。
+- 新增回归测试：无证据转换被拒绝且记录不变；空证据被拒绝；带 Host WAL 审计引用的恢复成功并保留证据。
+- 提交：API `24613ca6`；状态机 `72cec29d`；测试 `9ac19ee7`；开发记录 `fcf1ec60`。
+- 尚未执行 gofmt / go test / race / vet；需以实际 Runner steps/logs 为准。
