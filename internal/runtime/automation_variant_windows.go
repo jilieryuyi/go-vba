@@ -66,7 +66,7 @@ func populateNativeAutomationVariantArg(value AutomationValue, layout *nativeVAR
 		return err
 	}
 	if value.VARTYPE&AutomationVTByRef != 0 || value.VARTYPE&AutomationVTArray != 0 ||
-		value.VARTYPE == AutomationVTDispatch || value.VARTYPE == AutomationVTDecimal {
+		value.VARTYPE == AutomationVTDecimal {
 		return fmt.Errorf("native VARIANTARG marshalling does not yet support VARTYPE %#x", value.VARTYPE)
 	}
 	layout.vt = uint16(value.VARTYPE)
@@ -112,6 +112,32 @@ func populateNativeAutomationVariantArg(value AutomationValue, layout *nativeVAR
 			return err
 		}
 		binary.LittleEndian.PutUint64(union, uint64(ptr))
+	case AutomationVTDispatch:
+		if value.Value == nil {
+			break
+		}
+		reference, ok := value.Value.(*NativeAutomationDispatchReference)
+		if !ok {
+			return fmt.Errorf("VT_DISPATCH native marshalling requires *NativeAutomationDispatchReference, got %T", value.Value)
+		}
+		pointer, err := reference.AddRefPointer()
+		if err != nil {
+			return fmt.Errorf("VT_DISPATCH AddRef: %w", err)
+		}
+		binary.LittleEndian.PutUint64(union, uint64(pointer))
+	case AutomationVTUnknown:
+		if value.Value == nil {
+			break
+		}
+		reference, ok := value.Value.(*NativeAutomationUnknownReference)
+		if !ok {
+			return fmt.Errorf("VT_UNKNOWN native marshalling requires *NativeAutomationUnknownReference, got %T", value.Value)
+		}
+		pointer, err := reference.AddRefPointer()
+		if err != nil {
+			return fmt.Errorf("VT_UNKNOWN AddRef: %w", err)
+		}
+		binary.LittleEndian.PutUint64(union, uint64(pointer))
 	default:
 		return fmt.Errorf("native VARIANTARG marshalling does not support VARTYPE %#x", value.VARTYPE)
 	}
