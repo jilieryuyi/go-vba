@@ -3,6 +3,7 @@ package semantic
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/source"
@@ -23,14 +24,14 @@ func DiagnoseProjectReferenceStatements(statements []ast.Statement, scope *Scope
 			return
 		}
 		if member, ok := expression.(*ast.MemberExpression); ok {
-			if alias, parts, ok := projectReferenceMemberPath(member); ok && len(parts) == 2 {
+			if alias, parts, ok := projectReferenceMemberPath(member); ok && len(parts) >= 2 {
 				var symbol *Symbol
 				var found bool
 				if scope != nil {
 					symbol, found = scope.Lookup(alias)
 				}
 				if found && symbol.Kind == ProjectReferenceSymbol {
-					_, err := resolver.ResolveQualified(alias, parts[0], parts[1])
+					_, err := resolver.ResolveQualifiedMemberPath(append([]string{alias}, parts[:len(parts)-2]...), parts[len(parts)-2], parts[len(parts)-1])
 					if err != nil {
 						diagnostics = append(diagnostics, projectReferenceDiagnostic(member, alias, parts, err))
 					}
@@ -181,7 +182,7 @@ func projectReferenceDiagnostic(node ast.Node, alias string, parts []string, err
 	return source.Diagnostic{
 		Code:     code,
 		Severity: source.SeverityError,
-		Message:  fmt.Sprintf("cannot resolve project reference member %s.%s.%s: %v", alias, parts[0], parts[1], err),
+		Message:  fmt.Sprintf("cannot resolve project reference member %s.%s: %v", strings.Join(append([]string{alias}, parts...), "."), err),
 		Span:     node.GetSpan(),
 	}
 }
