@@ -4487,3 +4487,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Important safety rule: never rerun arbitrary VBA after an unknown Commit; VBA may already have produced non-transactional COM/file/network side effects. Recovery queries the durable coordinator record only.
 - No production Go code changed in this step. Implementation is blocked on the public API decision for caller-supplied operation identity and on defining durable semantics the adapter backend can actually guarantee.
 - No test execution is claimed; the existing Go 1.23 CI runner has not provided usable job logs.
+
+
+## 2026-12-07 continuation — canonical transaction request fingerprint
+
+- Added public `HostArgumentTransactionFingerprintInput` and `ComputeHostArgumentTransactionFingerprint` in `host_argument_transaction_fingerprint.go` (commit `4d00888cb83c081d69d6336cb7dd1b19a8a57c11`).
+- Fingerprints use a versioned SHA-256 domain separator and length-prefixed fields. Coordinator, domain, operation kind, sorted/deduplicated stable location identities, and adapter-canonical metadata are covered. Opaque handles, mutable Host values, and OperationID are excluded.
+- Added tests for argument-order and alias invariance, identity/metadata sensitivity, and invalid input rejection (commit `1b050fd3e1cd8b0dcdd033712e70840994474df0`).
+- This is a reusable foundation only: it does not yet add an invocation OperationID option, durable registry, idempotent Begin/Commit, or a resolver. Adapters must bind a stable caller-supplied OperationID to the fingerprint in durable storage.
+- Validation remains pending a functioning Go 1.23 runner; do not report tests as passed.
