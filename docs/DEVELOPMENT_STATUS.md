@@ -1,3 +1,11 @@
+## 2026-12-06 — Default-member lookup identity migration
+
+- Default-member discovery now starts from `VBATypeIdentity()`, resolves the definition in `externalTypeDefinitionsByIdentity`, and traverses identity-keyed base and implemented-interface edges breadth-first.
+- If a host supplies an explicit identity but no identity-graph default member is found, lookup stops instead of falling back to a same-named type.
+- The same-name regression exercises explicit `.Run()` and implicit `()` calls through both identity-specific interface views.
+- Commits: `283418ef`, `daffbc91`, `4461651a`, devlog `3499693a`.
+- No Actions run or status check has been reported for the recent commits; local tests/gofmt/vet remain unexecuted.
+
 ## 2026-12-06 — Identity-aware external default-member lookup
 
 - `registeredExternalDefaultMember` now resolves the receiver's type definition by canonical identity and traverses base plus implemented-interface identity edges in deterministic breadth-first order.
