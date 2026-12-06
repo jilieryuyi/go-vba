@@ -192,3 +192,27 @@ func TestAutomationResourceTransferToSameScopeIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAutomationResourceSameScopeTransferRejectsClosingScope(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var scope AutomationResourceScope
+	resource, err := scope.Own(func() error {
+		close(started)
+		<-release
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- scope.Close() }()
+	<-started
+	if err := resource.TransferTo(&scope); err == nil {
+		t.Fatal("same-scope transfer succeeded after close began")
+	}
+	close(release)
+	if err := <-closeDone; err != nil {
+		t.Fatal(err)
+	}
+}
