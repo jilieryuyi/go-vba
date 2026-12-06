@@ -1,3 +1,14 @@
+## 2026-12-06 — explicit GoSub continuation handoff
+
+- [x] Add repeated `Resume` retry regression inside a GoSub target, including handler re-entry and exact-once continuation assertions.
+- [x] Audit the current GoSub frame transfer and identify the ambient `pendingGoSubFrames` handoff boundary.
+- [ ] Change loop-recovery continuation APIs to carry suspended GoSub frames explicitly into the intended execution invocation.
+- [ ] Remove ambient pending-frame state after every continuation replay path has migrated.
+- [ ] Add a regression where an unrelated nested Execute occurs during recovery setup and prove it cannot consume the suspended GoSub frames.
+- [ ] Run focused GoSub/Resume tests, `gofmt`, full Go 1.23 `go test ./...`, `go vet ./...`, and Windows native Automation tests on runners with usable step logs.
+
+---
+
 ## 2026-12-06 — repeated Resume retry inside GoSub
 
 - [x] Trigger an error in a GoSub target and retry the same statement with Resume.
