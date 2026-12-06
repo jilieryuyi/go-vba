@@ -14,6 +14,7 @@ Date: 2026-12-07
 - `Invalidate` and `Clear` continue to fence stale publication. A request after invalidation does not join an older generation's flight; an older flight cannot overwrite the newer cache generation.
 - Provider errors, invalid snapshots, and leader-context cancellation are shared with current waiters but are not cached.
 - Added a deterministic concurrency regression that waits until all 15 followers have joined the blocked leader before releasing it, and checks that the source is called exactly once.
+- Added a waiter-cancellation regression: canceling one follower returns `context.Canceled` to that caller without canceling the leader or preventing successful cache publication.
 
 ## Validation
 
@@ -23,5 +24,5 @@ Date: 2026-12-07
 ## Follow-up
 
 - Verify with a functioning Go 1.23 runner, including `go test -race ./...`.
-- Add a cancellation regression for a waiter whose context expires while the leader remains blocked.
+- Consider adding leader-cancellation and invalidation-during-multiple-generation stress tests.
 - Consider bounded cache capacity/eviction only after profiling shows an actual need; the current change intentionally preserves explicit `Invalidate`/`Clear` lifecycle semantics.
