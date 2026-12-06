@@ -34,12 +34,12 @@ func TestExitSubFromErrorHandlerUnwindsGoSubInsideForEach(t *testing.T) {
 		t.Fatalf("register module: %v", err)
 	}
 	for name, value := range map[string]runtime.Variant{
-		"items":         runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)}),
-		"item":          runtime.Long(0),
-		"handlerCount":  runtime.Long(0),
-		"afterGoSub":    runtime.Long(0),
-		"workerTail":    runtime.Long(0),
-		"afterLoop":     runtime.Long(0),
+		"items":           runtime.Array([]runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)}),
+		"item":            runtime.Long(0),
+		"handlerCount":    runtime.Long(0),
+		"afterGoSub":      runtime.Long(0),
+		"workerTail":      runtime.Long(0),
+		"afterLoop":       runtime.Long(0),
 		"callerContinued": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
