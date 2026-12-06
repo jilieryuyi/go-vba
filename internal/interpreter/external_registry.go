@@ -797,16 +797,11 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	seenObjectTypes := make(map[string]bool)
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
-	typeLibraryTypes := make(map[string]*typelib.Type)
-	typeLibraryTypesByIdentity := make(map[string]*typelib.Type)
 	registeredLibraries := make(map[string]*typelib.Library)
 	for _, library := range libraries {
 		registeredLibraries[library.Identity.Key()] = library
 		for typeIndex := range library.Types {
 			externalType := &library.Types[typeIndex]
-			typeLibraryTypes[normalizeIdentifier(externalType.Name)] = externalType
-			identity := typelib.TypeIdentity{Library: library.Identity, GUID: externalType.GUID, Name: externalType.Name, Kind: externalType.Kind}
-			typeLibraryTypesByIdentity[identity.Key()] = externalType
 		}
 	}
 	resolveInterfaceReference := func(declaring *typelib.Library, reference typelib.TypeReference, ownerName string) (*typelib.Type, error) {
@@ -815,11 +810,20 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			return nil, fmt.Errorf("external type library registration: %s references an empty interface name", ownerName)
 		}
 		if reference.Library == nil {
-			target := typeLibraryTypes[nameKey]
-			if target == nil || (target.Kind != typelib.KindInterface && target.Kind != typelib.KindDispatch) {
-				return nil, fmt.Errorf("external type library registration: %s references invalid interface %q", ownerName, reference.Name)
+			// An unqualified TypeReference is local to the declaring Type
+			// Library. Never resolve it through the batch-wide library index:
+			// doing so would silently create an undeclared cross-library edge.
+			for typeIndex := range declaring.Types {
+				candidate := &declaring.Types[typeIndex]
+				if normalizeIdentifier(candidate.Name) != nameKey {
+					continue
+				}
+				if candidate.Kind != typelib.KindInterface && candidate.Kind != typelib.KindDispatch {
+					return nil, fmt.Errorf("external type library registration: %s references invalid interface %q", ownerName, reference.Name)
+				}
+				return candidate, nil
 			}
-			return target, nil
+			return nil, fmt.Errorf("external type library registration: %s references missing local interface %q", ownerName, reference.Name)
 		}
 		libraryKey := reference.Library.Key()
 		declared := false
