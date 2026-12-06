@@ -652,7 +652,7 @@ func TestAutomationValueToVariantRetainsFailedOwnedByRefArraySnapshotCleanup(t *
 }
 
 func TestAutomationUnsignedIntegerVARTYPEConversionsPreserveValue(t *testing.T) {
-	tests := []struct { name string; value AutomationValue; wantKind VariantKind; want string }{
+	tests := []struct { name string; value AutomationValue; wantKind Kind; want string }{
 		{"I1", AutomationValue{VARTYPE:AutomationVTI1,Value:int8(-128)}, IntegerKind, "-128"},
 		{"UI2", AutomationValue{VARTYPE:AutomationVTUI2,Value:uint16(65535)}, LongKind, "65535"},
 		{"UI4", AutomationValue{VARTYPE:AutomationVTUI4,Value:uint32(4294967295)}, LongLongKind, "4294967295"},
