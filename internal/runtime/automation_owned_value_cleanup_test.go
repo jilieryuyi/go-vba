@@ -321,3 +321,52 @@ func TestAutomationOwnedValueCloseWaitsForAllConcurrentSnapshots(t *testing.T) {
 		if err:=CloseOwnedAutomationValue(value);err!=nil {t.Fatalf("close snapshot: %v",err)}
 	}
 }
+
+
+func TestCloseOwnedAutomationValueReleasesRepeatedWrapperAliasOnce(t *testing.T) {
+	shared := &automationOwnedObjectFixture{}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 2}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: shared},
+			{VARTYPE: AutomationVTDispatch, Value: shared},
+			{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}},
+		},
+	}
+	if err := CloseOwnedAutomationValue(value); err != nil {
+		t.Fatalf("CloseOwnedAutomationValue: %v", err)
+	}
+	if shared.closed != 1 {
+		t.Fatalf("shared wrapper Close calls = %d, want 1", shared.closed)
+	}
+}
+
+func TestAutomationOwnedValueRegistersRepeatedWrapperAliasOnce(t *testing.T) {
+	shared := &automationOwnedObjectFixture{}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 2}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: shared},
+			{VARTYPE: AutomationVTDispatch, Value: shared},
+			{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}},
+		},
+	}
+	owner, err := AdoptAutomationOwnedValue(value)
+	if err != nil {
+		t.Fatalf("AdoptAutomationOwnedValue: %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("owner Close: %v", err)
+	}
+	if shared.closed != 1 {
+		t.Fatalf("shared wrapper Close calls = %d, want 1", shared.closed)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("repeated owner Close: %v", err)
+	}
+	if shared.closed != 1 {
+		t.Fatalf("shared wrapper released again: %d", shared.closed)
+	}
+}
