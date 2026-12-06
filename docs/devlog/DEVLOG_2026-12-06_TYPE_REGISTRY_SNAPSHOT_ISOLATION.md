@@ -63,3 +63,9 @@ go test -race ./...
 - 固定长度表达式保留 AST 源锚点，并以结构比较判定重复注册一致性。
 
 新增字段类型变化、数组边界变化、存储类别变化三类冲突回归用例。实现提交 `021130c`，测试提交 `0ec8d3c`，开发日志更新提交 `3e951b6`。
+
+## ProjectScopes 重建快照回归
+
+新增 `TestBuildProjectScopesRebuildsIndependentTypeRegistrySnapshot`：先构建一份 ProjectScopes，再修改项目模型中的 UDT 字段声明并重新构建；验证新旧 scopes 使用不同 TypeRegistry，旧快照继续保留原字段名，新快照反映新声明。该测试明确了语义索引的生命周期边界：源模型变更后应重建 ProjectScopes，而不是原位刷新既有注册表。
+
+测试提交：`9ca0094`（初始用例）与 `89ecb5b`（加强空结果保护）。
