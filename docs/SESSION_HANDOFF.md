@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — OwnedValue Snapshot 生命周期 pinning
+
+- `AutomationOwnedValue.Snapshot` 不再持有 `owned.mu` 调用 `CloneOwnedAutomationValue`，避免 COM Clone/AddRef callback 重入时死锁。
+- Snapshot 在锁内登记 `activeSnapshots`，复制当前 AutomationValue 视图后解锁克隆；owner Close 在存在快照操作时延迟释放源引用，最后一个 Snapshot 通过 `finishSnapshot` 完成清理。
+- `Replace` 和 `Take` 在存在 active snapshot 时明确拒绝转移，避免调用方提前释放 Snapshot 正在 AddRef 的源对象。
+- active snapshot 期间被拒绝的 Replace 会在锁外清理 replacement；若清理失败，将 scope 放回 owner 的 `pendingCleanup`。
+- 新增测试覆盖 Clone callback 重入 Close、Close 延迟释放直到 Clone 完成、以及 active snapshot 期间 Replace/Take 拒绝。
+- 本轮提交：`9131e29b`（Snapshot 锁外克隆与 pinning）、`ea4a7aeb`（失败 replacement 清理保留）、`1e885ce7`（重入和并发生命周期测试）。
+- GitHub Actions run `47682984716` 的 Go 1.23 与 Windows native Automation jobs 均失败；Jobs API 未提供 steps/logs，无法定位根因。尚未本地运行 gofmt / go test / race / vet。
+- 下一步：检查 `AutomationOwnedReferenceCell.Read`、Transaction.Read 和 BeginTransaction 的 Snapshot/AddRef 是否仍在 cell/transaction/commit 锁内执行；随后补齐并发测试与可执行验证。
+
+---
 ## 2026-12-07 continuation — OwnedValue / ResourceScope 递归 Release 安全
 
 - `AutomationOwnedValue.Close` 不再持有 owner.mu 执行 `AutomationResourceScope.Close`；关闭时先标记 closed/closing 并 detach cleanup scopes，锁外执行 Release，失败 scope 重新挂入待清理队列。
