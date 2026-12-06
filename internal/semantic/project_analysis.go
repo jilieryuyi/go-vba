@@ -43,11 +43,30 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		}
 	}
 	result := &ProjectAnalysis{
-		Scopes:        scopes,
-		References:    references,
+		Scopes:          scopes,
+		References:      references,
 		UDTDependencies: udtDependencies,
-		ModuleOptions: make(map[string]ModuleOptions, len(model.Modules)),
+		ModuleOptions:   make(map[string]ModuleOptions, len(model.Modules)),
 	}
+	// Attach the reference import layer before binding declaration types or
+	// building the final registry. UDT fields and declared variables may refer
+	// to public types owned by another loaded VBA project.
+	importScope := references.importScope(referenceScope)
+	for _, module := range model.Modules {
+		if module == nil {
+			continue
+		}
+		if moduleScope, ok := scopes.ModuleScope(module.Name); ok {
+			moduleScope.Parent = importScope
+		}
+	}
+	scopes.bindDeclaredTypes()
+	registry, err := buildTypeRegistry(scopes)
+	if err != nil {
+		return nil, err
+	}
+	scopes.TypeRegistry = registry
+
 	for _, module := range model.Modules {
 		if module == nil || module.Syntax == nil {
 			continue
@@ -69,7 +88,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		// Resolution order is: current module, imported project symbols in
 		// declared reference order, known reference aliases, project scope,
 		// then VBA built-ins.
-		moduleScope.Parent = references.importScope(referenceScope)
+		moduleScope.Parent = importScope
 		for _, declaration := range module.Syntax.Declarations {
 			result.Diagnostics = append(result.Diagnostics, DiagnoseOptionalParameterDefaults(declaration, moduleScope, references)...)
 			if enumDeclaration, ok := declaration.(*ast.EnumDeclaration); ok {
