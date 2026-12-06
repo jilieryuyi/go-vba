@@ -2070,3 +2070,12 @@ Next:
 - Commits: `212d4c85`, `3d702aa5`, `fed9c3f4`, `7f071c7f`, `8d247643`, `af2da0b2`, `32cb6c21`, `568549bc`, `3e505e04`.
 - CI run `47599814383` (run 9578) failed both jobs after about two seconds. Raw Jobs API shows empty steps, runner ID 0, and no runner name; no logs/artifacts were produced. This resembles a runner startup/dispatch failure, but is not definitive proof of the cause. No local Windows tests or gofmt were run; keep changes unverified.
 - Next: address runner-start diagnostics, add a true IUnknown-only fixture vtable, and test unsupported IDispatch QueryInterface from that interface plus malformed successful output handling.
+
+
+## 2026-12-06 continuation — IUnknown-only QueryInterface boundary
+
+- Added a genuine three-slot IUnknown-only fixture vtable. It supports IID_IUnknown but not IID_IDispatch.
+- Added tests proving QueryInterfaceDispatch returns E_NOINTERFACE without mutating source ownership, QueryInterfaceUnknown succeeds with an independent reference, and S_OK with a NULL output is rejected.
+- Commit: `7dd62da8`.
+- CI run `47599924007` (run 9581) again failed both jobs without exposed steps or logs. The raw job API previously showed runner ID 0 and empty steps; no local Windows test or gofmt was run. Treat native code as unverified.
+- Next: design typed capability wrappers for other COM interfaces and integrate typed QueryInterface results into AutomationValue without treating arbitrary IUnknown as IDispatch.
