@@ -4226,3 +4226,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Expected counters: AddRef=1, Release=2, VariantClear=4. Successful cleanup actions must not be repeated during the retry.
 - Existing SAFEARRAY Element-vs-Transfer concurrency coverage remains relevant and verifies transfer waits for an active element read before disowning the descriptor.
 - Next: inspect decoded-array success ownership and transfer rollback when a later VARIANTARG slot fails to marshal; in particular prove that already-transferred SAFEARRAY pointers are reclaimed exactly once by buffer cleanup.
+
+## 2026-12-07 continuation — VARIANTARG partial-build rollback
+
+- Added a regression where slot 0 is a valid VT_ARRAY|VT_VARIANT and slot 1 is an invalid Decimal payload ("1/2"). The first SAFEARRAY has already transferred its destruction responsibility to the VARIANTARG buffer when slot 1 fails.
+- The buffer rollback's first VariantClear is injected to return E_FAIL. The buffer cleanup callback must remain registered in the caller-owned scope; scope.Close then retries VariantClear and destroys the transferred SAFEARRAY exactly once.
+- Test: TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure.
+- Expected counters: SafeArrayCreate=1, SafeArrayPutElement=1, VariantClear attempts=2 (one failure plus retry), SafeArrayDestroy=1; later scope.Close must not repeat cleanup.
+- Next: audit failure while building SAFEARRAY elements themselves (SafeArrayPutElement failure plus temporary element VariantClear failure), ensuring the partially populated SAFEARRAY remains scope-owned and retries destroy without clearing the temporary VARIANT twice. Then test multiple transferred SAFEARRAY slots and reverse-order buffer cleanup.
