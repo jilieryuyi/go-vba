@@ -79,3 +79,9 @@ If late registration cleanup fails (for example, because an active native call p
 Windows fixture tests cover duplicate registration, cross-scope registration rejection for IUnknown, IDispatch, and generic interface references, plus failed late registration and successful cleanup retry.
 
 A concurrent-registration regression test also starts two scope registrations against the same IDispatch wrapper and verifies that exactly one scope can acquire the cleanup obligation; the winning scope releases the interface once.
+
+## Close versus Register reservation
+
+Closed the remaining race between `Register` and `Close`. A wrapper reserves registration before calling `AutomationResourceScope.Own`; during that interval, `Close` now returns `ErrNativeAutomationReferenceRegistrationInProgress` rather than releasing the pointer before its scope cleanup callback has been attached. This also makes registration into an already-closed scope retryable: its synchronous cleanup attempt is retained by the scope and can succeed after the registration reservation is cleared.
+
+Added a deterministic Windows fixture regression test by holding the scope mutex while registration reserves the wrapper. It verifies that a concurrent `Close` is rejected, the COM reference remains alive until registration completes, and the scope subsequently releases it exactly once.
