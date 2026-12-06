@@ -3836,3 +3836,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Test commit: `9999e9302826c5b74cdfcfb45b76241793fb38fd`; devlog: `a643373da5f3352a2697aa0c7931bba460ed1635`.
 - No runtime change. Not executed on a real runner.
 - Next: execute the test on a working Go runner, then combine transient Release failure and Context.Close retry.
+
+
+## 2026-12-07 continuation — Indexed Property ByRef Release retry
+
+- Extended indexed Property ByRef panic-unwind test with one transient object-reference Release failure.
+- Checks original panic propagation, first Context.Close retry/reporting, second Close completion, and no duplicate successful Release.
+- Test commit: `bdd89056041bca2c38e5c9da373a675f10d1d36e`; devlog: `9f283181f5dd6b85ec42b347ec76abc4d03a40d9`.
+- Not executed: no gofmt/go test/race/vet or real Runner result.
+- Next: distinguish source, indexed snapshot, and temporary argument reference identities in the fake, so failure ownership is asserted precisely.
