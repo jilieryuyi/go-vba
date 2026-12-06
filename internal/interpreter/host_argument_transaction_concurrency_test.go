@@ -544,3 +544,59 @@ func TestHostTransactionReadSetValidationPreventsWriteSkew(t *testing.T) {
 		t.Fatalf("successful commits/closes = %d/%d, want 1/2", coordinator.commitCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionSnapshotPreventsReadSkewAcrossLocations(t *testing.T) {
+	const leftID = "sheet1!A1"
+	const rightID = "sheet1!B1"
+	coordinator := &concurrentContractCoordinator{
+		values: map[string]runtime.Variant{leftID: runtime.Long(1), rightID: runtime.Long(1)},
+		versions: map[string]uint64{leftID: 1, rightID: 1},
+	}
+	left := runtime.HostArgumentTransactionLocation{Identity: leftID, Handle: "opaque:" + leftID}
+	right := runtime.HostArgumentTransactionLocation{Identity: rightID, Handle: "opaque:" + rightID}
+
+	raw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{left, right})
+	if err != nil { t.Fatalf("Begin: %v", err) }
+	tx := raw.(*concurrentContractTransaction)
+
+	// Publish a logically atomic two-location Host update after Begin. A
+	// transaction that reads live storage instead of its shared snapshot could
+	// otherwise observe a mixed pair that never existed as a committed state.
+	coordinator.mu.Lock()
+	coordinator.values[leftID] = runtime.Long(2)
+	coordinator.values[rightID] = runtime.Long(2)
+	coordinator.versions[leftID]++
+	coordinator.versions[rightID]++
+	coordinator.mu.Unlock()
+
+	leftValue, err := tx.Read(context.Background(), left)
+	if err != nil { t.Fatalf("Read A1: %v", err) }
+	rightValue, err := tx.Read(context.Background(), right)
+	if err != nil { t.Fatalf("Read B1: %v", err) }
+	gotLeft, err := leftValue.Int64()
+	if err != nil { t.Fatalf("convert A1: %v", err) }
+	gotRight, err := rightValue.Int64()
+	if err != nil { t.Fatalf("convert B1: %v", err) }
+	if gotLeft != 1 || gotRight != 1 {
+		t.Fatalf("snapshot pair = (%d,%d), want the single Begin snapshot (1,1)", gotLeft, gotRight)
+	}
+	if err := tx.Commit(context.Background()); !errors.Is(err, runtime.ErrHostArgumentTransactionConflict) {
+		t.Fatalf("read-only Commit error = %v, want conflict after snapshot changed", err)
+	}
+	if err := tx.Close(); err != nil { t.Fatalf("Close: %v", err) }
+
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	finalLeft, _ := coordinator.values[leftID].Int64()
+	finalRight, _ := coordinator.values[rightID].Int64()
+	if finalLeft != 2 || finalRight != 2 {
+		t.Fatalf("published Host pair = (%d,%d), want competing atomic update (2,2)", finalLeft, finalRight)
+	}
+	if coordinator.versions[leftID] != 2 || coordinator.versions[rightID] != 2 {
+		t.Fatalf("versions = (%d,%d), want (2,2)", coordinator.versions[leftID], coordinator.versions[rightID])
+	}
+	if coordinator.commitCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("successful commits/closes = %d/%d, want 0/1", coordinator.commitCalls, coordinator.closeCalls)
+	}
+}
