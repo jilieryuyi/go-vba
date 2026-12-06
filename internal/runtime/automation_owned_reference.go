@@ -12,6 +12,7 @@ import (
 // the original cell remains unchanged for ordinary Host/VBA object aliases.
 type AutomationOwnedReferenceCell struct {
 	mu sync.Mutex
+	cleanupMu sync.Mutex
 	identity string
 	owner *AutomationOwnedValue
 	version uint64
@@ -124,25 +125,39 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 func (cell *AutomationOwnedReferenceCell) Close() error {
 	if cell == nil { return nil }
 	cell.mu.Lock()
-	if cell.closed { cell.mu.Unlock(); return nil }
+	if cell.closed {
+		cell.mu.Unlock()
+		return nil
+	}
 	owner := cell.owner
 	cell.owner = nil
 	cell.closed = true
 	cell.version++
 	if owner != nil { cell.pending = append(cell.pending, owner) }
-	failed, err := closeOwnedValueList(cell.pending)
-	cell.pending = failed
 	cell.mu.Unlock()
-	return err
+	return cell.RetryCleanup()
 }
 
 // RetryCleanup retries releases that previously failed during Write or Close.
+// The cleanup mutex serializes drain/restore cycles, while cell.mu is never held
+// across an Automation Release callback. Host callbacks may re-enter the cell
+// (for example, to inspect its closed state) without deadlocking the owner.
 func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 	if cell == nil { return nil }
+	cell.cleanupMu.Lock()
+	defer cell.cleanupMu.Unlock()
+
 	cell.mu.Lock()
-	defer cell.mu.Unlock()
-	failed, err := closeOwnedValueList(cell.pending)
-	cell.pending = failed
+	pending := cell.pending
+	cell.pending = nil
+	cell.mu.Unlock()
+
+	failed, err := closeOwnedValueList(pending)
+	cell.mu.Lock()
+	// Preserve older failed obligations ahead of cleanup work queued while
+	// callbacks were running. A later Retry therefore retains acquisition order.
+	cell.pending = append(failed, cell.pending...)
+	cell.mu.Unlock()
 	return err
 }
 
