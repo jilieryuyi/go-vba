@@ -3137,12 +3137,12 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 func TestOnErrorGoToMinusOneClearsActiveErrorButPreservesHandlerPolicy(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	statements := parseStatementsForContext(
-			"On Error GoTo Handler\\n" +
-			"missingBeforeHandler = 1\\n" +
-			"GoTo Done\\n" +
-			"Handler:\\n" +
-			"On Error GoTo -1\\n" +
-			"Done:",
+		"On Error GoTo Handler\\n" +
+		"missingBeforeHandler = 1\\n" +
+		"GoTo Done\\n" +
+		"Handler:\\n" +
+		"On Error GoTo -1\\n" +
+		"Done:",
 	)
 	if err := ctx.Execute(statements); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -3168,12 +3168,12 @@ func TestOnErrorGoToMinusOneClearsActiveErrorButPreservesHandlerPolicy(t *testin
 func TestOnErrorGoToZeroDisablesHandlerPolicy(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	statements := parseStatementsForContext(
-			"On Error GoTo Handler\\n" +
-			"missingBeforeHandler = 1\\n" +
-			"GoTo Done\\n" +
-			"Handler:\\n" +
-			"On Error GoTo 0\\n" +
-			"Done:",
+		"On Error GoTo Handler\\n" +
+		"missingBeforeHandler = 1\\n" +
+		"GoTo Done\\n" +
+		"Handler:\\n" +
+		"On Error GoTo 0\\n" +
+		"Done:",
 	)
 	if err := ctx.Execute(statements); err != nil {
 		t.Fatalf("Execute: %v", err)
