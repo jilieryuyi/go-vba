@@ -3900,3 +3900,72 @@ func TestHostArgumentTransactionOperationsPreserveErrorPanicCauses(t *testing.T)
 		}
 	})
 }
+
+
+func TestHostArgumentTransactionFinishRespectsTerminalStatesAndIsIdempotent(t *testing.T) {
+	terminalStates := []hostArgumentTransactionState{
+		hostArgumentTransactionCommitAttempted,
+		hostArgumentTransactionCommitted,
+		hostArgumentTransactionRolledBack,
+		hostArgumentTransactionBeginFailed,
+		hostArgumentTransactionRollbackFailed,
+		hostArgumentTransactionCommitFailed,
+		hostArgumentTransactionCommitOutcomeUnknown,
+	}
+	for _, state := range terminalStates {
+		t.Run(hostArgumentTransactionStateName(state).String(), func(t *testing.T) {
+			owner := &atomicHostTransactionCoordinator{}
+			scope := &hostArgumentTransactionScope{
+				ctx: context.Background(),
+				transaction: &atomicHostTransaction{owner: owner},
+				state: state,
+			}
+			if err := scope.finish(nil); err != nil {
+				t.Fatalf("finish terminal transaction: %v", err)
+			}
+			if owner.rollbackCalls != 0 || owner.closeCalls != 1 {
+				t.Fatalf("Rollback/Close calls = %d/%d, want 0/1 for terminal state %q", owner.rollbackCalls, owner.closeCalls, hostArgumentTransactionStateName(state))
+			}
+			if err := scope.finish(nil); err != nil {
+				t.Fatalf("repeat finish: %v", err)
+			}
+			if owner.rollbackCalls != 0 || owner.closeCalls != 1 {
+				t.Fatalf("repeated finish changed lifecycle to %d/%d, want 0/1", owner.rollbackCalls, owner.closeCalls)
+			}
+		})
+	}
+}
+
+func TestHostArgumentTransactionFinishRollsBackActiveScopeOnlyOnce(t *testing.T) {
+	owner := &atomicHostTransactionCoordinator{}
+	scope := &hostArgumentTransactionScope{
+		transaction: &atomicHostTransaction{owner: owner},
+		state: hostArgumentTransactionActive,
+	}
+	if err := scope.finish(nil); err != nil {
+		t.Fatalf("finish active transaction: %v", err)
+	}
+	if err := scope.finish(nil); err != nil {
+		t.Fatalf("repeat finish: %v", err)
+	}
+	if owner.rollbackCalls != 1 || owner.closeCalls != 1 {
+		t.Fatalf("Rollback/Close calls = %d/%d, want exactly 1/1", owner.rollbackCalls, owner.closeCalls)
+	}
+	if scope.state != hostArgumentTransactionRolledBack {
+		t.Fatalf("terminal state = %q, want rolled-back", hostArgumentTransactionStateName(scope.state))
+	}
+}
+
+func TestHostArgumentTransactionRollbackAcceptsNilContext(t *testing.T) {
+	owner := &atomicHostTransactionCoordinator{}
+	scope := &hostArgumentTransactionScope{
+		transaction: &atomicHostTransaction{owner: owner},
+		state: hostArgumentTransactionActive,
+	}
+	if err := scope.rollback(); err != nil {
+		t.Fatalf("rollback with nil context: %v", err)
+	}
+	if owner.rollbackCalls != 1 || owner.rollbackContextErr != nil {
+		t.Fatalf("Rollback calls/context error = %d/%v, want 1/nil", owner.rollbackCalls, owner.rollbackContextErr)
+	}
+}
