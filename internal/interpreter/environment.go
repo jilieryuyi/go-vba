@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"unicode/utf16"
 
@@ -21,6 +22,7 @@ var (
 
 type Environment struct {
 	values map[string]*variable
+	order  []*variable
 	parent *Environment
 	closed bool
 }
@@ -383,7 +385,7 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 	}
 	ownedValue, err := runtime.CloneOwnedObjectReferences(value)
 	if err != nil { return fmt.Errorf("retain initial object references for variable %s: %w", name, err) }
-	e.values[key] = &variable{
+	cell := &variable{
 		name: name,
 		value: ownedValue,
 		constant: constant,
@@ -392,6 +394,8 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 		ownerEnvironment: e,
 		ownsObjectReferences: true,
 	}
+	e.values[key] = cell
+	e.order = append(e.order, cell)
 	return nil
 }
 
@@ -474,10 +478,39 @@ func (e *Environment) Close() error {
 	}
 	var result error
 	seen := make(map[*variable]struct{}, len(e.values))
-	for _, cell := range e.values {
-		if cell == nil || cell.ownerEnvironment != e { continue }
-		if _, exists := seen[cell]; exists { continue }
+	cells := make([]*variable, 0, len(e.values))
+	// Declaration order is explicit because map iteration is randomized.
+	// Close in reverse declaration order, and do not include borrowed aliases.
+	for i := len(e.order) - 1; i >= 0; i-- {
+		cell := e.order[i]
+		if cell == nil || cell.ownerEnvironment != e {
+			continue
+		}
+		if _, exists := seen[cell]; exists {
+			continue
+		}
 		seen[cell] = struct{}{}
+		cells = append(cells, cell)
+	}
+	// Preserve deterministic behavior for any internally installed owned cell
+	// that did not pass through declare (for example, legacy adapters).
+	keys := make([]string, 0, len(e.values))
+	for key := range e.values {
+		keys = append(keys, key)
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(keys)))
+	for _, key := range keys {
+		cell := e.values[key]
+		if cell == nil || cell.ownerEnvironment != e {
+			continue
+		}
+		if _, exists := seen[cell]; exists {
+			continue
+		}
+		seen[cell] = struct{}{}
+		cells = append(cells, cell)
+	}
+	for _, cell := range cells {
 		if cell.ownsObjectReferences {
 			if err := runtime.CloseOwnedObjectReferences(cell.value); err != nil {
 				result = errors.Join(result, fmt.Errorf("release variable %s: %w", cell.name, err))
