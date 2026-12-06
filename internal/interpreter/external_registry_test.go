@@ -4027,3 +4027,43 @@ func TestExternalCoClassSeparatesDefaultImplementedAndSourceInterfaces(t *testin
 		t.Fatalf("source interface metadata = %#v, want [IWidgetEvents]", sources)
 	}
 }
+
+
+func TestExternalCoClassResolvesQualifiedDefaultAndSourceInterfaceReferences(t *testing.T) {
+	defaultLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{QUALIFIED-DEFAULT-LIB}", Version: "1.0", LCID: "0"},
+		Name: "QualifiedDefault",
+		Types: []typelib.Type{{Name: "IQualifiedWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "RefreshQualified", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+		}}},
+	}
+	sourceLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{QUALIFIED-SOURCE-LIB}", Version: "1.0", LCID: "0"},
+		Name: "QualifiedEvents",
+		Types: []typelib.Type{{Name: "IQualifiedEvents", Kind: typelib.KindDispatch, SourceInterface: true}},
+	}
+	coclassLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{QUALIFIED-COCLASS-LIB}", Version: "1.0", LCID: "0"},
+		Name: "QualifiedCoClass",
+		References: []typelib.Identity{defaultLibrary.Identity, sourceLibrary.Identity},
+		Types: []typelib.Type{{
+			Name: "QualifiedWidgetClass", Kind: typelib.KindCoClass,
+			DefaultInterfaceRef: &typelib.TypeReference{Name: "IQualifiedWidget", Library: &defaultLibrary.Identity},
+			SourceInterfaceRefs: []typelib.TypeReference{{Name: "IQualifiedEvents", Library: &sourceLibrary.Identity}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{defaultLibrary, sourceLibrary, coclassLibrary}); err != nil {
+		t.Fatalf("register qualified CoClass references: %v", err)
+	}
+	if got := ctx.registeredExternalMember(&qualifiedCoClassReferenceHost{}, "RefreshQualified", typelib.InvokeMethod); got == nil || got.TypeName != "IQualifiedWidget" {
+		t.Fatalf("qualified default interface member = %#v, want IQualifiedWidget.RefreshQualified", got)
+	}
+	sources := ctx.ExternalSourceInterfaces("QualifiedWidgetClass")
+	if len(sources) != 1 || sources[0] != "IQualifiedEvents" {
+		t.Fatalf("qualified source interfaces = %#v, want [IQualifiedEvents]", sources)
+	}
+}
+
+type qualifiedCoClassReferenceHost struct{}
+func (*qualifiedCoClassReferenceHost) VBATypeName() string { return "QualifiedWidgetClass" }
