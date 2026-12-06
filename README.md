@@ -78,6 +78,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Host Adapter API](docs/HOST_ADAPTER.md) | Public Go embedding API, Variant values, and host object invocation |
 | [Host Array versioning](docs/HOST_ARRAY_VERSIONING.md) | Versioned array snapshots, conditional writes, rollback, and compatibility contract |
 | [Project references](docs/PROJECT_REFERENCES.md) | Loaded project references, export visibility, and cross-project resolution contract |
+| [Transitive project procedure dispatch devlog](docs/DEVLOG_2026-12-06_TRANSITIVE_PROJECT_PROCEDURE_DISPATCH.md) | Explicit multi-hop runtime invocation through loaded project-reference aliases |
 | [Type Library runtime binding](docs/TYPELIB_RUNTIME_BINDING.md) | External Automation member binding, invocation dispatch, and adapter acceptance contract |
 | [Compatibility](docs/COMPATIBILITY.md) | Compatibility levels, evidence, and test policy |
 | [Roadmap](docs/ROADMAP.md) | Milestones and staged delivery |
