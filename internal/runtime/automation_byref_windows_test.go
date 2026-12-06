@@ -538,3 +538,52 @@ func TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure(
 	if releases != 1 { t.Fatalf("IUnknown::Release calls = %d, want 1", releases) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationByRefCloseRetainsSafeArrayWhenDestroyFails(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-close-array", AutomationValue{
+		VARTYPE: AutomationVTArray|AutomationVTVariant,
+		Value: []AutomationValue{},
+	})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	var arrayScope AutomationResourceScope
+	array, err := BuildNativeAutomationSafeArray(AutomationValue{
+		VARTYPE: AutomationVTArray|AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(9)}},
+	}, &arrayScope)
+	if err != nil { t.Fatal(err) }
+	pointer, err := array.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	original := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = original }()
+	calls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer { t.Fatalf("SafeArrayDestroy pointer = %#x, want %#x", got, pointer) }
+		calls++
+		if calls == 1 { return uintptr(uint32(0x80004005)) }
+		return original(got)
+	}
+	if err := argument.Close(); err == nil {
+		t.Fatal("Close succeeded despite injected SafeArrayDestroy failure")
+	}
+	if got := argument.Pointer(); got == 0 {
+		t.Fatal("ByRef storage was freed after failed SAFEARRAY destruction")
+	}
+	if got := uintptr(binary.LittleEndian.Uint64(storage)); got != pointer {
+		t.Fatalf("SAFEARRAY pointer after failed Close = %#x, want retained %#x", got, pointer)
+	}
+	if err := argument.Close(); err != nil { t.Fatalf("Close retry: %v", err) }
+	if argument.Pointer() != 0 { t.Fatalf("argument pointer after successful Close = %#x, want NULL", argument.Pointer()) }
+	if calls != 2 { t.Fatalf("SafeArrayDestroy calls = %d, want 2", calls) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
