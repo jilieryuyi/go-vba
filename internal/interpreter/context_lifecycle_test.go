@@ -650,3 +650,34 @@ func TestTemporaryByRefArgumentCleanupRetriesFailedFinalRelease(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestEvaluationContextCloseRejectsReentrantCloseFromHostLeaseCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	var nestedErr error
+	calls := 0
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		calls++
+		nestedErr = ctx.Close()
+		return nil
+	})
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("outer Context.Close: %v", err)
+	}
+	if !errors.Is(nestedErr, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("nested Context.Close error = %v, want ErrEvaluationContextCloseReentrant", nestedErr)
+	}
+	if calls != 1 {
+		t.Fatalf("lease cleanup callback calls = %d, want 1", calls)
+	}
+	if !ctx.closed || ctx.closeActive {
+		t.Fatalf("context lifecycle after Close: closed=%v closeActive=%v, want true/false", ctx.closed, ctx.closeActive)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("subsequent idempotent Close: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("lease cleanup callback repeated after Close: calls=%d, want 1", calls)
+	}
+}
