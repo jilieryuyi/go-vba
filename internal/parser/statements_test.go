@@ -613,3 +613,34 @@ func TestParseRSetMemberTarget(t *testing.T) {
 	if _, ok := stmt.Target.(*ast.MemberExpression); !ok { t.Fatalf("target = %T", stmt.Target) }
 	if _, ok := stmt.Value.(*ast.MemberExpression); !ok { t.Fatalf("value = %T", stmt.Value) }
 }
+
+
+func TestParseNumericLineLabels(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		number string
+	}{
+		{source: "10 Print \"hello\"", number: "10"},
+		{source: "200: x = 1", number: "200"},
+	} {
+		statements := parseStatements(t, tc.source)
+		if len(statements) != 2 {
+			t.Fatalf("%q: got %d statements, want numeric label and statement", tc.source, len(statements))
+		}
+		label, ok := statements[0].(*ast.LabelStatement)
+		if !ok || !label.NumericLine || label.Name != tc.number {
+			t.Fatalf("%q: first statement = %#v, want numeric line label %s", tc.source, statements[0], tc.number)
+		}
+	}
+}
+
+func TestParseIdentifierLabelIsNotNumericLine(t *testing.T) {
+	statements := parseStatements(t, "retry:\nPrint \"again\"")
+	if len(statements) != 2 {
+		t.Fatalf("got %d statements, want 2", len(statements))
+	}
+	label, ok := statements[0].(*ast.LabelStatement)
+	if !ok || label.NumericLine || label.Name != "retry" {
+		t.Fatalf("label = %#v, want non-numeric retry label", statements[0])
+	}
+}
