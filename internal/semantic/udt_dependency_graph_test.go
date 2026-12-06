@@ -67,3 +67,28 @@ func TestBuildUDTDependencyGraphDoesNotTreatIntrinsicAsUDTEdge(t *testing.T) {
 		t.Fatalf("unexpected primitive dependency graph: %#v", graph)
 	}
 }
+
+
+func TestUDTDependencyGraphValidateAcceptsBuiltGraph(t *testing.T) {
+ p, _ := project.New("UDTValidate")
+ addUDTModule(t, p, "Types",
+  &ast.UserTypeDeclaration{Access:ast.PublicAccess, Name:"First", Fields:[]*ast.VariableDeclarator{{Name:"SecondValue", Type:&ast.TypeReference{Name:"Second"}}}},
+  &ast.UserTypeDeclaration{Access:ast.PublicAccess, Name:"Second", Fields:[]*ast.VariableDeclarator{{Name:"FirstValue", Type:&ast.TypeReference{Name:"First"}}}},
+ )
+ graph, err := BuildUDTDependencyGraph(p)
+ if err != nil { t.Fatal(err) }
+ if err := graph.Validate(); err != nil { t.Fatalf("built graph failed validation: %v", err) }
+}
+
+func TestUDTDependencyGraphValidateRejectsDanglingEdge(t *testing.T) {
+ first := UDTDependencyNode{ProjectIdentity:"project", ModuleName:"Types", TypeName:"First"}
+ missing := UDTDependencyNode{ProjectIdentity:"project", ModuleName:"Types", TypeName:"Missing"}
+ graph := &UDTDependencyGraph{Nodes:[]UDTDependencyNode{first}, Edges:[]UDTDependencyEdge{{From:first, To:missing, Field:"MissingValue"}}}
+ if err := graph.Validate(); err == nil { t.Fatal("expected dangling edge to be rejected") }
+}
+
+func TestUDTDependencyGraphValidateRejectsMalformedCycle(t *testing.T) {
+ node := UDTDependencyNode{ProjectIdentity:"project", ModuleName:"Types", TypeName:"First"}
+ graph := &UDTDependencyGraph{Nodes:[]UDTDependencyNode{node}, Cycles:[]UDTDependencyCycle{{Nodes:[]UDTDependencyNode{node,node}}}}
+ if err := graph.Validate(); err == nil { t.Fatal("expected malformed cycle to be rejected") }
+}
