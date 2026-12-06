@@ -77,3 +77,12 @@ Added `AutomationResourceScope.WaitForClose` for callers that need to wait for a
 Added tests for waiting on an active failing pass, observing the most recently completed result, and no-op behavior for an open or nil scope. Cleanup callbacks must not call `WaitForClose`; doing so would wait on their own active close pass.
 
 Validation remains pending: this session has not run Go tests or Windows/amd64 COM tests.
+
+
+## 2026-12-07 follow-up — multiple close observers and CI runner diagnosis
+
+Added regression coverage for multiple goroutines waiting on one active scope close pass, and for observing a failed pass before a subsequent successful retry.
+
+Investigated the repeated failed GitHub Actions runs through the Jobs API. Both Linux and Windows jobs report `runner_id: 0`, empty `steps`, and completion within approximately two seconds. The one-time formatting workflow showed the same runner state. This means the jobs failed before a runner started and before any checkout, formatting, compilation, or test command ran; these failures are infrastructure/runner-allocation failures, not evidence of a Go test failure. No Go test result is available yet.
+
+A temporary formatting workflow was created while investigating and then removed; it is not part of the ongoing CI configuration.
