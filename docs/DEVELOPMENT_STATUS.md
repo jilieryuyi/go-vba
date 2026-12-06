@@ -13018,3 +13018,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add regression for bare caller `Resume` retrying a failed indexed Property Let statement.
 - [x] Assert first accessor failure, second accessor success, retained ByRef mutations, stored value, caller continuation, Err metadata, and frame cleanup.
 - [ ] Run focused test, `gofmt`, `go test ./...`, and `go vet ./...` with actionable runner logs. No test pass is claimed.
+
+
+## 2026-12-06 continuation — indexed Property Set named Resume retry
+
+- [x] Add object-valued indexed Property Set regression for caller bare `Resume` retry.
+- [x] Assert retry count, ByRef index/object writes, Err metadata, caller continuation, and frame cleanup.
+- [ ] Execute focused regression and full Go validation with actual runner logs; no pass is claimed.
