@@ -548,3 +548,66 @@ func TestNativeDISPPARAMSSyncRetriesOnlyFailedByRefReference(t *testing.T) {
 		t.Fatalf("close ByRef scope: %v", err)
 	}
 }
+
+
+type nativeDispatchComparableByRefReference struct {
+	value Variant
+	reads int
+	writes int
+}
+
+func (reference *nativeDispatchComparableByRefReference) Read() (Variant, error) {
+	reference.reads++
+	return reference.value.Clone(), nil
+}
+
+func (reference *nativeDispatchComparableByRefReference) Write(value Variant) error {
+	reference.writes++
+	reference.value = value.Clone()
+	return nil
+}
+
+func TestBuildNativeDISPPARAMSUsesComparableReferenceAsAliasIdentity(t *testing.T) {
+	reference := &nativeDispatchComparableByRefReference{value: Long(1234)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{
+			{Name: "output", Value: Empty(), ByReference: true, Reference: reference, Direction: "out", AutomationType: AutomationVTVariant},
+			{Name: "inputOutput", Value: Long(1234), ByReference: true, Reference: reference, Direction: "inout", AutomationType: AutomationVTVariant},
+		},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstPointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[0].unionBytes()))
+	secondPointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[1].unionBytes()))
+	if firstPointer == 0 || firstPointer != secondPointer {
+		t.Fatalf("aliased native ByRef pointers = %#x and %#x, want same non-NULL pointer", firstPointer, secondPointer)
+	}
+	if reference.reads != 1 {
+		t.Fatalf("caller reference read count = %d, want exactly 1 snapshot", reference.reads)
+	}
+	cell := (*nativeVARIANTARGLayout)(unsafe.Pointer(firstPointer))
+	if cell.vt != uint16(AutomationVTI4) || int32(binary.LittleEndian.Uint32(cell.unionBytes())) != 1234 {
+		t.Fatalf("shared cell initial state = (VARTYPE %#x, value %d), want (VT_I4, 1234)", cell.vt, int32(binary.LittleEndian.Uint32(cell.unionBytes())))
+	}
+	if err := populateNativeAutomationVariantArg(
+		AutomationValue{VARTYPE: AutomationVTI4, Value: int32(4321)},
+		cell,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := native.SyncByReferences(); err != nil {
+		t.Fatal(err)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("aliased caller write count = %d, want exactly 1", reference.writes)
+	}
+	if got, err := reference.value.Int64(); err != nil || got != 4321 {
+		t.Fatalf("aliased caller value = %d, err=%v; want 4321", got, err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close native ByRef scope: %v", err)
+	}
+}
