@@ -14,4 +14,4 @@ This closes the bootstrap/autoload gap for explicitly qualified project type dec
 
 ## Validation
 
-GitHub Actions run `47658961601` for commit `dca2a12683c603de9426691c458a5c85061e88e6` completed with failure for both Go 1.23 jobs, but GitHub returned no job steps or logs (`steps: null`). This does not establish whether compilation or tests executed. No local test pass is claimed.
+GitHub Actions run `47659065292` for commit `56849f36b735e224f1d2d730292a4d4aa1e73b2b` completed with failure for both Go 1.23 jobs, but GitHub returned no job steps or logs (`steps: null`). The path walker was also corrected to lazily construct nested resolver snapshots before resolving the terminal project. This does not establish whether compilation or tests executed. No local test pass is claimed.
