@@ -63,6 +63,7 @@ type NativeAutomationSafeArray struct {
 	pointer       uintptr
 	closed        bool
 	resource      *AutomationResource
+	closeMu       sync.Mutex
 	cleanupMu     sync.Mutex
 	pendingScopes []*AutomationResourceScope
 }
@@ -228,7 +229,12 @@ func safeArrayIndices(flat int, bounds []ArrayBound) []int32 {
 
 // TransferToVariant transfers destruction responsibility to VariantClear.
 func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
-	if array == nil || array.closed {
+	if array == nil {
+		return 0, fmt.Errorf("SAFEARRAY is nil or closed")
+	}
+	array.closeMu.Lock()
+	defer array.closeMu.Unlock()
+	if array.closed {
 		return 0, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
 	if array.pointer == 0 {
@@ -364,6 +370,11 @@ func (array *NativeAutomationSafeArray) Close() error {
 	if array == nil {
 		return nil
 	}
+	// Close may be reached both explicitly and through an Automation resource
+	// scope. Serialize the complete cleanup attempt so concurrent callers
+	// cannot destroy the same SAFEARRAY pointer twice.
+	array.closeMu.Lock()
+	defer array.closeMu.Unlock()
 	result := array.retryVariantCleanups()
 	if array.closed || array.pointer == 0 {
 		return result
