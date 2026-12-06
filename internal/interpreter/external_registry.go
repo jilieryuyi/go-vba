@@ -1151,12 +1151,17 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				typeKey := normalizeIdentifier(bound.TypeName)
 				memberKey := normalizeIdentifier(bound.Member.Name)
 				invokeKey := externalMemberRegistrationKey(bound)
-				registryKey := typeKey + "|" + memberKey + "|" + invokeKey
+				identityKey := externalBoundTypeIdentity(bound)
+				registryTypeKey := typeKey
+				if identityKey != "" {
+					registryTypeKey = identityKey
+				}
+				registryKey := registryTypeKey + "|" + memberKey + "|" + invokeKey
 				if _, exists := seen[registryKey]; exists {
 					return fmt.Errorf("external type library registration: duplicate binding %s.%s (%s)", bound.TypeName, bound.Member.Name, bound.Member.InvokeKind)
 				}
 				seen[registryKey] = struct{}{}
-				pending = append(pending, pendingBinding{typeKey: typeKey, identityKey: externalBoundTypeIdentity(bound), memberKey: memberKey, invokeKey: invokeKey, bound: bound})
+				pending = append(pending, pendingBinding{typeKey: typeKey, identityKey: identityKey, memberKey: memberKey, invokeKey: invokeKey, bound: bound})
 			}
 		}
 	}
@@ -1261,7 +1266,10 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				return fmt.Errorf("external type library registration: %s.%s (%s) already registered for type identity %q",
 					item.bound.TypeName, item.bound.Member.Name, item.bound.Member.InvokeKind, item.identityKey)
 			}
-			if current.externalMembers[item.typeKey] != nil &&
+			// The legacy name index is only a compatibility fallback. A
+			// canonical identity allows same-named interfaces from distinct
+			// Type Libraries to register independently.
+			if item.identityKey == "" && current.externalMembers[item.typeKey] != nil &&
 				current.externalMembers[item.typeKey][item.memberKey] != nil &&
 				current.externalMembers[item.typeKey][item.memberKey][item.invokeKey] != nil {
 				return fmt.Errorf("external type library registration: %s.%s (%s) already registered in project context",
@@ -1363,7 +1371,11 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				invocations = make(map[string]*semantic.BoundExternalMember)
 				members[item.memberKey] = invocations
 			}
-			invocations[item.invokeKey] = item.bound
+			// Preserve the first name-only binding as a deterministic legacy
+			// fallback. Identity-aware dispatch below stores every declaration.
+			if _, exists := invocations[item.invokeKey]; !exists {
+				invocations[item.invokeKey] = item.bound
+			}
 			if item.identityKey != "" {
 				identityMembers := current.externalMembersByIdentity[item.identityKey]
 				if identityMembers == nil {
