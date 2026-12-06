@@ -82,3 +82,11 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - Activation validates the returned object's default interface by exact identity membership when available. A name-only host is rejected if that interface name is ambiguous across registered Type Libraries.
 - Added tests for activation metadata, additional/source interface flags, ambiguous default-interface rejection, exact identity acceptance, and a qualified cross-library default interface.
 - Commits: `e92dcd3c`, `ed048b67`, `7dbee888`, `4bf0ffd9`, `9af49bd1`.
+
+## CoClass activation validates the complete implemented-interface set
+
+- Activation now validates every ordinary implemented interface, not only the default interface.
+- Exact identity membership is preferred. Per-interface identity reporting is accepted when it matches; ambiguous names fail closed if the host cannot disambiguate them. Legacy name membership remains supported for unambiguous declarations.
+- Source interfaces are carried as activation metadata but are not treated as ordinary object interfaces; event connection-point setup remains the adapter's responsibility.
+- Added coverage for multiple ordinary interfaces and source-interface flags in activation metadata.
+- Commits: `04e72791` (complete membership validation), `0cefbb2f` (multi-interface host fixture).
