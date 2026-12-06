@@ -2977,3 +2977,15 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Recorded in `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md` (commit `1dcb2870`).
 - No local Go test execution; validation remains pending until an actual Go 1.23 runner executes the tests.
 - Next: inspect the property setter binding call path for differences from procedure argument planning, then add focused coverage for Optional index omission and error preflight without evaluating side-effecting actual arguments.
+
+---
+
+## 2026-12-06 continuation — omitted trailing Optional indexed setter slots
+
+- Added `TestIndexedPropertyLetOmittedTrailingOptionalIndexKeepsValueSlot` and `TestIndexedPropertySetOmittedTrailingOptionalIndexKeepsObjectValueSlot` in commits `6ba6b1c6` and `2b960c72`.
+- Coverage targets signatures with a required first index, an Optional second index with a declaration default, and the implicit final Let/Set value parameter. Calls omit the optional slot but supply the final value.
+- Assertions verify default application, correct final value binding, and Property Set object identity.
+- Devlog updated in commit `302a2a26`.
+- No Go test runner output is available from this session; these additions remain unverified until CI produces actionable logs or tests run locally.
+- Binding planner inspection confirms source calls use a shared structural slot planner, and explicit ByRef argument binding preserves a resolved storage cell; parenthesized ByRef expressions become isolated temporaries. No runtime implementation change was justified by this inspection.
+- Next: add side-effect preflight tests for indexed Property Let/Set with unknown, duplicate, and invalid named index arguments; verify no index/value expressions execute before structural binding errors are reported.
