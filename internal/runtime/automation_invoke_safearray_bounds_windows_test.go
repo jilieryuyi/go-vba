@@ -104,3 +104,68 @@ func TestAutomationValueFromNativeSafeArrayNullPointerRemainsUnallocated(t *test
 		t.Fatalf("decoded NULL SAFEARRAY kind=%v allocated=%v, want unallocated Array", decoded.Kind(), decoded.IsArrayAllocated())
 	}
 }
+
+
+func TestAutomationValueFromNativeSafeArrayPartialDecodeFailureKeepsSourceOwnedByVariant(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
+	}()
+
+	const sourcePointer = uintptr(0x994400)
+	safeArrayGetDimCall = func(got uintptr) (uintptr, uintptr) {
+		if got != sourcePointer {
+			t.Errorf("SafeArrayGetDim pointer=%#x, want %#x", got, sourcePointer)
+		}
+		return 1, 0
+	}
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 1
+		return 0
+	}
+	getCalls, clearCalls, destroyCalls := 0, 0, 0
+	safeArrayGetElementCall = func(got, _ uintptr, output uintptr) uintptr {
+		if got != sourcePointer {
+			t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, sourcePointer)
+		}
+		getCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		if getCalls == 1 {
+			layout.vt = uint16(AutomationVTI4)
+			*(*int32)(unsafe.Pointer(&layout.alignment)) = 31
+		} else {
+			layout.vt = 0x7fff // unsupported VARTYPE forces a decode failure
+		}
+		return 0
+	}
+	variantClearCall = func(uintptr) uintptr {
+		clearCalls++
+		return 0
+	}
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != sourcePointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, sourcePointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	if _, err := automationValueFromNativeSafeArray(sourcePointer, nil); err == nil || !strings.Contains(err.Error(), "not yet supported") {
+		t.Fatalf("decode error=%v, want unsupported element VARTYPE", err)
+	}
+	if getCalls != 2 {
+		t.Fatalf("SafeArrayGetElement calls=%d, want 2", getCalls)
+	}
+	if clearCalls != 2 {
+		t.Fatalf("temporary VariantClear calls=%d, want 2", clearCalls)
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("source SAFEARRAY destroyed %d times during partial decode; outer result VARIANT remains owner", destroyCalls)
+	}
+}
