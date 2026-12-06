@@ -77,3 +77,5 @@ Each native COM reference wrapper now accepts at most one successful `Register` 
 If late registration cleanup fails (for example, because an active native call pins the pointer), the wrapper records that its cleanup obligation has been assigned. The closed scope retains the failed cleanup resource, and the wrapper rejects registration into another scope. A later `Close` on the original scope retries the same obligation. The wrapper stores only a boolean registration state rather than a scope pointer, avoiding unnecessary scope retention and reference cycles.
 
 Windows fixture tests cover duplicate registration, cross-scope registration rejection for IUnknown, IDispatch, and generic interface references, plus failed late registration and successful cleanup retry.
+
+A concurrent-registration regression test also starts two scope registrations against the same IDispatch wrapper and verifies that exactly one scope can acquire the cleanup obligation; the winning scope releases the interface once.
