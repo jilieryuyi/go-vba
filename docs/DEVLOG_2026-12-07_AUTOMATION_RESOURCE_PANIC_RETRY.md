@@ -49,3 +49,13 @@ Both native `IUnknown` and `IDispatch` object-clone paths acquire an independent
 The Windows adapter now centralizes this compensation in `cleanupNativeAutomationReferenceAfterFailure`. If Release fails, `NativeAutomationReferenceCleanupError` preserves the original operation error, exposes it through `Unwrap`, and retains a cleanup scope with `RetryCleanup`. The dispatch and unknown clone paths both use this helper rather than dropping Release errors.
 
 A Windows amd64 fixture test makes the Release vtable entry unavailable, verifies that the compensation error retains the reference, restores the entry, and confirms retry releases exactly once.
+
+## COM wrapper Close reentrancy and Invoke pinning
+
+Native `IUnknown`, `IDispatch`, and generic interface wrappers now mark a Release attempt as in progress and invoke native `Release` without holding the wrapper mutex. This avoids deadlocking when COM object destruction re-enters Go and calls back into the same wrapper. Pointer access and new operations treat the in-progress wrapper as unavailable.
+
+A re-entrant or concurrent `Close` returns `ErrNativeAutomationReferenceCloseInProgress` rather than claiming cleanup succeeded. This distinction is important: a containing `AutomationResourceScope` sees a failed cleanup and retains its callback for a later retry instead of marking the obligation complete while the outer Release is still running.
+
+`IDispatch.Invoke` now increments an active-call pin, releases the wrapper mutex before entering native COM, and drops the pin afterward. `Close` refuses to release the pointer while an Invoke is active and returns the same retryable in-progress error. This permits callbacks to re-enter the wrapper without releasing the interface beneath an active invocation.
+
+Windows amd64 fixture tests cover re-entrant Close for IUnknown, IDispatch, and generic interfaces, plus the active-Invoke pin rule and retryable concurrent Close behavior.
