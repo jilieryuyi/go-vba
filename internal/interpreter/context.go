@@ -3003,8 +3003,15 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			}
 			return c.assign(target.Name, value, node.Kind)
 		case *ast.MemberExpression:
-			if target == nil || target.Receiver == nil {
-				return fmt.Errorf("%w: invalid host member assignment", ErrInvalidAssignment)
+			if target == nil {
+				return ErrInvalidAssignment
+			}
+			if target.Receiver == nil {
+				cell, cellErr := c.resolveLValue(target)
+				if cellErr != nil {
+					return cellErr
+				}
+				return cell.assignValue(value, node.Kind)
 			}
 			if moduleIdentifier, ok := target.Receiver.(*ast.IdentifierExpression); ok {
 				if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
