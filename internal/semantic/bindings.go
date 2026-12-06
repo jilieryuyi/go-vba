@@ -83,6 +83,81 @@ func (t *BindingTable) bindIdentifiers(bindings []IdentifierBinding) error {
 	return nil
 }
 
+// BindProjectReferenceDeclarations records declaration-name/type-expression
+// bindings and qualified project members used in declaration initializers,
+// parameter defaults, enum values, and array bounds.
+func BindProjectReferenceDeclarations(declarations []ast.Declaration, scope *Scope, resolver *ProjectReferenceResolver, table *BindingTable) error {
+	for _, declaration := range declarations {
+		if declaration == nil {
+			continue
+		}
+		if err := table.bindIdentifiers(resolveDeclarationExpressions(declaration, scope)); err != nil {
+			return err
+		}
+		var expressions []ast.Expression
+		addBounds := func(bounds []*ast.ArrayBound) {
+			for _, bound := range bounds {
+				if bound != nil {
+					expressions = append(expressions, bound.Lower, bound.Upper)
+				}
+			}
+		}
+		switch node := declaration.(type) {
+		case *ast.VariableDeclaration:
+			for _, variable := range node.Variables {
+				if variable != nil {
+					addBounds(variable.Dimensions)
+				}
+			}
+		case *ast.ConstantDeclaration:
+			expressions = append(expressions, node.Value)
+		case *ast.ProcedureDeclaration:
+			for _, parameter := range node.Parameters {
+				if parameter != nil {
+					expressions = append(expressions, parameter.Default)
+					addBounds(parameter.Dimensions)
+				}
+			}
+		case *ast.EnumDeclaration:
+			for _, member := range node.Members {
+				if member != nil {
+					expressions = append(expressions, member.Value)
+				}
+			}
+		case *ast.UserTypeDeclaration:
+			for _, field := range node.Fields {
+				if field != nil {
+					addBounds(field.Dimensions)
+				}
+			}
+		case *ast.EventDeclaration:
+			for _, parameter := range node.Parameters {
+				if parameter != nil {
+					expressions = append(expressions, parameter.Default)
+					addBounds(parameter.Dimensions)
+				}
+			}
+		case *ast.ExternalDeclaration:
+			for _, parameter := range node.Parameters {
+				if parameter != nil {
+					expressions = append(expressions, parameter.Default)
+					addBounds(parameter.Dimensions)
+				}
+			}
+		}
+		statements := make([]ast.Statement, 0, len(expressions))
+		for _, expression := range expressions {
+			if expression != nil {
+				statements = append(statements, &ast.ExpressionStatement{Expression: expression})
+			}
+		}
+		if err := BindProjectReferenceStatements(statements, scope, resolver, table); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // BindProjectReferenceStatements attaches resolved qualified project members
 // to their outermost MemberExpression node. It deliberately does not bind
 // arbitrary object members: those require receiver type information and are
