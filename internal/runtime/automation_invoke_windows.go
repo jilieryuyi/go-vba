@@ -121,6 +121,22 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 }
 
  
+
+// InvokeNativeAutomationDispatchOwned invokes IDispatch::Invoke and adopts
+// the returned Variant's COM references into an explicit owner. The caller
+// must close the owner when the result is no longer needed; use
+// SnapshotAutomationVariantResult to obtain an independently owned Variant.
+func InvokeNativeAutomationDispatchOwned(dispatch uintptr, call AutomationInvokeCall, scope *AutomationResourceScope) (*AutomationOwnedValue, error) {
+	result, err := InvokeNativeAutomationDispatch(dispatch, call, scope)
+	if err != nil { return nil, err }
+	owner, err := AdoptAutomationVariantResult(result)
+	if err != nil {
+		cleanupErr := CloseAutomationVariantObjects(result)
+		return nil, errors.Join(fmt.Errorf("adopt native Invoke result: %w", err), cleanupErr)
+	}
+	return owner, nil
+}
+
 // ownNativeInvokeResult registers the native result VARIANT with the call
 // scope. A closed scope performs one immediate cleanup attempt itself and
 // retains failed cleanup for a later Close; callers must not retry inline.
