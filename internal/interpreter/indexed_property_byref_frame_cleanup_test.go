@@ -65,7 +65,7 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 	service := &ast.Module{
 		Name: "IndexedByRefPanicService",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.ProcedureDeclaration{{
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "MutateThenPanic",
 			Parameters: []*ast.Parameter{{Name: "target", Type: longType, Passing: ast.ByRef}},
 			Body: parseStatementsForContext("target = target + 1\nPanicNow()"),
@@ -108,7 +108,7 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 	caller := &ast.Module{
 		Name: "IndexedByRefFrameCaller",
 		Kind: ast.StandardModule,
-		Declarations: []*ast.ProcedureDeclaration{{
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Kind: ast.SubProcedure, Name: "Run",
 			Body: parseStatementsForContext("worker.MutateThenPanic(box.Item(indexObject))"),
 		}},
@@ -120,7 +120,7 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 	var recovered any
 	func() {
 		defer func() { recovered = recover() }()
-		_, _ = ctx.Evaluate(parseExpressionForContext("Run"))
+		_ = ctx.Execute(parseStatementsForContext("Run"))
 	}()
 	if recovered != "indexed ByRef frame unwind" {
 		t.Fatalf("recovered panic = %#v, want original panic", recovered)
