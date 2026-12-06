@@ -84,6 +84,7 @@ type resumeExecutionState struct {
 	retryContinuation []ast.Statement
 	loopContinuation  func(skipFault bool) error
 	goSubFrames       []goSubReturnFrame
+	pendingGoSubFrames []goSubReturnFrame
 	withStack         []runtime.Variant
 	withCellStack     []*variable
 }
@@ -153,7 +154,6 @@ type EvaluationContext struct {
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
 	resumeState              resumeExecutionState
-	pendingGoSubFrames       []goSubReturnFrame
 	executeDepth             int
 	procedures               map[string]*ast.ProcedureDeclaration
 	procedureModules         map[string]*moduleRuntime
@@ -4925,8 +4925,8 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	// Each Execute invocation owns its statement stream, label namespace,
 	// program counter, and GoSub return stack. Nested Execute calls therefore
 	// cannot accidentally reinterpret a caller's continuation state.
-	frame := newExecutionFrame(statements, c.pendingGoSubFrames, &c.resumeState)
-	c.pendingGoSubFrames = nil
+	frame := newExecutionFrame(statements, c.resumeState.pendingGoSubFrames, &c.resumeState)
+	c.resumeState.pendingGoSubFrames = nil
 	c.executeDepth++
 	defer func() { c.executeDepth-- }()
 	if err := frame.indexLabels(); err != nil {
