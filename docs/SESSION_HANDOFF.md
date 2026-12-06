@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — repeated Host cleanup retry regression
+
+- Added `TestHostMemberCallCleanupRemainsRetryableAcrossRepeatedContextClose` in commit `533e6e12`.
+- The test drives two consecutive transient Release failures across the Host invocation boundary and the first context teardown, then verifies a second teardown completes cleanup without losing the pending owner.
+- Devlog: `docs/DEVLOG_2026-12-06_HOST_CLEANUP_REPEATED_RETRY.md`; status entry: `docs/DEVELOPMENT_STATUS.md`.
+- Runtime behavior is unchanged; this batch adds regression coverage for repeated retryability.
+- Not execution-verified. No passing test claim is made because recent CI jobs have failed before runner allocation.
+- Next implementation batch: Host Let/Set and Property Put/PutRef ownership audit, then deterministic disposal of persistent indexed external Property Get l-value snapshots and clone-on-retain adapter fixtures.
+
+---
+
 ## 2026-12-06 continuation — Host member argument ownership and result handoff
 
 - Added an explicit borrowed-argument / transferred-result contract for MemberInvoker, NamedMemberInvoker, and DispatchMemberInvoker.
