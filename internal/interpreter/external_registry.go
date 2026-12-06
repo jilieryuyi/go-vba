@@ -1579,10 +1579,16 @@ func (c *EvaluationContext) registeredExternalDefaultMember(
 	if identityProvider, ok := object.(ExternalTypeIdentityProvider); ok {
 		identity := strings.TrimSpace(identityProvider.VBATypeIdentity())
 		if identity != "" {
+			queue := []string{identity}
 			visited := make(map[string]bool)
-			for identity != "" && !visited[identity] {
-				visited[identity] = true
-				definition, exists := c.externalTypeDefinitionsByIdentity[identity]
+			for len(queue) > 0 {
+				currentIdentity := queue[0]
+				queue = queue[1:]
+				if currentIdentity == "" || visited[currentIdentity] {
+					continue
+				}
+				visited[currentIdentity] = true
+				definition, exists := c.externalTypeDefinitionsByIdentity[currentIdentity]
 				if exists {
 					if member, found := definition.FindDefaultMember(invokeKind); found {
 						if bound := c.registeredExternalMember(object, member.Name, invokeKind); bound != nil {
@@ -1590,7 +1596,10 @@ func (c *EvaluationContext) registeredExternalDefaultMember(
 						}
 					}
 				}
-				identity = c.externalObjectBasesByIdentity[identity]
+				if base := c.externalObjectBasesByIdentity[currentIdentity]; base != "" {
+					queue = append(queue, base)
+				}
+				queue = append(queue, c.externalObjectInterfacesByIdentity[currentIdentity]...)
 			}
 			// An explicit host identity must never fall back to an unrelated
 			// same-named type's default member.
