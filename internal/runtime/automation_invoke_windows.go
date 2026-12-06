@@ -42,7 +42,8 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	}
 	result := &NativeAutomationVariantArg{initialized: true}
 	if _, err := scope.Own(result.Clear); err != nil {
-		_ = result.Clear()
+		// Own already attempts late cleanup and retains a failed obligation
+		// for a later Scope.Close. Do not issue a second immediate VariantClear.
 		return Variant{}, err
 	}
 	var exception nativeEXCEPINFOLayout
