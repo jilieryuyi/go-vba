@@ -14,9 +14,9 @@
 ## 2026-12-06 — explicit GoSub continuation cursor implemented
 
 - Replaced `resumeExecutionState.pendingGoSubFrames`, `takePendingGoSubFrames`, and `withPendingGoSubFrames` with an explicit mutable `goSubFrameCursor`. Removed `internal/interpreter/gosub_continuation_scope.go`.
-- Added `executeWithGoSubFrames(statements, cursor)`; ordinary `Execute` passes no cursor, while only the intended loop-recovery continuation receives the suspended GoSub stack.
+- Added `executeWithGoSubFrames(statements, cursor)`; ordinary `Execute` starts with a fresh empty cursor, while only the intended loop-recovery continuation receives its explicitly suspended GoSub stack.
 - Threaded the cursor through composed For / For Each / Do / While continuation callbacks, including Do precondition/postcondition and While condition retries. Nested callbacks share the cursor so a GoSub Return updates the frames seen by the outer continuation.
-- Procedure exits (Exit Sub, Exit Function, Exit Property) clear suspended GoSub frames; Exit For / Exit Do preserve them because execution continues within the procedure.
+- Procedure exits (Exit Sub, Exit Function, Exit Property) clear frames owned by the exiting execution; resumed Exit For / Exit Do clear frames owned by the abandoned loop-body stream.
 - Added `TestUnrelatedExecuteCannotConsumeSuspendedGoSubFrames` and `TestNestedLoopContinuationsShareUpdatedGoSubCursor`; removed obsolete tests/assertions tied to the deleted ambient state.
 - Relevant implementation commits: `d1675dd9`, `5f8a9b76`, `88b5fbff`, `abc63ac8`, `9fb0f641`; regression commits include `ed426a2d`, `6157279a`.
 - Latest CI run `47619627605` failed for Go 1.23 and Windows Automation jobs; both jobs report `steps=null` and `logs_url=null`. This gives no actionable compile/test output. Do not claim the code or tests pass; focused and full suites remain unverified.
