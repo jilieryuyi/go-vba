@@ -3,6 +3,7 @@ package govba
 import (
 	"errors"
 	"testing"
+	"reflect"
 )
 
 func TestBuildHostArgumentTransactionRegistryWALSnapshotV2Payload(t *testing.T) {
@@ -57,5 +58,31 @@ func TestValidateHostArgumentTransactionRegistryWALSnapshotV2PayloadRejectsInval
 	})
 	if !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
 		t.Fatalf("invalid digest metadata error = %v", err)
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALSnapshotV2CodecRoundTrip(t *testing.T) {
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-v2-codec")
+	entries := []HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: record}}
+	payload, err := BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(entries, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := encodeHostArgumentTransactionRegistryWALSnapshotV2(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := decodeHostArgumentTransactionRegistryWALSnapshotV2(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(decoded, payload) {
+		t.Fatalf("decoded payload differs:
+%+v
+%+v", decoded, payload)
+	}
+	encoded[len(encoded)-1] ^= 1
+	if _, err := decodeHostArgumentTransactionRegistryWALSnapshotV2(encoded); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("tampered snapshot error = %v", err)
 	}
 }
