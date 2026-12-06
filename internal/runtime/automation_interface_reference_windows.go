@@ -39,11 +39,19 @@ func addRefNativeAutomationInterface(pointer uintptr) error {
 }
 
 // releaseNativeAutomationInterface checks that Release is callable before
-// invoking it. A lookup failure leaves ownership with the caller for retry.
-func releaseNativeAutomationInterface(pointer uintptr) error {
+// invoking it. A lookup failure or Go panic leaves the wrapper's ownership
+// obligation retryable. The native Release call itself is never made under a
+// wrapper mutex.
+func releaseNativeAutomationInterface(pointer uintptr) (err error) {
 	if pointer == 0 {
 		return nil
 	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("IUnknown::Release panicked: %v", recovered)
+		}
+		runtime.KeepAlive(pointer)
+	}()
 	vtable := *(*uintptr)(unsafe.Pointer(pointer))
 	if vtable == 0 {
 		return fmt.Errorf("COM interface vtable pointer is NULL during Release")
@@ -53,7 +61,6 @@ func releaseNativeAutomationInterface(pointer uintptr) error {
 		return fmt.Errorf("IUnknown::Release vtable entry is NULL")
 	}
 	nativeCOMReleaseCall(release, pointer)
-	runtime.KeepAlive(pointer)
 	return nil
 }
 
