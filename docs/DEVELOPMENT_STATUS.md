@@ -13282,3 +13282,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - `e408765d` adds `TestNestedCompositeCleanupRetryDoesNotRecloseSuccessfulChildren`, exercising an Array nested in a UDT nested in another Array, with one transiently failing object and one successful sibling.
 - Latest workflow: 47643841466 completed/failure. Test execution remains unverified until job results/logs are available.
 - Remaining ownership review: current cleanup state is shared across direct Variant copies but is not synchronized; callers must not mutate/close the same owning container concurrently. Next audit should verify that this contract is explicit and inspect assignment/property writeback paths for borrowed versus owned container copies.
+
+
+## 2026-12-06 continuation — container alias lifetime correction
+
+- `4f73c0fb` initializes cleanup state at every Array/UDT construction and clone boundary (including allocated/unallocated arrays, ReDim results, UDT constructors, and ownership clones). This closes a value-semantics hole: a direct Go copy made before the first failed release now shares the same cleanup state rather than missing a lazily attached queue.
+- `b15915f8` adds `TestDirectContainerCopySharesCleanupStateCreatedAtConstruction`, which copies an array before mutation, induces a transient release failure, and verifies the pre-existing alias can retry it.
+- Previous commits `7f9b1e0a` and `e408765d` preserve successful-leaf progress and cover nested retry without double-releasing successful siblings.
+- Latest workflow: 47644007196 completed/failure. Test execution remains unverified; GitHub job detail endpoints have returned null step data.
+- Concurrency contract remains to be documented: direct aliases share mutable cleanup state and are not safe for concurrent mutation/close without external synchronization.
