@@ -8,9 +8,14 @@ The Office VBA user-facing reference documents `On Error GoTo 0` as disabling th
 
 ## Regression coverage
 
-Strengthened the existing `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError` in `internal/interpreter/on_error_test.go` rather than keeping redundant standalone checks. After the first handler executes `On Error GoTo -1`, it raises a second error; the same configured handler must run again. The test now verifies the second error's `Err.Number`, `Err.Source`, and `Err.Description`, and confirms `Err` is cleared after successful `Resume Next`.
+The compatibility regressions live in `internal/interpreter/on_error_test.go` and `internal/interpreter/err_object_test.go`:
 
-The existing `TestOnErrorGoToMinusOneClearsAndDisablesCurrentHandler` checks the state after an unhandled error unwinds out of its procedure activation. The existing `TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling` checks that `GoTo 0` disables further handling in that activation. These cover distinct points in the lifecycle and should not be conflated.
+- `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError` verifies that `On Error GoTo -1` clears the active error and permits the still-configured procedure handler to handle a second error. It checks the second error's `Err.Number`, `Err.Source`, and `Err.Description`, then checks cleanup after `Resume Next`.
+- `TestOnErrorGoToMinusOneResetsActiveErrorAndRetainsPolicy` independently exercises handler re-entry in the `Err` object test suite.
+- `TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling` verifies that `GoTo 0` disables further handling in that activation.
+- `TestErrClearResetsPublicPropertiesButPreservesLastRaisedError` and related lifecycle tests distinguish the public `Err` properties from `Error()`'s last-raised record.
+
+A transient assertion-placement mistake in commit `cdde901e` put the two metadata assertions in the unrelated nested-handler test. Commit `bdb3e83c` moves them into the intended `GoTo -1` test and removes the redundant appended tests. The corrected diff was inspected; CI has not yet run Go steps, so compilation and execution remain unverified.
 
 ## Validation
 
