@@ -4608,8 +4608,11 @@ func TestExternalMemberRegistrationValidatesQualifiedParameterAndReturnTypes(t *
 		}},
 	}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{sharedLibrary, declaringLibrary}); err != nil {
-		t.Fatalf("register qualified member parameter and return types: %v", err)
+	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{sharedLibrary}); err != nil {
+		t.Fatalf("register referenced type library: %v", err)
+	}
+	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{declaringLibrary}); err != nil {
+		t.Fatalf("register qualified member parameter and return types across registration batches: %v", err)
 	}
 }
 
