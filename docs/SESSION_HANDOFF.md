@@ -3443,3 +3443,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `TestTemporaryByRefPropertyArgumentReleasesAssignedObject`.
 - Commits: `49f359da`, `a3138c6f`, `7edebc84`.
 - CI/local validation must be checked separately; no test-pass claim without execution evidence.
+
+- Added retry regression `TestTemporaryByRefArgumentCleanupRetriesFailedFinalRelease`: a failing one-shot Class_Terminate leaves the temporary cell reachable on the owning instance; the next cleanup retry completes the lease without rerunning Class_Terminate. Commit: `962af0cb`.
