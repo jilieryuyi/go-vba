@@ -21,6 +21,7 @@ const (
 	AutomationVTDate AutomationVARTYPE = 7
 	AutomationVTBSTR AutomationVARTYPE = 8
 	AutomationVTDispatch AutomationVARTYPE = 9
+	AutomationVTUnknown AutomationVARTYPE = 13
 	AutomationVTError AutomationVARTYPE = 10
 	AutomationVTBool AutomationVARTYPE = 11
 	AutomationVTVariant AutomationVARTYPE = 12
@@ -138,9 +139,9 @@ func (value AutomationValue) validateDepth(depth int) error {
 		if _, ok := value.Value.(time.Time); !ok { return fmt.Errorf("VT_DATE payload has type %T", value.Value) }
 	case AutomationVTBSTR:
 		if _, ok := value.Value.(string); !ok { return fmt.Errorf("VT_BSTR payload has type %T", value.Value) }
-	case AutomationVTDispatch:
+	case AutomationVTDispatch, AutomationVTUnknown:
 		if value.Value != nil {
-			if _, ok := value.Value.(Object); !ok { return fmt.Errorf("VT_DISPATCH payload has type %T", value.Value) }
+			if _, ok := value.Value.(Object); !ok { return fmt.Errorf("VARTYPE %#x payload has type %T", value.VARTYPE, value.Value) }
 		}
 	default:
 		return fmt.Errorf("unsupported Automation VARTYPE %#x", value.VARTYPE)
