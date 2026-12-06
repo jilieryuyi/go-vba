@@ -3132,3 +3132,64 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+func TestOnErrorGoToMinusOneClearsActiveErrorButPreservesHandlerPolicy(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	statements := parseStatementsForContext(
+			"On Error GoTo Handler\\n" +
+			"missingBeforeHandler = 1\\n" +
+			"GoTo Done\\n" +
+			"Handler:\\n" +
+			"On Error GoTo -1\\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("On Error GoTo -1 must clear the active error condition")
+	}
+	if ctx.resumeState.resumeNext {
+		t.Fatal("On Error GoTo -1 must not enable Resume Next")
+	}
+	if ctx.resumeState.errorLabel != "Handler" {
+		t.Fatalf("error handler policy = %q, want Handler to remain configured", ctx.resumeState.errorLabel)
+	}
+	if ctx.errState == nil {
+		t.Fatal("Err state is nil")
+	}
+	if got := ctx.errState.number; got != 0 {
+		t.Fatalf("Err.Number = %d after On Error GoTo -1, want 0", got)
+	}
+}
+
+func TestOnErrorGoToZeroDisablesHandlerPolicy(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	statements := parseStatementsForContext(
+			"On Error GoTo Handler\\n" +
+			"missingBeforeHandler = 1\\n" +
+			"GoTo Done\\n" +
+			"Handler:\\n" +
+			"On Error GoTo 0\\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(statements); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("On Error GoTo 0 must leave no active handler")
+	}
+	if ctx.resumeState.resumeNext {
+		t.Fatal("On Error GoTo 0 must not enable Resume Next")
+	}
+	if ctx.resumeState.errorLabel != "" {
+		t.Fatalf("error handler policy = %q, want disabled", ctx.resumeState.errorLabel)
+	}
+	if ctx.errState == nil {
+		t.Fatal("Err state is nil")
+	}
+	if got := ctx.errState.number; got != 0 {
+		t.Fatalf("Err.Number = %d after On Error GoTo 0, want 0", got)
+	}
+}
