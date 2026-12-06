@@ -4736,6 +4736,106 @@ func TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers(t 
 }
 
 
+
+func TestSameNamedExternalInterfacesPreserveNamedByRefArguments(t *testing.T) {
+	newLibrary := func(guid, name string) *typelib.Library {
+		return &typelib.Library{
+			Identity: typelib.Identity{GUID: guid, Version: "1.0", LCID: "0"},
+			Name: name,
+			Types: []typelib.Type{{
+				Name: "ISharedAutomation", GUID: "{SHARED-INTERFACE-IID}", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{{
+					Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+					DISPID: 303, HasDISPID: true,
+					Parameters: []typelib.Parameter{
+						{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+						{Name: "second", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+					},
+				}},
+			}},
+		}
+	}
+	first := newLibrary("{NAMED-BYREF-LIB-A}", "NamedByRefA")
+	second := newLibrary("{NAMED-BYREF-LIB-B}", "NamedByRefB")
+	for _, tc := range []struct {
+		library *typelib.Library
+	}{
+		{first}, {second},
+	} {
+		t.Run(tc.library.Name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterExternalTypeLibrary(tc.library); err != nil {
+				t.Fatal(err)
+			}
+			host := &sameNameNamedByRefDispatchHost{libraryGUID: tc.library.Identity.GUID}
+			if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("counter", runtime.Long(1)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("host.Mutate second:=counter, first:=counter")); err != nil {
+				t.Fatalf("invoke named ByRef external member: %v", err)
+			}
+			if !host.observedAlias {
+				t.Fatal("adapter did not observe aliased ByRef storage")
+			}
+			if host.lastRequest.LibraryName != tc.library.Name ||
+				host.lastRequest.TypeIdentity != host.VBATypeIdentity() ||
+				host.lastRequest.DDISPID != 303 {
+				t.Fatalf("request selected wrong identity binding: %#v", host.lastRequest)
+			}
+			if len(host.lastRequest.Arguments) != 2 ||
+				host.lastRequest.Arguments[0].Name != "first" ||
+				host.lastRequest.Arguments[1].Name != "second" ||
+				!host.lastRequest.Arguments[0].Named ||
+				!host.lastRequest.Arguments[1].Named {
+				t.Fatalf("named arguments were not mapped to declaration-order slots: %#v", host.lastRequest.Arguments)
+			}
+			value, err := ctx.Variables.Get("counter")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Int64(); got != 20 {
+				t.Fatalf("ByRef writeback = %v, want 20", value)
+			}
+		})
+	}
+}
+
+type sameNameNamedByRefDispatchHost struct {
+	libraryGUID string
+	lastRequest runtime.DispatchRequest
+	observedAlias bool
+}
+
+func (*sameNameNamedByRefDispatchHost) VBATypeName() string { return "ISharedAutomation" }
+
+func (h *sameNameNamedByRefDispatchHost) VBATypeIdentity() string {
+	return (typelib.TypeIdentity{
+		Library: typelib.Identity{GUID: h.libraryGUID, Version: "1.0", LCID: "0"},
+		GUID: "{SHARED-INTERFACE-IID}", Name: "ISharedAutomation", Kind: typelib.KindDispatch,
+	}).Key()
+}
+
+func (h *sameNameNamedByRefDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.lastRequest = request
+	if len(request.Arguments) != 2 || request.Arguments[0].Reference == nil || request.Arguments[1].Reference == nil {
+		return runtime.Variant{}, fmt.Errorf("expected two ByRef references")
+	}
+	firstIdentity, firstOK := request.Arguments[0].Reference.(runtime.DispatchReferenceIdentity)
+	secondIdentity, secondOK := request.Arguments[1].Reference.(runtime.DispatchReferenceIdentity)
+	h.observedAlias = firstOK && secondOK &&
+		firstIdentity.DispatchReferenceIdentity() == secondIdentity.DispatchReferenceIdentity()
+	if err := request.Arguments[0].Reference.Write(runtime.Long(10)); err != nil {
+		return runtime.Variant{}, err
+	}
+	if err := request.Arguments[1].Reference.Write(runtime.Long(20)); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Empty(), nil
+}
+
 type sameNameIdentityDispatchHost struct {
 	libraryGUID string
 	lastRequest runtime.DispatchRequest
