@@ -56,7 +56,7 @@ func TestRegisterSameNamedExternalInterfacesByDistinctIdentity(t *testing.T) {
 			Types: []typelib.Type{{
 				Name: "IShared", GUID: iid, Kind: typelib.KindDispatch,
 				Members: []typelib.Member{{
-					Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "Long",
+					Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, ReturnType: "Long", DefaultMember: true,
 				}},
 			}},
 		}
@@ -102,6 +102,13 @@ func TestRegisterSameNamedExternalInterfacesByDistinctIdentity(t *testing.T) {
 		}
 		if got, _ := result.Int64(); got != test.want {
 			t.Fatalf("%s result = %d, want %d", test.name, got, test.want)
+		}
+		defaultResult, err := ctx.Evaluate(parseExpressionForContext(test.variable + "()"))
+		if err != nil {
+			t.Fatalf("%s: invoke identity-qualified default member: %v", test.name, err)
+		}
+		if got, _ := defaultResult.Int64(); got != test.want {
+			t.Fatalf("%s default result = %d, want %d", test.name, got, test.want)
 		}
 	}
 }
