@@ -12017,3 +12017,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Current limitation: registration rejects explicitly cross-library implemented-interface edges rather than resolving them by ambiguous type names; cross-library graph support remains follow-up work.
 - Commits: `acfb3b88`, `c221c328`, `1349cb01`, `eca695b5`, `8a41421a`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_INHERITANCE_DISPATCH.md`.
 - Verification pending: no local Go test/gofmt/vet result or completed CI execution is confirmed.
+
+
+## 2026-12-06 — Qualified cross-library interface inheritance
+
+- Implemented qualified `ImplementedInterface` resolution across Type Libraries included in the same atomic registration batch.
+- Requires the declaring library to list the target library in `References`, requires that library to be registered, and resolves the target type inside that exact library.
+- Added positive inherited-member dispatch coverage and a negative undeclared-reference test.
+- Remaining constraint: external object graph storage is still keyed by normalized VBA type name and rejects duplicate object names across libraries; full same-name cross-library support requires TypeIdentity-keyed runtime graph migration.
+- Commits: `7f967e23`, `4e37e923`; devlog: `docs/devlog/DEVLOG_2026-12-06_CROSS_LIBRARY_INTERFACE_INHERITANCE.md`.
+- Verification pending: no local Go test/gofmt/vet result or completed CI run is confirmed.
