@@ -12059,3 +12059,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commits: `e5d2cbfe`, `272daf35`, `4ea6228d`, `ee761826`, `b8a7d502`; devlog: `docs/devlog/DEVLOG_2026-12-06_CANONICAL_TYPE_IDENTITY_INDEXES.md`.
 - Remaining: migrate interface graph edges to identity keys and introduce explicit name ambiguity handling before allowing duplicate object type names in atomic Type Library registration.
 - Verification pending: no local Go test/gofmt/vet result or completed CI run is confirmed.
+
+
+## 2026-12-06 — TypeIdentity-keyed external interface graph
+
+- Added canonical identity-keyed edges for default/base interfaces, ordinary implemented interfaces, and source-interface associations.
+- Identity-aware external member lookup now traverses the canonical graph breadth-first and does not fall back to ambiguous name-based lookup.
+- Source interfaces remain outside ordinary inherited-member dispatch; their identities are available through `ExternalSourceInterfaceIdentities`.
+- Interface-edge deduplication now uses TypeIdentity, so same-named interfaces from distinct libraries are not conflated at the edge layer.
+- Regression coverage verifies cross-library identity edges, inherited member dispatch, source-interface isolation, and defensive-copy behavior.
+- Commits: `a2f99051`, `98f10856`, `68bf5b81`, `c7186b3e`, `91254e37`, `8b4e8f69`; devlog: `docs/devlog/DEVLOG_2026-12-06_TYPE_IDENTITY_GRAPH.md`.
+- Remaining: migrate other name-only consumers and remove the duplicate object-type-name restriction only after ambiguity handling is complete.
+- Verification pending: no local Go test/gofmt/vet result is confirmed.
