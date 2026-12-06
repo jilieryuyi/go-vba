@@ -13218,3 +13218,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Rollback is centralized and runs in reverse acquisition order. Cleanup errors are joined with the primary failure. This removes duplicated local rollback loops from array and UDT recursion.
 - GitHub Actions run `47642410259` is marked failed, but both jobs expose `steps:null`; there is no evidence the Go tests actually started. No passing-test claim is made.
 - Next: audit object clone/lease adapters for nil/invalid acquired handles, add deterministic rollback-order and default-value coverage, and inspect Property Get error paths for temporary ownership leaks.
+
+
+## 2026-12-06 continuation — verify rollback order
+
+- Commit `fdf04ace` adds `TestCloneOwnedObjectReferencesRollsBackInReverseAcquisitionOrder`. The fixture acquires two owned references, forces the third acquisition to fail, and asserts releases occur in `[2, 1]` order.
+- This verifies the transaction manager's stack-like unwind contract, not merely the number of releases.
+- GitHub Actions status for the latest push: run 47642521352: completed/failure. Earlier runs expose `steps:null`; test execution is not confirmed.
+- Next: add coverage for owned references in array default values and audit Property Get's intermediate-value cleanup.
