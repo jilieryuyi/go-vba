@@ -38,7 +38,13 @@ func TestHostArgumentTransactionRegistryWALAppendAndRecover(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "wal-prepared")
-	second := newWALTestRecord(t, HostArgumentTransactionResolutionCommitDecided, "wal-decided")
+	secondResolution := first.Resolution
+	secondResolution.State = HostArgumentTransactionResolutionCommitDecided
+	secondResolution.CommitDecisionRecorded = true
+	second, err := NewHostArgumentTransactionRegistryRecord(first.DomainIdentity, secondResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if seq, err := wal.Append(first); err != nil || seq != 1 {
 		t.Fatalf("first append sequence=%d err=%v", seq, err)
 	}
@@ -175,5 +181,32 @@ func TestHostArgumentTransactionRegistryWALFrameChecksumUsesIEEECRC32(t *testing
 	payload := []byte("test")
 	if got := crc32.ChecksumIEEE(payload); got == 0 {
 		t.Fatal("unexpected zero checksum")
+	}
+}
+
+
+func TestHostArgumentTransactionRegistryWALRejectsIllegalHistory(t *testing.T) {
+	prepared := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "wal-illegal-history")
+	committedResolution := prepared.Resolution
+	committedResolution.State = HostArgumentTransactionResolutionCommitted
+	committedResolution.CommitDecisionRecorded = true
+	committed, err := NewHostArgumentTransactionRegistryRecord(prepared.DomainIdentity, committedResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := []HostArgumentTransactionRegistryWALEntry{
+		{Sequence: 1, Record: prepared},
+		{Sequence: 2, Record: committed},
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALEntries(entries); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("Prepared -> Committed history error = %v", err)
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALRequiresPreparedFirstEvent(t *testing.T) {
+	decided := newWALTestRecord(t, HostArgumentTransactionResolutionCommitDecided, "wal-no-reservation")
+	err := ValidateHostArgumentTransactionRegistryWALEntries([]HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: decided}})
+	if !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("first CommitDecided event error = %v", err)
 	}
 }
