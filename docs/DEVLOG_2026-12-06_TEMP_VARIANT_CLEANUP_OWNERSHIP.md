@@ -165,3 +165,13 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `6cf4f712` (AddRef seam), `474132c3` (failed AddRef test), `fbbbd75d` (VT_UNKNOWN value type), `9d4f99a7` (IUnknown wrapper), `14fdd1a5` / `e7d66650` / `f1faf201` (round-trip marker), `6a6430d2` (native decoder), `bb2015b4` (conversion cleanup), `78f947b3` (reference ownership regression).
 - CI run `47598908029` (run 9550) failed both Go 1.23 jobs; the Jobs API returned `steps=null`, `logs_url=null`, and no runner IDs. No local Windows test or gofmt was run. Treat this batch as unverified; do not infer a code or infrastructure root cause from the missing logs.
 - Next: add a NULL VT_UNKNOWN regression, test AddRef failure during VT_UNKNOWN result decode (the result VARIANT must still be cleared by scope), then add cleanup retry coverage for IUnknown Release and audit whether public APIs need a common interface-reference abstraction.
+
+
+## 2026-12-06 continuation — NULL VT_UNKNOWN and failed result AddRef
+
+- Extended the native IDispatch fixture to emit NULL VT_UNKNOWN and a raw VT_UNKNOWN result whose VARIANT-owned reference is independent of the decoder's AddRef attempt.
+- Added `TestNativeIDispatchInvokeFixtureReturnsNullUnknownAsNothing`: NULL VT_UNKNOWN maps to VBA Nothing without creating a wrapper or changing the fixture reference count.
+- Added `TestNativeIDispatchInvokeUnknownAddRefFailureStillClearsResultVariant`: forces AddRef to return zero during VT_UNKNOWN decoding after Invoke has populated a valid result VARIANT. Invoke reports the retain failure, and the caller's resource scope still VariantClears the result's original interface reference. The test checks reference counts before and after scope cleanup and final wrapper release.
+- Commits: `6eb10d30` (NULL + failed AddRef cases), `3a6499a7` (fixture raw ownership correction).
+- CI run `47599020070` (run 9554) failed both Go 1.23 jobs with `steps=null`, `logs_url=null`, and no runner IDs. No local Windows test or gofmt was run; this batch remains unverified.
+- Next: add retryable IUnknown Release failure (preserving the wrapper until Release can be retried), then consider extracting the shared three-slot IUnknown lifetime primitive while keeping IDispatch::Invoke as a dispatch-only capability.
