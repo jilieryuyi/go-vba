@@ -467,3 +467,38 @@ func TestBuildNativeAutomationVariantArgMarshalsNothingAsNullDispatch(t *testing
 	if got := binary.LittleEndian.Uint64(value.layout.unionBytes()); got != 0 { t.Fatalf("Nothing pointer=%#x want NULL", got) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+func TestBuildNativeAutomationVariantArgBufferClosedScopeClearsAfterMarshalling(t *testing.T) {
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	var scope AutomationResourceScope
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close scope before build: %v", err)
+	}
+	var calls int
+	variantClearCall = func(pointer uintptr) uintptr {
+		calls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		if layout.vt != uint16(AutomationVTBSTR) {
+			t.Fatalf("VariantClear observed VARTYPE %#x before final marshalling, want VT_BSTR", layout.vt)
+		}
+		if binary.LittleEndian.Uint64(layout.unionBytes()) == 0 {
+			t.Fatal("VariantClear observed an empty BSTR pointer")
+		}
+		return original(pointer)
+	}
+	_, err := BuildNativeAutomationVariantArgBuffer([]AutomationValue{
+		{VARTYPE: AutomationVTBSTR, Value: "closed-scope buffer"},
+	}, &scope)
+	if err == nil {
+		t.Fatal("BuildNativeAutomationVariantArgBuffer succeeded with a closed scope")
+	}
+	if calls != 1 {
+		t.Fatalf("VariantClear calls=%d, want exactly one immediate cleanup", calls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close after immediate cleanup: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("VariantClear repeated after successful immediate cleanup: calls=%d", calls)
+	}
+}

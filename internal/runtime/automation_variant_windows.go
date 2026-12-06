@@ -207,8 +207,16 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 		// slots not reached if a later argument fails to marshal.
 		buffer.elementInitialized[i] = true
 	}
-	if _, err := scope.Own(buffer.Clear); err != nil {
-		return nil, err
+	// Do not publish the cleanup callback until every slot has reached its
+	// final marshalled state. Own may clean synchronously for a closed scope
+	// or race with a concurrent Close as soon as the callback is attached.
+	cleanupAfterBuildFailure := func(cause error) error {
+		if _, ownErr := scope.Own(buffer.Clear); ownErr != nil {
+			// Own already attempted immediate cleanup for a closed scope; if
+			// it failed, the scope retained the callback for a later retry.
+			return errors.Join(cause, ownErr)
+		}
+		return errors.Join(cause, buffer.Clear())
 	}
 	for i := range values {
 		if values[i].VARTYPE&AutomationVTArray != 0 {
@@ -222,19 +230,19 @@ func BuildNativeAutomationVariantArgBuffer(values []AutomationValue, scope *Auto
 				}
 			}
 			if err != nil {
-				clearErr := buffer.Clear()
-				return nil, errors.Join(fmt.Errorf("marshal native VARIANTARG %d: %w", i, err), clearErr)
+				return nil, cleanupAfterBuildFailure(fmt.Errorf("marshal native VARIANTARG %d: %w", i, err))
 			}
 			continue
 		}
 		if err := populateNativeAutomationVariantArg(values[i], &buffer.layouts[i]); err != nil {
-			clearErr := buffer.Clear()
-			return nil, errors.Join(fmt.Errorf("marshal native VARIANTARG %d: %w", i, err), clearErr)
+			return nil, cleanupAfterBuildFailure(fmt.Errorf("marshal native VARIANTARG %d: %w", i, err))
 		}
+	}
+	if _, err := scope.Own(buffer.Clear); err != nil {
+		return nil, err
 	}
 	return buffer, nil
 }
-
 // Pointer returns the first VARIANTARG address, or zero for an empty rgvarg.
 func (buffer *NativeAutomationVariantArgBuffer) Pointer() uintptr {
 	if buffer == nil || len(buffer.layouts) == 0 {
