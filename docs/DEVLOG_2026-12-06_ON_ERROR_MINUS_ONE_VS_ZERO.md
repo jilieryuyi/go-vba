@@ -8,14 +8,13 @@ The Office VBA user-facing reference documents `On Error GoTo 0` as disabling th
 
 ## Regression coverage
 
-Added two interpreter regressions in `internal/interpreter/on_error_test.go`:
+Strengthened the existing `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError` in `internal/interpreter/on_error_test.go` rather than keeping redundant standalone checks. After the first handler executes `On Error GoTo -1`, it raises a second error; the same configured handler must run again. The test now verifies the second error's `Err.Number`, `Err.Source`, and `Err.Description`, and confirms `Err` is cleared after successful `Resume Next`.
 
-- `TestOnErrorGoToMinusOneClearsActiveErrorButPreservesHandlerPolicy` raises an error, enters the handler, executes `On Error GoTo -1`, then checks that the active condition is cleared, Resume Next remains disabled, the named handler remains configured, and public `Err.Number` is zero.
-- `TestOnErrorGoToZeroDisablesHandlerPolicy` exercises the same setup with `On Error GoTo 0` and checks that the active condition is cleared, Resume Next remains disabled, the handler policy is removed, and public `Err.Number` is zero.
+The existing `TestOnErrorGoToMinusOneClearsAndDisablesCurrentHandler` checks the state after an unhandled error unwinds out of its procedure activation. The existing `TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling` checks that `GoTo 0` disables further handling in that activation. These cover distinct points in the lifecycle and should not be conflated.
 
 ## Validation
 
-The tests have been committed but have not yet been observed executing on a GitHub Actions runner. Do not report them as passing until test-step logs are available.
+The strengthened regression is committed in `cdde901e`. The preceding GitHub Actions run `47630634397` failed before exposing job steps (`steps: []` for both jobs); no test result is available. Do not report the regression as passing until test-step logs are available.
 
 
 ## References
