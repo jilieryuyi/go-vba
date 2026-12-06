@@ -830,3 +830,81 @@ func TestNativeAutomationSafeArrayDecimalElementRoundTrip(t *testing.T) {
 	}
 	if err:=scope.Close(); err!=nil { t.Fatalf("scope Close: %v",err) }
 }
+
+
+func TestBuildNativeAutomationSafeArrayMarshalsNestedVariantArrays(t *testing.T) {
+	oldCreate, oldPut, oldClear, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall = oldCreate, oldPut, oldClear, oldDestroy
+	}()
+
+	createCalls := 0
+	safeArrayCreateCall = func(_, _, _ uintptr) (uintptr, error) {
+		createCalls++
+		switch createCalls {
+		case 1:
+			return 0x1000, nil // outer SAFEARRAY
+		case 2:
+			return 0x2000, nil // nested SAFEARRAY
+		default:
+			t.Fatalf("unexpected SafeArrayCreate call %d", createCalls)
+			return 0, nil
+		}
+	}
+
+	var inserted []struct { array uintptr; vartype uint16; nested uintptr }
+	safeArrayPutElementCall = func(array, _, element uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(element))
+		entry := struct { array uintptr; vartype uint16; nested uintptr }{array: array, vartype: layout.vt}
+		if AutomationVARTYPE(layout.vt)&AutomationVTArray != 0 {
+			entry.nested = uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+		}
+		inserted = append(inserted, entry)
+		return 0
+	}
+
+	var destroyed []uintptr
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		destroyed = append(destroyed, pointer)
+		return 0
+	}
+	variantClearCall = func(pointer uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		if AutomationVARTYPE(layout.vt)&AutomationVTArray != 0 {
+			nested := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+			if nested != 0 {
+				return safeArrayDestroyCall(nested)
+			}
+		}
+		return 0
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds: []ArrayBound{{Lower: -2, Upper: -2}},
+			Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(42)}},
+		}},
+	}
+	var scope AutomationResourceScope
+	outer, err := BuildNativeAutomationSafeArray(value, &scope)
+	if err != nil { t.Fatalf("BuildNativeAutomationSafeArray: %v", err) }
+	if outer.Pointer() != 0x1000 { t.Fatalf("outer pointer=%#x, want 0x1000", outer.Pointer()) }
+	if createCalls != 2 { t.Fatalf("SafeArrayCreate calls=%d, want 2", createCalls) }
+	if len(inserted) != 2 { t.Fatalf("SafeArrayPutElement calls=%d, want 2", len(inserted)) }
+	if inserted[0].array != 0x2000 || inserted[0].vartype != uint16(AutomationVTI4) {
+		t.Fatalf("nested scalar insertion=%+v, want VT_I4 into nested array", inserted[0])
+	}
+	if inserted[1].array != 0x1000 || inserted[1].vartype != uint16(AutomationVTArray|AutomationVTVariant) || inserted[1].nested != 0x2000 {
+		t.Fatalf("outer nested-array insertion=%+v, want VT_ARRAY|VT_VARIANT pointer 0x2000", inserted[1])
+	}
+	if len(destroyed) != 1 || destroyed[0] != 0x2000 {
+		t.Fatalf("nested array destruction after temporary VariantClear=%v, want [0x2000]", destroyed)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("scope.Close: %v", err) }
+	if len(destroyed) != 2 || destroyed[1] != 0x1000 {
+		t.Fatalf("array destruction order=%v, want nested 0x2000 then outer 0x1000", destroyed)
+	}
+}
