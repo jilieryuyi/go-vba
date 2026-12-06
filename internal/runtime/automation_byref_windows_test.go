@@ -1132,3 +1132,16 @@ func TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips(t *testing.T) {
 		if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
 	}) }
 }
+
+func TestNativeAutomationByRefErrorCodeRoundTrip(t *testing.T) {
+	const code int32 = -2147352571 // DISP_E_MEMBERNOTFOUND
+	cell, err := NewAutomationReferenceCell("byref-error", AutomationValue{VARTYPE:AutomationVTError,Value:code}); if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTError); if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor,&scope); if err != nil { t.Fatalf("build native ByRef: %v",err) }
+	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())),4),uint32(code))
+	if err:=argument.Sync(); err!=nil { t.Fatalf("Sync: %v",err) }
+	got,_,err:=cell.Read(); if err!=nil { t.Fatal(err) }
+	if got.VARTYPE!=AutomationVTError || got.Value!=code { t.Fatalf("error result=%#v want SCODE %#x",got,uint32(code)) }
+	if err:=scope.Close(); err!=nil { t.Fatalf("scope Close: %v",err) }
+}

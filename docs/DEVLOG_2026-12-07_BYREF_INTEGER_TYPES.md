@@ -15,3 +15,7 @@ Added Windows/amd64 round-trip cases using negative VT_I1 and high-bit unsigned 
 This extends the native COM boundary only; it does not conflate these VARTYPEs with VBA's narrower intrinsic Integer, Long, or Byte declarations. Type-library declarations remain authoritative for native argument widths.
 
 The conversion into VBA Variant storage is also covered: VT_I1 maps to Integer, VT_UI2 to Long, VT_UI4 to LongLong, and VT_UI8 to Decimal so the complete unsigned range is preserved rather than overflowing a signed VBA integer subtype.
+
+## VT_ERROR ByRef
+
+Added native VT_ERROR ByRef support. SCODE values are marshalled through their exact 32-bit signed payload and round-trip without conversion to VT_I4. A Windows regression case covers a negative DISP_E_MEMBERNOTFOUND value.
