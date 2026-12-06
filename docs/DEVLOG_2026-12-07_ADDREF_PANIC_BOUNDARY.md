@@ -88,3 +88,19 @@ Commits `7dc1fe6` and `3fdccf5` harden the Runtime ownership cleanup state again
 Scope note: this does not make `EvaluationContext` or arbitrary mutable `Variant` containers generally thread-safe. Context execution and container mutation still require external serialization; this change protects the shared ownership-cleanup bookkeeping and idempotent release path.
 
 Validation: the source changes and tests are committed, but no local Go toolchain is available in this workflow. CI status must be checked separately; do not infer passing tests from commit creation.
+
+
+## Concurrency follow-up: do not hold ownership locks across Host Release callbacks
+
+Commits `58729a5`, `1403b9b`, and `cb063cd` refine the synchronization boundary after reviewing Host reentrancy.
+
+The first synchronization pass serialized cleanup queues but held their mutexes while invoking external `Close`/lease-release callbacks. That could deadlock if a Host callback re-entered cleanup on the same ownership state. The implementation now:
+- Marks an object leaf as closing under its mutex, invokes the Host release callback without the mutex held, then records success or makes the leaf retryable. Reentrant/concurrent attempts receive `ErrObjectReferenceReleaseInProgress`.
+- Detaches a container's pending queue under lock, drains it outside the lock, and merges failed items back while preserving references retained concurrently.
+- Uses a draining flag so concurrent/reentrant drains do not execute the same queue at once.
+- Applies the same in-progress protocol to `PendingObjectReferenceCleanup.Retry()`; its mutex is not held while Host release code runs.
+- Converts Release panics during a container drain into retryable cleanup errors rather than leaving the queue permanently marked as draining.
+
+Tests now cover 32-way concurrent drains/retries and a Host Close callback that re-enters release on the same object without deadlocking.
+
+Scope remains deliberately narrow: `EvaluationContext` execution and arbitrary mutable Variant/container operations are not declared thread-safe. These locks protect shared ownership state and release idempotency only.
