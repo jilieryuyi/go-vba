@@ -1,3 +1,12 @@
+## 2026-12-06 — isolate GoSub frame snapshots across continuation boundaries
+
+- [x] Add a dedicated deep-clone helper for suspended GoSub return frames, including statement slices, label namespaces, and program counters.
+- [x] Use isolated snapshots when entering/leaving Execute, replaying Resume continuations, and transferring nested continuation errors.
+- [x] Add a regression proving mutations to a cloned frame's PC, label map, and statement slice cannot mutate its source snapshot.
+- [ ] Obtain actionable CI logs and run focused tests, gofmt, full `go test ./...`, `go vet ./...`, and Windows Automation.
+
+---
+
 ## 2026-12-06 — panic-safe GoSub cursor handoff and callback signature audit
 
 - [x] Add a panic-unwind regression proving `executeWithGoSubFrames` writes the in-flight GoSub stack back to its explicit cursor and restores `executeDepth`.
