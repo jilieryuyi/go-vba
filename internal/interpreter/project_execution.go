@@ -24,7 +24,9 @@ func (c *EvaluationContext) ReferenceVariable(name string) (*VariableReference, 
 	if c == nil {
 		return nil, ErrUnknownVariable
 	}
-	if err := c.ensureOpen(); err != nil { return nil, err }
+	if err := c.ensureOpen(); err != nil {
+		return nil, err
+	}
 	cell, err := c.findVisibleVariable(name)
 	if err != nil {
 		return nil, err
@@ -75,7 +77,9 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
-	if err := c.ensureOpen(); err != nil { return runtime.Variant{}, err }
+	if err := c.ensureOpen(); err != nil {
+		return runtime.Variant{}, err
+	}
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
