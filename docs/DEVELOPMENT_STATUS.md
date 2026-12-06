@@ -14509,3 +14509,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - 后续优化：文件后端重复 Reserve 在精确 ID/fingerprint 已存在时直接返回，不再重写完整快照（`53f734dc`）。同步修正恢复协议文档的状态图，明确普通 CAS 不允许任何进入 Aborted 的路径，并补充文件后端的实际能力边界（`7057d107`）。
 - 对新文件后端实现与测试源码执行了 Go 1.23.2 `gofmt` 语法/格式检查镜像；由于无法从当前容器访问 GitHub 克隆完整仓库，仍未执行完整仓库 `go test ./...`、race 或 vet。
+
+## 2026-12-07 continuation — same-process file registry coordination
+
+- 修复多个 File Registry 实例打开同一路径时各自缓存导致的陈旧读/覆盖写风险：按 canonical absolute path 共享进程内 mutex；Open 与每次 Reserve/Get/CAS/evidence-abort 都在锁内重新加载最新快照。
+- 因此同一进程可安全使用多个 Registry 实例访问同一路径；跨进程锁与 CAS 仍未实现，严禁多个进程并发写同一文件。
+- 新增两个实例交替 Reserve/Get/CAS 的回归测试，验证早先打开的实例能够观察其他实例刚提交的状态。
+- 提交：实现 `4a08d6ca`；测试 `1653b292`；协议边界文档 `a9fb8c33`。
+- 未执行完整 go test/race/vet；需要实际 CI Runner 验证。
