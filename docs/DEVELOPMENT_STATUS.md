@@ -14020,3 +14020,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 新增 TestSnapshotHostArgumentTransactionsPreservesDescriptorPanicCause，覆盖 errors.Is 原始 cause 与 errors.As 能识别能力 panic 类型。
 - 代码提交：578e6eac2299d409b0caf7d909005279d190e59b；测试 c4f52b650539b1a611e992a4f7252e399f0083f3；开发记录 e726175647b31fc14c9eea3715f4bbc3b6a49f56。
 - 尚未获得可执行 Go 测试的 CI Runner；此变更仍待自动化验证。
+
+
+## 2026-12-07 continuation — Host transaction operation panic cause coverage
+
+- 扩展 atomicHostTransactionCoordinator 测试替身，允许 Read、Stage、ReadArray、StageArray、Commit、Rollback、Close 分别携带 error 值 panic。
+- 新增 TestHostArgumentTransactionOperationsPreserveErrorPanicCauses，逐项验证 errors.Is 原始 cause 与操作上下文；Commit 额外验证 ErrHostArgumentCommitOutcomeUnknown 和未知结果状态，Rollback/Close 验证生命周期状态。
+- 测试提交：97d907cd3d33f118c0d48c44bc702b36b0331ce2；开发记录：11f782b06d7ff434b47d42ae1c13f2ef2770d24c。
+- 当前未取得可执行 Go 测试的 CI Runner；不得将该回归测试视为已通过。待 Runner 恢复后执行 gofmt、go test ./...、go test -race ./...、go vet ./...。
