@@ -206,10 +206,9 @@ func variantToAutomationValue(value Variant, depth int) (AutomationValue, error)
 		out.VARTYPE, out.Value = AutomationVTBSTR, v
 	case ObjectKind:
 		v, _ := value.Object()
-		switch v.(type) {
-		case *NativeAutomationUnknownReference:
+		if _, ok := v.(interface{ isNativeAutomationUnknownReference() }); ok {
 			out.VARTYPE, out.Value = AutomationVTUnknown, v
-		default:
+		} else {
 			out.VARTYPE, out.Value = AutomationVTDispatch, v
 		}
 	case NothingKind:
