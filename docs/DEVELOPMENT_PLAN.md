@@ -1,3 +1,12 @@
+## 2026-12-06 — Nested For Resume Next regression
+
+- [x] Add source-level recovery test for an error inside nested If/For/For control flow.
+- [x] Assert the failing statement is skipped while the inner tail and all subsequent loop iterations execute exactly once.
+- [ ] Validate the focused interpreter tests and full Go 1.23 suite on a functioning runner.
+- [ ] Extend the matrix to For Each and With contexts.
+
+---
+
 ## 2026-12-06 — Resume-state aggregate migration
 
 - [x] Migrate the atomic Resume-label regression fixture to the procedure-scoped recovery-state aggregate.
