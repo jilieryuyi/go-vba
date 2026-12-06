@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — repeated Host temporary cleanup retries
+
+- Added `TestHostMemberCallCleanupRemainsRetryableAcrossRepeatedContextClose` in commit `533e6e12`.
+- The test injects two consecutive COM Release failures: the first during ordinary Host argument cleanup, the second during the first `EvaluationContext.Close`. It verifies the pending owned Variant remains attached after the failed teardown and is successfully released by a second `Close`.
+- Added `docs/DEVLOG_2026-12-06_HOST_CLEANUP_REPEATED_RETRY.md`.
+- This is regression coverage for retryability; no runtime behavior was changed in this batch.
+- Not execution-verified. Recent Actions jobs have failed before runner allocation with empty step lists; no test pass is claimed.
+- Next: audit Host Let/Set and external Property Put/PutRef ownership end-to-end; give persistent indexed external Property Get l-value snapshots a deterministic disposal point; add adapter fixtures that retain arguments only after cloning.
+
+---
+
 ## 2026-12-06 continuation — Host member argument ownership and result handoff
 
 - Added explicit ownership contracts for ordinary Host member and Automation dispatch calls: argument Variant references are borrowed during the callback; retained arguments must be cloned; returned owned references transfer to the interpreter.
