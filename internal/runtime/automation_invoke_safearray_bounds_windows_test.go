@@ -395,3 +395,58 @@ func TestAutomationValueFromNativeSafeArrayRequiresScopeBeforeReadingElements(t 
 		t.Fatalf("SafeArrayGetElement calls=%d, want 0 when no durable cleanup owner exists", getCalls)
 	}
 }
+
+func TestAutomationValueFromNativeSafeArrayRetriesTemporaryVariantClearFailure(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+	}()
+	const pointer = uintptr(0x998800)
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_, _, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_, _, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetElementCall = func(got, _, output uintptr) uintptr {
+		if got != pointer { t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer) }
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout.vt = uint16(AutomationVTI4)
+		*(*int32)(unsafe.Pointer(&layout.alignment)) = 73
+		return 0
+	}
+	clearCalls := 0
+	variantClearCall = func(address uintptr) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+		if clearCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+	var scope AutomationResourceScope
+	value, err := automationValueFromNativeSafeArray(pointer, &scope)
+	if err != nil { t.Fatalf("decode SAFEARRAY: %v", err) }
+	items, ok := value.Value.([]AutomationValue)
+	if !ok || len(items) != 1 || items[0].Value != int32(73) {
+		t.Fatalf("decoded SAFEARRAY value=%#v, want one I4 value 73", value)
+	}
+	if clearCalls != 0 { t.Fatalf("VariantClear before scope Close=%d, want 0", clearCalls) }
+	if err := scope.Close(); err == nil || !strings.Contains(err.Error(), "VariantClear") {
+		t.Fatalf("first scope Close error=%v, want VariantClear HRESULT failure", err)
+	}
+	if clearCalls != 1 { t.Fatalf("first VariantClear attempts=%d, want 1", clearCalls) }
+	if err := scope.Close(); err != nil {
+		t.Fatalf("second scope Close should retry VariantClear: %v", err)
+	}
+	if clearCalls != 2 { t.Fatalf("total VariantClear attempts=%d, want 2", clearCalls) }
+	if err := scope.Close(); err != nil { t.Fatalf("third idempotent scope Close: %v", err) }
+	if clearCalls != 2 { t.Fatalf("VariantClear repeated after success: %d calls", clearCalls) }
+}
