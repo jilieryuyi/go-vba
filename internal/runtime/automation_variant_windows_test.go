@@ -747,6 +747,8 @@ func TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInRever
 	variantClearCall = func(address uintptr) uintptr {
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
 		switch layout.vt {
+		case uint16(AutomationVTEmpty):
+			return 0
 		case uint16(AutomationVTI4):
 			layout.vt = uint16(AutomationVTEmpty)
 			clear(layout.unionBytes())
