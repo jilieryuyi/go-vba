@@ -13191,3 +13191,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This is still a deterministic runtime ownership regression using the host-owned test double; it does not validate native COM reference counting or prove the test has executed.
 - Validation pending: run `gofmt`, the focused test, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a runner with actionable logs.
 - Next: exercise aggregate ownership when Property Get itself raises during nested accessor evaluation, then cover assignment rollback if retaining one nested object fails partway through an aggregate.
+
+
+## 2026-12-06 continuation — rollback partial aggregate object retains
+
+- Source review confirmed `CloneOwnedObjectReferences` already performs best-effort cleanup when a later array element or UDT field fails to retain. The missing coverage was deterministic proof that an earlier successful retain is released when a subsequent retain fails.
+- Commit `6ec1b60a` adds `TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure`: a one-based two-element array first clones a valid owned object, then encounters a simulated AddRef failure. The test checks the original error remains discoverable with `errors.Is` and that the first clone is released exactly once.
+- This adds regression coverage, not a new runtime algorithm. Validation pending; no test execution is claimed.
+- Next: make cleanup errors observable without masking the primary retain error, and verify rollback across UDT field traversal as well as arrays.
