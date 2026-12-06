@@ -260,3 +260,67 @@ func TestCachingProviderCoalescesConcurrentMisses(t *testing.T) {
 		t.Fatalf("coalesced caller mutated shared cache snapshot: %q", library.Types[0].Name)
 	}
 }
+
+
+func TestCachingProviderWaiterCancellationDoesNotCancelLeader(t *testing.T) {
+	identity := Identity{GUID: "{CACHE-WAITER-CANCEL}", Version: "1", LCID: "0"}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var calls atomic.Int32
+	var startOnce sync.Once
+	source := cacheTestProvider(func(context.Context, Identity) (*Library, error) {
+		calls.Add(1)
+		startOnce.Do(func() { close(started) })
+		<-release
+		return sampleLibraryWithIdentity(identity), nil
+	})
+	cache := NewCachingProvider(source)
+
+	leaderDone := make(chan error, 1)
+	go func() {
+		_, err := cache.LoadTypeLibrary(context.Background(), identity)
+		leaderDone <- err
+	}()
+	<-started
+
+	waiterCtx, cancelWaiter := context.WithCancel(context.Background())
+	waiterDone := make(chan error, 1)
+	go func() {
+		_, err := cache.LoadTypeLibrary(waiterCtx, identity)
+		waiterDone <- err
+	}()
+	deadline := time.After(5 * time.Second)
+	for {
+		cache.mu.Lock()
+		flight := cache.flights[identity.Key()]
+		joined := 0
+		if flight != nil {
+			joined = flight.waiters
+		}
+		cache.mu.Unlock()
+		if joined == 1 {
+			break
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("waiter did not join leader's in-flight load")
+		default:
+			runtime.Gosched()
+		}
+	}
+
+	cancelWaiter()
+	if err := <-waiterDone; !errors.Is(err, context.Canceled) {
+		t.Fatalf("waiter error = %v, want context.Canceled", err)
+	}
+	close(release)
+	if err := <-leaderDone; err != nil {
+		t.Fatalf("leader load was canceled by waiter: %v", err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("source calls = %d, want 1", got)
+	}
+	if _, err := cache.LoadTypeLibrary(context.Background(), identity); err != nil {
+		t.Fatalf("cached result after waiter cancellation: %v", err)
+	}
+}
