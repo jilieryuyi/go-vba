@@ -25,3 +25,10 @@ This is the validation foundation, not yet a new on-disk snapshot format. The ac
 ## Validation
 
 GitHub Actions has repeatedly failed to allocate runners (jobs have no runner ID, steps, or logs). No executed test result is available; these commits must be treated as unverified until CI actually runs.
+
+Additional integrity checks now require:
+- every baseline operation's latest sequence to be unique;
+- the maximum latest-operation sequence to equal the global high-watermark;
+- a non-zero high-watermark to have a represented latest operation.
+
+These constraints reflect the current append-only registry model, which has no operation deletion. Tests cover omitted operation state, duplicate latest sequence, and a non-empty high-watermark with no records.
