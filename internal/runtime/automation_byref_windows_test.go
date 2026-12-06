@@ -823,3 +823,40 @@ func TestNativeAutomationByRefCloseRetriesMixedArrayInterfaceCleanup(t *testing.
     if releaseCalls[unknownPointer] != 1 { t.Fatalf("IUnknown Release calls = %d, want 1", releaseCalls[unknownPointer]) }
     if argument.Pointer() != 0 { t.Fatal("native ByRef storage remains allocated after retry") }
 }
+
+
+func TestNativeAutomationByRefVariantMarshalsInitialSafeArray(t *testing.T) {
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: -3, Upper: -2}}, Empty())
+	if err != nil { t.Fatal(err) }
+	if err := initial.SetArrayAt([]int64{-3}, Long(17)); err != nil { t.Fatal(err) }
+	if err := initial.SetArrayAt([]int64{-2}, String("second")); err != nil { t.Fatal(err) }
+	encoded, err := VariantToAutomationValue(initial)
+	if err != nil { t.Fatal(err) }
+	cell, err := NewAutomationReferenceCell("byref-variant-array", encoded)
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatalf("marshal initial SAFEARRAY into VT_VARIANT|VT_BYREF: %v", err) }
+	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
+		t.Fatalf("ByRef VARIANT VARTYPE=%#x want VT_ARRAY|VT_VARIANT", layout.vt)
+	}
+	arrayPointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+	if arrayPointer == 0 { t.Fatal("ByRef VARIANT array pointer is NULL") }
+	bounds, err := readNativeSafeArrayBounds(arrayPointer)
+	if err != nil { t.Fatalf("read marshalled SAFEARRAY bounds: %v", err) }
+	if len(bounds) != 1 || bounds[0] != (ArrayBound{Lower: -3, Upper: -2}) {
+		t.Fatalf("marshalled SAFEARRAY bounds=%#v", bounds)
+	}
+	array := &NativeAutomationSafeArray{pointer: arrayPointer}
+	for i, want := range []AutomationVARTYPE{AutomationVTI4, AutomationVTBSTR} {
+		got, err := array.Element(i)
+		if err != nil { t.Fatalf("read marshalled element %d: %v", i, err) }
+		if got.VARTYPE != want { t.Fatalf("element %d VARTYPE=%#x want %#x", i, got.VARTYPE, want) }
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("close ByRef VARIANT array: %v", err) }
+	if argument.Pointer() != 0 { t.Fatal("ByRef storage remains allocated after scope close") }
+}
