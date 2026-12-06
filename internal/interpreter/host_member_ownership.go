@@ -25,7 +25,7 @@ func cloneOwnedObjectReferencesSafely(value runtime.Variant) (clone runtime.Vari
 }
 
 func (c *EvaluationContext) cloneOwnedObjectReferences(value runtime.Variant) (runtime.Variant, error) {
-	clone, err := c.cloneOwnedObjectReferences(value)
+	clone, err := cloneOwnedObjectReferencesSafely(value)
 	if err == nil {
 		return clone, nil
 	}
