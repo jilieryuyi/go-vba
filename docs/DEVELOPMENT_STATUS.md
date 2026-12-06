@@ -14055,3 +14055,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 现有底层用例继续覆盖重叠快照拒绝过期提交、互不重叠位置可分别提交，以及 scalar + array 混合写入冲突时不发生部分发布。
 - 测试提交：6b13ee9a；开发记录：2e8bd8456e810978600c6beeb163df9780758539。
 - 本轮未获得本地 Go 执行结果；CI 待检查，不将提交视为测试通过。
+
+
+## 2026-12-07 continuation — Adapter concurrency contract and conflict sentinel
+
+- Runtime 新增 `ErrHostArgumentTransactionConflict`，供 Adapter 通过 errors.Is 稳定标识确定的快照/版本冲突，不再要求调用方解析错误文本。
+- 原子事务测试替身的冲突错误改为 wrap sentinel；重叠快照、混合 scalar/array 冲突及公开过程双位置冲突测试改为 errors.Is 断言。
+- 强化 `HostArgumentTransactionCoordinator` / `HostArgumentTransaction` 接口注释：Coordinator 必须支持多个独立事务并发访问共享 Host 状态；Begin 必须取得一致的完整位置快照；Commit 必须先校验完整写集再原子发布；冲突不得部分发布；不应在 VBA 执行期间持有全局锁。
+- 新增 `docs/HOST_ARGUMENT_TRANSACTION_ADAPTER_CONTRACT.md`，列明快照、锁粒度、冲突分类、生命周期和 Adapter 并发测试矩阵，并明确内置 atomic coordinator 只是测试替身，不等同真实 Office Adapter。
+- 提交：sentinel `84e936d6`；接口契约 `1166f768`；测试 `d15b2597`；文档：e486d4912e15cd2cded20ecbc8c8c6f643f79e7b。
+- 本轮尚未获得本地 Go 测试执行结果；CI 待检查，不能将提交视为通过。
