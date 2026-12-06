@@ -29,3 +29,8 @@ go vet ./...
 ## Next
 
 Exercise UDT-valued Property Get across nested getter/setter error unwinding and repeated access. Then audit array-of-UDT and UDT-containing-array ownership so every aggregate boundary preserves declaration identity and independently owned object references.
+
+
+## Follow-up: nested aggregates
+
+Commit `a08247d7` expands the regression to verify object references inside a nested UDT and inside a one-based array of UDT elements, in addition to the direct object field. Both the initial and repeated Property Get results are traversed before release. Validation remains pending.
