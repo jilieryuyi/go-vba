@@ -169,6 +169,44 @@ func BindQualifiedTypeReferences(declarations []ast.Declaration, resolver *Proje
 	return nil
 }
 
+// BindQualifiedLocalTypeReferences walks procedure statements and binds
+// project-qualified types on local Dim/Static declarations as part of the
+// same semantic snapshot used for module-level declarations.
+func BindQualifiedLocalTypeReferences(statements []ast.Statement, resolver *ProjectReferenceResolver, table *BindingTable) error {
+	var visit func([]ast.Statement) error
+	visit = func(items []ast.Statement) error {
+		for _, statement := range items {
+			switch node := statement.(type) {
+			case *ast.LocalDeclarationStatement:
+				if node != nil && node.Declaration != nil {
+					if err := BindQualifiedTypeReferences([]ast.Declaration{node.Declaration}, resolver, table); err != nil { return err }
+				}
+			case *ast.BlockStatement:
+				if node != nil { if err := visit(node.Statements); err != nil { return err } }
+			case *ast.IfStatement:
+				if node != nil {
+					for _, branch := range node.Branches { if branch != nil { if err := visit(branch.Body); err != nil { return err } } }
+					if err := visit(node.ElseBody); err != nil { return err }
+				}
+			case *ast.SelectStatement:
+				if node != nil { for _, clause := range node.Cases { if clause != nil { if err := visit(clause.Body); err != nil { return err } } } }
+			case *ast.ForStatement:
+				if node != nil { if err := visit(node.Body); err != nil { return err } }
+			case *ast.ForEachStatement:
+				if node != nil { if err := visit(node.Body); err != nil { return err } }
+			case *ast.DoStatement:
+				if node != nil { if err := visit(node.Body); err != nil { return err } }
+			case *ast.WhileStatement:
+				if node != nil { if err := visit(node.Body); err != nil { return err } }
+			case *ast.WithStatement:
+				if node != nil { if err := visit(node.Body); err != nil { return err } }
+			}
+		}
+		return nil
+	}
+	return visit(statements)
+}
+
 // BindProjectReferenceDeclarations records declaration-name/type-expression
 // bindings and qualified project members used in declaration initializers,
 // parameter defaults, enum values, and array bounds.
