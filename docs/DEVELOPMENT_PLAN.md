@@ -1,3 +1,14 @@
+## 2026-12-06 — loop-owned GoSub cursor and iterator replay
+
+- [x] Give each For / For Each / Do / While executor an explicit cursor owned by its loop-body execution stream.
+- [x] Pass the callback's current cursor into the next For iteration and For Each enumerator item after Resume replay; do not capture the initial cursor snapshot.
+- [x] Keep the For Each enumerator closure alive across retry and continuation replay.
+- [x] Clear loop-owned GoSub return frames when a resumed Exit For / Exit Do abandons that loop body.
+- [x] Keep ordinary nested `Execute` calls isolated; do not leak one statement stream's return addresses into unrelated nested blocks.
+- [ ] Run focused GoSub/Resume/loop tests, `gofmt`, full Go 1.23 `go test ./...`, `go vet ./...`, and Windows Automation tests with actionable runner logs.
+
+---
+
 ## 2026-12-06 — explicit mutable GoSub continuation cursor
 
 - [x] Replace the ambient pending-frame field and scoped context mutation with an explicit `goSubFrameCursor`.
