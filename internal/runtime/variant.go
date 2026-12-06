@@ -852,6 +852,108 @@ func (v Variant) Fields() (map[string]Variant, error) {
 	return out, nil
 }
 
+// CloneOwnedObjectReferences returns a Variant whose native COM wrappers
+// own independent references. Ordinary Host objects preserve identity.
+func CloneOwnedObjectReferences(value Variant) (Variant, error) {
+	switch value.Kind() {
+	case ObjectKind:
+		object, err := value.Object()
+		if err != nil { return Variant{}, err }
+		if owned, ok := object.(interface {
+			CloneAutomationObjectReference() (Object, error)
+		}); ok {
+			clone, err := owned.CloneAutomationObjectReference()
+			if err != nil { return Variant{}, fmt.Errorf("clone owned VBA object reference: %w", err) }
+			return ObjectValue(clone), nil
+		}
+		return value.Clone(), nil
+	case ArrayKind:
+		defaultValue, err := value.ArrayElementDefault()
+		if err != nil { return Variant{}, err }
+		clonedDefault, err := CloneOwnedObjectReferences(defaultValue)
+		if err != nil { return Variant{}, fmt.Errorf("clone array default: %w", err) }
+		bounds, err := value.ArrayBounds()
+		if err != nil { _ = CloseOwnedObjectReferences(clonedDefault); return Variant{}, err }
+		if len(bounds) == 0 {
+			return UnallocatedArrayWithDefault(clonedDefault), nil
+		}
+		out, err := ArrayWithBounds(bounds, clonedDefault)
+		_ = CloseOwnedObjectReferences(clonedDefault)
+		if err != nil { return Variant{}, err }
+		elements, err := value.Elements()
+		if err != nil { _ = CloseOwnedObjectReferences(out); return Variant{}, err }
+		for i, element := range elements {
+			cloned, cloneErr := CloneOwnedObjectReferences(element)
+			if cloneErr != nil {
+				_ = CloseOwnedObjectReferences(out)
+				for j := i+1; j < len(elements); j++ { _ = CloseOwnedObjectReferences(elements[j]) }
+				return Variant{}, fmt.Errorf("clone array element %d: %w", i, cloneErr)
+			}
+			if setErr := out.SetElement(i, cloned); setErr != nil {
+				_ = CloseOwnedObjectReferences(cloned)
+				_ = CloseOwnedObjectReferences(out)
+				return Variant{}, fmt.Errorf("store cloned array element %d: %w", i, setErr)
+			}
+			_ = CloseOwnedObjectReferences(cloned)
+		}
+		return out, nil
+	case UserDefinedKind:
+		fields, err := value.Fields()
+		if err != nil { return Variant{}, err }
+		clonedFields := make(map[string]Variant, len(fields))
+		for name, field := range fields {
+			cloned, cloneErr := CloneOwnedObjectReferences(field)
+			if cloneErr != nil {
+				for _, previous := range clonedFields { _ = CloseOwnedObjectReferences(previous) }
+				return Variant{}, fmt.Errorf("clone UDT field %s: %w", name, cloneErr)
+			}
+			clonedFields[name] = cloned
+		}
+		typeName, _ := value.UserDefinedTypeName()
+		identity, _ := value.UserDefinedTypeIdentity()
+		out := UserDefinedValueWithIdentity(typeName, identity, clonedFields)
+		for _, field := range clonedFields { _ = CloseOwnedObjectReferences(field) }
+		return out, nil
+	default:
+		return value.Clone(), nil
+	}
+}
+
+// CloseOwnedObjectReferences releases native COM wrappers contained in a
+// Variant tree. It is a no-op for ordinary Host objects and scalar values.
+func CloseOwnedObjectReferences(value Variant) error {
+	var result error
+	switch value.Kind() {
+	case ObjectKind:
+		object, err := value.Object()
+		if err != nil { return err }
+		if owned, ok := object.(interface{ Close() error }); ok {
+			return owned.Close()
+		}
+	case ArrayKind:
+		elements, err := value.Elements()
+		if err != nil { return err }
+		for i := len(elements)-1; i >= 0; i-- {
+			if closeErr := CloseOwnedObjectReferences(elements[i]); closeErr != nil {
+				result = errors.Join(result, fmt.Errorf("close array element %d: %w", i, closeErr))
+			}
+		}
+		defaultValue, defaultErr := value.ArrayElementDefault()
+		if defaultErr == nil {
+			if closeErr := CloseOwnedObjectReferences(defaultValue); closeErr != nil { result = errors.Join(result, fmt.Errorf("close array default: %w", closeErr)) }
+		}
+	case UserDefinedKind:
+		fields, err := value.Fields()
+		if err != nil { return err }
+		for name, field := range fields {
+			if closeErr := CloseOwnedObjectReferences(field); closeErr != nil {
+				result = errors.Join(result, fmt.Errorf("close UDT field %s: %w", name, closeErr))
+			}
+		}
+	}
+	return result
+}
+
 // Clone copies mutable language-owned payloads. Host objects retain identity.
 func (v Variant) Clone() Variant {
 	out := v
