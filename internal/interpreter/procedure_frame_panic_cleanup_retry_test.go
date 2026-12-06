@@ -35,7 +35,7 @@ func TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose(t *testi
 		t.Fatalf("register module: %v", err)
 	}
 
-	state := &environmentOwnedObjectState{failNext: 1}
+	state := &environmentOwnedObjectState{failNext: 2}
 	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
 		t.Fatalf("declare source object: %v", err)
 	}
@@ -61,11 +61,21 @@ func TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose(t *testi
 
 	// Context teardown retries the retained activation before releasing its
 	// parent environment. The original panic has already propagated unchanged.
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first context Close should report the second transient activation Release failure")
+	}
+	if len(ctx.pendingFrameCleanup) != 1 {
+		t.Fatalf("pending activation cleanup scopes after failed Close = %d, want 1", len(ctx.pendingFrameCleanup))
+	}
+	if state.releases != 1 {
+		t.Fatalf("successful Releases after first context Close = %d, want 1 (caller reference only)", state.releases)
+	}
+
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("context Close should retry the failed activation Release: %v", err)
+		t.Fatalf("second context Close should complete retained activation cleanup: %v", err)
 	}
 	if len(ctx.pendingFrameCleanup) != 0 {
-		t.Fatalf("pending activation cleanup scopes after Close = %d, want 0", len(ctx.pendingFrameCleanup))
+		t.Fatalf("pending activation cleanup scopes after final Close = %d, want 0", len(ctx.pendingFrameCleanup))
 	}
 	if state.releases != 2 {
 		t.Fatalf("final Release count = %d, want activation + caller references (2)", state.releases)
