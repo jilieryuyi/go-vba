@@ -258,3 +258,73 @@ func TestAnalyzeProjectSemanticsIncludesUDTDependencySnapshot(t *testing.T) {
 	}
 	if analysis.UDTDependencies.HasCycles() { t.Fatal("acyclic UDT graph reported a cycle") }
 }
+
+func TestAnalyzeProjectSemanticsResolvesReferencedUDTFieldsInRegistry(t *testing.T) {
+	library, err := project.New("ReferencedTypes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{REFERENCED-TYPES}"
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Payload",
+				Fields: []*ast.VariableDeclarator{{
+					Name: "Text", Type: &ast.TypeReference{Name: "String"},
+				}},
+			},
+		},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("DataLib", library); err != nil {
+		t.Fatal(err)
+	}
+	field := &ast.VariableDeclarator{
+		Name: "Body", Type: &ast.TypeReference{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "Payload"},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Envelope", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Message",
+				Fields: []*ast.VariableDeclarator{field},
+			},
+		},
+	}, "Envelope.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM014" || diagnostic.Code == "SEM016" {
+			t.Fatalf("referenced UDT field was not resolved: %#v", diagnostic)
+		}
+	}
+	descriptors := analysis.Scopes.LookupTypesByName("Message")
+	if len(descriptors) != 1 || len(descriptors[0].Fields) != 1 {
+		t.Fatalf("Message descriptors = %#v", descriptors)
+	}
+	resolvedField := descriptors[0].Fields[0]
+	if !resolvedField.TypeResolved {
+		t.Fatalf("referenced field remains unresolved: %#v", resolvedField)
+	}
+	if resolvedField.Type.Kind != UserDefinedType ||
+		resolvedField.Type.Name != "Payload" ||
+		resolvedField.Type.ProjectIdentity != library.Identity() ||
+		resolvedField.Type.ModuleName != "Types" {
+		t.Fatalf("referenced field type lost owner identity: %#v", resolvedField.Type)
+	}
+	if resolvedField.Type.Symbol == nil || resolvedField.Type.Symbol.ProjectIdentity != library.Identity() {
+		t.Fatalf("referenced field type lost declaration symbol identity: %#v", resolvedField.Type)
+	}
+}
