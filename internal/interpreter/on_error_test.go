@@ -2806,3 +2806,52 @@ func TestProcedureExitSignalKindMatrix(t *testing.T) {
 		})
 	}
 }
+
+
+func TestResumeNextPreservesNestedForLoopContinuation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"innerCount": runtime.Long(0),
+		"outerCount": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For outerIndex = 1 To 2\n" +
+			"  For innerIndex = 1 To 2\n" +
+			"    If outerIndex = 1 And innerIndex = 1 Then\n" +
+			"      missingInsideNestedFor = 1\n" +
+			"    End If\n" +
+			"    innerCount = innerCount + 1\n" +
+			"  Next innerIndex\n" +
+			"  outerCount = outerCount + 1\n" +
+			"Next outerIndex\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should restore nested For continuations: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"innerCount": 4,
+		"outerCount": 2,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler should be inactive after nested-loop Resume Next")
+	}
+}
