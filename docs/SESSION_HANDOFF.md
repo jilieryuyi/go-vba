@@ -3067,3 +3067,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Assertions cover two setter activations, two index increments, persistent ByRef object replacement, caller continuation, Err metadata, and procedure/handler cleanup.
 - This complements the indexed Property Let retry regression and checks the object-valued setter path independently.
 - Validation pending: this regression has not been executed in this workflow. Do not claim a pass without actual runner/test-step output.
+
+
+## 2026-12-06 continuation — nested Property Get failure blocks outer setter dispatch
+
+- Added `TestNestedPropertyGetFailurePreventsOuterIndexedSetterDispatch` in commit `93c73124`.
+- The caller uses a failing indexed Property Get as the index expression for both an outer indexed Property Let and an outer indexed Property Set. The getter mutates its ByRef index and raises error 753. Caller `On Error Resume Next` advances past each failed assignment.
+- Assertions require both getter-side ByRef mutations to remain visible, both outer setters to remain unentered (zero call counts), caller continuation after both failures, preserved Err metadata, and restored procedure frames.
+- This checks evaluation ordering across nested property access: the target setter must not dispatch when evaluation of its index expression fails.
+- Validation pending: no local test execution or Actions runner result has been obtained; do not claim the regression passes.
