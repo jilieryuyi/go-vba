@@ -1,3 +1,11 @@
+## 2026-12-06 continuation — loop exits from nested GoSub targets
+
+- Added `TestExitDoFromNestedGoSubTargetsUnwindsBothReturnFrames` (`c93f22b22a8c646f4c8c27b3856096d2345f8e52`) and `TestExitForFromNestedGoSubTargetsUnwindsBothReturnFrames` (`e7f97dd4c1bc972ec70ff32b776589b64c31d14f`).
+- Each test enters an outer GoSub target, enters an inner GoSub target, then exits the enclosing Do While / For Each from the inner target. Assertions check both GoSub tails and Return statements are skipped, post-call continuations are abandoned, post-loop and caller code execute, and procedure frames are cleaned up.
+- These tests extend single-level GoSub Exit Do/Exit For coverage to two simultaneously suspended GoSub return frames. CI validation is pending actual runner logs.
+
+---
+
 ## 2026-12-06 continuation — Exit Do from GoSub target
 
 - Added `TestExitDoInsideGoSubUnwindsDoWhileAndSkipsReturn` in `internal/interpreter/gosub_exit_do_while_test.go` (test commit `33c672d8812a729a4e3be460197bf9b7a62cb585`).
