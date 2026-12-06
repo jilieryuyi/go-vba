@@ -40,9 +40,18 @@ func TestPropertyGetUDTTransfersNestedObjectOwnership(t *testing.T) {
 	}
 
 	state := &environmentOwnedObjectState{}
+	nested := runtime.UserDefinedValueWithIdentity("NestedRecord", "property-get-nested-udt-ownership", map[string]runtime.Variant{
+		"Grandchild": runtime.ObjectValue(&environmentOwnedObject{state: state}),
+	})
+	item := runtime.UserDefinedValueWithIdentity("OwnershipItem", "property-get-array-item-ownership", map[string]runtime.Variant{
+		"ItemObject": runtime.ObjectValue(&environmentOwnedObject{state: state}),
+	})
+	items := runtime.ArrayWithLowerBound([]runtime.Variant{item}, 1)
 	record := runtime.UserDefinedValueWithIdentity("OwnershipRecord", "property-get-udt-ownership", map[string]runtime.Variant{
 		"Marker": runtime.Long(23),
 		"Child": runtime.ObjectValue(&environmentOwnedObject{state: state}),
+		"Nested": nested,
+		"Items": items,
 	})
 	if err := ctx.DeclareVariable("sourceRecord", record); err != nil {
 		t.Fatalf("declare source UDT: %v", err)
@@ -76,6 +85,24 @@ func TestPropertyGetUDTTransfersNestedObjectOwnership(t *testing.T) {
 	if _, ok := object.(*environmentOwnedObject); !ok {
 		t.Fatalf("returned UDT child has type %T, want environment-owned object", object)
 	}
+	nestedFields, err := fields["Nested"].Fields()
+	if err != nil {
+		t.Fatalf("read nested UDT: %v", err)
+	}
+	if _, err := nestedFields["Grandchild"].Object(); err != nil {
+		t.Fatalf("read object from nested UDT: %v", err)
+	}
+	arrayItem, err := fields["Items"].ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatalf("read UDT array item at its non-zero lower bound: %v", err)
+	}
+	arrayItemFields, err := arrayItem.Fields()
+	if err != nil {
+		t.Fatalf("read UDT array item fields: %v", err)
+	}
+	if _, err := arrayItemFields["ItemObject"].Object(); err != nil {
+		t.Fatalf("read object from UDT array item: %v", err)
+	}
 
 	// The returned UDT owns its nested object reference independently of the
 	// source variable and the class field.
@@ -92,6 +119,24 @@ func TestPropertyGetUDTTransfersNestedObjectOwnership(t *testing.T) {
 	}
 	if _, err := againFields["Child"].Object(); err != nil {
 		t.Fatalf("subsequent UDT object reference is invalid: %v", err)
+	}
+	againNested, err := againFields["Nested"].Fields()
+	if err != nil {
+		t.Fatalf("read subsequent nested UDT: %v", err)
+	}
+	if _, err := againNested["Grandchild"].Object(); err != nil {
+		t.Fatalf("subsequent nested UDT object reference is invalid: %v", err)
+	}
+	againItem, err := againFields["Items"].ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatalf("read subsequent UDT array item: %v", err)
+	}
+	againItemFields, err := againItem.Fields()
+	if err != nil {
+		t.Fatalf("read subsequent UDT array item fields: %v", err)
+	}
+	if _, err := againItemFields["ItemObject"].Object(); err != nil {
+		t.Fatalf("subsequent UDT array object reference is invalid: %v", err)
 	}
 	if err := runtime.CloseOwnedObjectReferences(again); err != nil {
 		t.Fatalf("release subsequent UDT: %v", err)
