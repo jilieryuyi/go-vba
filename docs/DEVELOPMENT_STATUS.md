@@ -12225,3 +12225,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - Workflow run `47590368422` (run 9318) failed in both Go Test and Windows native Automation jobs.
 - GitHub again returned no job logs or step details. The implementation is committed, but automated validation remains unverified; no claim of passing tests is made.
+
+
+## 2026-12-06 — TypeIdentity-scoped same-name external interface registration
+
+- Updated internal/interpreter/external_registry.go: duplicate detection for pending external members now uses canonical TypeIdentity when available. The name-only legacy registry no longer blocks otherwise distinct interface identities registered in a later batch.
+- Identity-scoped member bindings retain each Type Library declaration. The compatibility name index now preserves the first binding rather than allowing a later same-named interface to overwrite it.
+- Added TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers, covering same-batch registration and sequential registration of two libraries that both declare ISharedAutomation.Ping.
+- Commits: ff084073 (implementation), b9a737a6 (initial regression), e28d5161 (test correction).
+- Verification: the latest test commit e28d51613d81d0c7ccb8a507ecb1cfb8aaf71b30 has no push workflow run and no combined status records returned by GitHub. No local Go execution is available in this workflow; compilation and test results remain unverified.
+- Scope note: this change removes the member-registration collision for same-named interfaces. It does not claim complete same-name cross-library support for CoClasses, global name-only lookup, or every runtime consumer; those still require identity-aware resolution and ambiguity handling.
