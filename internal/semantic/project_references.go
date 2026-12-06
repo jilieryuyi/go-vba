@@ -18,7 +18,9 @@ var (
 )
 
 // ProjectReferenceResolver holds deterministic export snapshots for the
-// references declared by one project. Reference slice order is significant:
+// references declared by one project. It is an immutable semantic snapshot:
+// changes to Project.References or referenced module declarations are visible
+// only after rebuilding the root resolver. Reference slice order is significant:
 // the first reference that exports an unqualified name has precedence.
 type ProjectReferenceResolver struct {
 	owner   *project.Project
