@@ -13424,3 +13424,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `internal/runtime/automation_owned_value_rejected_replace_test.go` covering failed immediate cleanup, successful retry, and idempotent repeated Close.
 - Added `docs/DEVLOG_2026-12-06_REJECTED_OWNER_REPLACEMENT.md`.
 - Validation remains pending an actual Go runner.
+
+
+---
+
+## 2026-12-06 continuation — retryable dispatch ByRef compensation
+
+- `AutomationDispatchReferenceSet` now retains caller-storage bindings whose compensation writes fail after a partial ByRef writeback.
+- Added `RetryCompensation` to retry only failed restorations from the original pre-invocation snapshots.
+- Successful compensation entries are pruned; repeated retry does not repeat completed writes.
+- Extended `TestAutomationDispatchReferenceSetReportsCompensationFailure` to cover recovery after a transient write rejection and idempotent retry.
+- Added `docs/DEVLOG_2026-12-06_RETRYABLE_BYREF_COMPENSATION.md`.
+- Go formatting, tests, race checks, and vet remain pending an actual runner.
