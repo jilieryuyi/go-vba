@@ -2143,3 +2143,4 @@ Next:
 - Test: `TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure`. Commit: 04f206c0.
 - Verification remains pending on Windows/amd64. The latest source changes are platform-gated; previous workflow failures exposed no job steps or logs, so no pass is claimed.
 - Next: continue reviewing native VARIANT/SAFEARRAY/ByRef cleanup paths and improve diagnosability of Windows CI before treating native Automation regressions as verified.
+- CI for commit 04f206c0: workflow run 47601353868 (run 9617) again reports both Go 1.23 jobs as failure with `steps=null` and `logs_url=null`. The failure remains non-diagnostic; Windows tests have not been verified.
