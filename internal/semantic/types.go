@@ -27,6 +27,30 @@ const (
 
 // ResolvedType is a stable semantic description of a VBA type reference.
 // It deliberately contains no Office/runtime object implementation.
+// TypeIdentity is the canonical identity of a resolved VBA type.
+// Project declarations are keyed by project/module/name; imported Automation
+// types use the declaring Type Library's GUID-qualified identity.
+type TypeIdentity struct {
+	Kind            TypeKind
+	ProjectIdentity string
+	ModuleName      string
+	Name            string
+	ExternalKey     string
+}
+
+// Key returns a deterministic, case-insensitive identity key.
+func (i TypeIdentity) Key() string {
+	if i.ExternalKey != "" {
+		return "external|" + i.ExternalKey
+	}
+	return fmt.Sprintf("%d|%s|%s|%s",
+		i.Kind,
+		strings.ToLower(strings.TrimSpace(i.ProjectIdentity)),
+		normalizeName(i.ModuleName),
+		normalizeName(i.Name),
+	)
+}
+
 type ResolvedType struct {
 	Name            string
 	Kind            TypeKind
@@ -35,6 +59,51 @@ type ResolvedType struct {
 	ModuleName      string
 	ExternalLibrary *typelib.Library
 	ExternalType    *typelib.Type
+}
+
+var ErrInvalidTypeIdentity = errors.New("invalid resolved type identity")
+
+// Identity returns the canonical identity of this resolved type.
+func (t ResolvedType) Identity() TypeIdentity {
+	identity := TypeIdentity{
+		Kind: t.Kind, ProjectIdentity: t.ProjectIdentity,
+		ModuleName: t.ModuleName, Name: t.Name,
+	}
+	if t.Kind == ExternalLibraryType && t.ExternalLibrary != nil && t.ExternalType != nil {
+		identity.ExternalKey = t.ExternalType.Identity(t.ExternalLibrary.Identity).Key()
+	}
+	return identity
+}
+
+// IdentityKey is a convenience form for maps and stable comparisons.
+func (t ResolvedType) IdentityKey() string {
+	return t.Identity().Key()
+}
+
+// Validate rejects incomplete semantic type descriptors. It deliberately
+// validates identity metadata, not whether the source declaration is legal.
+func (t ResolvedType) Validate() error {
+	if t.Kind == InvalidType {
+		return fmt.Errorf("%w: invalid type kind", ErrInvalidTypeIdentity)
+	}
+	if strings.TrimSpace(t.Name) == "" {
+		return fmt.Errorf("%w: empty type name", ErrInvalidTypeIdentity)
+	}
+	if t.Kind == ExternalLibraryType {
+		if t.ExternalLibrary == nil || t.ExternalType == nil {
+			return fmt.Errorf("%w: incomplete external type identity", ErrInvalidTypeIdentity)
+		}
+		if strings.TrimSpace(t.Identity().ExternalKey) == "" {
+			return fmt.Errorf("%w: empty external type key", ErrInvalidTypeIdentity)
+		}
+		return nil
+	}
+	if t.Kind == EnumType || t.Kind == UserDefinedType || t.Kind == ClassInstanceType {
+		if strings.TrimSpace(t.ProjectIdentity) == "" || strings.TrimSpace(t.ModuleName) == "" {
+			return fmt.Errorf("%w: incomplete project type identity", ErrInvalidTypeIdentity)
+		}
+	}
+	return nil
 }
 
 var (
