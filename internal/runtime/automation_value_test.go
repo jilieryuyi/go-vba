@@ -166,6 +166,7 @@ type automationOwnedObjectFixture struct {
 	clones int
 	closed int
 	failClone bool
+	failClose bool
 }
 
 func (fixture *automationOwnedObjectFixture) CloneAutomationObjectReference() (Object, error) {
@@ -178,6 +179,9 @@ func (fixture *automationOwnedObjectFixture) CloneAutomationObjectReference() (O
 
 func (fixture *automationOwnedObjectFixture) Close() error {
 	fixture.closed++
+	if fixture.failClose {
+		return fmt.Errorf("fixture close failure")
+	}
 	return nil
 }
 
@@ -293,6 +297,119 @@ func TestCloneOwnedAutomationValueByRefDoesNotCloneBorrowedTarget(t *testing.T) 
 	}
 	if current.Value.(*automationOwnedObjectFixture).closed != 0 {
 		t.Fatal("closing ByRef descriptor closed borrowed target")
+	}
+}
+
+func TestAutomationOwnedValueSnapshotAndCloseHaveIndependentOwnership(t *testing.T) {
+	source := &automationOwnedObjectFixture{}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: source})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := owner.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshotObject := snapshot.Value.(*automationOwnedObjectFixture)
+	if snapshotObject == source || source.clones != 1 {
+		t.Fatal("Snapshot did not create an independent object reference")
+	}
+	if err := CloseOwnedAutomationValue(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if source.closed != 0 {
+		t.Fatal("closing snapshot released the owner's object")
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if source.closed != 1 {
+		t.Fatalf("source close count = %d, want 1", source.closed)
+	}
+	if _, err := owner.Snapshot(); err == nil {
+		t.Fatal("Snapshot succeeded after owner Close")
+	}
+}
+
+func TestAutomationOwnedValueTakeTransfersWithoutClosing(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: object})
+	if err != nil {
+		t.Fatal(err)
+	}
+	transferred, err := owner.Take()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if transferred.Value != object {
+		t.Fatal("Take did not preserve the owned object wrapper")
+	}
+	if object.closed != 0 {
+		t.Fatal("Take released the transferred object")
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if object.closed != 0 {
+		t.Fatal("closing a consumed owner released the transferred object")
+	}
+	if err := CloseOwnedAutomationValue(transferred); err != nil {
+		t.Fatal(err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("transferred object close count = %d, want 1", object.closed)
+	}
+}
+
+func TestAutomationOwnedValueReplaceReturnsPreviousOwnership(t *testing.T) {
+	previous := &automationOwnedObjectFixture{}
+	replacement := &automationOwnedObjectFixture{}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: previous})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := owner.Replace(AutomationValue{VARTYPE: AutomationVTUnknown, Value: replacement})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if old.Value != previous || previous.closed != 0 {
+		t.Fatal("Replace did not transfer previous value to caller")
+	}
+	if err := CloseOwnedAutomationValue(old); err != nil {
+		t.Fatal(err)
+	}
+	if previous.closed != 1 {
+		t.Fatalf("previous close count = %d, want 1", previous.closed)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if replacement.closed != 1 {
+		t.Fatalf("replacement close count = %d, want 1", replacement.closed)
+	}
+}
+
+func TestAutomationOwnedValueCloseFailureCanBeRetried(t *testing.T) {
+	object := &automationOwnedObjectFixture{failClose: true}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: object})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.Close(); err == nil {
+		t.Fatal("expected first Close to fail")
+	}
+	object.failClose = false
+	if err := owner.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if object.closed != 2 {
+		t.Fatalf("close attempts = %d, want 2", object.closed)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if object.closed != 2 {
+		t.Fatalf("successful Close repeated cleanup: %d calls", object.closed)
 	}
 }
 
