@@ -1709,3 +1709,11 @@ Next:
 - Detailed note appended to docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
 - Workflow lookup for 2992c66f had not returned a run yet; no local execution was performed. Keep this test unverified.
 - Next: exercise the same shape through a registered dispatch host and assert final DispatchRequest ordering/flags. Then cover multiple Optional holes and ByRef arguments in mixed calls. Track CI runner allocation separately from source validation.
+
+
+## 2026-12-06 continuation — Full Automation dispatch for mixed arguments
+
+- Added TestExternalMixedPositionalNamedCallReachesDispatchInParameterOrder in internal/interpreter/external_registry_test.go (commit e30a5fce). It invokes a registered Automation member through `ctx.Execute`, then inspects the actual DispatchRequest for declaration-order slots, middle Optional/Missing preservation, Named metadata, values, and exactly-once source-order evaluation.
+- Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
+- CI run 47593329375 (run 9382) failed both Go 1.23 jobs. GitHub returned no steps or downloadable logs. The cause is not established; this is not evidence that source tests failed. Keep the batch unverified.
+- Next: add mixed-call ByRef alias/writeback coverage, including a named ByRef parameter after an omitted Optional slot. Then cover multiple Optional holes and explicit Missing forms at the public Automation call boundary. Keep CI infrastructure diagnosis separate from source correctness.
