@@ -1559,7 +1559,7 @@ func TestNativeAutomationDispatchScopeRetainsCloseDuringActiveInvoke(t *testing.
 	if err := scope.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) {
 		t.Fatalf("scope Close during active Invoke = %v, want in-progress error", err)
 	}
-	if reference.Pointer() != 0 && object.references != 2 {
+	if reference.Pointer() != pointer || object.references != 2 {
 		t.Fatalf("unexpected reference state during active Invoke: pointer=%#x refs=%d", reference.Pointer(), object.references)
 	}
 	reference.mu.Lock()
