@@ -141,3 +141,5 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - Bound ByRef aliases are excluded from the registry and remain borrowed. A deterministic reverse-key fallback handles any internally installed owned cell not registered through the normal declaration path.
 - `36727d36` adds `TestEnvironmentCloseUsesReverseDeclarationOrderAndRetriesInThatOrder`, verifying both the initial cleanup and a later retry use C, B, A order after a transient failure.
 - The latest CI result for this test commit is recorded separately after checking GitHub Actions; test execution is not assumed from commit creation.
+
+- CI for `36727d36` (run `47645284639`) again reports both Linux and Windows jobs as failed. The dedicated job-steps endpoint returned empty arrays for both jobs, the run has no artifacts, and job logs are unavailable (404). This indicates no actionable step-level diagnostic is exposed; it does not establish that gofmt or Go tests ran or failed.
