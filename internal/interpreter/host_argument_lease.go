@@ -60,6 +60,10 @@ type HostArgumentLeaseAcquirePanicError struct {
 	Key          string
 	Value        any
 	CleanupError error
+	// Cleanup retains the exact retry handle for leases whose release failed
+	// while unwinding the acquisition panic. The invocation boundary must
+	// transfer it to EvaluationContext before re-propagating the panic.
+	Cleanup func() error
 }
 
 func (e *HostArgumentLeaseAcquirePanicError) Error() string {
@@ -148,8 +152,10 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 	// leases already acquired for earlier locations.
 	defer func() {
 		if recovered := recover(); recovered != nil {
+			cleanupErr := releaseAll()
 			panic(&HostArgumentLeaseAcquirePanicError{
-				Key: acquiringKey, Value: recovered, CleanupError: releaseAll(),
+				Key: acquiringKey, Value: recovered,
+				CleanupError: cleanupErr, Cleanup: releaseAll,
 			})
 		}
 	}()
