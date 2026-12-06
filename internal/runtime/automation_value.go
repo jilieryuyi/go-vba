@@ -99,7 +99,8 @@ func (err *AutomationCloneError) RetryCleanup() error {
 // failed rollback releases remain reachable through AutomationCloneError.
 func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	acquired := make([]AutomationOwnedObjectReference, 0)
-	clone, err := cloneOwnedAutomationValue(value, 0, &acquired)
+	clonedAliases := make(map[automationOwnedReferenceIdentity]AutomationOwnedObjectReference)
+	clone, err := cloneOwnedAutomationValue(value, 0, &acquired, clonedAliases)
 	if err == nil { return clone, nil }
 
 	var rollbackFailures []AutomationOwnedObjectReference
@@ -129,7 +130,7 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	}
 }
 
-func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]AutomationOwnedObjectReference) (AutomationValue, error) {
+func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]AutomationOwnedObjectReference, clonedAliases map[automationOwnedReferenceIdentity]AutomationOwnedObjectReference) (AutomationValue, error) {
 	if depth > maxAutomationVariantDepth {
 		return AutomationValue{}, fmt.Errorf("Automation VARIANT nesting exceeds %d levels", maxAutomationVariantDepth)
 	}
@@ -146,7 +147,7 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 	if items, ok := value.Value.([]AutomationValue); ok {
 		cloned := make([]AutomationValue, len(items))
 		for i := range items {
-			item, err := cloneOwnedAutomationValue(items[i], depth+1, acquired)
+			item, err := cloneOwnedAutomationValue(items[i], depth+1, acquired, clonedAliases)
 			if err != nil {
 				return AutomationValue{}, fmt.Errorf("clone Automation array element %d: %w", i, err)
 			}
@@ -158,6 +159,12 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 	out.Value = value.Value
 	if (value.VARTYPE == AutomationVTUnknown || value.VARTYPE == AutomationVTDispatch) && value.Value != nil {
 		if owned, ok := value.Value.(AutomationOwnedObjectReference); ok {
+			if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
+				if existing, found := clonedAliases[key]; found {
+					out.Value = existing
+					return out, nil
+				}
+			}
 			clone, err := owned.CloneAutomationObjectReference()
 			if err != nil {
 				return AutomationValue{}, fmt.Errorf("clone COM object reference: %w", err)
@@ -173,6 +180,9 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 				return AutomationValue{}, contractErr
 			}
 			*acquired = append(*acquired, ownedClone)
+			if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
+				clonedAliases[key] = ownedClone
+			}
 			out.Value = ownedClone
 		}
 	}
