@@ -1113,3 +1113,22 @@ func TestNativeAutomationUnknownByRefNullRoundTrip(t *testing.T) {
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
 
+func TestNativeAutomationByRefUnsignedAndI1ScalarRoundTrips(t *testing.T) {
+	tests := []struct { name string; vt AutomationVARTYPE; initial any; replacement any; write func(uintptr, any) }{
+		{"I1", AutomationVTI1, int8(-7), int8(-101), func(p uintptr, v any) { *(*int8)(unsafe.Pointer(p)) = v.(int8) }},
+		{"UI2", AutomationVTUI2, uint16(17), uint16(65001), func(p uintptr, v any) { *(*uint16)(unsafe.Pointer(p)) = v.(uint16) }},
+		{"UI4", AutomationVTUI4, uint32(19), uint32(4000000001), func(p uintptr, v any) { *(*uint32)(unsafe.Pointer(p)) = v.(uint32) }},
+		{"UI8", AutomationVTUI8, uint64(23), uint64(0xfedcba9876543210), func(p uintptr, v any) { *(*uint64)(unsafe.Pointer(p)) = v.(uint64) }},
+	}
+	for _, test := range tests { t.Run(test.name, func(t *testing.T) {
+		cell, err := NewAutomationReferenceCell("byref-"+test.name, AutomationValue{VARTYPE:test.vt, Value:test.initial}); if err != nil { t.Fatal(err) }
+		descriptor, err := AutomationByRefValue(cell, test.vt); if err != nil { t.Fatal(err) }
+		var scope AutomationResourceScope
+		argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope); if err != nil { t.Fatalf("build native ByRef: %v", err) }
+		test.write(argument.Pointer(), test.replacement)
+		if err := argument.Sync(); err != nil { t.Fatalf("Sync: %v", err) }
+		got, _, err := cell.Read(); if err != nil { t.Fatal(err) }
+		if got.VARTYPE != test.vt || got.Value != test.replacement { t.Fatalf("cell value = %#v, want VARTYPE %#x payload %#v", got, test.vt, test.replacement) }
+		if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
+	}) }
+}

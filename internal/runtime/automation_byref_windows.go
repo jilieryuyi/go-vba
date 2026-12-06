@@ -114,7 +114,8 @@ func buildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 
 func nativeAutomationByRefScalarSupported(value AutomationVARTYPE) bool {
 	switch value {
-	case AutomationVTI2, AutomationVTI4, AutomationVTI8, AutomationVTUI1,
+	case AutomationVTI1, AutomationVTUI1, AutomationVTI2, AutomationVTUI2,
+		AutomationVTI4, AutomationVTUI4, AutomationVTI8, AutomationVTUI8,
 		AutomationVTBool, AutomationVTR4, AutomationVTR8, AutomationVTDate, AutomationVTCurrency:
 		return true
 	default:
@@ -197,6 +198,10 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 	bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 	for i := range bytes { bytes[i] = 0 }
 	switch argument.base {
+	case AutomationVTI1: bytes[0] = byte(value.Value.(int8))
+	case AutomationVTUI2: binary.LittleEndian.PutUint16(bytes, value.Value.(uint16))
+	case AutomationVTUI4: binary.LittleEndian.PutUint32(bytes, value.Value.(uint32))
+	case AutomationVTUI8: binary.LittleEndian.PutUint64(bytes, value.Value.(uint64))
 	case AutomationVTI2: binary.LittleEndian.PutUint16(bytes, uint16(value.Value.(int16)))
 	case AutomationVTI4: binary.LittleEndian.PutUint32(bytes, uint32(value.Value.(int32)))
 	case AutomationVTI8, AutomationVTCurrency: binary.LittleEndian.PutUint64(bytes, uint64(value.Value.(int64)))
@@ -290,6 +295,10 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 	bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 	value := AutomationValue{VARTYPE:argument.base}
 	switch argument.base {
+	case AutomationVTI1: value.Value = int8(bytes[0])
+	case AutomationVTUI2: value.Value = binary.LittleEndian.Uint16(bytes)
+	case AutomationVTUI4: value.Value = binary.LittleEndian.Uint32(bytes)
+	case AutomationVTUI8: value.Value = binary.LittleEndian.Uint64(bytes)
 	case AutomationVTI2: value.Value = int16(binary.LittleEndian.Uint16(bytes))
 	case AutomationVTI4: value.Value = int32(binary.LittleEndian.Uint32(bytes))
 	case AutomationVTI8, AutomationVTCurrency: value.Value = int64(binary.LittleEndian.Uint64(bytes))

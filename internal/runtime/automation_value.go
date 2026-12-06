@@ -291,8 +291,16 @@ func (value AutomationValue) validateDepth(depth int) error {
 		if _, ok := value.Value.(int32); !ok { return fmt.Errorf("VT_ERROR payload has type %T", value.Value) }
 	case AutomationVTBool:
 		if _, ok := value.Value.(bool); !ok { return fmt.Errorf("VT_BOOL payload has type %T", value.Value) }
+	case AutomationVTI1:
+		if _, ok := value.Value.(int8); !ok { return fmt.Errorf("VT_I1 payload has type %T", value.Value) }
 	case AutomationVTUI1:
 		if _, ok := value.Value.(uint8); !ok { return fmt.Errorf("VT_UI1 payload has type %T", value.Value) }
+	case AutomationVTUI2:
+		if _, ok := value.Value.(uint16); !ok { return fmt.Errorf("VT_UI2 payload has type %T", value.Value) }
+	case AutomationVTUI4:
+		if _, ok := value.Value.(uint32); !ok { return fmt.Errorf("VT_UI4 payload has type %T", value.Value) }
+	case AutomationVTUI8:
+		if _, ok := value.Value.(uint64); !ok { return fmt.Errorf("VT_UI8 payload has type %T", value.Value) }
 	case AutomationVTI2:
 		if _, ok := value.Value.(int16); !ok { return fmt.Errorf("VT_I2 payload has type %T", value.Value) }
 	case AutomationVTI4:

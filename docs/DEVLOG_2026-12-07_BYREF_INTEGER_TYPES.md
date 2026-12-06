@@ -1,0 +1,15 @@
+# Native ByRef integer VARTYPE coverage
+
+Date: 2026-12-07
+
+## Implemented
+
+Expanded native VT_BYREF scalar support to include VT_I1, VT_UI2, VT_UI4 and VT_UI8. The platform-neutral AutomationValue validator now enforces their exact Go payload widths, and the Windows adapter reads and writes their native little-endian storage without signedness loss.
+
+## Regression coverage
+
+Added Windows/amd64 round-trip cases using negative VT_I1 and high-bit unsigned values for VT_UI4 and VT_UI8. Each case builds a native ByRef cell, simulates the callee modifying its pointer target, synchronizes the result and verifies the typed value.
+
+## Compatibility note
+
+This extends the native COM boundary only; it does not conflate these VARTYPEs with VBA's narrower intrinsic Integer, Long, or Byte declarations. Type-library declarations remain authoritative for native argument widths.
