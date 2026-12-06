@@ -1693,3 +1693,11 @@ Next:
 - Commits: b7fce023 (semantic binding), 35395680 (interpreter regression), 6d787848 (test field correction).
 - These tests have not been executed locally. Existing Actions failures often occurred before runner allocation and exposed no job steps/logs; do not claim a pass or infer a source failure without usable diagnostics.
 - Next: inspect the source-expression argument planner and ensure it uses the same signature-binding result without evaluating any expressions until the complete shape is validated. Add end-to-end parsed-call coverage for positional-then-named arguments and omitted defaults. Then compare Host procedure argument binding with the shared external binder, especially duplicate names, case folding, omitted Optional slots, and ByRef alias/writeback behavior.
+
+
+## 2026-12-06 continuation — Mixed source procedure calls
+
+- Added TestProcedureArgumentBindingSupportsPositionalThenNamedAndOmittedOptional in internal/interpreter/argument_binding_integration_test.go (commit 79a96224). It executes a legal positional-then-named call and a call omitting an Optional parameter with a default; it checks source-order side effects and returned values.
+- Recorded details in docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
+- CI run 47593129670 (run 9375) failed both Go 1.23 jobs. Jobs reported runner_id=0, no steps, and no downloadable logs. This does not establish that compilation or tests ran; keep the new test unverified.
+- Next: expand end-to-end Type Library calls with explicit Missing holes and multiple Optional defaults, then validate named argument ordering and ByRef forwarding at the dispatch boundary. Once Actions allocates a runner, execute gofmt, go test ./..., and go vet ./....
