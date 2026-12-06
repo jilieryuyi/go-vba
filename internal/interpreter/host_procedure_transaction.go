@@ -71,8 +71,11 @@ func (e *HostArgumentTransactionError) Error() string {
 	if e == nil {
 		return "Host argument transaction failed"
 	}
-	causes := []error{e.Outcome.PrimaryError, e.Outcome.CommitError, e.Outcome.RollbackError, e.Outcome.CloseError}
-	return errors.Join(causes...).Error()
+	joined := errors.Join(e.Outcome.PrimaryError, e.Outcome.RollbackError, e.Outcome.CloseError)
+	if joined == nil {
+		return "Host argument transaction failed"
+	}
+	return joined.Error()
 }
 
 func (e *HostArgumentTransactionError) Unwrap() []error {
