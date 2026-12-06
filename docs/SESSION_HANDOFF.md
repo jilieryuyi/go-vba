@@ -1,3 +1,17 @@
+## 2026-12-06 continuation — Host member argument ownership and result handoff
+
+- Added an explicit borrowed-argument / transferred-result contract for MemberInvoker, NamedMemberInvoker, and DispatchMemberInvoker.
+- Ordinary Host method calls now clone independently owned argument snapshots before invoking the adapter, clone the returned result before cleanup, then release the adapter result and argument snapshots. This preserves results that alias an input.
+- Registered Type Library dispatch now uses the same ownership boundary. External argument slots own snapshots rather than borrowing caller Environment cells; partial argument evaluation and setter RHS failures release acquired snapshots.
+- Indexed external Property Get l-values clone their persistent index snapshots per invocation so a read/write dispatch cannot consume the l-value's captured values.
+- Failed COM Release callbacks are retained in EvaluationContext.pendingVariantCleanup; Release panics are converted to cleanup errors so they do not replace the original Host callback panic. EvaluationContext.Close retries pending Variant cleanup before closing parent environments.
+- Added internal/interpreter/host_member_ownership_test.go for aliasing results, adapter errors, transient Release failures, invocation panics, Release callback panics, and registered external dispatch.
+- Devlog: docs/DEVLOG_2026-12-06_HOST_ARGUMENT_OWNERSHIP.md. Commits include 96baecfa, 26ede177, 336829ef, c0b943e8, 48898e70, c23d3b89, and subsequent ownership fixes.
+- Remaining audit: deterministic disposal of persistent indexed Property Get snapshots; Host Let/Set and Property Put/PutRef ownership paths; adapter retention contract fixtures.
+- Verification is not complete. Last observed Actions run 47667066539 had both jobs fail with steps:null and logs unavailable. No passing test claim is permitted until an actual runner exposes logs.
+
+---
+
 ## 2026-12-06 continuation — panic-safe procedure activation cleanup retry
 
 - Confirmed existing invocation behavior: each procedure activation owns a child Environment, Function/Property Get results are independently cloned before frame cleanup, ByRef aliases remain borrowed, and Static storage is outside the activation owner.
