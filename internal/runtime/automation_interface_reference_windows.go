@@ -119,6 +119,44 @@ func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr
 }
 
 
+// NativeAutomationReferenceCleanupError reports a failed operation whose
+// compensating Release also failed. The cleanup scope retains the owned
+// reference so callers can retry it without repeating the original operation.
+type NativeAutomationReferenceCleanupError struct {
+	Cause error
+	Cleanup *AutomationResourceScope
+}
+
+func (err *NativeAutomationReferenceCleanupError) Error() string {
+	if err == nil { return "<nil>" }
+	return fmt.Sprintf("%v (COM reference cleanup remains pending)", err.Cause)
+}
+
+func (err *NativeAutomationReferenceCleanupError) Unwrap() error {
+	if err == nil { return nil }
+	return err.Cause
+}
+
+// RetryCleanup retries the compensating Release without repeating the failed operation.
+func (err *NativeAutomationReferenceCleanupError) RetryCleanup() error {
+	if err == nil || err.Cleanup == nil { return nil }
+	return err.Cleanup.Close()
+}
+
+// cleanupNativeAutomationReferenceAfterFailure discharges an AddRef acquired
+// for an operation that could not complete. A failed Release stays retryable.
+func cleanupNativeAutomationReferenceAfterFailure(pointer uintptr, cause error) error {
+	var cleanup AutomationResourceScope
+	_, ownErr := cleanup.Own(func() error { return releaseNativeAutomationInterface(pointer) })
+	if ownErr != nil {
+		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, ownErr), Cleanup: &cleanup}
+	}
+	if cleanupErr := cleanup.Close(); cleanupErr != nil {
+		return &NativeAutomationReferenceCleanupError{Cause: errors.Join(cause, cleanupErr), Cleanup: &cleanup}
+	}
+	return cause
+}
+
 // NativeAutomationQueryInterfaceError reports a failed QueryInterface whose
 // server also returned an unexpected non-NULL pointer that could not be
 // released. Cleanup retains that exact Release obligation for a later retry.
