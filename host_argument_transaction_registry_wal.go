@@ -1,11 +1,13 @@
 package govba
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"io"
 	"os"
 	"path/filepath"
@@ -146,8 +148,10 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 	return event.Sequence, nil
 }
 
-// Entries returns a copy of the journal's validated replay entries.
+// Entries reloads and returns a copy of all currently durable journal entries.
 func (w *HostArgumentTransactionRegistryWAL) Entries() ([]HostArgumentTransactionRegistryWALEntry, error) {
+	w.lock.Lock()
+	defer w.lock.Unlock()
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.closed {
@@ -155,6 +159,16 @@ func (w *HostArgumentTransactionRegistryWAL) Entries() ([]HostArgumentTransactio
 	}
 	if w.poisoned {
 		return nil, ErrHostArgumentTransactionWALPoisoned
+	}
+	w.entries = nil
+	w.sequence = 0
+	if err := w.replayAndRepairTail(); err != nil {
+		w.poisoned = true
+		return nil, err
+	}
+	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
+		w.poisoned = true
+		return nil, fmt.Errorf("govba: seek transaction WAL end: %w", err)
 	}
 	entries := make([]HostArgumentTransactionRegistryWALEntry, len(w.entries))
 	copy(entries, w.entries)
@@ -211,7 +225,15 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 			return fmt.Errorf("%w: checksum mismatch at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
 		}
 		var event hostArgumentTransactionRegistryWALEvent
-		decoderErr := json.Unmarshal(payload, &event)
+		decoder := json.NewDecoder(bytes.NewReader(payload))
+		decoder.DisallowUnknownFields()
+		decoderErr := decoder.Decode(&event)
+		if decoderErr == nil {
+			var trailing any
+			if err := decoder.Decode(&trailing); err != io.EOF {
+				decoderErr = fmt.Errorf("trailing JSON value")
+			}
+		}
 		if decoderErr != nil {
 			return fmt.Errorf("%w: decode event at offset %d: %v", ErrHostArgumentTransactionWALCorrupt, offset, decoderErr)
 		}
