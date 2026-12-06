@@ -18,11 +18,12 @@ type executionFrame struct {
 	resumeState       *resumeExecutionState
 }
 
-func newExecutionFrame(statements []ast.Statement, inheritedGoSubFrames []goSubReturnFrame) *executionFrame {
+func newExecutionFrame(statements []ast.Statement, inheritedGoSubFrames []goSubReturnFrame, resumeState *resumeExecutionState) *executionFrame {
 	return &executionFrame{
 		statements:       append([]ast.Statement(nil), statements...),
 		labels:           make(map[string]int),
 		goSubReturnStack: append([]goSubReturnFrame(nil), inheritedGoSubFrames...),
+		resumeState:       resumeState,
 	}
 }
 
