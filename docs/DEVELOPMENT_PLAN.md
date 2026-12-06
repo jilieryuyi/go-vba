@@ -4585,3 +4585,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added TestAutomationCloneErrorConcurrentRetryWaitsForActiveCleanup, using a blocked cleanup callback and asserting both callers observe the same failed attempt only after it finishes.
 - Commits: 2b4c7d4e (implementation), 2d57651f (regression test).
 - Actions runner allocation remains the limiting factor; no test execution has been confirmed.
+
+
+## 2026-12-07 continuation — cleanup ownership transfer chain
+
+- Added TestAutomationResourceTransferChainKeepsSingleCleanupOwner. It transfers one cleanup obligation source → middle → destination, repeats a transfer to the current owner, closes both former owners, and verifies that neither former scope releases the resource.
+- The test then closes the destination twice and verifies exactly one cleanup invocation. This locks down the invariant that TransferTo moves one obligation rather than copying or duplicating it.
+- Combined with the previous concurrent RetryCleanup regression, this covers two distinct lifecycle boundaries: observation of an in-flight retry and uniqueness of cleanup ownership across sequential scope transfers.
+- Commit: ad4d5f63.
