@@ -60,6 +60,9 @@ type HostArgumentTransactionResolution struct {
 	OperationID HostArgumentTransactionOperationID
 	Fingerprint string
 	ResultToken string
+	// CommitDecisionRecorded is monotonic. Once true, an operation can never
+	// be resolved as Aborted, even if its current state becomes Unknown.
+	CommitDecisionRecorded bool
 }
 
 // HostArgumentTransactionRecovery is an optional coordinator capability.
