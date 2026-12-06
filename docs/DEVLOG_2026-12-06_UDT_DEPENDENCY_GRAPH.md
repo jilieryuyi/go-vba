@@ -12,3 +12,11 @@
 ## Validation
 
 GitHub Actions runner allocation has repeatedly failed before any job steps start (runner_id=0); this is infrastructure failure, not a passing test result. Go tests still need execution in a functioning runner or local Go environment.
+
+
+## Integration follow-up
+
+- Exposed the UDT dependency snapshot on `ProjectAnalysis.UDTDependencies`.
+- `AnalyzeProjectSemantics` now constructs the graph alongside project scopes and reference exports, so downstream consumers can inspect cross-project type dependencies without rebuilding the graph.
+- Cycle diagnostics remain opt-in; the analysis pass does not yet reject recursive UDTs.
+- Added a project-analysis integration test for an acyclic UDT dependency.
