@@ -2309,13 +2309,20 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				if evalErr != nil {
 					return runtime.Variant{}, errors.Join(
 						evalErr,
-						c.closeTemporaryVariants(append(positionalArguments[:evaluatedCount], value)),
+						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
+					)
+				}
+				ownedValue, cloneErr := runtime.CloneOwnedObjectReferences(value)
+				if cloneErr != nil {
+					return runtime.Variant{}, errors.Join(
+						fmt.Errorf("retain Host member argument %d: %w", i+1, cloneErr),
+						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
 					)
 				}
 				_, missing := argument.Value.(*ast.MissingExpression)
-				automationArguments[i] = runtime.NamedArgument{Name: argument.Name, Value: value.Clone()}
-				dispatchArguments[i] = runtime.DispatchArgument{Name: argument.Name, Value: value.Clone(), Missing: missing}
-				positionalArguments[i] = value
+				automationArguments[i] = runtime.NamedArgument{Name: argument.Name, Value: ownedValue.Clone()}
+				dispatchArguments[i] = runtime.DispatchArgument{Name: argument.Name, Value: ownedValue.Clone(), Missing: missing}
+				positionalArguments[i] = ownedValue
 				evaluatedCount++
 			}
 			if hasNamedArgument && !supportsDispatch && !supportsNamed {
