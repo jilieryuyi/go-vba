@@ -69,3 +69,22 @@ go test -race ./...
 新增 `TestBuildProjectScopesRebuildsIndependentTypeRegistrySnapshot`：先构建一份 ProjectScopes，再修改项目模型中的 UDT 字段声明并重新构建；验证新旧 scopes 使用不同 TypeRegistry，旧快照继续保留原字段名，新快照反映新声明。该测试明确了语义索引的生命周期边界：源模型变更后应重建 ProjectScopes，而不是原位刷新既有注册表。
 
 测试提交：`9ca0094`（初始用例）与 `89ecb5b`（加强空结果保护）。
+
+## 跨 Project UDT 字段解析阶段修正
+
+发现 `BuildProjectScopes` 先建立本地类型注册表，而 `AnalyzeProjectSemantics` 直到逐模块分析时才将引用项目导入层挂到模块 Scope。结果是：分析诊断可以识别引用项目的公开类型，但此前生成的 UDT 字段描述符可能仍记录为 unresolved；变量/参数等声明类型绑定也存在相同的阶段顺序问题。
+
+修正方式：
+- 在集成语义分析开始时，先构建一次共享的项目引用导入 Scope。
+- 将导入层挂接到所有模块 Scope。
+- 重新执行声明类型绑定。
+- 在导入层就位后重建最终 TypeRegistry，保证 UDT 字段描述符记录引用项目类型的真实 ProjectIdentity、ModuleName 和 Symbol。
+
+新增 `TestAnalyzeProjectSemanticsResolvesReferencedUDTFieldsInRegistry`，覆盖公开跨 Project UDT 字段引用及注册表中类型身份保留。另修复 `project_scopes.go` 中此前遗留的转义换行文本，恢复为正常 Go 源码格式。
+
+提交：
+- `b8cf211` 修复 ProjectScopes 源码中的转义换行。
+- `8ce8108` 调整引用导入、声明绑定与最终类型注册表的构建顺序。
+- `e5b3f54` 增加跨 Project UDT 字段回归测试。
+
+验证仍需有效 Go Runner；此前 Actions jobs 为 `runner_id=0` 且 `steps=[]`，不能作为测试执行结果。
