@@ -72,9 +72,18 @@ func ValidateHostArgumentTransactionRegistryWALTail(
 	tail []HostArgumentTransactionRegistryWALEntry,
 ) error {
 	last := make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryWALBaselineRecord, len(baseline.Records))
+	seenSequences := make(map[uint64]struct{}, len(baseline.Records))
+	var maxSequence uint64
 	for _, item := range baseline.Records {
 		if item.LastSequence == 0 || item.LastSequence > baseline.LastSequence {
 			return fmt.Errorf("%w: baseline record sequence is outside checkpoint boundary", ErrHostArgumentTransactionWALCorrupt)
+		}
+		if _, exists := seenSequences[item.LastSequence]; exists {
+			return fmt.Errorf("%w: duplicate latest sequence in WAL baseline", ErrHostArgumentTransactionWALCorrupt)
+		}
+		seenSequences[item.LastSequence] = struct{}{}
+		if item.LastSequence > maxSequence {
+			maxSequence = item.LastSequence
 		}
 		if err := ValidateHostArgumentTransactionRegistryRecord(item.Record); err != nil {
 			return fmt.Errorf("%w: invalid baseline record: %v", ErrHostArgumentTransactionWALCorrupt, err)
@@ -87,6 +96,9 @@ func ValidateHostArgumentTransactionRegistryWALTail(
 			return fmt.Errorf("%w: duplicate operation in WAL baseline", ErrHostArgumentTransactionWALCorrupt)
 		}
 		last[key] = item
+	}
+	if maxSequence != baseline.LastSequence {
+		return fmt.Errorf("%w: baseline high-watermark does not match latest operation sequence", ErrHostArgumentTransactionWALCorrupt)
 	}
 
 	if baseline.LastSequence == ^uint64(0) && len(tail) > 0 {
