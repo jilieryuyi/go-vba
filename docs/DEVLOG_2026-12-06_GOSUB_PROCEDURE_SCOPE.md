@@ -63,3 +63,11 @@ The regression is committed in `44fd170e`. It has not been executed locally. The
 - The test places a GoSub/Return pair inside a two-iteration For body. Each GoSub target raises a trappable error; the procedure-level handler uses Resume Next.
 - Assertions require the resumed GoSub target to finish, Return to continue the same loop iteration, and the For loop to advance normally. Handler and worker counts must both equal two.
 - This is a high-value interaction regression. It has not been executed successfully in CI; inspect the runner logs before treating it as verified.
+
+
+## GoSub recovery nested inside For Each
+
+- Added `TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator` in commit `af7f03d0`.
+- The test places a GoSub target in a For Each loop over a three-element Variant array. Each target raises a trappable error; the handler uses Resume Next.
+- Assertions require all three enumerated items to be processed exactly once, each GoSub target to resume and return to the same iteration, and the final sum to equal 10.
+- This covers the enumerator continuation in addition to the GoSub return address. It remains unverified until a successful CI run executes it.
