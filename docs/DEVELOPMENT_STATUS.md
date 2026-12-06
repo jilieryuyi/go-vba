@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — unify native ByRef alias identity resolution
+
+- Native dispatch marshaling now uses the same `dispatchReferenceIdentity` helper as the platform-neutral binding layer. This covers explicit stable identities and comparable reference objects without the optional identity interface.
+- The normalized key is consistently applied to initial input snapshots, aliased [out]/[in,out] initialization, and native cell reuse. Invalid nil/non-comparable identity implementations now fail explicitly rather than being silently treated as unrelated arguments.
+- Added a regression for one comparable reference object passed as [out] followed by [in,out]. It checks one shared native VARIANT cell, exactly one caller read, and exactly one caller writeback.
+- Windows/amd64 test execution remains unverified until CI exposes actionable logs or a local runner is available.
+
+
 ## 2026-12-06 continuation — multi-reference ByRef partial-progress recovery
 
 - Added a two-parameter regression for independent ByRef references where the first caller writeback succeeds and the second fails once.
