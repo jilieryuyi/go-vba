@@ -1,3 +1,12 @@
+## 2026-12-06 — Resume-state aggregate migration
+
+- [x] Migrate the atomic Resume-label regression fixture to the procedure-scoped recovery-state aggregate.
+- [x] Preserve assertions for invalid-label state retention and valid-label cleanup.
+- [ ] Run focused Resume/error-handler tests and the full Go 1.23 suite on an allocated runner.
+- [ ] Continue with exact fault-statement recovery through nested control-flow frames after validation.
+
+---
+
 ## 2026-12-06 — Cross-project panic unwinding
 
 - [x] Cover panic propagation through caller and referenced-project procedure frames.
