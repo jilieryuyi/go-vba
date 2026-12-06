@@ -112,8 +112,15 @@ type udtProjectIndex struct {
 	references *ProjectReferenceResolver
 }
 
+func (node UDTDependencyNode) Identity() TypeIdentity {
+	return TypeIdentity{
+		Kind: UserDefinedType, ProjectIdentity: node.ProjectIdentity,
+		ModuleName: node.ModuleName, Name: node.TypeName,
+	}
+}
+
 func udtNodeKey(node UDTDependencyNode) string {
-	return node.ProjectIdentity + "\x00" + normalizeName(node.ModuleName) + "\x00" + normalizeName(node.TypeName)
+	return node.Identity().Key()
 }
 
 // BuildUDTDependencyGraph indexes UDT declarations in every transitively
