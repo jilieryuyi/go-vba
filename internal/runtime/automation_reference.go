@@ -198,6 +198,38 @@ func (tx *AutomationReferenceTransaction) Stage(cell *AutomationReferenceCell, v
 	return nil
 }
 
+// StageBatch validates every member before replacing any staged value.
+// This gives ordinary reference cells the same all-or-nothing batch staging
+// semantics as owned Automation reference cells.
+func (tx *AutomationReferenceTransaction) StageBatch(values map[*AutomationReferenceCell]AutomationValue) error {
+	if tx == nil { return fmt.Errorf("Automation reference transaction is nil") }
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	if tx.closed { return fmt.Errorf("Automation reference transaction is closed") }
+	validated := make(map[*AutomationReferenceCell]AutomationValue, len(values))
+	for cell, value := range values {
+		if cell == nil { return fmt.Errorf("Automation reference transaction: nil cell") }
+		if _, ok := tx.snapshots[cell]; !ok {
+			return fmt.Errorf("Automation reference cell %q is outside this transaction", cell.identity)
+		}
+		if value.VARTYPE&AutomationVTByRef != 0 {
+			return fmt.Errorf("Automation reference transaction: cannot stage a VT_BYREF descriptor")
+		}
+		if err := value.Validate(); err != nil {
+			return fmt.Errorf("Automation reference transaction: invalid staged value for %q: %w", cell.identity, err)
+		}
+		cell.mu.RLock()
+		declaredType, hasDeclaredType := cell.declaredType, cell.hasDeclaredType
+		cell.mu.RUnlock()
+		if hasDeclaredType && declaredType != AutomationVTVariant && value.VARTYPE != declaredType {
+			return fmt.Errorf("Automation reference transaction: cell %q requires VARTYPE %#x, got %#x", cell.identity, declaredType, value.VARTYPE)
+		}
+		validated[cell] = cloneAutomationValue(value)
+	}
+	for cell, value := range validated { tx.staged[cell] = value }
+	return nil
+}
+
 // Commit publishes every staged cell together, or publishes none if any
 // cell changed since the transaction snapshot was captured.
 func (tx *AutomationReferenceTransaction) Commit() error {
