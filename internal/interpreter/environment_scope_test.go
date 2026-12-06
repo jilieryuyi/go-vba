@@ -149,3 +149,15 @@ func TestEnvironmentCloseRetriesFailedCOMRelease(t *testing.T) {
 	if state.releases != 1 { t.Fatalf("release count after retry = %d, want 1", state.releases) }
 }
 
+func TestClosedEnvironmentRejectsFurtherReadsAndAssignments(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.Declare("value", runtime.Long(1), false); err != nil { t.Fatal(err) }
+	if err := env.Close(); err != nil { t.Fatal(err) }
+	if _, err := env.Get("value"); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("Get after Close = %v, want ErrEnvironmentClosed", err)
+	}
+	if err := env.Assign("value", runtime.Long(2), ast.LetAssignment); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("Assign after Close = %v, want ErrEnvironmentClosed", err)
+	}
+}
+
