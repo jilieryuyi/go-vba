@@ -25,6 +25,7 @@ type Environment struct {
 	order  []*variable
 	parent *Environment
 	closed bool
+	lvalueCleanup []runtime.Variant
 }
 
 type variable struct {
@@ -523,6 +524,18 @@ func (e *Environment) Close() error {
 			result = errors.Join(result, fmt.Errorf("retry variable %s cleanup: %w", cell.name, err))
 		}
 	}
+	// Persistent indexed l-value proxies belong to the activation/environment
+	// in which they were created. Release them after local cells so a proxy
+	// cannot outlive the variables and object references it was evaluated from.
+	pendingLValues := e.lvalueCleanup[:0]
+	for i := len(e.lvalueCleanup) - 1; i >= 0; i-- {
+		value := e.lvalueCleanup[i]
+		if err := closeOwnedObjectReferencesSafely(value); err != nil {
+			pendingLValues = append(pendingLValues, value)
+			result = errors.Join(result, fmt.Errorf("release indexed l-value snapshot: %w", err))
+		}
+	}
+	e.lvalueCleanup = pendingLValues
 	return result
 }
 
