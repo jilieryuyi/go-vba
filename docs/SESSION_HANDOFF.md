@@ -2264,3 +2264,14 @@ Next:
 - Commit: `5da6451ff4fdaf2b314a67e3fece32b8d4d39dc5` (test implementation and distinct ownership wrappers).
 - Validation is pending. CI jobs in the recent repository history have been marked failed while returning `steps=null` and `logs_url=null`; no claim of test success is made.
 - Next: validate native VARIANT/SAFEARRAY ownership transfer when SAFEARRAY(VARIANT) elements contain both VT_DISPATCH and VT_UNKNOWN, including SafeArrayPutElement's copy/AddRef semantics and failed temporary VariantClear cleanup.
+
+
+## 2026-12-06 continuation — native VT_DISPATCH / VT_UNKNOWN VARIANT marshalling
+
+- Implemented native VARIANTARG marshalling for `VT_DISPATCH` and `VT_UNKNOWN` in `populateNativeAutomationVariantArg`.
+- Non-null values must be the matching native owned wrapper (`*NativeAutomationDispatchReference` or `*NativeAutomationUnknownReference`). Marshalling obtains a separate AddRef'd interface pointer for the temporary VARIANT; VariantClear remains responsible for releasing that temporary ownership. A nil `VT_DISPATCH` value is emitted as a NULL interface pointer (VBA `Nothing`). Other generic host objects are rejected rather than treated as native pointers.
+- Added an injectable `safeArrayCreateCall` seam and `TestBuildNativeAutomationSafeArrayCopiesDispatchAndUnknownReferences`. The regression models SafeArrayPutElement's copy/AddRef and SafeArrayDestroy's release behavior, asserting the temporary VARIANT reference is cleared independently while the array's copy remains owned until destruction. This is a deterministic ownership-contract test, not a substitute for testing real oleaut32 behavior on Windows.
+- Added `TestBuildNativeAutomationVariantArgRetainsDispatchAndUnknownReferences` and `TestBuildNativeAutomationVariantArgMarshalsNothingAsNullDispatch` for both VARTYPEs and null dispatch.
+- Commits: `62af50c2` (native VARIANT marshalling), `18bb2299` (VARIANT ownership tests), `e9c1dc91` (SAFEARRAY create seam), `f231c5a5` (mixed-interface SAFEARRAY ownership test), `006b8f67` (marshaller documentation).
+- Validation is pending; no local Windows execution has been performed. CI outcomes must be checked before claiming tests pass.
+- Next: exercise the same mixed-interface values through actual Invoke result decoding and ByRef replacement, and validate SafeArrayPutElement / SafeArrayDestroy reference-count behavior on a real Windows OLE Automation runtime.
