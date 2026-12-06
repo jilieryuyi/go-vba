@@ -138,24 +138,41 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 
 func disownAutomationResources(resources []*AutomationResource) error {
 	locked := make([]*AutomationResource, 0, len(resources))
+	seen := make(map[*AutomationResource]struct{}, len(resources))
 	for _, resource := range resources {
-		if resource == nil { continue }
+		if resource == nil {
+			for i := len(locked) - 1; i >= 0; i-- {
+				locked[i].mu.Unlock()
+			}
+			return fmt.Errorf("%w: nil resource", ErrAutomationResourceOwnershipUnavailable)
+		}
+		if _, duplicate := seen[resource]; duplicate {
+			for i := len(locked) - 1; i >= 0; i-- {
+				locked[i].mu.Unlock()
+			}
+			return fmt.Errorf("%w: duplicate resource", ErrAutomationResourceOwnershipUnavailable)
+		}
+		seen[resource] = struct{}{}
 		resource.mu.Lock()
 		locked = append(locked, resource)
 	}
 	for _, resource := range locked {
-		if resource.closing {
-			for i:=len(locked)-1;i>=0;i-- { locked[i].mu.Unlock() }
-			return fmt.Errorf("Automation resource is currently closing")
+		if resource.closing || resource.done || resource.cleanup == nil {
+			for i := len(locked) - 1; i >= 0; i-- {
+				locked[i].mu.Unlock()
+			}
+			return fmt.Errorf("%w: resource is closed, closing, or already disowned", ErrAutomationResourceOwnershipUnavailable)
 		}
 	}
+	// All resources have been validated while locked. Only now commit the
+	// ownership handoff, so a failure cannot partially disown the old value.
 	for _, resource := range locked {
-		if !resource.done {
-			resource.done = true
-			resource.cleanup = nil
-		}
+		resource.done = true
+		resource.cleanup = nil
 	}
-	for i:=len(locked)-1;i>=0;i-- { locked[i].mu.Unlock() }
+	for i := len(locked) - 1; i >= 0; i-- {
+		locked[i].mu.Unlock()
+	}
 	return nil
 }
 
