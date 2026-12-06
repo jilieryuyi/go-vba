@@ -1225,7 +1225,7 @@ type ownedVariantObjectState struct { clones int; releases int }
 type ownedVariantObject struct { state *ownedVariantObjectState; closed bool }
 func (o *ownedVariantObject) CloneAutomationObjectReference() (Object, error) {
 	o.state.clones++
-	return &ownedVariantObject{state:o.state}, nil
+	return &ownedVariantObject{state: o.state}, nil
 }
 func (o *ownedVariantObject) Close() error {
 	if !o.closed { o.closed = true; o.state.releases++ }
@@ -1918,7 +1918,7 @@ type reentrantCloseObject struct {
 }
 
 func (o *reentrantCloseObject) CloneAutomationObjectReference() (Object, error) {
-	return &reentrantCloseObject{onClose:o.onClose}, nil
+	return &reentrantCloseObject{onClose: o.onClose}, nil
 }
 
 func (o *reentrantCloseObject) Close() error {
