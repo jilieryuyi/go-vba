@@ -3155,9 +3155,8 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		// frame.Close runs on every exit path. Retain a separate reference
 		// graph now so returning an object (including nested Variant/array
 		// members) cannot expose a wrapper released with the local frame.
-		returned, err := runtime.CloneOwnedObjectReferences(value)
+		returned, err := c.cloneOwnedObjectReferences(value)
 		if err != nil {
-			c.retainPendingCloneCleanup(err)
 			return runtime.Variant{}, fmt.Errorf("retain %s return value: %w", procedure.Name, err)
 		}
 		return returned, nil
