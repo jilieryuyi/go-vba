@@ -53,3 +53,8 @@ Commit `6ec1b60a` adds a deterministic array test in which the first element is 
 - `7aeb7445` changes recursive `CloneOwnedObjectReferences` to use a single top-level transaction. Successful leaf acquisitions are tracked immediately; any failure unwinds all prior acquisitions in reverse order.
 - `5ffe4f3e` covers failure inside a nested UDT stored in an array after two prior UDT elements have acquired owned references.
 - Cleanup errors are joined with the original failure. CI run `47642410259` has failed jobs with `steps:null`, so execution remains unverified.
+
+
+## Follow-up: rollback ordering
+
+Commit `fdf04ace` adds a regression proving aggregate ownership rollback releases acquired references in reverse acquisition order (`[2, 1]`) after a later acquisition fails. This validates the transaction manager's unwind ordering contract. CI execution remains unverified.
