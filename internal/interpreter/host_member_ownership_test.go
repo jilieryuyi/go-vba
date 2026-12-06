@@ -682,3 +682,38 @@ func TestIndexedHostLValueRetainsAndClosesObjectIndexSnapshot(t *testing.T) {
 		t.Fatalf("persistent l-value cleanup after Close = %d, want 0", len(ctx.pendingLValueCleanup))
 	}
 }
+
+
+func TestIndexedHostLValueCleanupRetriesFailedRelease(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 1}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.DeclareVariable("indexObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare index object: %v", err)
+	}
+	cell, err := ctx.findVisibleVariable("indexObject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	borrowed, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := indexedMemberCell(ctx, &indexedObjectArgumentHost{}, "Item", []runtime.Variant{borrowed}); err != nil {
+		t.Fatalf("create indexed Host l-value: %v", err)
+	}
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close should report the transient l-value Release failure")
+	}
+	if len(ctx.pendingLValueCleanup) != 1 {
+		t.Fatalf("retained l-value owners after failed Close = %d, want 1", len(ctx.pendingLValueCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry the retained l-value Release: %v", err)
+	}
+	if len(ctx.pendingLValueCleanup) != 0 {
+		t.Fatalf("retained l-value owners after successful retry = %d, want 0", len(ctx.pendingLValueCleanup))
+	}
+	if state.releases != 2 {
+		t.Fatalf("successful Releases after retry = %d, want 2", state.releases)
+	}
+}
