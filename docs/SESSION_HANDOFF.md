@@ -3770,3 +3770,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 开发记录提交：`6cfa117d78ef7d811a010bdba59ea2726f2bf849`，文件为 `docs/DEVLOG_2026-12-07_BYREF_PROXY_REFRESH_ORDER.md`。
 - Actions run `47675113965` 的 Linux/Windows Job 均为 `runner_id=0` 且 `steps=[]`。尚无实际 gofmt、编译、测试、Race Detector 或 Vet 结果；不可报告为通过。
 - 下一步验证顺序：两个新增测试和 `byref_argument_refresh_test.go` / `byref_udt_array_field_refresh_test.go` / `byref_nested_udt_array_element_field_refresh_test.go`；随后全量测试、race、vet。验证前不扩展外部属性代理的自动重读。
+
+
+## 2026-12-07 continuation — Nested UDT scalar ByRef refresh ordering
+
+- Test commit: `8e9ea1f75d777182171af947c46359f9bf8f8c3a`.
+- Added `internal/interpreter/byref_nested_udt_scalar_refresh_order_test.go`. The first argument binds `source.Payload.Value` ByRef; a later ByVal argument mutates that leaf field to 7 and returns 6; the callee increments the ByRef target by 6. Both the call result and caller's root UDT field must be 13.
+- This is test-only; no runtime behavior was changed. It exercises the composed UDT field proxy chain.
+- Devlog commit: `8008af7b04eabc3ef6821b29d99d3e5e6149c206`.
+- Validation remains pending an actual runner. Previous Actions jobs reported `runner_id=0` and empty step arrays.
+- Next: validate this and the two prior argument-order regressions, then existing nested UDT/ByRef tests. If execution exposes a failure, fix the runtime narrowly; otherwise extend to replacement of an intermediate parent UDT and mixed ByVal/ByRef alias semantics.
