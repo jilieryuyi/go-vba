@@ -3375,3 +3375,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 
 - Follow-up hardening: direct `Resolve`, `DeclareVariable`, `DeclareConstant`, `ExecuteModule`, class registration, variable-reference acquisition, and cross-project public procedure invocation now reject a context once teardown starts. A failed shared current/module Environment is retained rather than accidentally detached when the same pointer is encountered twice.
 - Additional commits: `c701a146`, `f4a52041`, `e8df46f4`, `f6cd9b11`, `96561753`, `9c624ce8`, `f4e2c8ec`, `093af3b7`, `a603f747`.
+
+- Detailed design/implementation record: `docs/DEVLOG_2026-12-06_EVALUATION_CONTEXT_TEARDOWN.md` (commit `e720d401`).
