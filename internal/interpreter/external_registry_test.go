@@ -5460,3 +5460,95 @@ func TestExternalMultipleOptionalHolesPreserveNamedTrailingArgument(t *testing.T
 		t.Fatalf("trailing expression evaluated %d times, want exactly once", got)
 	}
 }
+
+
+type mixedByValSnapshotAndByRefAliasDispatchHost struct {
+	request runtime.DispatchRequest
+	byValBefore runtime.Variant
+	byValAfter runtime.Variant
+	aliasObserved bool
+}
+
+func (*mixedByValSnapshotAndByRefAliasDispatchHost) VBATypeName() string { return "IMixedSnapshotAliasWidget" }
+
+func (h *mixedByValSnapshotAndByRefAliasDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.request = request
+	if len(request.Arguments) != 4 {
+		return runtime.Variant{}, fmt.Errorf("got %d arguments, want 4", len(request.Arguments))
+	}
+	byVal := request.Arguments[1]
+	if byVal.ByReference || byVal.Reference != nil {
+		return runtime.Variant{}, fmt.Errorf("ByVal snapshot unexpectedly carries a reference: %#v", byVal)
+	}
+	h.byValBefore = byVal.Value.Clone()
+	first, firstOK := request.Arguments[0].Reference.(runtime.DispatchReferenceIdentity)
+	last, lastOK := request.Arguments[3].Reference.(runtime.DispatchReferenceIdentity)
+	h.aliasObserved = firstOK && lastOK && first.DispatchReferenceIdentity() == last.DispatchReferenceIdentity()
+	if !h.aliasObserved {
+		return runtime.Variant{}, fmt.Errorf("ByRef arguments do not share caller storage identity")
+	}
+	if err := request.Arguments[0].Reference.Write(runtime.Long(31)); err != nil {
+		return runtime.Variant{}, err
+	}
+	h.byValAfter = request.Arguments[1].Value.Clone()
+	if before, _ := h.byValBefore.Int64(); before != 3 {
+		return runtime.Variant{}, fmt.Errorf("ByVal snapshot before ByRef write = %d, want 3", before)
+	}
+	if after, _ := h.byValAfter.Int64(); after != 3 {
+		return runtime.Variant{}, fmt.Errorf("ByVal snapshot changed after ByRef write = %d, want 3", after)
+	}
+	if err := request.Arguments[3].Reference.Write(runtime.Long(42)); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Empty(), nil
+}
+
+func TestExternalMixedByValSnapshotIsolatedFromRepeatedByRefAliases(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-BYVAL-SNAPSHOT-BYREF-ALIASES}", Version: "1.0", LCID: "0"},
+		Name: "ExternalByValSnapshotByRefAliases",
+		Types: []typelib.Type{{
+			Name: "IMixedSnapshotAliasWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{
+					{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+					{Name: "snapshot", Type: "Long", Direction: typelib.DirectionIn},
+					{Name: "middle", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+					{Name: "last", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &mixedByValSnapshotAndByRefAliasDispatchHost{}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sharedValue", runtime.Long(3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("host.Mutate sharedValue, snapshot:=sharedValue, last:=sharedValue")); err != nil {
+		t.Fatalf("execute mixed ByVal/ByRef call: %v", err)
+	}
+	if !host.aliasObserved {
+		t.Fatal("host did not observe aliased ByRef references")
+	}
+	arguments := host.request.Arguments
+	if len(arguments) != 4 || arguments[0].Reference == nil || arguments[0].Named ||
+		arguments[1].ByReference || arguments[1].Reference != nil || !arguments[1].Named ||
+		!arguments[2].Missing || arguments[2].Value.Kind() != runtime.MissingKind ||
+		arguments[3].Reference == nil || !arguments[3].Named {
+		t.Fatalf("mixed dispatch argument slots = %#v", arguments)
+	}
+	value, err := ctx.Resolve("sharedValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("caller variable after aliased ByRef writes = %d, want 42", got)
+	}
+}
