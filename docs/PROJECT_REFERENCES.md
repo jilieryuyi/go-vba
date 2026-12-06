@@ -55,3 +55,15 @@ The interpreter runtime exposes `EvaluationContext.InvokeReferencedPublicProcedu
 
 The existing `InvokeReferencedPublicProcedure` API remains as a one-hop compatibility wrapper. The path API rejects empty paths, missing aliases, closed contexts, and repeated project contexts (reference cycles). This is a runtime/host API contract, not proof that dotted source expressions such as `BridgeAlias.OwnerAlias.Api.Answer()` are fully bound by the parser and evaluator.
 
+## Qualified project type syntax
+
+The parser now preserves project-qualified type references in the AST instead of collapsing dotted names into an unqualified identifier:
+
+- `Library.Widget` represents the exposed Class shorthand.
+- `Library.Types.Customer` represents a type exported from a named module.
+- `BridgeAlias.OwnerAlias.Types.Customer` preserves a multi-hop alias path.
+
+`ProjectReferenceResolver.ResolveQualifiedTypeReference` resolves these AST references through the existing export graph and returns the declaring project's original type identity. Project semantic analysis now diagnoses unresolved or inaccessible qualified type references at the source span.
+
+This slice covers parsing and project-level semantic validation. It does not yet make qualified types executable in local variable allocation, assignment conversion, object construction, or cross-project ByRef/ByVal/return marshalling. Those interpreter paths must consume the resolved declaration identity before this can be considered end-to-end source support.
+
