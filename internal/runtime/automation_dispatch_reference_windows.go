@@ -138,3 +138,30 @@ func (reference *NativeAutomationDispatchReference) Close() error {
 	runtime.KeepAlive(reference)
 	return nil
 }
+
+
+// QueryInterfaceUnknown requests IID_IUnknown and returns a separately owned
+// IUnknown wrapper. The caller must Close the returned wrapper.
+func (reference *NativeAutomationDispatchReference) QueryInterfaceUnknown() (*NativeAutomationUnknownReference, error) {
+	if reference == nil { return nil, fmt.Errorf("nil IDispatch reference") }
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed || reference.pointer == 0 { return nil, fmt.Errorf("IDispatch reference is closed") }
+	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDUnknown)
+	if err != nil { return nil, err }
+	runtime.KeepAlive(reference)
+	return &NativeAutomationUnknownReference{pointer: pointer}, nil
+}
+
+// QueryInterfaceDispatch requests IID_IDispatch and returns a separately owned
+// IDispatch wrapper. The caller must Close the returned wrapper.
+func (reference *NativeAutomationDispatchReference) QueryInterfaceDispatch() (*NativeAutomationDispatchReference, error) {
+	if reference == nil { return nil, fmt.Errorf("nil IDispatch reference") }
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed || reference.pointer == 0 { return nil, fmt.Errorf("IDispatch reference is closed") }
+	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDDispatch)
+	if err != nil { return nil, err }
+	runtime.KeepAlive(reference)
+	return &NativeAutomationDispatchReference{pointer: pointer}, nil
+}
