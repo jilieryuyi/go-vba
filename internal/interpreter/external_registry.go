@@ -969,22 +969,31 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				interfaceBases := make([]string, 0, len(externalType.ImplementedInterfaces))
 				interfaceBaseIdentities := make([]string, 0, len(externalType.ImplementedInterfaces))
 				seenBases := make(map[string]bool)
+				seenBaseNames := make(map[string]bool)
 				sourceInterfaces := make([]string, 0, len(externalType.SourceInterfaces)+len(externalType.SourceInterfaceRefs))
 				sourceInterfaceIdentities := make([]string, 0, len(externalType.SourceInterfaces)+len(externalType.SourceInterfaceRefs))
 				seenSources := make(map[string]bool)
+				seenSourceNames := make(map[string]bool)
 				addSource := func(reference typelib.TypeReference) error {
 					target, err := resolveInterfaceReference(library, reference, "CoClass "+externalType.Name)
 					if err != nil { return err }
 					if !target.SourceInterface {
 						return fmt.Errorf("external type library registration: CoClass %s references non-source interface %q as a source interface", externalType.Name, reference.Name)
 					}
-					key := normalizeIdentifier(target.Name)
-					if seenSources[key] {
+					identityKey := typeIdentityFor(target)
+					if identityKey == "" {
+						return fmt.Errorf("external type library registration: unable to identify source interface %q", target.Name)
+					}
+					if seenSources[identityKey] {
 						return fmt.Errorf("external type library registration: CoClass %s repeats source interface %s", externalType.Name, target.Name)
 					}
-					seenSources[key] = true
-					sourceInterfaces = append(sourceInterfaces, target.Name)
-					sourceInterfaceIdentities = append(sourceInterfaceIdentities, typeIdentityFor(target))
+					seenSources[identityKey] = true
+					nameKey := normalizeIdentifier(target.Name)
+					if !seenSourceNames[nameKey] {
+						seenSourceNames[nameKey] = true
+						sourceInterfaces = append(sourceInterfaces, target.Name)
+					}
+					sourceInterfaceIdentities = append(sourceInterfaceIdentities, identityKey)
 					return nil
 				}
 				for _, implemented := range externalType.ImplementedInterfaces {
@@ -996,13 +1005,20 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 						continue
 					}
 					baseKey := normalizeIdentifier(target.Name)
-					if baseKey == normalizeIdentifier(baseType) && externalType.Kind == typelib.KindCoClass { continue }
-					if seenBases[baseKey] {
+					targetIdentity := typeIdentityFor(target)
+					if targetIdentity == "" {
+						return fmt.Errorf("external type library registration: unable to identify implemented interface %q", target.Name)
+					}
+					if targetIdentity == baseIdentity && externalType.Kind == typelib.KindCoClass { continue }
+					if seenBases[targetIdentity] {
 						return fmt.Errorf("external type library registration: %s repeats implemented interface %s", externalType.Name, target.Name)
 					}
-					seenBases[baseKey] = true
-					interfaceBases = append(interfaceBases, baseKey)
-					interfaceBaseIdentities = append(interfaceBaseIdentities, typeIdentityFor(target))
+					seenBases[targetIdentity] = true
+					if !seenBaseNames[baseKey] {
+						seenBaseNames[baseKey] = true
+						interfaceBases = append(interfaceBases, baseKey)
+					}
+					interfaceBaseIdentities = append(interfaceBaseIdentities, targetIdentity)
 				}
 				for _, reference := range externalType.SourceInterfaceRefs {
 					if err := addSource(reference); err != nil { return err }
