@@ -3504,3 +3504,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_SET_SUCCESS_OWNERSHIP.md`.
 - Actions run `47662837838` completed before runner allocation; Linux and Windows both report `runner_id=0` and `steps=[]`. No Go tests ran.
 - Next: test replacement of an existing indexed object value and verify displaced reference release; then cover Property Set/Let dispatch distinction and failed argument-binding atomicity.
+
+## 2026-12-06 continuation — indexed object replacement
+
+- Added `TestIndexedPropertySetReplacementReleasesDisplacedObject` in commit `f5d4ec53`.
+- The test replaces the sink's existing object with a second object obtained from a Property Get. It verifies the displaced object's reference is released so only its source variable remains, and the replacement has source + factory + sink ownership.
+- Both objects are checked for balanced AddRef/Release after context teardown.
+- Actions run `47663006876` failed before runner allocation on Linux and Windows (`runner_id=0`, `steps=[]`); no Go tests ran.
+- Next: strengthen dispatch coverage for Property Set versus Property Let with object and scalar values, and add an ownership case for setter argument-binding failure.
