@@ -1,5 +1,16 @@
 ## 2026-12-07 continuation — Type Library cache load coalescing
 
+- `CachingProvider` now coalesces concurrent misses for the same Type Library identity and cache generation into one underlying provider load; each caller receives an isolated clone.
+- Waiters can cancel independently. `Invalidate`/`Clear` generation fencing prevents stale in-flight loads from repopulating or overwriting newer cache state. Errors and invalid snapshots remain uncached.
+- Added deterministic tests for 16 concurrent callers sharing one provider load and for canceling a waiter without canceling the leader.
+- Commits: `2eda4ed6`, `b6cee50c`, `98a1be14`, `08b30640`, `3c1a20f2`, `5b67d4f6` (devlog), `5ebd0430` (status), `9ccdd5c2` (handoff).
+- Not execution-verified. The push workflow query returned no run for the new commit; no Go test/race/vet result is claimed.
+- Next: resume the Host indexed-property l-value panic-unwind and cleanup-retry chain, then verify the accumulated changes on a functioning Go 1.23 runner.
+
+---
+
+## 2026-12-07 continuation — Type Library cache load coalescing
+
 - `CachingProvider` now coalesces concurrent misses for the same Type Library identity and cache generation into one underlying provider load; each caller still receives an isolated clone.
 - Waiters can cancel independently. `Invalidate`/`Clear` generation fencing prevents stale in-flight loads from repopulating or overwriting newer cache state. Errors and invalid snapshots remain uncached.
 - Added `TestCachingProviderCoalescesConcurrentMisses` with a blocked leader and deterministic follower-join synchronization.
