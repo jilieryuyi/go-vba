@@ -4285,3 +4285,8 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Devlog: `docs/DEVLOG_2026-12-07_DEPENDENCY_OWNERSHIP_RACES.md` (commit `da7091a6c0c74b5aba51e070131ac29734459fb9`).
 - Verification remains pending: no local Go execution; recent Actions jobs failed at runner allocation (`runner_id=0`, no steps), not in Go tests.
 - Next: race complete dependency-group transfer against OwnAfter, then add a post-operation dependency ownership invariant test.
+
+### CI observation for ownership-race test commit
+
+- Workflow run `47706565468` for test commit `60d0a317` failed before execution: both Go 1.23 jobs report `runner_id=0` and empty step lists. No test result was produced.
+- The current main HEAD `fdc0cb266bac76ff49b603a69904b9b8c6f91cc4` has a queued workflow run `47706623398`; check this run before treating the branch as verified.
