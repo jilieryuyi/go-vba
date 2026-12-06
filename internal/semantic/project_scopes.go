@@ -20,6 +20,7 @@ type ProjectScopes struct {
 	Modules         map[string]*Scope
 	Procedures      map[*ast.ProcedureDeclaration]*Scope
 	Types           map[*ast.UserTypeDeclaration]*Scope
+	TypeRegistry    *TypeRegistry
 	ModuleOptions   map[string]ModuleOptions
 }
 
@@ -135,6 +136,11 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 		}
 	}
 	result.bindDeclaredTypes()
+	registry, err := buildTypeRegistry(result)
+	if err != nil {
+		return nil, err
+	}
+	result.TypeRegistry = registry
 	return result, nil
 }
 
