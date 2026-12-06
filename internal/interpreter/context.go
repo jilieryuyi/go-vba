@@ -4441,7 +4441,8 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 							if continuationErr := c.executeWithGoSubFrames(continuation, cursor); continuationErr != nil {
 								var exit *controlFlowSignal
 								if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
-									return nil
+										cursor.frames = nil
+										return nil
 								}
 								return continuationErr
 							}
@@ -4548,6 +4549,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 						if continuationErr := c.executeWithGoSubFrames(continuation, cursor); continuationErr != nil {
 							var exit *controlFlowSignal
 							if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
+								cursor.frames = nil
 								return nil
 							}
 							return continuationErr
@@ -4644,6 +4646,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 				if err := c.executeWithGoSubFrames(continuation, cursor); err != nil {
 					var exit *controlFlowSignal
 					if allowExit && errors.As(err, &exit) && exit.target == exitTarget {
+						cursor.frames = nil
 						return nil
 					}
 					var nested *resumeContinuationError
