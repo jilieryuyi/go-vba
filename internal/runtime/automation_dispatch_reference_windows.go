@@ -25,7 +25,7 @@ type NativeAutomationDispatchReference struct {
 	closed  bool
 	closing bool
 	activeCalls int
-	registeredScope *AutomationResourceScope
+	registered bool
 	registering bool
 }
 
@@ -103,7 +103,7 @@ func (reference *NativeAutomationDispatchReference) Register(scope *AutomationRe
 		reference.mu.Unlock()
 		return fmt.Errorf("IDispatch reference is closed")
 	}
-	if reference.registering || reference.registeredScope != nil {
+	if reference.registering || reference.registered {
 		reference.mu.Unlock()
 		return fmt.Errorf("COM reference is already registered with an Automation resource scope")
 	}
@@ -121,7 +121,7 @@ func (reference *NativeAutomationDispatchReference) Register(scope *AutomationRe
 	// inside the closed scope. Retain the scope association while the wrapper
 	// remains live; a successful immediate cleanup has already closed it.
 	if !reference.closed && reference.pointer != 0 {
-		reference.registeredScope = scope
+		reference.registered = true
 	}
 	reference.mu.Unlock()
 	return err
