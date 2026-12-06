@@ -107,3 +107,12 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - Tightened interface-role checks so a canonical interface identity cannot be accepted in both ordinary and source-interface collections.
 - Commits: `eaff39c6`, `1f8e19b2`, `07c53570`.
 - CI run `47589415399` failed in both Windows and Go test jobs; GitHub again returned no step summaries or downloadable logs. Cause remains unknown and this batch is not verified.
+
+## Shared identity-aware Type Library reference resolver
+
+- Added `resolveRegisteredTypeReference` in `internal/interpreter/external_type_resolver.go` and switched CoClass interface resolution to use it.
+- Local references resolve only within the declaring library. Qualified external references must match an entry in the declaring library's `References` list and an exact registered library identity.
+- The resolver rejects missing libraries/types, ambiguous same-name declarations within one library, and registry entries whose map key disagrees with the canonical identity recomputed from the type definition.
+- No global name-only fallback is permitted; the returned type is cloned so callers cannot mutate the registered definition.
+- Added tests for local and qualified resolution, unreferenced libraries, missing types, ambiguity, and inconsistent identity keys.
+- Commits: `a9588676`, `6510108f`, `737e90d6`.
