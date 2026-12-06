@@ -14448,3 +14448,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: interface/helper `f4d908bd`; tests `34a5182f`; panic containment `ed5bd0b0`; identity canonicalization `9805f7a1`; panic regression `0a14c3e8`; protocol docs `a3a32a1a96531bbb891baaf8904f9da3ccf9e2b6`.
 - This interface is not yet wired into Session/interpreter invocation. No automatic VBA replay is allowed. A production adapter must implement durable atomic reservation and publication; Memory registry is not durable.
 - No local Go compilation, gofmt, unit, or race test is claimed.
+
+
+## 2026-12-07 continuation — irreversible CommitDecided recovery
+
+- 修复事务恢复状态机的不可逆性漏洞：此前 CommitDecided -> Unknown -> Aborted 可以通过状态转换校验，可能把已经作出提交决定的事务错误宣告为 Aborted。
+- HostArgumentTransactionResolution 新增单调字段 CommitDecisionRecorded；进入 CommitDecided 时置位，转入 Unknown 后保留。带有该标记的 Unknown 只能恢复为 Committed，不能转为 Aborted。
+- 保留尚未作出提交决定的 Prepared -> Unknown -> Aborted 路径。
+- 新增回归测试覆盖提交决定保留、Unknown 后拒绝 Aborted、Unknown 后允许 Committed，以及 Prepared 未提交决定时仍可 Aborted。
+- 提交：状态字段 e2cf80b7；状态机约束 9e700332；回归测试 f5f8ce9a；开发记录 3d9733cd。
+- 持久化 Adapter 必须将该字段与状态转换原子持久化。迁移时，旧记录若 State=CommitDecided 必须视为标记为 true；无法证明来源的旧 Unknown 记录必须保守处理，不能擅自判定为 Aborted。
+- 尚未取得真实 Go Runner 执行结果；不宣称 gofmt、go test、race 或 vet 已通过。
