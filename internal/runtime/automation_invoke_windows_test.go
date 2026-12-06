@@ -193,3 +193,68 @@ func TestOLEDateRejectsValuesOutsideAutomationRange(t *testing.T) {
 		}
 	}
 }
+
+
+func TestCompleteNativeEXCEPINFOFailedDeferredFillRemainsCleanupOwned(t *testing.T) {
+	originalFill := deferredEXCEPInfoFillCall
+	defer func() { deferredEXCEPInfoFillCall = originalFill }()
+	allocate := func(value string) uintptr {
+		native, err := AllocNativeAutomationBSTR(NewAutomationBSTR(value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pointer, err := native.TransferToVariant()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pointer
+	}
+	calls := 0
+	deferredEXCEPInfoFillCall = func(callback, pointer uintptr) uintptr {
+		calls++
+		if callback != 0x1234 {
+			t.Fatalf("deferred callback=%#x, want 0x1234", callback)
+		}
+		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(pointer))
+		info.bstrSource = allocate("fixture.source")
+		info.bstrDescription = allocate("deferred failure")
+		info.bstrHelpFile = allocate("fixture.chm")
+		info.wCode = 17
+		info.scode = -2147352567
+		return uintptr(uint32(0x80004005))
+	}
+	var info nativeEXCEPINFOLayout
+	info.pfnDeferredFillIn = 0x1234
+	var scope AutomationResourceScope
+	if _, err := scope.Own(func() error { return clearNativeEXCEPINFO(&info) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := completeNativeEXCEPINFO(&info); err == nil {
+		t.Fatal("deferred fill unexpectedly succeeded")
+	}
+	if info.pfnDeferredFillIn != 0 {
+		t.Fatalf("deferred callback pointer=%#x, want cleared one-shot pointer", info.pfnDeferredFillIn)
+	}
+	if calls != 1 {
+		t.Fatalf("deferred callback calls=%d, want 1", calls)
+	}
+	if err := completeNativeEXCEPINFO(&info); err != nil {
+		t.Fatalf("second completion should be a no-op: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("deferred callback invoked again: calls=%d", calls)
+	}
+	copied, err := copyNativeEXCEPINFO(&info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied.Source != "fixture.source" || copied.Description != "deferred failure" || copied.HelpFile != "fixture.chm" || copied.Code != 17 || copied.SCODE != -2147352567 {
+		t.Fatalf("copied deferred EXCEPINFO = %#v", copied)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope cleanup of partially filled EXCEPINFO: %v", err)
+	}
+	if info.bstrSource != 0 || info.bstrDescription != 0 || info.bstrHelpFile != 0 {
+		t.Fatal("scope did not release BSTRs populated by failed deferred fill")
+	}
+}
