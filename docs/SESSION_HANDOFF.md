@@ -2955,3 +2955,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added the duplicate-alias scope note to `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md` (commit `6c6ef628`) and README index (commit `7934eb75`).
 - Validation pending; no local Go execution. Obtain actionable CI step output before treating the new regression tests as passing.
 - Next: verify named-first slot order with aliases, omitted Optional index placeholders in mixed calls, and alias behavior when one argument is parenthesized (temporary) while the other is a true ByRef alias.
+
+---
+
+## 2026-12-06 continuation — parenthesized actual isolation beside true indexed ByRef alias
+
+- Added `TestIndexedPropertyLetParenthesizedAndTrueByRefSlotsRemainDistinct` and `TestIndexedPropertySetParenthesizedAndTrueByRefSlotsRemainDistinct` in commit `f8e1503e`.
+- The same caller variable is supplied twice: the first actual is parenthesized (temporary), while the second is a true ByRef actual. Both formals start with equal values but must not share storage.
+- Assertions distinguish the two cells: the parenthesized formal mutates only its temporary; the true ByRef formal updates caller storage to 15. Property Let checks stored value 22; Property Set checks stored index 21 and object identity.
+- Recorded in `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md` (commit `39283069`).
+- Validation pending; prior Actions jobs fail before reporting steps. Do not infer source-level failure or success from empty job metadata.
+- Next: run a local Go 1.23 focused test if an execution environment is available; otherwise keep tests unverified and continue with the next edge-case matrix.
