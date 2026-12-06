@@ -1509,3 +1509,65 @@ func TestCloneOwnedObjectReferencesClosesLeaseReturnedWithRetainError(t *testing
 		t.Fatalf("partial lease close calls = %d, want 1", lease.closed)
 	}
 }
+
+
+func TestSetFieldRetainsReplacementAndReleasesPreviousObject(t *testing.T) {
+	state := &ownedVariantObjectState{}
+	record := UserDefinedValue("Record", map[string]Variant{
+		"Payload": ObjectValue(&ownedVariantObject{state: state}),
+	})
+	owned, err := CloneOwnedObjectReferences(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := owned.SetField("payload", ObjectValue(&ownedVariantObject{state: state})); err != nil {
+		t.Fatal(err)
+	}
+	if state.clones != 2 {
+		t.Fatalf("object retains = %d, want original and replacement", state.clones)
+	}
+	if state.releases != 1 {
+		t.Fatalf("old object releases after replacement = %d, want 1", state.releases)
+	}
+	if err := CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatal(err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("total object releases = %d, want 2", state.releases)
+	}
+}
+
+func TestSetFieldRetainFailureLeavesPreviousObjectUntouched(t *testing.T) {
+	state := &ownedVariantObjectState{}
+	record := UserDefinedValue("Record", map[string]Variant{
+		"Payload": ObjectValue(&ownedVariantObject{state: state}),
+	})
+	owned, err := CloneOwnedObjectReferences(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retainErr := errors.New("replacement object clone failed")
+	if err := owned.SetField("Payload", ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); !errors.Is(err, retainErr) {
+		t.Fatalf("SetField error = %v, want %v", err, retainErr)
+	}
+	if state.releases != 0 {
+		t.Fatalf("old object releases after failed replacement = %d, want 0", state.releases)
+	}
+	stored, err := owned.Field("Payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := stored.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := object.(*ownedVariantObject); !ok {
+		t.Fatalf("stored field object has type %T, want previous owned object", object)
+	}
+	if err := CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatal(err)
+	}
+	if state.releases != 1 {
+		t.Fatalf("old object releases after final close = %d, want 1", state.releases)
+	}
+}
