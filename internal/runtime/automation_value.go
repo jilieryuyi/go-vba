@@ -71,7 +71,9 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 		for i := range items {
 			item, err := CloneOwnedAutomationValue(items[i])
 			if err != nil {
-				_ = CloseOwnedAutomationValue(AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: cloned[:i], Bounds: prefixArrayBounds(value.Bounds, i)})
+				for j := i - 1; j >= 0; j-- {
+					_ = CloseOwnedAutomationValue(cloned[j])
+				}
 				return AutomationValue{}, fmt.Errorf("clone Automation array element %d: %w", i, err)
 			}
 			cloned[i] = item
