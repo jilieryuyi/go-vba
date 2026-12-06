@@ -696,7 +696,9 @@ func (c *EvaluationContext) DeclareConstant(name string, value runtime.Variant) 
 	if c == nil {
 		return ErrInvalidAssignment
 	}
-	if err := c.ensureOpen(); err != nil { return err }
+	if err := c.ensureOpen(); err != nil {
+		return err
+	}
 	return c.Variables.Declare(name, value, true)
 }
 
@@ -787,7 +789,9 @@ func (c *EvaluationContext) Evaluate(expression ast.Expression) (runtime.Variant
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
-	if err := c.ensureOpen(); err != nil { return runtime.Variant{}, err }
+	if err := c.ensureOpen(); err != nil {
+		return runtime.Variant{}, err
+	}
 	return EvaluateExpressionWithCallAndMember(expression, c.Resolve, c.Options, c.evaluateCall, c.evaluateModuleMember)
 }
 
@@ -1773,7 +1777,9 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	if c == nil || module == nil {
 		return ErrUnknownProcedure
 	}
-	if err := c.ensureOpen(); err != nil { return err }
+	if err := c.ensureOpen(); err != nil {
+		return err
+	}
 	moduleKey := normalizeIdentifier(module.Name)
 	if moduleKey == "" {
 		moduleKey = fmt.Sprintf("__anonymous_module_%d", c.moduleSequence+1)
@@ -2016,7 +2022,9 @@ func (c *EvaluationContext) ExecuteModule(moduleName string, statements []ast.St
 	if c == nil {
 		return ErrUnknownProcedure
 	}
-	if err := c.ensureOpen(); err != nil { return err }
+	if err := c.ensureOpen(); err != nil {
+		return err
+	}
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
@@ -3008,7 +3016,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 }
 
 func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
-	if err := c.ensureOpen(); err != nil { return err }
+	if err := c.ensureOpen(); err != nil {
+		return err
+	}
 	if c == nil || statement == nil {
 		return ErrUnsupportedStatement
 	}
@@ -5032,7 +5042,9 @@ func caseComparisonOperator(kind token.Kind) (runtime.ComparisonOperator, error)
 }
 
 func (c *EvaluationContext) Execute(statements []ast.Statement) error {
-	if err := c.ensureOpen(); err != nil { return err }
+	if err := c.ensureOpen(); err != nil {
+		return err
+	}
 	return c.executeWithGoSubFrames(statements, &goSubFrameCursor{})
 }
 
