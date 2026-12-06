@@ -66,6 +66,32 @@ func nativeFixtureQueryInterface(this, iid, result uintptr) uintptr {
 	return nativeFixtureSOK
 }
 
+func nativeFixtureUnknownQueryInterface(this, iid, result uintptr) uintptr {
+	if result != 0 { *(*uintptr)(unsafe.Pointer(result)) = 0 }
+	if iid == 0 || result == 0 { return nativeFixtureENoInterface }
+	requested := *(*nativeCOMGUID)(unsafe.Pointer(iid))
+	if requested != nativeCOMIIDUnknown { return nativeFixtureENoInterface }
+	object := nativeFixtureObject(this)
+	object.references++
+	*(*uintptr)(unsafe.Pointer(result)) = this
+	return nativeFixtureSOK
+}
+
+var nativeAutomationUnknownFixtureVTable = [...]uintptr{
+	syscall.NewCallback(nativeFixtureUnknownQueryInterface),
+	syscall.NewCallback(nativeFixtureAddRef),
+	syscall.NewCallback(nativeFixtureRelease),
+}
+
+func newNativeAutomationUnknownFixture(state *nativeAutomationDispatchFixtureState) *nativeAutomationDispatchFixtureObject {
+	object := &nativeAutomationDispatchFixtureObject{
+		vtable: uintptr(unsafe.Pointer(&nativeAutomationUnknownFixtureVTable[0])),
+		references: 1,
+	}
+	nativeAutomationDispatchFixtureStates.Store(uintptr(unsafe.Pointer(object)), state)
+	return object
+}
+
 func nativeFixtureAddRef(this uintptr) uintptr {
 	object := nativeFixtureObject(this)
 	object.references++
@@ -1634,6 +1660,58 @@ func TestNativeAutomationQueryInterfaceFailureReleasesUnexpectedOutput(t *testin
 	}
 	if unknown.Pointer() != pointer || object.references != 2 {
 		t.Fatalf("after failed QI cleanup: pointer=%#x refs=%d, want pointer %#x refs=2", unknown.Pointer(), object.references, pointer)
+	}
+	if err := unknown.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
+	runtime.KeepAlive(unknown)
+	runtime.KeepAlive(object)
+}
+
+
+func TestNativeAutomationUnknownOnlyInterfaceRejectsQueryInterfaceDispatch(t *testing.T) {
+	object := newNativeAutomationUnknownFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	unknown, err := NewNativeAutomationUnknownReference(pointer)
+	if err != nil { t.Fatal(err) }
+	if object.references != 2 { t.Fatalf("initial references=%d, want 2", object.references) }
+
+	if _, err := unknown.QueryInterfaceDispatch(); err == nil || !strings.Contains(err.Error(), "QueryInterface failed") {
+		t.Fatalf("QueryInterfaceDispatch error=%v, want E_NOINTERFACE", err)
+	}
+	if unknown.Pointer() != pointer || object.references != 2 {
+		t.Fatalf("after unsupported QI: pointer=%#x refs=%d, want pointer %#x refs=2", unknown.Pointer(), object.references, pointer)
+	}
+	unknownAgain, err := unknown.QueryInterfaceUnknown()
+	if err != nil { t.Fatalf("QueryInterfaceUnknown: %v", err) }
+	if unknownAgain.Pointer() != pointer || object.references != 3 {
+		t.Fatalf("IUnknown QI pointer=%#x refs=%d, want pointer %#x refs=3", unknownAgain.Pointer(), object.references, pointer)
+	}
+	if err := unknownAgain.Close(); err != nil { t.Fatal(err) }
+	if err := unknown.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
+	runtime.KeepAlive(unknownAgain)
+	runtime.KeepAlive(unknown)
+	runtime.KeepAlive(object)
+}
+
+func TestNativeAutomationQueryInterfaceRejectsSuccessWithNullOutput(t *testing.T) {
+	object := newNativeAutomationUnknownFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	unknown, err := NewNativeAutomationUnknownReference(pointer)
+	if err != nil { t.Fatal(err) }
+	original := nativeCOMQueryInterfaceCall
+	defer func() { nativeCOMQueryInterfaceCall = original }()
+	nativeCOMQueryInterfaceCall = func(function, receiver, iid, result uintptr) uintptr {
+		*(*uintptr)(unsafe.Pointer(result)) = 0
+		return nativeFixtureSOK
+	}
+	if _, err := unknown.QueryInterfaceUnknown(); err == nil || !strings.Contains(err.Error(), "succeeded with NULL interface") {
+		t.Fatalf("QueryInterfaceUnknown error=%v, want successful NULL output error", err)
+	}
+	if unknown.Pointer() != pointer || object.references != 2 {
+		t.Fatalf("source after malformed QI: pointer=%#x refs=%d, want pointer %#x refs=2", unknown.Pointer(), object.references, pointer)
 	}
 	if err := unknown.Close(); err != nil { t.Fatal(err) }
 	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
