@@ -788,18 +788,6 @@ func TestCallerHandlerReceivesErrorAfterNestedCalleeHandlesItsOwnError(t *testin
 		t.Fatal("caller handler should be inactive after its Resume Next")
 	}
 
-	for name, want := range map[string]string{
-		"secondErrorSource": "second.source",
-		"secondErrorDescription": "second failure",
-	} {
-		value, err := ctx.Evaluate(parseExpressionForContext(name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, valueErr := value.Text(); valueErr != nil || got != want {
-			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
-		}
-	}
 	if ctx.errState.number != 0 || ctx.errState.description != "" {
 		t.Fatalf("Err properties after caller Resume Next = (%d, %q), want cleared", ctx.errState.number, ctx.errState.description)
 	}
@@ -2977,6 +2965,20 @@ func TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
+
+	for name, want := range map[string]string{
+		"secondErrorSource": "second.source",
+		"secondErrorDescription": "second failure",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+
 	if ctx.errState.number != 0 || ctx.errState.description != "" {
 		t.Fatalf("Err state after successful Resume Next = (%d, %q), want cleared",
 			ctx.errState.number, ctx.errState.description)
