@@ -436,3 +436,19 @@ func TestNestedArrayObjectLeaseReleasesClassInstanceReference(t *testing.T) {
 	if instance.references != 0 || !instance.disposed { t.Fatal("closing an owned array did not release its nested class instance lease") }
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+func TestContextCloseReleasesSelfReferenceWithoutReentrantDeadlock(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	if err := ctx.RegisterBuiltinFunction("MarkSelfReferenceTermination", func([]runtime.Variant) (runtime.Variant, error) { terminationCalls++; return runtime.Empty(), nil }); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "SelfReferencingClass", Kind: ast.ClassModule, Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("MarkSelfReferenceTermination()")},
+	}}); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New SelfReferencingClass"))
+	if err != nil { t.Fatal(err) }
+	object, _ := value.Object()
+	instance := object.(*classInstance)
+	if err := instance.fields.Declare("selfReference", runtime.ObjectValue(instance), false); err != nil { t.Fatal(err) }
+	if instance.references != 1 { t.Fatalf("self reference count = %d, want 1", instance.references) }
+	if err := ctx.Close(); err != nil { t.Fatalf("Close: %v", err) }
+	if !instance.disposed || instance.references != 0 || terminationCalls != 1 { t.Fatalf("self-reference cleanup: disposed=%v refs=%d terminate=%d", instance.disposed, instance.references, terminationCalls) }
+}
