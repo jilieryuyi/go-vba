@@ -197,3 +197,15 @@ The registry is a primitive, not yet connected to the existing invocation pipeli
 `HostArgumentTransactionRegistryResolver` adapts a `HostArgumentTransactionOperationRegistry` to `HostArgumentTransactionRecovery`. Its Resolve method validates through the registry's exact ID/fingerprint lookup and propagates context cancellation. It does not invoke VBA, begin a Host transaction, stage values, commit, or replay writes.
 
 This is a composition utility, not a durable implementation. With `MemoryHostArgumentTransactionOperationRegistry`, it can resolve only while the process and in-memory records remain alive. A production adapter must supply a durable registry and separately implement the atomic publication protocol described above. The resolver is not automatically installed on existing coordinators or Sessions.
+
+
+## 14. Validated operation request envelope (implemented foundation)
+
+`HostArgumentTransactionOperationRequest` packages the caller-supplied OperationID with the coordinator/domain/operation kind, declared locations, adapter-canonical metadata, and computed fingerprint.
+
+- `NewHostArgumentTransactionOperationRequest` computes the fingerprint using the existing canonical helper and validates the ID/domain binding format.
+- `Validate` recomputes the fingerprint before use. If callers mutate the exported metadata or location list after construction, the request is rejected rather than silently using a stale fingerprint.
+- `Reserve` delegates the exact domain/ID/fingerprint tuple to an operation registry and returns its `created` result. Repeated reservations converge on the existing record.
+- `Resolve` delegates to a recovery capability and remains read-only with respect to VBA execution and Host business data.
+
+The request envelope does not execute a procedure and is not a substitute for an idempotent coordinator Begin. The caller must ensure metadata is canonical and must reuse the same OperationID only for the same logical operation. The exported slices mean the value is immutable by convention; validation detects content changes before Reserve/Resolve.
