@@ -219,3 +219,47 @@ func TestAutomationResourceSameScopeTransferRejectsClosingScope(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAutomationResourceTransferRejectsActiveSourceUse(t *testing.T) {
+	var source, target AutomationResourceScope
+	var cleanupCalls atomic.Int32
+	resource, err := source.Own(func() error {
+		cleanupCalls.Add(1)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := source.BeginUse()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := resource.TransferTo(&target); err == nil {
+		t.Fatal("transfer succeeded while source scope had an active use")
+	}
+	if len(source.resources) != 1 || source.resources[0] != resource || len(target.resources) != 0 {
+		t.Fatal("rejected transfer changed resource ownership")
+	}
+	if cleanupCalls.Load() != 0 {
+		t.Fatal("rejected transfer ran cleanup")
+	}
+	release()
+	if err := resource.TransferTo(&target); err != nil {
+		t.Fatalf("transfer after source use release: %v", err)
+	}
+	if len(source.resources) != 0 || len(target.resources) != 1 || target.resources[0] != resource {
+		t.Fatal("successful transfer did not move the single cleanup obligation")
+	}
+	if err := source.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if cleanupCalls.Load() != 0 {
+		t.Fatal("source scope cleaned transferred resource")
+	}
+	if err := target.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if cleanupCalls.Load() != 1 {
+		t.Fatalf("cleanup calls = %d, want 1", cleanupCalls.Load())
+	}
+}
