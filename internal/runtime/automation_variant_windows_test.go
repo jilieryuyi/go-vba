@@ -629,3 +629,92 @@ func TestNativeAutomationVariantArgBufferDecimalSafeArrayRoundTrip(t *testing.T)
 		t.Fatalf("idempotent resource-scope Close: %v", err)
 	}
 }
+
+func TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure(t *testing.T) {
+	oldCreate, oldPut, oldDestroy, oldClear := safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall, variantClearCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall, variantClearCall = oldCreate, oldPut, oldDestroy, oldClear
+	}()
+	const arrayPointer = uintptr(0x771100)
+	createCalls, putCalls, destroyCalls := 0, 0, 0
+	safeArrayCreateCall = func(vt, dimensions, bounds uintptr) (uintptr, error) {
+		createCalls++
+		if vt != uintptr(AutomationVTVariant) || dimensions != 1 || bounds == 0 {
+			t.Errorf("SafeArrayCreate args vt=%#x dimensions=%d bounds=%#x", vt, dimensions, bounds)
+		}
+		return arrayPointer, nil
+	}
+	safeArrayPutElementCall = func(pointer, indices, value uintptr) uintptr {
+		putCalls++
+		if pointer != arrayPointer || indices == 0 || value == 0 {
+			t.Errorf("SafeArrayPutElement args pointer=%#x indices=%#x value=%#x", pointer, indices, value)
+		}
+		return 0
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		destroyCalls++
+		if pointer != arrayPointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", pointer, arrayPointer)
+		}
+		return 0
+	}
+	arrayClearCalls := 0
+	variantClearCall = func(address uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+		switch layout.vt {
+		case uint16(AutomationVTI4):
+			layout.vt = uint16(AutomationVTEmpty)
+			clear(layout.unionBytes())
+			return 0
+		case uint16(AutomationVTArray | AutomationVTVariant):
+			got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+			if got != arrayPointer {
+				t.Errorf("VariantClear SAFEARRAY pointer=%#x, want %#x", got, arrayPointer)
+			}
+			arrayClearCalls++
+			if arrayClearCalls == 1 {
+				return uintptr(uint32(0x80004005))
+			}
+			if hr := safeArrayDestroyCall(got); int32(uint32(hr)) < 0 {
+				return hr
+			}
+			layout.vt = uint16(AutomationVTEmpty)
+			clear(layout.unionBytes())
+			return 0
+		default:
+			t.Errorf("VariantClear unexpected VARTYPE %#x", layout.vt)
+			return uintptr(uint32(0x80004005))
+		}
+	}
+	values := []AutomationValue{
+		{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Value:   []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(9)}},
+			Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+		},
+		{VARTYPE: AutomationVTDecimal, Value: "1/2"}, // rejected after the first SAFEARRAY was transferred
+	}
+	var scope AutomationResourceScope
+	_, err := BuildNativeAutomationVariantArgBuffer(values, &scope)
+	if err == nil || !strings.Contains(err.Error(), "marshal native VARIANTARG 1") {
+		t.Fatalf("buffer build error=%v, want second-slot marshal failure", err)
+	}
+	if createCalls != 1 || putCalls != 1 {
+		t.Fatalf("SafeArrayCreate=%d SafeArrayPutElement=%d, want 1 each", createCalls, putCalls)
+	}
+	if arrayClearCalls != 1 || destroyCalls != 0 {
+		t.Fatalf("initial cleanup VariantClear=%d SafeArrayDestroy=%d, want 1 and 0 (failed VariantClear retains ownership)", arrayClearCalls, destroyCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope.Close should retry the buffer's failed VariantClear: %v", err)
+	}
+	if arrayClearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("after retry VariantClear=%d SafeArrayDestroy=%d, want 2 and 1", arrayClearCalls, destroyCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope.Close: %v", err)
+	}
+	if arrayClearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("cleanup repeated after success: VariantClear=%d SafeArrayDestroy=%d", arrayClearCalls, destroyCalls)
+	}
+}
