@@ -10,6 +10,9 @@ type MemberReader interface {
 
 // MemberInvoker exposes a callable method or indexed Property Get on a host
 // object. The adapter owns overload resolution and host-specific semantics.
+// Argument Variants are borrowed for the duration of the call. An adapter that
+// stores an argument beyond the call must clone its owned object references.
+// A returned Variant transfers its owned object references to the caller.
 type MemberInvoker interface {
 	InvokeMember(name string, arguments []Variant) (Variant, error)
 }
@@ -122,7 +125,9 @@ type NamedArgument struct {
 }
 
 // NamedMemberInvoker is the adapter contract for calls that may contain
-// named arguments. Implementations own parameter binding.
+// named arguments. Implementations own parameter binding. Argument Variants
+// are borrowed for the duration of the call; adapters that retain them must
+// clone owned object references. Returned Variant ownership transfers to the caller.
 // NamedMemberReader exposes indexed Property Get calls with named arguments.
 // Returned arguments contain updated values for ByRef parameters. When a
 // caller supplies an ArgumentReference, the interpreter stages its updates and
