@@ -11,6 +11,7 @@ type automationDispatchReferenceStub struct {
 	reads int
 	writes int
 	failWrite bool
+	failWriteAt int
 }
 
 func (r *automationDispatchReferenceStub) Read() (Variant, error) {
@@ -20,7 +21,7 @@ func (r *automationDispatchReferenceStub) Read() (Variant, error) {
 
 func (r *automationDispatchReferenceStub) Write(value Variant) error {
 	r.writes++
-	if r.failWrite {
+	if r.failWrite || r.failWriteAt == r.writes {
 		return errors.New("write rejected")
 	}
 	*r.value = value.Clone()
@@ -175,5 +176,46 @@ func TestBindAutomationDispatchReferencesContainsIdentityCallbackPanic(t *testin
 	)
 	if err == nil {
 		t.Fatal("identity callback panic unexpectedly escaped or was accepted")
+	}
+}
+
+
+func TestAutomationDispatchReferenceSetReportsCompensationFailure(t *testing.T) {
+	firstValue, secondValue := Long(1), Long(2)
+	// The first reference accepts its forward write but rejects the
+	// compensation write that follows the second reference's failure.
+	first := &automationDispatchReferenceStub{identity: "first", value: &firstValue, failWriteAt: 2}
+	second := &automationDispatchReferenceStub{identity: "second", value: &secondValue, failWrite: true}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(100 + binding.ArgumentIndex)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeErr := set.WriteBack()
+	if writeErr == nil {
+		t.Fatal("WriteBack unexpectedly succeeded despite write and compensation failures")
+	}
+	if !strings.Contains(writeErr.Error(), "compensation failures") ||
+		!strings.Contains(writeErr.Error(), "write rejected") {
+		t.Fatalf("WriteBack error = %v, want original write and compensation failures", writeErr)
+	}
+	if got, _ := firstValue.Int64(); got != 100 {
+		t.Fatalf("first caller value after failed compensation = %d, want visible partial value 100", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("second caller value after rejected write = %d, want original value 2", got)
+	}
+	if first.writes != 2 || second.writes != 1 {
+		t.Fatalf("write attempts = (%d, %d), want (2, 1)", first.writes, second.writes)
 	}
 }
