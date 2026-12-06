@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 )
@@ -11,6 +12,8 @@ import (
 type AutomationOwnedValue struct {
 	mu sync.Mutex
 	value AutomationValue
+	cleanup *AutomationResourceScope
+	resources []*AutomationResource
 	closed bool
 }
 
@@ -21,7 +24,11 @@ func AdoptAutomationOwnedValue(value AutomationValue) (*AutomationOwnedValue, er
 	if err := value.Validate(); err != nil {
 		return nil, fmt.Errorf("adopt Automation value: %w", err)
 	}
-	return &AutomationOwnedValue{value: value}, nil
+	scope, resources, err := automationValueCleanupScope(value)
+	if err != nil {
+		return nil, fmt.Errorf("adopt Automation value cleanup: %w", err)
+	}
+	return &AutomationOwnedValue{value: value, cleanup: scope, resources: resources}, nil
 }
 
 // NewAutomationOwnedValue creates an independent owner by cloning every
@@ -58,13 +65,24 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 	if err := replacement.Validate(); err != nil {
 		return AutomationValue{}, fmt.Errorf("replace Automation owned value: %w", err)
 	}
+	scope, resources, err := automationValueCleanupScope(replacement)
+	if err != nil {
+		return AutomationValue{}, fmt.Errorf("replace Automation owned value cleanup: %w", err)
+	}
 	owned.mu.Lock()
 	defer owned.mu.Unlock()
 	if owned.closed {
 		return AutomationValue{}, fmt.Errorf("Automation owned value is closed")
 	}
 	previous := owned.value
+	for _, resource := range owned.resources {
+		if err := resource.Disown(); err != nil {
+			return AutomationValue{}, fmt.Errorf("transfer previous Automation value ownership: %w", err)
+		}
+	}
 	owned.value = replacement
+	owned.cleanup = scope
+	owned.resources = resources
 	return previous, nil
 }
 
@@ -79,8 +97,15 @@ func (owned *AutomationOwnedValue) Take() (AutomationValue, error) {
 	if owned.closed {
 		return AutomationValue{}, fmt.Errorf("Automation owned value is closed")
 	}
+	for _, resource := range owned.resources {
+		if err := resource.Disown(); err != nil {
+			return AutomationValue{}, fmt.Errorf("take Automation value ownership: %w", err)
+		}
+	}
 	value := owned.value
 	owned.value = AutomationValue{}
+	owned.cleanup = nil
+	owned.resources = nil
 	owned.closed = true
 	return value, nil
 }
@@ -96,10 +121,14 @@ func (owned *AutomationOwnedValue) Close() error {
 	if owned.closed {
 		return nil
 	}
-	if err := CloseOwnedAutomationValue(owned.value); err != nil {
-		return err
+	if owned.cleanup != nil {
+		if err := owned.cleanup.Close(); err != nil {
+			return err
+		}
 	}
 	owned.value = AutomationValue{}
+	owned.cleanup = nil
+	owned.resources = nil
 	owned.closed = true
 	return nil
 }
@@ -132,4 +161,31 @@ func SnapshotAutomationVariantResult(owner *AutomationOwnedValue) (Variant, erro
 		return Variant{}, errors.Join(err, CloseOwnedAutomationValue(snapshot))
 	}
 	return value, nil
+}
+
+ // automationValueCleanupScope creates one retryable cleanup obligation per
+ // owned COM leaf. The scope closes them in reverse acquisition order and keeps
+ // successful leaves discharged when another leaf fails.
+func automationValueCleanupScope(value AutomationValue) (*AutomationResourceScope, []*AutomationResource, error) {
+	scope := &AutomationResourceScope{}
+	var resources []*AutomationResource
+	var visit func(AutomationValue) error
+	visit = func(current AutomationValue) error {
+		if current.VARTYPE&AutomationVTByRef != 0 { return nil }
+		if items, ok := current.Value.([]AutomationValue); ok {
+			for i := range items {
+				if err := visit(items[i]); err != nil { return fmt.Errorf("array element %d: %w", i, err) }
+			}
+			return nil
+		}
+		if (current.VARTYPE != AutomationVTUnknown && current.VARTYPE != AutomationVTDispatch) || current.Value == nil { return nil }
+		owned, ok := current.Value.(AutomationOwnedObjectReference)
+		if !ok { return nil }
+		resource, err := scope.Own(owned.Close)
+		if err != nil { return err }
+		resources = append(resources, resource)
+		return nil
+	}
+	if err := visit(value); err != nil { return nil, nil, err }
+	return scope, resources, nil
 }
