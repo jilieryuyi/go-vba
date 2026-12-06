@@ -2162,3 +2162,4 @@ Next:
 - Added `TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown`, verifying nested dispatch/unknown references are released in reverse traversal order and cleanup is idempotent.
 - Commits: implementation `20c9cd86`; regression test `6dc5fb67`; removed an invalid test fixture that implied Release could report errors although the current Release seam is void (`6d5deef2`).
 - Verification: Windows/amd64 tests not run locally. CI status must be checked after the regression-test commit; no claim of test success.
+- CI for regression-test commit 6dc5fb67: workflow run 47601765042 (run 9626) reports both Go 1.23 jobs as failure, but both job records again expose `steps=null` and `logs_url=null`. This is non-diagnostic; neither native Windows tests nor the portable suite can be claimed as passing from this result.
