@@ -65,6 +65,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Parenthesized Property Get ByRef devlog](docs/DEVLOG_2026-12-06_PROPERTY_GET_PARENTHESIZED_BYREF_TEMPORARY.md) | Indexed Property Get argument-temporary isolation across recursive error unwind |
 | [Indexed Property Let/Set devlog](docs/DEVLOG_2026-12-06_INDEXED_SETTER_PARENTHESIZED_BYREF_ERROR.md) | Parenthesized ByRef index temporary isolation across recursive setter errors |
 | [Mixed indexed setter binding devlog](docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md) | Positional-plus-named arguments and ByRef index writeback for Property Let/Set |
+| [Named-first indexed setter arguments](docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md) | Reordered all-named index arguments and ByRef writeback |
 | [Duplicate ByRef alias follow-up](docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md) | Same caller storage passed through positional and named index slots |
 | [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
 | [Host Adapter API](docs/HOST_ADAPTER.md) | Public Go embedding API, Variant values, and host object invocation |
