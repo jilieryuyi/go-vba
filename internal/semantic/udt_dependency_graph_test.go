@@ -92,3 +92,56 @@ func TestUDTDependencyGraphValidateRejectsMalformedCycle(t *testing.T) {
  graph := &UDTDependencyGraph{Nodes:[]UDTDependencyNode{node}, Cycles:[]UDTDependencyCycle{{Nodes:[]UDTDependencyNode{node,node}}}}
  if err := graph.Validate(); err == nil { t.Fatal("expected malformed cycle to be rejected") }
 }
+
+
+func TestUDTDependencyGraphDynamicArrayDoesNotCreateInlineLayoutCycle(t *testing.T) {
+	p, _ := project.New("UDTDynamicArray")
+	addUDTModule(t, p, "Types",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name:   "Node",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Children", Type: &ast.TypeReference{Name: "Node"}, IsArray: true,
+			}},
+		},
+	)
+	graph, err := BuildUDTDependencyGraph(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(graph.Edges) != 1 || graph.Edges[0].StorageKind != UDTFieldStorageDynamicArray {
+		t.Fatalf("dynamic array storage classification = %#v", graph.Edges)
+	}
+	if !graph.HasCycles() {
+		t.Fatal("expected the general dependency graph to retain the self-reference")
+	}
+	if graph.HasLayoutCycles() {
+		t.Fatal("dynamic array elements must not create an inline layout cycle")
+	}
+	if len(graph.LayoutCycles) != 0 {
+		t.Fatalf("layout cycles = %#v", graph.LayoutCycles)
+	}
+}
+
+func TestUDTDependencyGraphScalarFieldCreatesInlineLayoutCycle(t *testing.T) {
+	p, _ := project.New("UDTInlineField")
+	addUDTModule(t, p, "Types",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name:   "Node",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Parent", Type: &ast.TypeReference{Name: "Node"},
+			}},
+		},
+	)
+	graph, err := BuildUDTDependencyGraph(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(graph.Edges) != 1 || graph.Edges[0].StorageKind != UDTFieldStorageInline {
+		t.Fatalf("inline storage classification = %#v", graph.Edges)
+	}
+	if !graph.HasLayoutCycles() {
+		t.Fatal("scalar self-reference must be reported as an inline layout cycle")
+	}
+}
