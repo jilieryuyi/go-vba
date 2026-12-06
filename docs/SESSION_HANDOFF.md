@@ -1761,3 +1761,13 @@ Next:
 - Detailed record: docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
 - Workflow lookup returned no run at record time; no local Go test was executed. Keep this regression unverified.
 - Next: add a conversion-failure case proving a failed ByRef write does not publish a partially converted value, and inspect whether explicit Missing has a source-level expression distinct from an omitted argument in the current parser/runtime.
+
+
+## 2026-12-06 continuation — failed ByRef conversion and Missing syntax
+
+- Added `TestExternalByRefWriteConversionFailurePreservesCallerValue` (commit `9074fcf3`). It sends a non-numeric String through a ByRef reference to a Long caller variable, requires `ErrDispatchReferenceWrite`, and asserts the original value remains unchanged. Unlike a mock, it exercises the interpreter's real `externalVariableReference.Write` path.
+- Removed a redundant test for host-error-after-write behavior: an existing broader `TestExternalDispatchByRefWritesRemainVisibleAfterHostFailure` already covers both returned errors and panics, including `On Error Resume Next`, caller write visibility, and Err state. Avoid duplicate coverage.
+- Explicit omitted-argument syntax is already covered by `TestExternalDefaultPropertyExplicitMissingOptionalIndex` using `items(9, ) = 11`. It maps to the same `runtime.MissingKind` sentinel as other omitted Optional slots; there is no separate runtime value kind for a syntactically explicit placeholder. Keep this distinction documented rather than inventing a new semantic value.
+- No local Go test was executed. CI must be checked for commit `9074fcf3`; no pass claim is made.
+- Next: inspect native Automation writeback failure handling (`AutomationDispatchReferenceSet.WriteBack` and compensation) against the host-neutral immediate-write contract, then add tests for multi-ByRef partial writeback failure and compensation failure where distinct behavior is observable.
+- Detailed record: `docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md`.
