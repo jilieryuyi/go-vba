@@ -1535,3 +1535,83 @@ func TestReferencedUDTGraphImportIsIdempotentAcrossAliases(t *testing.T) {
 		t.Fatal("idempotent import changed declaration identities")
 	}
 }
+
+
+// A diamond-shaped dependency graph reaches SharedRecord through two paths.
+// The graph walker must import it once, keyed by declaration identity rather
+// than by the path used to reach it.
+func TestReferencedUDTGraphImportDeduplicatesDiamondDependency(t *testing.T) {
+	library, err := project.New("DiamondUDTLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{DIAMOND-UDT-LIBRARY}"
+	declaration := func(name string, fields ...*ast.VariableDeclarator) ast.Declaration {
+		return &ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: name, Fields: fields}
+	}
+	field := func(name, typeName string) *ast.VariableDeclarator {
+		return &ast.VariableDeclarator{Name: name, Type: &ast.TypeReference{Name: typeName}}
+	}
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			declaration("SharedRecord", field("Value", "Long")),
+			declaration("LeftRecord", field("Shared", "SharedRecord")),
+			declaration("RightRecord", field("Shared", "SharedRecord")),
+			declaration("RootRecord", field("Left", "LeftRecord"), field("Right", "RightRecord")),
+		},
+	}, "Types.bas"); err != nil {
+		t.Fatalf("add diamond UDT declarations: %v", err)
+	}
+
+	consumer, err := project.New("DiamondUDTConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{DIAMOND-UDT-CONSUMER}"
+	if err := consumer.AddProjectReference("DiamondLib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "DiamondLib", "Types", "RootRecord"); err != nil {
+		t.Fatalf("import diamond dependency graph: %v", err)
+	}
+
+	want := map[string]string{
+		"RootRecord": library.Identity() + ".types.rootrecord",
+		"LeftRecord": library.Identity() + ".types.leftrecord",
+		"RightRecord": library.Identity() + ".types.rightrecord",
+		"SharedRecord": library.Identity() + ".types.sharedrecord",
+	}
+	if len(context.userTypes) != len(want) || len(context.userTypeIdentities) != len(want) {
+		t.Fatalf("diamond graph registered duplicate or missing declarations: types=%d identities=%d, want %d",
+			len(context.userTypes), len(context.userTypeIdentities), len(want))
+	}
+	for name, identity := range want {
+		if context.lookupUserType(name) == nil {
+			t.Errorf("diamond graph did not register %s", name)
+		}
+		if got := context.userTypeIdentity(name); got != identity {
+			t.Errorf("%s identity = %q, want %q", name, got, identity)
+		}
+	}
+
+	left := context.lookupUserType("LeftRecord")
+	right := context.lookupUserType("RightRecord")
+	if left == nil || right == nil || len(left.Fields) != 1 || len(right.Fields) != 1 {
+		t.Fatal("diamond branch declarations were not imported with their fields")
+	}
+	if got := context.userTypeIdentity(left.Fields[0].Type.Name); got != want["SharedRecord"] {
+		t.Errorf("left branch SharedRecord identity = %q, want %q", got, want["SharedRecord"])
+	}
+	if got := context.userTypeIdentity(right.Fields[0].Type.Name); got != want["SharedRecord"] {
+		t.Errorf("right branch SharedRecord identity = %q, want %q", got, want["SharedRecord"])
+	}
+}
