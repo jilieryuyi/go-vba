@@ -68,3 +68,12 @@ Added a multi-lease test proving cleanup remains deferred until the final active
 The race test waits for BeginUse's result before releasing a successful lease; it deliberately does not wait for Close before release, because that would deadlock by design when Close correctly waits for the lease.
 
 Validation remains pending: no test execution result is available from this GitHub session.
+
+
+## 2026-12-07 follow-up — observable close completion
+
+Added `AutomationResourceScope.WaitForClose` for callers that need to wait for an in-flight scope close pass and observe that pass's cleanup error. The existing `Close` behavior remains nonblocking when another pass is active, preserving cleanup-callback reentrancy safety. Each pass now owns a distinct completion channel and immutable result, so a waiter observes the pass it joined even if a later retry starts.
+
+Added tests for waiting on an active failing pass, observing the most recently completed result, and no-op behavior for an open or nil scope. Cleanup callbacks must not call `WaitForClose`; doing so would wait on their own active close pass.
+
+Validation remains pending: this session has not run Go tests or Windows/amd64 COM tests.
