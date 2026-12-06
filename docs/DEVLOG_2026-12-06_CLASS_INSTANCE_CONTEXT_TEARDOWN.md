@@ -33,3 +33,9 @@ The source changes and tests are committed, but the available GitHub Actions API
 
 - New class construction is explicitly rejected after teardown begins, including during the temporary `Class_Terminate` execution window. Existing instances may run termination code, but cannot create more instances that would escape the shutdown snapshot.
 - The context lifecycle integration test attempts to construct a child class from the termination callback and asserts `ErrEvaluationContextClosed`.
+
+## Follow-up: release ownership boundary
+
+- `EvaluationContext.ReleaseObject` now checks that the class instance belongs to the calling context before disposing it. A context cannot release an instance owned by a different project/context.
+- Added tests for explicit release unregistering, context isolation during `Close`, and rejection of cross-context release.
+- This deliberately leaves cross-project object lifetime with the context that constructed the instance. It avoids accidental disposal of borrowed objects; a later object-reference-counting design can define explicit transfer/retention semantics.
