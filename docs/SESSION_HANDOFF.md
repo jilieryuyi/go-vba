@@ -1,3 +1,11 @@
+## 2026-12-06 continuation — Exit For from GoSub target
+
+- Added `TestExitForInsideGoSubUnwindsForEachAndSkipsReturn` in `internal/interpreter/gosub_exit_for_foreach_test.go` (test commit `7062542438aecfe23ec8583ed32a42d1ece36570`).
+- The test exercises `Exit For` from a GoSub target while a For Each is active. It checks the enumerator loop is exited, GoSub tail/Return and post-GoSub statements are skipped, post-loop code and caller code execute, and procedure frames are cleaned up.
+- This specifically checks that a same-procedure loop-exit transfer also discards the suspended GoSub return address. Validation remains pending an allocated CI runner.
+
+---
+
 ## 2026-12-06 continuation — Exit Do / Exit For across nested With and loop scopes
 
 - Added `TestExitDoInsideNestedWithForEachRestoresReceiversAndEnumerator` and `TestExitForInsideNestedWithAndForEachExitsNearestFor`.
