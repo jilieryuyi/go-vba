@@ -74,6 +74,10 @@ func evaluateExpression(
 		lookup := "__new_class__:" + node.TypeName
 		if strings.TrimSpace(node.ProjectIdentity) != "" {
 			lookup = "__new_class_identity__:" + node.ProjectIdentity + "\x00" + node.TypeName
+		} else if strings.Contains(node.TypeName, ".") {
+			// The final component is the Class Module name; preceding
+			// components are project-reference aliases.
+			lookup = "__new_class_reference__:" + strings.ReplaceAll(node.TypeName, ".", "\x00")
 		}
 		value, err := resolve(lookup)
 		if err != nil {
