@@ -1940,3 +1940,11 @@ Next:
 - Added an injectable callback seam and Windows tests: one verifies HRESULT gating; another injects a failing callback that populates Source/Description/HelpFile BSTRs, then verifies callback non-reentry, successful exception-info copying, and release of all BSTRs by the pre-registered resource scope.
 - Commits: `5cfefe77`, `3cb9b327`, `1804642d`, `31369bb8`. Latest test commit had no workflow run visible at inspection; no local Windows test or gofmt was run. Treat as unverified.
 - Next: inject scalar Invoke result VariantClear failure and verify scope retry; audit BSTR copy-failure cleanup and NativeAutomationVariantArgBuffer ownership/transfer ordering during partial SAFEARRAY marshalling.
+
+
+## 2026-12-06 continuation — Invoke result VariantClear retry and BSTR decode failure
+
+- Added `nativeBSTRLenCall` injection and two Windows/amd64 regressions. One injects a first-attempt `VariantClear` failure for a scalar BSTR Invoke result, verifies the resource scope retains and retries the result VARIANT, and checks subsequent Close does not clear twice. The other injects an overflowing BSTR length so decode fails, then verifies the scope still clears the owning result VARIANT.
+- Commits: `a06d65e0`, `1b0f13c8`.
+- CI run `47597464748` (run 9507) failed both Go 1.23 jobs with `steps=null`; direct job-log retrieval returned BlobNotFound. No local Windows test or gofmt was run; treat tests as unverified.
+- Next: exercise the same scalar result cleanup retry through the full native IDispatch fixture, then cover VARIANTARG buffer partial-build ownership and SAFEARRAY transfer ordering for mixed BSTR/array arguments.
