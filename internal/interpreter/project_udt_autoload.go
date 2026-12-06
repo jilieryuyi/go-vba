@@ -515,9 +515,66 @@ func appendDeclarationTypeReferences(out []*ast.TypeReference, declaration ast.D
 	return out
 }
 
+func collectNewExpressionTypeReferences(out []*ast.TypeReference, expression ast.Expression) []*ast.TypeReference {
+	if expression == nil {
+		return out
+	}
+	switch node := expression.(type) {
+	case *ast.NewExpression:
+		parts := strings.Split(strings.TrimSpace(node.TypeName), ".")
+		if len(parts) >= 2 {
+			className := strings.TrimSpace(parts[len(parts)-1])
+			aliases := make([]string, 0, len(parts)-1)
+			for _, part := range parts[:len(parts)-1] {
+				aliases = append(aliases, strings.TrimSpace(part))
+			}
+			if className != "" {
+				out = append(out, &ast.TypeReference{
+					Name: className, ModuleName: className, ProjectAliases: aliases,
+				})
+			}
+		}
+	case *ast.ParenthesizedExpression:
+		out = collectNewExpressionTypeReferences(out, node.Inner)
+	case *ast.UnaryExpression:
+		out = collectNewExpressionTypeReferences(out, node.Operand)
+	case *ast.BinaryExpression:
+		out = collectNewExpressionTypeReferences(out, node.Left)
+		out = collectNewExpressionTypeReferences(out, node.Right)
+	case *ast.MemberExpression:
+		out = collectNewExpressionTypeReferences(out, node.Receiver)
+	case *ast.IndexExpression:
+		out = collectNewExpressionTypeReferences(out, node.Target)
+		for _, index := range node.Indices {
+			out = collectNewExpressionTypeReferences(out, index)
+		}
+	case *ast.CallExpression:
+		out = collectNewExpressionTypeReferences(out, node.Callee)
+		for _, argument := range node.Arguments {
+			if argument != nil {
+				out = collectNewExpressionTypeReferences(out, argument.Value)
+			}
+		}
+	}
+	return out
+}
+
 func collectStatementTypeReferences(out []*ast.TypeReference, statements []ast.Statement) []*ast.TypeReference {
 	for _, statement := range statements {
 		switch node := statement.(type) {
+		case *ast.ExpressionStatement:
+			if node != nil {
+				out = collectNewExpressionTypeReferences(out, node.Expression)
+			}
+		case *ast.AssignmentStatement:
+			if node != nil {
+				out = collectNewExpressionTypeReferences(out, node.Target)
+				out = collectNewExpressionTypeReferences(out, node.Value)
+			}
+		case *ast.RandomizeStatement:
+			if node != nil {
+				out = collectNewExpressionTypeReferences(out, node.Seed)
+			}
 		case *ast.LocalDeclarationStatement:
 			if node != nil {
 				out = appendDeclarationTypeReferences(out, node.Declaration)
