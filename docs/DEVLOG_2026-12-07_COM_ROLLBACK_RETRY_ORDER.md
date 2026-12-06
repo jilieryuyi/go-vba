@@ -28,5 +28,5 @@ Added `TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder`:
 
 - Runtime change: `2bdf0995377ccf97e5fbfc3c2723d1131aaffe7b`.
 - Regression: `118676a843dcf2c2d666bc0e07c34dedf81eece3`.
-- Not execution-verified. Do not claim gofmt, go test, race, or vet passed until a runner executes them.
+- Actions run `47678766004` reports both Go 1.23 and Windows native Automation jobs as failed, but the Jobs API returns `steps: null` and no log URLs. This does not establish that test commands ran. No gofmt, go test, race, or vet pass is claimed.
 - Next: execute focused runtime ownership tests, then interpreter LValue cleanup and panic-unwind tests, followed by the full Go test/race/vet suites.
