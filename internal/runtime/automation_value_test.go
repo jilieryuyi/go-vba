@@ -814,3 +814,50 @@ func TestCloneOwnedAutomationValueAggregatesNestedAndOuterRollbackFailures(t *te
 		t.Fatal("successful aggregate cleanup was repeated")
 	}
 }
+
+
+func TestAutomationCloneErrorConcurrentRetryWaitsForActiveCleanup(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	cleanupFailure := fmt.Errorf("retry cleanup failure")
+	var scope AutomationResourceScope
+	if _, err := scope.Own(func() error {
+		close(started)
+		<-release
+		return cleanupFailure
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cloneErr := &AutomationCloneError{Cause: fmt.Errorf("clone failed"), Cleanup: &scope}
+	first := make(chan error, 1)
+	go func() { first <- cloneErr.RetryCleanup() }()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first cleanup attempt did not start")
+	}
+
+	secondStarted := make(chan struct{})
+	second := make(chan error, 1)
+	go func() {
+		close(secondStarted)
+		second <- cloneErr.RetryCleanup()
+	}()
+	<-secondStarted
+	select {
+	case err := <-second:
+		t.Fatalf("concurrent RetryCleanup returned before active cleanup completed: %v", err)
+	case <-time.After(30 * time.Millisecond):
+	}
+	close(release)
+	for name, result := range map[string]<-chan error{"first": first, "second": second} {
+		select {
+		case err := <-result:
+			if !errors.Is(err, cleanupFailure) {
+				t.Fatalf("%s RetryCleanup error = %v, want cleanup failure", name, err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%s RetryCleanup did not finish", name)
+		}
+	}
+}
