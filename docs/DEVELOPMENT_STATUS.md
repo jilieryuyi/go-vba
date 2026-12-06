@@ -14116,3 +14116,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The failed Release obligation must be retained by the shared AutomationResourceScope; scope.Close retries Release successfully before clearing the three temporary VARIANTs.
 - Assertions require one AddRef, two Release attempts, exactly three VariantClear calls, and no repeated cleanup after a second Close.
 - Windows/amd64 test change; CI runner allocation remains unresolved, so execution is not yet verified.
+
+## 2026-12-07 continuation — require durable scope for SAFEARRAY decoding
+
+- Fixed the nil-scope ownership hazard in automationValueFromNativeSafeArray: after descriptor/bounds validation, decoding now rejects a nil AutomationResourceScope before reading any elements. A function-local scope is not a durable owner if nested COM Release or VariantClear fails while returning an error.
+- Kept NULL SAFEARRAY handling and descriptor-validation errors independent of the scope requirement: a NULL pointer remains an unallocated empty array, and malformed bounds are still reported before element access.
+- Updated the partial-decode regression to use a caller-owned scope and assert temporary VARIANT cleanup occurs on scope.Close.
+- Added TestAutomationValueFromNativeSafeArrayRequiresScopeBeforeReadingElements to prove nil scope causes zero SafeArrayGetElement calls.
+- Added TestAutomationValueFromNativeSafeArrayRetriesTemporaryVariantClearFailure to prove a failed HRESULT leaves the cleanup obligation retryable, successful retry runs once, and later Close is idempotent.
+- Windows/amd64 execution remains unverified while Actions jobs are unassigned; no test pass is claimed.
