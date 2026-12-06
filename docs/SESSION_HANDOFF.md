@@ -4506,3 +4506,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The recovery interface is not yet wired into Session invocation and no durable registry/idempotent Begin/Commit exists. The adapter must bind OperationID to the fingerprint and return `ErrHostArgumentTransactionFingerprintMismatch` on key reuse with a different request.
 - The previous fingerprint helper's validation sentinel was corrected to the existing public `ErrInvalidHostArgumentLocation` sentinel; its regression test now uses `errors.Is` rather than string matching (fix commit `f411c0e9b4c7348f3c5ff0f6bec931cfd83ce891`, test commit `4f93f7c7f5403b82fb6e15370687adf6d33b7547`).
 - No Go tests are claimed as executed; CI runner allocation has not yielded usable job steps/logs.
+
+
+## 2026-12-07 continuation — operation registry and concurrent reservation
+
+- Added `HostArgumentTransactionOperationRegistry` with atomic `Reserve`, exact-binding `Get`, and compare-and-transition `CompareAndTransition` operations.
+- Added `MemoryHostArgumentTransactionOperationRegistry` as a mutex-protected process-local reference implementation. Same domain/ID/fingerprint reservations converge on one Prepared record; a different fingerprint is rejected. This implementation is explicitly non-durable and must not be used to claim crash recovery.
+- Implemented a restrictive state graph: Prepared -> CommitDecided/Aborted/Unknown; CommitDecided -> Committed/Unknown; Unknown -> proven Committed/Aborted. Committed and Aborted are terminal. CAS prevents concurrent stale transitions from both succeeding.
+- Added tests for idempotent reservation, fingerprint key-reuse rejection, state transition rules, Unknown reconciliation, 128-way concurrent reservation, and 64-way competing CAS transitions.
+- Commits: registry implementation `868ca70e`; type-name correction `6e817369`; registry tests `e9673e93`; recovery protocol documentation `<DOC_COMMIT>`.
+- No local Go compilation, gofmt, unit, race, or vet result is available. CI must be checked for actual runner execution; no test pass is claimed.
+- Remaining: durable adapter implementation, operation registry + Host publication atomicity, invocation API wiring, idempotent Begin/Commit, and crash-injection conformance tests.
