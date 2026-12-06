@@ -1897,7 +1897,7 @@ func TestPendingCloneCleanupRetryIsConcurrentSafe(t *testing.T) {
 	wg.Wait()
 	close(errCh)
 	for err := range errCh {
-		if err != nil {
+		if err != nil && !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
 			t.Errorf("concurrent cleanup retry: %v", err)
 		}
 	}
@@ -1909,5 +1909,44 @@ func TestPendingCloneCleanupRetryIsConcurrentSafe(t *testing.T) {
 	}
 	if got := state.releases.Load(); got != 1 {
 		t.Fatalf("completed cleanup was released again: %d", got)
+	}
+}
+
+
+type reentrantCloseObject struct {
+	onClose func() error
+}
+
+func (o *reentrantCloseObject) CloneAutomationObjectReference() (Object, error) {
+	return &reentrantCloseObject{onClose:o.onClose}, nil
+}
+
+func (o *reentrantCloseObject) Close() error {
+	if o.onClose != nil {
+		return o.onClose()
+	}
+	return nil
+}
+
+func TestObjectReferenceReleaseDoesNotHoldLockAcrossHostCallback(t *testing.T) {
+	var owned Variant
+	var nestedErr error
+	owned, err := CloneOwnedObjectReferences(ObjectValue(&reentrantCloseObject{
+		onClose: func() error {
+			nestedErr = CloseOwnedObjectReferences(owned)
+			return nil
+		},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("outer release: %v", err)
+	}
+	if !errors.Is(nestedErr, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("reentrant release error = %v, want ErrObjectReferenceReleaseInProgress", nestedErr)
+	}
+	if err := CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("repeated release after completion: %v", err)
 	}
 }
