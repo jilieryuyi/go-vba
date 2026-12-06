@@ -18,4 +18,4 @@ This is a parser + project-semantic-analysis slice. It does not yet enable runti
 
 ## Validation
 
-GitHub Actions status must be checked for the latest push. The connector did not yet return a workflow run for the final semantic test commit at the time this log was written. No local Go test execution is available through the GitHub file-editing connection.
+The latest code commit `593558b61806b0592b765ed51b51c6c195dfa077` triggered GitHub Actions run `47658573863`. Both Go 1.23 jobs completed with failure, but GitHub returned no job steps and no logs (`steps: []`). This is insufficient to determine whether the Go compiler or tests ran, so no passing-test claim is made. No local Go test execution is available through the GitHub file-editing connection.
