@@ -48,3 +48,11 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `c20233d3` (ElementWithScope), `840cb989` (scope propagation), `a24b2298` (decoder declaration correction), `a4dbfe9e` and `2b8fd14f` (integration regression and call-count assertion).
 - Workflow run `47596981553` (run 9493) completed with both Go 1.23 jobs failed. GitHub returned `steps=null` and no logs URLs, so execution/compilation is unverified and the failure cause is unknown. No local Windows test or gofmt was run.
 - Next: audit EXCEPINFO deferred BSTR ownership and NativeAutomationVariantArgBuffer cleanup registration order; then add nested SAFEARRAY-of-SAFEARRAY rejection/cleanup tests and retryable VariantClear failure coverage for scalar Invoke results.
+
+
+## Follow-up — closed-scope late registration must not double-clear
+
+- Review of ElementWithScope found a subtle late-registration case: AutomationResourceScope.Own attempts cleanup immediately when the scope is already closed. Calling VariantClear again after Own returned its closed-scope error could double-clear the same native VARIANT.
+- Removed the second cleanup attempt and added `TestNativeAutomationSafeArrayElementWithClosedScopeDoesNotDoubleClear`, which verifies a successful immediate cleanup is called exactly once.
+- Commits: `0fcbcfcc` (fix), `e156a91d` (regression test).
+- CI for test commit: [{"id":47597081446,"status":"completed","conclusion":"failure","run_number":9497}].
