@@ -875,23 +875,23 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 		bounds, err := value.ArrayBounds()
 		if err != nil { _ = CloseOwnedObjectReferences(clonedDefault); return Variant{}, err }
 		if len(bounds) == 0 {
-			return UnallocatedArrayWithDefault(clonedDefault), nil
+			return Variant{kind: ArrayKind, arrayDefault: variantPointer(clonedDefault)}, nil
 		}
-		out, err := ArrayWithBounds(bounds, clonedDefault)
-		if err != nil { _ = CloseOwnedObjectReferences(clonedDefault); return Variant{}, err }
 		elements, err := value.Elements()
-		if err != nil { _ = CloseOwnedObjectReferences(out); return Variant{}, err }
+		if err != nil { _ = CloseOwnedObjectReferences(clonedDefault); return Variant{}, err }
+		out := Variant{
+			kind: ArrayKind,
+			array: make([]Variant, len(elements)),
+			arrayBounds: append([]ArrayBound(nil), bounds...),
+			arrayDefault: variantPointer(clonedDefault),
+		}
 		for i, element := range elements {
 			cloned, cloneErr := CloneOwnedObjectReferences(element)
 			if cloneErr != nil {
 				_ = CloseOwnedObjectReferences(out)
 				return Variant{}, fmt.Errorf("clone array element %d: %w", i, cloneErr)
 			}
-			if setErr := out.SetElement(i, cloned); setErr != nil {
-				_ = CloseOwnedObjectReferences(cloned)
-				_ = CloseOwnedObjectReferences(out)
-				return Variant{}, fmt.Errorf("store cloned array element %d: %w", i, setErr)
-			}
+			out.array[i] = cloned
 		}
 		return out, nil
 	case UserDefinedKind:
@@ -908,8 +908,7 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 		}
 		typeName, _ := value.UserDefinedTypeName()
 		identity, _ := value.UserDefinedTypeIdentity()
-		out := UserDefinedValueWithIdentity(typeName, identity, clonedFields)
-		return out, nil
+		return Variant{kind: UserDefinedKind, udtName: typeName, udtIdentity: identity, fields: clonedFields}, nil
 	default:
 		return value.Clone(), nil
 	}
