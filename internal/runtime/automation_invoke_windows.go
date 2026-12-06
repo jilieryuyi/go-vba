@@ -115,8 +115,8 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 		// Decoding may have acquired interface references at any nesting
 		// depth (including inside SAFEARRAY elements). None escaped to the
 		// returned Variant, so release the complete decoded object graph.
-		_ = closeAutomationValueReferences(value)
-		return Variant{}, fmt.Errorf("convert IDispatch::Invoke result: %w", err)
+		cleanupErr := cleanupDecodedAutomationValue(value, scope)
+		return Variant{}, errors.Join(fmt.Errorf("convert IDispatch::Invoke result: %w", err), cleanupErr)
 	}
 	return converted, nil
 }
@@ -198,7 +198,7 @@ func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, s
 		return AutomationValue{}, fmt.Errorf("native Invoke result VARTYPE %#x is not yet supported", value.VARTYPE)
 	}
 	if err := value.Validate(); err != nil {
-		return AutomationValue{}, errors.Join(err, closeAutomationValueReferences(value))
+		return AutomationValue{}, errors.Join(err, cleanupDecodedAutomationValue(value, scope))
 	}
 	return value, nil
 }
@@ -226,6 +226,23 @@ func closeAutomationValueReferences(value AutomationValue) error {
 	default:
 		return nil
 	}
+}
+
+ 
+// cleanupDecodedAutomationValue releases decoded COM references. If a Release
+// attempt fails, transfer the remaining cleanup obligation to the call scope
+// so a later scope.Close can retry instead of losing the wrapper with the
+// failed decode/conversion result.
+func cleanupDecodedAutomationValue(value AutomationValue, scope *AutomationResourceScope) error {
+	cleanupErr := closeAutomationValueReferences(value)
+	if cleanupErr == nil || scope == nil {
+		return cleanupErr
+	}
+	_, retryErr := scope.Own(func() error { return closeAutomationValueReferences(value) })
+	if retryErr != nil {
+		return errors.Join(cleanupErr, fmt.Errorf("retain decoded COM reference cleanup for retry: %w", retryErr))
+	}
+	return cleanupErr
 }
 
 var nativeBSTRLenCall = func(pointer uintptr) uintptr {
@@ -371,14 +388,14 @@ func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResour
 		if err != nil {
 			var cleanupErr error
 			for j := i-1; j >= 0; j-- {
-				cleanupErr = errors.Join(cleanupErr, closeAutomationValueReferences(items[j]))
+				cleanupErr = errors.Join(cleanupErr, cleanupDecodedAutomationValue(items[j], scope))
 			}
 			return AutomationValue{}, errors.Join(fmt.Errorf("copy native SAFEARRAY element %d: %w", i, err), cleanupErr)
 		}
 	}
 	result := AutomationValue{VARTYPE:AutomationVTArray|AutomationVTVariant, Value:items, Bounds:bounds}
 	if err := result.Validate(); err != nil {
-		return AutomationValue{}, errors.Join(err, closeAutomationValueReferences(result))
+		return AutomationValue{}, errors.Join(err, cleanupDecodedAutomationValue(result, scope))
 	}
 	return result, nil
 }
