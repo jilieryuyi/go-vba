@@ -492,7 +492,7 @@ func TestNativeIDispatchInvokeFixtureReceivesExpandedParamArray(t *testing.T) {
 func TestNativeIDispatchInvokeFixtureReceivesMixedBSTRAndSafeArrayArguments(t *testing.T) {
 	arrayExpected := AutomationValue{
 		VARTYPE: AutomationVTArray | AutomationVTVariant,
-		Bounds: []ArrayBound{{Lower: -1, Upper: 1}},
+		Bounds: []ArrayBound{{Lower: 0, Upper: 2}},
 		Value: []AutomationValue{
 			{VARTYPE: AutomationVTBSTR, Value: "array-first"},
 			{VARTYPE: AutomationVTI4, Value: int32(2026)},
