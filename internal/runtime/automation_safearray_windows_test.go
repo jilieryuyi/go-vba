@@ -46,3 +46,38 @@ func TestNativeAutomationSafeArrayTransferRequiresOwnedScope(t *testing.T) {
 		t.Fatal("SAFEARRAY transfer without registered ownership succeeded")
 	}
 }
+
+
+func TestNativeAutomationSafeArrayCloseCanRetryDestroyFailure(t *testing.T) {
+	original := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = original }()
+	calls := 0
+	var received uintptr
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		calls++
+		received = pointer
+		if calls == 1 {
+			return uintptr(uint32(0x80004005)) // E_FAIL
+		}
+		return 0
+	}
+	array := &NativeAutomationSafeArray{pointer: 0x1234}
+	if err := array.Close(); err == nil {
+		t.Fatal("first Close succeeded despite SafeArrayDestroy failure")
+	}
+	if array.pointer != 0x1234 || array.closed {
+		t.Fatalf("failed destroy lost ownership: pointer=%#x closed=%v", array.pointer, array.closed)
+	}
+	if err := array.Close(); err != nil {
+		t.Fatalf("second Close retry: %v", err)
+	}
+	if received != 0x1234 || calls != 2 {
+		t.Fatalf("destroy pointer=%#x calls=%d, want %#x and 2", received, calls, 0x1234)
+	}
+	if array.pointer != 0 || !array.closed {
+		t.Fatalf("successful retry did not clear ownership: pointer=%#x closed=%v", array.pointer, array.closed)
+	}
+	if err := array.Close(); err != nil || calls != 2 {
+		t.Fatalf("Close after success: err=%v calls=%d", err, calls)
+	}
+}
