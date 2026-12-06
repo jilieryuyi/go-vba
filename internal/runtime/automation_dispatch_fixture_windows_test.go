@@ -1966,3 +1966,86 @@ func TestNativeAutomationGenericInterfaceReferenceConcurrentCloseIsIdempotent(t 
 	runtime.KeepAlive(object)
 }
 
+// Custom-IID wrappers cross the portable Variant boundary as VT_UNKNOWN.
+// The generic wrapper is retained as the object identity; it is never silently
+// promoted to IDispatch merely because the source fixture also supports it.
+func TestNativeAutomationGenericInterfaceVariantRoundTripPreservesUnknownType(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+
+	source, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	customIID := NativeAutomationInterfaceID{
+		Data1: 0x12345678, Data2: 0x9abc, Data3: 0xdef0,
+		Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8},
+	}
+	generic, err := source.QueryInterface(customIID)
+	if err != nil {
+		t.Fatalf("QueryInterface(custom IID): %v", err)
+	}
+
+	value, err := VariantToAutomationValue(ObjectValue(generic))
+	if err != nil {
+		t.Fatalf("VariantToAutomationValue(custom interface): %v", err)
+	}
+	if value.VARTYPE != AutomationVTUnknown {
+		t.Fatalf("custom interface VARTYPE = %#x, want VT_UNKNOWN", value.VARTYPE)
+	}
+	if got, ok := value.Value.(Object); !ok || got != generic {
+		t.Fatalf("custom interface payload = %#v, want original generic wrapper", value.Value)
+	}
+	if err := value.Validate(); err != nil {
+		t.Fatalf("validate custom interface value: %v", err)
+	}
+
+	decoded, err := AutomationValueToVariant(value)
+	if err != nil {
+		t.Fatalf("AutomationValueToVariant(custom interface): %v", err)
+	}
+	if decoded.Kind() != ObjectKind {
+		t.Fatalf("decoded Kind = %v, want ObjectKind", decoded.Kind())
+	}
+	decodedObject, err := decoded.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decodedObject != generic {
+		t.Fatalf("decoded object = %#v, want original generic wrapper %#v", decodedObject, generic)
+	}
+
+	// An explicit QueryInterface for IID_IDispatch is the only path that
+	// creates a dispatch-capable wrapper and therefore VT_DISPATCH.
+	typedDispatch, err := generic.QueryInterfaceDispatch()
+	if err != nil {
+		t.Fatalf("QueryInterfaceDispatch: %v", err)
+	}
+	dispatchValue, err := VariantToAutomationValue(ObjectValue(typedDispatch))
+	if err != nil {
+		t.Fatalf("VariantToAutomationValue(IDispatch): %v", err)
+	}
+	if dispatchValue.VARTYPE != AutomationVTDispatch {
+		t.Fatalf("typed IDispatch VARTYPE = %#x, want VT_DISPATCH", dispatchValue.VARTYPE)
+	}
+
+	if err := typedDispatch.Close(); err != nil {
+		t.Fatalf("close typed dispatch: %v", err)
+	}
+	if err := generic.Close(); err != nil {
+		t.Fatalf("close generic interface: %v", err)
+	}
+	if err := source.Close(); err != nil {
+		t.Fatalf("close source dispatch: %v", err)
+	}
+	if got := atomic.LoadUint32(&object.references); got != 1 {
+		t.Fatalf("final COM references = %d, want fixture baseline 1", got)
+	}
+	runtime.KeepAlive(decoded)
+	runtime.KeepAlive(generic)
+	runtime.KeepAlive(typedDispatch)
+	runtime.KeepAlive(source)
+	runtime.KeepAlive(object)
+}
+
