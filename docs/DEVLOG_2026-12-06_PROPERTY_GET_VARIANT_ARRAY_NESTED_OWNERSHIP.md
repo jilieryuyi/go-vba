@@ -21,9 +21,10 @@ are neither leaked nor released prematurely.
 
 Commit: `70a977cc073768308a487f27fbb1613eb5ccfa0e`.
 
-GitHub Actions run `47661835658` was queued when inspected. The test has not
-been reported as passing; wait for an actual runner result and inspect its
-steps/logs.
+GitHub Actions run `47661835658` completed as failure before runner allocation.
+Both Linux and Windows jobs report `runner_id=0` and `steps=[]`; no Go command
+or test is evidenced. This is not a test failure or a pass. Validation remains
+pending an actual runner execution.
 
 ## Remaining coverage
 
