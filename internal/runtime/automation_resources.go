@@ -53,9 +53,9 @@ func (s *AutomationResourceScope) Own(cleanup func() error) (*AutomationResource
 	return nil, errors.New("Automation resource scope is already closed")
 }
 
-// Close releases all resources in reverse registration order. It is safe to
-// call repeatedly; cleanup errors are combined and do not prevent later
-// resources from being released.
+// Close releases resources in reverse registration order. Failed cleanups
+// remain owned by the scope and are retried by a later Close call. Cleanup
+// errors are combined and do not prevent later resources from being released.
 func (s *AutomationResourceScope) Close() error {
 	if s == nil {
 		return nil
@@ -101,7 +101,8 @@ func (s *AutomationResourceScope) Close() error {
 	return result
 }
 
-// Close discharges this resource's cleanup obligation exactly once.
+// Close discharges this resource's cleanup obligation. A failed cleanup
+// remains pending and may be retried; successful cleanup runs exactly once.
 func (r *AutomationResource) Close() error {
 	if r == nil {
 		return nil
