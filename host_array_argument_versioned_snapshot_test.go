@@ -14,6 +14,7 @@ type versionedPublicArraySnapshotFixture struct {
 	emptyReadVersion bool
 	emptyWriteVersion bool
 	readPanic          any
+	metadataPanic      any
 }
 
 func (r *versionedPublicArraySnapshotFixture) Read() (Value, error) {
@@ -26,6 +27,9 @@ func (r *versionedPublicArraySnapshotFixture) Write(value Value) error {
 }
 
 func (r *versionedPublicArraySnapshotFixture) ArrayMetadata() (HostArrayArgumentMetadata, error) {
+	if r.metadataPanic != nil {
+		panic(r.metadataPanic)
+	}
 	return r.metadata.Clone(), nil
 }
 
@@ -263,5 +267,41 @@ func TestPublicVersionedHostArrayAdapterConvertsSnapshotPanicToError(t *testing.
 	}
 	if capabilityPanic.Capability != "versioned array snapshot" {
 		t.Fatalf("panic capability = %q, want versioned array snapshot", capabilityPanic.Capability)
+	}
+}
+
+func TestPublicHostArrayAdapterConvertsMetadataPanicToError(t *testing.T) {
+	value, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	panicCause := errors.New("Host metadata callback panic")
+	fixture := &versionedPublicArraySnapshotFixture{
+		value: value,
+		metadata: HostArrayArgumentMetadata{
+			ElementDefault: Long(0),
+			Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		},
+		version: "v1",
+		metadataPanic: panicCause,
+	}
+	adapted, err := adaptPublicHostArrayArgumentReference(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	array, ok := adapted.(runtime.ArrayArgumentReference)
+	if !ok {
+		t.Fatalf("adapter type %T does not expose ArrayArgumentReference", adapted)
+	}
+	_, err = array.ArrayMetadata()
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("metadata panic error = %v, want wrapped cause %v", err, panicCause)
+	}
+	var capabilityPanic *HostArgumentCapabilityPanicError
+	if !errors.As(err, &capabilityPanic) {
+		t.Fatalf("metadata panic error type = %T, want *HostArgumentCapabilityPanicError", err)
+	}
+	if capabilityPanic.Capability != "array metadata" {
+		t.Fatalf("panic capability = %q, want array metadata", capabilityPanic.Capability)
 	}
 }
