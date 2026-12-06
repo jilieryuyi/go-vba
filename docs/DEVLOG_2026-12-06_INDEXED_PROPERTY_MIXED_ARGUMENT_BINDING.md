@@ -39,3 +39,14 @@ A follow-up test batch was added in commit `eb275f5f` (newline-escaping normaliz
 Both calls bind the same caller variable to two distinct ByRef index formals, one positional and one named. The accessor mutates the first formal and then the second. Correct aliasing means the second mutation observes the first mutation and both formals continue to address the same caller storage. The Let case also checks the computed scalar value; the Set case checks stored index and object identity.
 
 This is a stronger alias invariant than merely checking independent ByRef writeback. It does not imply that all VBA aliasing edge cases or COM marshaling rules are complete.
+
+## Parenthesized temporary versus true ByRef alias
+
+Commit `f8e1503e` adds:
+
+- `TestIndexedPropertyLetParenthesizedAndTrueByRefSlotsRemainDistinct`
+- `TestIndexedPropertySetParenthesizedAndTrueByRefSlotsRemainDistinct`
+
+The same caller variable is passed twice, but the first actual argument is parenthesized and the second is a true ByRef actual. The first formal must receive an isolated temporary; the second must retain the caller alias. The accessor mutates both in sequence. Expected caller storage is 15 (not 16), while the stored Let result is 22 and the Set index is 21. Object identity remains checked for Property Set.
+
+This distinguishes alias identity from equal initial values: both formals begin at 5, but they must not share storage when one actual is parenthesized.
