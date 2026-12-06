@@ -165,6 +165,9 @@ func (r *publicHostVersionedArrayAdapter) ReadArrayWithMetadataAndVersion() (run
 	if err != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
 	}
+	if version == "" {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, runtime.ErrHostArrayVersionTokenInvalid
+	}
 	converted := metadata.toRuntime()
 	if err := converted.ValidateValue(value.inner); err != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, fmt.Errorf("govba: invalid versioned Host array snapshot: %w", err)
@@ -172,7 +175,14 @@ func (r *publicHostVersionedArrayAdapter) ReadArrayWithMetadataAndVersion() (run
 	return value.inner.Clone(), converted.Clone(), version, nil
 }
 func (r *publicHostVersionedArrayAdapter) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
-	return r.versioned.CompareAndWriteArray(expected, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(metadata.Clone()))
+	newVersion, err := r.versioned.CompareAndWriteArray(expected, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(metadata.Clone()))
+	if err != nil {
+		return newVersion, err
+	}
+	if newVersion == "" {
+		return "", runtime.ErrHostArrayVersionTokenInvalid
+	}
+	return newVersion, nil
 }
 
 type publicHostVersionedArrayIdentityAdapter struct {
@@ -184,6 +194,9 @@ func (r *publicHostVersionedArrayIdentityAdapter) ReadArrayWithMetadataAndVersio
 	if err != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
 	}
+	if version == "" {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, runtime.ErrHostArrayVersionTokenInvalid
+	}
 	converted := metadata.toRuntime()
 	if err := converted.ValidateValue(value.inner); err != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, fmt.Errorf("govba: invalid versioned Host array snapshot: %w", err)
@@ -191,7 +204,14 @@ func (r *publicHostVersionedArrayIdentityAdapter) ReadArrayWithMetadataAndVersio
 	return value.inner.Clone(), converted.Clone(), version, nil
 }
 func (r *publicHostVersionedArrayIdentityAdapter) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
-	return r.versioned.CompareAndWriteArray(expected, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(metadata.Clone()))
+	newVersion, err := r.versioned.CompareAndWriteArray(expected, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(metadata.Clone()))
+	if err != nil {
+		return newVersion, err
+	}
+	if newVersion == "" {
+		return "", runtime.ErrHostArrayVersionTokenInvalid
+	}
+	return newVersion, nil
 }
 
 func adaptPublicHostArrayArgumentReference(reference HostArrayArgumentReference) (runtime.ArgumentReference, error) {
