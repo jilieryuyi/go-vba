@@ -606,3 +606,47 @@ func TestTemporaryByRefPropertyArgumentReleasesAssignedObject(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+func TestTemporaryByRefArgumentCleanupRetriesFailedFinalRelease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	if err := ctx.RegisterBuiltinFunction("FailTemporaryArgumentTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		if terminationCalls == 1 { return runtime.Empty(), errors.New("temporary termination failure") }
+		return runtime.Empty(), nil
+	}); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "TemporaryRetryReceiver", Kind: ast.ClassModule}); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "TemporaryRetryPayload",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("FailTemporaryArgumentTermination()")},
+		},
+	}); err != nil { t.Fatal(err) }
+	receiverValue, err := ctx.Evaluate(parseExpressionForContext("New TemporaryRetryReceiver"))
+	if err != nil { t.Fatal(err) }
+	receiverObject, _ := receiverValue.Object()
+	receiver := receiverObject.(*classInstance)
+	payloadValue, err := ctx.Evaluate(parseExpressionForContext("New TemporaryRetryPayload"))
+	if err != nil { t.Fatal(err) }
+	payloadObject, _ := payloadValue.Object()
+	payload := payloadObject.(*classInstance)
+	argument, err := receiver.hostMemberArgument(&ast.Parameter{Name: "value", Passing: ast.ByRef}, payloadValue)
+	if err != nil { t.Fatal(err) }
+	if err := argument.cell.assignValue(payloadValue, ast.SetAssignment); err != nil { t.Fatal(err) }
+
+	if err := receiver.cleanupTemporaryArgumentCells([]procedureArgument{argument}); err == nil {
+		t.Fatal("expected first final release to report Class_Terminate failure")
+	}
+	if len(receiver.pendingArgumentCells) != 1 {
+		t.Fatalf("pending temporary cells = %d, want 1", len(receiver.pendingArgumentCells))
+	}
+	if err := receiver.retryTemporaryArgumentCleanup(); err != nil { t.Fatal(err) }
+	if len(receiver.pendingArgumentCells) != 0 {
+		t.Fatalf("pending temporary cells after retry = %d, want 0", len(receiver.pendingArgumentCells))
+	}
+	if payload.references != 0 || !payload.disposed || terminationCalls != 1 {
+		t.Fatalf("retry state: refs=%d disposed=%v termination calls=%d", payload.references, payload.disposed, terminationCalls)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
