@@ -168,6 +168,7 @@ type automationOwnedObjectFixture struct {
 	closed int
 	failClone bool
 	failClose bool
+	lastClone *automationOwnedObjectFixture
 }
 
 func (fixture *automationOwnedObjectFixture) CloneAutomationObjectReference() (Object, error) {
@@ -175,7 +176,9 @@ func (fixture *automationOwnedObjectFixture) CloneAutomationObjectReference() (O
 		return nil, fmt.Errorf("fixture clone failure")
 	}
 	fixture.clones++
-	return &automationOwnedObjectFixture{failClose: fixture.failClose}, nil
+	clone := &automationOwnedObjectFixture{failClose: fixture.failClose}
+	fixture.lastClone = clone
+	return clone, nil
 }
 
 func (fixture *automationOwnedObjectFixture) Close() error {
@@ -243,6 +246,54 @@ func TestCloneOwnedAutomationValueRecursesArraysAndPreservesHostIdentity(t *test
 	}
 	if owned.closed != 1 {
 		t.Fatalf("original nested wrapper close count = %d, want 1", owned.closed)
+	}
+}
+
+func TestCloneOwnedAutomationValueRetainsFailedRollbackForRetry(t *testing.T) {
+	released := &automationOwnedObjectFixture{}
+	failedRelease := &automationOwnedObjectFixture{failClose: true}
+	failingClone := &automationOwnedObjectFixture{failClone: true}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 2}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: released},
+			{VARTYPE: AutomationVTUnknown, Value: failedRelease},
+			{VARTYPE: AutomationVTUnknown, Value: failingClone},
+		},
+	}
+	_, err := CloneOwnedAutomationValue(value)
+	if err == nil {
+		t.Fatal("expected nested clone failure")
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) {
+		t.Fatalf("error type = %T, want *AutomationCloneError", err)
+	}
+	if released.lastClone == nil || released.lastClone.closed != 1 {
+		t.Fatal("successfully rolled back first clone was not released exactly once")
+	}
+	if failedRelease.lastClone == nil || failedRelease.lastClone.closed != 1 {
+		t.Fatal("failed rollback clone was not attempted exactly once")
+	}
+	if err := cloneErr.RetryCleanup(); err == nil {
+		t.Fatal("RetryCleanup succeeded while Release still fails")
+	}
+	failedRelease.lastClone.failClose = false
+	if err := cloneErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if failedRelease.lastClone.closed != 2 {
+		t.Fatalf("failed wrapper close attempts = %d, want 2", failedRelease.lastClone.closed)
+	}
+	if released.lastClone.closed != 1 {
+		t.Fatalf("successful wrapper was released again: %d", released.lastClone.closed)
+	}
+	if err := cloneErr.RetryCleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if failedRelease.lastClone.closed != 2 {
+		t.Fatal("successful retry was repeated")
 	}
 }
 
