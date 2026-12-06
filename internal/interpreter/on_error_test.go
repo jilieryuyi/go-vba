@@ -3044,3 +3044,67 @@ func TestOuterHandlerReceivesErrorRaisedByNestedActiveHandler(t *testing.T) {
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"outerHandlerCount": runtime.Long(0),
+		"callerContinued": runtime.Long(0),
+		"calleeAttempts": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "RetryNestedHandlerFailure", Declarations: []ast.Declaration{
+		procedure("CalleeWithRetryingHandler", ast.SubProcedure, nil, nil,
+			"Static attempts As Long\n" +
+				"attempts = attempts + 1\n" +
+				"On Error GoTo ChildHandler\n" +
+				"Err.Raise 786, \"Leaf.Source\", \"leaf failure\"\n" +
+				"Exit Sub\n" +
+				"ChildHandler:\n" +
+				"If attempts = 1 Then\n" +
+				"Err.Raise 787, \"Child.Handler.Source\", \"first handler attempt fails\"\n" +
+				"End If\n" +
+				"Resume Next"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo OuterHandler\n" +
+			"CalleeWithRetryingHandler()\n" +
+			"callerContinued = 1\nGoTo Done\n" +
+			"OuterHandler:\n" +
+			"outerHandlerCount = outerHandlerCount + 1\n" +
+			"Resume\n" +
+			"Done:\ncallerContinued = 42",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller Resume should retry the nested call after child handler failure: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"outerHandlerCount": 1,
+		"callerContinued": 42,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	staticValue, err := ctx.Evaluate(parseExpressionForContext("CalleeWithRetryingHandler"))
+	_ = staticValue
+	_ = err
+	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "" {
+		t.Fatalf("caller error-handler state leaked after retry: %+v", ctx.resumeState)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
