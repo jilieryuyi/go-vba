@@ -43,8 +43,8 @@ type automationResourceCloseAttempt struct {
 }
 
 // AutomationResource represents one cleanup obligation. Close releases the
-// resource once; Disown transfers responsibility to another owner without
-// running the cleanup callback.
+// resource once; Disown relinquishes responsibility, while TransferTo moves
+// the existing cleanup obligation to another resource scope.
 type AutomationResource struct {
 	mu           sync.Mutex
 	cleanup      func() error
