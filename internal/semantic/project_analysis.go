@@ -100,7 +100,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		var declarationBindings []IdentifierBinding
 		for _, declaration := range module.Syntax.Declarations {
 			declarationBindings = append(declarationBindings, resolveDeclarationExpressions(declaration, moduleScope)...)
-			if err := result.Bindings.bindIdentifiers(resolveDeclarationExpressions(declaration, moduleScope)); err != nil {
+			if err := BindProjectReferenceDeclarations([]ast.Declaration{declaration}, moduleScope, references, result.Bindings); err != nil {
 				return nil, err
 			}
 			result.Diagnostics = append(result.Diagnostics, DiagnoseDeclarationTypesWithReferences(module.Name, declaration, scopes, references)...)
