@@ -3988,3 +3988,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Preserve every identity-scoped member binding while keeping the legacy name-only index deterministic and first-wins.
 - [x] Add regressions for same-batch and sequential registration, checking each identity resolves to its own library binding and the legacy fallback is not overwritten.
 - [ ] Run focused interpreter tests, full Go 1.23 tests, race tests, and vet on a functioning runner; Actions Run 47590718662 failed in both jobs without step details or logs; verification remains blocked by unavailable runner diagnostics.
+
+
+## 2026-12-06 — End-to-end identity-aware lookup regression
+
+- [x] Extend same-name cross-library registration coverage to exercise the runtime member-resolution path (registeredExternalMember) using each host object's canonical TypeIdentity.
+- [x] Assert that two hosts reporting the same VBA-visible interface name resolve Ping to their own Type Library binding after one atomic registration.
+- [ ] Verify invocation dispatch and argument/return-value marshalling for the same dual-interface host, then run focused and full CI suites.
