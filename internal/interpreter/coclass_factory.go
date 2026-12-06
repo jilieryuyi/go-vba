@@ -151,6 +151,9 @@ func (c *EvaluationContext) RegisterTypeLibraryCoClassFactory(
 			if !target.SourceInterface {
 				return fmt.Errorf("register Type Library CoClass: %s references non-source interface %q as a source interface", coClass.Name, target.Name)
 			}
+			if seenImplemented[identity] {
+				return fmt.Errorf("register Type Library CoClass: %s declares interface %q as both an ordinary and source interface", coClass.Name, target.Name)
+			}
 			if !seenSources[identity] {
 				seenSources[identity] = true
 				activation.SourceInterfaces = append(activation.SourceInterfaces, CoClassInterfaceIdentity{
@@ -161,6 +164,9 @@ func (c *EvaluationContext) RegisterTypeLibraryCoClassFactory(
 		}
 		if target.SourceInterface {
 			return fmt.Errorf("register Type Library CoClass: %s references source interface %q as an ordinary implemented interface", coClass.Name, target.Name)
+		}
+		if seenSources[identity] {
+			return fmt.Errorf("register Type Library CoClass: %s declares interface %q as both an ordinary and source interface", coClass.Name, target.Name)
 		}
 		if !seenImplemented[identity] {
 			seenImplemented[identity] = true
