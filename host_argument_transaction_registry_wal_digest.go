@@ -167,7 +167,7 @@ func AdvanceHostArgumentTransactionRegistryWALPrefixDigest(previous string, prev
 	}
 	digest := previous
 	expected := previousSequence + 1
-	for _, entry := range tail {
+	for index, entry := range tail {
 		if entry.Sequence != expected {
 			return "", fmt.Errorf("%w: WAL digest expected sequence %d, got %d", ErrHostArgumentTransactionWALCorrupt, expected, entry.Sequence)
 		}
@@ -176,7 +176,50 @@ func AdvanceHostArgumentTransactionRegistryWALPrefixDigest(previous string, prev
 		if err != nil {
 			return "", err
 		}
+		if expected == ^uint64(0) && index < len(tail)-1 {
+			return "", fmt.Errorf("%w: WAL prefix sequence exhausted", ErrHostArgumentTransactionWALCorrupt)
+		}
 		expected++
 	}
 	return digest, nil
+}
+
+const hostArgumentTransactionRegistryWALSnapshotV2Version uint32 = 2
+
+func encodeHostArgumentTransactionRegistryWALSnapshotV2(payload hostArgumentTransactionRegistryWALSnapshotV2Payload) ([]byte, error) {
+	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload); err != nil {
+		return nil, err
+	}
+	encodedPayload, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("govba: encode compact WAL snapshot payload: %w", err)
+	}
+	envelope, err := json.Marshal(hostArgumentTransactionRegistryWALSnapshotEnvelope{
+		Version: hostArgumentTransactionRegistryWALSnapshotV2Version,
+		Checksum: crc32.ChecksumIEEE(encodedPayload),
+		Payload: encodedPayload,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("govba: encode compact WAL snapshot envelope: %w", err)
+	}
+	return envelope, nil
+}
+
+func decodeHostArgumentTransactionRegistryWALSnapshotV2(data []byte) (hostArgumentTransactionRegistryWALSnapshotV2Payload, error) {
+	var envelope hostArgumentTransactionRegistryWALSnapshotEnvelope
+	if err := decodeSingleWALSnapshotJSON(data, &envelope); err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: decode compact snapshot envelope: %v", ErrHostArgumentTransactionWALCorrupt, err)
+	}
+	if envelope.Version != hostArgumentTransactionRegistryWALSnapshotV2Version ||
+		crc32.ChecksumIEEE(envelope.Payload) != envelope.Checksum {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: invalid compact snapshot version or checksum", ErrHostArgumentTransactionWALCorrupt)
+	}
+	var payload hostArgumentTransactionRegistryWALSnapshotV2Payload
+	if err := decodeSingleWALSnapshotJSON(envelope.Payload, &payload); err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: decode compact snapshot payload: %v", ErrHostArgumentTransactionWALCorrupt, err)
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload); err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	return payload, nil
 }
