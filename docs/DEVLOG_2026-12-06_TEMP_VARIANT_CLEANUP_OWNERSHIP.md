@@ -96,3 +96,13 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `7e0314d0` (regression), `98ae2190` (correct contiguous offset tracking in the test).
 - CI run `47597796019` (run 9515) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; keep this regression unverified.
 - Next: add the complementary case where SAFEARRAY construction itself fails after one or more elements were inserted and temporary element cleanup also fails; verify array destruction is deferred until all temporary element VARIANT obligations are discharged. Then test multiple failed rgvarg slots in a single cleanup pass and retry.
+
+
+## 2026-12-06 continuation — SAFEARRAY insertion failure with deferred temporary VARIANT cleanup
+
+- Added an injectable `safeArrayPutElementCall` seam and routed the native SAFEARRAY insertion path through it.
+- Added `TestNativeAutomationSafeArrayPutFailureDefersDestroyUntilTemporaryVariantRetry`. The first BSTR element is inserted successfully; the second `SafeArrayPutElement` is injected to fail, and cleanup of its stack-local temporary BSTR VARIANT is independently injected to fail once.
+- The regression verifies `BuildNativeAutomationSafeArray` returns both insertion and temporary cleanup errors, does not destroy the SAFEARRAY while the temporary VARIANT cleanup obligation is outstanding, and the caller scope retries that same obligation before `SafeArrayDestroy`. It asserts the exact event order and idempotent repeated scope Close.
+- Commits: `71b074a2` (insertion call seam), `dfb3739b` (failure-order regression).
+- CI run `47597915587` (run 9519) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; keep this regression unverified.
+- Next: cover a cleanup pass with multiple independently failing rgvarg slots and verify each failed slot is retained and retried while successful slots are not repeated; then exercise mixed BSTR/SAFEARRAY arguments through the full IDispatch fixture rather than only the buffer builder.
