@@ -58,3 +58,11 @@ Commit `6ec1b60a` adds a deterministic array test in which the first element is 
 ## Follow-up: rollback ordering
 
 Commit `fdf04ace` adds a regression proving aggregate ownership rollback releases acquired references in reverse acquisition order (`[2, 1]`) after a later acquisition fails. This validates the transaction manager's unwind ordering contract. CI execution remains unverified.
+
+
+## Follow-up: array defaults and lease validity
+
+- Added tests for independently retaining an unallocated array's object default and rolling that acquisition back if a later element fails (`2743c729`, `1fd9fef4`).
+- Hardened the `ObjectReferenceOwner` contract: a successful retain must return a non-nil lease. Nil-success is now rejected (`94323bf2`) and tested (`d584fda7`, `cc0f0699`). This avoids manufacturing an owned object value with no deterministic release handle.
+- Property Get execution was reviewed: `invokeBound` defers temporary ByRef argument-cell cleanup and joins cleanup errors. Existing result ownership tests cover object, array and nested UDT returns. No unverified dispatch rewrite was made.
+- GitHub Actions run status: 47642869255 completed/failure. Job details remain unavailable, so execution is unverified.
