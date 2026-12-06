@@ -4407,3 +4407,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Regression coverage only; no production behavior changed. Runner-backed verification remains pending; do not claim test or race-detector success.
 
 - Follow-up fixture correction: use `runtime.Long(int32)` consistently with the runtime constructor; commit `30149f1f29271390fb9ae1a1e34c5fe5c52aff17`. Devlog correction: `add590ee03d76e013047cd3dd95d0657e7370eec`.
+
+
+## 2026-12-07 continuation — Host transaction snapshot isolation
+
+- Added `TestHostTransactionSnapshotRemainsStableAcrossExternalWrite` to the race-safe concurrent contract fixture.
+- The test proves repeatable reads from the Begin snapshot after a competing Host write, typed stale-Commit conflict detection, preservation of the competing value/version, and exactly-once Close.
+- Test commit: `9c4cfd3f8ff76d0ddb1b0b9d804ba25385e1ac62`.
+- Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_SNAPSHOT_ISOLATION.md` (commit `34cb0a3acb560b00a9c4f12b6bdeff355aea6317`).
+- Regression coverage only; no production code changed. Test execution remains unverified until CI runs actual steps.
