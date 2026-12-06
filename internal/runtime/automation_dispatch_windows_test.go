@@ -439,3 +439,27 @@ func TestNativeDISPPARAMSByRefSyncContinuesAfterCallerWriteFailure(t *testing.T)
 		t.Fatal(err)
 	}
 }
+
+
+func TestBuildNativeDISPPARAMSRejectsAliasedByRefTypeMismatch(t *testing.T) {
+	reference := &nativeDispatchByRefTestReference{value: Long(123)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{
+			{
+				Name: "number", Value: Long(123), ByReference: true,
+				Reference: reference, AutomationType: AutomationVTI4,
+			},
+			{
+				Name: "text", Value: String("123"), ByReference: true,
+				Reference: reference, AutomationType: AutomationVTBSTR,
+			},
+		},
+	}}
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationDispatchParameters(call, &scope); err == nil {
+		t.Fatal("aliased ByRef arguments with incompatible native VARTYPEs were accepted")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close partially built parameter scope: %v", err)
+	}
+}
