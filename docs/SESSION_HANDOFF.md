@@ -5,7 +5,7 @@
 - `EvaluationContext.Close` retries retained activation cleanup before releasing module/project parent environments. Successful scopes are detached; failed scopes remain retryable. The original panic value and propagation policy are unchanged.
 - Added panic-path tests for successful ByVal object cleanup, interpreter state restoration, failed Release retention, and retry during context teardown.
 - Commits: `13772071`, `c4810f1e`, `09e222ac`, `4f717e8c`; devlog `DEVLOG_2026-12-06_PROCEDURE_FRAME_PANIC_CLEANUP.md`.
-- GitHub Actions run `47665831807` was queued at documentation time. Do not claim tests passed until the Go and Windows jobs expose actual completed steps/logs.
+- GitHub Actions run `47665831807` completed with both Go and Windows jobs failing while reporting `steps: null`; no execution logs are available, so this is not evidence of a code/test failure or success. A failed-job retry was requested.
 
 ---
 
