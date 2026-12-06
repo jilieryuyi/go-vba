@@ -52,6 +52,7 @@ type variable struct {
 	fixedStringLength             int
 	readValue                     func() (runtime.Variant, error)
 	writeValue                    func(runtime.Variant, ast.AssignmentKind) error
+	refreshByRefValue             bool
 	referenceIdentity              any
 	ownerEnvironment               *Environment
 	temporary                      bool
