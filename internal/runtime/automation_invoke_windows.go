@@ -112,15 +112,10 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	}
 	converted, err := AutomationValueToVariant(value)
 	if err != nil {
-		// VT_DISPATCH decoding acquired a caller-owned AddRef. If conversion
-		// fails before that reference reaches the returned Variant, release it
-		// here; the native result VARIANT remains independently scope-owned.
-		switch reference := value.Value.(type) {
-		case *NativeAutomationDispatchReference:
-			_ = reference.Close()
-		case *NativeAutomationUnknownReference:
-			_ = reference.Close()
-		}
+		// Decoding may have acquired interface references at any nesting
+		// depth (including inside SAFEARRAY elements). None escaped to the
+		// returned Variant, so release the complete decoded object graph.
+		_ = closeAutomationValueReferences(value)
 		return Variant{}, fmt.Errorf("convert IDispatch::Invoke result: %w", err)
 	}
 	return converted, nil
@@ -203,9 +198,34 @@ func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, s
 		return AutomationValue{}, fmt.Errorf("native Invoke result VARTYPE %#x is not yet supported", value.VARTYPE)
 	}
 	if err := value.Validate(); err != nil {
-		return AutomationValue{}, err
+		return AutomationValue{}, errors.Join(err, closeAutomationValueReferences(value))
 	}
 	return value, nil
+}
+
+// closeAutomationValueReferences releases interface references acquired while
+// decoding a VARIANT graph. It is used only when that graph will not be
+// transferred to a caller.
+func closeAutomationValueReferences(value AutomationValue) error {
+	var result error
+	if value.VARTYPE&AutomationVTArray != 0 {
+		items, ok := value.Value.([]AutomationValue)
+		if !ok { return nil }
+		for i := len(items)-1; i >= 0; i-- {
+			if err := closeAutomationValueReferences(items[i]); err != nil {
+				result = errors.Join(result, fmt.Errorf("close decoded array element %d: %w", i, err))
+			}
+		}
+		return result
+	}
+	switch reference := value.Value.(type) {
+	case *NativeAutomationDispatchReference:
+		return reference.Close()
+	case *NativeAutomationUnknownReference:
+		return reference.Close()
+	default:
+		return nil
+	}
 }
 
 var nativeBSTRLenCall = func(pointer uintptr) uintptr {
@@ -349,12 +369,16 @@ func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResour
 	for i := range items {
 		items[i], err = array.ElementWithScope(i, scope)
 		if err != nil {
-			return AutomationValue{}, fmt.Errorf("copy native SAFEARRAY element %d: %w", i, err)
+			var cleanupErr error
+			for j := i-1; j >= 0; j-- {
+				cleanupErr = errors.Join(cleanupErr, closeAutomationValueReferences(items[j]))
+			}
+			return AutomationValue{}, errors.Join(fmt.Errorf("copy native SAFEARRAY element %d: %w", i, err), cleanupErr)
 		}
 	}
 	result := AutomationValue{VARTYPE:AutomationVTArray|AutomationVTVariant, Value:items, Bounds:bounds}
 	if err := result.Validate(); err != nil {
-		return AutomationValue{}, err
+		return AutomationValue{}, errors.Join(err, closeAutomationValueReferences(result))
 	}
 	return result, nil
 }
