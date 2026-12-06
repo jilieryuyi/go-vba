@@ -48,3 +48,10 @@ The current tests cover export filtering, local/imported lookup integration unde
 - `BuildProjectScopes` stamps the owning project identity onto declared type symbols. `ProjectExportView` and `ResolvedType` retain that identity and the declaring module name, including when a Public UDT is resolved through a reference alias.
 - `EvaluationContext.SetProjectIdentity` must be called before registering modules. The runtime UDT identity is then scoped as project identity + declaring module + type name; the project identity cannot be changed after module registration.
 - This is identity metadata plumbing only. The resolver does not yet instantiate foreign-project UDT values inside another project's Interpreter context, nor bind their ByVal/ByRef arguments or Function returns. Those paths remain P3-19 work.
+
+## Runtime invocation through transitive references
+
+The interpreter runtime exposes `EvaluationContext.InvokeReferencedPublicProcedurePath` for explicit invocation through a multi-hop chain of already loaded project-reference aliases. The terminal procedure is invoked by the terminal project's own context; module state and execution ownership are not merged into the consumer.
+
+The existing `InvokeReferencedPublicProcedure` API remains as a one-hop compatibility wrapper. The path API rejects empty paths, missing aliases, closed contexts, and repeated project contexts (reference cycles). This is a runtime/host API contract, not proof that dotted source expressions such as `BridgeAlias.OwnerAlias.Api.Answer()` are fully bound by the parser and evaluator.
+
