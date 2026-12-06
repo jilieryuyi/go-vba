@@ -166,18 +166,8 @@ func TestHostArgumentTransactionRegistryWALInstancesShareSequence(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 {
-		t.Fatalf("first instance Entries is a local snapshot, got %d entries", len(entries))
-	}
-	// Entries is intentionally point-in-time; reopening observes the full log.
-	third, err := OpenHostArgumentTransactionRegistryWAL(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer third.Close()
-	all, err := third.Entries()
-	if err != nil || len(all) != 2 || all[0].Sequence != 1 || all[1].Sequence != 2 {
-		t.Fatalf("reopened entries = (%+v, %v)", all, err)
+	if len(entries) != 2 || entries[0].Sequence != 1 || entries[1].Sequence != 2 {
+		t.Fatalf("first instance did not refresh shared journal entries: %+v", entries)
 	}
 }
 
