@@ -4442,8 +4442,8 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 							if continuationErr := c.executeWithGoSubFrames(continuation, cursor); continuationErr != nil {
 								var exit *controlFlowSignal
 								if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
-										cursor.frames = nil
-										return nil
+									cursor.frames = nil
+									return nil
 								}
 								return continuationErr
 							}
