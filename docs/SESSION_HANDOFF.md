@@ -1624,3 +1624,11 @@ Next:
 - Commit: bbd386f42e2647d511c23a2d486e0c60ccff181b.
 - CI: no workflow run returned immediately after this commit. The prior run 47590718662 failed both jobs without actionable steps/logs. No test pass is claimed.
 - Next: add full DispatchMemberInvoker invocation coverage for this dual-interface scenario; validate arguments and returned Variant; then run Go 1.23 focused/full tests, race, and vet.
+
+
+## 2026-12-06 continuation — identity-aware external dispatch execution
+
+- Added full registered-member invocation coverage for the same-name interface scenario. Two host instances with distinct TypeIdentity values invoke Ping through invokeRegisteredExternalMember; the test checks the outgoing DispatchRequest LibraryName and per-library DISPID and validates the returned Variant.
+- Commit: 17a5848e57806ed05c46cf4c8b6e6300edb3a345.
+- Actions run 47591120253 was queued when last checked. Poll it and inspect job logs before treating the test as verified.
+- Next: if CI passes, expand to argument binding and ByRef/Optional semantics for same-name interfaces; if it fails, diagnose and fix the exact failure first.
