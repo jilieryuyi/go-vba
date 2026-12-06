@@ -49,6 +49,12 @@ type jumpSignal struct {
 	label string
 }
 
+type goSubSignal struct {
+	label string
+}
+
+type returnSignal struct{}
+
 type resumeSignal struct {
 	next  bool
 	label string
@@ -96,6 +102,14 @@ func (e *resumeContinuationError) Unwrap() error {
 
 func (s *jumpSignal) Error() string {
 	return fmt.Sprintf("VBA jump to label: %s", s.label)
+}
+
+func (s *goSubSignal) Error() string {
+	return fmt.Sprintf("VBA GoSub to label: %s", s.label)
+}
+
+func (s *returnSignal) Error() string {
+	return "VBA GoSub Return"
 }
 
 func (s *resumeSignal) Error() string {
@@ -3376,6 +3390,10 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		return fmt.Errorf("%w: On Error handler mode %d", ErrUnsupportedStatement, node.Mode)
 	case *ast.GoToStatement:
 		return &jumpSignal{label: node.Label}
+	case *ast.GoSubStatement:
+		return &goSubSignal{label: node.Label}
+	case *ast.ReturnStatement:
+		return &returnSignal{}
 	case *ast.LabelStatement:
 		return nil
 	case *ast.ResumeStatement:
@@ -4896,6 +4914,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	c.executeDepth++
 	defer func() { c.executeDepth-- }()
 	labels := make(map[string]int)
+	var goSubReturnStack []int
 	for i, statement := range statements {
 		if label, ok := statement.(*ast.LabelStatement); ok && label != nil {
 			key := strings.ToLower(label.Name)
@@ -4917,6 +4936,28 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		var exit *controlFlowSignal
 		if errors.As(err, &exit) {
 			return err
+		}
+		var goSub *goSubSignal
+		if errors.As(err, &goSub) {
+			target, ok := labels[strings.ToLower(goSub.label)]
+			if !ok {
+				if c.executeDepth > 1 {
+					return err
+				}
+				return fmt.Errorf("gosub label not found: %s", goSub.label)
+			}
+			goSubReturnStack = append(goSubReturnStack, pc+1)
+			pc = target
+			continue
+		}
+		var returnFromGoSub *returnSignal
+		if errors.As(err, &returnFromGoSub) {
+			if len(goSubReturnStack) == 0 {
+				return fmt.Errorf("Return without an active GoSub")
+			}
+			pc = goSubReturnStack[len(goSubReturnStack)-1]
+			goSubReturnStack = goSubReturnStack[:len(goSubReturnStack)-1]
+			continue
 		}
 		var jump *jumpSignal
 		if errors.As(err, &jump) {
