@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"sync"
 	"syscall"
+	"strings"
 	"testing"
 	"unsafe"
 )
@@ -638,6 +639,80 @@ func TestNativeIDispatchInvokeFixturePublishesOutSafeArrayOnFailure(t *testing.T
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 	if err := dispatch.Close(); err != nil { t.Fatal(err) }
 	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
+
+type nativeFailingCallerByRefReference struct {
+	value Variant
+	writes int
+}
+
+func (reference *nativeFailingCallerByRefReference) Read() (Variant, error) {
+	return reference.value.Clone(), nil
+}
+func (reference *nativeFailingCallerByRefReference) Write(value Variant) error {
+	reference.writes++
+	return fmt.Errorf("fixture caller ByRef writeback rejected")
+}
+func (reference *nativeFailingCallerByRefReference) DispatchReferenceIdentity() any {
+	return reference
+}
+
+// A failed COM HRESULT and a failed caller-side ByRef writeback are independent
+// errors; Invoke must preserve both rather than allowing either to mask the other.
+func TestNativeIDispatchInvokeFixtureJoinsHRESULTAndByRefWritebackErrors(t *testing.T) {
+	state := &nativeAutomationDispatchFixtureState{
+		replacement: AutomationValue{VARTYPE: AutomationVTBSTR, Value: "native output"},
+		invokeResult: nativeFixtureEFail,
+	}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	callerReference := &nativeFailingCallerByRefReference{value: String("before")}
+	call := AutomationInvokeCall{
+		DISPID: 77,
+		Flags: 1,
+		Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+			Name: "text",
+			Value: String("before"),
+			ByReference: true,
+			Reference: callerReference,
+			AutomationType: AutomationVTBSTR,
+		}}},
+	}
+	var scope AutomationResourceScope
+	_, invokeErr := dispatch.Invoke(call, &scope)
+	if invokeErr == nil {
+		t.Fatal("Invoke unexpectedly succeeded; fixture returns E_FAIL")
+	}
+	if !state.invoked || state.err != nil {
+		t.Fatalf("fixture invocation state: invoked=%v err=%v", state.invoked, state.err)
+	}
+	if callerReference.writes != 1 {
+		t.Fatalf("caller ByRef writeback attempts = %d, want 1", callerReference.writes)
+	}
+	message := invokeErr.Error()
+	if !strings.Contains(message, "80004005") {
+		t.Fatalf("Invoke error does not retain E_FAIL HRESULT: %v", invokeErr)
+	}
+	if !strings.Contains(message, "fixture caller ByRef writeback rejected") {
+		t.Fatalf("Invoke error does not retain caller writeback failure: %v", invokeErr)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := dispatch.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if object.references != 1 {
+		t.Fatalf("fixture references after cleanup = %d, want 1", object.references)
+	}
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
 }
