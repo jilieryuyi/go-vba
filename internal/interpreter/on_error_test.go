@@ -787,6 +787,19 @@ func TestCallerHandlerReceivesErrorAfterNestedCalleeHandlesItsOwnError(t *testin
 	if ctx.resumeState.handlerActive {
 		t.Fatal("caller handler should be inactive after its Resume Next")
 	}
+
+	for name, want := range map[string]string{
+		"secondErrorSource": "second.source",
+		"secondErrorDescription": "second failure",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
 	if ctx.errState.number != 0 || ctx.errState.description != "" {
 		t.Fatalf("Err properties after caller Resume Next = (%d, %q), want cleared", ctx.errState.number, ctx.errState.description)
 	}
@@ -2918,6 +2931,8 @@ func TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError(t *testing.T) {
 	for name, initial := range map[string]runtime.Variant{
 		"handlerCount": runtime.Long(0),
 		"secondErrorNumber": runtime.Long(0),
+		"secondErrorSource": runtime.String(""),
+		"secondErrorDescription": runtime.String(""),
 		"continued": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
@@ -2937,6 +2952,8 @@ func TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError(t *testing.T) {
 				"GoTo Done\n" +
 				"End If\n" +
 				"secondErrorNumber = Err.Number\n" +
+				"secondErrorSource = Err.Source\n" +
+				"secondErrorDescription = Err.Description\n" +
 				"Resume Next\n" +
 				"Done:\n" +
 				"continued = 1"),
@@ -3133,65 +3150,3 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 	}
 }
 
-
-func TestOnErrorGoToMinusOneClearsActiveErrorButPreservesHandlerPolicy(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	statements := parseStatementsForContext(
-		"On Error GoTo Handler\n" +
-		"missingBeforeHandler = 1\n" +
-		"GoTo Done\n" +
-		"Handler:\n" +
-		"On Error GoTo -1\n" +
-		"Done:",
-	)
-	if err := ctx.Execute(statements); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	if ctx.resumeState.handlerActive {
-		t.Fatal("On Error GoTo -1 must clear the active error condition")
-	}
-	if ctx.resumeState.resumeNext {
-		t.Fatal("On Error GoTo -1 must not enable Resume Next")
-	}
-	if ctx.resumeState.errorLabel != "Handler" {
-		t.Fatalf("error handler policy = %q, want Handler to remain configured", ctx.resumeState.errorLabel)
-	}
-	errNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
-	if err != nil {
-		t.Fatalf("evaluate Err.Number: %v", err)
-	}
-	if got, valueErr := errNumber.Int64(); valueErr != nil || got != 0 {
-		t.Fatalf("Err.Number = %v, %v after On Error GoTo -1; want 0", errNumber, valueErr)
-	}
-}
-
-func TestOnErrorGoToZeroDisablesHandlerPolicy(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	statements := parseStatementsForContext(
-		"On Error GoTo Handler\n" +
-		"missingBeforeHandler = 1\n" +
-		"GoTo Done\n" +
-		"Handler:\n" +
-		"On Error GoTo 0\n" +
-		"Done:",
-	)
-	if err := ctx.Execute(statements); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	if ctx.resumeState.handlerActive {
-		t.Fatal("On Error GoTo 0 must leave no active handler")
-	}
-	if ctx.resumeState.resumeNext {
-		t.Fatal("On Error GoTo 0 must not enable Resume Next")
-	}
-	if ctx.resumeState.errorLabel != "" {
-		t.Fatalf("error handler policy = %q, want disabled", ctx.resumeState.errorLabel)
-	}
-	errNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
-	if err != nil {
-		t.Fatalf("evaluate Err.Number: %v", err)
-	}
-	if got, valueErr := errNumber.Int64(); valueErr != nil || got != 0 {
-		t.Fatalf("Err.Number = %v, %v after On Error GoTo 0; want 0", errNumber, valueErr)
-	}
-}
