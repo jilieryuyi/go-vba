@@ -28,3 +28,15 @@ GitHub Actions runner allocation has repeatedly failed before any job steps star
 - The builder now validates its own output before returning it. This makes malformed graph state fail at the semantic boundary rather than leaking to consumers.
 - Added tests for valid built graphs, dangling edge targets, and malformed cycle metadata.
 - Validation checks structural integrity only; it does not decide whether a particular recursive UDT declaration is legal under every VBA dialect/host.
+
+
+## UDT storage-aware layout analysis
+
+- Added `UDTFieldStorageKind` to classify dependency edges as inline scalar storage, fixed arrays, dynamic arrays, or unknown (for array declarations whose descriptor cannot be resolved).
+- Kept `Cycles` as the full type-reference dependency cycles for navigation and diagnostics.
+- Added `LayoutCycles` / `HasLayoutCycles()`, calculated only from inline and fixed-array edges. Dynamic arrays remain in the full dependency graph but are excluded from inline layout-cycle detection because their elements are not embedded as a fixed inline field in the containing UDT.
+- Added `DiagnoseUDTLayoutCycles` as a separate opt-in diagnostic surface; the existing generic dependency diagnostic remains unchanged.
+- Added regression tests for a self-referential dynamic array (dependency cycle, no inline layout cycle) and a scalar self-reference (inline layout cycle).
+- The graph validator now rejects unknown storage-kind values and validates both cycle collections.
+- This classification is intentionally conservative: unresolved array descriptors are marked unknown and excluded from layout-cycle claims rather than guessed.
+- CI has not yet run any test steps; recent workflow jobs fail before runner allocation. The new tests are added but remain unverified by Go execution.
