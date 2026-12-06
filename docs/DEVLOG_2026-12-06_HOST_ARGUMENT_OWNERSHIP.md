@@ -52,4 +52,4 @@ Added `internal/interpreter/host_member_ownership_test.go`:
 
 ## Verification status
 
-No passing test result is claimed. The latest observed Actions run (`47667551892`) reported both Go and Windows jobs as failed with `steps: null`; log retrieval remains unavailable. This is a verification/runner visibility blocker, not evidence that the tests passed or that the code failed to compile. No passing result is claimed.
+No passing test result is claimed. The latest observed Actions run (`47667680352`) reported both Go and Windows jobs as failed with `steps: null`; log retrieval remains unavailable. This is a verification/runner visibility blocker, not evidence that the tests passed or that the code failed to compile. No passing result is claimed.
