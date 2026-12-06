@@ -169,6 +169,9 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				native.SetWriteback(argument.Reference.Write)
 				nativeByCell[cell] = native
 			}
+			if native.VARTYPE() != descriptor.VARTYPE {
+				return nil, fmt.Errorf("aliased ByRef argument %d has VARTYPE %#x, but the shared reference was first marshaled as %#x", i, descriptor.VARTYPE, native.VARTYPE())
+			}
 			byReferences[i] = native
 		} else {
 			values[i] = encoded
