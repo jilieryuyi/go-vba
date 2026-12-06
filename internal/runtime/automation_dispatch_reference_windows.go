@@ -23,6 +23,7 @@ type NativeAutomationDispatchReference struct {
 	mu      sync.Mutex
 	pointer uintptr
 	closed  bool
+	closing bool
 }
 
 
@@ -66,7 +67,7 @@ func (reference *NativeAutomationDispatchReference) Invoke(call AutomationInvoke
 	}
 	reference.mu.Lock()
 	defer reference.mu.Unlock()
-	if reference.closed || reference.pointer == 0 {
+	if reference.closed || reference.closing || reference.pointer == 0 {
 		return Variant{}, fmt.Errorf("IDispatch reference is closed")
 	}
 	result, err := InvokeNativeAutomationDispatch(reference.pointer, call, scope)
@@ -84,7 +85,7 @@ func (reference *NativeAutomationDispatchReference) Register(scope *AutomationRe
 		return fmt.Errorf("nil Automation resource scope")
 	}
 	reference.mu.Lock()
-	closed := reference.closed || reference.pointer == 0
+	closed := reference.closed || reference.closing || reference.pointer == 0
 	reference.mu.Unlock()
 	if closed {
 		return fmt.Errorf("IDispatch reference is closed")
@@ -98,7 +99,7 @@ func (reference *NativeAutomationDispatchReference) AddRefPointer() (uintptr, er
 	if reference == nil { return 0, fmt.Errorf("nil IDispatch reference") }
 	reference.mu.Lock()
 	defer reference.mu.Unlock()
-	if reference.closed || reference.pointer == 0 { return 0, fmt.Errorf("IDispatch reference is closed") }
+	if reference.closed || reference.closing || reference.pointer == 0 { return 0, fmt.Errorf("IDispatch reference is closed") }
 	if err := addRefNativeAutomationDispatch(reference.pointer); err != nil { return 0, err }
 	runtime.KeepAlive(reference)
 	return reference.pointer, nil
@@ -112,7 +113,7 @@ func (reference *NativeAutomationDispatchReference) Pointer() uintptr {
 	}
 	reference.mu.Lock()
 	defer reference.mu.Unlock()
-	if reference.closed {
+	if reference.closed || reference.closing {
 		return 0
 	}
 	return reference.pointer
@@ -125,18 +126,32 @@ func (reference *NativeAutomationDispatchReference) Close() error {
 		return nil
 	}
 	reference.mu.Lock()
-	defer reference.mu.Unlock()
-	if reference.closed {
+	if reference.closed || reference.closing {
+		reference.mu.Unlock()
 		return nil
 	}
 	pointer := reference.pointer
-	if err := releaseNativeAutomationInterface(pointer); err != nil {
-		return err
+	if pointer == 0 {
+		reference.closed = true
+		reference.mu.Unlock()
+		return nil
 	}
-	reference.pointer = 0
-	reference.closed = true
+	// Never hold the wrapper mutex while invoking native Release. COM object
+	// destruction can call back into Go and re-enter this wrapper.
+	reference.closing = true
+	reference.mu.Unlock()
+
+	err := releaseNativeAutomationInterface(pointer)
+
+	reference.mu.Lock()
+	if err == nil {
+		reference.pointer = 0
+		reference.closed = true
+	}
+	reference.closing = false
+	reference.mu.Unlock()
 	runtime.KeepAlive(reference)
-	return nil
+	return err
 }
 
 
@@ -163,7 +178,7 @@ func (reference *NativeAutomationDispatchReference) QueryInterfaceUnknown() (*Na
 	if reference == nil { return nil, fmt.Errorf("nil IDispatch reference") }
 	reference.mu.Lock()
 	defer reference.mu.Unlock()
-	if reference.closed || reference.pointer == 0 { return nil, fmt.Errorf("IDispatch reference is closed") }
+	if reference.closed || reference.closing || reference.pointer == 0 { return nil, fmt.Errorf("IDispatch reference is closed") }
 	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDUnknown)
 	if err != nil { return nil, err }
 	runtime.KeepAlive(reference)
@@ -176,7 +191,7 @@ func (reference *NativeAutomationDispatchReference) QueryInterfaceDispatch() (*N
 	if reference == nil { return nil, fmt.Errorf("nil IDispatch reference") }
 	reference.mu.Lock()
 	defer reference.mu.Unlock()
-	if reference.closed || reference.pointer == 0 { return nil, fmt.Errorf("IDispatch reference is closed") }
+	if reference.closed || reference.closing || reference.pointer == 0 { return nil, fmt.Errorf("IDispatch reference is closed") }
 	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDDispatch)
 	if err != nil { return nil, err }
 	runtime.KeepAlive(reference)
