@@ -143,3 +143,79 @@ func TestNativeAutomationReferenceCannotRegisterWithTwoScopes(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeAutomationReferenceScopeRetriesReleasePanic(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+
+	tests := []struct {
+		name string
+		newReference func(uintptr) (register func(*AutomationResourceScope) error, pointer func() uintptr)
+	}{
+		{
+			name: "IUnknown",
+			newReference: func(pointer uintptr) (func(*AutomationResourceScope) error, func() uintptr) {
+				ref := &NativeAutomationUnknownReference{pointer: pointer}
+				return ref.Register, ref.Pointer
+			},
+		},
+		{
+			name: "IDispatch",
+			newReference: func(pointer uintptr) (func(*AutomationResourceScope) error, func() uintptr) {
+				ref := &NativeAutomationDispatchReference{pointer: pointer}
+				return ref.Register, ref.Pointer
+			},
+		},
+		{
+			name: "generic interface",
+			newReference: func(pointer uintptr) (func(*AutomationResourceScope) error, func() uintptr) {
+				ref := &NativeAutomationInterfaceReference{pointer: pointer}
+				return ref.Register, ref.Pointer
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+			register, currentPointer := test.newReference(pointer)
+			var attempts atomic.Int32
+			panicCause := errors.New("scope Release panic")
+			nativeCOMReleaseCall = func(function, got uintptr) {
+				if got != pointer {
+					t.Errorf("Release pointer = %#x, want %#x", got, pointer)
+				}
+				if attempts.Add(1) == 1 {
+					panic(panicCause)
+				}
+			}
+
+			var scope AutomationResourceScope
+			if err := register(&scope); err != nil {
+				t.Fatalf("Register: %v", err)
+			}
+			if err := scope.Close(); !errors.Is(err, panicCause) {
+				t.Fatalf("first scope Close error = %v, want Release panic cause", err)
+			}
+			if got := currentPointer(); got != pointer {
+				t.Fatalf("pointer after failed scope cleanup = %#x, want %#x", got, pointer)
+			}
+			if err := scope.Close(); err != nil {
+				t.Fatalf("scope Close retry: %v", err)
+			}
+			if got := currentPointer(); got != 0 {
+				t.Fatalf("pointer after successful scope retry = %#x, want zero", got)
+			}
+			if got := attempts.Load(); got != 2 {
+				t.Fatalf("Release attempts = %d, want 2", got)
+			}
+			if err := scope.Close(); err != nil {
+				t.Fatalf("scope Close after success: %v", err)
+			}
+			if got := attempts.Load(); got != 2 {
+				t.Fatalf("Release attempts after idempotent scope Close = %d, want 2", got)
+			}
+			keepAlive()
+		})
+	}
+}
