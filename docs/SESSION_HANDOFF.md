@@ -4396,3 +4396,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `6351a3a3bf0dd110c945e6af40dee3870428e990`; documentation correction: `aae9a243b75e76e53af7a549a94ba0be7fefc8d5`.
 - Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_TYPED_NIL_COORDINATOR.md` (commit `4312cb1d7ec86d83a48d1e5401637dcbfb006e28`).
 - Verification remains pending because hosted runners have not reached test steps; no test pass is claimed.
+
+
+## 2026-12-07 continuation — concurrent independent Host transaction lifecycles
+
+- Added a race-safe test adapter and a 48-worker stress test covering concurrent Begin, Read, Stage, Commit, and Close on independent, disjoint transactions.
+- The test verifies every value is committed once, each location version advances once, and lifecycle counters match all workers. The fixture synchronizes all shared coordinator state and does not hold a coordinator lock across the transaction's execution window.
+- Regression-test commit: `357e5819d877b6142885318ce83c10df23dd3840`.
+- Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_CONCURRENT_LIFECYCLES.md` (commit `571fa9298f8b8605b15f93b079f384c094997ee7`).
+- Regression coverage only; no production behavior changed. Runner-backed verification remains pending; do not claim test or race-detector success.
