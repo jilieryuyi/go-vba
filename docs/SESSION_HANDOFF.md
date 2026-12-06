@@ -3377,3 +3377,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Additional commits: `c701a146`, `f4a52041`, `e8df46f4`, `f6cd9b11`, `96561753`, `9c624ce8`, `f4e2c8ec`, `093af3b7`, `a603f747`.
 
 - Detailed design/implementation record: `docs/DEVLOG_2026-12-06_EVALUATION_CONTEXT_TEARDOWN.md` (commit `e720d401`).
+
+## 2026-12-06 continuation — context-owned class instance teardown
+
+- `EvaluationContext` now tracks class instances created through `newClassInstanceDefinition`. Failed construction uses the same registration/unregistration path, so a failed COM cleanup remains reachable for context shutdown retry.
+- `EvaluationContext.Close` disposes tracked instances in reverse construction order before closing file handles, module Static storage, module variables, and project variables. This keeps dependencies available while `Class_Terminate` executes.
+- Added a narrow teardown execution depth: while an owned instance's `Class_Terminate` is running during context shutdown, internal interpreter entry points can execute despite the context being sealed. Outside that callback window, new work remains rejected.
+- Added `terminationDone` to class instances. `Class_Terminate` is marked consumed before invocation, so an error or later COM Release failure cannot cause the callback to execute again on retry. Failed environments remain attached and the instance remains in the context registry until cleanup succeeds.
+- Added integration tests proving `Class_Terminate` executes once during `Close`, is allowed to run while teardown is sealed, and is not repeated after an injected COM Release failure.
+- Commits: `dd0356c0`, `d1a98ab5`, `2cb3c935`, `80efcdba`, `59d9fb7f`, `a35f3bf4`.
+- Validation is still pending. GitHub Actions history has repeatedly reported failed Linux/Windows jobs without exposing step logs. Do not claim the new tests pass until Go 1.23 test output is available.
+- Remaining lifecycle work: decide how to dispose class instances held only by externally owned host Variants and how to report/retain `Class_Terminate` errors when resource cleanup itself succeeds. Current context ownership intentionally covers only instances created by this context.
