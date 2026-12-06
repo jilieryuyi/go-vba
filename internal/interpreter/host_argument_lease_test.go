@@ -3996,3 +3996,62 @@ func TestEvaluationContextCloseRejectsCallFromHostLeaseReleaseCallback(t *testin
 		t.Fatal("EvaluationContext did not close after invocation completed")
 	}
 }
+
+
+func TestAcquireHostArgumentLeasesDoesNotRetainSuccessfulPanicCleanup(t *testing.T) {
+	events := []string{}
+	panicCause := errors.New("later lease acquisition panicked")
+	first := &leaseAwareHostReference{identity: "a-first", value: runtime.Long(1), events: &events}
+	second := &leaseAwareHostReference{identity: "z-second", value: runtime.Long(2), events: &events, acquirePanic: panicCause}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+			{key: "a-first", reference: first},
+			{key: "z-second", reference: second},
+		})
+	}()
+	panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError)
+	if !ok {
+		t.Fatalf("panic = %T, want *HostArgumentLeaseAcquirePanicError", recovered)
+	}
+	if !errors.Is(panicErr, panicCause) {
+		t.Fatalf("panic error = %v, want original cause", panicErr)
+	}
+	if panicErr.CleanupError != nil || panicErr.Cleanup != nil {
+		t.Fatalf("successful unwind must not retain cleanup: error=%v cleanup=%v", panicErr.CleanupError, panicErr.Cleanup != nil)
+	}
+	if first.held != 0 {
+		t.Fatalf("first lease held = %d, want 0", first.held)
+	}
+	want := []string{"acquire:a-first", "acquire:z-second", "release:a-first"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+}
+
+func TestAcquireHostArgumentLeasesDoesNotRetainSuccessfulErrorCleanup(t *testing.T) {
+	events := []string{}
+	acquireFailure := errors.New("later lease acquisition failed")
+	first := &leaseAwareHostReference{identity: "a-first", value: runtime.Long(1), events: &events}
+	second := &leaseAwareHostReference{identity: "z-second", value: runtime.Long(2), events: &events, acquireErr: acquireFailure}
+
+	retryCleanup, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{
+		{key: "a-first", reference: first},
+		{key: "z-second", reference: second},
+	})
+	if !errors.Is(err, acquireFailure) {
+		t.Fatalf("acquisition error = %v, want original failure", err)
+	}
+	if retryCleanup != nil {
+		t.Fatal("successful cleanup must not return a retained retry closure")
+	}
+	if first.held != 0 {
+		t.Fatalf("first lease held = %d, want 0", first.held)
+	}
+	want := []string{"acquire:a-first", "acquire:z-second", "release:a-first"}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+}
