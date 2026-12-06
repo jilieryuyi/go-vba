@@ -18,6 +18,10 @@ var (
 	procSafeArrayGetDim     = oleaut32Variant.NewProc("SafeArrayGetDim")
 	procSafeArrayGetLBound  = oleaut32Variant.NewProc("SafeArrayGetLBound")
 	procSafeArrayGetUBound  = oleaut32Variant.NewProc("SafeArrayGetUBound")
+	safeArrayDestroyCall    = func(pointer uintptr) uintptr {
+		hr, _, _ := procSafeArrayDestroy.Call(pointer)
+		return hr
+	}
 )
 
 type nativeSAFEARRAYBOUND struct {
@@ -219,7 +223,7 @@ func (array *NativeAutomationSafeArray) Close() error {
 	if array == nil || array.closed || array.pointer == 0 {
 		return nil
 	}
-	hr, _, _ := procSafeArrayDestroy.Call(array.pointer)
+	hr := safeArrayDestroyCall(array.pointer)
 	if int32(uint32(hr)) < 0 {
 		return fmt.Errorf("SafeArrayDestroy failed with HRESULT %#x", uint32(hr))
 	}
