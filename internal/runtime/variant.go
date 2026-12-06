@@ -316,19 +316,22 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 			return err
 		}
 	}
-	if err := v.cleanupState().drain(); err != nil {
-		return fmt.Errorf("retry pending array object cleanup: %w", err)
-	}
+	state := v.cleanupState()
+	pendingErr := state.drain()
 	next, err := CloneOwnedObjectReferences(value)
-	if err != nil { return fmt.Errorf("retain assigned array element: %w", err) }
+	if err != nil {
+		return errors.Join(pendingErr, fmt.Errorf("retain assigned array element: %w", err))
+	}
 	previous := v.array[offset]
 	v.array[offset] = next
 	if variantHasOwnedObjectReferences(previous) {
-		state := v.cleanupState()
 		state.retain(previous)
 		if err := state.drain(); err != nil {
-			return fmt.Errorf("release replaced array element (replacement is committed and cleanup is pending): %w", err)
+			return errors.Join(pendingErr, fmt.Errorf("release replaced array element (replacement is committed and cleanup is pending): %w", err))
 		}
+	}
+	if pendingErr != nil {
+		return fmt.Errorf("retry pending array object cleanup: %w", pendingErr)
 	}
 	return nil
 }
@@ -798,21 +801,22 @@ func (v *Variant) SetField(name string, value Variant) error {
 			if err != nil {
 				return err
 			}
-			if err := v.cleanupState().drain(); err != nil {
-				return fmt.Errorf("retry pending UDT object cleanup: %w", err)
-			}
+			state := v.cleanupState()
+			pendingErr := state.drain()
 			next, err := CloneOwnedObjectReferences(coerced)
 			if err != nil {
-				return fmt.Errorf("retain assigned UDT field %s: %w", fieldName, err)
+				return errors.Join(pendingErr, fmt.Errorf("retain assigned UDT field %s: %w", fieldName, err))
 			}
 			previous := v.fields[fieldName]
 			v.fields[fieldName] = next
 			if variantHasOwnedObjectReferences(previous) {
-				state := v.cleanupState()
 				state.retain(previous)
 				if err := state.drain(); err != nil {
-					return fmt.Errorf("release replaced UDT field %s (replacement is committed and cleanup is pending): %w", fieldName, err)
+					return errors.Join(pendingErr, fmt.Errorf("release replaced UDT field %s (replacement is committed and cleanup is pending): %w", fieldName, err))
 				}
+			}
+			if pendingErr != nil {
+				return fmt.Errorf("retry pending UDT object cleanup: %w", pendingErr)
 			}
 			return nil
 		}
