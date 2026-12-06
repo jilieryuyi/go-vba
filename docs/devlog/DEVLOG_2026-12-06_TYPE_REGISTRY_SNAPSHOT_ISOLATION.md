@@ -1,0 +1,37 @@
+# 2026-12-06 TypeRegistry 描述符快照隔离
+
+## 本批次目标
+
+确保语义类型注册表不会因调用方修改输入描述符或查询结果而发生静默变化。TypeRegistry 是跨语义分析阶段共享的类型元数据索引，字段数组形状等结构数据必须由注册表拥有。
+
+## 实现
+
+- 注册时复制 UDT 字段切片及每个字段的 ArrayTypeDescriptor 和 Bounds 切片。
+- Lookup、LookupByName 返回独立的字段/数组形状快照。
+- TypeDescriptor.LookupField 与 FieldAt 同样返回独立字段快照。
+- AST 固定长度表达式指针仍作为源 AST 锚点保留；分析完成后的 AST 被视为只读，不在本批次引入通用 AST 深拷贝。
+
+## 回归测试
+
+新增 `internal/semantic/type_registry_snapshot_test.go`，覆盖：
+- 注册后修改原始字段切片、数组指针和 bounds 不影响注册表。
+- 修改 Lookup 返回的字段和 bounds 不影响后续查询。
+- LookupByName、LookupField、FieldAt 返回值均不能反向修改注册表。
+
+## 验证状态
+
+提交：
+- `d6c98f8` fix(semantic): isolate type registry descriptor metadata
+- `75c7a94` test(semantic): protect type registry descriptor snapshots
+
+当前仅完成 GitHub 写入，尚未获得 Go 测试执行结果；不得将测试描述为已通过。待在 Go 1.23 环境运行：
+
+```sh
+go test ./internal/semantic -run TestTypeRegistryOwnsUDTArrayDescriptorSnapshots
+go test ./...
+go test -race ./...
+```
+
+## 后续
+
+继续审查语义注册表中可变元数据的所有权边界，重点检查 ResolvedType 所引用的 Symbol/AST 生命周期，以及项目分析快照重建时注册表是否会残留旧声明。
