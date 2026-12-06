@@ -3094,3 +3094,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Assertions retain the three distinct handler captures (754/755/756), explicitly check that the inner clear reset the public Err.Number before the outer error, and preserve the existing final Err metadata/frame cleanup checks.
 - This is focused coverage that clearing shared Err metadata does not disable independently configured handlers in enclosing activations. It does not establish every VBA Err/Error() lifetime detail.
 - Validation pending: no local Go test execution or actionable CI runner output is available; do not claim a pass.
+
+
+## 2026-12-06 continuation — nested Property Get re-evaluation on bare Resume
+
+- Added `TestNestedPropertyGetReevaluatesWhenOuterPropertyLetIsResumed` in commit `ce36f661`.
+- The failed outer indexed Property Let statement uses an inner indexed Property Get to calculate its index. The inner getter increments a ByRef index and its own call counter. The outer setter fails on its first activation; the caller's bare `Resume` retries the complete assignment statement.
+- Assertions expect the getter and setter each to run twice, the ByRef index mutation to accumulate across both evaluations, the second computed index to be stored by the successful setter, and the assigned value/caller continuation/Err metadata/frame cleanup to remain correct.
+- This records the intended statement-level retry behavior as a regression target. The test has not been executed here, so the exact runtime behavior remains unverified; if the test fails, inspect resume-state capture and expression evaluation replay before changing semantics.
+- Validation pending: no local Go test runner output. Check CI for actual test steps before claiming success.
