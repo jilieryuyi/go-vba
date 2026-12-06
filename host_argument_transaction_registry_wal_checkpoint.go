@@ -145,9 +145,7 @@ func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 		return fmt.Errorf("govba: read WAL snapshot: %w", err)
 	}
 	var envelope hostArgumentTransactionRegistryWALSnapshotEnvelope
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&envelope); err != nil {
+	if err := decodeSingleWALSnapshotJSON(data, &envelope); err != nil {
 		return fmt.Errorf("%w: decode WAL snapshot: %v", ErrHostArgumentTransactionWALCorrupt, err)
 	}
 	if envelope.Version != hostArgumentTransactionRegistryWALSnapshotVersion ||
@@ -156,9 +154,7 @@ func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 	}
 
 	var payload hostArgumentTransactionRegistryWALSnapshotPayload
-	payloadDecoder := json.NewDecoder(bytes.NewReader(envelope.Payload))
-	payloadDecoder.DisallowUnknownFields()
-	if err := payloadDecoder.Decode(&payload); err != nil {
+	if err := decodeSingleWALSnapshotJSON(envelope.Payload, &payload); err != nil {
 		return fmt.Errorf("%w: decode WAL snapshot payload: %v", ErrHostArgumentTransactionWALCorrupt, err)
 	}
 	if uint64(len(payload.Entries)) != payload.LastSequence {
@@ -177,5 +173,21 @@ func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 	}
 	w.entries = append([]HostArgumentTransactionRegistryWALEntry(nil), payload.Entries...)
 	w.sequence = payload.LastSequence
+	return nil
+}
+
+func decodeSingleWALSnapshotJSON(data []byte, destination any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(destination); err != nil {
+		return err
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("trailing JSON value")
+		}
+		return fmt.Errorf("trailing JSON data: %w", err)
+	}
 	return nil
 }
