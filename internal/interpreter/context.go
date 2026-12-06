@@ -2395,7 +2395,7 @@ func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureD
 	return environment
 }
 
-func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument) (runtime.Variant, error) {
+func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument) (result runtime.Variant, resultErr error) {
 	if procedure == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
@@ -2427,6 +2427,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	// state. A rejected call must not allocate a Static-local environment or
 	// otherwise mutate the callee merely because binding was attempted.
 	frame := NewChildEnvironment(parentEnvironment)
+	// Every activation owns its local cells and ByVal snapshots. ByRef aliases
+	// remain borrowed because Environment.Close only releases cells whose
+	// ownerEnvironment is this frame. A returned object is cloned into a
+	// separate owner before this deferred cleanup runs.
+	defer func() {
+		resultErr = errors.Join(resultErr, frame.Close())
+	}()
 	for i, parameter := range procedure.Parameters {
 		if parameter == nil {
 			return runtime.Variant{}, fmt.Errorf("%w: parameter %d of %s", ErrUnsupportedArgument, i+1, procedure.Name)
@@ -2945,9 +2952,19 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			}
 		}
 		if objectType := c.declaredObjectType(procedure.ReturnType); objectType != "" && value.Kind() == runtime.ObjectKind {
-			return interfaceViewValue(value, objectType)
+			value, err = interfaceViewValue(value, objectType)
+			if err != nil {
+				return runtime.Variant{}, err
+			}
 		}
-		return value, nil
+		// frame.Close runs on every exit path. Retain a separate reference
+		// graph now so returning an object (including nested Variant/array
+		// members) cannot expose a wrapper released with the local frame.
+		returned, err := runtime.CloneOwnedObjectReferences(value)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("retain %s return value: %w", procedure.Name, err)
+		}
+		return returned, nil
 	}
 	return runtime.Empty(), nil
 }
