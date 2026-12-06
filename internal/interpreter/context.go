@@ -423,8 +423,7 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 			return nil
 		}
 		if visiting[identity] {
-			cyclePath := append(append([]string(nil), referencePath...), resolved.ModuleName+"."+declaration.Name)
-			return fmt.Errorf("cyclic referenced VBA UDT dependency: %s", strings.Join(cyclePath, " -> "))
+			return fmt.Errorf("cyclic referenced VBA UDT dependency: %s", strings.Join(referencePath, " -> "))
 		}
 		visiting[identity] = true
 		for _, field := range declaration.Fields {
