@@ -1548,6 +1548,8 @@ type atomicHostTransactionCoordinator struct {
 	arrayMetadata map[string]runtime.ArrayArgumentMetadata
 	commitErr error
 	beginErr error
+	panicBeginAfterAllocation bool
+	orphanedBeginResources int
 	returnTransactionOnBeginError bool
 	panicCommit bool
 	readErr error
@@ -1599,6 +1601,12 @@ func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain str
 		if metadata, ok := c.arrayMetadata[identity]; ok { snapshotMetadata[identity] = metadata.Clone() }
 	}
 	tx := &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata), snapshotVersions:snapshotVersions, snapshotValues:snapshotValues, snapshotArrays:snapshotArrays, snapshotMetadata:snapshotMetadata}
+	if c.panicBeginAfterAllocation {
+		// Simulate adapter-owned partial resources whose transaction handle
+		// cannot be returned because Begin panics.
+		c.orphanedBeginResources++
+		panic("Begin panicked after allocating resources")
+	}
 	if c.beginErr != nil {
 		if c.returnTransactionOnBeginError {
 			return tx, c.beginErr
@@ -3658,5 +3666,27 @@ func TestHostArgumentTransactionDescriptorIsCapturedBeforeProviderMutation(t *te
 	}
 	if err := scope.finish(nil); err != nil {
 		t.Fatalf("finish transaction: %v", err)
+	}
+}
+
+
+func TestBeginHostArgumentTransactionPanicRequiresAdapterOwnedCleanup(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{panicBeginAfterAllocation: true}
+	_, err := beginHostArgumentTransaction(context.Background(), map[int]runtime.HostArgumentTransactionDescriptor{
+		0: {
+			Coordinator: coordinator,
+			CoordinatorID: coordinator.Identity(),
+			DomainIdentity: "workbook-1",
+			Location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "Begin panicked") {
+		t.Fatalf("Begin error = %v, want converted Begin panic", err)
+	}
+	if coordinator.beginCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 0 {
+		t.Fatalf("Begin/Rollback/Close calls = %d/%d/%d, want 1/0/0 when no handle was returned", coordinator.beginCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if coordinator.orphanedBeginResources != 1 {
+		t.Fatalf("simulated adapter-owned partial resources = %d, want 1", coordinator.orphanedBeginResources)
 	}
 }
