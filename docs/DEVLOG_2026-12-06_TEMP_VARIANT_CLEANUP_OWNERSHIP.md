@@ -154,3 +154,14 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `9c68b3a2` (conversion-failure cleanup), `e086ee0d` (NULL dispatch regression).
 - Workflow lookup for `e086ee0d` returned no runs at the time of this update. No local Windows test or gofmt was run; keep both changes unverified pending CI.
 - Next: add explicit failed-AddRef coverage, then implement VT_UNKNOWN with a separate IUnknown wrapper or a shared interface-reference abstraction; do not treat IUnknown as IDispatch or call the wrong vtable Invoke slot.
+
+
+## 2026-12-06 continuation — COM AddRef failure and VT_UNKNOWN ownership
+
+- Added `nativeCOMAddRefCall` as a narrow injection seam and `TestNativeAutomationDispatchReferenceAddRefFailureDoesNotTransferOwnership`. It covers both constructor AddRef and `AddRefPointer`: a zero return must produce an error, leave the original interface reference count unchanged, and preserve the existing wrapper pointer/ownership.
+- Added platform-neutral `AutomationVTUnknown` (VT_UNKNOWN = 13) validation and Variant conversion support. Object round-tripping preserves the distinction between native IUnknown wrappers and IDispatch wrappers through a small marker interface, without leaking a Windows-only concrete type into platform-neutral runtime code.
+- Added `NativeAutomationUnknownReference` in a Windows/amd64-only file. It owns exactly one IUnknown reference, supports AddRef duplication, adopt-vs-acquire construction, and idempotent Close. It deliberately has no Invoke method; no IDispatch vtable slot is called through an IUnknown wrapper.
+- Added native VT_UNKNOWN result decoding and conversion-failure cleanup, plus `TestNativeIDispatchInvokeFixtureReturnsOwnedUnknownReference` to verify independent AddRef ownership and that the returned IUnknown remains alive after the Invoke result VARIANT is cleared.
+- Commits: `6cf4f712` (AddRef seam), `474132c3` (failed AddRef test), `fbbbd75d` (VT_UNKNOWN value type), `9d4f99a7` (IUnknown wrapper), `14fdd1a5` / `e7d66650` / `f1faf201` (round-trip marker), `6a6430d2` (native decoder), `bb2015b4` (conversion cleanup), `78f947b3` (reference ownership regression).
+- CI run `47598908029` (run 9550) failed both Go 1.23 jobs; the Jobs API returned `steps=null`, `logs_url=null`, and no runner IDs. No local Windows test or gofmt was run. Treat this batch as unverified; do not infer a code or infrastructure root cause from the missing logs.
+- Next: add a NULL VT_UNKNOWN regression, test AddRef failure during VT_UNKNOWN result decode (the result VARIANT must still be cleared by scope), then add cleanup retry coverage for IUnknown Release and audit whether public APIs need a common interface-reference abstraction.
