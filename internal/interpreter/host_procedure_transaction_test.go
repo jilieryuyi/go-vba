@@ -3360,8 +3360,8 @@ func TestHostProcedureCommitFailureClosesWithoutRollbackAndRestoresContext(t *te
 		t.Fatalf("Commit outcome = %#v, want definite CommitFailed with original Commit error", outcome)
 	}
 	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil ||
-		!outcome.CloseAttempted || !outcome.CloseSucceeded || outcome.CloseError != nil {
-		t.Fatalf("cleanup outcome = %#v, want no Rollback and successful Close", outcome)
+		!outcome.CloseAttempted || outcome.CloseSucceeded || !errors.Is(outcome.CloseError, closeFailure) {
+		t.Fatalf("cleanup outcome = %#v, want no Rollback and failed Close", outcome)
 	}
 	if !errors.Is(err, closeFailure) {
 		t.Fatalf("invoke error = %v, want aggregated Close failure", err)
@@ -3427,7 +3427,7 @@ func TestHostProcedureCommitPanicMarksOutcomeUnknownAndClosesWithoutRollback(t *
 		t.Fatalf("Commit outcome = %#v, want unknown publication outcome", outcome)
 	}
 	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil ||
-		!outcome.CloseAttempted || !outcome.CloseSucceeded || outcome.CloseError != nil {
+		!outcome.CloseAttempted || outcome.CloseSucceeded || !errors.Is(outcome.CloseError, closeFailure) {
 		t.Fatalf("cleanup outcome = %#v, want no Rollback and successful Close", outcome)
 	}
 	if !errors.Is(err, closeFailure) {
