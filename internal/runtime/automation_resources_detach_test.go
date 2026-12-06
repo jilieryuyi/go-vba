@@ -93,3 +93,46 @@ func TestAutomationResourceDisownDuringScopeCloseKeepsSnapshotStable(t *testing.
 		t.Fatalf("pending resources after close = %d, want 0", len(scope.resources))
 	}
 }
+
+func TestAutomationResourceScopeDisownRacingCloseHasSingleOwner(t *testing.T) {
+	for i := 0; i < 128; i++ {
+		var scope AutomationResourceScope
+		var cleanupCalls atomic.Int32
+		resource, err := scope.Own(func() error {
+			cleanupCalls.Add(1)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		var disownErr, closeErr error
+		done := make(chan struct{}, 2)
+		go func() {
+			<-start
+			disownErr = resource.Disown()
+			done <- struct{}{}
+		}()
+		go func() {
+			<-start
+			closeErr = scope.Close()
+			done <- struct{}{}
+		}()
+		close(start)
+		<-done
+		<-done
+		if closeErr != nil {
+			t.Fatalf("iteration %d scope Close: %v", i, closeErr)
+		}
+		calls := cleanupCalls.Load()
+		if disownErr == nil && calls != 0 {
+			t.Fatalf("iteration %d: Disown won but cleanup ran %d times", i, calls)
+		}
+		if disownErr != nil && calls != 1 {
+			t.Fatalf("iteration %d: Close won but cleanup ran %d times", i, calls)
+		}
+		if len(scope.resources) != 0 {
+			t.Fatalf("iteration %d: pending resources = %d, want 0", i, len(scope.resources))
+		}
+	}
+}
