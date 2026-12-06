@@ -13401,3 +13401,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `internal/runtime/automation_owned_reference_rejected_cleanup_test.go` for closed-cell Write, VARTYPE-mismatched Write, and VARTYPE-mismatched Stage cleanup retries.
 - Added `docs/DEVLOG_2026-12-06_REJECTED_BYREF_CLEANUP.md`.
 - Validation pending execution on an actual Go runner.
+
+
+---
+
+## 2026-12-06 continuation — per-leaf Automation cleanup state
+
+- `AutomationOwnedValue` now tracks a distinct `AutomationResource` for each owned COM leaf in nested Automation values. If one leaf's Release fails, successful leaves remain discharged and only the failed leaf is retried.
+- `Replace` and `Take` explicitly transfer/disown the old per-leaf cleanup obligations; replacement values receive their own cleanup scope.
+- Fixed `AutomationResourceScope.Close` to prune completed records and retain only failed resources plus failed late registrations. This prevents duplicate retry records and unbounded retention after successful cleanup.
+- Added tests for partial SAFEARRAY leaf cleanup, replacement/take ownership transfer, and resource-scope retry pruning.
+- Added `docs/DEVLOG_2026-12-06_PER_LEAF_AUTOMATION_CLEANUP.md`.
+- Validation remains pending an actual Go runner.
