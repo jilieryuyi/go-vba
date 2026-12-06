@@ -14134,3 +14134,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Third scope.Close is idempotent. Expected totals: AddRef=1, Release attempts=2, VariantClear attempts=4 (three first-pass attempts plus one retry).
 - Existing TransferToVariant serialization tests cover active Element reads racing with transfer; ownership transfer must wait for the read and scope.Close must not destroy the transferred SAFEARRAY.
 - Windows/amd64 execution remains pending an allocated Actions runner; no pass is claimed.
+
+## 2026-12-07 continuation — transferred SAFEARRAY reclaimed after later argument failure
+
+- Added TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure.
+- The first VARIANTARG slot successfully builds a SAFEARRAY and transfers its destruction ownership into the buffer. The second slot deliberately fails Decimal marshaling.
+- Buffer rollback invokes VariantClear for the first slot. The injected first VariantClear returns E_FAIL, proving the SAFEARRAY must remain owned by the still-reachable buffer cleanup callback.
+- scope.Close retries VariantClear; the successful mock VariantClear destroys the SAFEARRAY exactly once. A subsequent scope.Close performs no additional clear or destroy.
+- Expected lifecycle: SafeArrayCreate=1, SafeArrayPutElement=1, failed VariantClear=1, successful retry VariantClear=1, SafeArrayDestroy=1.
+- Windows/amd64 execution remains unverified pending a real Actions runner; no test pass is claimed.
