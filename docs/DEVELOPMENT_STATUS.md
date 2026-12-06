@@ -1,3 +1,11 @@
+## 2026-12-06 continuation — complete Resume-state test migration
+
+- Migrated `resume_state_atomic_test.go` to the procedure-scoped `resumeExecutionState` aggregate: `index`, `continuation`, `retryContinuation`, and `loopContinuation`.
+- This closes a stale test-fixture dependency left after the interpreter fields were consolidated. The assertions still cover invalid-label atomicity and valid-label cleanup; no runtime behavior was changed.
+- The commit is not yet test-verified. Recent Actions jobs have failed before runner allocation with empty step lists; inspect the new run before treating the suite as passing.
+
+---
+
 
 
 ## 2026-12-06 continuation — end-to-end `[in]` ByRef no-publication regression
