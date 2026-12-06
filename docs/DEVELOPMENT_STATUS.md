@@ -1,3 +1,11 @@
+## 2026-12-06 — Mixed positional/named procedure-call coverage
+
+- Added an end-to-end parsed-call regression for positional arguments followed by named arguments and for omitted Optional parameters with declared defaults. The test checks returned values and source-order side effects.
+- Related semantic Type Library binding and Dispatch request tests are recorded in `docs/SESSION_HANDOFF.md`; detailed source-call note: `docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md`.
+- Commit: `79a96224`; documentation commits: `faa5f25e`, `cb929100`.
+- CI run `47593129670` failed both Go 1.23 jobs with `runner_id=0`, no steps, and no downloadable logs. This is not evidence of a source/test failure; this batch remains unverified.
+- Next: extend end-to-end external invocation coverage for Missing holes, multiple Optional defaults, named argument order, and ByRef forwarding. Run `gofmt`, `go test ./...`, and `go vet ./...` once Actions allocates a runner.
+
 ## 2026-12-06 — Shared Type Library reference resolution
 
 - Added `resolveRegisteredTypeReference` as a shared identity-aware resolver and migrated CoClass interface resolution to it.
