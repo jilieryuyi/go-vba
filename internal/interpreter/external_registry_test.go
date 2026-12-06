@@ -3982,3 +3982,48 @@ func TestExternalInterfaceRegistrationRejectsUndeclaredCrossLibraryReference(t *
 		t.Fatalf("registration error = %v, want undeclared-library diagnostic", err)
 	}
 }
+
+
+type coclassFlagClassificationHost struct{}
+func (*coclassFlagClassificationHost) VBATypeName() string { return "WidgetAutomationClass" }
+
+func TestExternalCoClassSeparatesDefaultImplementedAndSourceInterfaces(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-FLAG-CLASSIFICATION}", Version: "1.0", LCID: "0"},
+		Name: "CoClassFlagClassification",
+		Types: []typelib.Type{
+			{Name: "IWidgetDefault", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Refresh", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+			}},
+			{Name: "IWidgetSecondary", Kind: typelib.KindInterface, Members: []typelib.Member{
+				{Name: "Inspect", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+			}},
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+				{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod},
+			}},
+			{Name: "WidgetAutomationClass", Kind: typelib.KindCoClass, ImplementedInterfaces: []typelib.ImplementedInterface{
+				{Reference: typelib.TypeReference{Name: "IWidgetDefault"}, Default: true},
+				{Reference: typelib.TypeReference{Name: "IWidgetSecondary"}},
+				{Reference: typelib.TypeReference{Name: "IWidgetEvents"}, Source: true},
+			}},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register flagged CoClass: %v", err)
+	}
+	host := &coclassFlagClassificationHost{}
+	if got := ctx.registeredExternalMember(host, "Refresh", typelib.InvokeMethod); got == nil || got.TypeName != "IWidgetDefault" {
+		t.Fatalf("default-interface dispatch = %#v, want IWidgetDefault.Refresh", got)
+	}
+	if got := ctx.registeredExternalMember(host, "Inspect", typelib.InvokeMethod); got == nil || got.TypeName != "IWidgetSecondary" {
+		t.Fatalf("secondary implemented-interface dispatch = %#v, want IWidgetSecondary.Inspect", got)
+	}
+	if got := ctx.registeredExternalMember(host, "Changed", typelib.InvokeMethod); got != nil {
+		t.Fatalf("source-interface event member leaked into ordinary CoClass dispatch: %#v", got)
+	}
+	sources := ctx.ExternalSourceInterfaces("WidgetAutomationClass")
+	if len(sources) != 1 || sources[0] != "IWidgetEvents" {
+		t.Fatalf("source interface metadata = %#v, want [IWidgetEvents]", sources)
+	}
+}
