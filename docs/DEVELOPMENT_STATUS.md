@@ -1,3 +1,11 @@
+## 2026-12-06 — Identity-keyed inheritance validation follow-up
+
+- Added cycle validation over the canonical external object base-identity graph, separate from the compatibility name graph.
+- The legacy name graph now preserves the first edge for same-named interface declarations; it no longer lets a later Type Library overwrite the compatibility edge.
+- Added a regression for an inheritance cycle between two same-named interfaces declared in different Type Libraries.
+- Commits: `ccce9d34` (identity graph cycle validation), `891b4542` (regression), `aa953b43` (devlog).
+- Tests remain unexecuted locally; Actions status must be checked before claiming verification.
+
 ## 2026-12-06 — Same-named external interface identity support
 
 - Registration now permits different canonical interface identities to share one VBA-visible name across Type Libraries. Duplicate canonical identities remain invalid; CoClass name collisions remain rejected.
