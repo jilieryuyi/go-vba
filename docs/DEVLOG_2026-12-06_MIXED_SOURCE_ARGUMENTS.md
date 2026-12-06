@@ -79,3 +79,10 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - The test asserts `runtime.ErrDispatchReferenceWrite` is surfaced and the caller retains its original Long value `5`. This exercises the actual `externalVariableReference.Write` assignment boundary rather than a mock reference.
 - Inspection also confirmed the parser already supports an explicit omitted argument placeholder in a member/property argument list: `items(9, ) = 11` is covered by `TestExternalDefaultPropertyExplicitMissingOptionalIndex`. It is represented as the same `runtime.Missing()` sentinel used for omitted Optional slots; it is not a distinct runtime value. The syntactic source form is explicit, but no separate explicit-Missing value category is currently represented at dispatch.
 - No local Go test was executed. CI evidence is pending; do not mark this regression as passing until an actual test run is available.
+
+
+## Native Automation ByRef compensation failure
+
+- Added `TestAutomationDispatchReferenceSetReportsCompensationFailure` in `internal/runtime/automation_dispatch_reference_test.go` (commits `428618a6`, `3e4da3df`). The first caller reference accepts its forward write but rejects its compensation write; the second reference rejects its initial write.
+- The test requires `WriteBack` to report both the primary write failure and compensation failure, confirms the first caller location remains partially updated when compensation cannot restore it, and confirms the second location remains unchanged. This makes the best-effort—not guaranteed—nature of multi-reference compensation explicit.
+- No local Go test was executed. CI results for the latest test commit must be checked separately.
