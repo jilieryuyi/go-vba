@@ -284,6 +284,7 @@ func (r *AutomationResource) WaitForClose() error {
 
 // Disown marks the resource as transferred to another owner. Its cleanup
 // callback will not run when either the resource or its former scope closes.
+// When the former scope is still open, the resource is removed from its registry.
 func (r *AutomationResource) Disown() error {
 	if r == nil {
 		return errors.New("nil Automation resource")
