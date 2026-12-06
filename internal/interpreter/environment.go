@@ -540,6 +540,12 @@ func (e *Environment) Close() error {
 			result = errors.Join(result, fmt.Errorf("release indexed l-value snapshot: %w", err))
 		}
 	}
+	// The walk above visits the original slice in reverse acquisition order.
+	// Restore acquisition order in the retained subset so the next Close,
+	// which also walks backward, retries failures in the same release order.
+	for left, right := 0, len(pendingLValues)-1; left < right; left, right = left+1, right-1 {
+		pendingLValues[left], pendingLValues[right] = pendingLValues[right], pendingLValues[left]
+	}
 	e.lvalueCleanup = pendingLValues
 	return result
 }
