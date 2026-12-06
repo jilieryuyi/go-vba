@@ -14098,6 +14098,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Added TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure.
 - The fixture returns a valid VT_DISPATCH element first, then an unsupported VARTYPE. Rollback of the first decoded element injects a one-shot panic in IUnknown::Release.
-- The test asserts the failed Release remains owned by the caller's AutomationResourceScope, scope.Close retries it successfully, and the temporary SAFEARRAY-element VARIANT is cleared exactly once.
+- The test asserts the failed Release remains owned by the caller's AutomationResourceScope, scope.Close retries it successfully, and both fetched temporary SAFEARRAY-element VARIANTs are each cleared exactly once.
 - Repeated scope closure must not repeat either Release or VariantClear.
-- Windows/amd64 regression coverage only; execution must be confirmed by a runner that actually executes the Windows job.
+- Windows/amd64 regression coverage only. Recent workflow jobs still report runner_id=0 and no steps, so no test execution is claimed.
