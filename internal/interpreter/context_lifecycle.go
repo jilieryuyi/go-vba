@@ -42,15 +42,20 @@ func (c *EvaluationContext) Close() error {
 	}
 
 	seen := make(map[*Environment]struct{})
+	failedEnvironments := make(map[*Environment]error)
 	closeEnvironment := func(label string, environment *Environment) error {
 		if environment == nil {
 			return nil
 		}
 		if _, exists := seen[environment]; exists {
+			if err := failedEnvironments[environment]; err != nil {
+				return fmt.Errorf("%s: %w", label, err)
+			}
 			return nil
 		}
 		seen[environment] = struct{}{}
 		if err := environment.Close(); err != nil {
+			failedEnvironments[environment] = err
 			return fmt.Errorf("%s: %w", label, err)
 		}
 		return nil
