@@ -1,3 +1,9 @@
+## CI follow-up — run 47589091430
+
+- The run for commit `6ee15209fdd7464fc6b0d39f40a9741d64216dc0` completed with failure in both Windows native Automation and Go test jobs.
+- GitHub returned neither step summaries nor downloadable job logs. The cause remains undiagnosed; do not infer that the new regressions themselves failed.
+- The batch remains unverified until tests can be run locally or actionable CI logs are restored.
+
 ## 2026-12-06 — CoClass activation metadata isolation and cross-library interfaces
 
 - Added a detached `CoClassActivation.clone()` snapshot for each host factory invocation. The runtime validates against its private registration metadata, preventing host callbacks from mutating interface identity/name slices to bypass validation.
