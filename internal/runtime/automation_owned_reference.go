@@ -16,6 +16,7 @@ type AutomationOwnedReferenceCell struct {
 	owner *AutomationOwnedValue
 	version uint64
 	closed bool
+	pending []*AutomationOwnedValue
 }
 
 // NewAutomationOwnedReferenceCell adopts initial: after success the caller
@@ -65,7 +66,13 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 	cell.version++
 	cell.mu.Unlock()
 	if old == nil { return nil }
-	return old.Close()
+	if err := old.Close(); err != nil {
+		cell.mu.Lock()
+		cell.pending = append(cell.pending, old)
+		cell.mu.Unlock()
+		return err
+	}
+	return nil
 }
 
 // Close releases the cell's currently owned value.
@@ -77,9 +84,33 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	cell.owner = nil
 	cell.closed = true
 	cell.version++
+	if owner != nil { cell.pending = append(cell.pending, owner) }
+	pending := append([]*AutomationOwnedValue(nil), cell.pending...)
 	cell.mu.Unlock()
-	if owner == nil { return nil }
-	return owner.Close()
+	return closeOwnedValueList(&cell.pending, pending)
+}
+
+// RetryCleanup retries releases that previously failed during Write or Close.
+func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
+	if cell == nil { return nil }
+	cell.mu.Lock()
+	pending := append([]*AutomationOwnedValue(nil), cell.pending...)
+	cell.mu.Unlock()
+	return closeOwnedValueList(&cell.pending, pending)
+}
+
+func closeOwnedValueList(target *[]*AutomationOwnedValue, values []*AutomationOwnedValue) error {
+	var result error
+	failed := make([]*AutomationOwnedValue, 0, len(values))
+	for _, owner := range values {
+		if owner == nil { continue }
+		if err := owner.Close(); err != nil {
+			result = errors.Join(result, err)
+			failed = append(failed, owner)
+		}
+	}
+	*target = failed
+	return result
 }
 
 // AutomationOwnedReferenceTransaction stages independent owned snapshots and
@@ -88,6 +119,7 @@ type AutomationOwnedReferenceTransaction struct {
 	mu sync.Mutex
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
+	pending []*AutomationOwnedValue
 	closed bool
 }
 
@@ -209,7 +241,12 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
 	tx.closed = true
 	var cleanupErr error
-	for _, old := range oldOwners { cleanupErr = errors.Join(cleanupErr, old.Close()) }
+	for _, old := range oldOwners {
+		if err := old.Close(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, err)
+			tx.pending = append(tx.pending, old)
+		}
+	}
 	cleanupErr = errors.Join(cleanupErr, tx.closeSnapshotsLocked())
 	return cleanupErr
 }
@@ -227,9 +264,13 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 func (tx *AutomationOwnedReferenceTransaction) closePendingLocked() error {
 	var result error
 	for cell, owner := range tx.staged {
-		if owner != nil { if err := owner.Close(); err != nil { result = errors.Join(result, fmt.Errorf("staged cell %q: %w", cell.identity, err)) } }
+		if owner == nil { delete(tx.staged, cell); continue }
+		if err := owner.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("staged cell %q: %w", cell.identity, err))
+		} else {
+			delete(tx.staged, cell)
+		}
 	}
-	tx.staged = nil
 	result = errors.Join(result, tx.closeSnapshotsLocked())
 	return result
 }
@@ -237,9 +278,31 @@ func (tx *AutomationOwnedReferenceTransaction) closePendingLocked() error {
 func (tx *AutomationOwnedReferenceTransaction) closeSnapshotsLocked() error {
 	var result error
 	for cell, snapshot := range tx.snapshots {
-		if snapshot.owner != nil { if err := snapshot.owner.Close(); err != nil { result = errors.Join(result, fmt.Errorf("snapshot cell %q: %w", cell.identity, err)) } }
+		if snapshot.owner == nil { delete(tx.snapshots, cell); continue }
+		if err := snapshot.owner.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("snapshot cell %q: %w", cell.identity, err))
+		} else {
+			delete(tx.snapshots, cell)
+		}
 	}
-	tx.snapshots = nil
+	return result
+}
+
+// RetryCleanup retries COM releases retained after failed transaction cleanup.
+func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
+	if tx == nil { return nil }
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	var result error
+	failed := make([]*AutomationOwnedValue, 0, len(tx.pending))
+	for _, owner := range tx.pending {
+		if err := owner.Close(); err != nil {
+			result = errors.Join(result, err)
+			failed = append(failed, owner)
+		}
+	}
+	tx.pending = failed
+	result = errors.Join(result, tx.closePendingLocked())
 	return result
 }
 
