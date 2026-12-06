@@ -984,3 +984,52 @@ func TestErrRaiseAndNumberAssignmentPreserveLastDllError(t *testing.T) {
 		}
 	}
 }
+
+
+func TestErrorFunctionAndErrRaiseUseExpandedRuntimeCatalog(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for number, want := range map[string]string{
+		"10": "This array is fixed or temporarily locked",
+		"14": "Out of string space",
+		"16": "Expression too complex",
+		"17": "Can't perform requested operation",
+		"18": "User interrupt occurred",
+		"47": "Too many DLL application clients",
+		"48": "Error in loading DLL",
+		"49": "Bad DLL calling convention",
+		"51": "Internal error",
+		"57": "Device I/O error",
+		"59": "Bad record length",
+		"63": "Bad record number",
+		"67": "Too many files",
+		"68": "Device unavailable",
+		"71": "Disk not ready",
+		"93": "Invalid pattern string",
+		"97": "Can't call Friend procedure on an object that is not an instance of the defining class",
+		"98": "A property or method call cannot include a reference to a private object, either as an argument or as a return value",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Error(" + number + ")"))
+		if err != nil {
+			t.Errorf("Error(%s): %v", number, err)
+			continue
+		}
+		if got, textErr := value.Text(); textErr != nil || got != want {
+			t.Errorf("Error(%s) = %q, %v; want %q", number, got, textErr, want)
+		}
+	}
+
+	program := parseStatementsForContext("On Error GoTo Handler\nErr.Raise 48\nGoTo Done\nHandler:\nraisedDescription = Err.Description\nResume Next\nDone:")
+	if err := ctx.DeclareVariable("raisedDescription", runtime.String("")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Err.Raise 48: %v", err)
+	}
+	value, err := ctx.Resolve("raisedDescription")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "Error in loading DLL" {
+		t.Fatalf("Err.Description after Err.Raise 48 = %q, want catalog description", got)
+	}
+}
