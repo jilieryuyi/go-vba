@@ -90,7 +90,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Group transfer versus Close](docs/DEVLOG_2026-12-07_GROUP_TRANSFER_CLOSE_RACE.md) | Concurrent complete dependency-group transfer versus source-scope shutdown |
 | [Resource ownership invariants](docs/DEVLOG_2026-12-07_RESOURCE_OWNERSHIP_INVARIANTS.md) | Reusable cross-scope dependency and cleanup-ownership invariant assertions |
 | [Native Invoke scope lease](docs/DEVLOG_2026-12-07_NATIVE_INVOKE_SCOPE_LEASE.md) | Regression coverage that scope.Close waits for the synchronous native Invoke lifetime |
-| [Native Invoke lease failures](docs/DEVLOG_2026-12-07_NATIVE_INVOKE_LEASE_FAILURES.md) | Ensures Invoke releases scope leases on vtable and HRESULT failure paths |\n| [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
+| [Native Invoke lease failures](docs/DEVLOG_2026-12-07_NATIVE_INVOKE_LEASE_FAILURES.md) | Ensures Invoke releases scope leases on vtable and HRESULT failure paths |
+| [ByRef IDispatch release retry](docs/DEVLOG_2026-12-07_BYREF_DISPATCH_RELEASE_RETRY.md) | Verifies failed COM Release retains native storage for a later cleanup retry |\n| [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
 | [Host Adapter API](docs/HOST_ADAPTER.md) | Public Go embedding API, Variant values, and host object invocation |
 | [Host Array versioning](docs/HOST_ARRAY_VERSIONING.md) | Versioned array snapshots, conditional writes, rollback, and compatibility contract |
 | [Project references](docs/PROJECT_REFERENCES.md) | Loaded project references, export visibility, and cross-project resolution contract |
