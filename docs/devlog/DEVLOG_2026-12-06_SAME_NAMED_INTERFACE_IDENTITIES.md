@@ -34,3 +34,10 @@ Allow separate Type Libraries to declare interfaces with the same VBA-visible na
 ## Verification
 
 No local `go test`, `gofmt`, or `go vet` execution was available during this session. CI status must be checked before treating the changes as verified.
+
+## Identity-keyed inheritance validation follow-up
+
+- Added cycle validation over `externalObjectBasesByIdentity`, independent of the legacy name graph.
+- The name graph now preserves its first edge for duplicate interface names instead of allowing later libraries to overwrite it.
+- Added a regression that detects an inheritance cycle between two same-named interfaces from different Type Libraries.
+- Commits: `ccce9d34` (identity graph validation), `891b4542` (cycle regression).
