@@ -2873,7 +2873,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if moduleState != nil {
 		c.Options = moduleState.options
 	}
-	c.resumeNext, c.errorLabel, c.handlerActive = false, "", false
+	c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = false, "", false
 	c.resumeState = resumeExecutionState{}
 	c.executeDepth = 0
 	c.callDepth++
@@ -2883,7 +2883,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	err := func() (executionErr error) {
 		defer func() {
 			var exitSignal *controlFlowSignal
-			if c.handlerActive && errors.As(executionErr, &exitSignal) &&
+			if c.resumeState.handlerActive && errors.As(executionErr, &exitSignal) &&
 				(exitSignal.target == ast.ExitSub || exitSignal.target == ast.ExitFunction || exitSignal.target == ast.ExitProperty) &&
 				c.errState != nil {
 				c.errState.clear()
@@ -2896,8 +2896,8 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			c.Variables, c.Options = previousVariables, previousOptions
 			c.currentModule = previousModule
 			c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
-			c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
-			c.handlerActive, c.resumeState = previousHandlerActive, previousResumeState
+			c.resumeState.resumeNext, c.resumeState.errorLabel = previousResumeNext, previousErrorLabel
+			c.resumeState.handlerActive, c.resumeState = previousHandlerActive, previousResumeState
 			c.executeDepth = previousDepth
 		}()
 		return c.Execute(procedure.Body)
@@ -3389,21 +3389,21 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		c.resumeState.retryContinuation = nil
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
-			c.resumeNext, c.errorLabel, c.handlerActive = true, "", false
+			c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = true, "", false
 			return nil
 		case ast.OnErrorDisable:
-			c.resumeNext, c.errorLabel, c.handlerActive = false, "", false
+			c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = false, "", false
 			return nil
 		case ast.OnErrorReset:
 			// Reset the active error/handler state without discarding the
 			// configured error policy for this procedure activation.
-			c.handlerActive = false
+			c.resumeState.handlerActive = false
 			return nil
 		case ast.OnErrorGoToLabel:
 			if strings.TrimSpace(node.Label) == "" {
 				return fmt.Errorf("%w: empty error-handler label", ErrUnsupportedStatement)
 			}
-			c.resumeNext, c.errorLabel, c.handlerActive = false, node.Label, false
+			c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = false, node.Label, false
 			return nil
 		}
 		return fmt.Errorf("%w: On Error handler mode %d", ErrUnsupportedStatement, node.Mode)
@@ -3416,7 +3416,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	case *ast.LabelStatement:
 		return nil
 	case *ast.ResumeStatement:
-		if !c.handlerActive {
+		if !c.resumeState.handlerActive {
 			return runtime.ErrResumeWithoutError
 		}
 		return &resumeSignal{next: node.Mode == ast.ResumeNextStatement, label: node.Label}
@@ -5024,7 +5024,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				frame.goSubReturnStack = append([]goSubReturnFrame(nil), savedGoSubFrames...)
 				frame.pc = resumeLabelTarget
 			} else if loopContinuation != nil {
-				c.handlerActive = false
+				c.resumeState.handlerActive = false
 				withDepth := len(c.withStack)
 				withCellDepth := len(c.withCellStack)
 				c.withStack = append(c.withStack, savedWithStack...)
@@ -5076,7 +5076,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				if c.errState != nil {
 					c.errState.clear()
 				}
-				c.handlerActive = false
+				c.resumeState.handlerActive = false
 				continue
 			}
 		}
@@ -5094,12 +5094,12 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			line = nestedContinuation.line
 		}
 		c.recordRuntimeErrorAt(err, line)
-		if c.resumeNext {
+		if c.resumeState.resumeNext {
 			frame.pc++
 			continue
 		}
-		if c.errorLabel != "" && !c.handlerActive {
-			target, ok := frame.labels[strings.ToLower(c.errorLabel)]
+		if c.resumeState.errorLabel != "" && !c.resumeState.handlerActive {
+			target, ok := frame.labels[strings.ToLower(c.resumeState.errorLabel)]
 			if !ok {
 				if c.executeDepth > 1 {
 					remaining := append([]ast.Statement(nil), frame.statements[frame.pc+1:]...)
@@ -5128,7 +5128,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 						goSubFrames: append([]goSubReturnFrame(nil), frame.goSubReturnStack...),
 					}
 				}
-				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.errorLabel, err)
+				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.resumeState.errorLabel, err)
 			}
 			if nestedContinuation != nil {
 				frame.goSubReturnStack = append([]goSubReturnFrame(nil), nestedContinuation.goSubFrames...)
@@ -5138,7 +5138,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				frame.resumeState.withStack = append([]runtime.Variant(nil), nestedContinuation.withStack...)
 				frame.resumeState.withCellStack = append([]*variable(nil), nestedContinuation.withCellStack...)
 			}
-			frame.resumeState.index, c.handlerActive = frame.pc, true
+			frame.resumeState.index, c.resumeState.handlerActive = frame.pc, true
 			frame.pc = target
 			continue
 		}
