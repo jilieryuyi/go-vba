@@ -171,6 +171,7 @@ const (
 	OnErrorGoToLabel ErrorHandlerMode = iota
 	OnErrorResumeNext
 	OnErrorDisable
+	OnErrorReset
 )
 
 type ResumeStatement struct {
