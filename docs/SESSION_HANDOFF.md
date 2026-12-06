@@ -1,5 +1,12 @@
 
 
+## 2026-12-06 continuation — preserve Invoke-result SAFEARRAY ownership on partial decode failure
+
+- Audited automationValueFromNativeSafeArray: its local wrapper is a non-owning view over the SAFEARRAY pointer held by the containing native result VARIANT. It must never destroy that source array during element-copy or decode failure; the outer VARIANT remains the sole destruction owner.
+- Added TestAutomationValueFromNativeSafeArrayPartialDecodeFailureKeepsSourceOwnedByVariant. It decodes one valid element, forces the second element to an unsupported VARTYPE, verifies both temporary output VARIANTs are cleared, and asserts SafeArrayDestroy is not called.
+- This protects the distinction between temporary element VARIANT ownership and the containing SAFEARRAY ownership. Windows/amd64 execution is still pending usable CI logs.
+
+
 ## 2026-12-06 continuation — prevent SAFEARRAY transfer during active element reads
 
 - Added TestNativeAutomationSafeArrayElementSerializesAgainstTransfer. The test blocks an injected SafeArrayGetElement, races TransferToVariant, and asserts ownership is not transferred until the native read and temporary VARIANT cleanup complete.
