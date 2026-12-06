@@ -1,0 +1,26 @@
+# 2026-12-07 — Retry Automation resource cleanup after panic
+
+## Finding
+
+`AutomationResource.Close` previously invoked native cleanup callbacks directly. If a COM Release, SAFEARRAY destroy, or other registered cleanup callback panicked, control escaped before the resource reset its `closing` flag. The cleanup obligation remained attached, but subsequent Close calls returned as if another attempt were still active. This could strand the resource and its containing scope permanently.
+
+## Change
+
+- Route cleanup callbacks through `runAutomationResourceCleanup`.
+- Convert an error-valued panic into a wrapped error so `errors.Is` can still discover the original cause.
+- Convert non-error panic values into descriptive errors.
+- Leave the resource incomplete after a panic so the existing retry path can run the callback again.
+- Keep the panic boundary at the individual resource callback; the scope can continue releasing sibling resources and retain only failed leaves.
+
+## Regression coverage
+
+- `TestAutomationResourceRetriesCleanupAfterPanic` verifies the resource exits its in-flight state, preserves the panic cause, retries successfully, and never repeats a successful Release.
+- `TestAutomationResourceScopeRetriesPanickingCleanup` verifies a scope retains the panicking leaf and can finish cleanup on a later Close.
+
+## Validation
+
+Implementation and regression tests are committed. GitHub Actions status must be checked separately; no local Go test, race, or vet pass is claimed.
+
+## Scope
+
+This change hardens the platform-neutral Automation cleanup primitive used for COM interface references, VARIANT-owned objects, SAFEARRAY resources, and temporary call resources. It does not claim that a panicking native Release succeeded; it records a retryable failure.
