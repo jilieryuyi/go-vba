@@ -30,5 +30,5 @@ The invocation defer now registers a frame whose cleanup failed in `EvaluationCo
 ## Verification
 
 - Commits: `13772071` (panic cleanup regression), `c4810f1e` (retain failed activation cleanup), `09e222ac` (retry retained frames during context close), `4f717e8c` (Release-failure retry regression).
-- GitHub Actions run `47665831807` was queued at the time this note was written. No test pass is claimed until the run exposes completed Go and Windows job steps.
+- GitHub Actions run `47665831807` completed with both jobs failing and `steps: null`; log retrieval returned `BlobNotFound`. A retry of failed jobs was requested. No test pass is claimed.
 - Required follow-up: run `gofmt`, `go test -race -count=1 ./...`, and `go vet ./...` on a usable runner; then inspect Windows native Automation coverage. In particular, audit panic behavior if the host's `Close` callback itself panics, and ensure temporary owned argument values created before activation entry have a documented caller-side disposal path.
