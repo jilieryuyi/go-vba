@@ -1505,7 +1505,7 @@ func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 		calls := 0
 		nativeCOMReleaseCall = func(function, receiver uintptr) {
 			calls++
-			if err := reference.Close(); err != nil { t.Errorf("reentrant Close: %v", err) }
+			if err := reference.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) { t.Errorf("reentrant Close error = %v, want ErrNativeAutomationReferenceCloseInProgress", err) }
 			original(function, receiver)
 		}
 		if err := reference.Close(); err != nil { t.Fatalf("outer Close: %v", err) }
