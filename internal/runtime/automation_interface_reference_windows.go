@@ -206,6 +206,8 @@ type NativeAutomationInterfaceReference struct {
 	closing bool
 	activeCalls int
 	iid NativeAutomationInterfaceID
+	registeredScope *AutomationResourceScope
+	registering bool
 }
 
 // QueryInterface requests an arbitrary IID and returns a separately owned
@@ -294,13 +296,38 @@ func (reference *NativeAutomationInterfaceReference) AddRefPointer() (uintptr, e
 
 // Register transfers cleanup responsibility to an Automation resource scope.
 func (reference *NativeAutomationInterfaceReference) Register(scope *AutomationResourceScope) error {
-	if reference == nil { return fmt.Errorf("nil COM interface reference") }
-	if scope == nil { return fmt.Errorf("nil Automation resource scope") }
+	if reference == nil {
+		return fmt.Errorf("nil COM interface reference")
+	}
+	if scope == nil {
+		return fmt.Errorf("nil Automation resource scope")
+	}
 	reference.mu.Lock()
-	closed := reference.closed || reference.closing || reference.pointer == 0
+	if reference.closed || reference.closing || reference.pointer == 0 {
+		reference.mu.Unlock()
+		return fmt.Errorf("COM interface reference is closed")
+	}
+	if reference.registering || reference.registeredScope != nil {
+		reference.mu.Unlock()
+		return fmt.Errorf("COM reference is already registered with an Automation resource scope")
+	}
+	// Reserve the single ownership transfer before calling Own. Own may run
+	// the callback synchronously when scope is already closed, so do not hold
+	// the wrapper mutex across it.
+	reference.registering = true
 	reference.mu.Unlock()
-	if closed { return fmt.Errorf("COM interface reference is closed") }
+
 	_, err := scope.Own(reference.Close)
+
+	reference.mu.Lock()
+	reference.registering = false
+	// A failed late registration can still leave a retryable cleanup callback
+	// inside the closed scope. Retain the scope association while the wrapper
+	// remains live; a successful immediate cleanup has already closed it.
+	if !reference.closed && reference.pointer != 0 {
+		reference.registeredScope = scope
+	}
+	reference.mu.Unlock()
 	return err
 }
 
