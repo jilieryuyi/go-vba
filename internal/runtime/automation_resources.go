@@ -51,6 +51,7 @@ type AutomationResource struct {
 	done         bool
 	closing      bool
 	owner        *AutomationResourceScope
+	after        []*AutomationResource
 	closeAttempt *automationResourceCloseAttempt
 	closeErr     error
 }
@@ -58,15 +59,45 @@ type AutomationResource struct {
 // Own registers a cleanup callback. A nil callback is rejected. If the scope
 // has already closed, cleanup runs immediately and the call returns an error.
 func (s *AutomationResourceScope) Own(cleanup func() error) (*AutomationResource, error) {
+	return s.OwnAfter(cleanup)
+}
+
+// OwnAfter registers a resource whose cleanup must run after each listed
+// dependency has been successfully released. Dependencies must already belong
+// to this scope. Unconstrained resources retain reverse-registration ordering.
+func (s *AutomationResourceScope) OwnAfter(cleanup func() error, after ...*AutomationResource) (*AutomationResource, error) {
 	if s == nil {
 		return nil, errors.New("nil Automation resource scope")
 	}
 	if cleanup == nil {
 		return nil, errors.New("nil Automation resource cleanup")
 	}
-	resource := &AutomationResource{cleanup: cleanup, owner: s}
+	resource := &AutomationResource{cleanup: cleanup, owner: s, after: append([]*AutomationResource(nil), after...)}
 	s.mu.Lock()
 	if !s.closed || (s.closing && s.activeUses > 0) {
+		for i, dependency := range resource.after {
+			if dependency == nil {
+				s.mu.Unlock()
+				return nil, errors.New("nil Automation resource dependency")
+			}
+			for j := 0; j < i; j++ {
+				if resource.after[j] == dependency {
+					s.mu.Unlock()
+					return nil, errors.New("duplicate Automation resource dependency")
+				}
+			}
+			found := false
+			for _, registered := range s.resources {
+				if registered == dependency {
+					found = true
+					break
+				}
+			}
+			if !found {
+				s.mu.Unlock()
+				return nil, errors.New("Automation resource dependency must belong to the same scope")
+			}
+		}
 		s.resources = append(s.resources, resource)
 		s.mu.Unlock()
 		return resource, nil
@@ -74,8 +105,6 @@ func (s *AutomationResourceScope) Own(cleanup func() error) (*AutomationResource
 	s.mu.Unlock()
 	err := resource.Close()
 	if err != nil {
-		// Keep failed late registrations reachable so a subsequent scope
-		// Close can retry them, even if another Close is currently finishing.
 		s.mu.Lock()
 		s.resources = append(s.resources, resource)
 		s.mu.Unlock()
