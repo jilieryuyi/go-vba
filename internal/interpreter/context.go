@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
-	"strconv"
 	"strings"
 	"time"
 
@@ -4907,16 +4906,8 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		}
 	}
 
-	var currentErlLine int32
 	for pc := 0; pc < len(statements); {
 		statement := statements[pc]
-		if label, ok := statement.(*ast.LabelStatement); ok && label != nil && label.NumericLine {
-			if number, parseErr := strconv.ParseInt(label.Name, 10, 32); parseErr == nil && number > 0 {
-				currentErlLine = int32(number)
-			} else {
-				currentErlLine = 0
-			}
-		}
 		err := c.ExecuteStatement(statement)
 		if err == nil {
 			pc++
@@ -5028,7 +5019,10 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		}
 		err = MapExecutionError(err)
 		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.projectExecution.snapshot())
-		line := int(currentErlLine)
+		line := 0
+		if lineNode, ok := statement.(ast.ErlLineNode); ok {
+			line = int(lineNode.GetErlLine())
+		}
 		if nestedContinuation != nil && nestedContinuation.line > 0 {
 			line = nestedContinuation.line
 		}
@@ -5055,7 +5049,10 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 					} else {
 						retry = append(retry, remaining...)
 					}
-					line := int(currentErlLine)
+					line := 0
+					if lineNode, ok := statement.(ast.ErlLineNode); ok {
+						line = int(lineNode.GetErlLine())
+					}
 					if nestedContinuation != nil && nestedContinuation.line > 0 {
 						line = nestedContinuation.line
 					}
