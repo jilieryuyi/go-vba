@@ -291,3 +291,53 @@ func TestCompleteNativeEXCEPINFOOnlyRunsDeferredFillForDISPException(t *testing.
 		t.Fatalf("deferred callback calls=%d, want exactly 1 for DISP_E_EXCEPTION", calls)
 	}
 }
+
+
+func TestNativeInvokeScalarResultVariantClearFailureCanRetry(t *testing.T) {
+	originalClear := variantClearCall
+	defer func() { variantClearCall = originalClear }()
+	native, err := AllocNativeAutomationBSTR(NewAutomationBSTR("invoke-result"))
+	if err != nil { t.Fatal(err) }
+	pointer, err := native.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	result := &NativeAutomationVariantArg{initialized: true}
+	result.layout.vt = uint16(AutomationVTBSTR)
+	binary.LittleEndian.PutUint64(result.layout.unionBytes(), uint64(pointer))
+	calls := 0
+	variantClearCall = func(address uintptr) uintptr {
+		calls++
+		if calls == 1 {
+			if address != result.Pointer() { t.Fatalf("VariantClear address=%#x, want %#x", address, result.Pointer()) }
+			return uintptr(uint32(0x80004005))
+		}
+		return originalClear(address)
+	}
+	var scope AutomationResourceScope
+	if _, err := scope.Own(result.Clear); err != nil { t.Fatal(err) }
+	if err := scope.Close(); err == nil { t.Fatal("first Close succeeded despite injected VariantClear failure") }
+	if !result.initialized { t.Fatal("failed VariantClear discarded cleanup obligation") }
+	if err := scope.Close(); err != nil { t.Fatalf("retry Close: %v", err) }
+	if result.initialized { t.Fatal("successful retry left result initialized") }
+	if calls != 2 { t.Fatalf("VariantClear calls=%d, want 2", calls) }
+	if err := scope.Close(); err != nil || calls != 2 { t.Fatalf("Close after retry: err=%v calls=%d", err, calls) }
+}
+
+func TestNativeInvokeResultBSTRCopyFailureStillClearsResultVariant(t *testing.T) {
+	originalLength := nativeBSTRLenCall
+	defer func() { nativeBSTRLenCall = originalLength }()
+	native, err := AllocNativeAutomationBSTR(NewAutomationBSTR("owned-result"))
+	if err != nil { t.Fatal(err) }
+	pointer, err := native.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	result := &NativeAutomationVariantArg{initialized: true}
+	result.layout.vt = uint16(AutomationVTBSTR)
+	binary.LittleEndian.PutUint64(result.layout.unionBytes(), uint64(pointer))
+	var scope AutomationResourceScope
+	if _, err := scope.Own(result.Clear); err != nil { t.Fatal(err) }
+	nativeBSTRLenCall = func(uintptr) uintptr { return ^uintptr(0) }
+	if _, err := automationValueFromNativeVariantWithScope(&result.layout, &scope); err == nil {
+		t.Fatal("BSTR copy unexpectedly succeeded with overflowing length")
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("clear result after BSTR copy failure: %v", err) }
+	if result.initialized { t.Fatal("result VARIANT remained initialized after decode failure") }
+}
