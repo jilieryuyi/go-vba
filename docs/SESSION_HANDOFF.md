@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — Resume Next followed by nested GoSub Exit For
+
+- Added `TestResumeNextThenExitForFromNestedGoSubTargetUnwindsBothFrames` in `internal/interpreter/gosub_resume_next_nested_exit_for_test.go` (test commit `4dc0bc7a24b135330a94807ccf5142b2b42d8afe`).
+- The procedure enters a For Each loop, calls an outer GoSub which calls an inner GoSub, raises an error in the inner target, resumes with Resume Next, and then exits the enclosing For Each from the resumed inner target.
+- Assertions cover resumed-statement execution, abandonment of both GoSub Return paths, skipping post-call continuations, post-loop/caller execution, cleared handler state, no leaked procedure frames, and no stale Resume/loop/GoSub continuation state.
+- This is a committed regression; execution is pending an allocated runner with retrievable logs.
+
+---
+
 ## 2026-12-06 continuation — loop exits from nested GoSub targets
 
 - Added `TestExitDoFromNestedGoSubTargetsUnwindsBothReturnFrames` (`c93f22b22a8c646f4c8c27b3856096d2345f8e52`) and `TestExitForFromNestedGoSubTargetsUnwindsBothReturnFrames` (`e7f97dd4c1bc972ec70ff32b776589b64c31d14f`).
