@@ -122,26 +122,38 @@ func BindProjectReferenceStatements(statements []ast.Statement, scope *Scope, re
 		case *ast.UnaryExpression:
 			return visitExpression(node.Operand)
 		case *ast.BinaryExpression:
-			if err := visitExpression(node.Left); err != nil { return err }
+			if err := visitExpression(node.Left); err != nil {
+				return err
+			}
 			return visitExpression(node.Right)
 		case *ast.MemberExpression:
 			return visitExpression(node.Receiver)
 		case *ast.CallExpression:
-			if err := visitExpression(node.Callee); err != nil { return err }
+			if err := visitExpression(node.Callee); err != nil {
+				return err
+			}
 			for _, argument := range node.Arguments {
 				if argument != nil {
-					if err := visitExpression(argument.Value); err != nil { return err }
+					if err := visitExpression(argument.Value); err != nil {
+						return err
+					}
 				}
 			}
 		case *ast.IndexExpression:
-			if err := visitExpression(node.Target); err != nil { return err }
+			if err := visitExpression(node.Target); err != nil {
+				return err
+			}
 			for _, index := range node.Indices {
-				if err := visitExpression(index); err != nil { return err }
+				if err := visitExpression(index); err != nil {
+					return err
+				}
 			}
 		case *ast.ParenthesizedExpression:
 			return visitExpression(node.Inner)
 		case *ast.CaseTestExpression:
-			if err := visitExpression(node.Value); err != nil { return err }
+			if err := visitExpression(node.Value); err != nil {
+				return err
+			}
 			return visitExpression(node.Upper)
 		}
 		return nil
@@ -152,50 +164,92 @@ func BindProjectReferenceStatements(statements []ast.Statement, scope *Scope, re
 		for _, statement := range items {
 			switch node := statement.(type) {
 			case *ast.AssignmentStatement:
-				if err := visitExpression(node.Target); err != nil { return err }
-				if err := visitExpression(node.Value); err != nil { return err }
+				if err := visitExpression(node.Target); err != nil {
+					return err
+				}
+				if err := visitExpression(node.Value); err != nil {
+					return err
+				}
 			case *ast.ExpressionStatement:
-				if err := visitExpression(node.Expression); err != nil { return err }
+				if err := visitExpression(node.Expression); err != nil {
+					return err
+				}
 			case *ast.IfStatement:
 				for _, branch := range node.Branches {
 					if branch != nil {
-						if err := visitExpression(branch.Condition); err != nil { return err }
-						if err := visitStatements(branch.Body); err != nil { return err }
+						if err := visitExpression(branch.Condition); err != nil {
+							return err
+						}
+						if err := visitStatements(branch.Body); err != nil {
+							return err
+						}
 					}
 				}
-				if err := visitStatements(node.ElseBody); err != nil { return err }
+				if err := visitStatements(node.ElseBody); err != nil {
+					return err
+				}
 			case *ast.ForStatement:
 				for _, expression := range []ast.Expression{node.From, node.To, node.Step} {
-					if err := visitExpression(expression); err != nil { return err }
+					if err := visitExpression(expression); err != nil {
+						return err
+					}
 				}
-				if err := visitStatements(node.Body); err != nil { return err }
+				if err := visitStatements(node.Body); err != nil {
+					return err
+				}
 			case *ast.ForEachStatement:
-				if err := visitExpression(node.Collection); err != nil { return err }
-				if err := visitStatements(node.Body); err != nil { return err }
+				if err := visitExpression(node.Collection); err != nil {
+					return err
+				}
+				if err := visitStatements(node.Body); err != nil {
+					return err
+				}
 			case *ast.DoStatement:
-				if err := visitExpression(node.PreCondition); err != nil { return err }
-				if err := visitExpression(node.PostCondition); err != nil { return err }
-				if err := visitStatements(node.Body); err != nil { return err }
+				if err := visitExpression(node.PreCondition); err != nil {
+					return err
+				}
+				if err := visitExpression(node.PostCondition); err != nil {
+					return err
+				}
+				if err := visitStatements(node.Body); err != nil {
+					return err
+				}
 			case *ast.WhileStatement:
-				if err := visitExpression(node.Condition); err != nil { return err }
-				if err := visitStatements(node.Body); err != nil { return err }
+				if err := visitExpression(node.Condition); err != nil {
+					return err
+				}
+				if err := visitStatements(node.Body); err != nil {
+					return err
+				}
 			case *ast.SelectStatement:
-				if err := visitExpression(node.Expression); err != nil { return err }
+				if err := visitExpression(node.Expression); err != nil {
+					return err
+				}
 				for _, clause := range node.Cases {
 					if clause != nil {
 						for _, test := range clause.Tests {
-							if err := visitExpression(test); err != nil { return err }
+							if err := visitExpression(test); err != nil {
+								return err
+							}
 						}
-						if err := visitStatements(clause.Body); err != nil { return err }
+						if err := visitStatements(clause.Body); err != nil {
+							return err
+						}
 					}
 				}
 			case *ast.WithStatement:
-				if err := visitExpression(node.Receiver); err != nil { return err }
-				if err := visitStatements(node.Body); err != nil { return err }
+				if err := visitExpression(node.Receiver); err != nil {
+					return err
+				}
+				if err := visitStatements(node.Body); err != nil {
+					return err
+				}
 			case *ast.RaiseEventStatement:
 				for _, argument := range node.Arguments {
 					if argument != nil {
-						if err := visitExpression(argument.Value); err != nil { return err }
+						if err := visitExpression(argument.Value); err != nil {
+							return err
+						}
 					}
 				}
 			case *ast.ReDimStatement:
@@ -203,14 +257,20 @@ func BindProjectReferenceStatements(statements []ast.Statement, scope *Scope, re
 					if target != nil {
 						for _, bound := range target.Dimensions {
 							if bound != nil {
-								if err := visitExpression(bound.Lower); err != nil { return err }
-								if err := visitExpression(bound.Upper); err != nil { return err }
+								if err := visitExpression(bound.Lower); err != nil {
+									return err
+								}
+								if err := visitExpression(bound.Upper); err != nil {
+									return err
+								}
 							}
 						}
 					}
 				}
 			case *ast.BlockStatement:
-				if err := visitStatements(node.Statements); err != nil { return err }
+				if err := visitStatements(node.Statements); err != nil {
+					return err
+				}
 			case *ast.LocalDeclarationStatement:
 				// Declaration type binding is handled by the declaration pass.
 			}
@@ -223,7 +283,9 @@ func BindProjectReferenceStatements(statements []ast.Statement, scope *Scope, re
 func joinMemberPath(parts []string) string {
 	result := ""
 	for index, part := range parts {
-		if index > 0 { result += "." }
+		if index > 0 {
+			result += "."
+		}
 		result += part
 	}
 	return result
