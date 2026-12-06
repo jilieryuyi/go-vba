@@ -71,8 +71,8 @@ func NewMemoryHostArgumentTransactionOperationRegistry() *MemoryHostArgumentTran
 }
 
 // Reserve atomically binds an operation ID to one request fingerprint.
-// Concurrent or repeated reservations with the same binding return the same
-// Prepared record and created=false after the first reservation. A mismatched
+// Concurrent or repeated reservations with the same binding return the current
+// record and created=false after the first reservation. A mismatched
 // fingerprint is rejected without exposing the existing record.
 func (r *MemoryHostArgumentTransactionOperationRegistry) Reserve(
 	domainIdentity string,
@@ -88,6 +88,9 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) Reserve(
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.operations == nil {
+		r.operations = make(map[hostArgumentTransactionRegistryKey]memoryHostArgumentTransactionOperation)
+	}
 	if existing, ok := r.operations[key]; ok {
 		if existing.resolution.Fingerprint != requestFingerprint {
 			return HostArgumentTransactionResolution{}, false, ErrHostArgumentTransactionFingerprintMismatch
@@ -143,7 +146,7 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
 		return HostArgumentTransactionResolution{}, err
 	}
-	if !validHostArgumentTransactionTransition(expected, next) {
+	if !validHostArgumentTransactionTransition(expected, next) || (resultToken != "" && next != HostArgumentTransactionResolutionCommitted) {
 		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: %q -> %q", ErrInvalidHostArgumentTransactionState, expected, next)
 	}
 	key := hostArgumentTransactionRegistryKey{
@@ -167,6 +170,9 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
 		current.State = next
 	}
 	if resultToken != "" {
+		if current.ResultToken != "" && current.ResultToken != resultToken {
+			return current, ErrHostArgumentTransactionStateConflict
+		}
 		current.ResultToken = resultToken
 	}
 	existing.resolution = current
