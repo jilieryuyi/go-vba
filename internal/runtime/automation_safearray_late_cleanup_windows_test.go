@@ -5,7 +5,6 @@ package runtime
 import (
 	"strings"
 	"testing"
-	"unsafe"
 )
 
 func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(t *testing.T) {
@@ -70,5 +69,4 @@ func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(
 	if clearCalls != 3 {
 		t.Fatalf("VariantClear repeated after success: calls=%d, want 3", clearCalls)
 	}
-	_ = unsafe.Sizeof(nativeVARIANTARGLayout{})
 }
