@@ -110,3 +110,12 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - The fixture now returns a stable sentinel error rather than creating an anonymous formatted error. This verifies that `errors.Join` preserves the independent caller writeback error for programmatic inspection, not merely its rendered message.
 - Also corrected the Windows fixture test import ordering. No local Windows Go test was run; the commit has no Actions run at the time of this note. Treat the regression as unverified.
 - Next: inspect native VARIANT output conversion and cleanup paths when `Sync()` fails before caller writeback; add ownership-focused regressions for BSTR, SAFEARRAY, and IDispatch outputs without assuming the current refcount assertion covers all resource classes.
+
+
+## Native IDispatch output cleanup when caller ByRef writeback fails
+
+- Added `TestNativeIDispatchInvokeFixtureReleasesDispatchOutputWhenCallerWritebackFails` (commit `d5566b11`). A real native `IDispatch::Invoke` fixture replaces an `IDispatch**` value; the caller's ByRef writer then rejects publication with a stable sentinel error.
+- The regression checks `errors.Is` preserves the caller error and, critically, checks COM reference counts: the newly adopted output reference must be released on the failed writeback path, while the original caller-owned reference, source wrapper, and fixture references remain balanced through scope cleanup.
+- This directly covers the previously identified ownership gap in test coverage. It does not establish BSTR/SAFEARRAY cleanup behavior, which remains the next audit target.
+- No local Windows Go test was run. Workflow lookup for this commit returned no run; keep the regression unverified.
+- Next: add failure-path ownership tests for SAFEARRAY and BSTR output cells, then audit VARIANT output conversion for partial ownership if decoding fails midway.
