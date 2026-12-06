@@ -143,10 +143,18 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 					continue
 				}
 				candidateIdentity := externalBoundTypeIdentity(candidate)
-				if requestedIdentity != "" {
-					if candidateIdentity == requestedIdentity {
-						return candidate
+				if requestedIdentity != "" && candidateIdentity == requestedIdentity {
+					return candidate
+				}
+				if identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
+					if interfaceIdentity := strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(candidate.TypeName)); interfaceIdentity != "" {
+						if candidateIdentity == interfaceIdentity {
+							return candidate
+						}
+						continue
 					}
+				}
+				if requestedIdentity != "" {
 					continue
 				}
 				if selected != nil && externalBoundTypeIdentity(selected) != candidateIdentity {
