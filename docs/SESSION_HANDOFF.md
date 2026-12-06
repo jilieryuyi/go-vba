@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — GoSub error recovery
+
+- Regression tests now exercise `Err.Raise` inside a GoSub target with `On Error GoTo Handler` / `Resume Next`, verifying that execution continues in the subroutine and the original caller continuation is retained.
+- Nested GoSub variant verifies both nested return addresses survive error-handler execution.
+- Test commit: `ff494bde8351f92316dd125aaf118e5593ef7d36`.
+- Next: inspect whether GoSub labels and Return are constrained to procedure scope, then verify On Error GoTo -1 and Err.Clear behavior against VBA semantics. CI runner allocation remains unresolved; do not claim test success.
+
+---
+
 ## 2026-12-06 continuation — numeric recovery and GoSub/Return
 
 - Numeric label integration now has tests for `GoTo 100`, `On Error GoTo 900`, and `Resume 200`.
