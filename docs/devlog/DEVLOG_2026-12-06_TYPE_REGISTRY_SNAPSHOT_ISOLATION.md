@@ -35,3 +35,7 @@ go test -race ./...
 ## 后续
 
 继续审查语义注册表中可变元数据的所有权边界，重点检查 ResolvedType 所引用的 Symbol/AST 生命周期，以及项目分析快照重建时注册表是否会残留旧声明。
+
+## CI 观察
+
+提交 `d6c98f8` 的 Actions Run #47652131379，以及测试提交 `75c7a94` 的 Run #47652134037 均显示 failure，但两个 workflow run 的 Ubuntu 与 Windows job 都是 `runner_id=0`、`steps=[]`，任务在启动阶段即结束。该信号与测试断言失败不同，当前不能据此判断本次代码通过或失败；需先恢复 runner 并取得真实步骤日志。
