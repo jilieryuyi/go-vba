@@ -47,3 +47,14 @@ Commit `6ebce6` adds two more interpreter regression tests:
 - Persistent ByRef/l-value cleanup: a Release panic during context teardown remains in `pendingLValueCleanup` and is retried by a subsequent `Close`.
 
 The workflow for this commit (`47672019548`) again reports both Go 1.23 Linux and Windows Automation jobs as failed immediately, with no steps and no runner/log information. This is not a test result. Runtime validation remains blocked pending an available GitHub runner or a local Go test run.
+
+
+## Follow-up: nested Variant clone rollback on AddRef panic
+
+Commits `b3fad16`, `0b5fd87`, and `ed71391` extend the fix into the runtime clone transaction itself.
+
+Previously, `CloneOwnedObjectReferences` rolled back acquired references when recursive cloning returned an error, but a panic from a later nested Host AddRef callback bypassed that rollback. It now defers transaction rollback while unwinding a panic, and rollback converts Release panics into cleanup errors so they do not interrupt attempts to release earlier acquired references.
+
+A regression test builds a nested Variant tree where an initial object reference clones successfully and a later object inside a UDT field panics. It verifies the earlier acquired reference is released exactly once and the borrowed object whose AddRef panicked is not released.
+
+Validation remains blocked: Actions run `47672267118` reports both Go 1.23 Linux and Windows Automation jobs failed with no steps and no logs. No local Go toolchain execution has been performed. The changes are committed but not yet runtime-verified.
