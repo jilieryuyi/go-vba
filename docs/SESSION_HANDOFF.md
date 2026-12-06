@@ -3554,3 +3554,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Assertions verify the original factory backing field remains unchanged, the replacement does not escape the temporary ByRef argument lifetime, both object reference graphs balance after context close, and the caller can still read the original object.
 - No local Go test/gofmt/race/vet execution was available. The latest Actions run must be checked for actual runner allocation and execution; no pass is claimed.
 - Next: cover the same nested ByRef replacement followed by a VBA error, including Resume Next, cleanup of the replacement temporary, preservation of the original field, and a valid retry without stale argument/frame state.
+
+## 2026-12-06 continuation — nested ByRef replacement error unwind
+
+- Added `TestIndexedPropertySetGetterTemporaryNestedByRefReplacementErrorUnwinds` in commit `c8304b84`.
+- The nested helper replaces an object-valued Property Get temporary through a ByRef indexed Property Set argument, then raises a VBA error. The caller handles it with Resume Next.
+- Assertions cover caller continuation, restored procedure state, release of the replacement temporary, preservation of the original factory backing object, and balanced reference graphs after context close.
+- The paired normal-return replacement test is in commit `c3f7f673`.
+- CI runs for the recent commits continue to terminate before runner allocation (`runner_id=0`, `steps=[]`); no tests have been executed by those runs. Local Go tooling is unavailable in this session, so neither test is claimed as passing.
+- Next: add direct assignment/consumption cases for Property Get temporaries (including nested UDT/array/object graphs), then re-run focused/full/race/vet when CI runners are allocated.
