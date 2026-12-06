@@ -24,3 +24,7 @@ The owned ByRef transaction called staged/snapshot `AutomationOwnedValue.Close` 
 
 - Review `AutomationOwnedValue.Close` and `AutomationResourceScope.Close` for callbacks that re-enter the same owner/scope directly; cell/transaction lock release does not by itself make same-owner recursive Close safe.
 - Add transaction stress coverage for concurrent Stage/Commit/Rollback and pending cleanup retry.
+
+## Follow-up: owner and scope recursive cleanup
+
+The follow-up hardens `AutomationOwnedValue`, `AutomationResourceScope`, and `AutomationResource` against recursive Close from external Release callbacks. Cleanup scopes are detached before callback execution; failed scopes remain retryable. Recursive Close returns immediately while an attempt is active. Regression tests cover owner Snapshot/Close reentry, retry after transient failure, and recursive resource/scope Close. This change is committed but not execution-verified.
