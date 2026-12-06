@@ -14,7 +14,7 @@ This closes the bootstrap/autoload gap for explicitly qualified project type dec
 
 ## Validation
 
-The latest GitHub Actions run observed for this work is `47659534399` on commit `f925af3c6017f59a67f9316effa1e7f6de3a754d`; both Go 1.23 jobs report failure, but GitHub returned no job steps or logs (`steps: null`). Earlier, the path walker was corrected to lazily construct nested resolver snapshots before resolving the terminal project. The available Actions metadata does not establish whether compilation or tests executed. No local test pass is claimed.
+The latest GitHub Actions run observed for this work is `47659925722` on commit `0b17fa0e779e1ebf336cdeef5d8dc4f6581f1a3f`; both Go 1.23 jobs report failure, but GitHub returned no job steps or logs (`steps: null`). Earlier, the path walker was corrected to lazily construct nested resolver snapshots before resolving the terminal project. The available Actions metadata does not establish whether compilation or tests executed. No local test pass is claimed.
 
 ## Follow-up: discover classes used only by New expressions
 
