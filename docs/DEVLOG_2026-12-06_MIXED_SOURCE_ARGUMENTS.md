@@ -24,3 +24,9 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - When a runner is available, run `gofmt -l .`, `go test ./...`, and `go vet ./...`.
 - Continue end-to-end Type Library invocation tests for positional-then-named calls, explicit Missing holes, and multiple Optional defaults.
 - Compare external dispatch argument ordering with the shared source/Host planner, especially named-origin metadata and ByRef references.
+
+
+## External-call follow-up
+
+- Added `TestExternalMixedPositionalNamedArgumentsPreserveOptionalHoleAndSourceOrder` in `internal/interpreter/external_registry_test.go` (commit `2992c66f`). It exercises the actual external argument expression evaluator with a positional first argument, an omitted middle Optional Variant slot, and a later named argument. It asserts source-order expression evaluation, final parameter-slot placement, Missing preservation, Named origin, and source-index mapping.
+- Workflow lookup for this commit had not returned a run at the time of this note. No local test execution was performed; keep this regression unverified until CI or a local Go run completes.
