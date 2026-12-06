@@ -1,4 +1,6 @@
 
+- Follow-up fixture correction (commit `460cedd7`): the SAFEARRAY ByRef writeback-failure case now starts from a correctly typed, allocated Variant array instead of Empty, so the regression reaches the intended native replacement/writeback path rather than failing during input marshalling. No workflow run was returned for this correction commit.
+
 
 ## 2026-12-06 continuation — BSTR and SAFEARRAY ByRef writeback-failure cleanup
 
