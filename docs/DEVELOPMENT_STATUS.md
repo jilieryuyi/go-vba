@@ -14437,3 +14437,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added regression coverage that the request builder rejects an empty OperationID.
 - Commits: nil-context handling `7ef41e73`; invalid-ID test `f365f496`.
 - Latest observed workflow run `47713284495` completed with failure for both Go 1.23 jobs, but GitHub returned `steps: null` and no job log URLs. The failure cause is therefore unknown; no test pass is claimed.
+
+
+## 2026-12-07 continuation — optional idempotent coordinator Begin
+
+- Added `HostArgumentTransactionIdempotentCoordinator`, an opt-in extension that leaves the legacy `HostArgumentTransactionCoordinator` source-compatible while receiving the stable OperationID and request fingerprint on Begin.
+- Added `HostArgumentTransactionBeginResult` with explicit state/handle rules: Prepared and CommitDecided carry an attached transaction; Committed, Aborted, and Unknown carry no handle.
+- Added `HostArgumentTransactionOperationRequest.Begin`. It validates the request, checks coordinator identity, normalizes nil context, never falls back to legacy Begin, and rejects malformed coordinator responses.
+- Added tests for forwarding the exact idempotency key, accepting an already-Committed response, rejecting missing transaction handles and coordinator identity mismatch, and containing identity callback panics.
+- Commits: interface/helper `f4d908bd`; tests `34a5182f`; panic containment `ed5bd0b0`; identity canonicalization `9805f7a1`; panic regression `0a14c3e8`; protocol docs `a3a32a1a96531bbb891baaf8904f9da3ccf9e2b6`.
+- This interface is not yet wired into Session/interpreter invocation. No automatic VBA replay is allowed. A production adapter must implement durable atomic reservation and publication; Memory registry is not durable.
+- No local Go compilation, gofmt, unit, or race test is claimed.
