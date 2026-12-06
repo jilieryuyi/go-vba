@@ -294,6 +294,9 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 			w.entries = append(w.entries, HostArgumentTransactionRegistryWALEntry{Sequence:event.Sequence, Record:event.Record})
 			w.sequence = event.Sequence
 		}
+		if event.Sequence == ^uint64(0) && offset+frameSize < size {
+			return fmt.Errorf("%w: WAL sequence exhausted before end of file", ErrHostArgumentTransactionWALCorrupt)
+		}
 		expected++
 		offset += frameSize
 	}
