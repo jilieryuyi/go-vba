@@ -92,21 +92,12 @@ func TestRegisterSameNamedExternalInterfacesByDistinctIdentity(t *testing.T) {
 		{name: "library A", view: viewA, want: 101},
 		{name: "library B", view: viewB, want: 202},
 	} {
-		object, err := test.view.Object()
-		if err != nil {
-			t.Fatal(err)
+		if err := ctx.DeclareVariable("shared", test.view); err != nil {
+			t.Fatalf("%s: declare projected interface: %v", test.name, err)
 		}
-		bound := ctx.registeredExternalMember(object, "Run", typelib.InvokeMethod)
-		if bound == nil {
-			t.Fatalf("%s: no identity-qualified Run binding found", test.name)
-		}
-		request, err := BuildExternalDispatchRequest(bound, nil)
+		result, err := ctx.Evaluate(parseExpressionForContext("shared.Run()"))
 		if err != nil {
-			t.Fatalf("%s: build dispatch request: %v", test.name, err)
-		}
-		result, err := host.InvokeDispatch(request)
-		if err != nil {
-			t.Fatalf("%s: invoke dispatch: %v", test.name, err)
+			t.Fatalf("%s: invoke identity-qualified member: %v", test.name, err)
 		}
 		if got, _ := result.Int64(); got != test.want {
 			t.Fatalf("%s result = %d, want %d", test.name, got, test.want)
