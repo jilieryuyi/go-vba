@@ -18,6 +18,54 @@ type TypeDescriptor struct {
 }
 
 // UDTFieldDescriptor preserves source order and the semantic type of a UDT field.
+// Validate checks descriptor identity and field-index integrity.
+func (d TypeDescriptor) Validate() error {
+	if err := d.Resolved.Validate(); err != nil {
+		return err
+	}
+	if d.Identity.Key() != d.Resolved.IdentityKey() {
+		return fmt.Errorf("%w: descriptor identity does not match resolved type", ErrInvalidTypeIdentity)
+	}
+	seen := make(map[string]struct{}, len(d.Fields))
+	lastIndex := -1
+	for _, field := range d.Fields {
+		if err := field.Validate(); err != nil {
+			return err
+		}
+		key := normalizeName(field.Name)
+		if _, exists := seen[key]; exists {
+			return fmt.Errorf("%w: duplicate UDT field %q", ErrInvalidTypeIdentity, field.Name)
+		}
+		seen[key] = struct{}{}
+		if field.Index <= lastIndex {
+			return fmt.Errorf("%w: UDT field indexes are not strictly increasing", ErrInvalidTypeIdentity)
+		}
+		lastIndex = field.Index
+	}
+	return nil
+}
+
+// LookupField finds a UDT field by its case-insensitive VBA name.
+func (d TypeDescriptor) LookupField(name string) (UDTFieldDescriptor, bool) {
+	key := normalizeName(name)
+	for _, field := range d.Fields {
+		if normalizeName(field.Name) == key {
+			return field, true
+		}
+	}
+	return UDTFieldDescriptor{}, false
+}
+
+// FieldAt returns a UDT field by its declaration index.
+func (d TypeDescriptor) FieldAt(index int) (UDTFieldDescriptor, bool) {
+	for _, field := range d.Fields {
+		if field.Index == index {
+			return field, true
+		}
+	}
+	return UDTFieldDescriptor{}, false
+}
+
 type UDTFieldDescriptor struct {
 	Name                  string
 	Index                 int
@@ -89,8 +137,8 @@ func (r *TypeRegistry) Register(descriptor TypeDescriptor) error {
 		return fmt.Errorf("%w: descriptor and resolved identities disagree", ErrInvalidTypeIdentity)
 	}
 	descriptor.Identity = identity
-	for _, field := range descriptor.Fields {
-		if err := field.Validate(); err != nil { return err }
+	if err := descriptor.Validate(); err != nil {
+		return err
 	}
 	if existing, ok := r.byIdentity[key]; ok {
 		if existing.Resolved.Name == descriptor.Resolved.Name &&
@@ -171,7 +219,9 @@ func buildTypeRegistry(scopes *ProjectScopes) (*TypeRegistry, error) {
 		}
 		if declaration, ok := symbol.Node.(*ast.UserTypeDeclaration); ok {
 			fields, fieldErr := buildUDTFieldDescriptors(scopes, symbol.ModuleName, declaration)
-			if fieldErr != nil { return fmt.Errorf("UDT %q fields: %w", symbol.Name, fieldErr) }
+			if fieldErr != nil {
+				return fmt.Errorf("UDT %q fields: %w", symbol.Name, fieldErr)
+			}
 			descriptor.Fields = fields
 		}
 		return registry.Register(descriptor)
@@ -225,7 +275,9 @@ func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declarat
 	}
 	fields := make([]UDTFieldDescriptor, 0, len(declaration.Fields))
 	for index, field := range declaration.Fields {
-		if field == nil { continue }
+		if field == nil {
+			continue
+		}
 		resolved := ResolvedType{Name: "Variant", Kind: VariantType}
 		typeResolved := true
 		var resolutionError string
@@ -242,12 +294,16 @@ func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declarat
 			ResolutionError: resolutionError, StorageKind: UDTFieldStorageInline,
 			FixedLength: field.Type != nil && field.Type.FixedLength != nil,
 		}
-		if field.Type != nil { descriptor.FixedLengthExpression = field.Type.FixedLength }
+		if field.Type != nil {
+			descriptor.FixedLengthExpression = field.Type.FixedLength
+		}
 		if field.IsArray {
 			arrayType, arrayErr := scopes.ResolveArrayTypeDescriptor(moduleName, field)
 			if arrayErr != nil {
 				descriptor.StorageKind = UDTFieldStorageUnknown
-				if descriptor.ResolutionError == "" { descriptor.ResolutionError = arrayErr.Error() }
+				if descriptor.ResolutionError == "" {
+					descriptor.ResolutionError = arrayErr.Error()
+				}
 				descriptor.TypeResolved = false
 			} else {
 				descriptor.Array = &arrayType
@@ -260,7 +316,9 @@ func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declarat
 				}
 			}
 		}
-		if err := descriptor.Validate(); err != nil { return nil, err }
+		if err := descriptor.Validate(); err != nil {
+			return nil, err
+		}
 		fields = append(fields, descriptor)
 	}
 	return fields, nil
