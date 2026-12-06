@@ -152,13 +152,27 @@ func (p *ProjectScopes) ResolveTypeReference(moduleName string, reference *ast.T
 		}
 		// The integrated project analysis places loaded project-reference
 		// exports between the local module and owning project scopes.
-		if imported, found := moduleScope.Lookup(name); found {
-			if imported.Kind == ExternalTypeSymbol {
-				return resolvedExternalType(imported)
+		if imported := moduleScope.LookupAll(name); len(imported) > 0 {
+			var typeSymbols []*Symbol
+			for _, candidate := range imported {
+				if candidate == nil {
+					continue
+				}
+				switch candidate.Kind {
+				case ExternalTypeSymbol:
+					if len(imported) != 1 {
+						return ResolvedType{}, fmt.Errorf("%w: %s", ErrAmbiguousType, name)
+					}
+					return resolvedExternalType(candidate)
+				case EnumSymbol, UserTypeSymbol, ClassSymbol:
+					typeSymbols = append(typeSymbols, candidate)
+				}
 			}
-			if imported.Kind == EnumSymbol || imported.Kind == UserTypeSymbol || imported.Kind == ClassSymbol {
-				return resolvedDeclaredType(name, []*Symbol{imported})
+			if len(typeSymbols) > 0 {
+				return resolvedDeclaredType(name, typeSymbols)
 			}
+			// An imported non-type name shadows lower-priority project types.
+			return ResolvedType{}, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, name)
 		}
 	}
 	if p.Project == nil {
