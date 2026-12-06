@@ -32,6 +32,7 @@ var (
 	ErrMemberNotAccessible            = errors.New("VBA member is not accessible")
 	ErrInvalidInterfaceImplementation = errors.New("invalid VBA interface implementation")
 	ErrResetDuringExecution           = errors.New("cannot reset VBA Static storage during execution")
+	ErrEvaluationContextClosed        = errors.New("VBA evaluation context is closing or closed")
 	ErrDuplicateObjectFactory         = errors.New("VBA object factory already registered")
 	ErrInvalidObjectFactory           = errors.New("invalid VBA object factory")
 	ErrDuplicateBuiltinFunction       = errors.New("VBA built-in function already registered")
@@ -149,6 +150,8 @@ type moduleRuntime struct {
 }
 
 type EvaluationContext struct {
+	closing                  bool
+	closed                   bool
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
@@ -774,6 +777,7 @@ func (c *EvaluationContext) Evaluate(expression ast.Expression) (runtime.Variant
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
+	if err := c.ensureOpen(); err != nil { return runtime.Variant{}, err }
 	return EvaluateExpressionWithCallAndMember(expression, c.Resolve, c.Options, c.evaluateCall, c.evaluateModuleMember)
 }
 
@@ -1759,6 +1763,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	if c == nil || module == nil {
 		return ErrUnknownProcedure
 	}
+	if err := c.ensureOpen(); err != nil { return err }
 	moduleKey := normalizeIdentifier(module.Name)
 	if moduleKey == "" {
 		moduleKey = fmt.Sprintf("__anonymous_module_%d", c.moduleSequence+1)
@@ -2992,6 +2997,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 }
 
 func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
+	if err := c.ensureOpen(); err != nil { return err }
 	if c == nil || statement == nil {
 		return ErrUnsupportedStatement
 	}
@@ -5015,6 +5021,7 @@ func caseComparisonOperator(kind token.Kind) (runtime.ComparisonOperator, error)
 }
 
 func (c *EvaluationContext) Execute(statements []ast.Statement) error {
+	if err := c.ensureOpen(); err != nil { return err }
 	return c.executeWithGoSubFrames(statements, &goSubFrameCursor{})
 }
 
