@@ -4164,3 +4164,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Do not paper over this by making the integer stack global. Its entries are PCs relative to a particular statement slice and label table, so sharing it across Execute calls would create invalid return targets and possible cross-block leakage.
 - Required design: represent a GoSub return as an owning execution-frame continuation (the remaining statement stream plus label/loop context needed to resume), and carry that frame through `resumeContinuationError` and loop continuation replay. Add nested GoSub and repeated-handler tests before migrating the execution loop.
 - No runtime implementation change in this pass; the next code change should address this return-frame model as a cohesive refactor, not an unsafe local patch.
+
+
+## GoSub return-frame preservation implementation
+
+- Runtime change committed as `c7b02ee4` in `internal/interpreter/context.go`.
+- Replaced the local integer-only GoSub return stack entries with `goSubReturnFrame`, which retains the owning statement stream, a snapshot of its label namespace, and the return PC. A Return restores that exact stream and label map, so the PC is not interpreted against a replayed continuation slice.
+- Extended `resumeContinuationError` and `resumeExecutionState` to carry suspended GoSub frames. Resume Next/Resume Label restore them, and loop continuation replay passes them into the next Execute invocation through a one-shot pending-frame handoff.
+- The existing For Each + GoSub + Resume Next regression is the primary scenario for this change. This is an initial implementation and has not been locally compiled or tested in this environment.
+- GitHub Actions run `47614302435` reports Failure for both Test (Go 1.23) and Windows native Automation (Go 1.23), but the Jobs API returned no steps or log URLs. The cause is unknown; do not claim the change passes CI.
+- Follow-up review must verify pending-frame cleanup on all early exits, nested loop continuation composition, procedure activation isolation, and repeated Resume/handler re-entry. In particular, ensure the one-shot pending frame handoff cannot be consumed by an unrelated nested Execute.
