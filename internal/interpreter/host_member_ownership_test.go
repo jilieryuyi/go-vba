@@ -249,3 +249,46 @@ func TestHostMemberCallPreservesInvocationPanicWhenReleaseAlsoPanics(t *testing.
 		t.Fatalf("final Release count = %d, want 1", state.releases)
 	}
 }
+
+type plainEchoHost struct{}
+
+func (*plainEchoHost) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	if name != "Echo" || len(arguments) != 1 {
+		return runtime.Variant{}, ErrUnsupportedArgument
+	}
+	return arguments[0], nil
+}
+
+func TestPlainHostMemberResultSurvivesSourceEnvironmentAndArgumentCleanup(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(&plainEchoHost{})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := ctx.Evaluate(parseExpressionForContext("obj.Echo(sourceObject)"))
+	if err != nil {
+		t.Fatalf("invoke plain Host Echo: %v", err)
+	}
+	if state.releases != 1 {
+		t.Fatalf("temporary Host argument releases = %d, want 1", state.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+	if _, err := result.Object(); err != nil {
+		t.Fatalf("returned object invalidated by source Environment close: %v", err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("releases after context close = %d, want 2", state.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
+		t.Fatalf("close Host result: %v", err)
+	}
+	if state.releases != 3 {
+		t.Fatalf("final releases = %d, want 3", state.releases)
+	}
+}
