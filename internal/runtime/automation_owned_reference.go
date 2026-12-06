@@ -332,6 +332,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		if old := cell.owner; old != nil { ownersToClose = append(ownersToClose, old) }
 		cell.owner = next
 		cell.version++
+		tx.staged[cell] = nil
 	}
 	for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
 	automationOwnedReferenceCommitMu.Unlock()
