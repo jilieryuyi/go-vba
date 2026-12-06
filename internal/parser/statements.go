@@ -973,6 +973,11 @@ func (p *Parser) parseOnErrorStatement() ast.Statement {
 		return nil
 	}
 	target := p.peek()
+	if target.Kind == token.Minus && p.peekN(1).Kind == token.IntegerLiteral && p.peekN(1).Lexeme == "1" {
+		p.advance()
+		end := p.advance()
+		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end.Span.End}}, Mode: ast.OnErrorReset}
+	}
 	if target.Kind == token.IntegerLiteral && target.Lexeme == "0" {
 		p.advance()
 		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: target.Span.End}}, Mode: ast.OnErrorDisable}
