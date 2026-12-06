@@ -116,3 +116,8 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - No global name-only fallback is permitted; the returned type is cloned so callers cannot mutate the registered definition.
 - Added tests for local and qualified resolution, unreferenced libraries, missing types, ambiguity, and inconsistent identity keys.
 - Commits: `a9588676`, `6510108f`, `737e90d6`.
+
+### Resolver follow-up correction
+
+- Corrected the external registry clone assignment in `resolveRegisteredTypeReference` to copy the returned `*typelib.Type` into the value snapshot. This is a compile-time type correction discovered during source review after the initial CI run.
+- Follow-up commit: `f964f4fb`. No workflow run was returned for this follow-up commit at the time of inspection; the earlier resolver batch run `47589629709` failed in both jobs with no step summaries or logs, so validation remains pending.
