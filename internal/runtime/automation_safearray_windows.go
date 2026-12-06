@@ -43,6 +43,13 @@ var (
 		hr, _, _ := procSafeArrayPutElement.Call(pointer, indices, value)
 		return hr
 	}
+	safeArrayCreateCall = func(vartype, dimensions, bounds uintptr) (uintptr, error) {
+		pointer, _, callErr := procSafeArrayCreate.Call(vartype, dimensions, bounds)
+		if pointer == 0 && callErr != syscall.Errno(0) {
+			return 0, fmt.Errorf("SafeArrayCreate: %w", callErr)
+		}
+		return pointer, nil
+	}
 )
 
 type nativeSAFEARRAYBOUND struct {
@@ -157,12 +164,12 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	if err := procSafeArrayCreate.Find(); err != nil {
 		return nil, err
 	}
-	pointer, _, callErr := procSafeArrayCreate.Call(uintptr(AutomationVTVariant), uintptr(uint16(len(bounds))), uintptr(unsafe.Pointer(&bounds[0])))
+	pointer, createErr := safeArrayCreateCall(uintptr(AutomationVTVariant), uintptr(uint16(len(bounds))), uintptr(unsafe.Pointer(&bounds[0])))
 	runtime.KeepAlive(bounds)
+	if createErr != nil {
+		return nil, createErr
+	}
 	if pointer == 0 {
-		if callErr != syscall.Errno(0) {
-			return nil, fmt.Errorf("SafeArrayCreate: %w", callErr)
-		}
 		return nil, fmt.Errorf("SafeArrayCreate returned NULL")
 	}
 	result := &NativeAutomationSafeArray{pointer: pointer}
