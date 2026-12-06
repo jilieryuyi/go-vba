@@ -60,6 +60,23 @@ func objectIdentity(value Object) (uintptr, error) {
 		if depth >= 63 {
 			return 0, ErrNotComparable
 		}
-		value = provider.VBAObjectIdentity()
+		next, err := safeVBAObjectIdentity(provider)
+		if err != nil {
+			return 0, err
+		}
+		value = next
 	}
+}
+
+// safeVBAObjectIdentity isolates host-provided identity callbacks. A broken
+// adapter must produce a normal VBA comparison error rather than unwinding the
+// interpreter through a Go panic.
+func safeVBAObjectIdentity(provider ObjectIdentityProvider) (identity Object, err error) {
+	defer func() {
+		if recover() != nil {
+			identity = nil
+			err = ErrNotComparable
+		}
+	}()
+	return provider.VBAObjectIdentity(), nil
 }
