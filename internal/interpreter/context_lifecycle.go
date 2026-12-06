@@ -76,6 +76,22 @@ func (c *EvaluationContext) Close() error {
 		result = errors.Join(result, fmt.Errorf("close project files: %w", err))
 	}
 
+	// A failed AddRef transaction may itself encounter a Release panic while
+	// rolling back references acquired earlier in the same nested Variant tree.
+	// Runtime keeps those exact leaves in a retry handle; retain the handle until
+	// every acquired reference has been released successfully.
+	pendingCloneCleanup := c.pendingCloneCleanup[:0]
+	for _, cleanup := range c.pendingCloneCleanup {
+		if cleanup == nil {
+			continue
+		}
+		if err := cleanup.Retry(); err != nil {
+			pendingCloneCleanup = append(pendingCloneCleanup, cleanup)
+			result = errors.Join(result, fmt.Errorf("retry failed clone transaction cleanup: %w", err))
+		}
+	}
+	c.pendingCloneCleanup = pendingCloneCleanup
+
 	// Host member argument/result temporaries are normally released at the
 	// invocation boundary. If a Release failed (including while a Host callback
 	// panicked), retain the exact Variant graph and retry before parent scopes.
