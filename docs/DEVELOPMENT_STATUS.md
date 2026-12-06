@@ -13025,3 +13025,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add object-valued indexed Property Set regression for caller bare `Resume` retry.
 - [x] Assert retry count, ByRef index/object writes, Err metadata, caller continuation, and frame cleanup.
 - [ ] Execute focused regression and full Go validation with actual runner logs; no pass is claimed.
+
+
+## 2026-12-06 continuation — nested Property Get failure blocks outer setter dispatch
+
+- [x] Add a nested getter-failure regression covering both indexed Property Let and Property Set targets.
+- [x] Assert inner ByRef effects, zero outer setter dispatches, caller Resume Next continuation, Err metadata, and frame cleanup.
+- [ ] Execute focused and full Go tests with actual runner output; no pass is claimed.
