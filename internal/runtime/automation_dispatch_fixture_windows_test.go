@@ -1813,3 +1813,63 @@ func TestNativeIDispatchInvokeFixtureDoesNotPublishPureInByRefMutation(t *testin
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
 }
+
+// A generic interface reference must remain queryable: its static wrapper
+// carries no Invoke capability, but QueryInterface can recover known views.
+func TestNativeAutomationGenericInterfaceReferenceCanQueryTypedViews(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	dispatch, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	customIID := NativeAutomationInterfaceID{
+		Data1: 0x12345678, Data2: 0x9abc, Data3: 0xdef0,
+		Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8},
+	}
+	generic, err := dispatch.QueryInterface(customIID)
+	if err != nil { t.Fatalf("QueryInterface(custom IID): %v", err) }
+	if got := object.references; got != 3 { t.Fatalf("references after generic query = %d, want 3", got) }
+
+	typedDispatch, err := generic.QueryInterfaceDispatch()
+	if err != nil { t.Fatalf("QueryInterfaceDispatch: %v", err) }
+	if typedDispatch.Pointer() != pointer { t.Fatalf("dispatch pointer = %#x, want %#x", typedDispatch.Pointer(), pointer) }
+	typedUnknown, err := generic.QueryInterfaceUnknown()
+	if err != nil { t.Fatalf("QueryInterfaceUnknown: %v", err) }
+	if typedUnknown.Pointer() != pointer { t.Fatalf("unknown pointer = %#x, want %#x", typedUnknown.Pointer(), pointer) }
+	if got := object.references; got != 5 { t.Fatalf("references after typed queries = %d, want 5", got) }
+
+	if err := typedDispatch.Close(); err != nil { t.Fatalf("close typed dispatch: %v", err) }
+	if err := typedUnknown.Close(); err != nil { t.Fatalf("close typed unknown: %v", err) }
+	if got := object.references; got != 3 { t.Fatalf("references after typed closes = %d, want 3", got) }
+
+	if err := generic.Close(); err != nil { t.Fatalf("close generic: %v", err) }
+	if err := dispatch.Close(); err != nil { t.Fatalf("close source dispatch: %v", err) }
+	if got := object.references; got != 1 { t.Fatalf("final references = %d, want 1", got) }
+	runtime.KeepAlive(generic)
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(typedDispatch)
+	runtime.KeepAlive(typedUnknown)
+	runtime.KeepAlive(object)
+}
+
+// QueryInterface on a closed generic wrapper must fail without invoking COM.
+func TestNativeAutomationGenericInterfaceReferenceQueryAfterCloseFails(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	dispatch, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	generic, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1: 0x12345678})
+	if err != nil { t.Fatalf("QueryInterface: %v", err) }
+	if err := generic.Close(); err != nil { t.Fatalf("generic Close: %v", err) }
+	before := object.references
+	if _, err := generic.QueryInterface(NativeAutomationInterfaceID{Data1: 0x12345678}); err == nil {
+		t.Fatal("QueryInterface on closed generic reference succeeded")
+	}
+	if got := object.references; got != before { t.Fatalf("references changed after closed query: got %d, want %d", got, before) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	runtime.KeepAlive(generic)
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
