@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 type cacheTestProvider func(context.Context, Identity) (*Library, error)
@@ -200,9 +201,10 @@ func TestCachingProviderCoalescesConcurrentMisses(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var calls atomic.Int32
+	var startOnce sync.Once
 	source := cacheTestProvider(func(context.Context, Identity) (*Library, error) {
 		calls.Add(1)
-		close(started)
+		startOnce.Do(func() { close(started) })
 		<-release
 		return sampleLibraryWithIdentity(identity), nil
 	})
@@ -225,6 +227,7 @@ func TestCachingProviderCoalescesConcurrentMisses(t *testing.T) {
 	<-started
 
 	key := identity.Key()
+	deadline := time.After(5 * time.Second)
 	for {
 		cache.mu.Lock()
 		flight := cache.flights[key]
@@ -236,7 +239,12 @@ func TestCachingProviderCoalescesConcurrentMisses(t *testing.T) {
 		if joined == workers-1 {
 			break
 		}
-		runtime.Gosched()
+		select {
+		case <-deadline:
+			t.Fatalf("only %d of %d callers joined the in-flight load", joined, workers-1)
+		default:
+			runtime.Gosched()
+		}
 	}
 	close(release)
 	wg.Wait()
