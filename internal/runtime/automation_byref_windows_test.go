@@ -763,5 +763,6 @@ func TestNativeAutomationSafeArrayByRefSyncRetainsNestedDispatchAcrossWritebackR
 	reference, ok := publishedItems[0].Value.(*NativeAutomationDispatchReference)
 	if !ok || reference.Pointer() != objectPointer { t.Fatalf("published array element = %#v", publishedItems[0].Value) }
 	if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
+	if err := reference.Close(); err != nil { t.Fatalf("close published array element reference: %v", err) }
 	if releases != 1 { t.Fatalf("nested interface Release calls = %d, want 1", releases) }
 }
