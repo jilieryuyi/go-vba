@@ -71,3 +71,81 @@ func TestChildEnvironmentAssignmentUpdatesNearestExistingScope(t *testing.T) {
 		t.Fatalf("local assignment = %d, want 4", value)
 	}
 }
+
+type environmentOwnedObjectState struct {
+	clones int
+	releases int
+	failNext int
+}
+
+type environmentOwnedObject struct {
+	state *environmentOwnedObjectState
+	closed bool
+}
+
+func (o *environmentOwnedObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	o.state.clones++
+	return &environmentOwnedObject{state:o.state}, nil
+}
+
+func (o *environmentOwnedObject) Close() error {
+	if o.closed { return nil }
+	if o.state.failNext > 0 {
+		o.state.failNext--
+		return errors.New("simulated COM Release failure")
+	}
+	o.closed = true
+	o.state.releases++
+	return nil
+}
+
+func TestEnvironmentOwnsCOMReferencesAcrossDeclareAssignAndClose(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	env := NewEnvironment()
+	first := runtime.ObjectValue(&environmentOwnedObject{state:state})
+	if err := env.Declare("item", first, false); err != nil { t.Fatal(err) }
+	if state.clones != 1 { t.Fatalf("initial AddRef clones = %d, want 1", state.clones) }
+
+	snapshot, err := env.GetOwned("item")
+	if err != nil { t.Fatal(err) }
+	if state.clones != 2 { t.Fatalf("owned read clones = %d, want 2", state.clones) }
+	if err := runtime.CloseOwnedObjectReferences(snapshot); err != nil { t.Fatal(err) }
+	if state.releases != 1 { t.Fatalf("snapshot releases = %d, want 1", state.releases) }
+
+	second := runtime.ObjectValue(&environmentOwnedObject{state:state})
+	if err := env.Assign("item", second, ast.SetAssignment); err != nil { t.Fatal(err) }
+	if state.clones != 3 { t.Fatalf("replacement AddRef clones = %d, want 3", state.clones) }
+	if state.releases != 2 { t.Fatalf("old slot releases = %d, want 2", state.releases) }
+
+	if err := env.Close(); err != nil { t.Fatal(err) }
+	if state.releases != 3 { t.Fatalf("scope exit releases = %d, want 3", state.releases) }
+	if err := env.Close(); err != nil { t.Fatalf("second Close: %v", err) }
+	if state.releases != 3 { t.Fatalf("repeated Close released twice: %d", state.releases) }
+}
+
+func TestEnvironmentCloseDoesNotReleaseBorrowedByRefAlias(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	parent := NewEnvironment()
+	if err := parent.Declare("item", runtime.ObjectValue(&environmentOwnedObject{state:state}), false); err != nil { t.Fatal(err) }
+	cell, err := parent.findVariable("item")
+	if err != nil { t.Fatal(err) }
+	child := NewChildEnvironment(parent)
+	if err := child.BindReference("alias", cell); err != nil { t.Fatal(err) }
+
+	if err := child.Close(); err != nil { t.Fatal(err) }
+	if state.releases != 0 { t.Fatalf("child released parent-owned COM object: %d", state.releases) }
+	if _, err := parent.Get("item"); err != nil { t.Fatalf("parent object became invalid: %v", err) }
+	if err := parent.Close(); err != nil { t.Fatal(err) }
+	if state.releases != 1 { t.Fatalf("parent scope releases = %d, want 1", state.releases) }
+}
+
+func TestEnvironmentCloseRetriesFailedCOMRelease(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext:1}
+	env := NewEnvironment()
+	if err := env.Declare("item", runtime.ObjectValue(&environmentOwnedObject{state:state}), false); err != nil { t.Fatal(err) }
+	if err := env.Close(); err == nil { t.Fatal("expected simulated Release failure") }
+	if state.releases != 0 { t.Fatalf("release count after failure = %d, want 0", state.releases) }
+	if err := env.Close(); err != nil { t.Fatalf("retry Close: %v", err) }
+	if state.releases != 1 { t.Fatalf("release count after retry = %d, want 1", state.releases) }
+}
+
