@@ -304,10 +304,10 @@ func (reference *NativeAutomationInterfaceReference) Register(scope *AutomationR
 	return err
 }
 
-// Close releases exactly the reference owned by this wrapper. Concurrent
-// or re-entrant calls return ErrNativeAutomationReferenceCloseInProgress. Release runs
-// without the wrapper mutex; concurrent or re-entrant Close returns
-// ErrNativeAutomationReferenceCloseInProgress so cleanup owners can retry.
+// Close releases exactly the reference owned by this wrapper. Release runs
+// without the wrapper mutex. Active native calls and concurrent or re-entrant
+// Close attempts return ErrNativeAutomationReferenceCloseInProgress so cleanup
+// owners can retry without releasing a pointer still in use.
 func (reference *NativeAutomationInterfaceReference) Close() error {
 	if reference == nil {
 		return nil
