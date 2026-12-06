@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — make generic COM interface references queryable
+
+- Added `NativeAutomationInterfaceReference.QueryInterface`, allowing an arbitrary-IID reference to query another IID while retaining a separately owned generic wrapper.
+- Added explicit `QueryInterfaceUnknown` and `QueryInterfaceDispatch` conversions. The generic wrapper remains interface-neutral and does not gain an Invoke method; only the typed dispatch wrapper exposes dispatch invocation.
+- Added Windows/amd64 fixture tests for custom-IID → IDispatch/IUnknown conversions, independent reference ownership, exact Release accounting, and rejection of QueryInterface after Close.
+- Commits: `0ba281c2` (runtime) and `2fcfd66d` (tests).
+- Validation is pending. The native fixture tests are Windows/amd64 build-tagged; do not claim execution until Actions exposes real runner steps/logs or a Windows runner is used.
+- Next: add generic-reference AddRef/Close concurrency and scope-registration races; then wire the generic/typed interface references into AutomationValue conversion without collapsing IUnknown and IDispatch capability boundaries.
+
+---
+
 ## 2026-12-06 continuation — make identity callback guard tests reach the callbacks
 
 - Review of the zero-sized-object rejection exposed a test-fixture flaw: `panickingIdentityView` and `nilIdentityView` were zero-sized structs, so `objectIdentity` rejected them before invoking `VBAObjectIdentity()`. Their tests therefore passed without exercising panic containment or nil-result validation.
