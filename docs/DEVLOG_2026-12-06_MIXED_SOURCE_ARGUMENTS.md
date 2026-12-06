@@ -161,3 +161,13 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 ### CI follow-up — 2026-12-06
 
 - Workflow run `47595428353` for commit `daf72a014d01f5367d45e729584ee380e9cc4dd9` has completed with failure in both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` jobs. The GitHub job response exposes `steps=null` and no logs URL, so the failure remains unclassified (runner/setup/infrastructure versus code); it does not establish that tests executed. Both recent code commits remain unverified pending a runner with usable logs or a local Windows amd64 execution.
+
+
+## 2026-12-06 continuation — retryable Automation cleanup obligations
+
+- Changed `AutomationResource.Close` so a failed cleanup no longer marks the resource completed or discards its callback. Successful cleanup is still exactly-once; failed cleanup remains retryable. The callback is serialized under the resource mutex to prevent concurrent duplicate release.
+- Changed `AutomationResourceScope.Close` to retain resources whose cleanup failed and retry them on a later Close call, while continuing to release the other resources in reverse registration order. Concurrent callers still wait for an in-progress close. Failed cleanup for a resource registered after the scope is closed is also retained for a subsequent retry, including when a Close is concurrently finishing.
+- Added portable tests for resource-level retry, scope-level retry, successful resources not being released twice, continued release of other resources, and failed late-registration cleanup remaining reachable.
+- Code commits: `886c2692` (retry semantics), `07d90244` (retry tests), `330082d4` (contract comments), `7df4ca69` (late-resource retention), `13a7885b` (late-resource retry test).
+- Workflow run `47595599636` for the first resource retry commit failed both Go 1.23 jobs with `steps=null` and no logs URL, matching the earlier runner diagnostics. No local test run was performed. The follow-up late-registration test commit has no run visible yet. Treat this batch as unverified pending executable CI/local test results.
+- Next: inspect for lock/reentrancy risks in cleanup callbacks and test concurrent failed-close/retry behavior. Then continue native SAFEARRAY bounds and SafeArrayDestroy retry coverage. Keep GoVBA focused on the VBA runtime; Office integration remains an adapter to the user's existing Go Office kernel.
