@@ -239,6 +239,8 @@ func zeroAutomationByRefVariant(base AutomationVARTYPE) (Variant, error) {
 	switch base {
 	case AutomationVTVariant:
 		return Empty(), nil
+	case AutomationVTArray | AutomationVTVariant:
+		return UnallocatedArrayWithDefault(Empty()), nil
 	case AutomationVTBSTR:
 		return String(""), nil
 	case AutomationVTDispatch:
