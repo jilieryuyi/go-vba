@@ -46,6 +46,7 @@ type AutomationResource struct {
 	cleanup      func() error
 	done         bool
 	closing      bool
+	owner        *AutomationResourceScope
 	closeAttempt *automationResourceCloseAttempt
 	closeErr     error
 }
@@ -59,7 +60,7 @@ func (s *AutomationResourceScope) Own(cleanup func() error) (*AutomationResource
 	if cleanup == nil {
 		return nil, errors.New("nil Automation resource cleanup")
 	}
-	resource := &AutomationResource{cleanup: cleanup}
+	resource := &AutomationResource{cleanup: cleanup, owner: s}
 	s.mu.Lock()
 	if !s.closed || (s.closing && s.activeUses > 0) {
 		s.resources = append(s.resources, resource)
@@ -248,9 +249,16 @@ func (r *AutomationResource) Close() error {
 		r.done = true
 		r.cleanup = nil
 	}
+	owner := r.owner
+	if err == nil {
+		r.owner = nil
+	}
 	r.closing = false
 	close(attempt.done)
 	r.mu.Unlock()
+	if err == nil {
+		detachAutomationResource(owner, r)
+	}
 	return err
 }
 
@@ -287,7 +295,33 @@ func (r *AutomationResource) Disown() error {
 	}
 	r.done = true
 	r.cleanup = nil
+	owner := r.owner
+	r.owner = nil
+	r.mu.Unlock()
+	detachAutomationResource(owner, r)
 	return nil
+}
+
+// detachAutomationResource removes a completed or disowned resource from an
+// open owner's registry. During a close pass the snapshot must remain stable;
+// that pass will discard completed entries when it commits its result.
+func detachAutomationResource(owner *AutomationResourceScope, resource *AutomationResource) {
+	if owner == nil {
+		return
+	}
+	owner.mu.Lock()
+	defer owner.mu.Unlock()
+	if owner.closing {
+		return
+	}
+	for i, candidate := range owner.resources {
+		if candidate == resource {
+			copy(owner.resources[i:], owner.resources[i+1:])
+			owner.resources[len(owner.resources)-1] = nil
+			owner.resources = owner.resources[:len(owner.resources)-1]
+			return
+		}
+	}
 }
 
 func (r *AutomationResource) isDone() bool {
