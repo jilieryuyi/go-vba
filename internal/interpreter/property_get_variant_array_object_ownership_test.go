@@ -105,3 +105,73 @@ func TestPropertyGetVariantArrayTransfersNestedObjectOwnership(t *testing.T) {
 		t.Fatalf("nested array object references unbalanced after teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
+
+// Assigning an array-valued Property Get directly into a local Variant must
+// transfer an independent ownership lease before the getter temporary is
+// released at the expression boundary.
+func TestPropertyGetVariantArrayAssignmentRetainsNestedObjectOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	holderModule := &ast.Module{
+		Name: "PropertyGetArrayAssignmentOwnershipHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValues", Type: variantType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Values", ReturnType: variantType, Body: parseStatementsForContext("Values = mValues")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Values", Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mValues = value")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &environmentOwnedObjectState{}
+	array := runtime.ArrayWithLowerBound([]runtime.Variant{
+		runtime.Long(29),
+		runtime.ObjectValue(&environmentOwnedObject{state: state}),
+	}, 0)
+	if err := ctx.DeclareVariable("sourceArray", array); err != nil {
+		t.Fatalf("declare source array: %v", err)
+	}
+	if err := ctx.DeclareVariable("copied", runtime.Empty()); err != nil {
+		t.Fatalf("declare destination Variant: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New PropertyGetArrayAssignmentOwnershipHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Values = sourceArray")); err != nil {
+		t.Fatalf("initialize holder array property: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("copied = holder.Values")); err != nil {
+		t.Fatalf("assign Property Get result to local Variant: %v", err)
+	}
+	if live := state.clones - state.releases; live != 3 {
+		t.Fatalf("live references after direct assignment = %d (AddRef=%d Release=%d); want source + property field + local Variant", live, state.clones, state.releases)
+	}
+	copied, err := ctx.Evaluate(parseExpressionForContext("copied"))
+	if err != nil {
+		t.Fatalf("read assigned local Variant after getter temporary cleanup: %v", err)
+	}
+	if !copied.IsArrayAllocated() {
+		t.Fatalf("assigned local Variant is not an allocated array: kind=%s", copied.Kind())
+	}
+	element, err := copied.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatalf("read assigned array object element: %v", err)
+	}
+	if _, err := element.Object(); err != nil {
+		t.Fatalf("assigned array object reference is invalid: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(copied); err != nil {
+		t.Fatalf("release borrowed inspection copy: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("direct Property Get assignment left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
