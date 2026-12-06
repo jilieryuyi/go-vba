@@ -1,3 +1,16 @@
+## 2026-12-06 continuation — explicit owned COM references in AutomationValue
+
+- Added the platform-neutral `AutomationOwnedObjectReference` contract and explicit `CloneOwnedAutomationValue` / `CloseOwnedAutomationValue` operations.
+- Owned clone duplicates only values whose VARTYPE is `VT_UNKNOWN` or `VT_DISPATCH` and whose object wrapper implements the ownership contract. Ordinary Host objects preserve identity; nested SAFEARRAY elements are cloned recursively; VT_BYREF descriptors preserve their shared cell and do not close the borrowed target.
+- Implemented the contract on Windows/amd64 generic-IID, IUnknown and IDispatch wrappers. Each clone obtains an independent AddRef and returns a distinct wrapper; failed wrapper adoption releases the just-acquired native reference.
+- Added portable tests for object duplication, array recursion, ordinary Host identity, partial-array rollback and ByRef borrowing. Added Windows fixture coverage proving a cloned custom-IID Variant can be closed independently and reference counts return to baseline.
+- Commits: `00f52b32` (API), `7cb0321b` (partial-clone cleanup), `fcb14932`, `27fc0eba`, `90ebd822` (native wrapper clone methods), `699d52bd` (portable tests), `33f90c55` (Windows lifetime test), `bbdb1a95` (error aggregation import).
+- CI run `47632960404` completed as failure, but both jobs report `steps:null`; no compiler/test output is available. Do not mark tests as passing.
+- Important boundary: these APIs are explicit ownership operations. Existing `Variant.Clone` and internal `cloneAutomationValue` remain shallow with respect to opaque object wrappers. Do not silently replace them until the language runtime defines when object variables alias a shared VBA object identity versus when an Automation temporary owns a distinct COM AddRef.
+- Next: add explicit ownership transfer from a native VARIANT result into the Go wrapper (Adopt, not AddRef), then audit ByRef writeback and SAFEARRAY element replacement so overwritten owned references are released exactly once. Keep Office-kernel integration outside this runtime layer.
+
+---
+
 ## 2026-12-06 continuation — generic COM interface Variant round-trip
 
 - Updated `NativeAutomationInterfaceReference` with the native-object marker used by `VariantToAutomationValue`. Arbitrary/custom IID wrappers now encode as `VT_UNKNOWN`; they are not misclassified as `VT_DISPATCH`.
