@@ -1,0 +1,31 @@
+# Development Log: Property Get UDT Object Ownership
+
+Date: 2026-12-06
+
+## Scope
+
+Extend Property Get aggregate-return ownership coverage from Variant arrays to user-defined types (UDTs) containing nested object references.
+
+## Change
+
+Added `internal/interpreter/property_get_udt_object_ownership_test.go`.
+
+`TestPropertyGetUDTTransfersNestedObjectOwnership` stores a typed UDT with a scalar field and a host object field through Property Let, retrieves it through Property Get, releases the returned aggregate, and reads the property again. The final context teardown checks that nested object-reference clones and releases balance.
+
+This is a regression test for the return-value ownership boundary. It does not establish real COM AddRef/Release behavior; the fixture uses the repository's deterministic host-owned object test double.
+
+## Validation
+
+Committed but not executed in this workflow. Do not report the test as passing until a Go runner provides actual output.
+
+```sh
+gofmt -w internal/interpreter/property_get_udt_object_ownership_test.go
+go test ./internal/interpreter -run '^TestPropertyGetUDTTransfersNestedObjectOwnership$' -count=1
+go test ./...
+go test -race ./...
+go vet ./...
+```
+
+## Next
+
+Exercise UDT-valued Property Get across nested getter/setter error unwinding and repeated access. Then audit array-of-UDT and UDT-containing-array ownership so every aggregate boundary preserves declaration identity and independently owned object references.
