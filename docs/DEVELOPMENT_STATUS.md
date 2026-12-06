@@ -13199,3 +13199,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commit `6ec1b60a` adds `TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure`: a one-based two-element array first clones a valid owned object, then encounters a simulated AddRef failure. The test checks the original error remains discoverable with `errors.Is` and that the first clone is released exactly once.
 - This adds regression coverage, not a new runtime algorithm. Validation pending; no test execution is claimed.
 - Next: make cleanup errors observable without masking the primary retain error, and verify rollback across UDT field traversal as well as arrays.
+
+
+## 2026-12-06 continuation — preserve rollback cleanup errors
+
+- Commit `b8d5a000` changes `CloneOwnedObjectReferences` to join the primary clone/retain error with cleanup failures when array setup or element cloning rolls back. UDT field rollback now collects and annotates each previously cloned field's close error instead of discarding it.
+- Commit `b93fc105` adds a regression where the second array element fails to retain and releasing the first element also fails. It asserts both errors remain discoverable via `errors.Is` and that rollback is attempted exactly once.
+- This keeps the original retain failure visible while exposing cleanup failure to the caller; no error is silently discarded in these aggregate rollback paths.
+- Validation pending: run gofmt, focused runtime tests, full test suite, race detector and vet. GitHub commit status currently has no reported checks; this is not proof of test execution.
+- Next: inspect all aggregate clone/close paths for the same error-loss pattern, including nested UDT field rollback and array-default cleanup.
