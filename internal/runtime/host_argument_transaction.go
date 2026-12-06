@@ -66,7 +66,11 @@ type HostArgumentTransactionCoordinator interface {
 // Transaction methods may be called concurrently on distinct transaction
 // instances. A single transaction instance is used sequentially by the
 // interpreter, but its implementation must not assume exclusive access to the
-// coordinator's shared Host state. Once Commit is invoked it is a terminal
+// coordinator's shared Host state. Adapters for thread-affine Hosts (including
+// STA-bound COM objects) are responsible for dispatching every operation,
+// including Close, to the owning thread/apartment; a Go mutex does not provide
+// thread affinity. The interpreter does not promise that adapter methods run
+// on a stable goroutine or OS thread. Once Commit is invoked it is a terminal
 // attempt: the caller will not invoke Rollback, even when Commit returns an
 // error or panics. Rollback is only for failures before Commit is attempted.
 // Close releases resources after the terminal operation and must not alter the
