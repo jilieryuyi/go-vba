@@ -4387,3 +4387,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commits: `083566f857d64c02bb2a949673db86fd8f0a496b`, `186e07511fafe0c7e1ad2035453a5f594e6afd55`.
 - Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_NIL_BEGIN_HANDLE.md` (commit `3eff64107ca6c1f0eb5db739ca6847699c62f862`).
 - Verification is pending. No test pass is claimed until runner-backed formatting, Linux tests, race detector, vet, and Windows native Automation results are available.
+
+
+## 2026-12-07 continuation — typed-nil Host transaction coordinator
+
+- Added a public adapter regression test for a typed-nil `HostArgumentTransactionCoordinator` stored in an interface. Repeated descriptor access must return the cached `ErrInvalidHostArgumentTransaction` without invoking a nil receiver.
+- Corrected stale API documentation: eligible interpreter Host ByRef invocations already negotiate Host transactions automatically; `DescribeHostArgumentTransactionReference` exposes the same preflight validation for adapter-side checks.
+- Test commit: `6351a3a3bf0dd110c945e6af40dee3870428e990`; documentation correction: `aae9a243b75e76e53af7a549a94ba0be7fefc8d5`.
+- Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_TYPED_NIL_COORDINATOR.md` (commit `4312cb1d7ec86d83a48d1e5401637dcbfb006e28`).
+- Verification remains pending because hosted runners have not reached test steps; no test pass is claimed.
