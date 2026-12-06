@@ -4517,3 +4517,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: registry implementation `868ca70e`; type-name correction `6e817369`; registry tests `e9673e93`; recovery protocol documentation `b5b0a1116ae1bdd8b7935a22f8132964943f2037`.
 - No local Go compilation, gofmt, unit, race, or vet result is available. CI must be checked for actual runner execution; no test pass is claimed.
 - Remaining: durable adapter implementation, operation registry + Host publication atomicity, invocation API wiring, idempotent Begin/Commit, and crash-injection conformance tests.
+
+
+## 2026-12-07 continuation — registry hardening
+
+- Hardened recovery request validation: direct conversions to `HostArgumentTransactionOperationID` must already be canonical (no leading/trailing whitespace); the constructor remains the normalization entry point. Added regression coverage for untrimmed IDs.
+- Hardened the memory registry zero value so its first Reserve safely initializes storage without requiring the constructor.
+- Result tokens are now accepted only when transitioning to Committed; once recorded, a different token cannot overwrite the original committed result. Added tests for zero-value use and token stability.
+- Commits: canonical ID validation `996650d1`; validation test `eb4553b4`; registry hardening `860f95e6`; zero-value/token test `849ca9a6`.
+- Registry core commits: implementation `868ca70e`, type-name correction `6e817369`, concurrency/state tests `e9673e93`, protocol docs `b5b0a111`.
+- No local Go test or race-detector result is claimed. Durable persistence and invocation integration remain unimplemented.
