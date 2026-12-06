@@ -238,6 +238,13 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 		_ = next.Close()
 		return fmt.Errorf("owned Automation cell is outside this transaction")
 	}
+	cell.mu.Lock()
+	declaredType, hasDeclaredType := cell.declaredType, cell.hasDeclaredType
+	cell.mu.Unlock()
+	if hasDeclaredType && declaredType != AutomationVTVariant && next.value.VARTYPE != declaredType {
+		_ = next.Close()
+		return fmt.Errorf("owned Automation cell %q requires VARTYPE %#x", cell.identity, declaredType)
+	}
 	old := tx.staged[cell]
 	tx.staged[cell] = next
 	if old != nil { return old.Close() }
