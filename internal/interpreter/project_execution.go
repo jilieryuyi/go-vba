@@ -24,6 +24,7 @@ func (c *EvaluationContext) ReferenceVariable(name string) (*VariableReference, 
 	if c == nil {
 		return nil, ErrUnknownVariable
 	}
+	if err := c.ensureOpen(); err != nil { return nil, err }
 	cell, err := c.findVisibleVariable(name)
 	if err != nil {
 		return nil, err
@@ -41,6 +42,8 @@ func (c *EvaluationContext) ReferenceModuleVariable(moduleName, variableName str
 	if c == nil {
 		return nil, ErrUnknownVariable
 	}
+	if err := c.ensureOpen(); err != nil { return nil, err }
+	if err := c.ensureOpen(); err != nil { return nil, err }
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
 		return nil, fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
