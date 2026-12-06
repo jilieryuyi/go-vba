@@ -666,3 +666,47 @@ func TestAutomationUnsignedIntegerVARTYPEConversionsPreserveValue(t *testing.T) 
 		if text!=test.want { t.Fatalf("value=%s want %s",text,test.want) }
 	}) }
 }
+
+
+func TestCloneOwnedAutomationValuePreservesRepeatedWrapperAliases(t *testing.T) {
+	shared := &automationOwnedObjectFixture{}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: shared},
+			{VARTYPE: AutomationVTDispatch, Value: shared},
+		},
+	}
+	clone, err := CloneOwnedAutomationValue(value)
+	if err != nil {
+		t.Fatalf("CloneOwnedAutomationValue: %v", err)
+	}
+	items := clone.Value.([]AutomationValue)
+	first, ok := items[0].Value.(AutomationOwnedObjectReference)
+	if !ok {
+		t.Fatalf("first clone has type %T", items[0].Value)
+	}
+	second, ok := items[1].Value.(AutomationOwnedObjectReference)
+	if !ok {
+		t.Fatalf("second clone has type %T", items[1].Value)
+	}
+	if first != second {
+		t.Fatal("repeated source wrapper alias was not preserved in clone")
+	}
+	if shared.clones != 1 {
+		t.Fatalf("source Clone calls = %d, want 1", shared.clones)
+	}
+	if err := CloseOwnedAutomationValue(clone); err != nil {
+		t.Fatalf("close clone: %v", err)
+	}
+	if shared.closed != 0 {
+		t.Fatal("closing cloned aliases released the source wrapper")
+	}
+	if err := CloseOwnedAutomationValue(value); err != nil {
+		t.Fatalf("close source: %v", err)
+	}
+	if shared.closed != 1 {
+		t.Fatalf("source Close calls = %d, want 1", shared.closed)
+	}
+}
