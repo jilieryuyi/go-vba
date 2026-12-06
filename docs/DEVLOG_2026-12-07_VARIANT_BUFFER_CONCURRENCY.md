@@ -1,23 +1,23 @@
-# VARIANTARG buffer cleanup concurrency and Invoke lifetime review
+# VARIANT buffer concurrency and Invoke lifetime
 
 Date: 2026-12-07
 
-## Concurrency regression
+## Concurrent cleanup test
 
 Added `TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose`.
 
-The test blocks the first VariantClear callback while a direct `buffer.Clear()` is active, then starts `scope.Close()`. The buffer mutex must serialize the scope-owned cleanup behind the first clear. Exactly one native VariantClear is expected, and another scope.Close must remain idempotent.
+A native VariantClear callback is blocked while `buffer.Clear()` is active. A concurrent `scope.Close()` attempts the registered cleanup. The buffer mutex serializes the two operations, so the slot is cleared once. A subsequent scope.Close remains idempotent.
 
-This verifies that concurrent callers do not clear the same VARIANT slot twice. It does not authorize closing a call scope while COM Invoke is actively using its argument pointers.
+## Synchronous Invoke lifetime review
 
-## Invoke lifetime review
+Reviewed `InvokeNativeAutomationDispatch` and its synchronous `syscall.SyscallN` call. The implementation retains the parameter buffer, result VARIANT, EXCEPINFO, argument-error storage, IID storage, dispatch pointer, and scope through the native call. ByRef write-back and EXCEPINFO completion occur before result decoding.
 
-Reviewed `InvokeNativeAutomationDispatch`. The implementation keeps the parameter buffer, result VARIANT, EXCEPINFO, argument-error storage, IID storage, dispatch pointer, and scope alive across the synchronous COM syscall. ByRef write-back and EXCEPINFO completion happen before result decoding.
+The scope owns native argument and result memory. Therefore the caller must not close it concurrently with an in-flight Invoke. The next hardening step is a scope-use lease that makes this lifetime rule enforceable rather than relying solely on caller discipline.
 
-The call scope remains the owner of argument and result storage. Callers must keep it open until Invoke returns.
+## EXCEPINFO cleanup
 
-## Follow-up
+EXCEPINFO cleanup is registered with the scope before the COM call. Failure-path explicit cleanup errors are joined into the Invoke error; the registered cleanup remains available for scope.Close retry. On ByRef/fill error paths, immediate EXCEPINFO cleanup errors are not separately returned, but the registered scope callback retains the cleanup obligation and can report a failure during scope.Close.
 
-- Document and, if practical, enforce the no-concurrent-scope-close-during-Invoke precondition.
-- Audit explicit EXCEPINFO cleanup versus its registered scope cleanup. Ensure cleanup failures are not discarded on early error paths.
-- Run Windows/amd64 tests on an allocated runner; no execution result is claimed here.
+## Validation
+
+Windows/amd64 test added but not executed in this session. No test pass is claimed.
