@@ -14075,3 +14075,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 暂不添加没有真实调用方的通用 Dispatcher API。COM 初始化、消息泵和 Excel/Word 对象模型必须由具体 Windows Adapter 实现并用 Windows 集成测试验证。
 - 提交：设计文档 `2e0b3ec0`；运行时接口线程亲和契约 `ed74b4d21597ff7d250481c83f2ed338b028a9e8`。
 - 尚未执行本地 Go 测试；本轮验证状态以 Actions 实际分配 runner 和执行步骤为准。
+
+
+## 2026-12-07 continuation — external Host writers and Office session ownership
+
+- 扩展 Host Adapter 契约：版本 token 必须覆盖所有可能写入者，而不仅是 GoVBA 自己。用户直接编辑、其他 VBA/Automation 客户端、事件处理、重算和结构性 Workbook 修改都可能使快照失效。
+- 明确 adapter-local version counter 无法检测外部写入；如果无法可靠观察所有写入者，不能声称具备乐观冲突检测，应明确拒绝该事务能力或提供独立标注的弱保证模式。
+- 增补 Excel location identity 设计要求：不能只用地址字符串；应考虑 session/object identity、generation token、Sheet/Range 结构变化和 Workbook reopen/replace。
+- COM 设计文档新增 Adapter Factory、Session、Transaction、Location、返回对象的所有权边界，以及 Open -> Quiescing -> Draining -> Releasing -> Closed 的关闭状态机。Session 关闭必须等待活跃事务，事务不能拥有共享 Session，失败释放 obligation 必须保留。
+- 增补外部写入者测试场景，覆盖用户编辑、第二个 Automation client、重算和 Workbook 结构变化。
+- 提交：Host 外部写入契约 `35793c5aaa6e38954fc2a112b9133b959f12d233`；COM 资源所有权生命周期 `0c417f5e87a1a6a8d1a65a349e67652960fdcd00`。
+- 尚未执行本地 Go 测试；本轮为 Adapter 设计与契约扩展，没有声称 Office COM 集成已实现。
