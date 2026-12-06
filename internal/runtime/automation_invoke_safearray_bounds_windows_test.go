@@ -240,11 +240,11 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure
 	if addRefs != 1 { t.Fatalf("COM AddRef calls=%d, want 1", addRefs) }
 	if releaseAttempts != 1 { t.Fatalf("Release attempts before scope Close=%d, want 1", releaseAttempts) }
 	if clearCalls != 0 { t.Fatalf("temporary VARIANT cleared before scope Close %d times, want 0", clearCalls) }
-	if err := scope.Close(); err != nil { t.Fatalf("scope Close should retry COM Release and clear temporary VARIANT: %v", err) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close should retry COM Release and clear both temporary VARIANTs: %v", err) }
 	if releaseAttempts != 2 { t.Fatalf("total COM Release attempts=%d, want 2", releaseAttempts) }
-	if clearCalls != 1 { t.Fatalf("temporary VariantClear calls=%d, want exactly 1", clearCalls) }
+	if clearCalls != 2 { t.Fatalf("temporary VariantClear calls=%d, want both fetched element VARIANTs cleared", clearCalls) }
 	if err := scope.Close(); err != nil { t.Fatalf("idempotent scope Close: %v", err) }
-	if releaseAttempts != 2 || clearCalls != 1 { t.Fatalf("cleanup repeated: Release=%d VariantClear=%d", releaseAttempts, clearCalls) }
+	if releaseAttempts != 2 || clearCalls != 2 { t.Fatalf("cleanup repeated: Release=%d VariantClear=%d", releaseAttempts, clearCalls) }
 	runtime.KeepAlive(object)
 	runtime.KeepAlive(vtable)
 }
