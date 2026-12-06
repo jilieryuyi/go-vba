@@ -82,3 +82,11 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - `d028c867` tests successful object replacement and retain-failure atomicity. The old field remains live if retaining the replacement fails.
 - A failure while releasing the old value is reported after commit, consistent with `SetArrayAt`; retry retention of failed-release resources remains a follow-up design item.
 - Workflow status: 47643205113 completed/failure. Job step details unavailable; no test pass is claimed.
+
+
+## Follow-up: committed field replacement errors and Environment ownership audit
+
+- `f3df9abf` verifies `SetField` commits a successfully retained replacement even when releasing the old field fails, returns the release error, and leaves the replacement independently closable.
+- Review of `internal/interpreter/environment.go` confirms variable assignment already has a pending cleanup queue: previous values whose release fails are retained in `pendingObjectCleanup`, retried on subsequent assignment, and retried again during `Environment.Close`.
+- The corresponding retry queue does not yet exist for runtime-owned array elements and UDT fields. `SetArrayAt` and `SetField` therefore report post-commit release failures but cannot currently retry those old values later. This remains an explicit lifecycle gap.
+- Workflow status: 47643336022 completed/failure. Steps unavailable; no pass claim.
