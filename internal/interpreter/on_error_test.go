@@ -2965,3 +2965,82 @@ func TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError(t *testing.T) {
 			ctx.errState.number, ctx.errState.description)
 	}
 }
+
+
+func TestOuterHandlerReceivesErrorRaisedByNestedActiveHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"middleHandlerCount": runtime.Long(0),
+		"outerHandlerCount": runtime.Long(0),
+		"capturedNumber": runtime.Long(0),
+		"capturedSource": runtime.String(""),
+		"capturedDescription": runtime.String(""),
+		"continued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "NestedActiveHandlerPropagation", Declarations: []ast.Declaration{
+		procedure("FailingLeaf", ast.SubProcedure, nil, nil,
+			"Err.Raise 784, \"Leaf.Source\", \"leaf failure\""),
+		procedure("MiddleWithActiveHandler", ast.SubProcedure, nil, nil,
+			"On Error GoTo MiddleHandler\n" +
+				"FailingLeaf()\n" +
+				"Exit Sub\n" +
+				"MiddleHandler:\n" +
+				"middleHandlerCount = middleHandlerCount + 1\n" +
+				"Err.Raise 785, \"Middle.Handler.Source\", \"failure inside active middle handler\""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo OuterHandler\n" +
+			"MiddleWithActiveHandler()\n" +
+			"continued = 1\nGoTo Done\n" +
+			"OuterHandler:\n" +
+			"outerHandlerCount = outerHandlerCount + 1\n" +
+			"capturedNumber = Err.Number\n" +
+			"capturedSource = Err.Source\n" +
+			"capturedDescription = Err.Description\n" +
+			"Resume Next\n" +
+			"Done:\ncontinued = 42",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("outer handler should receive the error raised by the active middle handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"middleHandlerCount": 1,
+		"outerHandlerCount": 1,
+		"capturedNumber": 785,
+		"continued": 42,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"capturedSource": "Middle.Handler.Source",
+		"capturedDescription": "failure inside active middle handler",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("outer handler should be inactive after Resume Next")
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter frame leaked: callDepth=%d executeDepth=%d callStack=%+v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
