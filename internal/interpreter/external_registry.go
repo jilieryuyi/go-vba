@@ -894,7 +894,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		bound *semantic.BoundExternalMember
 	}
 	pendingObjectTypes := make([]pendingExternalObjectType, 0)
-	seenObjectTypes := make(map[string]bool)
+	seenObjectTypes := make(map[string]typelib.Type)
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
 	registeredLibraries := make(map[string]*typelib.Library)
@@ -967,10 +967,26 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			externalType := &library.Types[typeIndex]
 			if externalType.Kind == typelib.KindInterface || externalType.Kind == typelib.KindDispatch || externalType.Kind == typelib.KindCoClass {
 				key := normalizeIdentifier(externalType.Name)
-				if seenObjectTypes[key] {
-					return fmt.Errorf("external type library registration: duplicate object type %s across registered libraries", externalType.Name)
+				identityKey := (typelib.TypeIdentity{
+					Library: library.Identity, GUID: externalType.GUID, Name: externalType.Name, Kind: externalType.Kind,
+				}).Key()
+				if previous, exists := seenObjectTypes[key]; exists {
+					// Interface names are scoped by their Type Library identity.
+					// Keep allowing distinct identities with the same VBA-visible
+					// name; CoClass names remain globally unambiguous.
+					if previous.Kind == typelib.KindCoClass || externalType.Kind == typelib.KindCoClass {
+						return fmt.Errorf("external type library registration: duplicate CoClass/object type name %s across registered libraries", externalType.Name)
+					}
+					previousIdentity := (typelib.TypeIdentity{
+						Library: registeredLibrariesForTypeIdentity(libraries, previous), GUID: previous.GUID,
+						Name: previous.Name, Kind: previous.Kind,
+					}).Key()
+					if previousIdentity == identityKey {
+						return fmt.Errorf("external type library registration: duplicate interface identity %s", identityKey)
+					}
+				} else {
+					seenObjectTypes[key] = *externalType.Clone()
 				}
-				seenObjectTypes[key] = true
 				baseType := externalType.BaseType
 				baseIdentity := ""
 				if strings.TrimSpace(baseType) != "" {
@@ -1182,8 +1198,12 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			if current.classes[item.key] != nil || current.lookupUserType(item.name) != nil {
 				return fmt.Errorf("external type library registration: object type %s conflicts with a VBA class or UDT", item.name)
 			}
-			if _, exists := current.externalObjectTypes[item.key]; exists {
-				return fmt.Errorf("external type library registration: object type %s is already registered", item.name)
+			if existing, exists := current.externalObjectTypes[item.key]; exists {
+				existingDefinition, known := current.externalTypeDefinitions[item.key]
+				if !known || existingDefinition.Kind == typelib.KindCoClass || item.definition.Kind == typelib.KindCoClass {
+					return fmt.Errorf("external type library registration: object type %s is already registered", item.name)
+				}
+				_ = existing
 			}
 			if enum, _ := current.lookupEnumType(item.name); enum != nil {
 				return fmt.Errorf("external type library registration: object type %s conflicts with an Enum", item.name)
@@ -1244,8 +1264,13 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			current.externalSourceInterfacesByIdentity = make(map[string][]string)
 		}
 		for _, item := range pendingObjectTypes {
-			current.externalObjectTypes[item.key] = item.name
-			current.externalTypeDefinitions[item.key] = *item.definition.Clone()
+			// Name indexes are compatibility conveniences only. Preserve the
+			// first declaration; all identity-sensitive paths use the canonical
+			// identity indexes and therefore remain unambiguous.
+			if _, exists := current.externalObjectTypes[item.key]; !exists {
+				current.externalObjectTypes[item.key] = item.name
+				current.externalTypeDefinitions[item.key] = *item.definition.Clone()
+			}
 			if item.identityKey != "" {
 				current.externalTypeDefinitionsByIdentity[item.identityKey] = *item.definition.Clone()
 			}
