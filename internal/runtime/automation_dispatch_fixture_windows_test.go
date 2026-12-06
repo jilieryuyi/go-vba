@@ -11,8 +11,8 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"time"
 	"testing"
+	"time"
 	"unsafe"
 )
 
@@ -1561,20 +1561,31 @@ func TestNativeAutomationDispatchQueryInterfaceReturnsTypedOwnedReferences(t *te
 	if unknown.Pointer() != pointer || object.references != 3 {
 		t.Fatalf("IUnknown pointer=%#x refs=%d, want pointer %#x refs=3", unknown.Pointer(), object.references, pointer)
 	}
+	unknownAgain, err := unknown.QueryInterfaceUnknown()
+	if err != nil { t.Fatalf("IUnknown.QueryInterfaceUnknown: %v", err) }
+	if unknownAgain.Pointer() != pointer || object.references != 4 {
+		t.Fatalf("IUnknown pointer=%#x refs=%d, want pointer %#x refs=4", unknownAgain.Pointer(), object.references, pointer)
+	}
 	dispatchAgain, err := unknown.QueryInterfaceDispatch()
 	if err != nil { t.Fatalf("IUnknown.QueryInterfaceDispatch: %v", err) }
-	if dispatchAgain.Pointer() != pointer || object.references != 4 {
-		t.Fatalf("IDispatch pointer=%#x refs=%d, want pointer %#x refs=4", dispatchAgain.Pointer(), object.references, pointer)
+	if dispatchAgain.Pointer() != pointer || object.references != 5 {
+		t.Fatalf("IDispatch pointer=%#x refs=%d, want pointer %#x refs=5", dispatchAgain.Pointer(), object.references, pointer)
+	}
+	dispatchThird, err := dispatch.QueryInterfaceDispatch()
+	if err != nil { t.Fatalf("IDispatch.QueryInterfaceDispatch: %v", err) }
+	if dispatchThird.Pointer() != pointer || object.references != 6 {
+		t.Fatalf("IDispatch pointer=%#x refs=%d, want pointer %#x refs=6", dispatchThird.Pointer(), object.references, pointer)
 	}
 
-	if err := dispatch.Close(); err != nil { t.Fatal(err) }
-	if err := unknown.Close(); err != nil { t.Fatal(err) }
-	if object.references != 2 { t.Fatalf("references after closing first two wrappers=%d, want 2", object.references) }
-	if err := dispatchAgain.Close(); err != nil { t.Fatal(err) }
+	for _, closeReference := range []func() error{dispatch.Close, unknown.Close, unknownAgain.Close, dispatchAgain.Close, dispatchThird.Close} {
+		if err := closeReference(); err != nil { t.Fatal(err) }
+	}
 	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(unknown)
+	runtime.KeepAlive(unknownAgain)
 	runtime.KeepAlive(dispatchAgain)
+	runtime.KeepAlive(dispatchThird)
 	runtime.KeepAlive(object)
 }
 
