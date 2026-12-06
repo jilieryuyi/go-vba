@@ -2223,3 +2223,15 @@ Next:
 - CI: no run was associated with test commit `6ff6461b`. The workflow run for implementation commit `9e798c7c` is `47602512212`; both Go 1.23 jobs are marked failed, but the Jobs API again returns `steps=null` and `logs_url=null`. No actionable test output is available. This batch remains unverified.
 - Next: cover ByRef VARIANT containing nested SAFEARRAYs and interface references; verify failure/retry behavior when caller writeback fails after a decoded object graph has been published to the reference cell; add real Windows COM fixture coverage.
 - Architecture remains unchanged: GoVBA owns the VBA runtime; Office object-model integration remains a future Host Adapter to the user's existing Go Office kernel.
+
+
+## 2026-12-06 continuation — retry-safe ByRef decoded value ownership
+
+- Extended NativeAutomationByRefArgument.Sync to retain decoded non-VT_DISPATCH values across caller writeback failures. This includes VT_VARIANT values and SAFEARRAY graphs containing independently AddRef'd IDispatch / IUnknown references. A retry reuses the decoded graph instead of decoding native storage again and acquiring duplicate references.
+- Close now abandons a still-pending decoded graph safely: if it was published to the shared reference cell, the cell is reset to the appropriate neutral value first; then nested COM references are released. A failed release leaves the pending graph available for the resource scope's retry semantics.
+- Added zeroAutomationByRefValue and the unallocated-array neutral state for abandoned SAFEARRAY ByRef values.
+- Added Windows/amd64 regressions for a ByRef VARIANT containing VT_DISPATCH: failed writeback followed by successful retry must AddRef exactly once and preserve the object; abandoning a failed publication must clear the reference cell and release the decoded interface reference.
+- Code commits: 8113c932 (pending decoded graph retention), a7b95965 (retry/abandonment tests), d9c6c185 (neutral array state), 1055f816 (synthetic fixture ownership isolation).
+- No local Windows amd64 test or gofmt/build has been run. CI status must be checked for the latest commit; do not claim these tests passed until a Windows runner provides actionable step logs.
+- Next: add equivalent nested COM-reference coverage for SAFEARRAY(VARIANT) ByRef outputs, including partial Release failure/retry; then audit aliasing when multiple ByRef parameters share the same AutomationReferenceCell and one writeback fails.
+- Architecture remains unchanged: GoVBA owns the VBA language/runtime; Office integration remains a future Host Adapter to the user's existing Go Office kernel.
