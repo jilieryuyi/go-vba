@@ -148,20 +148,25 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 		return nil
 	}
 	if argument.base == AutomationVTVariant {
-		if err := argument.clearVariantCell(); err != nil { return err }
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer))
 		if value.VARTYPE&AutomationVTArray != 0 {
 			if value.VARTYPE != AutomationVTArray|AutomationVTVariant {
 				return fmt.Errorf("native ByRef VARIANT does not support array VARTYPE %#x", value.VARTYPE)
 			}
+			// Construct the replacement before clearing the current cell. If
+			// construction fails, the caller's original VARIANT remains intact.
 			array, err := BuildNativeAutomationSafeArray(value, argument.scope)
 			if err != nil { return err }
+			// If VariantClear fails, the replacement remains scope-owned and
+			// can be reclaimed later; the old cell remains unchanged/retryable.
+			if err := argument.clearVariantCell(); err != nil { return err }
 			pointer, err := array.TransferToVariant()
 			if err != nil { return errors.Join(err, array.Close()) }
 			layout.vt = uint16(value.VARTYPE)
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
 			return nil
 		}
+		if err := argument.clearVariantCell(); err != nil { return err }
 		return populateNativeAutomationVariantArg(value, layout)
 	}
 	if value.VARTYPE != argument.base { return fmt.Errorf("native ByRef storage expects VARTYPE %#x, got %#x", argument.base, value.VARTYPE) }
