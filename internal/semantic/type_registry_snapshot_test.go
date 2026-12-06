@@ -1,0 +1,70 @@
+package semantic
+
+import "testing"
+
+func TestTypeRegistryOwnsUDTArrayDescriptorSnapshots(t *testing.T) {
+	variant := ResolvedType{Name: "Variant", Kind: VariantType}
+	resolved := ResolvedType{
+		Name: "Record", Kind: UserDefinedType,
+		ProjectIdentity: "project-a", ModuleName: "Types",
+	}
+	array := &ArrayTypeDescriptor{
+		Element: variant, Rank: 1,
+		Bounds: []ArrayDimension{{Lower: 1, Upper: 4}},
+		Dynamic: true,
+	}
+	input := TypeDescriptor{
+		Resolved: resolved,
+		Fields: []UDTFieldDescriptor{{
+			Name: "Items", Index: 0, Type: variant, TypeResolved: true,
+			StorageKind: UDTFieldStorageDynamicArray, Array: array,
+		}},
+	}
+	registry := NewTypeRegistry()
+	if err := registry.Register(input); err != nil {
+		t.Fatalf("Register() error = %v", err)
+	}
+
+	// Mutating the caller's original descriptor must not mutate registry state.
+	input.Fields[0].Name = "Corrupted"
+	input.Fields[0].Array.Bounds[0].Upper = 99
+	array.Bounds[0].Lower = -10
+
+	got, ok := registry.Lookup(resolved.Identity())
+	if !ok {
+		t.Fatal("Lookup() did not find registered type")
+	}
+	if got.Fields[0].Name != "Items" || got.Fields[0].Array.Bounds[0] != (ArrayDimension{Lower: 1, Upper: 4}) {
+		t.Fatalf("registry retained caller-owned metadata: %+v", got.Fields[0])
+	}
+
+	// Mutating a Lookup result must not mutate the next Lookup result.
+	got.Fields[0].Name = "Changed"
+	got.Fields[0].Array.Bounds[0].Upper = 200
+	again, ok := registry.Lookup(resolved.Identity())
+	if !ok {
+		t.Fatal("second Lookup() did not find registered type")
+	}
+	if again.Fields[0].Name != "Items" || again.Fields[0].Array.Bounds[0].Upper != 4 {
+		t.Fatalf("Lookup() exposed registry-owned metadata: %+v", again.Fields[0])
+	}
+
+	// Name-based lookup and field accessors must return the same isolation.
+	byName := registry.LookupByName("record")
+	byName[0].Fields[0].Array.Bounds[0].Upper = 300
+	field, ok := again.LookupField("items")
+	if !ok {
+		t.Fatal("LookupField() did not find field")
+	}
+	field.Array.Bounds[0].Upper = 400
+	fieldAt, ok := again.FieldAt(0)
+	if !ok {
+		t.Fatal("FieldAt() did not find field")
+	}
+	fieldAt.Array.Bounds[0].Upper = 500
+
+	final, _ := registry.Lookup(resolved.Identity())
+	if final.Fields[0].Array.Bounds[0].Upper != 4 {
+		t.Fatalf("a lookup accessor mutated registry state: %+v", final.Fields[0].Array.Bounds)
+	}
+}
