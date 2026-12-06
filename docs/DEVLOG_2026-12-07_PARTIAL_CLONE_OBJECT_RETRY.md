@@ -28,4 +28,4 @@ Added `TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError`:
 
 - Runtime commit: `887e312af57df700fbeb3bedcdef19ff5dd9b6a0`.
 - Test commit: `976d752ddc5fa027d865218c1cbe345b4afa9d7e`.
-- Not execution-verified. No gofmt, go test, race, or vet pass is claimed until a runner provides usable logs.
+- Actions run `47679330910` reports both Linux Go 1.23 and Windows native Automation jobs as failed, but the Jobs API exposes `steps: null` and no log URLs; the run has no artifacts. This does not establish that the workflow reached the Go commands. No gofmt, go test, race, or vet pass is claimed.
