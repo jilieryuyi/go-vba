@@ -77,3 +77,12 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `a06d65e0` (BSTR length seam), `1b0f13c8` (retry and decode-failure regressions).
 - CI run `47597464748` (run 9507) failed both Go 1.23 jobs; GitHub returned `steps=null` and no logs URL. Direct job-log retrieval returned BlobNotFound. No local Windows test or gofmt was run; the tests remain unverified.
 - Next: add a native IDispatch fixture returning a scalar BSTR whose result VariantClear fails once, proving the complete Invoke path keeps the result cleanup retryable; then test VARIANTARG buffer partial-build ownership and SAFEARRAY transfer order with mixed BSTR/array arguments.
+
+
+## 2026-12-06 continuation — end-to-end scalar BSTR Invoke result cleanup retry
+
+- Extended the native IDispatch test fixture with an optional scalar `AutomationValue` result. When configured, the fixture populates the actual `pVarResult` VARIANT during `IDispatch::Invoke`.
+- Added `TestNativeIDispatchInvokeScalarBSTRResultVariantClearFailureCanRetry`. It invokes the production native dispatch path, verifies the returned BSTR value, injects one failed `VariantClear` for the result VARIANT, then verifies the first resource-scope Close reports failure and the second Close retries and releases it exactly once.
+- Commits: `802713a8` (fixture result path and end-to-end regression), `914e50f5` (use the correct Variant text accessor).
+- CI run `47597597841` (run 9511) failed both Go 1.23 jobs with no steps/log URLs. Failed jobs were re-run successfully requested, but the rerun result is not yet confirmed. No local Windows test or gofmt was run; keep the regression unverified.
+- Next: audit the complete `NativeAutomationVariantArgBuffer` build/transfer/close ordering with mixed BSTR and SAFEARRAY arguments; add a regression that fails a later argument after an earlier SAFEARRAY has transferred into the contiguous rgvarg buffer and confirms every native allocation is released once.
