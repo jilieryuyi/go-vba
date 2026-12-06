@@ -85,3 +85,5 @@ The recent GitHub Actions runs report both Linux and Windows jobs as failed. The
 - Retained the transaction after a typed post-commit cleanup error. A later synchronization retry first retries cleanup and does not publish the already-committed batch again.
 - Added a Windows regression that supplies one valid owned ByRef scalar followed by an unsupported native VARIANT and verifies neither owned cell is modified.
 - Windows CI/build validation is still required; this environment does not provide a local Go toolchain.
+
+- Follow-up compatibility hardening preserves the previous best-effort writeback contract: a failed caller-storage callback no longer prevents independent later ByRef callbacks from running. Successful callbacks are marked complete and are not repeated on retry; only failed callbacks are retried.
