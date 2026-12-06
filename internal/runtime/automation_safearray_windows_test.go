@@ -6,7 +6,9 @@ import (
 	"encoding/binary"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 	"unsafe"
 )
 
@@ -589,5 +591,69 @@ func TestBuildNativeAutomationSafeArrayCopiesDispatchAndUnknownReferences(t *tes
 	if err := unknown.Close(); err != nil { t.Fatalf("close original IUnknown: %v", err) }
 	for _, pointer := range []uintptr{dispatchPointer, unknownPointer} {
 		if releases[pointer] != 3 { t.Fatalf("final Release calls for %#x=%d want 3", pointer, releases[pointer]) }
+	}
+}
+
+
+// Close can be invoked concurrently through an explicit owner and its
+// AutomationResourceScope. Only one caller may destroy the native pointer.
+func TestNativeAutomationSafeArrayConcurrentCloseDestroysOnce(t *testing.T) {
+	original := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = original }()
+
+	const pointer = uintptr(0x991100)
+	var mu sync.Mutex
+	destroyCalls := 0
+	firstDestroyStarted := make(chan struct{})
+	releaseFirstDestroy := make(chan struct{})
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		mu.Lock()
+		destroyCalls++
+		call := destroyCalls
+		mu.Unlock()
+		if call == 1 {
+			close(firstDestroyStarted)
+			<-releaseFirstDestroy
+		}
+		return 0
+	}
+
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if err := array.Close(); err != nil {
+			t.Errorf("first Close: %v", err)
+		}
+	}()
+	<-firstDestroyStarted
+
+	secondStarted := make(chan struct{})
+	go func() {
+		defer wg.Done()
+		close(secondStarted)
+		if err := array.Close(); err != nil {
+			t.Errorf("second Close: %v", err)
+		}
+	}()
+	<-secondStarted
+	// Give the second caller an opportunity to enter Close while the first
+	// native destroy is blocked. It must wait for the first cleanup attempt.
+	time.Sleep(20 * time.Millisecond)
+	close(releaseFirstDestroy)
+	wg.Wait()
+
+	mu.Lock()
+	got := destroyCalls
+	mu.Unlock()
+	if got != 1 {
+		t.Fatalf("SafeArrayDestroy calls=%d, want exactly 1", got)
+	}
+	if array.pointer != 0 || !array.closed {
+		t.Fatalf("final state pointer=%#x closed=%v", array.pointer, array.closed)
 	}
 }
