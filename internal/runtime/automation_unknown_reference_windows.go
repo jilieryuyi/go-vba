@@ -98,8 +98,7 @@ func (reference *NativeAutomationUnknownReference) CloneAutomationObjectReferenc
 	}
 	clone, err := AdoptNativeAutomationUnknownReference(pointer)
 	if err != nil {
-		_ = releaseNativeAutomationInterface(pointer)
-		return nil, err
+		return nil, cleanupNativeAutomationReferenceAfterFailure(pointer, fmt.Errorf("adopt cloned IUnknown reference: %w", err))
 	}
 	return clone, nil
 }
