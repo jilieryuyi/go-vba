@@ -124,3 +124,10 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 
 
 - `884b567d` clarifies that a pending-cleanup error returned after a valid array/UDT assignment explicitly states that the replacement is already committed. This avoids callers mistaking a cleanup warning for an atomic assignment rollback.
+
+
+## Follow-up: Environment cleanup order
+
+- `73e60ccf` makes variable pending-object cleanup use reverse acquisition order, matching Runtime's composite cleanup policy. Failed entries remain queued in original order for the next reverse-order retry.
+- `7ea39b6d` adds a regression test with two failed replacements and verifies retry order B then A.
+- Audit confirmed that ByRef aliases are not released by the child Environment; only cells owned by the closing Environment are released. Property Let/Set and Host ByRef transaction cleanup were reviewed; no speculative ownership change was made without a reproducible defect.
