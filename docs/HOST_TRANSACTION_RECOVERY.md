@@ -1,6 +1,6 @@
 # Host Transaction Recovery and Idempotency Protocol
 
-Status: partial API foundation implemented; **durable recovery is not implemented and is not a current GoVBA API guarantee.**
+Status: partial API foundation and a single-process file-backed registry are implemented; **crash-safe Host publication recovery is not implemented and is not a current GoVBA API guarantee.**
 
 ## 1. Why a second Commit call is not recovery
 
@@ -182,9 +182,10 @@ The public API now includes `HostArgumentTransactionOperationRegistry`:
 
 The allowed state graph is deliberately restrictive:
 
-- Prepared -> CommitDecided, Aborted, or Unknown.
+- Prepared -> CommitDecided or Unknown.
 - CommitDecided -> Committed or Unknown.
-- Unknown -> Committed or Aborted, but only after the adapter has obtained proof from its authoritative storage boundary.
+- Unknown -> Committed, or -> Aborted only through the evidence-bearing resolver after the adapter has obtained proof from its authoritative storage boundary.
+- No ordinary CAS transition may enter Aborted; even Prepared -> Aborted requires an explicit, durable audit-evidence contract.
 - Committed and Aborted are terminal. Repeating the same state is idempotent.
 
 `MemoryHostArgumentTransactionOperationRegistry` is provided as a mutex-protected process-local implementation and test reference. It loses all records on process exit. It does not provide crash recovery, durable idempotency, exactly-once publication, or atomicity between records and Host data. Production adapters must provide a durable implementation whose storage transaction couples state changes with Host publication; they must not use the memory implementation to claim recovery guarantees.
@@ -225,3 +226,18 @@ The response is a `HostArgumentTransactionBeginResult`:
 `HostArgumentTransactionOperationRequest.Begin` validates the request, checks the coordinator identity, normalizes nil context, invokes only the optional idempotent method, and validates the response shape. It deliberately never falls back to legacy `Begin`, because silently dropping the idempotency key would invalidate retry safety.
 
 This is an adapter-facing API contract and request-level helper only. The existing Session invocation path still calls the legacy coordinator Begin. The optional interface is not yet connected to interpreter transaction scope or a new Session invocation method. Production adapters must implement durable atomic reservation/publication themselves; the in-memory registry remains unsuitable for crash recovery.
+
+## 16. Versioned record codec and file-backed registry (implemented partial backend)
+
+The root package now includes HostArgumentTransactionRegistryRecord and strict version-1 JSON encoding/decoding. Records bind a domain identity to the exact OperationID/fingerprint and resolution metadata. Validation rejects inconsistent state/decision/evidence combinations, unsupported record versions, unknown fields, and trailing JSON.
+
+FileHostArgumentTransactionOperationRegistry provides a standard-library-only single-file snapshot backend. It writes a same-directory temporary file, syncs it, closes it, atomically renames it over the snapshot, and syncs the parent directory on non-Windows platforms. It restores and validates records at open time and persists evidence-backed abort state in the same snapshot as the terminal state.
+
+Important scope limits:
+
+- One registry instance per file path in one process. There is no cross-process or multi-instance lock/CAS protocol.
+- Windows currently syncs the temporary file but skips parent-directory sync; crash-durability semantics require platform-specific validation.
+- The backend persists the registry snapshot only. It cannot atomically couple the record update with arbitrary external Host storage publication.
+- Therefore this backend is useful for local durable registry state and tests, but it does not by itself make the VBA invocation pipeline crash-safe or provide exactly-once Host publication.
+
+The file backend and codec are not automatically wired into Session invocation. A production Office adapter still needs a backend transaction/WAL that couples the Commit decision, all Host location writes, and the Committed record under one durability boundary.
