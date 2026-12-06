@@ -50,6 +50,10 @@ var ErrAutomationResourceInvalidTransferGroup = errors.New("invalid Automation r
 // leases and its resources cannot be moved to another owner.
 var ErrAutomationResourceScopeInUse = errors.New("Automation resource scope has active uses")
 
+// ErrAutomationResourceOwnershipUnavailable indicates that a resource cannot
+// be transferred because it is already closed, closing, or lacks cleanup.
+var ErrAutomationResourceOwnershipUnavailable = errors.New("Automation resource ownership is unavailable")
+
 // automationResourceTransferMu serializes two-scope ownership transfers.
 // Scope operations never acquire it, so it cannot form a lock cycle.
 var automationResourceTransferMu sync.Mutex
