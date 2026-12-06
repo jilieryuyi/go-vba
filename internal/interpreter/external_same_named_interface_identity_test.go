@@ -237,3 +237,24 @@ func TestCoClassExposesDefaultAdditionalAndSourceInterfaceIdentities(t *testing.
 		t.Fatalf("mutating returned source identities changed registry storage: %#v", got)
 	}
 }
+
+func TestRegisterExternalTypeLibraryRejectsDuplicateCanonicalTypeIdentity(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DUPLICATE-TYPE-ID-LIB}", Version: "1.0", LCID: "0"},
+		Name:     "DuplicateTypeIdentity",
+		Types: []typelib.Type{
+			{Name: "IFirst", GUID: "{DUPLICATE-IID}", Kind: typelib.KindDispatch},
+			{Name: "ISecond", GUID: "{DUPLICATE-IID}", Kind: typelib.KindInterface},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err == nil {
+		t.Fatal("registration accepted two declarations with the same canonical TypeIdentity")
+	}
+	if _, exists := ctx.ExternalTypeDefinition("IFirst"); exists {
+		t.Fatal("failed registration partially mutated the external type registry")
+	}
+	if _, exists := ctx.ExternalTypeDefinition("ISecond"); exists {
+		t.Fatal("failed registration partially mutated the external type registry")
+	}
+}
