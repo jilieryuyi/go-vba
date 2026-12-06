@@ -1,0 +1,70 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"fmt"
+	"runtime"
+	"sync"
+	"unsafe"
+)
+
+// NativeAutomationUnknownReference owns one IUnknown interface reference.
+// It intentionally exposes no Invoke method: IUnknown and IDispatch have
+// different vtable contracts even though they share QueryInterface/AddRef/Release.
+type NativeAutomationUnknownReference struct {
+	mu sync.Mutex
+	pointer uintptr
+	closed bool
+}
+
+// NewNativeAutomationUnknownReference acquires an owned IUnknown reference
+// from a borrowed interface pointer.
+func NewNativeAutomationUnknownReference(borrowed uintptr) (*NativeAutomationUnknownReference, error) {
+	if err := addRefNativeAutomationDispatch(borrowed); err != nil {
+		return nil, fmt.Errorf("IUnknown::AddRef: %w", err)
+	}
+	return &NativeAutomationUnknownReference{pointer: borrowed}, nil
+}
+
+// AdoptNativeAutomationUnknownReference takes ownership of an existing
+// IUnknown reference without calling AddRef.
+func AdoptNativeAutomationUnknownReference(owned uintptr) (*NativeAutomationUnknownReference, error) {
+	if owned == 0 { return nil, fmt.Errorf("IUnknown pointer is NULL") }
+	vtable := *(*uintptr)(unsafe.Pointer(owned))
+	if vtable == 0 { return nil, fmt.Errorf("IUnknown vtable pointer is NULL") }
+	return &NativeAutomationUnknownReference{pointer: owned}, nil
+}
+
+// Pointer returns the current pointer for diagnostics. Do not retain it across Close.
+func (reference *NativeAutomationUnknownReference) Pointer() uintptr {
+	if reference == nil { return 0 }
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed { return 0 }
+	return reference.pointer
+}
+
+// AddRefPointer returns a separately owned IUnknown reference.
+func (reference *NativeAutomationUnknownReference) AddRefPointer() (uintptr, error) {
+	if reference == nil { return 0, fmt.Errorf("nil IUnknown reference") }
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed || reference.pointer == 0 { return 0, fmt.Errorf("IUnknown reference is closed") }
+	if err := addRefNativeAutomationDispatch(reference.pointer); err != nil { return 0, err }
+	runtime.KeepAlive(reference)
+	return reference.pointer, nil
+}
+
+// Close releases exactly the reference owned by this wrapper.
+func (reference *NativeAutomationUnknownReference) Close() error {
+	if reference == nil { return nil }
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed { return nil }
+	if err := releaseNativeAutomationDispatch(reference.pointer); err != nil { return err }
+	reference.pointer = 0
+	reference.closed = true
+	runtime.KeepAlive(reference)
+	return nil
+}
