@@ -406,8 +406,10 @@ func TestAutomationOwnedReferenceTransactionStageCommitRollbackRace(t *testing.T
 		}()
 		close(start)
 		wg.Wait()
-		if ( <-commitResult == nil ) == ( <-rollbackResult == nil ) {
-			t.Fatalf("iteration %d: exactly one of Commit and Rollback must win", iteration)
+		commitErr := <-commitResult
+		rollbackErr := <-rollbackResult
+		if (commitErr == nil) == (rollbackErr == nil) {
+			t.Fatalf("iteration %d: exactly one of Commit and Rollback must win; commit=%v rollback=%v", iteration, commitErr, rollbackErr)
 		}
 		// Stage may win the transaction mutex before either terminal operation,
 		// or may observe the transaction after it has already closed.
@@ -415,8 +417,8 @@ func TestAutomationOwnedReferenceTransactionStageCommitRollbackRace(t *testing.T
 
 		value, version, err := cell.Read()
 		if err != nil { t.Fatalf("iteration %d Read: %v", iteration, err) }
-		integer, err := value.Int32()
-		if err != nil { t.Fatalf("iteration %d value conversion: %v", iteration, err) }
+		integer, ok := value.Value.(int32)
+		if !ok { t.Fatalf("iteration %d value payload type = %T, want int32", iteration, value.Value) }
 		if integer != 1 && integer != 2 {
 			t.Fatalf("iteration %d value = %d, want initial 1 or committed 2", iteration, integer)
 		}
