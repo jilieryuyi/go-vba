@@ -77,3 +77,19 @@ remains), and context teardown balances AddRef/Release.
 Actions run `47663255125` failed before runner allocation on both Linux and
 Windows (`runner_id=0`, `steps=[]`). No Go test command ran; validation remains
 pending.
+
+## Resume Next after ByRef binding failure
+
+Added `TestPropertySetByRefBindingFailureResumeNextAllowsValidRetry` in
+commit `80eb42c50b466e372dce5bd7d1e91286c1673cdc`. It first supplies an
+incompatible host object to a ByRef object parameter under `On Error Resume Next`,
+then retries with a correctly typed class instance. The test asserts only the
+valid invocation mutates the ByRef index and increments the setter call count,
+and the rejected host object's temporary reference is released.
+
+A follow-up cleanup in commit `2542f8cb533c8f804568ad85718e079b0553fda0`
+removed an over-specific assertion about the exact error metadata while keeping
+the observable continuation, call-count, index, and ownership assertions.
+
+Actions run `47663379804` failed before runner allocation on Linux and Windows
+(`runner_id=0`, `steps=[]`); no Go tests ran.
