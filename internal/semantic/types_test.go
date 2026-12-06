@@ -807,3 +807,50 @@ func TestProjectScopesRetainsUDTFieldsWithUnresolvedTypes(t *testing.T) {
 		t.Fatalf("unresolved field state was not preserved: %#v", field)
 	}
 }
+
+func TestAnalyzeProjectSemanticsPreservesAmbiguousImportedTypeOverLocalFallback(t *testing.T) {
+	library, err := project.New("AmbiguousLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, moduleName := range []string{"Geometry", "Graphics"} {
+		if _, err := library.AddModule(&ast.Module{
+			Name: moduleName, Kind: ast.StandardModule,
+			Declarations: []ast.Declaration{
+				&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Shared"},
+			},
+		}, moduleName+".bas"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	for _, moduleName := range []string{"LocalTypes", "Main"} {
+		declarations := []ast.Declaration(nil)
+		if moduleName == "LocalTypes" {
+			declarations = []ast.Declaration{
+				&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Shared"},
+			}
+		}
+		if _, err := consumer.AddModule(&ast.Module{
+			Name: moduleName, Kind: ast.StandardModule, Declarations: declarations,
+		}, moduleName+".bas"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = analysis.Scopes.ResolveTypeReference("Main", &ast.TypeReference{Name: "Shared"})
+	if !errors.Is(err, ErrAmbiguousType) {
+		t.Fatalf("ambiguous imported type resolved by falling back to consumer declaration: %v", err)
+	}
+}
