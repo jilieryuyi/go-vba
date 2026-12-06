@@ -77,6 +77,7 @@ func TestHostArgumentTransactionOperationRequestBeginAcceptsTerminalResolution(t
 			Resolution: HostArgumentTransactionResolution{
 				State: HostArgumentTransactionResolutionCommitted,
 				OperationID: request.OperationID, Fingerprint: request.Fingerprint, ResultToken: "result-1",
+				CommitDecisionRecorded: true,
 			},
 			Reused: true,
 		},
