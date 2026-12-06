@@ -417,7 +417,7 @@ func TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership
 			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{udtField("Value", "Long"), {Name: "Child", Type: &ast.TypeReference{Name: "Object", IsObject: true}}}},
 			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{{Name: "Leaf", Type: udtType("LeafRecord")}}},
 			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{{Name: "Items", Type: udtType("ItemRecord"), IsArray: true}}},
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "target", Type: udtType("ContainerRecord")}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "target", Type: udtType("ContainerRecord")}, {Name: "continued", Type: &ast.TypeReference{Name: "Long"}}}},
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -452,9 +452,23 @@ func TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership
 	}
 
 	clonesBefore, releasesBefore := objectState.clones, objectState.releases
-	err = ctx.ExecuteModule(module.Name, parseStatementsForContext("target.Items = holder.Values"))
-	if !errors.Is(err, ErrUDTTypeMismatch) {
-		t.Fatalf("rejected Property Get assignment = %v, want ErrUDTTypeMismatch", err)
+	err = ctx.ExecuteModule(module.Name, parseStatementsForContext("On Error Resume Next\ntarget.Items = holder.Values\ncontinued = 1"))
+	if err != nil {
+		t.Fatalf("Resume Next should handle rejected Property Get assignment: %v", err)
+	}
+	continued, err := ctx.Resolve("continued")
+	if err != nil {
+		t.Fatalf("resolve continuation marker: %v", err)
+	}
+	if got, valueErr := continued.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("continuation marker = %v, %v; want 1", continued, valueErr)
+	}
+	errNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil {
+		t.Fatalf("read Err.Number after rejected assignment: %v", err)
+	}
+	if number, numberErr := errNumber.Int64(); numberErr != nil || number == 0 {
+		t.Fatalf("Err.Number after rejected assignment = %v, %v; want nonzero", errNumber, numberErr)
 	}
 	if gotClones, gotReleases := objectState.clones-clonesBefore, objectState.releases-releasesBefore; gotClones != gotReleases {
 		t.Fatalf("rejected getter left temporary object references unbalanced: AddRef delta=%d Release delta=%d", gotClones, gotReleases)
