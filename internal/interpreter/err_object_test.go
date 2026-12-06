@@ -1140,3 +1140,32 @@ func TestErrErlIsZeroWithoutNumericLineLabel(t *testing.T) {
 		t.Fatalf("Err.Erl without a numeric line label = %d, want 0", got)
 	}
 }
+
+
+func TestErrErlInheritsOuterNumericLineInsideIf(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("reportedLine", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"100 If True Then\n" +
+			"Err.Raise 716, \"erl.test\", \"inherits outer line\"\n" +
+			"End If\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"reportedLine = Err.Erl\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	value, err := ctx.Resolve("reportedLine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 100 {
+		t.Fatalf("Err.Erl inside unnumbered If body = %d, want inherited line 100", got)
+	}
+}
