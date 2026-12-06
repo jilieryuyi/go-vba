@@ -953,11 +953,17 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 	if err := consumer.AddProjectReference("BridgeAlias", bridge); err != nil {
 		t.Fatal(err)
 	}
+	qualifiedWidgetType := &ast.TypeReference{
+		Name: "Widget", ModuleName: "Widget",
+		ProjectAliases: []string{"BridgeAlias", "OwnerAlias"},
+	}
 	mainModule := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
 				Name: "widget", Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+			}, {
+				Name: "typedWidget", Type: qualifiedWidgetType,
 			}}},
 			&ast.ProcedureDeclaration{
 				Name: "CreateWidget", Kind: ast.SubProcedure,
@@ -974,6 +980,16 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 	}
 	if analysis == nil {
 		t.Fatal("project bootstrap returned no semantic analysis")
+	}
+	binding, ok := analysis.Bindings.LookupType(qualifiedWidgetType)
+	if !ok {
+		t.Fatal("qualified Class declaration has no semantic type binding")
+	}
+	if got, want := binding.Resolved.ProjectIdentity, owner.Identity(); got != want {
+		t.Fatalf("qualified Class semantic project identity = %q, want %q", got, want)
+	}
+	if got, want := binding.Resolved.Name, "Widget"; got != want {
+		t.Fatalf("qualified Class semantic type name = %q, want %q", got, want)
 	}
 	if err := ctx.Execute(mainModule.Declarations[1].(*ast.ProcedureDeclaration).Body); err != nil {
 		t.Fatalf("execute project-qualified New statement: %v", err)
