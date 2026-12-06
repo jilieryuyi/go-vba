@@ -77,13 +77,14 @@ func (reference *NativeAutomationDispatchReference) Invoke(call AutomationInvoke
 
 	// Invoke can call back into the host and re-enter this wrapper. Keep the
 	// native reference pinned with activeCalls instead of holding mu across it.
-	result, err := InvokeNativeAutomationDispatch(pointer, call, scope)
-
-	reference.mu.Lock()
-	reference.activeCalls--
-	reference.mu.Unlock()
-	runtime.KeepAlive(reference)
-	return result, err
+	// The defer also releases the pin if host-side code panics during Invoke.
+	defer func() {
+		reference.mu.Lock()
+		reference.activeCalls--
+		reference.mu.Unlock()
+		runtime.KeepAlive(reference)
+	}()
+	return InvokeNativeAutomationDispatch(pointer, call, scope)
 }
 
 // Register ties this owned interface reference to an Automation call scope.
