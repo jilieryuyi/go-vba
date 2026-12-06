@@ -3391,3 +3391,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 
 - Teardown hardening: new class construction is explicitly rejected once context shutdown starts, even inside the temporary `Class_Terminate` execution window. The window exists to run termination code against existing objects, not to expand the set of owned instances during shutdown. Added a regression assertion for this case.
 - Additional commits: `d0e9b830`, `7322e657`, `d4ca6381`, `f6798930`, `e31e4cb8`.
+
+## 2026-12-06 follow-up — class instance release ownership
+
+- `ReleaseObject` now rejects a GoVBA class instance owned by a different `EvaluationContext`. This prevents a caller context from disposing an object belonging to an independently managed referenced project.
+- Explicit release still unregisters the instance from its owner context once all instance environments are successfully released. If cleanup fails, the owner registry retains it for `Close` retry.
+- Added `TestExplicitReleaseUnregistersClassInstanceFromOwnerContext` and `TestContextCloseDoesNotDisposeAnotherContextsClassInstances`. The latter also asserts that foreign-context `ReleaseObject` is rejected.
+- Commits: `b6b4638f`, `2e9cd711`, `b4e32f67`.
+- CI remains unverified: the latest run for this commit is queued; prior jobs fail without accessible step logs.
