@@ -798,9 +798,15 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
 	typeLibraryTypes := make(map[string]*typelib.Type)
+	typeLibraryTypesByIdentity := make(map[string]*typelib.Type)
+	registeredLibraries := make(map[string]*typelib.Library)
 	for _, library := range libraries {
+		registeredLibraries[library.Identity.Key()] = library
 		for typeIndex := range library.Types {
-			typeLibraryTypes[normalizeIdentifier(library.Types[typeIndex].Name)] = &library.Types[typeIndex]
+			externalType := &library.Types[typeIndex]
+			typeLibraryTypes[normalizeIdentifier(externalType.Name)] = externalType
+			identity := typelib.TypeIdentity{Library: library.Identity, GUID: externalType.GUID, Name: externalType.Name, Kind: externalType.Kind}
+			typeLibraryTypesByIdentity[identity.Key()] = externalType
 		}
 	}
 	for _, library := range libraries {
@@ -821,13 +827,40 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				for _, implemented := range externalType.ImplementedInterfaces {
 					reference := implemented.Reference
 					baseKey := normalizeIdentifier(reference.Name)
-					baseType := typeLibraryTypes[baseKey]
+					var baseType *typelib.Type
+					if reference.Library == nil {
+						baseType = typeLibraryTypes[baseKey]
+					} else {
+						referenceLibraryKey := reference.Library.Key()
+						declared := false
+						for _, declaredReference := range library.References {
+							if declaredReference.Key() == referenceLibraryKey {
+								declared = true
+								break
+							}
+						}
+						if !declared {
+							return fmt.Errorf("external type library registration: %s implements interface %q from undeclared library %q", externalType.Name, reference.Name, referenceLibraryKey)
+						}
+						if registeredLibraries[referenceLibraryKey] == nil {
+							return fmt.Errorf("external type library registration: %s implements interface %q from unregistered library %q", externalType.Name, reference.Name, referenceLibraryKey)
+						}
+						identity := typelib.TypeIdentity{Library: *reference.Library, Name: reference.Name}
+						baseType = typeLibraryTypesByIdentity[identity.Key()]
+						if baseType == nil {
+							// Resolve GUID-backed identities by the referenced library
+							// and name when the TypeReference does not carry a type GUID.
+							for _, candidate := range registeredLibraries[referenceLibraryKey].Types {
+								if strings.EqualFold(strings.TrimSpace(candidate.Name), strings.TrimSpace(reference.Name)) {
+									baseType = &candidate
+									break
+								}
+							}
+						}
+					}
 					if baseKey == "" || baseType == nil ||
 						(baseType.Kind != typelib.KindInterface && baseType.Kind != typelib.KindDispatch) {
 						return fmt.Errorf("external type library registration: %s implements invalid interface %q", externalType.Name, reference.Name)
-					}
-					if reference.Library != nil && reference.Library.Key() != library.Identity.Key() {
-						return fmt.Errorf("external type library registration: %s implements external interface %q from %q; register the referenced library separately before this library", externalType.Name, reference.Name, reference.Library.Key())
 					}
 					if seenBases[baseKey] {
 						return fmt.Errorf("external type library registration: %s repeats implemented interface %s", externalType.Name, reference.Name)
