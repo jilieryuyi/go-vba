@@ -38,6 +38,84 @@ const (
 
 const maxAutomationVariantDepth = 128
 
+// AutomationOwnedObjectReference is an explicit ownership contract for native
+// object references carried by AutomationValue. CloneAutomationObjectReference
+// must return a distinct wrapper owning one independent native reference.
+// Ordinary VBA Host objects need not implement this interface.
+type AutomationOwnedObjectReference interface {
+	Object
+	CloneAutomationObjectReference() (Object, error)
+	Close() error
+}
+
+// CloneOwnedAutomationValue duplicates every explicitly owned native object
+// reference in a value, including nested SAFEARRAY elements. Ordinary Host
+// objects remain identity-preserving references. VT_BYREF descriptors retain
+// their shared reference cell and do not duplicate the borrowed target.
+func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
+	if err := value.Validate(); err != nil {
+		return AutomationValue{}, err
+	}
+	if value.VARTYPE&AutomationVTByRef != 0 {
+		return AutomationValue{
+			VARTYPE: value.VARTYPE,
+			Reference: value.Reference,
+		}, nil
+	}
+	out := AutomationValue{
+		VARTYPE: value.VARTYPE,
+		Bounds: append([]ArrayBound(nil), value.Bounds...),
+	}
+	if items, ok := value.Value.([]AutomationValue); ok {
+		cloned := make([]AutomationValue, len(items))
+		for i := range items {
+			item, err := CloneOwnedAutomationValue(items[i])
+			if err != nil {
+				_ = CloseOwnedAutomationValue(AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: cloned[:i], Bounds: prefixArrayBounds(value.Bounds, i)})
+				return AutomationValue{}, fmt.Errorf("clone Automation array element %d: %w", i, err)
+			}
+			cloned[i] = item
+		}
+		out.Value = cloned
+		return out, nil
+	}
+	out.Value = value.Value
+	if (value.VARTYPE == AutomationVTUnknown || value.VARTYPE == AutomationVTDispatch) && value.Value != nil {
+		if owned, ok := value.Value.(AutomationOwnedObjectReference); ok {
+			clone, err := owned.CloneAutomationObjectReference()
+			if err != nil {
+				return AutomationValue{}, fmt.Errorf("clone COM object reference: %w", err)
+			}
+			out.Value = clone
+		}
+	}
+	return out, nil
+}
+
+// CloseOwnedAutomationValue releases only explicitly owned native object
+// wrappers in this value. It does not close ordinary Host objects or follow
+// VT_BYREF cells, whose targets are borrowed from their caller.
+func CloseOwnedAutomationValue(value AutomationValue) error {
+	if value.VARTYPE&AutomationVTByRef != 0 {
+		return nil
+	}
+	if items, ok := value.Value.([]AutomationValue); ok {
+		var result error
+		for i := len(items)-1; i >= 0; i-- {
+			if err := CloseOwnedAutomationValue(items[i]); err != nil {
+				result = errors.Join(result, fmt.Errorf("close Automation array element %d: %w", i, err))
+			}
+		}
+		return result
+	}
+	if (value.VARTYPE == AutomationVTUnknown || value.VARTYPE == AutomationVTDispatch) && value.Value != nil {
+		if owned, ok := value.Value.(AutomationOwnedObjectReference); ok {
+			return owned.Close()
+		}
+	}
+	return nil
+}
+
 // AutomationValue is an owned, platform-neutral Automation VARIANT payload.
 // Native adapters remain responsible for BSTR/SAFEARRAY allocation and COM
 // object reference counting.
