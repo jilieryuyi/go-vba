@@ -1454,6 +1454,53 @@ func TestNativeAutomationUnknownReferenceReleaseLookupFailureCanRetry(t *testing
 }
 
 
+func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
+	t.Run("IUnknown", func(t *testing.T) {
+		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+		pointer := uintptr(unsafe.Pointer(object))
+		defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		object.references++
+		reference, err := AdoptNativeAutomationUnknownReference(pointer)
+		if err != nil { t.Fatal(err) }
+		original := nativeCOMReleaseCall
+		calls := 0
+		nativeCOMReleaseCall = func(function, receiver uintptr) {
+			calls++
+			if err := reference.Close(); err != nil { t.Errorf("reentrant Close: %v", err) }
+			original(function, receiver)
+		}
+		if err := reference.Close(); err != nil { t.Fatalf("outer Close: %v", err) }
+		nativeCOMReleaseCall = original
+		if calls != 1 || reference.Pointer() != 0 || object.references != 1 {
+			t.Fatalf("calls=%d pointer=%#x refs=%d, want 1/0/1", calls, reference.Pointer(), object.references)
+		}
+		runtime.KeepAlive(reference)
+		runtime.KeepAlive(object)
+	})
+
+	t.Run("IDispatch", func(t *testing.T) {
+		object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+		pointer := uintptr(unsafe.Pointer(object))
+		defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+		object.references++
+		reference, err := AdoptNativeAutomationDispatchReference(pointer)
+		if err != nil { t.Fatal(err) }
+		original := nativeCOMReleaseCall
+		calls := 0
+		nativeCOMReleaseCall = func(function, receiver uintptr) {
+			calls++
+			if err := reference.Close(); err != nil { t.Errorf("reentrant Close: %v", err) }
+			original(function, receiver)
+		}
+		if err := reference.Close(); err != nil { t.Fatalf("outer Close: %v", err) }
+		nativeCOMReleaseCall = original
+		if calls != 1 || reference.Pointer() != 0 || object.references != 1 {
+			t.Fatalf("calls=%d pointer=%#x refs=%d, want 1/0/1", calls, reference.Pointer(), object.references)
+		}
+		runtime.KeepAlive(reference)
+		runtime.KeepAlive(object)
+	})
+}
 func TestNativeAutomationUnknownReferenceConcurrentCloseReleasesOnce(t *testing.T) {
 	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
 	pointer := uintptr(unsafe.Pointer(object))
