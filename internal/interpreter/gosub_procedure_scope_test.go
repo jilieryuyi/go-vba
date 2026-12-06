@@ -302,3 +302,59 @@ func TestResumeNextInsideGoSubNestedInForPreservesBothContinuations(t *testing.T
 		t.Fatal("handler should be inactive after the final Resume Next")
 	}
 }
+
+
+// A GoSub target inside For Each can be resumed after a trappable error;
+// Return must resume the current enumerator item rather than restart or skip
+// the enumeration.
+func TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.Array([]runtime.Variant{runtime.Long(2), runtime.Long(3), runtime.Long(5)}),
+		"item": runtime.Long(0),
+		"handlerCount": runtime.Long(0),
+		"workerCount": runtime.Long(0),
+		"total": runtime.Long(0),
+		"afterLoop": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"  GoSub Worker\n" +
+			"  total = total + item\n" +
+			"  GoTo IterationDone\n" +
+			"Worker:\n" +
+			"  Err.Raise 731, \"gosub.foreach\", \"failure in enumerator GoSub\"\n" +
+			"  workerCount = workerCount + 1\n" +
+			"  Return\n" +
+			"IterationDone:\n" +
+			"Next item\n" +
+			"afterLoop = 88\n" +
+			"GoTo Finished\n" +
+			"Handler:\n" +
+			"handlerCount = handlerCount + 1\n" +
+			"Resume Next\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should preserve GoSub and For Each enumerator state: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handlerCount": 3, "workerCount": 3, "total": 10, "afterLoop": 88,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler should be inactive after the final Resume Next")
+	}
+}
