@@ -1094,3 +1094,73 @@ func TestForContainingForEachResumeNextPreservesBothLoopLevels(t *testing.T) {
 		t.Fatal("handler should be inactive after mixed-loop Resume Next")
 	}
 }
+
+
+func TestForEachGoSubResumeRetriesTwiceWithoutRestartingEnumerator(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"items":        runtime.ObjectValue(collection),
+		"divisor":      runtime.Long(0),
+		"visits":       runtime.Long(0),
+		"handlerCount": runtime.Long(0),
+		"quotient":     runtime.Long(0),
+		"workerTail":   runtime.Long(0),
+		"afterCall":    runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"  visits = visits + 1\n" +
+			"  GoSub Worker\n" +
+			"  afterCall = afterCall + item\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Worker:\n" +
+			"  quotient = quotient + item / divisor\n" +
+			"  workerTail = workerTail + 1\n" +
+			"  Return\n" +
+			"Handler:\n" +
+			"  handlerCount = handlerCount + 1\n" +
+			"  If handlerCount = 1 Then Resume\n" +
+			"  divisor = 1\n" +
+			"  Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("repeated Resume inside For Each GoSub: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"visits": 3, "handlerCount": 2, "quotient": 6,
+		"workerTail": 3, "afterCall": 6,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach called %d times, want exactly once", collection.calls)
+	}
+	if ctx.handlerActive || ctx.resumeState.handlerActive {
+		t.Fatal("handler state leaked after repeated Resume")
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution frame leaked: executeDepth=%d callDepth=%d callStack=%#v",
+			ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
