@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — normalize typed-nil object Variants
+
+- Source review found `runtime.ObjectValue` only recognized a nil `*T` payload. A non-nil interface containing a nil map, slice, function, channel, or interface could therefore be wrapped as `ObjectKind`, even though the underlying host value is nil. Such a value can pass object-kind checks and later panic when dispatched.
+- Commit `12033962` updates `ObjectValue` to normalize nil values for all supported nil-able reflection kinds (`Chan`, `Func`, `Interface`, `Map`, `Ptr`, `Slice`) to VBA `Nothing`; non-nil object references remain identity-preserving.
+- Commit `dadd5e3d` adds table-driven regression coverage for typed-nil pointer/map/slice/function/channel values and a non-nil object identity control.
+- Go tests have not been run in this environment. The recent Actions runs continue to fail before exposing job steps; verify actual runner logs before claiming validation.
+
+---
+
 ## 2026-12-06 continuation — repair GoTo -1 Err metadata assertion placement
 
 - Commit `cdde901e` put two assertions in the wrong nested-handler test. Corrected by `bdb3e83c`: the assertions now belong to `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError` and verify the second error's `Err.Source` and `Err.Description`.
