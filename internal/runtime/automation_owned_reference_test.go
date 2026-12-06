@@ -176,3 +176,14 @@ func TestAutomationOwnedByRefCellEnforcesDeclaredVARTYPE(t *testing.T) {
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
 
+func TestLegacyAutomationByRefValidationDoesNotCloseBorrowedObject(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationReferenceCell("host/legacy-object", AutomationValue{VARTYPE: AutomationVTUnknown, Value: object})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTUnknown)
+	if err != nil { t.Fatal(err) }
+	if err := descriptor.Validate(); err != nil { t.Fatal(err) }
+	if object.closed != 0 { t.Fatal("validating legacy borrowed ByRef unexpectedly closed the shared object wrapper") }
+	if err := CloseOwnedAutomationValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: object}); err != nil { t.Fatal(err) }
+}
+
