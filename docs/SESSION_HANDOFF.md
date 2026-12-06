@@ -4234,3 +4234,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test: TestBuildNativeAutomationVariantArgBufferReclaimsTransferredSafeArrayAfterLaterMarshalFailure.
 - Expected counters: SafeArrayCreate=1, SafeArrayPutElement=1, VariantClear attempts=2 (one failure plus retry), SafeArrayDestroy=1; later scope.Close must not repeat cleanup.
 - Next: audit failure while building SAFEARRAY elements themselves (SafeArrayPutElement failure plus temporary element VariantClear failure), ensuring the partially populated SAFEARRAY remains scope-owned and retries destroy without clearing the temporary VARIANT twice. Then test multiple transferred SAFEARRAY slots and reverse-order buffer cleanup.
+
+## 2026-12-07 continuation — multiple transferred SAFEARRAYs
+
+- Added TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure.
+- Two SAFEARRAY slots transfer successfully, then a third Decimal payload fails. Buffer cleanup must process slot 1 before slot 0, continue after slot 1's injected E_FAIL, and keep only the failed slot pending.
+- The next scope.Close retries slot 1 alone; slot 0 is not cleared or destroyed again. Expected VariantClear order for array slots is [slot1, slot0, slot1 retry], and SafeArrayDestroy order is [slot0, slot1].
+- The partially populated SAFEARRAY / SafeArrayPutElement + temporary VariantClear dual-failure path already has regression coverage in automation_safearray_windows_test.go; it retries temporary VariantClear before destroying the descriptor.
+- Next audit scope.Close racing with buffer.Clear/TransferToVariant, then inspect native Invoke call teardown to ensure the buffer stays alive through COM invocation and is cleared after the call returns.
