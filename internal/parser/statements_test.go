@@ -679,3 +679,18 @@ func TestParseGoToNumericLineLabel(t *testing.T) {
 		t.Fatalf("second statement = %#v, want numeric label 100", statements[1])
 	}
 }
+
+
+func TestParseGoSubAndReturn(t *testing.T) {
+	statements := parseStatements(t, "GoSub 100\nGoTo Done\n100 Print \"subroutine\"\nReturn\nDone:")
+	if len(statements) != 5 {
+		t.Fatalf("got %d statements, want GoSub, GoTo, label, Return, label", len(statements))
+	}
+	goSub, ok := statements[0].(*ast.GoSubStatement)
+	if !ok || goSub.Label != "100" {
+		t.Fatalf("first statement = %#v, want GoSub 100", statements[0])
+	}
+	if _, ok := statements[3].(*ast.ReturnStatement); !ok {
+		t.Fatalf("fourth statement = %#v, want Return", statements[3])
+	}
+}
