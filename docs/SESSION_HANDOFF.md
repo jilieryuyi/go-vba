@@ -3512,3 +3512,10 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Both objects are checked for balanced AddRef/Release after context teardown.
 - Actions run `47663006876` failed before runner allocation on Linux and Windows (`runner_id=0`, `steps=[]`); no Go tests ran.
 - Next: strengthen dispatch coverage for Property Set versus Property Let with object and scalar values, and add an ownership case for setter argument-binding failure.
+
+## 2026-12-06 continuation — indexed Let/Set dispatch
+
+- Added `TestIndexedPropertyAssignmentDispatchesLetAndSetByValueForm` in commit `3404bae0`.
+- A class exposes same-name indexed Property Let and Property Set accessors. Scalar assignment and object Set assignment are each checked against independent call counters, proving the assignment form selects the intended accessor.
+- Actions run `47663114393` failed before runner allocation on both Linux and Windows (`runner_id=0`, `steps=[]`); no Go tests ran.
+- Next: test that invalid indexed Property Set value binding leaves index ByRef aliases and object ownership untouched, then cover retry/error-unwind with replacement.
