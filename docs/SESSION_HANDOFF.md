@@ -2204,3 +2204,10 @@ Next:
 - CI run `47602320732` (run 9645) completed with both Go 1.23 jobs marked failed, but the Jobs API returned `steps=null` and `logs_url=null` for both. This is not actionable test output and does not establish whether tests executed. No local Windows amd64 run was performed; this batch remains unverified.
 - Next: verify NULL SAFEARRAY VARIANT behavior and zero-count creation behavior on a functioning Windows OLE Automation runner; audit Invoke input/output and ByRef paths to preserve NULL/unallocated state; then continue multidimensional bounds and ownership coverage.
 - Architecture remains unchanged: GoVBA implements the VBA language/runtime; Office object-model integration is a future Host Adapter to the user's existing Go Office kernel.
+
+
+### Additional Invoke NULL-array coverage
+
+- Audited `automationValueFromNativeSafeArray`: a NULL SAFEARRAY pointer already decodes to the no-bounds Automation array representation. Added a Windows/amd64 regression test that validates the decoded AutomationValue and confirms conversion produces an unallocated VBA Array Variant.
+- Commit: `377eac6f`.
+- No workflow run was associated with this test commit at the time of this handoff. The latest observed run for the preceding docs commit `d25b506d` is run `47602351199`; the prior Go 1.23 runs still report failed jobs with no usable job steps/logs. The new test is unverified.
