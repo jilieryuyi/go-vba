@@ -2553,6 +2553,18 @@ func TestNestedReenabledCalleeHandlerRestoresCallerHandler(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	loopContinuationCalled := false
+	callerContinuation := []ast.Statement{&ast.EmptyStatement{}}
+	callerRetry := []ast.Statement{&ast.EmptyStatement{}}
+	ctx.resumeState = resumeExecutionState{
+		index:             17,
+		continuation:      callerContinuation,
+		retryContinuation: callerRetry,
+		loopContinuation: func(skipFault bool) error {
+			loopContinuationCalled = skipFault
+			return nil
+		},
+	}
 	module := &ast.Module{Name: "NestedReenabledHandlers", Declarations: []ast.Declaration{
 		procedure("CalleeReenablesHandler", ast.SubProcedure, nil, nil,
 			"On Error GoTo FirstFailed\nErr.Raise 721, \"callee.first\", \"first callee failure\"\nExit Sub\n"+
@@ -2592,6 +2604,15 @@ func TestNestedReenabledCalleeHandlerRestoresCallerHandler(t *testing.T) {
 	}
 	if ctx.handlerActive || ctx.errorLabel != "" || ctx.resumeNext {
 		t.Errorf("root error state leaked: handlerActive=%t errorLabel=%q resumeNext=%t", ctx.handlerActive, ctx.errorLabel, ctx.resumeNext)
+	}
+	if ctx.resumeState.index != 17 ||
+		len(ctx.resumeState.continuation) != 1 || ctx.resumeState.continuation[0] != callerContinuation[0] ||
+		len(ctx.resumeState.retryContinuation) != 1 || ctx.resumeState.retryContinuation[0] != callerRetry[0] ||
+		ctx.resumeState.loopContinuation == nil {
+		t.Fatalf("caller Resume state was not restored after nested procedure: %+v", ctx.resumeState)
+	}
+	if err := ctx.resumeState.loopContinuation(true); err != nil || !loopContinuationCalled {
+		t.Errorf("restored caller loop continuation = %v, called=%t", err, loopContinuationCalled)
 	}
 }
 
