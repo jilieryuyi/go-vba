@@ -4897,6 +4897,71 @@ func (h *optionalInDefaultDispatchHost) InvokeDispatch(request runtime.DispatchR
 	return runtime.Empty(), nil
 }
 
+
+func TestExternalOptionalArgumentHolesPreserveFollowingArguments(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{OPTIONAL-ARGUMENT-HOLES}", Version: "1.0", LCID: "0"},
+		Name: "OptionalArgumentHolesAutomation",
+		Types: []typelib.Type{{
+			Name: "IOptionalPairWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Combine", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{
+					{Name: "first", Type: "Long", Direction: typelib.DirectionIn, Optional: true},
+					{Name: "second", Type: "Long", Direction: typelib.DirectionIn, Optional: true},
+				},
+			}},
+		}},
+	}
+	for _, source := range []struct {
+		name string
+		call string
+	}{
+		{name: "positional hole", call: "host.Combine(, 12)"},
+		{name: "named second", call: "host.Combine second:=12"},
+	} {
+		t.Run(source.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatal(err) }
+			host := &optionalPairDispatchHost{}
+			if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+			if err := ctx.Execute(parseStatementsForContext(source.call)); err != nil {
+				t.Fatalf("invoke with omitted first Optional argument: %v", err)
+			}
+			if len(host.requests) != 1 || len(host.requests[0].Arguments) != 2 {
+				t.Fatalf("dispatch requests = %#v, want one call with two declaration-order slots", host.requests)
+			}
+			first, second := host.requests[0].Arguments[0], host.requests[0].Arguments[1]
+			if !first.Missing || first.Value.Kind() != runtime.MissingKind || !first.Optional {
+				t.Fatalf("first slot = %#v, want omitted Optional Missing", first)
+			}
+			if second.Missing || second.Value.Kind() != runtime.LongKind {
+				t.Fatalf("second slot = %#v, want supplied Long", second)
+			}
+			if got, _ := second.Value.Int64(); got != 12 {
+				t.Fatalf("second slot value = %v, want 12", second.Value)
+			}
+			if second.Name != "second" {
+				t.Fatalf("second slot name = %q, want declaration name second", second.Name)
+			}
+			if source.name == "named second" && !second.Named {
+				t.Fatalf("named argument metadata lost: %#v", second)
+			}
+		})
+	}
+}
+
+type optionalPairDispatchHost struct {
+	requests []runtime.DispatchRequest
+}
+
+func (*optionalPairDispatchHost) VBATypeName() string { return "IOptionalPairWidget" }
+
+func (h *optionalPairDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.requests = append(h.requests, request)
+	return runtime.Empty(), nil
+}
+
 type optionalOutDispatchHost struct {
 	requests []runtime.DispatchRequest
 }
