@@ -121,18 +121,22 @@ func finalizeProjectReferenceGraph(root *ProjectReferenceResolver) error {
 		identities = append(identities, identity)
 	}
 	sort.Strings(identities)
+	// Phase one connects every direct import scope and binds declarations.
+	// Registries are delayed until all projects in the graph are connected.
 	for _, identity := range identities {
 		resolver := root.nestedResolvers[identity]
 		view := root.nestedViews[identity]
-		if resolver == nil || view == nil || view.scopes == nil {
-			continue
-		}
+		if resolver == nil || view == nil || view.scopes == nil { continue }
 		attachProjectReferenceImports(resolver.owner, view.scopes, resolver)
 		view.scopes.bindDeclaredTypes()
+	}
+	// Phase two constructs descriptors against the complete reference graph.
+	for _, identity := range identities {
+		resolver := root.nestedResolvers[identity]
+		view := root.nestedViews[identity]
+		if resolver == nil || view == nil || view.scopes == nil { continue }
 		registry, err := buildTypeRegistry(view.scopes, resolver)
-		if err != nil {
-			return fmt.Errorf("project %q type registry: %w", resolver.owner.Name, err)
-		}
+		if err != nil { return fmt.Errorf("project %q type registry: %w", resolver.owner.Name, err) }
 		view.scopes.TypeRegistry = registry
 	}
 	return nil
