@@ -1,7 +1,8 @@
-## 2026-12-06 compatibility correction — On Error GoTo -1
+## 2026-12-06 compatibility correction — normative On Error GoTo -1
 
-- Removed the mistakenly accepted `On Error GoTo -1` syntax. The normative VBA specification (MS-VBAL §5.4.4.1) defines `On Error Resume Next` and `On Error GoTo statement-label`; it does not define the VB.NET-specific `-1` form.
-- Added a parser regression test requiring a diagnostic for `On Error GoTo -1`. CI still has not executed tests due runner-allocation failures.
+- Restored `On Error GoTo -1` support after checking the normative MS-VBAL §5.4.4.1 grammar, which explicitly includes `GoTo -1`. It resets the current Err/active-handler state while retaining the configured procedure error policy; `GoTo 0` remains the policy-disable operation.
+- Added parser and interpreter regression tests distinguishing -1 and 0, plus standard runtime error 3 (`Return without GoSub`) in the error catalog.
+- The preceding status note that rejected -1 was incorrect and is superseded. CI still has not executed tests because runner allocation fails.
 - Devlog: `docs/DEVLOG_2026-12-06_NUMERIC_ERL.md`.
 
 ---
