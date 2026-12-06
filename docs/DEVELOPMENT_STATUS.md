@@ -14234,3 +14234,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Devlog: `docs/DEVLOG_2026-12-07_RESOURCE_OWNERSHIP_INVARIANTS.md` (commit `a3733a9736f3fd146cc2f66d5acc67b622ecb02d`).
 - Verification remains pending; no local Go execution or successful runner-backed CI result has been observed.
 - Next: extend invariant checks over more ownership transitions and audit native Automation invocation for internally enforced scope leases.
+
+
+## 2026-12-07 continuation — native Invoke scope lease regression
+
+- Audited `InvokeNativeAutomationDispatch`: it already acquires `scope.BeginUse()` before native argument preparation and holds the lease through synchronous `SyscallN`, ByRef write-back, EXCEPINFO handling, and result decoding. Earlier handoff text suggesting this was still future work was stale.
+- Added `nativeAutomationInvokeSyscallN` as a narrow Windows/amd64 test seam and `TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns`, which blocks the fake native call and verifies concurrent `scope.Close` cannot finish until Invoke releases its lease.
+- Implementation commit: `8afe1fc21a96a91e14f8e82507c2aa44d5a5816a`; regression test commit: `ba15404807331381503b5aec8a0fa9b241da9243`.
+- Devlog: `docs/DEVLOG_2026-12-07_NATIVE_INVOKE_SCOPE_LEASE.md` (commit `9d9ee9894da8250321adc53948097e235f5b557a`).
+- Windows/amd64 execution remains pending an allocated runner; no pass is claimed.
