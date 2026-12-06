@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — numeric recovery and GoSub/Return
+
+- Numeric label integration now has tests for `GoTo 100`, `On Error GoTo 900`, and `Resume 200`.
+- Completed GoSub/Return language path: lexer keywords, parser methods, AST dispatch, execution signals, and local LIFO return stack. Nested GoSub calls and Return-without-GoSub are covered.
+- Key implementation commits: `348c0feb0c7d65769ecc82009196ebf0b06b6660`, `f90f4f5cfc6eb72cbfb9528e28d66de5af71782f`, `483897073e4daa54a422a8cbd48c57e0650e5694`; nested stack test `4e62494d157e0e87c8ad4f7db85ff2d49d0af44f`.
+- CI has not executed tests because Actions jobs terminate before runner allocation (`runner_id=0`, no steps). Do not report tests as passing.
+- Devlog: `docs/DEVLOG_2026-12-06_NUMERIC_ERL.md`.
+
+---
+
 ## 2026-12-06 continuation — numeric line labels and Erl
 
 - Important correction: the earlier Err.Erl implementation used physical source line numbers. It has now been replaced with VBA numeric line-label semantics.
