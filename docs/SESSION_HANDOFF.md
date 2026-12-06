@@ -3780,3 +3780,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Devlog commit: `8008af7b04eabc3ef6821b29d99d3e5e6149c206`.
 - Validation remains pending an actual runner. Previous Actions jobs reported `runner_id=0` and empty step arrays.
 - Next: validate this and the two prior argument-order regressions, then existing nested UDT/ByRef tests. If execution exposes a failure, fix the runtime narrowly; otherwise extend to replacement of an intermediate parent UDT and mixed ByVal/ByRef alias semantics.
+
+
+## 2026-12-07 continuation — Nested UDT ByRef across parent replacement
+
+- Test commit: `8c1dab3304e13cc0fed3b4055f3b8e6d685a3e4d`.
+- Added `internal/interpreter/byref_nested_udt_parent_replacement_test.go`: bind `source.Payload.Value` ByRef, replace the whole intermediate `source.Payload` from a later argument expression, then mutate the ByRef target. The asserted result and caller field are both 13.
+- Test-only change; no runtime modification. Expected path-following behavior is an implementation hypothesis and must be checked against Microsoft VBA / Office Automation before claiming compatibility.
+- Devlog commit: `22814a4682e15bd24c76ab7835cb2ff805dab617`.
+- Validation is pending an actual runner; prior Actions jobs have failed before runner allocation.
+- Next: run this with nested UDT refresh, duplicate-alias, and mixed ByVal/ByRef suites. If it fails, fix the proxy chain narrowly. Independently verify the language semantics with native VBA.
