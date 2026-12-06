@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"reflect"
 	"sync"
 )
 
@@ -83,6 +82,10 @@ func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransacti
 		return nil, fmt.Errorf("govba: set transaction WAL permissions: %w", err)
 	}
 	wal := &HostArgumentTransactionRegistryWAL{path:absolute, snapshotPath:absolute + ".snapshot", file:file, lock:lock}
+	if err := wal.loadWALSnapshot(); err != nil {
+		_ = file.Close()
+		return nil, err
+	}
 	if err := wal.replayAndRepairTail(); err != nil {
 		_ = file.Close()
 		return nil, err
@@ -113,8 +116,10 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 	// Another WAL instance for this path may have appended since this
 	// instance was opened. Refresh sequence and append position while holding
 	// the shared process-local path lock.
-	w.entries = nil
-	w.sequence = 0
+	if err := w.loadWALSnapshot(); err != nil {
+		w.poisoned = true
+		return 0, err
+	}
 	if err := w.replayAndRepairTail(); err != nil {
 		w.poisoned = true
 		return 0, err
@@ -178,8 +183,10 @@ func (w *HostArgumentTransactionRegistryWAL) Entries() ([]HostArgumentTransactio
 	if w.poisoned {
 		return nil, ErrHostArgumentTransactionWALPoisoned
 	}
-	w.entries = nil
-	w.sequence = 0
+	if err := w.loadWALSnapshot(); err != nil {
+		w.poisoned = true
+		return nil, err
+	}
 	if err := w.replayAndRepairTail(); err != nil {
 		w.poisoned = true
 		return nil, err
