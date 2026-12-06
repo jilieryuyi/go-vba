@@ -625,3 +625,56 @@ func TestAutomationResourceScopeRetriesPanickingCleanup(t *testing.T) {
 		t.Fatalf("cleanup attempts=%d sibling=%d pending=%d, want 2/1/0", attempts, siblingAttempts, len(scope.resources))
 	}
 }
+
+func TestAutomationResourceConvertsNonErrorPanicToRetryableFailure(t *testing.T) {
+	var attempts int
+	resource := &AutomationResource{cleanup: func() error {
+		attempts++
+		if attempts == 1 {
+			panic("native cleanup fault")
+		}
+		return nil
+	}}
+
+	err := resource.Close()
+	if err == nil || !strings.Contains(err.Error(), "native cleanup fault") {
+		t.Fatalf("first Close error = %v, want descriptive panic error", err)
+	}
+	if resource.isDone() {
+		t.Fatal("resource marked done after non-error panic")
+	}
+	if err := resource.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if attempts != 2 || !resource.isDone() {
+		t.Fatalf("attempts=%d done=%v, want 2 and true", attempts, resource.isDone())
+	}
+}
+
+func TestAutomationResourceScopeRetainsLateRegistrationAfterPanic(t *testing.T) {
+	var scope AutomationResourceScope
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	panicCause := errors.New("late COM Release panicked")
+	attempts := 0
+	_, err := scope.Own(func() error {
+		attempts++
+		if attempts == 1 {
+			panic(panicCause)
+		}
+		return nil
+	})
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("late Own error = %v, want panic cause", err)
+	}
+	if attempts != 1 || len(scope.resources) != 1 {
+		t.Fatalf("attempts=%d pending=%d, want 1 and 1", attempts, len(scope.resources))
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry: %v", err)
+	}
+	if attempts != 2 || len(scope.resources) != 0 {
+		t.Fatalf("attempts=%d pending=%d, want 2 and 0", attempts, len(scope.resources))
+	}
+}
