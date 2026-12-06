@@ -12235,3 +12235,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commits: ff084073 (implementation), b9a737a6 (initial regression), e28d5161 (test correction).
 - Verification: GitHub Actions Run 47590718662 (run 9324) was triggered for e28d51613d81d0c7ccb8a507ecb1cfb8aaf71b30. Both Test (Go 1.23) and Windows native Automation jobs failed, but GitHub returned no steps or downloadable logs. A rerun was requested; it again returned failed jobs without steps/logs. No local Go execution is available in this workflow; compilation and test results remain unverified.
 - Scope note: this change removes the member-registration collision for same-named interfaces. It does not claim complete same-name cross-library support for CoClasses, global name-only lookup, or every runtime consumer; those still require identity-aware resolution and ambiguity handling.
+
+
+## 2026-12-06 — End-to-end identity-aware lookup regression
+
+- Extended TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers to check not only the identity-indexed maps but also the runtime resolver, using host objects that report the same VBA type name and distinct canonical TypeIdentity values.
+- The regression asserts each host resolves Ping to its own Type Library's binding after atomic registration, while the legacy name-only binding remains first-wins.
+- Commit: bbd386f42e2647d511c23a2d486e0c60ccff181b.
+- Verification: no workflow run was returned immediately after the commit. Prior run 47590718662 had failed jobs without steps/logs; do not claim tests passed.
+- Remaining: exercise the full dispatch/marshalling path and restore actionable CI diagnostics.
