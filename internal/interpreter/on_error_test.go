@@ -35,7 +35,7 @@ func TestOnErrorResumeNextIsScopedToExecutionContextAndCanBeDisabled(t *testing.
 	if err := ctx.Execute(statements); !errors.Is(err, ErrUnknownIdentifier) {
 		t.Fatalf("error after On Error GoTo 0 = %v, want unknown identifier", err)
 	}
-	if ctx.resumeNext {
+	if ctx.resumeState.resumeNext {
 		t.Fatal("Resume Next mode should be disabled")
 	}
 }
@@ -124,7 +124,7 @@ func TestOnErrorGoToLabelAndResumeNext(t *testing.T) {
 	if value != 42 {
 		t.Fatalf("result = %d, want 42", value)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after Resume Next")
 	}
 }
@@ -180,7 +180,7 @@ func TestResumeInsideNestedHandlerBlockReturnsToProcedureExecutionLoop(t *testin
 	if got, valueErr := value.Int64(); valueErr != nil || got != 42 {
 		t.Fatalf("result = %v, %v; want 42", value, valueErr)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("procedure handler should be inactive after Resume Next")
 	}
 }
@@ -268,7 +268,7 @@ func TestOnErrorResumeNextContinuesInsideNestedBlocks(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after nested Resume Next")
 	}
 }
@@ -314,7 +314,7 @@ func TestOnErrorResumeNextReentersHandlerForFailureInSavedContinuation(t *testin
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after the final Resume Next")
 	}
 }
@@ -336,7 +336,7 @@ func TestOnErrorResumeLabelTransfersToNamedLabel(t *testing.T) {
 	if value != 42 {
 		t.Fatalf("result = %d, want 42", value)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after Resume label")
 	}
 }
@@ -391,7 +391,7 @@ func TestCallerHandlerReceivesUnhandledNestedProcedureError(t *testing.T) {
 	if got, _ := value.Int64(); got != 42 {
 		t.Fatalf("result = %v, want 42", value)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller handler should be inactive after Resume Next")
 	}
 }
@@ -408,7 +408,7 @@ func TestCalleeResumeNextDoesNotLeakIntoCaller(t *testing.T) {
 	if !errors.Is(err, ErrUnknownIdentifier) {
 		t.Fatalf("caller error = %v, want ErrUnknownIdentifier; child Resume Next must not leak", err)
 	}
-	if ctx.resumeNext {
+	if ctx.resumeState.resumeNext {
 		t.Fatal("callee Resume Next state leaked into caller")
 	}
 }
@@ -435,7 +435,7 @@ func TestCallerResumeNextHandlesUnhandledNestedProcedureError(t *testing.T) {
 	if got, _ := value.Int64(); got != 42 {
 		t.Fatalf("result = %v, want 42", value)
 	}
-	if !ctx.resumeNext {
+	if !ctx.resumeState.resumeNext {
 		t.Fatal("caller Resume Next state should remain active after child returns")
 	}
 }
@@ -681,11 +681,11 @@ func TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling(t *testing.T) {
 	if !errors.Is(err, ErrUnknownIdentifier) {
 		t.Fatalf("error after On Error GoTo 0 in handler = %v, want ErrUnknownIdentifier", err)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler must be inactive after On Error GoTo 0")
 	}
-	if ctx.errorLabel != "" || ctx.resumeNext {
-		t.Fatalf("error mode was not disabled: label=%q resumeNext=%v", ctx.errorLabel, ctx.resumeNext)
+	if ctx.resumeState.errorLabel != "" || ctx.resumeState.resumeNext {
+		t.Fatalf("error mode was not disabled: label=%q resumeNext=%v", ctx.resumeState.errorLabel, ctx.resumeState.resumeNext)
 	}
 }
 
@@ -783,7 +783,7 @@ func TestCallerHandlerReceivesErrorAfterNestedCalleeHandlesItsOwnError(t *testin
 	if got, _ := value.Int64(); got != 42 {
 		t.Fatalf("result = %v, want 42", value)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller handler should be inactive after its Resume Next")
 	}
 	if ctx.errState.number != 0 || ctx.errState.description != "" {
@@ -813,7 +813,7 @@ func TestCallerResumeNextHandlesErrorFromTwoLevelsDown(t *testing.T) {
 	if got, _ := value.Int64(); got != 42 {
 		t.Fatalf("result = %v, want 42", value)
 	}
-	if !ctx.resumeNext {
+	if !ctx.resumeState.resumeNext {
 		t.Fatal("caller Resume Next mode should be restored after nested calls")
 	}
 	if ctx.errState.number == 0 || ctx.errState.description == "" {
@@ -847,7 +847,7 @@ func TestCallerResumeRetriesNestedProcedureCallStatement(t *testing.T) {
 	if got, _ := value.Int64(); got != 42 {
 		t.Fatalf("result = %v, want 42", value)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller handler should be inactive after retry succeeds")
 	}
 	if ctx.errState.number != 0 || ctx.errState.description != "" {
@@ -1014,7 +1014,7 @@ func TestOnErrorResumeLabelClearsErrAndResolvesCaseInsensitively(t *testing.T) {
 	if got, valueErr := description.Text(); valueErr != nil || got != "resume label lifecycle" {
 		t.Fatalf("Error() after Resume label = %q, %v; want preserved last raised description", got, valueErr)
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler must be inactive after Resume label")
 	}
 }
@@ -1077,7 +1077,7 @@ func TestCallerResumeNextPreservesNestedErrRaiseMetadata(t *testing.T) {
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	if !ctx.resumeNext {
+	if !ctx.resumeState.resumeNext {
 		t.Fatal("caller Resume Next mode should remain active after handling nested procedure failure")
 	}
 	if len(ctx.callStack) != 0 {
@@ -1145,7 +1145,7 @@ func TestExplicitErrRaiseInsideCalleeHandlerPreservesMetadataForCallerHandler(t 
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("caller handler should be inactive after Resume Next")
 	}
 	if len(ctx.callStack) != 0 {
@@ -1214,8 +1214,8 @@ func TestCalleeOnErrorGoToZeroDisablesOnlyCalleeHandlerAndPropagatesNextError(t 
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.errorLabel != "" {
-		t.Fatalf("handler state leaked after caller Resume Next: active=%v label=%q", ctx.handlerActive, ctx.errorLabel)
+	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "" {
+		t.Fatalf("handler state leaked after caller Resume Next: active=%v label=%q", ctx.resumeState.handlerActive, ctx.resumeState.errorLabel)
 	}
 	if len(ctx.callStack) != 0 {
 		t.Fatalf("call stack leaked: %+v", ctx.callStack)
@@ -1251,8 +1251,8 @@ func TestOnErrorGoToMinusOneClearsAndDisablesCurrentHandler(t *testing.T) {
 	if number != 0 {
 		t.Fatalf("Err.Number after On Error GoTo -1 = %d, want 0", number)
 	}
-	if ctx.errorLabel != "" || ctx.handlerActive || ctx.resumeNext {
-		t.Fatalf("error policy after GoTo -1 = label %q, active=%t resumeNext=%t; want disabled", ctx.errorLabel, ctx.handlerActive, ctx.resumeNext)
+	if ctx.resumeState.errorLabel != "" || ctx.resumeState.handlerActive || ctx.resumeState.resumeNext {
+		t.Fatalf("error policy after GoTo -1 = label %q, active=%t resumeNext=%t; want disabled", ctx.resumeState.errorLabel, ctx.resumeState.handlerActive, ctx.resumeState.resumeNext)
 	}
 }
 
@@ -1558,7 +1558,7 @@ func TestOnErrorResumeReentersHandlerForFaultDuringLoopContinuation(t *testing.T
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler remained active after repeated Resume")
 	}
 }
@@ -1610,7 +1610,7 @@ func TestOnErrorResumeNextReentersHandlerForFaultDuringLoopContinuation(t *testi
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler remained active after repeated Resume Next")
 	}
 }
@@ -2530,9 +2530,9 @@ func TestOnErrorHandlerCanBeReenabledAfterGoToZero(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive || ctx.errorLabel != "" || ctx.resumeNext {
+	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "" || ctx.resumeState.resumeNext {
 		t.Errorf("procedure error state leaked after return: handlerActive=%t errorLabel=%q resumeNext=%t",
-			ctx.handlerActive, ctx.errorLabel, ctx.resumeNext)
+			ctx.resumeState.handlerActive, ctx.resumeState.errorLabel, ctx.resumeState.resumeNext)
 	}
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Errorf("procedure frame leaked: callDepth=%d executeDepth=%d callStack=%#v", ctx.callDepth, ctx.executeDepth, ctx.callStack)
@@ -2602,8 +2602,8 @@ func TestNestedReenabledCalleeHandlerRestoresCallerHandler(t *testing.T) {
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
 		t.Errorf("procedure frame leaked: callDepth=%d executeDepth=%d callStack=%#v", ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
-	if ctx.handlerActive || ctx.errorLabel != "" || ctx.resumeNext {
-		t.Errorf("root error state leaked: handlerActive=%t errorLabel=%q resumeNext=%t", ctx.handlerActive, ctx.errorLabel, ctx.resumeNext)
+	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "" || ctx.resumeState.resumeNext {
+		t.Errorf("root error state leaked: handlerActive=%t errorLabel=%q resumeNext=%t", ctx.resumeState.handlerActive, ctx.resumeState.errorLabel, ctx.resumeState.resumeNext)
 	}
 	if ctx.resumeState.index != 17 ||
 		len(ctx.resumeState.continuation) != 1 || ctx.resumeState.continuation[0] != callerContinuation[0] ||
@@ -2853,7 +2853,7 @@ func TestResumeNextPreservesNestedForLoopContinuation(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after nested-loop Resume Next")
 	}
 }
