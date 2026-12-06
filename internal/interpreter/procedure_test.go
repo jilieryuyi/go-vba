@@ -2083,3 +2083,79 @@ func TestExitSubInsideDoAndNestedWithRestoresProcedureFrame(t *testing.T) {
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+func TestFunctionReturnTransfersCOMOwnershipBeforeFrameCleanup(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("source", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("EchoObject", ast.FunctionProcedure,
+			[]*ast.Parameter{{Name: "item", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Object"}}},
+			&ast.TypeReference{Name: "Object"},
+			"Set EchoObject = item"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register function: %v", err)
+	}
+
+	result, err := ctx.Evaluate(parseExpressionForContext("EchoObject(source)"))
+	if err != nil {
+		t.Fatalf("call object-returning function: %v", err)
+	}
+	if result.Kind() != runtime.ObjectKind {
+		t.Fatalf("function result kind = %s, want Object", result.Kind())
+	}
+	if state.clones != 3 {
+		t.Fatalf("COM AddRef count after call = %d, want 3 (module slot, ByVal frame, returned owner)", state.clones)
+	}
+	if state.releases != 1 {
+		t.Fatalf("COM Release count after call = %d, want 1 (callee frame)", state.releases)
+	}
+	if _, err := result.Object(); err != nil {
+		t.Fatalf("returned COM object was released with its frame: %v", err)
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
+		t.Fatalf("release returned result: %v", err)
+	}
+	if err := ctx.Variables.Close(); err != nil {
+		t.Fatalf("close caller environment: %v", err)
+	}
+	if state.releases != 3 {
+		t.Fatalf("final COM Release count = %d, want 3", state.releases)
+	}
+}
+
+func TestProcedureFrameCleanupDoesNotReleaseBorrowedByRefObject(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("source", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("TouchObject", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Object"}}},
+			nil, ""),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register procedure: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("TouchObject source")); err != nil {
+		t.Fatalf("call ByRef procedure: %v", err)
+	}
+	if state.releases != 0 {
+		t.Fatalf("procedure frame released borrowed ByRef object: %d", state.releases)
+	}
+	if _, err := ctx.Variables.Get("source"); err != nil {
+		t.Fatalf("caller object became unavailable after ByRef call: %v", err)
+	}
+	if err := ctx.Variables.Close(); err != nil {
+		t.Fatalf("close caller environment: %v", err)
+	}
+	if state.releases != 1 {
+		t.Fatalf("caller environment Release count = %d, want 1", state.releases)
+	}
+}
