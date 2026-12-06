@@ -650,3 +650,19 @@ func TestAutomationValueToVariantRetainsFailedOwnedByRefArraySnapshotCleanup(t *
 		t.Fatalf("source wrapper close count=%d, want 1", object.closed)
 	}
 }
+
+func TestAutomationUnsignedIntegerVARTYPEConversionsPreserveValue(t *testing.T) {
+	tests := []struct { name string; value AutomationValue; wantKind VariantKind; want string }{
+		{"I1", AutomationValue{VARTYPE:AutomationVTI1,Value:int8(-128)}, IntegerKind, "-128"},
+		{"UI2", AutomationValue{VARTYPE:AutomationVTUI2,Value:uint16(65535)}, LongKind, "65535"},
+		{"UI4", AutomationValue{VARTYPE:AutomationVTUI4,Value:uint32(4294967295)}, LongLongKind, "4294967295"},
+		{"UI8", AutomationValue{VARTYPE:AutomationVTUI8,Value:uint64(18446744073709551615)}, DecimalKind, "18446744073709551615"},
+	}
+	for _, test := range tests { t.Run(test.name,func(t *testing.T){
+		got,err:=AutomationValueToVariant(test.value); if err!=nil { t.Fatal(err) }
+		if got.Kind()!=test.wantKind { t.Fatalf("kind=%v want %v",got.Kind(),test.wantKind) }
+		var text string
+		switch got.Kind(){case IntegerKind: v,_:=got.Int64();text=fmt.Sprint(v);case LongKind:v,_:=got.Int64();text=fmt.Sprint(v);case LongLongKind:v,_:=got.Int64();text=fmt.Sprint(v);case DecimalKind:v,err:=got.DecimalValue();if err!=nil{t.Fatal(err)};text=v.RatString()}
+		if text!=test.want { t.Fatalf("value=%s want %s",text,test.want) }
+	}) }
+}

@@ -479,14 +479,22 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 		return ErrorValue(v), nil
 	case AutomationVTBool:
 		return Boolean(value.Value.(bool)), nil
+	case AutomationVTI1:
+		return Integer(int16(value.Value.(int8))), nil
 	case AutomationVTUI1:
 		return Byte(value.Value.(uint8)), nil
 	case AutomationVTI2:
 		return Integer(value.Value.(int16)), nil
+	case AutomationVTUI2:
+		return Long(int32(value.Value.(uint16))), nil
 	case AutomationVTI4:
 		return Long(value.Value.(int32)), nil
 	case AutomationVTI8:
 		return LongLong(value.Value.(int64)), nil
+	case AutomationVTUI4:
+		return LongLong(int64(value.Value.(uint32))), nil
+	case AutomationVTUI8:
+		return Decimal(new(big.Rat).SetInt(new(big.Int).SetUint64(value.Value.(uint64))))
 	case AutomationVTR4:
 		return Single(value.Value.(float32)), nil
 	case AutomationVTR8:
