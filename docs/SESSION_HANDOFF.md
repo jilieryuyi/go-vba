@@ -1789,3 +1789,11 @@ Next:
 - No local Windows Go test was executed. Check CI for commit `bd2d3ce9`; if jobs fail without logs, report that limitation rather than attributing it to the code.
 - Next: inspect the behavior of failed `Sync()` for native IDispatch output and resource ownership, then decide whether an explicit regression is missing for writeback error combined with failed HRESULT (both errors must remain observable).
 - Detailed record: `docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md`.
+
+
+## 2026-12-06 continuation — HRESULT plus ByRef writeback failure
+
+- Added `TestNativeIDispatchInvokeFixtureJoinsHRESULTAndByRefWritebackErrors` in `internal/runtime/automation_dispatch_fixture_windows_test.go` (commit `5b3d4688`). A simulated COM server changes a BSTR ByRef output then returns `E_FAIL`; the caller reference rejects its write. The test asserts the returned error contains both `0x80004005` and the caller writeback error, that the writer is called once, and that the fixture IDispatch refcount returns to baseline after cleanup.
+- This exercises the real native `Invoke` path and its `errors.Join(invokeErr, byRefErr, ...)` aggregation. It complements existing failed-HRESULT output publication tests and the earlier per-argument sync-continuation test.
+- No local Windows Go test was executed; inspect CI for commit `5b3d4688` and report only observable evidence.
+- Next: review cleanup behavior when `Sync()` itself fails while converting native output (before caller writeback), especially BSTR/SAFEARRAY/IDispatch ownership. Avoid assuming cleanup is complete from the refcount-only assertion.
