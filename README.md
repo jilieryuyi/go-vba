@@ -94,7 +94,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [ByRef IDispatch release retry](docs/DEVLOG_2026-12-07_BYREF_DISPATCH_RELEASE_RETRY.md) | Verifies failed COM Release retains native storage for a later cleanup retry |
 | [Nested SAFEARRAY(VARIANT)](docs/DEVLOG_2026-12-07_NESTED_SAFEARRAY_VARIANT.md) | Recursive nested VARIANT arrays with ownership-safe cleanup and retry coverage |
 | [Nested SAFEARRAY decoding](docs/DEVLOG_2026-12-07_NESTED_SAFEARRAY_DECODE.md) | Recursive native VARIANT array decoding, bounds and temporary cleanup coverage |
-| [SAFEARRAY COM rollback](docs/DEVLOG_2026-12-07_SAFEARRAY_DISPATCH_ROLLBACK.md) | Partial decode rollback and retry of a failed COM Release |\n| [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
+| [SAFEARRAY COM rollback](docs/DEVLOG_2026-12-07_SAFEARRAY_DISPATCH_ROLLBACK.md) | Partial decode rollback and retry of a failed COM Release |
+| [Nested mixed COM rollback](docs/DEVLOG_2026-12-07_NESTED_MIXED_COM_ROLLBACK.md) | Nested SAFEARRAY with mixed IDispatch/IUnknown cleanup and independent Release retries |
+| [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
 | [Host Adapter API](docs/HOST_ADAPTER.md) | Public Go embedding API, Variant values, and host object invocation |
 | [Host Array versioning](docs/HOST_ARRAY_VERSIONING.md) | Versioned array snapshots, conditional writes, rollback, and compatibility contract |
 | [Project references](docs/PROJECT_REFERENCES.md) | Loaded project references, export visibility, and cross-project resolution contract |
