@@ -14,13 +14,13 @@ func (v *identityView) VBAObjectIdentity() Object {
 }
 
 
-type panickingIdentityView struct{}
+type panickingIdentityView struct{ marker byte }
 
 func (*panickingIdentityView) VBAObjectIdentity() Object {
 	panic("host identity callback failed")
 }
 
-type nilIdentityView struct{}
+type nilIdentityView struct{ marker byte }
 
 func (*nilIdentityView) VBAObjectIdentity() Object { return nil }
 
