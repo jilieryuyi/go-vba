@@ -146,7 +146,7 @@ func (c *EvaluationContext) invokeHostMemberSetter(
 func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Variant) ([]runtime.Variant, error) {
 	owned := make([]runtime.Variant, 0, len(values))
 	for i, value := range values {
-		clone, err := cloneOwnedObjectReferencesSafely(value)
+		clone, err := c.cloneOwnedObjectReferences(value)
 		if err != nil {
 			return nil, errors.Join(
 				fmt.Errorf("retain l-value argument %d: %w", i+1, err),
