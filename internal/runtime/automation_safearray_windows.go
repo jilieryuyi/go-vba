@@ -185,7 +185,26 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	for flatIndex, item := range items {
 		indices := safeArrayIndices(flatIndex, value.Bounds)
 		var native nativeVARIANTARGLayout
-		if err := populateNativeAutomationVariantArg(item, &native); err != nil {
+		if item.VARTYPE&AutomationVTArray != 0 {
+			// A VARIANT element may itself contain a SAFEARRAY. Build the
+			// nested descriptor recursively, then transfer it into the
+			// temporary VARIANT. SafeArrayPutElement performs VariantCopy;
+			// clearing the temporary below releases our original nested
+			// descriptor while the outer array retains its independent copy.
+			if item.VARTYPE != AutomationVTArray|AutomationVTVariant {
+				return nil, fmt.Errorf("marshal SAFEARRAY element %d: unsupported nested array VARTYPE %#x", flatIndex, item.VARTYPE)
+			}
+			nested, err := BuildNativeAutomationSafeArray(item, scope)
+			if err != nil {
+				return nil, fmt.Errorf("marshal nested SAFEARRAY element %d: %w", flatIndex, err)
+			}
+			nestedPointer, err := nested.TransferToVariant()
+			if err != nil {
+				return nil, errors.Join(fmt.Errorf("transfer nested SAFEARRAY element %d: %w", flatIndex, err), nested.Close())
+			}
+			native.vt = uint16(item.VARTYPE)
+			binary.LittleEndian.PutUint64(native.unionBytes(), uint64(nestedPointer))
+		} else if err := populateNativeAutomationVariantArg(item, &native); err != nil {
 			return nil, fmt.Errorf("marshal SAFEARRAY element %d: %w", flatIndex, err)
 		}
 		temporary, ownErr := scope.Own(func() error {
