@@ -2485,3 +2485,13 @@ Next:
 - [ ] Add the complementary nested caller/callee GoSub stack case and audit recovery inside nested control-flow blocks.
 
 Devlog: `docs/DEVLOG_2026-12-06_GOSUB_PROCEDURE_SCOPE.md` (test commit `44fd170e`; devlog commit `8d12da58`).
+
+
+## 2026-12-06 — Nested GoSub across procedure calls
+
+- [x] Add the complementary normal-flow test: caller and callee each execute their own GoSub/Return pair; each Return must resume only its own activation.
+- [x] Record the paired normal-flow and error-3 regressions in `docs/DEVLOG_2026-12-06_GOSUB_PROCEDURE_SCOPE.md`.
+- [ ] Run both focused tests and the full Go 1.23 suite on an available runner. Current Actions failures expose no job steps/logs; treat execution as unverified.
+- [ ] Continue with GoSub/Resume interaction and label-resolution edge cases after validating this batch.
+
+Implementation/test commit: `6c1a09a8`; devlog commit: `4384ea71`.
