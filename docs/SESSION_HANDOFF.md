@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — failed owned ByRef snapshot Release remains retryable
+
+- 修复 `AutomationValue.Validate` 与 `AutomationValueToVariant` 对 owned VT_BYREF Read 快照的清理路径：此前虽然将 Release 错误并入主错误，但快照 Release 失败后，独立快照所有权没有交还给引用 Cell，后续 teardown 无法重试。
+- `AutomationOwnedReferenceCell.closeSnapshot` 现在将 Read 快照接管为 `AutomationOwnedValue`；Close 失败时登记到 Cell.pending，由 `RetryCleanup` / `Close` 重试。
+- 普通 AutomationReference 仍使用原有 `CloseOwnedAutomationValue` 路径，不改变借用引用语义。
+- 新增 `TestAutomationValueToVariantRetainsFailedOwnedByRefArraySnapshotCleanup`：嵌套 SAFEARRAY 转换遇到 Decimal 溢出，同时注入快照对象 Release 一次性失败；验证失败 obligation 保留、Retry 成功后不重复释放，源 Cell 对象只在 Cell.Close 时释放。
+- 代码提交：Cell 所有权接管 `f7e3a9a8848ea83b4863cf04114723f862a36f52`；转换路径 `9cdae3d47cfc3454d334663ffa667566e15e1b15`；回归测试 `3dd52fdfd231f01a4725bf1097a3b354f1766fde`。
+- 尚未执行本地 gofmt / go test / race / vet；需要可用 Go Runner 验证，不能把提交或 workflow 创建视为测试通过。
+
+---
+
 ## 2026-12-07 continuation — owned VT_BYREF SAFEARRAY 转换失败回滚
 
 - 新增 TestAutomationValueToVariantReleasesOwnedByRefArraySnapshotOnNestedConversionFailure：构造由 owned reference cell 管理的 SAFEARRAY，首元素为拥有独立 COM wrapper 的对象，后续 Decimal 元素超出 VBA Decimal 范围，触发递归转换失败。
