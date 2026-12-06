@@ -161,3 +161,68 @@ func TestIndexedPropertySetByRefErrorUsesCallerNamedHandler(t *testing.T) {
 	assertErrMetadata(t, ctx, 742, "named handler setter failure", "property.set.named")
 	assertProcedureFrameRestored(t, ctx)
 }
+
+// The assignment form selects the matching indexed setter accessor: ordinary
+// assignment dispatches Property Let, while Set assignment dispatches
+// Property Set, even though both accessors share the same member name.
+func TestIndexedPropertyAssignmentDispatchesLetAndSetByValueForm(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	variantType := &ast.TypeReference{Name: "Variant"}
+	module := &ast.Module{
+		Name: "IndexedLetSetDispatchHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "letCalls", Type: longType},
+				{Name: "setCalls", Type: longType},
+			}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: variantType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("letCalls = letCalls + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("setCalls = setCalls + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LetCalls",
+				ReturnType: longType, Body: parseStatementsForContext("LetCalls = letCalls"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "SetCalls",
+				ReturnType: longType, Body: parseStatementsForContext("SetCalls = setCalls"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New IndexedLetSetDispatchHolder"))
+	if err != nil { t.Fatalf("create holder: %v", err) }
+	if err := ctx.DeclareVariable("holder", holder); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&testHostObject{})); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("holder.Child(1) = 42")); err != nil {
+		t.Fatalf("ordinary indexed assignment should dispatch Property Let: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Child(1) = sourceObject")); err != nil {
+		t.Fatalf("Set indexed assignment should dispatch Property Set: %v", err)
+	}
+	for expression, want := range map[string]int64{"holder.LetCalls": 1, "holder.SetCalls": 1} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(expression))
+		if evalErr != nil { t.Fatalf("evaluate %s: %v", expression, evalErr) }
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", expression, value, valueErr, want)
+		}
+	}
+}
