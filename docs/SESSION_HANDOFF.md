@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — ByRef unwind review and array forwarding
+
+- Reviewed panic unwind and cleanup retry ordering. Retained procedure frames are retried before l-value snapshots and parent environments; ByRef remains a borrowed alias.
+- Extended duplicate array-element alias forwarding to three procedure layers.
+- Commits: `da83171b`, `84268829`; devlog `docs/DEVLOG_2026-12-06_BYREF_UNWIND_AND_ARRAY_FORWARDING.md`.
+- Not execution-verified (CI runner allocation failure).
+- Next: test ByRef mutation followed by panic and repeated cleanup failures.
+
+---
+
 ## 2026-12-06 continuation — ByRef proxy ownership audit
 
 - Audited cell-backed array/UDT proxies, class/module storage proxies, and Host/external proxies with retained indexed argument snapshots.
