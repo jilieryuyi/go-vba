@@ -407,6 +407,44 @@ func (r *ProjectReferenceResolver) ResolveUnqualifiedType(name string) (Resolved
 	return ResolvedType{}, nil, fmt.Errorf("%w: source project for %s", ErrUnknownProjectReference, name)
 }
 
+// ResolveQualifiedMemberPath resolves a member through an explicit chain of
+// project-reference aliases. The final alias selects the project containing
+// the module; intermediate aliases are traversed without flattening exports
+// into the importing project's namespace.
+func (r *ProjectReferenceResolver) ResolveQualifiedMemberPath(aliases []string, moduleName, memberName string) (*Symbol, error) {
+	if r == nil || len(aliases) == 0 {
+		return nil, ErrUnknownProjectReference
+	}
+	current := r
+	visited := make(map[string]bool)
+	for index, alias := range aliases {
+		if current == nil {
+			return nil, fmt.Errorf("%w: %s", ErrUnknownProjectReference, alias)
+		}
+		view := current.aliases[normalizeName(alias)]
+		if view == nil {
+			return nil, fmt.Errorf("%w: %s", ErrUnknownProjectReference, alias)
+		}
+		identity := view.ProjectIdentity
+		if visited[identity] {
+			return nil, fmt.Errorf("%w: %s", ErrCyclicProjectReference, alias)
+		}
+		visited[identity] = true
+		if index == len(aliases)-1 {
+			return current.ResolveQualified(alias, moduleName, memberName)
+		}
+		if view.project == nil {
+			return nil, fmt.Errorf("%w: project metadata unavailable for %s", ErrUnknownProjectReference, alias)
+		}
+		var err error
+		current, err = current.ReferencedResolver(alias)
+		if err != nil {
+			return nil, fmt.Errorf("reference path %s: %w", alias, err)
+		}
+	}
+	return nil, ErrUnknownProjectReference
+}
+
 // ResolveQualifiedTypePath resolves a type through an explicit chain of project
 // reference aliases. For A -> B -> C, aliases must be ["B", "C"]; the final
 // module and type are resolved in C's own export view. The returned symbol
