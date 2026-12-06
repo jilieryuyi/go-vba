@@ -17,8 +17,8 @@ Added `internal/semantic/bindings.go`:
 
 Integrated the table into `ProjectAnalysis` and `AnalyzeProjectSemantics`:
 
-- Lexical bindings from declaration expressions and statement bodies are recorded.
-- Qualified project-reference member expressions are bound after the reference resolver has been built.
+- Lexical bindings from module/procedure declaration expressions and statement bodies are recorded.
+- Qualified project-reference member expressions are bound after the reference resolver has been built, including declaration initializers, parameter defaults, enum values, array bounds, and local declarations.
 - The final symbol is retained by pointer, preserving the declaration project's identity.
 
 ## Regression coverage
