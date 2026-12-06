@@ -686,7 +686,9 @@ func (c *EvaluationContext) DeclareVariable(name string, initial runtime.Variant
 	if c == nil {
 		return ErrInvalidAssignment
 	}
-	if err := c.ensureOpen(); err != nil { return err }
+	if err := c.ensureOpen(); err != nil {
+		return err
+	}
 	return c.Variables.Declare(name, initial, false)
 }
 
@@ -702,7 +704,9 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
-	if err := c.ensureOpen(); err != nil { return runtime.Variant{}, err }
+	if err := c.ensureOpen(); err != nil {
+		return runtime.Variant{}, err
+	}
 	if c.Variables == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
