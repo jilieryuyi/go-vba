@@ -157,6 +157,7 @@ type EvaluationContext struct {
 	classInstances           []*classInstance
 	pendingFrameCleanup      []*Environment
 	pendingVariantCleanup    []runtime.Variant
+	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
 	pendingLValueCleanup     []runtime.Variant
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
