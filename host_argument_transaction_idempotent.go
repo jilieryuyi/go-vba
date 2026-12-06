@@ -2,6 +2,7 @@ package govba
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -66,29 +67,84 @@ func (r HostArgumentTransactionOperationRequest) Begin(
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	result, err := coordinator.BeginHostArgumentTransaction(
-		ctx, r.DomainIdentity, append([]HostArgumentLocation(nil), r.Locations...),
+	result, err := callIdempotentCoordinatorBegin(
+		ctx, coordinator, r.DomainIdentity, append([]HostArgumentLocation(nil), r.Locations...),
 		r.OperationID, r.Fingerprint,
 	)
 	if err != nil {
-		return HostArgumentTransactionBeginResult{}, err
+		return HostArgumentTransactionBeginResult{}, closeRejectedIdempotentTransaction(result.Transaction, err)
 	}
-	if result.Resolution.OperationID != r.OperationID || result.Resolution.Fingerprint != r.Fingerprint {
-		return HostArgumentTransactionBeginResult{}, fmt.Errorf("%w: coordinator returned a resolution for a different operation", ErrInvalidHostArgumentTransaction)
+	validationErr := validateIdempotentBeginResult(r, result)
+	if validationErr != nil {
+		return HostArgumentTransactionBeginResult{}, closeRejectedIdempotentTransaction(result.Transaction, validationErr)
+	}
+	return result, nil
+}
+
+func validateIdempotentBeginResult(request HostArgumentTransactionOperationRequest, result HostArgumentTransactionBeginResult) error {
+	if result.Resolution.OperationID != request.OperationID || result.Resolution.Fingerprint != request.Fingerprint {
+		return fmt.Errorf("%w: coordinator returned a resolution for a different operation", ErrInvalidHostArgumentTransaction)
 	}
 	switch result.Resolution.State {
 	case HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided:
 		if isNilInterface(result.Transaction) {
-			return HostArgumentTransactionBeginResult{}, fmt.Errorf("%w: non-terminal idempotent Begin returned no transaction", ErrInvalidHostArgumentTransaction)
+			return fmt.Errorf("%w: non-terminal idempotent Begin returned no transaction", ErrInvalidHostArgumentTransaction)
 		}
 	case HostArgumentTransactionResolutionCommitted, HostArgumentTransactionResolutionAborted, HostArgumentTransactionResolutionUnknown:
 		if !isNilInterface(result.Transaction) {
-			return HostArgumentTransactionBeginResult{}, fmt.Errorf("%w: terminal or unknown idempotent Begin returned a transaction handle", ErrInvalidHostArgumentTransaction)
+			return fmt.Errorf("%w: terminal or unknown idempotent Begin returned a transaction handle", ErrInvalidHostArgumentTransaction)
 		}
 	default:
-		return HostArgumentTransactionBeginResult{}, fmt.Errorf("%w: coordinator returned invalid resolution state %q", ErrInvalidHostArgumentTransactionState, result.Resolution.State)
+		return fmt.Errorf("%w: coordinator returned invalid resolution state %q", ErrInvalidHostArgumentTransactionState, result.Resolution.State)
 	}
-	return result, nil
+	return nil
+}
+
+func callIdempotentCoordinatorBegin(
+	ctx context.Context,
+	coordinator HostArgumentTransactionIdempotentCoordinator,
+	domain string,
+	locations []HostArgumentLocation,
+	operationID HostArgumentTransactionOperationID,
+	fingerprint string,
+) (result HostArgumentTransactionBeginResult, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			result = HostArgumentTransactionBeginResult{}
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("%w: idempotent Begin panicked: %w", ErrInvalidHostArgumentTransaction, cause)
+			} else {
+				err = fmt.Errorf("%w: idempotent Begin panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+			}
+		}
+	}()
+	return coordinator.BeginHostArgumentTransaction(ctx, domain, locations, operationID, fingerprint)
+}
+
+// A coordinator may return a partially initialized handle together with an
+// error, or an invalid handle/resolution pair. The caller owns that returned
+// handle and must close it before rejecting the response.
+func closeRejectedIdempotentTransaction(tx HostArgumentTransaction, cause error) error {
+	if isNilInterface(tx) {
+		return cause
+	}
+	var closeErr error
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				if panicErr, ok := recovered.(error); ok {
+					closeErr = fmt.Errorf("close rejected idempotent transaction panicked: %w", panicErr)
+				} else {
+					closeErr = fmt.Errorf("close rejected idempotent transaction panicked: %v", recovered)
+				}
+			}
+		}()
+		closeErr = tx.Close()
+	}()
+	if closeErr != nil {
+		closeErr = fmt.Errorf("close rejected idempotent transaction: %w", closeErr)
+	}
+	return errors.Join(cause, closeErr)
 }
 
 func sampleIdempotentCoordinatorIdentity(coordinator HostArgumentTransactionCoordinator) (identity string, err error) {
