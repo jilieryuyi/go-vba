@@ -13653,3 +13653,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 测试提交：`bdd89056041bca2c38e5c9da373a675f10d1d36e`；开发记录：`9f283181f5dd6b85ec42b347ec76abc4d03a40d9`。
 - 尚未执行 gofmt/go test/race/vet；没有真实 Runner 结果。
 - 下一步细分 fake 引用身份，确保能证明失败的是索引快照而非调用临时引用。
+
+
+---
+
+## 2026-12-07 continuation — Indexed ByRef failed-reference identity
+
+- Fake Automation reference now tracks Clone IDs; transient Release failure is targeted at the last acquired reference at the panic boundary and its identity is asserted after unwind.
+- This relies on current clone-order assumptions and remains unexecuted; audit ordering or introduce a dedicated test seam before treating identity as definitive.
+- Commit: `f8b44da9420cc48029ac8142766bad99cd9ec748`; devlog: `d02ad6f570868e6b77e34c5faeab799a4125593e`.
