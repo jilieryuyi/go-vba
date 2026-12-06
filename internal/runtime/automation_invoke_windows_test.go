@@ -387,31 +387,3 @@ func TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown(t *testi
 	}
 }
 
-func TestCloseAutomationValueReferencesContinuesAfterReleaseFailure(t *testing.T) {
-	originalRelease := nativeCOMReleaseCall
-	defer func() { nativeCOMReleaseCall = originalRelease }()
-
-	vtable := [3]uintptr{1, 2, 3}
-	firstObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
-	secondObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
-	firstPointer := uintptr(unsafe.Pointer(&firstObject[0]))
-	secondPointer := uintptr(unsafe.Pointer(&secondObject[0]))
-	first := &NativeAutomationDispatchReference{pointer: firstPointer}
-	second := &NativeAutomationUnknownReference{pointer: secondPointer}
-	calls := 0
-	nativeCOMReleaseCall = func(_, pointer uintptr) {
-		calls++
-		if pointer == secondPointer {
-			// Release itself has no HRESULT; this seam only verifies that the
-			// cleanup walker reaches both wrappers and remains idempotent.
-		}
-	}
-	value := AutomationValue{VARTYPE: AutomationVTArray|AutomationVTVariant, Bounds: []ArrayBound{{Lower: 0, Upper: 1}}, Value: []AutomationValue{
-		{VARTYPE: AutomationVTDispatch, Value: first},
-		{VARTYPE: AutomationVTUnknown, Value: second},
-	}}
-	if err := closeAutomationValueReferences(value); err != nil { t.Fatal(err) }
-	if calls != 2 || first.Pointer() != 0 || second.Pointer() != 0 {
-		t.Fatalf("release calls=%d first=%#x second=%#x, want 2 and both closed", calls, first.Pointer(), second.Pointer())
-	}
-}
