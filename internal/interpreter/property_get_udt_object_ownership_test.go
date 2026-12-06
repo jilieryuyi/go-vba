@@ -316,3 +316,79 @@ func TestPropertyGetUDTAssignmentReleasesDisplacedNestedObjectOwnership(t *testi
 		t.Fatalf("replacement UDT references unbalanced: AddRef=%d Release=%d", newState.clones, newState.releases)
 	}
 }
+
+// A handled VBA error after assignment must not release the destination's
+// newly retained object graph or restore the displaced value.
+func TestPropertyGetUDTAssignmentSurvivesSubsequentResumeNextError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	holderModule := &ast.Module{
+		Name: "PropertyGetUDTResumeNextOwnershipHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mRecord", Type: variantType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Record", ReturnType: variantType, Body: parseStatementsForContext("Record = mRecord")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Record", Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mRecord = value")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &environmentOwnedObjectState{}
+	nested := runtime.UserDefinedValueWithIdentity("ResumeNextNested", "property-get-resume-next-nested", map[string]runtime.Variant{
+		"Child": runtime.ObjectValue(&environmentOwnedObject{state: state}),
+	})
+	record := runtime.UserDefinedValueWithIdentity("ResumeNextRecord", "property-get-resume-next-record", map[string]runtime.Variant{
+		"Direct": runtime.ObjectValue(&environmentOwnedObject{state: state}),
+		"Nested": nested,
+	})
+	if err := ctx.DeclareVariable("sourceRecord", record); err != nil {
+		t.Fatalf("declare source UDT: %v", err)
+	}
+	if err := ctx.DeclareVariable("copied", runtime.Empty()); err != nil {
+		t.Fatalf("declare destination Variant: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New PropertyGetUDTResumeNextOwnershipHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Record = sourceRecord")); err != nil {
+		t.Fatalf("initialize holder UDT property: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\ncopied = holder.Record\nErr.Raise 778")); err != nil {
+		t.Fatalf("execute assignment and handled follow-up error: %v", err)
+	}
+	if live := state.clones - state.releases; live != 6 {
+		t.Fatalf("live UDT object references after handled error = %d (AddRef=%d Release=%d); want source + property + destination for two leaves", live, state.clones, state.releases)
+	}
+	result, err := ctx.Evaluate(parseExpressionForContext("copied"))
+	if err != nil {
+		t.Fatalf("read destination after handled error: %v", err)
+	}
+	fields, err := result.Fields()
+	if err != nil {
+		t.Fatalf("read destination UDT fields: %v", err)
+	}
+	if _, err := fields["Direct"].Object(); err != nil {
+		t.Fatalf("read direct destination object after handled error: %v", err)
+	}
+	nestedFields, err := fields["Nested"].Fields()
+	if err != nil {
+		t.Fatalf("read nested destination UDT after handled error: %v", err)
+	}
+	if _, err := nestedFields["Child"].Object(); err != nil {
+		t.Fatalf("read nested destination object after handled error: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
+		t.Fatalf("release inspection copy: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("UDT assignment/error recovery references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
