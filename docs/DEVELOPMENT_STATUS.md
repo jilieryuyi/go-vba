@@ -14505,3 +14505,7 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 明确限制：单进程、单实例/路径；不支持多个进程/多个实例并发写同一路径，也不能独立保证与外部 Office Host 发布原子耦合。Windows 跳过目录 Sync，需真实 Windows Runner 验证。
 - 提交：文件后端 `38d32c80`；Rename 提交点修复 `d0154d92`；测试 `e9c481a9`、`61224996`；开发日志 `ab033ff9`。
 - 当前容器虽有 Go 1.23.2，但无法直接访问 GitHub 克隆仓库；尚未在完整仓库执行 gofmt/go test/race/vet。CI Runner 是否实际运行仍需检查。
+
+
+- 后续优化：文件后端重复 Reserve 在精确 ID/fingerprint 已存在时直接返回，不再重写完整快照（`53f734dc`）。同步修正恢复协议文档的状态图，明确普通 CAS 不允许任何进入 Aborted 的路径，并补充文件后端的实际能力边界（`7057d107`）。
+- 对新文件后端实现与测试源码执行了 Go 1.23.2 `gofmt` 语法/格式检查镜像；由于无法从当前容器访问 GitHub 克隆完整仓库，仍未执行完整仓库 `go test ./...`、race 或 vet。
