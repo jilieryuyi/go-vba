@@ -131,3 +131,108 @@ func TestPropertyGetObjectPassedByValThenClearedByNestedByRefKeepsPropertyRefere
 		t.Fatalf("source kind = %s; want Object", sourceValue.Kind())
 	}
 }
+
+// A Property Get result passed ByVal and then forwarded ByRef to a nested
+// procedure must release every temporary when that nested procedure clears
+// its parameter and raises a VBA error. The property's backing field survives.
+func TestPropertyGetObjectByValNestedByRefErrorReleasesTemporaries(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+
+	holder := &ast.Module{
+		Name: "ByValPropertyGetErrorHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "Value",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = value"),
+			},
+		},
+	}
+	helpers := &ast.Module{
+		Name: "ByValPropertyGetErrorHelpers",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ClearAndRaiseObject",
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext(
+					"Set value = Nothing\n" +
+						"Err.Raise 756, \"property.get.byval.byref\", \"nested ByRef consumer failed\"",
+				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ForwardPropertyObject",
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("ClearAndRaiseObject value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(holder); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	if err := ctx.RegisterModule(helpers); err != nil {
+		t.Fatalf("register helper module: %v", err)
+	}
+
+	state := &environmentOwnedObjectState{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ByValPropertyGetErrorHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("owner", instance); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {
+		t.Fatalf("declare continuation marker: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set owner.Value = sourceObject")); err != nil {
+		t.Fatalf("set holder property: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"ForwardPropertyObject owner.Value\n" +
+			"continued = 1",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle nested ByRef failure: %v", err)
+	}
+	if value, err := ctx.Resolve("continued"); err != nil {
+		t.Fatalf("resolve continuation marker: %v", err)
+	} else if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("caller continuation marker = %v, %v; want 1", got, valueErr)
+	}
+	assertErrMetadata(t, ctx, 756, "nested ByRef consumer failed", "property.get.byval.byref")
+	assertProcedureFrameRestored(t, ctx)
+
+	// Only the source variable and holder field retain the object. The
+	// Property Get result, outer ByVal slot, and nested ByRef slot are gone.
+	if live := state.clones - state.releases; live != 2 {
+		t.Fatalf("live object references after nested ByRef failure = %d (AddRef=%d Release=%d); want source + holder field only", live, state.clones, state.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("nested ByRef failure left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
