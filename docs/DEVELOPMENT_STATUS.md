@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — ByRef alias activation boundary
+
+- Confirmed source-level ByRef binding uses `Environment.BindReference`: the callee frame borrows the caller's cell and must not acquire or release ownership of the caller's indexed l-value snapshots.
+- Added a regression test forwarding an indexed Host proxy from a caller activation into a nested callee activation. Closing the callee leaves the proxy usable; closing the caller releases its snapshot.
+- Clarified `runtime.ArgumentReferenceLease`: it is invocation-scoped, released before the Host procedure API returns (including failure/panic paths), and is not a cross-call retention contract.
+- Commits: `bba74b33` (ByRef alias lifetime test), `2a9672d1` (Host lease contract), `66abc83d` (devlog).
+- Not execution-verified; no Go/race/vet/Windows Automation pass is claimed.
+- Next: audit array-element, UDT-field, class-member, and registered external-property ByRef proxies for consistent activation ownership, then test multi-depth forwarding.
+
+---
+
 ## 2026-12-06 continuation — procedure-activation-scoped l-value cleanup
 
 - Indexed l-value snapshots now attach to the active `Environment` (normally the current procedure activation) rather than always living until EvaluationContext teardown.
