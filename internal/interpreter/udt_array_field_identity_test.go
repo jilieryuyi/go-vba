@@ -224,3 +224,83 @@ UpdateItems target.Items
 		t.Fatalf("ByRef writeback nested value = %d, %v; want 99", got, err)
 	}
 }
+
+// Rejection must preserve an already allocated destination array, not merely
+// leave an unallocated field untouched.
+func TestUDTArrayFieldAssignmentRejectsForeignNestedIdentityWithoutReplacingExistingArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "UDTArrayFieldIdentityPreserveExisting",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{{Name: "Leaf", Type: udtType("LeafRecord")}}},
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{{Name: "Items", Type: udtType("ItemRecord"), IsArray: true}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "target", Type: udtType("ContainerRecord")},
+				{Name: "sourceItems", Type: udtType("ItemRecord"), IsArray: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReDim target.Items(2 To 2)\ntarget.Items(2).Leaf.Value = 314")); err != nil {
+		t.Fatalf("initialize existing destination array: %v", err)
+	}
+
+	foreignLeaf := runtime.UserDefinedValueWithIdentity(
+		"LeafRecord", "{FOREIGN-PROJECT}.leafrecord",
+		map[string]runtime.Variant{"Value": runtime.Long(17)},
+	)
+	item := runtime.UserDefinedValueWithIdentity(
+		"ItemRecord", ctx.userTypeIdentity("ItemRecord"),
+		map[string]runtime.Variant{"Leaf": foreignLeaf},
+	)
+	foreignArray, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, item)
+	if err != nil {
+		t.Fatalf("construct foreign nested UDT array: %v", err)
+	}
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	sourceCell, err := state.variables.findVariable("sourceItems")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Model a legacy/host value that bypassed source-cell type validation.
+	sourceCell.value = foreignArray.Clone()
+
+	err = ctx.ExecuteModule(module.Name, parseStatementsForContext("target.Items = sourceItems"))
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("whole UDT array field assignment = %v, want ErrUDTTypeMismatch", err)
+	}
+
+	target, err := state.variables.Get("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := target.Field("Items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := stored.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0].Lower != 2 || bounds[0].Upper != 2 {
+		t.Fatalf("failed assignment changed destination bounds: got %v, want [{2 2}]", bounds)
+	}
+	retained, err := stored.ArrayAt([]int64{2})
+	if err != nil {
+		t.Fatalf("read retained destination element: %v", err)
+	}
+	leaf, err := retained.Field("Leaf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := leaf.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 314 {
+		t.Fatalf("failed assignment changed retained nested value = %v, %v; want 314", value, valueErr)
+	}
+}
