@@ -169,3 +169,19 @@ go test -race ./...
 - `2228677` 验证循环引用图中的 resolver 身份复用。
 - `59cb58a` 将传递引用类型描述符加入身份索引。
 - `1b52390` 验证传递 UDT 描述符及字段元数据。
+
+## 循环 Project Reference 图的两阶段构建
+
+专项测试暴露出一个真实缺口：递归构建时虽然先缓存了 Resolver，但根项目的 ExportView 尚未创建；因此 A -> B -> A 的反向边无法获得 A 的导出快照，`ReferencedResolver("FirstAlias")` 会丢失回到根项目的别名。
+
+修复采用两阶段构建：
+
+1. 每个项目进入递归时立即创建并缓存自己的 ExportView，使循环边可以引用同一个快照与 Resolver。
+2. 整个引用图收集完成后，先按 ProjectIdentity 排序，为所有项目安装直接引用 Scope 并重新绑定声明；再进行第二遍 TypeRegistry 构建。这样 B 的描述符不会在 A 的导入 Scope 尚未就绪时提前生成。
+
+扩展循环回归测试：A、B 双向引用，各自导出一个 Public Enum；验证 Resolver 身份复用，以及从 A -> B -> A 的反向边仍能解析 A 的导出类型。
+
+提交：
+- `6a896de` 循环引用图改为两阶段构建。
+- `9c6bf48` 确保所有 Scope 绑定完成后才构建 Registry。
+- `015106a` 验证循环引用两端的导出类型解析。
