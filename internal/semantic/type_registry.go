@@ -144,7 +144,62 @@ func NewTypeRegistry() *TypeRegistry {
 	}
 }
 
-// Register adds a descriptor. Re-registering the same symbol identity is
+// sameResolvedTypeMetadata compares semantic identity without recursively
+// traversing Symbol scopes or external-library object graphs.
+func sameResolvedTypeMetadata(left, right ResolvedType) bool {
+	return left.Name == right.Name &&
+		left.Kind == right.Kind &&
+		left.Symbol == right.Symbol &&
+		left.ProjectIdentity == right.ProjectIdentity &&
+		left.ModuleName == right.ModuleName &&
+		left.ExternalLibrary == right.ExternalLibrary &&
+		left.ExternalType == right.ExternalType
+}
+
+func sameArrayTypeMetadata(left, right *ArrayTypeDescriptor) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+	if left.Rank != right.Rank || left.Dynamic != right.Dynamic ||
+		!sameResolvedTypeMetadata(left.Element, right.Element) ||
+		len(left.Bounds) != len(right.Bounds) {
+		return false
+	}
+	for index := range left.Bounds {
+		if left.Bounds[index] != right.Bounds[index] {
+			return false
+		}
+	}
+	return true
+}
+
+// sameTypeDescriptorMetadata defines registry idempotence over stable semantic
+// metadata. AST expression anchors are compared structurally; Symbol and
+// typelib references are compared by identity, not by traversing their graphs.
+func sameTypeDescriptorMetadata(left, right TypeDescriptor) bool {
+	if left.Identity != right.Identity ||
+		!sameResolvedTypeMetadata(left.Resolved, right.Resolved) ||
+		left.Symbol != right.Symbol ||
+		len(left.Fields) != len(right.Fields) {
+		return false
+	}
+	for index := range left.Fields {
+		a, b := left.Fields[index], right.Fields[index]
+		if a.Name != b.Name || a.Index != b.Index ||
+			!sameResolvedTypeMetadata(a.Type, b.Type) ||
+			a.TypeResolved != b.TypeResolved ||
+			a.ResolutionError != b.ResolutionError ||
+			a.StorageKind != b.StorageKind ||
+			!sameArrayTypeMetadata(a.Array, b.Array) ||
+			a.FixedLength != b.FixedLength ||
+			!reflect.DeepEqual(a.FixedLengthExpression, b.FixedLengthExpression) {
+			return false
+		}
+	}
+	return true
+}
+
+// Register adds a descriptor. Re-registering identical semantic metadata is
 // idempotent; a conflicting descriptor with the same identity is rejected.
 func (r *TypeRegistry) Register(descriptor TypeDescriptor) error {
 	if r == nil {
@@ -166,9 +221,7 @@ func (r *TypeRegistry) Register(descriptor TypeDescriptor) error {
 		return err
 	}
 	if existing, ok := r.byIdentity[key]; ok {
-		if existing.Symbol == descriptor.Symbol &&
-			reflect.DeepEqual(existing.Resolved, descriptor.Resolved) &&
-			reflect.DeepEqual(existing.Fields, descriptor.Fields) {
+		if sameTypeDescriptorMetadata(existing, descriptor) {
 			return nil
 		}
 		return fmt.Errorf("%w: identity collision for %s", ErrInvalidTypeIdentity, descriptor.Resolved.Name)
