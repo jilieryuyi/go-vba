@@ -14012,3 +14012,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 新增 TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause，验证 snapshotHostArgumentTransactions 返回的错误可通过 errors.Is 识别原始 panic cause。
 - 代码提交：运行时 83b0c6d1b449905eb58c0dd420f83bcc26431f29；测试 bb7a545466aa51977d502dd4ade00b171e1530da；开发记录 51568a155018f666a393d48101fa5aff98ee9307。
 - 尚未获得真实 Go 测试执行结果；不得将提交视为测试通过。下一步继续统一 Host Adapter 能力边界的 panic/error cause 语义，并恢复 CI Runner 后执行全量验证。
+
+
+## 2026-12-07 continuation — transaction descriptor panic cause preservation
+
+- 修复 sampleHostArgumentTransactionDescriptor：保留原有 HostArgumentCapabilityPanicError 类型诊断，同时通过 errors.Join 将 error 型 panic 的原始 cause 纳入错误链。
+- 新增 TestSnapshotHostArgumentTransactionsPreservesDescriptorPanicCause，覆盖 errors.Is 原始 cause 与 errors.As 能识别能力 panic 类型。
+- 代码提交：578e6eac2299d409b0caf7d909005279d190e59b；测试 c4f52b650539b1a611e992a4f7252e399f0083f3；开发记录 e726175647b31fc14c9eea3715f4bbc3b6a49f56。
+- 尚未获得可执行 Go 测试的 CI Runner；此变更仍待自动化验证。
