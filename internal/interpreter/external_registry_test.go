@@ -4303,3 +4303,49 @@ func TestCoClassFactoryRequiresExactIdentityForAmbiguousDefaultInterface(t *test
 		t.Fatalf("activation rejected exact interface identity evidence: %v", err)
 	}
 }
+
+func TestCoClassFactoryActivationCarriesAdditionalAndSourceInterfaceIdentities(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-ACTIVATION-MULTI}", Version: "1.0", LCID: "0"},
+		Name: "MultiInterfaceActivation",
+		Types: []typelib.Type{
+			{Name: "IPrimary", GUID: "{ACTIVATION-IID-PRIMARY}", Kind: typelib.KindDispatch},
+			{Name: "ISecondary", GUID: "{ACTIVATION-IID-SECONDARY}", Kind: typelib.KindInterface},
+			{Name: "IEvents", GUID: "{ACTIVATION-IID-EVENTS}", Kind: typelib.KindDispatch, SourceInterface: true},
+			{
+				Name: "Widget", GUID: "{ACTIVATION-CLSID-WIDGET}", Kind: typelib.KindCoClass,
+				ImplementedInterfaces: []typelib.ImplementedInterface{
+					{Reference: typelib.TypeReference{Name: "IPrimary"}, Default: true, DefaultVTable: true},
+					{Reference: typelib.TypeReference{Name: "ISecondary"}, Restricted: true},
+					{Reference: typelib.TypeReference{Name: "IEvents"}, Source: true},
+				},
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterTypeLibraryCoClassFactory(library, "Widget", "Vendor.MultiWidget", func(activation CoClassActivation) (runtime.Object, error) {
+		if len(activation.ImplementedInterfaces) != 2 {
+			t.Fatalf("implemented interface metadata = %#v, want 2 interfaces", activation.ImplementedInterfaces)
+		}
+		if activation.ImplementedInterfaces[0].Name != "IPrimary" ||
+			!activation.ImplementedInterfaces[0].Default ||
+			!activation.ImplementedInterfaces[0].DefaultVTable {
+			t.Fatalf("default interface metadata = %#v", activation.ImplementedInterfaces[0])
+		}
+		if activation.ImplementedInterfaces[1].Name != "ISecondary" ||
+			!activation.ImplementedInterfaces[1].Restricted {
+			t.Fatalf("additional interface metadata = %#v", activation.ImplementedInterfaces[1])
+		}
+		if len(activation.SourceInterfaces) != 1 ||
+			activation.SourceInterfaces[0].Name != "IEvents" ||
+			!activation.SourceInterfaces[0].Source {
+			t.Fatalf("source interface metadata = %#v", activation.SourceInterfaces)
+		}
+		return &coclassFactoryTestObject{typeName: "IPrimary"}, nil
+	}); err != nil {
+		t.Fatalf("register multi-interface CoClass factory: %v", err)
+	}
+	if _, err := ctx.Resolve("__new_class__:Vendor.MultiWidget"); err != nil {
+		t.Fatalf("activate multi-interface CoClass: %v", err)
+	}
+}
