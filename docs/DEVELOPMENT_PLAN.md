@@ -1,3 +1,12 @@
+## 2026-12-06 — Exit Do / Exit For target selection across nested scopes
+
+- [x] Cover Exit Do from nested With scopes inside an outer For Each.
+- [x] Cover Exit For from nested With scopes inside For Each and assert only the nearest counted For exits.
+- [x] Assert receiver-stack cleanup, enumerator preservation, exact iteration counts, and post-loop continuation.
+- [ ] Execute focused interpreter tests and full Go 1.23 test/vet suites on an allocated runner.
+
+---
+
 ## 2026-12-06 — Exit Do through nested With inside For Each
 
 - [x] Add a nested With / Do / For Each Exit Do regression.
