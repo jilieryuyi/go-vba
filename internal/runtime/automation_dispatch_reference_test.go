@@ -219,4 +219,19 @@ func TestAutomationDispatchReferenceSetReportsCompensationFailure(t *testing.T) 
 	if first.writes != 2 || second.writes != 1 {
 		t.Fatalf("write attempts = (%d, %d), want (2, 1)", first.writes, second.writes)
 	}
+	if err := set.RetryCompensation(); err != nil {
+		t.Fatalf("retry failed compensation: %v", err)
+	}
+	if got, _ := firstValue.Int64(); got != 1 {
+		t.Fatalf("first caller value after compensation retry = %d, want original value 1", got)
+	}
+	if first.writes != 3 {
+		t.Fatalf("first reference writes after retry = %d, want 3", first.writes)
+	}
+	if err := set.RetryCompensation(); err != nil {
+		t.Fatalf("idempotent compensation retry: %v", err)
+	}
+	if first.writes != 3 {
+		t.Fatalf("completed compensation repeated: writes=%d, want 3", first.writes)
+	}
 }
