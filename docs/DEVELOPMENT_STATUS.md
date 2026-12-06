@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — nested COM release retry granularity
+
+- Added a nested SAFEARRAY-shaped AutomationValue graph regression with two interface wrappers and deliberately different Release outcomes.
+- The test verifies that a successful nested IDispatch release is not repeated when a sibling IUnknown release fails and is retried later through AutomationResourceScope.
+- This strengthens the object-graph rollback contract: retries may revisit the graph, but each wrapper's successful Close remains idempotent and only outstanding ownership is released.
+- Windows/amd64 execution remains unverified because current Actions jobs expose no step/log details.
+
+
 ## 2026-12-06 continuation — Invoke-result SAFEARRAY partial decode ownership
 
 - Added a regression for a SAFEARRAY decode that succeeds for the first element and fails on the second. It asserts both temporary element VARIANTs are cleared while the source SAFEARRAY is not destroyed; the containing native result VARIANT remains its sole owner.
