@@ -982,7 +982,7 @@ func (p *Parser) parseOnErrorStatement() ast.Statement {
 	if target.Kind == token.Minus && p.peekN(1).Kind == token.IntegerLiteral && p.peekN(1).Lexeme == "1" {
 		p.advance()
 		end := p.advance()
-		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end.Span.End}}, Mode: ast.OnErrorDisable}
+		return &ast.OnErrorStatement{NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end.Span.End}}, Mode: ast.OnErrorReset}
 	}
 	if target.Kind != token.Identifier && target.Kind != token.IntegerLiteral {
 		p.errorAt(target, diagPAR145, "expected label or 0 after On Error GoTo")
