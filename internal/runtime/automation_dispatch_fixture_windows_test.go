@@ -1039,7 +1039,7 @@ func TestNativeIDispatchInvokeScalarBSTRResultVariantClearFailureCanRetry(t *tes
 	var scope AutomationResourceScope
 	got, err := dispatch.Invoke(call, &scope)
 	if err != nil { t.Fatalf("Invoke: %v (fixture: %v)", err, state.err) }
-	if text, err := got.StringValue(); err != nil || text != "native invoke result" {
+	if text, err := got.Text(); err != nil || text != "native invoke result" {
 		t.Fatalf("Invoke result = %q, err=%v", text, err)
 	}
 	calls := 0
