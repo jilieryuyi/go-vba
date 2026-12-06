@@ -163,8 +163,9 @@ func (reference *NativeAutomationDispatchReference) Pointer() uintptr {
 }
 
 // Close releases the owned COM reference with IUnknown::Release. A failed
-// Release lookup leaves the reference retryable. Concurrent or re-entrant
-// calls return ErrNativeAutomationReferenceCloseInProgress.
+// Release lookup leaves the reference retryable. Registration in progress
+// returns ErrNativeAutomationReferenceRegistrationInProgress; concurrent or
+// re-entrant calls return ErrNativeAutomationReferenceCloseInProgress.
 func (reference *NativeAutomationDispatchReference) Close() error {
 	if reference == nil {
 		return nil
