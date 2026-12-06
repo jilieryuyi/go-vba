@@ -69,3 +69,15 @@
 - 修正路径拼接，避免循环闭合节点在错误信息中重复两次。
 
 该变更没有改变已有的 staging-map 原子导入策略。当前尚未获得本地测试或 GitHub Actions 的执行结果，不能据此认定测试通过。
+
+
+## 跨 Project 循环与失败重试覆盖
+
+新增提交 `09b0518`：`TestImportReferencedUserTypeGraphRejectsCrossProjectCycleAtomically` 构造 A、B 两个互相添加 Project Reference 的项目，分别声明 Public `ARecord` 与 `BRecord`，字段跨项目反向引用。测试要求诊断包含完整的 `Types.ARecord`、`Types.BRecord` 路径，并验证正式运行时没有残留类型或身份。
+
+新增提交 `c045950`：`TestImportReferencedUserTypeGraphCanRetryAfterDependencyIsAdded` 首次导入因缺少依赖而失败，确认无部分注册；随后在引用项目中补充缺失 UDT，再使用同一个 resolver 重试，要求完整图成功注册且嵌套类型身份来自正确的 Project/Module。
+
+CI 状态：
+- `09b0518` 对应 Actions Run #10703，Go 1.23 与 Windows Native Automation 两个 Job 均失败；job steps 未提供，日志接口返回 BlobNotFound，无法判定失败原因。
+- `c045950` 查询时未发现对应 Actions run。
+- 当前没有可用的本地 Go 测试结果。上述新增测试仍待可靠执行验证。
