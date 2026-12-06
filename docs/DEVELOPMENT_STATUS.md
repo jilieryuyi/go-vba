@@ -12244,3 +12244,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commit: bbd386f42e2647d511c23a2d486e0c60ccff181b.
 - Verification: no workflow run was returned immediately after the commit. Prior run 47590718662 had failed jobs without steps/logs; do not claim tests passed.
 - Remaining: exercise the full dispatch/marshalling path and restore actionable CI diagnostics.
+
+
+## 2026-12-06 — Identity-aware external dispatch execution regression
+
+- Extended TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers to invoke the selected member through invokeRegisteredExternalMember for each host identity, not merely inspect registeredExternalMember output.
+- The fake host records DispatchRequest and returns its LibraryName. Assertions cover selected library, per-library DISPID (101 / 202), and returned Variant text.
+- Commit: 17a5848e57806ed05c46cf4c8b6e6300edb3a345.
+- GitHub Actions run 47591120253 was queued at initial inspection. Test result is pending; no pass is claimed.
