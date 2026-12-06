@@ -64,3 +64,12 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - Updated registration, transactional preflight, and commit paths consistently.
 - This correction is necessary for identity-qualified dispatch to find the binding after the TypeIdentity graph has selected the correct declaration.
 - Commit: `7fad6d5b`.
+
+## CoClass multi-interface metadata and ambiguity-aware lookup
+
+- Added `ExternalDefaultInterfaceIdentity` and `ExternalImplementedInterfaceIdentities` so adapters can retrieve a CoClass's canonical default interface and all additional non-source interfaces without relying on names.
+- The implemented-interface result puts the default interface first, then preserves Type Library declaration order for additional interfaces. Source interfaces remain separately queryable through `ExternalSourceInterfaceIdentities`.
+- Added `ExternalTypeDefinitionIdentitiesByName`, `ExternalTypeDefinitionsByName`, and strict `ExternalTypeDefinitionByName`. The strict singular API fails closed when multiple declarations share a VBA-visible name; the legacy accessor remains for compatibility.
+- Registration now rejects duplicate canonical TypeIdentity values even when declarations use different names, and preflight rejects identities already present in the target project context before mutating any registry.
+- Added regressions for CoClass default/additional/source interfaces, ambiguous name lookup, defensive snapshots, and duplicate canonical identity atomicity.
+- Commits: `9a2b5377`, `7ce4d94d`, `1d3f8cbb`, `b40b20c2`, `2116f304`, `c4e63ab7`.
