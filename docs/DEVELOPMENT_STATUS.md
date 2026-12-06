@@ -1,5 +1,15 @@
 
 
+## 2026-12-06 continuation — retryable Automation cleanup obligations
+
+- Changed `AutomationResource.Close` so a failed cleanup no longer marks the resource completed or discards its callback. Successful cleanup is still exactly-once; failed cleanup remains retryable. The callback is serialized under the resource mutex to prevent concurrent duplicate release.
+- Changed `AutomationResourceScope.Close` to retain resources whose cleanup failed and retry them on a later Close call, while continuing to release the other resources in reverse registration order. Concurrent callers still wait for an in-progress close. Failed cleanup for a resource registered after the scope is closed is also retained for a subsequent retry, including when a Close is concurrently finishing.
+- Added portable tests for resource-level retry, scope-level retry, successful resources not being released twice, continued release of other resources, and failed late-registration cleanup remaining reachable.
+- Code commits: `886c2692` (retry semantics), `07d90244` (retry tests), `330082d4` (contract comments), `7df4ca69` (late-resource retention), `13a7885b` (late-resource retry test).
+- Workflow run `47595599636` for the first resource retry commit failed both Go 1.23 jobs with `steps=null` and no logs URL, matching the earlier runner diagnostics. No local test run was performed. The follow-up late-registration test commit has no run visible yet. Treat this batch as unverified pending executable CI/local test results.
+- Next: inspect for lock/reentrancy risks in cleanup callbacks and test concurrent failed-close/retry behavior. Then continue native SAFEARRAY bounds and SafeArrayDestroy retry coverage. Keep GoVBA focused on the VBA runtime; Office integration remains an adapter to the user's existing Go Office kernel.
+
+
 ## 2026-12-06 continuation — partial SAFEARRAY decoding and insertion cleanup
 
 - Strengthened `TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFailure` (commit `8b8c20f4`). The native SAFEARRAY now has two elements: a valid VT_I4 first element and a VT_DISPATCH second element that the current decoder rejects. The assertion requires the failure to identify element index 1, proving the decoder has already copied an earlier element before failing. It also checks the nested IDispatch reference count before and after closing the Invoke result scope.
