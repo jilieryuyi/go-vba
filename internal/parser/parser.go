@@ -143,7 +143,28 @@ func (p *Parser) parsePrefix() ast.Expression {
 				return nil
 			}
 			p.advance()
-			return &ast.NewExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: name.Span.End}}, TypeName: name.Lexeme}
+			typeName := name.Lexeme
+			end := name.Span.End
+			// A project-qualified Class name may contain multiple reference
+			// aliases: New Lib.Widget or New FirstAlias.SecondAlias.Widget.
+			for p.peek().Kind == token.Dot {
+				dot := p.peek()
+				nextIndex := p.current + 1
+				if nextIndex >= len(p.tokens) {
+					break
+				}
+				next := p.tokens[nextIndex]
+				if next.Kind != token.Identifier && next.Kind != token.Keyword {
+					p.errorAt(next, diagPAR006, "expected class name component after dot")
+					break
+				}
+				p.advance() // dot
+				p.advance() // component
+				typeName += "." + next.Lexeme
+				end = next.Span.End
+				_ = dot
+			}
+			return &ast.NewExpression{NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: end}}, TypeName: typeName}
 		}
 	}
 	p.errorAt(t, diagPAR005, "expected expression")
