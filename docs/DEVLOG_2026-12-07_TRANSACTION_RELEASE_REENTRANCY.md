@@ -52,3 +52,7 @@ Found that iterating `AutomationResource.Disown` could partially transfer old cl
 ## Follow-up: concurrent Snapshot drain and CI runner diagnosis
 
 Added `TestAutomationOwnedValueCloseWaitsForAllConcurrentSnapshots`, covering two overlapping clone callbacks while Close defers source release until the final snapshot completes. Test commit: `c7eba266`. Further inspection of raw Jobs API for run `47683919985` shows both jobs had empty `steps`, `runner_id=0`, and empty `runner_name`, failing within 2–3 seconds; the run's artifact list is empty. This is evidence of no runner assignment, not evidence of a Go compilation/test failure. No local gofmt/test/race/vet has been run.
+
+## Follow-up: propagate owned VT_BYREF snapshot cleanup failures
+
+`AutomationValue.Validate` previously deferred `CloseOwnedAutomationValue(current)` for owned VT_BYREF snapshots but discarded the Release error. It now joins validation and cleanup errors, including base-type mismatch. `AutomationValueToVariant` now closes owned ByRef snapshots on type mismatch, validation failure, or conversion failure; successful conversion transfers the cloned references to the returned Variant for caller cleanup. Added `TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure` and `TestAutomationValueToVariantClosesOwnedByRefSnapshotOnTypeMismatch`. Commits: `8a25a1df`, `121d87bb`, `82d8de08`, `1c82ab58`. No local Go validation performed.
