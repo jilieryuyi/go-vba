@@ -4434,3 +4434,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `57ca58be8dd549b4382054544b41b08843287890`.
 - Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_READ_SKEW.md` (commit `52a924bf6bc45c11d073e521dbd894d4f8c91cdf`).
 - Adapter conformance test only; no production code changed. Runner-backed verification remains pending.
+
+
+## 2026-12-07 continuation — mixed scalar/array conflict atomicity
+
+- Added `TestHostProcedureMixedScalarArrayConflictPublishesNeitherStagedWrite` through `InvokePublicProcedureWithHostArguments`.
+- Two variants force a competing version change after VBA stages both an array replacement and scalar increment: scalar conflict and array conflict.
+- In either case Commit must conflict, the competing location must remain untouched by the failed transaction, and the non-conflicting staged location must also remain unchanged. Array value and metadata are checked together.
+- Test commit: `5733931fefa145db329955ae44d165804a92e9a6`; devlog: `docs/DEVLOG_2026-12-07_MIXED_TRANSACTION_CONFLICT_ATOMICITY.md` (commit `534abd1460d835bc4d1b10116dcf1031ceec211c`).
+- Matrix update: `5ad86cd4678485fac1f8785e4d7e3c998d64540f`.
+- Adapter test-double coverage only; no production code changed. Test execution remains unverified.
