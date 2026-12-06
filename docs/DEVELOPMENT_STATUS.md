@@ -14459,3 +14459,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 提交：状态字段 e2cf80b7；状态机约束 9e700332；回归测试 f5f8ce9a；开发记录 3d9733cd。
 - 持久化 Adapter 必须将该字段与状态转换原子持久化。迁移时，旧记录若 State=CommitDecided 必须视为标记为 true；无法证明来源的旧 Unknown 记录必须保守处理，不能擅自判定为 Aborted。
 - 尚未取得真实 Go Runner 执行结果；不宣称 gofmt、go test、race 或 vet 已通过。
+
+
+- 后续加固：Idempotent Begin 对 Coordinator 返回的状态进行一致性校验：Prepared/Aborted 不得携带提交决定；CommitDecided/Committed 必须携带提交决定；Unknown 可保留任一历史事实但不得携带事务句柄。新增缺失 CommitDecisionRecorded 的 Committed 响应拒绝测试。提交：0ab3b40a、5dcc7ccd、6817aa0e、ed1b94f3。
