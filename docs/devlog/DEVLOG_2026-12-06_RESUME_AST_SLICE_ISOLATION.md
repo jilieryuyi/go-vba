@@ -52,3 +52,10 @@ statements = append([]ast.Statement(nil), statements...)
 返回后验证恢复位置、两组语句切片及循环回调均仍属于调用方。
 
 本次变更是恢复状态生命周期的结构性整理，不改变 VBA 语法或错误处理策略。
+
+
+### 测试迁移说明
+
+恢复状态字段合并后，循环恢复测试统一通过
+`ctx.resumeState.loopContinuation` 检查与驱动回调，避免测试继续依赖已移除的旧字段。
+原有嵌套 For、For Each、Do 重入及回调重挂接测试仍保留原测试场景。
