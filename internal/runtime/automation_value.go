@@ -127,7 +127,7 @@ type AutomationValue struct {
 	Value any
 	Bounds []ArrayBound
 	// Reference is non-nil only for an explicit VT_BYREF descriptor.
-	Reference *AutomationReferenceCell
+	Reference AutomationReference
 }
 
 // Validate checks payload types, modifier combinations, array bounds and
