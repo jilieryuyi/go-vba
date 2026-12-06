@@ -197,3 +197,47 @@ func TestClassTerminateRunsOnceWhenCOMCleanupMustBeRetried(t *testing.T) {
 		t.Fatal("instance did not finish disposal after successful retry")
 	}
 }
+
+func TestClassInstanceDisposeContinuesAcrossEnvironmentFailures(t *testing.T) {
+	fieldState := &environmentOwnedObjectState{failNext: 1}
+	staticState := &environmentOwnedObjectState{}
+	fields := newCleanupTestEnvironment(t, fieldState)
+	static := newCleanupTestEnvironment(t, staticState)
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "MultiEnvironmentCleanupProbe"}},
+		fields: fields,
+		staticLocals: map[string]*Environment{"worker": static},
+	}
+
+	if err := instance.dispose(); err == nil {
+		t.Fatal("expected field COM Release failure")
+	}
+	if instance.disposed {
+		t.Fatal("instance marked disposed while field environment still owns a COM reference")
+	}
+	if instance.fields == nil {
+		t.Fatal("failed field environment was discarded instead of retained for retry")
+	}
+	if instance.staticLocals != nil {
+		t.Fatal("successfully closed Static environment was retained after another environment failed")
+	}
+	if fieldState.releases != 0 {
+		t.Fatalf("successful field releases before retry = %d, want 0", fieldState.releases)
+	}
+	if staticState.releases != 1 {
+		t.Fatalf("Static COM releases despite field failure = %d, want 1", staticState.releases)
+	}
+
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("retry dispose: %v", err)
+	}
+	if !instance.disposed || instance.fields != nil || instance.staticLocals != nil {
+		t.Fatal("retry did not finish disposal of all owned environments")
+	}
+	if fieldState.releases != 1 {
+		t.Fatalf("field COM releases after retry = %d, want 1", fieldState.releases)
+	}
+	if staticState.releases != 1 {
+		t.Fatalf("Static COM reference was released more than once: %d", staticState.releases)
+	}
+}
