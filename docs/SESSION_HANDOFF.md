@@ -1,5 +1,14 @@
 
 
+## 2026-12-06 continuation — native ByRef alias identity matches the shared dispatch binding contract
+
+- Native DISPPARAMS construction previously recognized aliases only when a `DispatchReference` implemented `DispatchReferenceIdentity`. A comparable reference object without that optional interface was treated as a distinct caller variable, even when the exact same reference object occupied multiple argument slots.
+- Reused the platform-neutral `dispatchReferenceIdentity` keying contract in native parameter construction. Explicit identities remain supported; comparable reference objects now fall back to their own stable object identity; nil or non-comparable identity implementations fail early instead of silently losing aliasing.
+- The same normalized key is now used for the pre-Invoke input snapshot, [out]/[in,out] alias initialization, and native-cell reuse, preventing those phases from disagreeing about whether two arguments alias.
+- Added `TestBuildNativeDISPPARAMSUsesComparableReferenceAsAliasIdentity`: `[out]` first and `[in,out]` second share one native VARIANT cell, the caller is read once, and the shared cell is written back once.
+- No local Windows test was executed. Check the Actions run for commit `5d92b4bc`; do not claim test success without usable logs or a Windows amd64 run.
+
+
 ## 2026-12-06 continuation — retry only failed caller references after partial ByRef synchronization
 
 - Added `TestNativeDISPPARAMSSyncRetriesOnlyFailedByRefReference` with two independent `VT_VARIANT|VT_BYREF` arguments. The first caller writeback succeeds; the second is configured to fail once.
