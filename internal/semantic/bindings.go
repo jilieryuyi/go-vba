@@ -212,6 +212,7 @@ func BindProjectReferenceStatements(statements []ast.Statement, scope *Scope, re
 						}
 					}
 				}
+			}
 		case *ast.UnaryExpression:
 			return visitExpression(node.Operand)
 		case *ast.BinaryExpression:
