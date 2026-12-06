@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — ByRef Sync completion latch
+
+- `NativeAutomationByRefArgument.Sync` now records full publication completion and becomes idempotent after a successful cell write plus original-storage writeback.
+- The latch is deliberately not set on failure, preserving the existing pending-value retry path. This avoids decoding already-transferred VARIANT/SAFEARRAY graphs a second time and acquiring duplicate nested COM references after success.
+- Added `TestNativeAutomationByRefSyncIsIdempotentAfterSuccessfulWriteback`, checking that repeated `SyncByReferences` calls write the caller reference exactly once.
+- No test success is claimed; Windows/amd64 validation remains pending actionable CI logs.
+
+
 ## 2026-12-06 continuation — validate aliased ByRef VARTYPE consistency
 
 - Added a guard when multiple DISPPARAMS arguments map to the same AutomationReferenceCell: each descriptor's native VARTYPE must match the VARTYPE of the shared native ByRef argument.
