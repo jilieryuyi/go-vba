@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — Err.Erl source-line tracking
+
+- Implemented read-only `Err.Erl`, populated from the failing statement's one-based AST source line.
+- `Err.Clear` resets Erl; source-less synthetic statements report 0.
+- Nested Resume continuation wrappers preserve the original inner fault line instead of replacing it with the enclosing block line.
+- Added tests for `Err.Raise` line reporting and clear/reset behavior. Verification pending; no passing CI result is claimed.
+- Devlog: `docs/DEVLOG_2026-12-06_ERR_ERL.md`.
+
+---
+
 ## 2026-12-06 continuation — expanded built-in VBA error catalog
 
 - Added 18 missing documented trappable errors (10, 14, 16, 17, 18, 47, 48, 49, 51, 57, 59, 63, 67, 68, 71, 93, 97, 98) to the runtime catalog.
