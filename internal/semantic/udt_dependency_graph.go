@@ -9,7 +9,10 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/source"
 )
 
-var ErrNilUDTDependencyProject = errors.New("UDT dependency graph project is nil")
+var (
+ ErrNilUDTDependencyProject = errors.New("UDT dependency graph project is nil")
+ ErrInvalidUDTDependencyGraph = errors.New("invalid UDT dependency graph")
+)
 
 type UDTDependencyNode struct {
 	ProjectIdentity string
@@ -37,6 +40,30 @@ type UDTDependencyGraph struct {
 }
 
 func (g *UDTDependencyGraph) HasCycles() bool { return g != nil && len(g.Cycles) > 0 }
+ 
+// Validate checks graph referential integrity without imposing VBA legality rules.
+func (g *UDTDependencyGraph) Validate() error {
+ if g == nil { return fmt.Errorf("%w: graph is nil", ErrInvalidUDTDependencyGraph) }
+ known := make(map[string]struct{}, len(g.Nodes))
+ for _, node := range g.Nodes {
+  key := udtNodeKey(node)
+  if node.ProjectIdentity == "" || node.ModuleName == "" || node.TypeName == "" { return fmt.Errorf("%w: incomplete node identity", ErrInvalidUDTDependencyGraph) }
+  if _, exists := known[key]; exists { return fmt.Errorf("%w: duplicate node %s.%s.%s", ErrInvalidUDTDependencyGraph, node.ProjectName, node.ModuleName, node.TypeName) }
+  known[key] = struct{}{}
+ }
+ for _, edge := range g.Edges {
+  if _, ok := known[udtNodeKey(edge.From)]; !ok { return fmt.Errorf("%w: edge source is not indexed", ErrInvalidUDTDependencyGraph) }
+  if _, ok := known[udtNodeKey(edge.To)]; !ok { return fmt.Errorf("%w: edge target is not indexed", ErrInvalidUDTDependencyGraph) }
+  if normalizeName(edge.Field) == "" { return fmt.Errorf("%w: edge field name is empty", ErrInvalidUDTDependencyGraph) }
+ }
+ for _, cycle := range g.Cycles {
+  if len(cycle.Nodes) < 2 || len(cycle.Fields) != len(cycle.Nodes)-1 { return fmt.Errorf("%w: malformed cycle path", ErrInvalidUDTDependencyGraph) }
+  for _, node := range cycle.Nodes { if _, ok := known[udtNodeKey(node)]; !ok { return fmt.Errorf("%w: cycle contains an unindexed node", ErrInvalidUDTDependencyGraph) } }
+  if udtNodeKey(cycle.Nodes[0]) != udtNodeKey(cycle.Nodes[len(cycle.Nodes)-1]) { return fmt.Errorf("%w: cycle path is not closed", ErrInvalidUDTDependencyGraph) }
+ }
+ return nil
+}
+
 
 type udtProjectIndex struct {
 	model      *project.Project
