@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — GoTo -1 handler re-entry regression
+
+- Added `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError` in commit `b520bb4b`.
+- The test exercises a procedure whose first error enters its handler, executes `On Error GoTo -1`, raises a second error before changing the handler label, and verifies that the same enabled handler is entered again. It also verifies the second Err.Number and successful `Resume Next` cleanup.
+- This supplements the existing test that reconfigures a different handler after GoTo -1, distinguishing “reset active error state” from “disable handler” or “replace handler”.
+- Normative references: MS-VBAL §5.4.4.1 On Error Statement and §5.4.4.2 Resume Statement; the latter specifies that Resume requires an active error and resets Err before resuming. See https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a and https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/00439540-cf97-451d-9f20-7856d4d98c9b.
+- Validation is pending. GitHub Actions failures have not exposed step logs, so this regression has not been executed in CI or locally in this environment.
+
+---
+
 ## 2026-12-06 compatibility correction — On Error GoTo -1
 
 - Keep `On Error GoTo -1` in the VBA grammar and runtime. It is present in the Microsoft MS-VBAL specification; do not remove it based solely on the shorter Office VBA help syntax list.
