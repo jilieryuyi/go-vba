@@ -4207,3 +4207,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The nested partial-decode regression now injects a transient panic in the first Release of the inner VT_DISPATCH reference.
 - Expected lifecycle: decode failure triggers Release attempt 1; shared scope.Close retries Release (attempt 2), then clears all three temporary VARIANTs; another Close changes no counters.
 - Next investigate the nil-scope ownership path in Invoke-result SAFEARRAY decoding. In particular, verify that a failed temporary VariantClear or COM Release always has a durable retry owner when automationValueFromNativeSafeArray is called with scope == nil. Avoid a global cleanup queue unless a clear lifecycle contract justifies it.
+
+## 2026-12-07 continuation — durable scope requirement and VariantClear retry
+
+- automationValueFromNativeSafeArray now requires a non-nil caller-owned AutomationResourceScope after it validates the native SAFEARRAY descriptor. Nil scope is rejected before SafeArrayGetElement, because a local scope would be lost on return if nested COM Release or VariantClear failed.
+- NULL SAFEARRAY remains supported as an unallocated empty array; descriptor/bounds errors still take precedence and are returned before the nil-scope check.
+- Tests added/updated:
+  - TestAutomationValueFromNativeSafeArrayRequiresScopeBeforeReadingElements: nil scope performs no element reads.
+  - TestAutomationValueFromNativeSafeArrayRetriesTemporaryVariantClearFailure: first VariantClear returns failure HRESULT, second scope.Close retries successfully, subsequent Close is idempotent.
+  - Partial-decode test now uses a shared scope and explicitly closes it.
+- Next: audit every call to automationValueFromNativeVariant (nil-scope convenience wrapper) and decide whether VT_ARRAY should be rejected there by the new lower-level guard; add explicit contract tests. Then cover simultaneous COM Release and VariantClear failures under nested decode.
