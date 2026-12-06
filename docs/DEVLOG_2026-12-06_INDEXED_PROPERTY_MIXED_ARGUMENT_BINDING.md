@@ -68,3 +68,7 @@ The call supplies every index argument by name, with declaration order intention
 - `Set item.Item(column:=4, row:=rowIndex) = sourceObject`
 
 This is distinct from positional-after-named syntax (which the shared planner intentionally rejects). The tests verify parameter-name mapping, ByRef writeback to `rowIndex`, and scalar/object assignment results. They do not alter the planner implementation; they exercise its existing named-slot mapping through indexed Property Let/Set.
+
+## CI status for named-first batch
+
+The named-first test commit `c0ac53e6` triggered workflow run `47626856692` (run 10248). The workflow concluded failure. The Jobs API returned no step list or per-job log URL, and the run-log endpoint returned no content through the available GitHub integration. Consequently, this result does not identify a source compilation or test failure; the new tests remain unverified.
