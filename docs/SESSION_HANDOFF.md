@@ -2275,3 +2275,12 @@ Next:
 - Commits: `62af50c2` (native VARIANT marshalling), `18bb2299` (VARIANT ownership tests), `e9c1dc91` (SAFEARRAY create seam), `f231c5a5` (mixed-interface SAFEARRAY ownership test), `006b8f67` (marshaller documentation).
 - Validation is pending; no local Windows execution has been performed. CI outcomes must be checked before claiming tests pass.
 - Next: exercise the same mixed-interface values through actual Invoke result decoding and ByRef replacement, and validate SafeArrayPutElement / SafeArrayDestroy reference-count behavior on a real Windows OLE Automation runtime.
+
+
+## 2026-12-06 continuation — SAFEARRAY input in ByRef VARIANT
+
+- Fixed `NativeAutomationByRefArgument.writeNative` for `VT_VARIANT|VT_BYREF`: when the initial VARIANT payload is `VT_ARRAY|VT_VARIANT`, it now builds a native SAFEARRAY, transfers the array pointer into the native VARIANT cell, and leaves `VariantClear` on the cell responsible for destroying it. Previously this path delegated to the scalar-only VARIANTARG marshaller and rejected arrays, even though the portable Automation value model and decoder supported them.
+- Added `TestNativeAutomationByRefVariantMarshalsInitialSafeArray`, covering a one-dimensional SAFEARRAY with a negative lower bound and mixed scalar/BSTR elements. The test inspects the native VARIANT tag and bounds, reads both elements through SAFEARRAY APIs, then closes the ByRef scope.
+- Commit: `d7b4d4ea` (runtime fix), `7583302b` (regression test).
+- Validation pending; Windows CI has historically returned failed jobs with no steps/log URLs, so the code has not yet been confirmed by an executable Windows test run.
+- Next: add coverage for `VT_UNKNOWN`/`VT_DISPATCH` values nested in a ByRef VARIANT array, then verify replacement and cleanup behavior under native Windows OLE Automation.
