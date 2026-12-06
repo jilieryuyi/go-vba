@@ -248,3 +248,108 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure
 	runtime.KeepAlive(object)
 	runtime.KeepAlive(vtable)
 }
+
+func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRollsBackReferences(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	const (
+		outerArray = uintptr(0x991100)
+		innerArray = uintptr(0x992200)
+	)
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	objectPointer := uintptr(unsafe.Pointer(&object[0]))
+
+	safeArrayGetDimCall = func(pointer uintptr) (uintptr, uintptr) {
+		if pointer != outerArray && pointer != innerArray {
+			t.Errorf("SafeArrayGetDim pointer=%#x is not a fixture array", pointer)
+		}
+		return 1, 0
+	}
+	safeArrayGetLBoundCall = func(pointer, _ uintptr, output uintptr) uintptr {
+		if pointer != outerArray && pointer != innerArray { t.Errorf("LBound pointer=%#x", pointer) }
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(pointer, _ uintptr, output uintptr) uintptr {
+		upper := int32(0)
+		if pointer == outerArray { upper = 1 }
+		if pointer != outerArray && pointer != innerArray { t.Errorf("UBound pointer=%#x", pointer) }
+		*(*int32)(unsafe.Pointer(output)) = upper
+		return 0
+	}
+
+	getCalls := map[uintptr]int{}
+	safeArrayGetElementCall = func(pointer, _ uintptr, output uintptr) uintptr {
+		getCalls[pointer]++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		switch {
+		case pointer == outerArray && getCalls[pointer] == 1:
+			layout.vt = uint16(AutomationVTArray | AutomationVTVariant)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(innerArray))
+		case pointer == outerArray && getCalls[pointer] == 2:
+			layout.vt = 0x7fff // fail after nested array has been decoded
+		case pointer == innerArray && getCalls[pointer] == 1:
+			layout.vt = uint16(AutomationVTDispatch)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(objectPointer))
+		default:
+			t.Errorf("unexpected SafeArrayGetElement call: pointer=%#x index=%d", pointer, getCalls[pointer])
+			return 0x80004005
+		}
+		return 0
+	}
+
+	var addRefs, releases, clears int
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if function != 2 || pointer != objectPointer { t.Errorf("unexpected AddRef(%#x, %#x)", function, pointer) }
+		addRefs++
+		return 2
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 3 || pointer != objectPointer { t.Errorf("unexpected Release(%#x, %#x)", function, pointer) }
+		releases++
+	}
+	variantClearCall = func(address uintptr) uintptr {
+		clears++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+
+	var scope AutomationResourceScope
+	_, err := automationValueFromNativeSafeArray(outerArray, &scope)
+	if err == nil || !strings.Contains(err.Error(), "not yet supported") {
+		t.Fatalf("nested decode error=%v, want unsupported outer element VARTYPE", err)
+	}
+	if getCalls[outerArray] != 2 || getCalls[innerArray] != 1 {
+		t.Fatalf("element reads: outer=%d inner=%d, want outer=2 inner=1", getCalls[outerArray], getCalls[innerArray])
+	}
+	if addRefs != 1 || releases != 1 {
+		t.Fatalf("nested COM reference lifecycle: AddRef=%d Release=%d, want 1 each", addRefs, releases)
+	}
+	if clears != 0 {
+		t.Fatalf("temporary VARIANTs cleared before scope Close=%d, want 0", clears)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close nested SAFEARRAY element VARIANTs: %v", err)
+	}
+	if clears != 3 {
+		t.Fatalf("temporary VARIANT clear count=%d, want outer array element + inner dispatch element + failing outer element (3)", clears)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope Close: %v", err)
+	}
+	if addRefs != 1 || releases != 1 || clears != 3 {
+		t.Fatalf("cleanup repeated: AddRef=%d Release=%d VariantClear=%d", addRefs, releases, clears)
+	}
+	runtime.KeepAlive(object)
+	runtime.KeepAlive(vtable)
+}
