@@ -859,18 +859,15 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
 		// assignments mutate the declared value instead of a detached Variant copy.
 		receiverCell, _ = c.resolveLValue(statement.Receiver)
 	}
-	c.withStack = append(c.withStack, receiver.Clone())
-	c.withCellStack = append(c.withCellStack, receiverCell)
-	defer func() {
-		c.withStack = c.withStack[:len(c.withStack)-1]
-		c.withCellStack = c.withCellStack[:len(c.withCellStack)-1]
-	}()
-	err = c.Execute(statement.Body)
-	var continuation *resumeContinuationError
-	if errors.As(err, &continuation) {
-		continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
-		continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
-	}
+	err = c.withWithContext([]runtime.Variant{receiver.Clone()}, []*variable{receiverCell}, func() error {
+		bodyErr := c.Execute(statement.Body)
+		var continuation *resumeContinuationError
+		if errors.As(bodyErr, &continuation) {
+			continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
+			continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
+		}
+		return bodyErr
+	})
 	return err
 }
 
@@ -2979,22 +2976,18 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		savedWithCellStack := c.resumeState.withCellStack
 		c.resumeState.withStack = nil
 		c.resumeState.withCellStack = nil
-		if len(savedWithStack) > 0 {
-			c.withStack = append(c.withStack, savedWithStack...)
-			c.withCellStack = append(c.withCellStack, savedWithCellStack...)
-			defer func() {
-				c.withStack = c.withStack[:len(c.withStack)-len(savedWithStack)]
-				c.withCellStack = c.withCellStack[:len(c.withCellStack)-len(savedWithCellStack)]
-			}()
-		}
 		// Run synthetic continuation blocks through Execute so failures inside
 		// a resumed tail preserve their own remaining statements while unwinding.
-		err := c.Execute(node.Statements)
-		var continuation *resumeContinuationError
-		if errors.As(err, &continuation) {
-			continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
-			continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
-		}
+		var err error
+		err = c.withWithContext(savedWithStack, savedWithCellStack, func() error {
+			blockErr := c.Execute(node.Statements)
+			var continuation *resumeContinuationError
+			if errors.As(blockErr, &continuation) {
+				continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
+				continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
+			}
+			return blockErr
+		})
 		return err
 	case *ast.ExpressionStatement:
 		if member, ok := node.Expression.(*ast.MemberExpression); ok && member != nil {
@@ -4588,25 +4581,35 @@ func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, erro
 // pushLoopContinuation composes nested loop recovery from innermost to
 // outermost. An outer loop must not overwrite the continuation of an inner
 // loop whose body raised the original runtime error.
+// withWithContext appends a saved With scope and restores the complete
+// caller stacks on every exit path. Nested execution can unwind or mutate
+// stack entries, so restoring only the previous lengths is insufficient.
+func (c *EvaluationContext) withWithContext(withStack []runtime.Variant, withCellStack []*variable, run func() error) error {
+	if c == nil || run == nil {
+		return ErrUnsupportedStatement
+	}
+	previousWithStack := append([]runtime.Variant(nil), c.withStack...)
+	previousWithCellStack := append([]*variable(nil), c.withCellStack...)
+	c.withStack = append(c.withStack, withStack...)
+	c.withCellStack = append(c.withCellStack, withCellStack...)
+	defer func() {
+		c.withStack = previousWithStack
+		c.withCellStack = previousWithCellStack
+	}()
+	return run()
+}
+
 // withResumeContinuationContext restores temporary With and handler state
 // even when a replayed loop continuation returns an error or panics.
 func (c *EvaluationContext) withResumeContinuationContext(withStack []runtime.Variant, withCellStack []*variable, run func() error) (err error) {
 	if c == nil || run == nil {
 		return ErrUnsupportedStatement
 	}
-	previousWithStack := append([]runtime.Variant(nil), c.withStack...)
-	previousWithCellStack := append([]*variable(nil), c.withCellStack...)
 	previousHandlerActive := c.resumeState.handlerActive
-	c.withStack = append(c.withStack, withStack...)
-	c.withCellStack = append(c.withCellStack, withCellStack...)
 	defer func() {
-		// Restore the complete snapshots, not only their original lengths:
-		// nested execution may pop or overwrite entries owned by its caller.
-		c.withStack = previousWithStack
-		c.withCellStack = previousWithCellStack
 		c.resumeState.handlerActive = previousHandlerActive
 	}()
-	return run()
+	return c.withWithContext(withStack, withCellStack, run)
 }
 
 func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault bool) error) {
