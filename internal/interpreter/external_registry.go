@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -1589,9 +1590,53 @@ func (c *EvaluationContext) ExternalTypeDefinitionByIdentity(identity string) (t
 	return *clone, true
 }
 
-// ExternalTypeDefinition returns a defensive snapshot of a registered
-// Automation interface, dispatch interface, or CoClass definition. It
-// includes callable members and their complete parameter metadata.
+// ExternalTypeDefinitionIdentitiesByName returns all canonical identities
+// registered under a VBA-visible type name. Results are sorted to make
+// ambiguity handling deterministic across runs.
+func (c *EvaluationContext) ExternalTypeDefinitionIdentitiesByName(typeName string) []string {
+	if c == nil || strings.TrimSpace(typeName) == "" {
+		return nil
+	}
+	nameKey := normalizeIdentifier(typeName)
+	identities := make([]string, 0)
+	for identity, definition := range c.externalTypeDefinitionsByIdentity {
+		if normalizeIdentifier(definition.Name) == nameKey {
+			identities = append(identities, identity)
+		}
+	}
+	sort.Strings(identities)
+	return identities
+}
+
+// ExternalTypeDefinitionsByName returns defensive snapshots of every
+// declaration sharing a VBA-visible name. Callers should use the canonical
+// identities returned by ExternalTypeDefinitionIdentitiesByName when they
+// need to retain an unambiguous reference to a declaration.
+func (c *EvaluationContext) ExternalTypeDefinitionsByName(typeName string) []typelib.Type {
+	identities := c.ExternalTypeDefinitionIdentitiesByName(typeName)
+	definitions := make([]typelib.Type, 0, len(identities))
+	for _, identity := range identities {
+		if definition, exists := c.ExternalTypeDefinitionByIdentity(identity); exists {
+			definitions = append(definitions, definition)
+		}
+	}
+	return definitions
+}
+
+// ExternalTypeDefinitionByName succeeds only when a VBA-visible name maps to
+// exactly one registered declaration. It deliberately fails closed for
+// same-named interfaces from different Type Libraries.
+func (c *EvaluationContext) ExternalTypeDefinitionByName(typeName string) (typelib.Type, bool) {
+	identities := c.ExternalTypeDefinitionIdentitiesByName(typeName)
+	if len(identities) != 1 {
+		return typelib.Type{}, false
+	}
+	return c.ExternalTypeDefinitionByIdentity(identities[0])
+}
+
+// ExternalTypeDefinition returns the first compatibility name-index snapshot.
+// New code should use ExternalTypeDefinitionByIdentity or the ambiguity-aware
+// ExternalTypeDefinitionByName / ExternalTypeDefinitionsByName APIs.
 func (c *EvaluationContext) ExternalTypeDefinition(typeName string) (typelib.Type, bool) {
 	if c == nil {
 		return typelib.Type{}, false
