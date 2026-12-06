@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — deep-copy GoSub frame snapshots
+
+- Latest implementation commits: `38a1c236`, `ef54df0c`, `0ce020ae`.
+- `cloneGoSubReturnFrames` now isolates each suspended frame's statement slice, label map, and PC. The helper is used across execution-frame construction and all explicit GoSub cursor / Resume / nested-continuation handoffs.
+- Regression: `TestCloneGoSubReturnFramesIsolatesSnapshots`.
+- CI run `47621767573` remains uninformative: Go and Windows jobs have no step list or logs. Do not claim tests passed.
+- Next: inspect remaining frame-sharing paths outside the explicit GoSub stack copies; restore actionable CI, run focused tests, gofmt, `go test ./...`, `go vet ./...`, and Windows Automation.
+- Keep the product boundary: implement the VBA language runtime only; Office integration remains a future adapter to the user's existing Go Office kernel.
+
+---
+
 ## 2026-12-06 continuation — panic-safe GoSub cursor regression added
 
 - Latest code commits: `4769098d` updates two stale `loopContinuation` test callbacks to the explicit cursor signature; `ca11cefd` adds panic-unwind coverage.
