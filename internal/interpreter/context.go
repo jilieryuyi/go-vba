@@ -4994,6 +4994,12 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 
 		var exit *controlFlowSignal
 		if errors.As(err, &exit) {
+			// Procedure exits abandon every suspended GoSub return address.
+			// Loop exits are different: the surrounding procedure continues
+			// after the selected loop, so its GoSub frames remain valid.
+			if exit.target == ast.ExitSub || exit.target == ast.ExitFunction || exit.target == ast.ExitProperty {
+				frame.goSubReturnStack = nil
+			}
 			return err
 		}
 		var goSub *goSubSignal
