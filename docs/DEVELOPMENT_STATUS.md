@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — persistent indexed l-value argument ownership
+
+- Added a context-owned registry for persistent l-value index snapshots. Indexed Host proxies and registered external indexed Property Get proxies now capture independent object-reference graphs rather than borrowed Variant wrappers.
+- `EvaluationContext.Close` releases these snapshots deterministically before Environment owners. Failed COM Release operations remain registered and retry on a later Close.
+- Regression tests cover object-valued indexed Host arguments, caller ownership preservation, deterministic teardown, and retry after transient Release failure.
+- Commits: `7b433f9c` / `8335a8c3` (registry and snapshot helper), `534276a7` (Host indexed l-value), `c12be08c` (external indexed Property Get), `70ce416b` (teardown), `a586fe1b` / `a6399ec5` (tests). Devlog: `docs/DEVLOG_2026-12-06_PERSISTENT_LVALUE_OWNERSHIP.md`.
+- Not execution-verified. Existing Actions runner-allocation failures remain; no Go/race/vet/Windows test pass is claimed.
+- Next: audit default external property l-value construction and ByRef activation escape, then narrow context-scoped cleanup to activation lifetime where safe.
+
+---
+
 ## 2026-12-06 continuation — opaque Host Let/Set argument ownership
 
 - Added `EvaluationContext.invokeHostMemberSetter` and routed opaque Host l-value writes through it. Direct and indexed Let/Set now receive independent owned snapshots of the assigned value and index arguments; adapters must clone if retaining references.
