@@ -172,11 +172,16 @@ func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, s
 	return value, nil
 }
 
+var nativeBSTRLenCall = func(pointer uintptr) uintptr {
+	length, _, _ := procSysStringLen.Call(pointer)
+	return length
+}
+
 func copyNativeBSTR(pointer uintptr) (string, error) {
 	if pointer == 0 {
 		return "", nil
 	}
-	length, _, _ := procSysStringLen.Call(pointer)
+	length := nativeBSTRLenCall(pointer)
 	if uint64(length) > uint64(^uint(0)>>1) {
 		return "", fmt.Errorf("native BSTR length %d exceeds platform int limit", length)
 	}
