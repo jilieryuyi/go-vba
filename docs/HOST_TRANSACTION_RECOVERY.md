@@ -254,3 +254,8 @@ The file backend and codec are not automatically wired into Session invocation. 
 - Same-process instances share the path lock and refresh the journal before append/read. Cross-process locking is not implemented.
 
 This is an append-only journal primitive, not yet a replacement for FileHostArgumentTransactionOperationRegistry and not yet wired into Session or Host publication. It currently exposes validated entries for an adapter to replay; it does not itself enforce the complete operation state machine across successive entries, compact the journal, or atomically couple registry events with external Office Host writes. Do not claim exactly-once publication from this component alone.
+
+
+### WAL state-history validation
+
+The WAL now validates the history across complete-record events, not just each record in isolation. For each `(DomainIdentity, OperationID)` key, the first event must be Prepared; later events must follow the recovery state graph. Fingerprints cannot change, commit-decision markers cannot regress, result tokens cannot be replaced, and abort evidence cannot be followed by another event. The same validator runs before append and after replay, so a caller cannot append an individually valid but historically impossible record, and a checksum-valid but semantically impossible journal is rejected during recovery.
