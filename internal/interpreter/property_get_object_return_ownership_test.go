@@ -95,7 +95,6 @@ func TestPropertyGetObjectReturnTransfersOwnedReferenceToCaller(t *testing.T) {
 func TestPropertyGetErrorReleasesLocallyAcquiredObjectReference(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
-	longType := &ast.TypeReference{Name: "Long"}
 	holderModule := &ast.Module{
 		Name: "PropertyGetErrorCleanupHolder",
 		Kind: ast.ClassModule,
@@ -178,5 +177,4 @@ func TestPropertyGetErrorReleasesLocallyAcquiredObjectReference(t *testing.T) {
 	if state.clones != state.releases {
 		t.Fatalf("object references unbalanced after failed getter teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
-	_ = longType
 }
