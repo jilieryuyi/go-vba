@@ -125,19 +125,23 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 		release func() error
 	}
 	acquired := make([]acquiredLease, 0, len(keys))
-	released := false
 	acquiringKey := ""
+	// A failed release remains an owned obligation. Successful releases are
+	// detached immediately; subsequent calls retry only the failed suffix.
+	// Keep the retained slice in acquisition order so every retry remains LIFO.
 	releaseAll := func() error {
-		if released {
-			return nil
-		}
-		released = true
+		failed := make([]acquiredLease, 0, len(acquired))
 		var releaseErrors []error
 		for i := len(acquired) - 1; i >= 0; i-- {
 			if err := callHostLeaseRelease(acquired[i].release); err != nil {
 				releaseErrors = append(releaseErrors, fmt.Errorf("release Host ByRef lease %q: %w", acquired[i].key, err))
+				failed = append(failed, acquired[i])
 			}
 		}
+		for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
+			failed[left], failed[right] = failed[right], failed[left]
+		}
+		acquired = failed
 		return errors.Join(releaseErrors...)
 	}
 	// A buggy adapter may panic while acquiring a later location. Do not leak
