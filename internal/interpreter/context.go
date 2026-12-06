@@ -380,9 +380,9 @@ func (c *EvaluationContext) ImportReferencedUserTypeFromResolver(
 // Public UDT declarations referenced by its fields. Dependencies are imported
 // before their consumers so the existing declaration validator never has to
 // guess which same-named type a field refers to.
-func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
+func (c *EvaluationContext) ImportReferencedUserTypeGraphPathFromResolver(
 	resolver *semantic.ProjectReferenceResolver,
-	alias, moduleName, typeName string,
+	aliases []string, moduleName, typeName string,
 ) error {
 	if resolver == nil {
 		return fmt.Errorf("referenced VBA project resolver is nil")
@@ -401,13 +401,13 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 	for name, identity := range c.userTypeIdentities {
 		staged.userTypeIdentities[name] = identity
 	}
-	rootProject, err := resolver.ReferencedProject(alias)
+	rootProject, err := resolver.ReferencedProjectPath(aliases)
 	if err != nil {
-		return fmt.Errorf("resolve referenced VBA project %s: %w", alias, err)
+		return fmt.Errorf("resolve referenced VBA project path %s: %w", strings.Join(aliases, "."), err)
 	}
-	rootType, err := resolver.ResolveQualifiedType(alias, moduleName, typeName)
+	rootType, err := resolver.ResolveQualifiedTypePath(aliases, moduleName, typeName)
 	if err != nil {
-		return fmt.Errorf("resolve referenced VBA UDT %s.%s.%s: %w", alias, moduleName, typeName, err)
+		return fmt.Errorf("resolve referenced VBA UDT %s.%s.%s: %w", strings.Join(aliases, "."), moduleName, typeName, err)
 	}
 	visiting := make(map[string]bool)
 	imported := make(map[string]bool)
@@ -466,6 +466,16 @@ func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
 	c.userTypes = staged.userTypes
 	c.userTypeIdentities = staged.userTypeIdentities
 	return nil
+}
+
+
+// ImportReferencedUserTypeGraphFromResolver is the one-hop compatibility
+// wrapper for ImportReferencedUserTypeGraphPathFromResolver.
+func (c *EvaluationContext) ImportReferencedUserTypeGraphFromResolver(
+	resolver *semantic.ProjectReferenceResolver,
+	alias, moduleName, typeName string,
+) error {
+	return c.ImportReferencedUserTypeGraphPathFromResolver(resolver, []string{alias}, moduleName, typeName)
 }
 
 // resolveReferencedUDTFieldType resolves a UDT field from the project that
