@@ -196,10 +196,13 @@ type reentrantOwnedReferenceObject struct {
 	closeCalls int
 	failFirst bool
 	onClose func() error
+	lastClone *reentrantOwnedReferenceObject
 }
 
 func (o *reentrantOwnedReferenceObject) CloneAutomationObjectReference() (Object, error) {
-	return &reentrantOwnedReferenceObject{failFirst: o.failFirst, onClose: o.onClose}, nil
+	clone := &reentrantOwnedReferenceObject{failFirst: o.failFirst, onClose: o.onClose}
+	o.lastClone = clone
+	return clone, nil
 }
 
 func (o *reentrantOwnedReferenceObject) Close() error {
@@ -287,5 +290,7 @@ func TestAutomationOwnedReferenceCellRetryPreservesCleanupQueuedByReentrantCallb
 	if len(cell.pending) != 1 { t.Fatalf("pending cleanup after reentrant Write = %d, want 1", len(cell.pending)) }
 	if err := cell.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
 	if len(cell.pending) != 0 { t.Fatalf("pending cleanup after retry = %d, want 0", len(cell.pending)) }
-	if rejected.closeCalls != 2 { t.Fatalf("rejected value Release attempts = %d, want 2", rejected.closeCalls) }
+	if rejected.lastClone == nil || rejected.lastClone.closeCalls != 2 {
+		t.Fatalf("rejected value Release attempts = %v, want 2", rejected.lastClone)
+	}
 }
