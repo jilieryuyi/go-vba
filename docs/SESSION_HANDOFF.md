@@ -2238,3 +2238,15 @@ Next:
 
 
 - CI follow-up for commit 1055f816: workflow run 47602815800 reports both Go 1.23 jobs as failed. The jobs endpoint has steps=null and logs_url=null; fetching either job log returns GitHub BlobNotFound (404). This is runner/log infrastructure evidence only and does not establish whether compilation or tests ran. This code batch remains unverified.
+
+
+## 2026-12-06 continuation — nested COM references in ByRef SAFEARRAY(VARIANT)
+
+- Added a Windows/amd64 regression test that decodes a native SAFEARRAY(VARIANT) whose element is VT_DISPATCH, injects a caller-storage writeback failure, then retries Sync.
+- The test asserts that the decoded array graph remains pending after the first failure, contains the retained NativeAutomationDispatchReference, and the retry does not perform a second AddRef. After successful writeback, the published reference remains valid until the caller closes it.
+- The test uses injectable SAFEARRAY bounds/element and VARIANT cleanup seams plus a synthetic interface pointer; it does not require invoking a real COM vtable.
+- Commits: eb042c2f (initial regression), 201fcda2 (explicitly release the published test reference after the resource scope is closed).
+- Existing alias handling was re-audited: repeated dispatch reference identities share one AutomationReferenceCell and one NativeAutomationByRefArgument; SyncByReferences deduplicates the shared native argument. Existing test covers the shared native cell and [out]/[in,out] input preservation. A dedicated writeback-count assertion remains a useful follow-up.
+- CI and local Windows amd64 execution have not yet validated this test. Do not report it as passing without actionable runner logs.
+- Next: exercise a multi-element SAFEARRAY containing both IDispatch and IUnknown references, then inject partial cleanup failures and verify the pending graph remains retryable without double Release.
+- Architecture remains unchanged: GoVBA owns the VBA language/runtime; Office integration remains a future Host Adapter to the user's existing Go Office kernel.
