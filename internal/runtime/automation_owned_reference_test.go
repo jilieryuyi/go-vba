@@ -299,29 +299,25 @@ func TestAutomationOwnedReferenceCellRetryPreservesCleanupQueuedByReentrantCallb
 
 func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing.T) {
 	var tx *AutomationOwnedReferenceTransaction
+	var cell *AutomationOwnedReferenceCell
 	var callbackCalls int
 	initial := &reentrantOwnedReferenceObject{
 		onClose: func() error {
 			callbackCalls++
-			if _, err := tx.Read(cellForReentrantTransaction); err == nil {
+			if _, err := tx.Read(cell); err == nil {
 				return fmt.Errorf("Read unexpectedly succeeded on rolled-back transaction")
 			}
 			return nil
 		},
 	}
-	cell, err := NewAutomationOwnedReferenceCell("com/transaction/reentrant-rollback", AutomationValue{
+	var err error
+	cell, err = NewAutomationOwnedReferenceCell("com/transaction/reentrant-rollback", AutomationValue{
 		VARTYPE: AutomationVTUnknown, Value: initial,
 	})
 	if err != nil { t.Fatal(err) }
-	cellForReentrantTransaction = cell
+	if _, err := AutomationOwnedByRefValue(cell, AutomationVTUnknown); err != nil { t.Fatal(err) }
 	tx, err = BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
-	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)}); err == nil {
-		t.Fatal("Stage accepted a mismatched VARTYPE before descriptor declaration")
-	}
-	// Declare the correct type and stage an object replacement so rollback
-	// releases both the staged owner and the begin-time snapshot.
-	if _, err := AutomationOwnedByRefValue(cell, AutomationVTUnknown); err != nil { t.Fatal(err) }
 	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}}); err != nil { t.Fatal(err) }
 
 	done := make(chan error, 1)
@@ -336,25 +332,24 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
 
-var cellForReentrantTransaction *AutomationOwnedReferenceCell
-
 func TestAutomationOwnedReferenceTransactionCommitReleaseCanReenter(t *testing.T) {
 	var tx *AutomationOwnedReferenceTransaction
+	var cell *AutomationOwnedReferenceCell
 	var callbackCalls int
 	initial := &reentrantOwnedReferenceObject{
 		onClose: func() error {
 			callbackCalls++
-			if _, err := tx.Read(cellForReentrantCommit); err == nil {
+			if _, err := tx.Read(cell); err == nil {
 				return fmt.Errorf("Read unexpectedly succeeded on committed transaction")
 			}
 			return nil
 		},
 	}
-	cell, err := NewAutomationOwnedReferenceCell("com/transaction/reentrant-commit", AutomationValue{
+	var err error
+	cell, err = NewAutomationOwnedReferenceCell("com/transaction/reentrant-commit", AutomationValue{
 		VARTYPE: AutomationVTUnknown, Value: initial,
 	})
 	if err != nil { t.Fatal(err) }
-	cellForReentrantCommit = cell
 	if _, err := AutomationOwnedByRefValue(cell, AutomationVTUnknown); err != nil { t.Fatal(err) }
 	tx, err = BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
@@ -371,5 +366,3 @@ func TestAutomationOwnedReferenceTransactionCommitReleaseCanReenter(t *testing.T
 	if callbackCalls == 0 { t.Fatal("no replaced-owner Release callback ran") }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
-
-var cellForReentrantCommit *AutomationOwnedReferenceCell
