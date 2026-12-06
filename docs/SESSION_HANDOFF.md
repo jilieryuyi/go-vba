@@ -3454,3 +3454,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `docs/DEVLOG_2026-12-06_PROPERTY_GET_VARIANT_ARRAY_NESTED_OWNERSHIP.md`.
 - Actions run `47661835658` completed before runner allocation: both Linux and Windows jobs report `runner_id=0` and `steps=[]`. No test execution is evidenced; do not claim a pass.
 - Next: cover nested UDT object fields in Property Get results, getter-error cleanup after local object acquisition, chained getter temporaries, and ByRef ownership transfer at direct-call boundaries.
+
+
+## 2026-12-06 continuation — Property Get error-path ownership
+
+- Added `TestPropertyGetErrorReleasesLocallyAcquiredObjectReference` in commit `3240476e` (small cleanup follow-up: `a27a769f`).
+- The getter acquires the backing object into a local Object variable, raises a VBA runtime error before returning, and the caller resumes with `On Error Resume Next`. The test asserts error metadata, restored procedure state, local-reference release before caller continuation, preservation of source/field owners, and balanced references after context close.
+- Audited existing coverage: UDT nested object and Variant-array nested object successful Property Get return tests already exist. Removed the newly added duplicate array test and its superseded development log.
+- Added `docs/DEVLOG_2026-12-06_PROPERTY_GET_ERROR_OWNERSHIP.md`.
+- Actions run `47662119441` ended before runner allocation; both jobs have `runner_id=0`, `steps=[]`. No Go tests ran. Do not report a pass or a test failure.
+- Next: cover chained getters where an inner getter returns an owned temporary and the outer getter fails; then direct ByRef/indexed-assignment consumption of getter results. Re-run focused/full/race/vet when CI runner allocation works.
