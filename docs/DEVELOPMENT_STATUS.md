@@ -1,3 +1,16 @@
+## 2026-12-06 continuation — Host member argument ownership and result handoff
+
+- Added explicit ownership contracts for ordinary Host member and Automation dispatch calls: argument Variant references are borrowed during the callback; retained arguments must be cloned; returned owned references transfer to the interpreter.
+- Ordinary Host member calls now clone borrowed Environment reads before invocation, preserve a separate result snapshot before releasing temporary arguments, and clean partial argument-evaluation failures.
+- Registered Type Library dispatch now snapshots evaluated argument values before passing them to the adapter. Partial binding/evaluation failures and setter RHS failures release acquired snapshots. Indexed external Property Get l-values receive per-invocation clones of their persistent index arguments.
+- Added retryable pending temporary cleanup to EvaluationContext. Failed COM Release operations are retained; Release callback panics are contained as cleanup errors; context teardown retries remaining resources.
+- Added internal/interpreter/host_member_ownership_test.go for input/result aliasing, callback errors, cleanup failures, invocation panic, Release panic, and Type Library dispatch.
+- Devlog: docs/DEVLOG_2026-12-06_HOST_ARGUMENT_OWNERSHIP.md.
+- Remaining: deterministic disposal for persistent indexed Property Get argument snapshots, full Host Let/Set and Property Put/PutRef ownership audit, and adapter fixtures proving retained arguments are cloned.
+- CI is not verified. Latest available run for the preceding commit (47667066539) returned steps:null for both Go and Windows jobs, with unavailable logs. Do not mark tests passing.
+
+---
+
 ## 2026-12-06 continuation — make identity callback guard tests reach the callbacks
 
 - Review of the zero-sized-object rejection exposed a test-fixture flaw: `panickingIdentityView` and `nilIdentityView` were zero-sized structs, so `objectIdentity` rejected them before invoking `VBAObjectIdentity()`. Their tests therefore passed without exercising panic containment or nil-result validation.
