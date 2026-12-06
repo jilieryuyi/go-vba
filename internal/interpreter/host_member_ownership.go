@@ -126,6 +126,12 @@ func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Varian
 		}
 		owned = append(owned, clone)
 	}
-	c.pendingLValueCleanup = append(c.pendingLValueCleanup, owned...)
+	if c.Variables != nil && !c.Variables.closed {
+		c.Variables.lvalueCleanup = append(c.Variables.lvalueCleanup, owned...)
+	} else {
+		// A context without an active Environment still owns the snapshot; this
+		// fallback is used only during low-level setup and is retried by Close.
+		c.pendingLValueCleanup = append(c.pendingLValueCleanup, owned...)
+	}
 	return owned, nil
 }
