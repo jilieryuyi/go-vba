@@ -381,3 +381,58 @@ func TestExitDoInsideNestedWithRestoresAllReceivers(t *testing.T) {
 		t.Fatalf("nested With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+// TestExitForInsideNestedWithRestoresAllReceivers verifies Exit For unwinds
+// every nested With scope and resumes after the owning For loop.
+func TestExitForInsideNestedWithRestoresAllReceivers(t *testing.T) {
+	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	inner := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outer": runtime.ObjectValue(outer),
+		"inner": runtime.ObjectValue(inner),
+		"i":     runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For i = 1 To 3\n" +
+			"  With outer\n" +
+			"    .Value = .Value + 1\n" +
+			"    With inner\n" +
+			"      .Value = .Value + 1\n" +
+			"      If i = 2 Then Exit For\n" +
+			"    End With\n" +
+			"  End With\n" +
+			"Next i\n" +
+			"after = 13",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Exit For from nested With scopes: %v", err)
+	}
+
+	for name, object := range map[string]*withTestObject{"outer": outer, "inner": inner} {
+		value, err := object.ReadMember("value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+			t.Fatalf("%s.Value = %v, %v; want 2", name, value, valueErr)
+		}
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 13 {
+		t.Fatalf("after = %v, %v; want 13", after, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("nested With stacks leaked after Exit For: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
