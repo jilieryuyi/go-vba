@@ -1601,3 +1601,31 @@ func TestNativeAutomationUnknownQueryInterfaceRejectsUnsupportedIID(t *testing.T
 	runtime.KeepAlive(unknown)
 	runtime.KeepAlive(object)
 }
+
+
+func TestNativeAutomationQueryInterfaceFailureReleasesUnexpectedOutput(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	unknown, err := NewNativeAutomationUnknownReference(pointer)
+	if err != nil { t.Fatal(err) }
+	if object.references != 2 { t.Fatalf("initial references=%d, want 2", object.references) }
+
+	original := nativeCOMQueryInterfaceCall
+	defer func() { nativeCOMQueryInterfaceCall = original }()
+	nativeCOMQueryInterfaceCall = func(function, receiver, iid, result uintptr) uintptr {
+		object.references++ // Simulate a broken server returning an owned pointer on failure.
+		*(*uintptr)(unsafe.Pointer(result)) = pointer
+		return uintptr(uint32(nativeFixtureENoInterface))
+	}
+	if _, err := unknown.QueryInterfaceDispatch(); err == nil || !strings.Contains(err.Error(), "QueryInterface failed") {
+		t.Fatalf("QueryInterfaceDispatch error=%v, want E_NOINTERFACE", err)
+	}
+	if unknown.Pointer() != pointer || object.references != 2 {
+		t.Fatalf("after failed QI cleanup: pointer=%#x refs=%d, want pointer %#x refs=2", unknown.Pointer(), object.references, pointer)
+	}
+	if err := unknown.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("final references=%d, want 1", object.references) }
+	runtime.KeepAlive(unknown)
+	runtime.KeepAlive(object)
+}
