@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 func TestHostMemberCallClosesArgumentsAndTransfersIndependentResult(t *testing.T) {
@@ -119,5 +120,71 @@ func TestHostMemberCallReportsReleaseFailureAndContextCloseRetries(t *testing.T)
 	}
 	if state.releases != 1 {
 		t.Fatalf("final Release count = %d, want 1", state.releases)
+	}
+}
+
+type ownedReturnDispatchHost struct{}
+
+func (*ownedReturnDispatchHost) VBATypeName() string { return "IWidget" }
+
+func (*ownedReturnDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if len(request.Arguments) != 1 {
+		return runtime.Variant{}, ErrUnsupportedArgument
+	}
+	return request.Arguments[0].Value, nil
+}
+
+func TestRegisteredExternalDispatchRetainsAliasedArgumentResult(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{OWNED-ARGUMENT}", Version: "1.0", LCID: "0"},
+		Name: "OwnedArgument",
+		Types: []typelib.Type{{
+			Name: "IWidget",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Echo", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				ReturnType: "Variant",
+				Parameters: []typelib.Parameter{{Name: "value", Type: "Variant", Direction: typelib.DirectionIn}},
+			}},
+		}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{
+		Name: member.Name, Kind: semantic.ExternalMemberSymbol,
+		ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+		t.Fatalf("register external member: %v", err)
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(&ownedReturnDispatchHost{})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := ctx.Evaluate(parseExpressionForContext("obj.Echo(sourceObject)"))
+	if err != nil {
+		t.Fatalf("invoke external Echo: %v", err)
+	}
+	if state.releases != 1 {
+		t.Fatalf("temporary external argument releases = %d, want 1", state.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+	if _, err := result.Object(); err != nil {
+		t.Fatalf("external result was invalidated by argument/context cleanup: %v", err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("releases after context close = %d, want 2 (temporary + source slot)", state.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
+		t.Fatalf("close returned object: %v", err)
+	}
+	if state.releases != 3 {
+		t.Fatalf("final releases = %d, want 3", state.releases)
 	}
 }
