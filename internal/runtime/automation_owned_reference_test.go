@@ -683,3 +683,35 @@ func TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic(
 	if err := left.Close(); err != nil { t.Fatal(err) }
 	if err := right.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceTransactionStageBatchConflictPublishesNothing(t *testing.T) {
+	left, err := NewAutomationOwnedReferenceCell("com/batch/conflict-left", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	right, err := NewAutomationOwnedReferenceCell("com/batch/conflict-right", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(left, right)
+	if err != nil { t.Fatal(err) }
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		left: {VARTYPE: AutomationVTI4, Value: int32(10)},
+		right: {VARTYPE: AutomationVTI4, Value: int32(20)},
+	}); err != nil { t.Fatal(err) }
+	if err := left.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(99)}); err != nil { t.Fatal(err) }
+	if err := tx.Commit(); err == nil { t.Fatal("Commit succeeded despite one cell version conflict") }
+
+	leftValue, leftVersion, err := left.Read()
+	if err != nil { t.Fatal(err) }
+	rightValue, rightVersion, err := right.Read()
+	if err != nil { t.Fatal(err) }
+	if leftValue.Value != int32(99) || leftVersion != 1 {
+		t.Fatalf("conflicting cell = %#v version %d; want external value 99 version 1", leftValue.Value, leftVersion)
+	}
+	if rightValue.Value != int32(2) || rightVersion != 0 {
+		t.Fatalf("unconflicted cell = %#v version %d; want original value 2 version 0", rightValue.Value, rightVersion)
+	}
+	if err := CloseOwnedAutomationValue(leftValue); err != nil { t.Fatal(err) }
+	if err := CloseOwnedAutomationValue(rightValue); err != nil { t.Fatal(err) }
+	if err := tx.RetryCleanup(); err != nil { t.Fatal(err) }
+	if err := left.Close(); err != nil { t.Fatal(err) }
+	if err := right.Close(); err != nil { t.Fatal(err) }
+}
