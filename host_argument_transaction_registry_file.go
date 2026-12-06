@@ -210,6 +210,11 @@ func (r *FileHostArgumentTransactionOperationRegistry) replaceOperations(operati
 func (r *FileHostArgumentTransactionOperationRegistry) Reserve(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) (HostArgumentTransactionResolution, bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if existing, err := r.memory.Get(domainIdentity, operationID, requestFingerprint); err == nil {
+		return existing, false, nil
+	} else if !errors.Is(err, ErrHostArgumentTransactionOperationNotFound) {
+		return HostArgumentTransactionResolution{}, false, err
+	}
 	var resolution HostArgumentTransactionResolution
 	var created bool
 	err := r.withMutation(func() error {
