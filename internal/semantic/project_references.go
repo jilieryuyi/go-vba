@@ -73,9 +73,53 @@ func buildProjectReferenceResolver(owner *project.Project, nestedResolvers map[s
 		if view != nil {
 			resolver.views = append(resolver.views, view)
 			resolver.aliases[normalizeName(reference.Name)] = view
+			// Build the referenced project's own reference graph once. This
+			// makes declarations in that project resolve their direct imports
+			// before its UDT descriptors are indexed.
+			targetIdentity := reference.Target.Identity()
+			if resolver.nestedResolvers[targetIdentity] == nil && reference.Target != owner {
+				child, err := buildProjectReferenceResolver(reference.Target, resolver.nestedResolvers, resolver.nestedViews)
+				if err != nil {
+					return nil, fmt.Errorf("nested reference %q: %w", reference.Name, err)
+				}
+				if view.scopes != nil {
+					attachProjectReferenceImports(reference.Target, view.scopes, child)
+					view.scopes.bindDeclaredTypes()
+					registry, registryErr := buildTypeRegistry(view.scopes, child)
+					if registryErr != nil {
+						return nil, fmt.Errorf("nested reference %q type registry: %w", reference.Name, registryErr)
+					}
+					view.scopes.TypeRegistry = registry
+				}
+			}
 		}
 	}
 	return resolver, nil
+}
+
+// attachProjectReferenceImports installs a referenced project's own export
+// layer before its declaration types are rebound. It is used while building
+// immutable nested reference snapshots; it does not connect an Office host.
+func attachProjectReferenceImports(model *project.Project, scopes *ProjectScopes, resolver *ProjectReferenceResolver) {
+	if model == nil || scopes == nil || resolver == nil {
+		return
+	}
+	parent := NewScope("nested project reference aliases", ProjectScope, scopes.TypeLibraries)
+	for _, reference := range model.References {
+		if reference.Name == "" {
+			continue
+		}
+		_ = parent.Declare(projectReferenceAliasSymbol(reference.Name))
+	}
+	imports := resolver.importScope(parent)
+	for _, module := range model.Modules {
+		if module == nil {
+			continue
+		}
+		if moduleScope, ok := scopes.ModuleScope(module.Name); ok {
+			moduleScope.Parent = imports
+		}
+	}
 }
 
 // ResolveUnqualified returns the first matching export in declared reference
