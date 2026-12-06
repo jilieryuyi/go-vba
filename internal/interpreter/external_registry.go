@@ -260,7 +260,7 @@ func (c *EvaluationContext) evaluateExternalArgumentSlots(arguments []*ast.Argum
 	return c.evaluateExternalArgumentSlotsWithTrailing(arguments, bound, nil)
 }
 
-func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments []*ast.Argument, bound *semantic.BoundExternalMember, trailing []semantic.ExternalArgument) ([]semantic.BoundExternalArgument, error) {
+func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments []*ast.Argument, bound *semantic.BoundExternalMember, trailing []semantic.ExternalArgument) (result []semantic.BoundExternalArgument, resultErr error) {
 	if c == nil || bound == nil {
 		return nil, fmt.Errorf("%w: invalid external argument binding context", ErrUnsupportedArgument)
 	}
@@ -279,6 +279,15 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedArgument, err)
 	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			_ = c.closeTemporaryVariants(externalSlotTemporaryValues(slots))
+			panic(recovered)
+		}
+		if resultErr != nil {
+			resultErr = errors.Join(resultErr, c.closeTemporaryVariants(externalSlotTemporaryValues(slots)))
+		}
+	}()
 	sourceParameters := make([]int, len(shape))
 	for i := range sourceParameters {
 		sourceParameters[i] = -1
@@ -474,6 +483,21 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 		receiver: object, typeName: typeName, member: strings.ToLower(memberName),
 		dispatch: dispatch, arguments: fmt.Sprintf("%#v", argumentIdentity),
 	}
+}
+
+func externalSlotTemporaryValues(slots []semantic.BoundExternalArgument) []runtime.Variant {
+	var values []runtime.Variant
+	for _, slot := range slots {
+		if value, ok := slot.Value.(runtime.Variant); ok && !slot.Missing {
+			values = append(values, value)
+		}
+		for _, raw := range slot.Variadic {
+			if value, ok := raw.(runtime.Variant); ok {
+				values = append(values, value)
+			}
+		}
+	}
+	return values
 }
 
 func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) (runtime.Variant, bool, error) {
