@@ -591,32 +591,37 @@ func TestAutomationResourceRetriesCleanupAfterPanic(t *testing.T) {
 
 func TestAutomationResourceScopeRetriesPanickingCleanup(t *testing.T) {
 	panicCause := errors.New("SAFEARRAY destroy panicked")
-	var attempts int
+	var attempts, siblingAttempts int
 	var scope AutomationResourceScope
-	_, err := scope.Own(func() error {
+	if _, err := scope.Own(func() error {
+		siblingAttempts++
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.Own(func() error {
 		attempts++
 		if attempts == 1 {
 			panic(panicCause)
 		}
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
 
 	if err := scope.Close(); !errors.Is(err, panicCause) {
 		t.Fatalf("first scope Close error = %v, want panic cause", err)
 	}
-	if attempts != 1 {
-		t.Fatalf("cleanup attempts after panic = %d, want 1", attempts)
+	if attempts != 1 || siblingAttempts != 1 {
+		t.Fatalf("cleanup attempts after panic = panicking:%d sibling:%d, want 1/1", attempts, siblingAttempts)
 	}
 	if len(scope.resources) != 1 {
-		t.Fatalf("pending resources after panic = %d, want 1", len(scope.resources))
+		t.Fatalf("pending resources after panic = %d, want only the panicking leaf", len(scope.resources))
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("scope Close retry: %v", err)
 	}
-	if attempts != 2 || len(scope.resources) != 0 {
-		t.Fatalf("cleanup attempts=%d pending=%d, want 2 and 0", attempts, len(scope.resources))
+	if attempts != 2 || siblingAttempts != 1 || len(scope.resources) != 0 {
+		t.Fatalf("cleanup attempts=%d sibling=%d pending=%d, want 2/1/0", attempts, siblingAttempts, len(scope.resources))
 	}
 }
