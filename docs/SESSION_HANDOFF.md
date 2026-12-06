@@ -4535,6 +4535,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Resolver checks nil dependencies, respects context cancellation, and performs exact domain/OperationID/Fingerprint lookup. It cannot execute VBA, begin transactions, stage, commit, or replay Host writes.
 - Added tests for exact state resolution, missing records, canceled contexts, and nil registry construction.
 - Updated recovery protocol status to distinguish implemented API primitives from still-unimplemented durable recovery; corrected the resolution example to use the typed OperationID.
-- Commits: resolver `abdca794`; resolver tests `154115c8`; recovery docs `<DOC>`.
+- Commits: resolver `abdca794`; resolver tests `154115c8`; recovery docs `627e9e40081f6f0a2cfc1ffe3a6459e265eab02c`.
 - Not yet wired into Session or automatically installed on coordinators. No durable registry, idempotent Begin/Commit, or crash-safe publication exists.
 - No local Go test/race/vet execution is claimed; CI result must be checked separately.
