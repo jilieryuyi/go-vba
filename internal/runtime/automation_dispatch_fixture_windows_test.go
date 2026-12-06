@@ -722,3 +722,64 @@ func TestNativeIDispatchInvokeFixtureJoinsHRESULTAndByRefWritebackErrors(t *test
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
 }
+
+
+// A failed caller writeback must not leak the newly adopted IDispatch output.
+// Sync owns the interface reference returned through IDispatch** even when
+// publishing it into the caller's VBA storage is rejected.
+func TestNativeIDispatchInvokeFixtureReleasesDispatchOutputWhenCallerWritebackFails(t *testing.T) {
+	initialObject := newNativeAutomationDispatchFixture(nil)
+	initialPointer := uintptr(unsafe.Pointer(initialObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(initialPointer)
+	initialReference, err := NewNativeAutomationDispatchReference(initialPointer)
+	if err != nil { t.Fatal(err) }
+
+	replacementObject := newNativeAutomationDispatchFixture(nil)
+	replacementPointer := uintptr(unsafe.Pointer(replacementObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(replacementPointer)
+	replacementReference, err := NewNativeAutomationDispatchReference(replacementPointer)
+	if err != nil { t.Fatal(err) }
+
+	state := &nativeAutomationDispatchFixtureState{
+		replacement: AutomationValue{VARTYPE: AutomationVTDispatch, Value: replacementReference},
+	}
+	serverObject := newNativeAutomationDispatchFixture(state)
+	serverPointer := uintptr(unsafe.Pointer(serverObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(serverPointer)
+	serverReference, err := NewNativeAutomationDispatchReference(serverPointer)
+	if err != nil { t.Fatal(err) }
+
+	callerReference := &nativeFailingCallerByRefReference{value: ObjectValue(initialReference)}
+	call := AutomationInvokeCall{
+		DISPID: 77,
+		Flags: 1,
+		Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+			Name: "target",
+			Value: callerReference.value,
+			ByReference: true,
+			Reference: callerReference,
+			AutomationType: AutomationVTDispatch,
+		}}},
+	}
+	var scope AutomationResourceScope
+	_, invokeErr := serverReference.Invoke(call, &scope)
+	if invokeErr == nil { t.Fatal("Invoke unexpectedly succeeded at caller writeback") }
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	if !errors.Is(invokeErr, errNativeFixtureCallerByRefWriteback) {
+		t.Fatalf("Invoke error does not preserve caller writeback error identity: %v", invokeErr)
+	}
+	if callerReference.writes != 1 { t.Fatalf("caller writeback attempts = %d, want 1", callerReference.writes) }
+	if replacementObject.references != 2 {
+		t.Fatalf("replacement references after rejected writeback = %d, want 2 (fixture + source wrapper; adopted output must be released)", replacementObject.references)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := serverReference.Close(); err != nil { t.Fatal(err) }
+	if err := replacementReference.Close(); err != nil { t.Fatal(err) }
+	if err := initialReference.Close(); err != nil { t.Fatal(err) }
+	if initialObject.references != 1 || replacementObject.references != 1 || serverObject.references != 1 {
+		t.Fatalf("final reference counts = old:%d new:%d server:%d; want 1 each", initialObject.references, replacementObject.references, serverObject.references)
+	}
+	runtime.KeepAlive(serverReference)
+	runtime.KeepAlive(replacementReference)
+	runtime.KeepAlive(initialReference)
+}
