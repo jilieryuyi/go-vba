@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -320,5 +321,110 @@ func TestWithInsideForEachResumeNextPreservesReceiverAndEnumerator(t *testing.T)
 	}
 	if len(ctx.withStack) != 0 {
 		t.Fatalf("With receiver stack leaked %d entries", len(ctx.withStack))
+	}
+}
+
+func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "WithUDTStorage",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+					{Name: "Name", Type: &ast.TypeReference{Name: "String"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("WithUDTStorage", parseStatementsForContext(
+		"record.Count = 4\n" +
+			"record.Name = \"before\"\n" +
+			"With record\n" +
+			"  .Count = .Count + 3\n" +
+			"  .Name = \"after\"\n" +
+			"End With",
+	)); err != nil {
+		t.Fatalf("execute With over UDT: %v", err)
+	}
+	for expression, want := range map[string]int64{"record.Count": 7} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Fatalf("%s = %v, %v; want %d", expression, value, valueErr, want)
+		}
+	}
+	name, err := ctx.Evaluate(parseExpressionForContext("record.Name"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := name.Text(); got != "after" {
+		t.Fatalf("record.Name = %q, want after", got)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
+
+func TestWithUDTResumeNextWritesBackThroughOriginalStorageCell(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "WithUDTResume",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "Record",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Count", Type: &ast.TypeReference{Name: "Long"}},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "record", Type: &ast.TypeReference{Name: "Record"}},
+				{Name: "after", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("WithUDTResume", parseStatementsForContext(
+		"record.Count = 5\n" +
+			"On Error GoTo Handler\n" +
+			"With record\n" +
+			"  missingWithUDTVariable = 1\n" +
+			"  .Count = .Count + 2\n" +
+			"End With\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume Next\n" +
+			"Done:\n" +
+			"after = 9",
+	)); err != nil {
+		t.Fatalf("Resume Next inside With UDT: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("record.Count"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("record.Count = %v, %v; want 7", value, valueErr)
+	}
+	after, err := ctx.Evaluate(parseExpressionForContext("after"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 9 {
+		t.Fatalf("after = %v, %v; want 9", after, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked after Resume: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
