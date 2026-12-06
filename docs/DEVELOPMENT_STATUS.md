@@ -14002,3 +14002,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 代码提交：运行时 50e2b3d6c97091c115815761eff46dc8cbad42c5；测试 6c83dac2a2c4978a66bd3f1b4ce61968814f73f7；开发记录 5a0860b94ac6f6bd925b6fb0de33f79737e4cde9。
 - Actions run 47688405328 的 Go 1.23 与 Windows native Automation jobs 均 failure，但 runner_id=0、steps=null、无日志 URL；没有 Go 测试进程执行证据。因此本轮不声称测试通过或代码测试失败。
 - 下一步：恢复可用 Runner 后执行新增回归、go test ./...、go test -race ./... 和 go vet ./...；继续审查 Host transaction panic 恢复路径的 cause/cleanup 语义。
+
+
+---
+
+## 2026-12-07 continuation — Coordinator.Identity panic cause preservation
+
+- 修复 sampleHostTransactionCoordinatorIdentity：Coordinator.Identity 以 error 值 panic 时，恢复边界使用 %w 保留原始 cause；非 error panic 仍保留上下文文本。
+- 新增 TestSnapshotHostArgumentTransactionsPreservesCoordinatorIdentityPanicCause，验证 snapshotHostArgumentTransactions 返回的错误可通过 errors.Is 识别原始 panic cause。
+- 代码提交：运行时 83b0c6d1b449905eb58c0dd420f83bcc26431f29；测试 bb7a545466aa51977d502dd4ade00b171e1530da；开发记录 51568a155018f666a393d48101fa5aff98ee9307。
+- 尚未获得真实 Go 测试执行结果；不得将提交视为测试通过。下一步继续统一 Host Adapter 能力边界的 panic/error cause 语义，并恢复 CI Runner 后执行全量验证。
