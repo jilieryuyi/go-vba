@@ -4755,19 +4755,17 @@ func TestSameNamedExternalInterfacesPreserveNamedByRefArguments(t *testing.T) {
 			}},
 		}
 	}
-	first := newLibrary("{NAMED-BYREF-LIB-A}", "NamedByRefA")
-	second := newLibrary("{NAMED-BYREF-LIB-B}", "NamedByRefB")
-	for _, tc := range []struct {
-		library *typelib.Library
-	}{
-		{first}, {second},
-	} {
-		t.Run(tc.library.Name, func(t *testing.T) {
-			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-			if err := ctx.RegisterExternalTypeLibrary(tc.library); err != nil {
-				t.Fatal(err)
-			}
-			host := &sameNameNamedByRefDispatchHost{libraryGUID: tc.library.Identity.GUID}
+	libraries := []*typelib.Library{
+		newLibrary("{NAMED-BYREF-LIB-A}", "NamedByRefA"),
+		newLibrary("{NAMED-BYREF-LIB-B}", "NamedByRefB"),
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.registerExternalTypeLibraries(libraries); err != nil {
+		t.Fatalf("register same-named libraries together: %v", err)
+	}
+	for _, library := range libraries {
+		t.Run(library.Name, func(t *testing.T) {
+			host := &sameNameNamedByRefDispatchHost{libraryGUID: library.Identity.GUID}
 			if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
 				t.Fatal(err)
 			}
@@ -4780,7 +4778,7 @@ func TestSameNamedExternalInterfacesPreserveNamedByRefArguments(t *testing.T) {
 			if !host.observedAlias {
 				t.Fatal("adapter did not observe aliased ByRef storage")
 			}
-			if host.lastRequest.LibraryName != tc.library.Name ||
+			if host.lastRequest.LibraryName != library.Name ||
 				host.lastRequest.TypeIdentity != host.VBATypeIdentity() ||
 				host.lastRequest.DDISPID != 303 {
 				t.Fatalf("request selected wrong identity binding: %#v", host.lastRequest)
@@ -4799,9 +4797,16 @@ func TestSameNamedExternalInterfacesPreserveNamedByRefArguments(t *testing.T) {
 			if got, _ := value.Int64(); got != 20 {
 				t.Fatalf("ByRef writeback = %v, want 20", value)
 			}
+			if err := ctx.Variables.Delete("host"); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Variables.Delete("counter"); err != nil {
+				t.Fatal(err)
+			}
 		})
 	}
 }
+
 
 type sameNameNamedByRefDispatchHost struct {
 	libraryGUID string
