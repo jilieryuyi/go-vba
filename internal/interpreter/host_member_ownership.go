@@ -109,3 +109,23 @@ func (c *EvaluationContext) invokeHostMemberSetter(
 	closed = true
 	return errors.Join(invokeErr, cleanupErr)
 }
+
+
+// retainLValueVariantSnapshots gives a persistent ByRef/property l-value its
+// own object-reference graph. The snapshots live until EvaluationContext.Close;
+// failed releases remain registered for a later Close retry.
+func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Variant) ([]runtime.Variant, error) {
+	owned := make([]runtime.Variant, 0, len(values))
+	for i, value := range values {
+		clone, err := runtime.CloneOwnedObjectReferences(value)
+		if err != nil {
+			return nil, errors.Join(
+				fmt.Errorf("retain l-value argument %d: %w", i+1, err),
+				c.closeTemporaryVariants(owned),
+			)
+		}
+		owned = append(owned, clone)
+	}
+	c.pendingLValueCleanup = append(c.pendingLValueCleanup, owned...)
+	return owned, nil
+}
