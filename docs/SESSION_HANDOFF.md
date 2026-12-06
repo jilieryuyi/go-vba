@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — Owned Automation cell Release reentrancy
+
+- 修复 `AutomationOwnedReferenceCell.Close` / `RetryCleanup` 在持有 cell 状态锁时执行外部 COM Release callback 的死锁风险。
+- 新增独立 cleanup mutex 串行化 pending drain/restore；Release 回调执行期间释放 cell 状态锁，允许安全读取状态或产生新的待清理项。
+- RetryCleanup 将失败旧项放在回调期间新入队项之前恢复，避免重入写入产生的 pending cleanup 被覆盖。
+- 新增测试：Close 时 Release 回调重入 Read；失败 Release 重试时重入 Read；Release 回调中对已关闭 cell 写入并产生第二个待重试清理项。
+- 提交：runtime `fdf14573`；测试 `5cf8487d`、`371b03b4`、`b98f467b`；devlog `98205383`。
+- 尚未执行 gofmt / go test / race / vet / Windows Automation；不声称测试通过。
+- 下一步：审查 `AutomationOwnedReferenceTransaction` 在持有 tx.mu 时执行 Release callback 的重入死锁风险，先补测试再调整锁与 cleanup 所有权。
+
+---
+
 ## 2026-12-07 continuation — Type Library cache load coalescing
 
 - `CachingProvider` now coalesces concurrent misses for the same Type Library identity and cache generation into one underlying provider load; each caller receives an isolated clone.
