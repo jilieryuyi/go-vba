@@ -339,6 +339,12 @@ func (r *AutomationResource) Close() error {
 	if r == nil {
 		return nil
 	}
+	// Enforce dependency ordering at the resource boundary as well as in the
+	// scope scheduler. Callers may close a resource directly; that must never
+	// bypass prerequisites registered through OwnAfter.
+	if !r.dependenciesDone() {
+		return fmt.Errorf("Automation resource prerequisite: %w", ErrAutomationResourceDependencyPending)
+	}
 	r.mu.Lock()
 	if r.done {
 		r.mu.Unlock()
