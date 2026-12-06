@@ -610,3 +610,75 @@ func TestOpaqueHostSetterReleasesSnapshotsOnErrorAndPanic(t *testing.T) {
 		}
 	})
 }
+
+
+type indexedObjectArgumentHost struct {
+	observed bool
+}
+
+func (*indexedObjectArgumentHost) VBATypeName() string { return "IIndexedObjectArguments" }
+
+func (h *indexedObjectArgumentHost) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	if len(arguments) != 1 {
+		return runtime.Variant{}, ErrUnsupportedArgument
+	}
+	if _, err := arguments[0].Object(); err != nil {
+		return runtime.Variant{}, err
+	}
+	h.observed = true
+	return runtime.Empty(), nil
+}
+
+func (*indexedObjectArgumentHost) LetMemberWithArguments(string, []runtime.Variant, runtime.Variant) error {
+	return nil
+}
+
+func (*indexedObjectArgumentHost) SetMemberWithArguments(string, []runtime.Variant, runtime.Variant) error {
+	return nil
+}
+
+func TestIndexedHostLValueRetainsAndClosesObjectIndexSnapshot(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.DeclareVariable("indexObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare index object: %v", err)
+	}
+	cell, err := ctx.findVisibleVariable("indexObject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	borrowed, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	host := &indexedObjectArgumentHost{}
+	lvalue, err := indexedMemberCell(ctx, host, "Item", []runtime.Variant{borrowed})
+	if err != nil {
+		t.Fatalf("create indexed Host l-value: %v", err)
+	}
+	if len(ctx.pendingLValueCleanup) != 1 {
+		t.Fatalf("persistent l-value cleanup owners = %d, want 1", len(ctx.pendingLValueCleanup))
+	}
+	if _, err := lvalue.currentValue(); err != nil {
+		t.Fatalf("read indexed Host l-value: %v", err)
+	}
+	if !host.observed {
+		t.Fatal("Host did not receive its retained object index")
+	}
+	if state.releases != 0 {
+		t.Fatalf("object index released before l-value teardown = %d, want 0", state.releases)
+	}
+	if _, err := borrowed.Object(); err != nil {
+		t.Fatalf("l-value snapshot consumed caller's object index: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("Release count after context teardown = %d, want 2 (l-value snapshot and Environment owner)", state.releases)
+	}
+	if len(ctx.pendingLValueCleanup) != 0 {
+		t.Fatalf("persistent l-value cleanup after Close = %d, want 0", len(ctx.pendingLValueCleanup))
+	}
+}
