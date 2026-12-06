@@ -70,13 +70,10 @@ func (s *AutomationResourceScope) Close() error {
 	}
 	s.mu.Lock()
 	if s.closing {
-		done := s.closeDone
+		// A cleanup callback may recursively close its containing scope.
+		// Returning immediately avoids waiting on the callback itself.
 		s.mu.Unlock()
-		<-done
-		s.mu.Lock()
-		err := s.closeErr
-		s.mu.Unlock()
-		return err
+		return nil
 	}
 	if s.closed && len(s.resources) == 0 {
 		err := s.closeErr
@@ -134,13 +131,10 @@ func (r *AutomationResource) Close() error {
 		return nil
 	}
 	if r.closing {
-		done := r.closeDone
+		// Cleanup callbacks may re-enter the same resource. The active
+		// attempt remains responsible for recording success or failure.
 		r.mu.Unlock()
-		<-done
-		r.mu.Lock()
-		err := r.closeErr
-		r.mu.Unlock()
-		return err
+		return nil
 	}
 	if r.cleanup == nil {
 		r.done = true
