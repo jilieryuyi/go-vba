@@ -1,3 +1,12 @@
+## 2026-12-06 — Mixed For / For Each Resume Next
+
+- [x] Add a mixed-loop regression with a fault in the inner For Each body.
+- [x] Assert current-item tail, remaining enumeration, and outer-loop progression are each performed exactly once.
+- [ ] Run focused For Each and Resume tests plus the full Go 1.23 suite on an allocated runner.
+- [ ] Continue with With-context restoration and mixed-loop repeated-fault behavior.
+
+---
+
 ## 2026-12-06 — Nested For Resume Next regression
 
 - [x] Add source-level recovery test for an error inside nested If/For/For control flow.
