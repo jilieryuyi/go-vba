@@ -154,8 +154,7 @@ func (reference *NativeAutomationDispatchReference) CloneAutomationObjectReferen
 	}
 	clone, err := AdoptNativeAutomationDispatchReference(pointer)
 	if err != nil {
-		_ = releaseNativeAutomationInterface(pointer)
-		return nil, err
+		return nil, cleanupNativeAutomationReferenceAfterFailure(pointer, fmt.Errorf("adopt cloned IDispatch reference: %w", err))
 	}
 	return clone, nil
 }
