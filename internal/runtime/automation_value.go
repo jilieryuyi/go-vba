@@ -65,15 +65,78 @@ func automationValueHasOwnedObjectReference(value AutomationValue) bool {
 // reference in a value, including nested SAFEARRAY elements. Ordinary Host
 // objects remain identity-preserving references. VT_BYREF descriptors retain
 // their shared reference cell and do not duplicate the borrowed target.
+// AutomationCloneError reports a clone failure and retains any native
+// references whose rollback Release also failed. Call RetryCleanup to retry
+// those releases; the cleanup scope remains attached to this error.
+type AutomationCloneError struct {
+	Cause error
+	Cleanup *AutomationResourceScope
+}
+
+func (err *AutomationCloneError) Error() string {
+	if err == nil { return "<nil>" }
+	if err.Cleanup != nil {
+		return fmt.Sprintf("%v (rollback cleanup remains pending)", err.Cause)
+	}
+	return err.Cause.Error()
+}
+
+func (err *AutomationCloneError) Unwrap() error {
+	if err == nil { return nil }
+	return err.Cause
+}
+
+// RetryCleanup retries only native references whose rollback Release failed.
+func (err *AutomationCloneError) RetryCleanup() error {
+	if err == nil || err.Cleanup == nil { return nil }
+	return err.Cleanup.Close()
+}
+
+// CloneOwnedAutomationValue duplicates every explicitly owned native object
+// reference in a value, including nested SAFEARRAY elements. If clone fails,
+// references acquired by this operation are released in reverse order. Any
+// failed rollback releases remain reachable through AutomationCloneError.
 func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
+	acquired := make([]AutomationOwnedObjectReference, 0)
+	clone, err := cloneOwnedAutomationValue(value, 0, &acquired)
+	if err == nil { return clone, nil }
+
+	var rollbackFailures []AutomationOwnedObjectReference
+	var rollbackErr error
+	for i := len(acquired)-1; i >= 0; i-- {
+		if closeErr := acquired[i].Close(); closeErr != nil {
+			rollbackFailures = append(rollbackFailures, acquired[i])
+			rollbackErr = errors.Join(rollbackErr, fmt.Errorf("rollback COM reference %d: %w", i, closeErr))
+		}
+	}
+	if len(rollbackFailures) == 0 {
+		return AutomationValue{}, fmt.Errorf("clone Automation value: %w", err)
+	}
+
+	var cleanup AutomationResourceScope
+	// Register in reverse failure order because the scope itself closes in
+	// reverse registration order. This preserves reverse acquisition cleanup.
+	for i := len(rollbackFailures)-1; i >= 0; i-- {
+		reference := rollbackFailures[i]
+		if _, ownErr := cleanup.Own(reference.Close); ownErr != nil {
+			rollbackErr = errors.Join(rollbackErr, ownErr)
+		}
+	}
+	return AutomationValue{}, &AutomationCloneError{
+		Cause: errors.Join(fmt.Errorf("clone Automation value: %w", err), rollbackErr),
+		Cleanup: &cleanup,
+	}
+}
+
+func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]AutomationOwnedObjectReference) (AutomationValue, error) {
+	if depth > maxAutomationVariantDepth {
+		return AutomationValue{}, fmt.Errorf("Automation VARIANT nesting exceeds %d levels", maxAutomationVariantDepth)
+	}
 	if err := value.Validate(); err != nil {
 		return AutomationValue{}, err
 	}
 	if value.VARTYPE&AutomationVTByRef != 0 {
-		return AutomationValue{
-			VARTYPE: value.VARTYPE,
-			Reference: value.Reference,
-		}, nil
+		return AutomationValue{VARTYPE: value.VARTYPE, Reference: value.Reference}, nil
 	}
 	out := AutomationValue{
 		VARTYPE: value.VARTYPE,
@@ -82,15 +145,9 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	if items, ok := value.Value.([]AutomationValue); ok {
 		cloned := make([]AutomationValue, len(items))
 		for i := range items {
-			item, err := CloneOwnedAutomationValue(items[i])
+			item, err := cloneOwnedAutomationValue(items[i], depth+1, acquired)
 			if err != nil {
-				var rollbackErr error
-				for j := i - 1; j >= 0; j-- {
-					if closeErr := CloseOwnedAutomationValue(cloned[j]); closeErr != nil {
-						rollbackErr = errors.Join(rollbackErr, fmt.Errorf("rollback Automation array element %d: %w", j, closeErr))
-					}
-				}
-				return AutomationValue{}, errors.Join(fmt.Errorf("clone Automation array element %d: %w", i, err), rollbackErr)
+				return AutomationValue{}, fmt.Errorf("clone Automation array element %d: %w", i, err)
 			}
 			cloned[i] = item
 		}
@@ -104,7 +161,15 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 			if err != nil {
 				return AutomationValue{}, fmt.Errorf("clone COM object reference: %w", err)
 			}
-			out.Value = clone
+			ownedClone, ok := clone.(AutomationOwnedObjectReference)
+			if !ok {
+				if clone != nil {
+					_ = clone.Close()
+				}
+				return AutomationValue{}, fmt.Errorf("cloned COM object reference %T does not implement AutomationOwnedObjectReference", clone)
+			}
+			*acquired = append(*acquired, ownedClone)
+			out.Value = ownedClone
 		}
 	}
 	return out, nil
