@@ -305,3 +305,110 @@ func TestOuterPropertyGetErrorReleasesInnerGetterTemporary(t *testing.T) {
 		t.Fatalf("chained getter object references unbalanced after teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
+
+// An object-valued Property Get used as the value of an indexed Property Set
+// remains a temporary argument lease. If the setter raises before retaining
+// it, unwinding must release that lease while preserving the getter's field.
+func TestIndexedPropertySetFailureReleasesPropertyGetObjectTemporary(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
+
+	factoryModule := &ast.Module{
+		Name: "IndexedSetterGetterObjectFactory",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "Value",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = value"),
+			},
+		},
+	}
+	sinkModule := &ast.Module{
+		Name: "IndexedSetterObjectFailureSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(
+					"Err.Raise 757, \"indexed.setter.object\", \"indexed Property Set rejected object\"",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{factoryModule, sinkModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+
+	state := &environmentOwnedObjectState{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	factory, err := ctx.Evaluate(parseExpressionForContext("New IndexedSetterGetterObjectFactory"))
+	if err != nil {
+		t.Fatalf("create factory: %v", err)
+	}
+	sink, err := ctx.Evaluate(parseExpressionForContext("New IndexedSetterObjectFailureSink"))
+	if err != nil {
+		t.Fatalf("create sink: %v", err)
+	}
+	if err := ctx.DeclareVariable("factory", factory); err != nil {
+		t.Fatalf("declare factory: %v", err)
+	}
+	if err := ctx.DeclareVariable("sink", sink); err != nil {
+		t.Fatalf("declare sink: %v", err)
+	}
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {
+		t.Fatalf("declare continuation marker: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = sourceObject")); err != nil {
+		t.Fatalf("initialize getter field: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"Set sink.Child(1) = factory.Value\n" +
+			"continued = 1",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle indexed setter error: %v", err)
+	}
+	if value, err := ctx.Resolve("continued"); err != nil {
+		t.Fatalf("resolve continuation marker: %v", err)
+	} else if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("caller continuation marker = %v, %v; want 1", got, valueErr)
+	}
+	assertErrMetadata(t, ctx, 757, "indexed Property Set rejected object", "indexed.setter.object")
+	assertProcedureFrameRestored(t, ctx)
+
+	// Source variable and factory field remain the only owners. The Getter
+	// result and setter's ByVal parameter must both be gone after the error.
+	if live := state.clones - state.releases; live != 2 {
+		t.Fatalf("live object references after indexed setter failure = %d (AddRef=%d Release=%d); want source + factory field only", live, state.clones, state.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("indexed Property Set failure left unbalanced object references: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
