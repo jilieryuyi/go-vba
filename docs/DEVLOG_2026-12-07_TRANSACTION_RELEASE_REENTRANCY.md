@@ -28,3 +28,7 @@ The owned ByRef transaction called staged/snapshot `AutomationOwnedValue.Close` 
 ## Follow-up: owner and scope recursive cleanup
 
 The follow-up hardens `AutomationOwnedValue`, `AutomationResourceScope`, and `AutomationResource` against recursive Close from external Release callbacks. Cleanup scopes are detached before callback execution; failed scopes remain retryable. Recursive Close returns immediately while an attempt is active. Regression tests cover owner Snapshot/Close reentry, retry after transient failure, and recursive resource/scope Close. This change is committed but not execution-verified.
+
+## Follow-up: Snapshot AddRef reentrancy and lifetime pinning
+
+`AutomationOwnedValue.Snapshot` now pins its source tree with an active-snapshot count, performs `CloneOwnedAutomationValue` outside `owned.mu`, and lets Close defer releasing the source until the final snapshot exits. Replace and Take reject while snapshots are active. A rejected replacement's failed cleanup is retained for retry. Tests cover Clone callback reentry into Close, deferred source release, and Replace/Take rejection. Commit series: `9131e29b`, `ea4a7aeb`, `1e885ce7`. The GitHub Actions run `47682984716` failed for both Go and Windows native Automation jobs; the API exposed no job steps/logs, and local Go validation has not been run.
