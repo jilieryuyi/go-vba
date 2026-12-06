@@ -330,6 +330,20 @@ func TestAnalyzeProjectSemanticsResolvesReferencedUDTFieldsInRegistry(t *testing
 	if resolvedField.Type.Symbol == nil || resolvedField.Type.Symbol.ProjectIdentity != library.Identity() {
 		t.Fatalf("referenced field type lost declaration symbol identity: %#v", resolvedField.Type)
 	}
+	// The consumer registry must also expose the referenced type descriptor
+	// by its canonical source identity, not merely return a foreign Symbol.
+	importedDescriptor, ok := analysis.Scopes.LookupType(resolvedField.Type.Identity())
+	if !ok {
+		t.Fatal("referenced Payload descriptor is missing from consumer TypeRegistry")
+	}
+	if importedDescriptor.Symbol != resolvedField.Type.Symbol || importedDescriptor.Resolved.ProjectIdentity != library.Identity() {
+		t.Fatalf("referenced descriptor lost source ownership: %#v", importedDescriptor)
+	}
+	if len(importedDescriptor.Fields) != 1 || importedDescriptor.Fields[0].Name != "Text" ||
+		!importedDescriptor.Fields[0].TypeResolved || importedDescriptor.Fields[0].Type.Kind != IntrinsicType {
+		t.Fatalf("referenced UDT field metadata was not indexed: %#v", importedDescriptor.Fields)
+	}
+
 	moduleScope, ok := analysis.Scopes.ModuleScope("Envelope")
 	if !ok {
 		t.Fatal("consumer module scope missing")
