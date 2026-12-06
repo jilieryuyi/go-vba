@@ -4,11 +4,12 @@ package runtime
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"runtime"
+	"strings"
 	"sync"
 	"syscall"
-	"strings"
 	"testing"
 	"unsafe"
 )
@@ -644,6 +645,8 @@ func TestNativeIDispatchInvokeFixturePublishesOutSafeArrayOnFailure(t *testing.T
 }
 
 
+var errNativeFixtureCallerByRefWriteback = errors.New("fixture caller ByRef writeback rejected")
+
 type nativeFailingCallerByRefReference struct {
 	value Variant
 	writes int
@@ -654,7 +657,7 @@ func (reference *nativeFailingCallerByRefReference) Read() (Variant, error) {
 }
 func (reference *nativeFailingCallerByRefReference) Write(value Variant) error {
 	reference.writes++
-	return fmt.Errorf("fixture caller ByRef writeback rejected")
+	return errNativeFixtureCallerByRefWriteback
 }
 func (reference *nativeFailingCallerByRefReference) DispatchReferenceIdentity() any {
 	return reference
@@ -701,8 +704,11 @@ func TestNativeIDispatchInvokeFixtureJoinsHRESULTAndByRefWritebackErrors(t *test
 	if !strings.Contains(message, "80004005") {
 		t.Fatalf("Invoke error does not retain E_FAIL HRESULT: %v", invokeErr)
 	}
-	if !strings.Contains(message, "fixture caller ByRef writeback rejected") {
+	if !strings.Contains(message, errNativeFixtureCallerByRefWriteback.Error()) {
 		t.Fatalf("Invoke error does not retain caller writeback failure: %v", invokeErr)
+	}
+	if !errors.Is(invokeErr, errNativeFixtureCallerByRefWriteback) {
+		t.Fatalf("Invoke error does not preserve caller writeback error identity: %v", invokeErr)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatal(err)
