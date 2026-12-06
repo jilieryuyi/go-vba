@@ -717,6 +717,20 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	if c.Variables == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
+	if strings.HasPrefix(strings.ToLower(name), "__new_class_reference__:") {
+		payload := name[len("__new_class_reference__:"):]
+		parts := strings.Split(payload, "\x00")
+		if len(parts) < 2 {
+			return runtime.Variant{}, fmt.Errorf("%w: invalid project-qualified New expression", ErrUnsupportedStatement)
+		}
+		for _, part := range parts {
+			if strings.TrimSpace(part) == "" {
+				return runtime.Variant{}, fmt.Errorf("%w: invalid project-qualified New expression", ErrUnsupportedStatement)
+			}
+		}
+		className := parts[len(parts)-1]
+		return c.NewReferencedClassInstance(parts[:len(parts)-1], className)
+	}
 	if strings.HasPrefix(strings.ToLower(name), "__new_class_identity__:") {
 		payload := name[len("__new_class_identity__:"):]
 		projectIdentity, className, ok := strings.Cut(payload, "\x00")
