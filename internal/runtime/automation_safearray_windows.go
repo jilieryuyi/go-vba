@@ -23,7 +23,8 @@ var (
 		return hr
 	}
 	safeArrayGetDimCall = func(pointer uintptr) (uintptr, uintptr) {
-		return procSafeArrayGetDim.Call(pointer)
+		dimensions, _, _ := procSafeArrayGetDim.Call(pointer)
+		return dimensions, 0
 	}
 	safeArrayGetLBoundCall = func(pointer uintptr, dimension uintptr, lower uintptr) uintptr {
 		hr, _, _ := procSafeArrayGetLBound.Call(pointer, dimension, lower)
