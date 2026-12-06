@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/big"
 	"reflect"
+	"sort"
 	"strings"
 	"time"
 )
@@ -1151,7 +1152,17 @@ func closeOwnedObjectReferencesInPlace(value *Variant) error {
 			}
 		}
 	case UserDefinedKind:
-		for name, field := range value.fields {
+		// A Go map has randomized iteration order. VBA UDT teardown must be
+		// reproducible, so visit fields by descending case-sensitive name,
+		// matching the reverse-acquisition rule used by arrays and scopes.
+		fieldNames := make([]string, 0, len(value.fields))
+		for name := range value.fields {
+			fieldNames = append(fieldNames, name)
+		}
+		sort.Strings(fieldNames)
+		for i := len(fieldNames) - 1; i >= 0; i-- {
+			name := fieldNames[i]
+			field := value.fields[name]
 			if err := closeOwnedObjectReferencesInPlace(&field); err != nil {
 				result = errors.Join(result, fmt.Errorf("close UDT field %s: %w", name, err))
 			}
