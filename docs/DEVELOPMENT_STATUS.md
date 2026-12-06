@@ -14086,3 +14086,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 增补外部写入者测试场景，覆盖用户编辑、第二个 Automation client、重算和 Workbook 结构变化。
 - 提交：Host 外部写入契约 `35793c5aaa6e38954fc2a112b9133b959f12d233`；COM 资源所有权生命周期 `0c417f5e87a1a6a8d1a65a349e67652960fdcd00`。
 - 尚未执行本地 Go 测试；本轮为 Adapter 设计与契约扩展，没有声称 Office COM 集成已实现。
+
+## 2026-12-07 continuation — Decimal SAFEARRAY through VARIANTARG buffer
+
+- Added TestNativeAutomationVariantArgBufferDecimalSafeArrayRoundTrip to cover the complete native dispatch-argument boundary: a two-dimensional SAFEARRAY(VARIANT) containing VT_DECIMAL values is transferred into a contiguous VARIANTARG, decoded through the Invoke-result path, and checked for VARTYPE, bounds/dimension order, and exact numeric values.
+- The fixture covers a negative lower bound, a one-element second dimension, a fractional Decimal, and the maximum negative Decimal magnitude.
+- The test closes the shared resource scope twice to assert idempotent cleanup after temporary element VARIANTs and the owning SAFEARRAY-bearing VARIANTARG are released.
+- This is a Windows/amd64 regression addition only. It is not execution-verified until a Windows runner actually executes the test and publishes logs.
