@@ -85,21 +85,23 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 	cell.closed = true
 	cell.version++
 	if owner != nil { cell.pending = append(cell.pending, owner) }
-	pending := append([]*AutomationOwnedValue(nil), cell.pending...)
+	failed, err := closeOwnedValueList(cell.pending)
+	cell.pending = failed
 	cell.mu.Unlock()
-	return closeOwnedValueList(&cell.pending, pending)
+	return err
 }
 
 // RetryCleanup retries releases that previously failed during Write or Close.
 func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 	if cell == nil { return nil }
 	cell.mu.Lock()
-	pending := append([]*AutomationOwnedValue(nil), cell.pending...)
-	cell.mu.Unlock()
-	return closeOwnedValueList(&cell.pending, pending)
+	defer cell.mu.Unlock()
+	failed, err := closeOwnedValueList(cell.pending)
+	cell.pending = failed
+	return err
 }
 
-func closeOwnedValueList(target *[]*AutomationOwnedValue, values []*AutomationOwnedValue) error {
+func closeOwnedValueList(values []*AutomationOwnedValue) ([]*AutomationOwnedValue, error) {
 	var result error
 	failed := make([]*AutomationOwnedValue, 0, len(values))
 	for _, owner := range values {
@@ -109,8 +111,7 @@ func closeOwnedValueList(target *[]*AutomationOwnedValue, values []*AutomationOw
 			failed = append(failed, owner)
 		}
 	}
-	*target = failed
-	return result
+	return failed, result
 }
 
 // AutomationOwnedReferenceTransaction stages independent owned snapshots and
