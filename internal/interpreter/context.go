@@ -65,6 +65,7 @@ type resumeExecutionState struct {
 	retryContinuation []ast.Statement
 	loopContinuation  func(skipFault bool) error
 	withStack         []runtime.Variant
+	withCellStack     []*variable
 }
 
 // resumeContinuationError carries statements that follow a fault inside a
@@ -74,7 +75,8 @@ type resumeContinuationError struct {
 	cause     error
 	remaining []ast.Statement
 	retry     []ast.Statement
-	withStack []runtime.Variant
+	withStack     []runtime.Variant
+	withCellStack []*variable
 }
 
 func (e *resumeContinuationError) Error() string {
@@ -151,6 +153,7 @@ type EvaluationContext struct {
 	rootVariables            *Environment
 	currentObject            runtime.Variant
 	withStack                []runtime.Variant
+	withCellStack            []*variable
 	errState                 *errState
 	callDepth                int
 	projectExecution         *ProjectExecutionCoordinator
@@ -810,14 +813,24 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
 	if receiver.Kind() != runtime.ObjectKind && receiver.Kind() != runtime.UserDefinedKind {
 		return fmt.Errorf("%w: With expression must evaluate to an object", ErrUnsupportedExpression)
 	}
+	var receiverCell *variable
+	if receiver.Kind() == runtime.UserDefinedKind {
+		// UDT With receivers must retain their original storage cell so leading-dot
+		// assignments mutate the declared value instead of a detached Variant copy.
+		receiverCell, _ = c.resolveLValue(statement.Receiver)
+	}
 	c.withStack = append(c.withStack, receiver.Clone())
+	c.withCellStack = append(c.withCellStack, receiverCell)
 	defer func() {
 		c.withStack = c.withStack[:len(c.withStack)-1]
+		c.withCellStack = c.withCellStack[:len(c.withCellStack)-1]
 	}()
 	err = c.Execute(statement.Body)
 	var continuation *resumeContinuationError
 	if errors.As(err, &continuation) {
 		continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
+			continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
+		continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
 	}
 	return err
 }
@@ -2900,11 +2913,15 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 	case *ast.BlockStatement:
 		// Preserve the exact With receivers captured at the original fault.
 		savedWithStack := c.resumeState.withStack
+		savedWithCellStack := c.resumeState.withCellStack
 		c.resumeState.withStack = nil
+		c.resumeState.withCellStack = nil
 		if len(savedWithStack) > 0 {
 			c.withStack = append(c.withStack, savedWithStack...)
+			c.withCellStack = append(c.withCellStack, savedWithCellStack...)
 			defer func() {
 				c.withStack = c.withStack[:len(c.withStack)-len(savedWithStack)]
+				c.withCellStack = c.withCellStack[:len(c.withCellStack)-len(savedWithCellStack)]
 			}()
 		}
 		// Run synthetic continuation blocks through Execute so failures inside
@@ -4911,16 +4928,21 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			loopContinuation := c.resumeState.loopContinuation
 			c.resumeState.loopContinuation = nil
 			savedWithStack := c.resumeState.withStack
+			savedWithCellStack := c.resumeState.withCellStack
 			c.resumeState.withStack = nil
+			c.resumeState.withCellStack = nil
 			resumeFailed := false
 			if resume.label != "" {
 				pc = resumeLabelTarget
 			} else if loopContinuation != nil {
 				c.handlerActive = false
 				withDepth := len(c.withStack)
+				withCellDepth := len(c.withCellStack)
 				c.withStack = append(c.withStack, savedWithStack...)
+				c.withCellStack = append(c.withCellStack, savedWithCellStack...)
 				continuationErr := loopContinuation(resume.next)
 				c.withStack = c.withStack[:withDepth]
+				c.withCellStack = c.withCellStack[:withCellDepth]
 				if continuationErr != nil {
 					// Re-dispatch a fault raised while replaying a saved loop
 					// continuation through this procedure's normal On Error path.
@@ -4935,6 +4957,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			} else if resume.next {
 				if len(continuation) > 0 {
 					c.resumeState.withStack = savedWithStack
+					c.resumeState.withCellStack = savedWithCellStack
 					insertAt := c.resumeState.index + 1
 					block := &ast.BlockStatement{Statements: continuation}
 					statements = append(statements[:insertAt], append([]ast.Statement{block}, statements[insertAt:]...)...)
@@ -4947,6 +4970,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				pc = c.resumeState.index + 1
 			} else if len(retryContinuation) > 0 {
 				c.resumeState.withStack = savedWithStack
+				c.resumeState.withCellStack = savedWithCellStack
 				insertAt := c.resumeState.index
 				block := &ast.BlockStatement{Statements: retryContinuation}
 				statements = append(statements[:insertAt], append([]ast.Statement{block}, statements[insertAt+1:]...)...)
@@ -4999,6 +5023,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				c.resumeState.continuation = nestedContinuation.remaining
 				c.resumeState.retryContinuation = nestedContinuation.retry
 				c.resumeState.withStack = append([]runtime.Variant(nil), nestedContinuation.withStack...)
+				c.resumeState.withCellStack = append([]*variable(nil), nestedContinuation.withCellStack...)
 			}
 			c.resumeState.index, c.handlerActive = pc, true
 			pc = target
