@@ -1492,6 +1492,45 @@ func TestNativeAutomationReferenceAllowsOnlyOneOwningScope(t *testing.T) {
 	})
 }
 
+func TestNativeAutomationReferenceCloseCannotRaceRegistration(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	reference, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	// Hold the scope lock so Register has reserved the wrapper but has not yet
+	// attached its cleanup callback. Close must not release the reference in
+	// this gap.
+	scope.mu.Lock()
+	registered := make(chan error, 1)
+	go func() { registered <- reference.Register(&scope) }()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		reference.mu.Lock()
+		inProgress := reference.registering
+		reference.mu.Unlock()
+		if inProgress { break }
+		if time.Now().After(deadline) { scope.mu.Unlock(); t.Fatal("Register did not reserve the wrapper") }
+		time.Sleep(time.Millisecond)
+	}
+	if err := reference.Close(); !errors.Is(err, ErrNativeAutomationReferenceRegistrationInProgress) {
+		scope.mu.Unlock()
+		t.Fatalf("Close during Register = %v, want registration-in-progress error", err)
+	}
+	if reference.Pointer() != pointer || object.references != 2 {
+		scope.mu.Unlock()
+		t.Fatalf("Close released reference during registration: pointer=%#x refs=%d", reference.Pointer(), object.references)
+	}
+	scope.mu.Unlock()
+	if err := <-registered; err != nil { t.Fatalf("Register: %v", err) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
+	if reference.Pointer() != 0 || object.references != 1 {
+		t.Fatalf("after scope Close: pointer=%#x refs=%d, want 0/1", reference.Pointer(), object.references)
+	}
+	runtime.KeepAlive(reference)
+	runtime.KeepAlive(object)
+}
 func TestNativeAutomationReferenceConcurrentRegisterHasSingleOwner(t *testing.T) {
 	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
 	pointer := uintptr(unsafe.Pointer(object))
