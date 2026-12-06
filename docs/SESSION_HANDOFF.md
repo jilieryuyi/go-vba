@@ -1640,3 +1640,6 @@ Next:
 - CI diagnosis: inspected `.github/workflows/ci.yml` and run `47591120253`. Both jobs failed almost immediately with `runner_id=0`, empty step lists, and no artifacts. The logs endpoint returned BlobNotFound. This suggests a pre-runner/Actions execution failure, not evidence of a source-level test failure; root cause is still unconfirmed.
 - New run `47591367699` was queued for the latest code commit. Poll it. If the same runner_id=0/empty-step signature repeats, stop treating CI as a code signal and continue source-level review while documenting the infrastructure blocker.
 - Next implementation: test actual argument-slot marshalling through identity-selected members (including named and ByRef cases) once this request-metadata regression is validated. Avoid speculative production changes to CI configuration without evidence.
+
+
+- Follow-up run `47591367699` also failed both jobs immediately and returned no step metadata/logs, reproducing the prior run signature. This strengthens the pre-runner infrastructure diagnosis; exact cause remains unknown. Do not infer a test failure or test pass from these runs.
