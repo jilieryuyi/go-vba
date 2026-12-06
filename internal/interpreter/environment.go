@@ -500,7 +500,10 @@ func (e *Environment) GetOwned(name string) (runtime.Variant, error) {
 	value, err := e.Get(name)
 	if err != nil { return runtime.Variant{}, err }
 	owned, err := runtime.CloneOwnedObjectReferences(value)
-	if err != nil { return runtime.Variant{}, fmt.Errorf("snapshot owned variable %s: %w", name, err) }
+	if err != nil {
+		e.retainPendingCloneCleanup(err)
+		return runtime.Variant{}, fmt.Errorf("snapshot owned variable %s: %w", name, err)
+	}
 	return owned, nil
 }
 
