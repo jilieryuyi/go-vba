@@ -73,3 +73,48 @@ func TestProjectReferenceResolverRefreshRejectsNilReceiver(t *testing.T) {
 		t.Fatalf("Refresh error = %v, want ErrNilProject", err)
 	}
 }
+
+func TestProjectReferenceResolverRefreshObservesReferenceGraphChanges(t *testing.T) {
+	library, err := project.New("LateLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{LATE-LIBRARY}"
+	if _, err := library.AddModule(&ast.Module{
+		Name: "PublicAPI", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Lifecycle", Members: []*ast.EnumMember{{Name: "Loaded"}}},
+		},
+	}, "PublicAPI.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("LateConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{LATE-CONSUMER}"
+	original, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := consumer.AddProjectReference("LateLib", library); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := original.ResolveQualifiedType("LateLib", "PublicAPI", "Lifecycle"); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("old resolver observed newly-added reference: %v", err)
+	}
+
+	refreshed, err := original.Refresh()
+	if err != nil {
+		t.Fatalf("refresh after reference graph change: %v", err)
+	}
+	resolved, err := refreshed.ResolveQualifiedType("LateLib", "PublicAPI", "Lifecycle")
+	if err != nil {
+		t.Fatalf("refreshed resolver did not observe new reference: %v", err)
+	}
+	if resolved.Kind != EnumType || resolved.ProjectIdentity != library.Identity() {
+		t.Fatalf("resolved type = %#v, want enum owned by %q", resolved, library.Identity())
+	}
+}
