@@ -1,3 +1,6 @@
+### CI check for this continuation
+
+- Actions run `47687066751` for main head `512c71eb` completed with both Go 1.23 Linux test and Windows native Automation jobs unassigned (`runner_id=0`, `steps=[]`). No test process ran; this is not a code test failure and does not verify the changes.
 ## 2026-12-07 continuation — multi-lease LIFO retry and Close reentrancy guard
 
 - Added a regression test proving two failed Host lease releases are retried in strict reverse-acquisition order, and that both obligations remain held after the first failed pass until the retry succeeds.
