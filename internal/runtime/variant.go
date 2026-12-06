@@ -941,6 +941,9 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (
 		if owner, ok := object.(ObjectReferenceOwner); ok {
 			lease, retainErr := owner.RetainObjectReference()
 			if retainErr != nil {
+				if lease != nil {
+					return Variant{}, fmt.Errorf("retain object reference: %w", errors.Join(retainErr, lease.Close()))
+				}
 				return Variant{}, fmt.Errorf("retain object reference: %w", retainErr)
 			}
 			if lease == nil {
