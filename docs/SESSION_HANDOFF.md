@@ -3877,3 +3877,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 下一步：真实 Go Runner 执行两个 LValue 清理回归、indexed Property ByRef panic-unwind 回归，再跑全量测试、Race Detector 和 Vet。
 
 - 对应 Actions run `47678378274`：Go 1.23 与 Windows native Automation Job 均显示 failure，但 Jobs API 没有 steps 或日志 URL；无法确认是否执行测试。仍不得将其归类为代码测试失败或通过。
+
+
+## 2026-12-07 continuation — COM clone rollback 多次重试顺序
+
+- 继续追查到 runtime 的 `PendingObjectReferenceCleanup`：事务 rollback 逆序释放并收集失败项后，失败子集仍按逆序保存；Retry 再逆序遍历会反转释放顺序，连续失败时顺序交替。
+- 修复：rollback 与每次 Retry 都把失败子集恢复为原获取顺序存储；所有释放尝试始终逆获取顺序。
+- 新增 `TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder`：两个对象在 rollback 与第一次 Retry 均瞬时失败，第二次 Retry 成功；每一轮断言顺序均为 2、1。
+- 提交：runtime `2bdf0995377ccf97e5fbfc3c2723d1131aaffe7b`；测试 `118676a843dcf2c2d666bc0e07c34dedf81eece3`；devlog `c6cc7155148c871310c3e60fb5b93729cf2bc6ce`；status `7fa781a92c25b9ad8aab90204de97144addfe417`。
+- 尚未执行 gofmt / go test / race / vet；需要真实 Runner 验证。
+- 下一步：先执行 runtime ownership 聚焦测试，再执行 interpreter LValue cleanup / indexed Property ByRef panic-unwind，最后全量测试、Race Detector、Vet。
