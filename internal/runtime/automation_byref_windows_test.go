@@ -705,3 +705,63 @@ func TestNativeAutomationVariantByRefCloseReleasesPendingNestedDispatch(t *testi
 	if addRefs != 1 || releases != 1 { t.Fatalf("AddRef/Release = %d/%d, want 1/1", addRefs, releases) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationSafeArrayByRefSyncRetainsNestedDispatchAcrossWritebackRetry(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-array-dispatch-retry", AutomationValue{VARTYPE: AutomationVTArray|AutomationVTVariant, Value: []AutomationValue{}})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	const arrayPointer = uintptr(0x123400)
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(arrayPointer))
+
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	objectPointer := uintptr(unsafe.Pointer(&object[0]))
+	originalDim, originalLower, originalUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	originalGet, originalClear, originalDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = originalDim, originalLower, originalUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = originalGet, originalClear, originalDestroy
+		nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, out uintptr) uintptr { *(*int32)(unsafe.Pointer(out)) = 4; return 0 }
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, out uintptr) uintptr { *(*int32)(unsafe.Pointer(out)) = 4; return 0 }
+	safeArrayGetElementCall = func(_ uintptr, _ uintptr, out uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(out))
+		layout.vt = uint16(AutomationVTDispatch)
+		binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(objectPointer))
+		return 0
+	}
+	variantClearCall = func(pointer uintptr) uintptr { clear((*nativeVARIANTARGLayout)(unsafe.Pointer(pointer)).unionBytes()); (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer)).vt = uint16(AutomationVTEmpty); return 0 }
+	safeArrayDestroyCall = func(got uintptr) uintptr { if got != arrayPointer { t.Fatalf("SafeArrayDestroy pointer = %#x, want %#x", got, arrayPointer) }; return 0 }
+	addRefs, releases := 0, 0
+	nativeCOMAddRefCall = func(uintptr, uintptr) uintptr { addRefs++; return 2 }
+	nativeCOMReleaseCall = func(uintptr, uintptr) { releases++ }
+
+	writebacks := 0
+	argument.SetWriteback(func(Variant) error { writebacks++; if writebacks == 1 { return fmt.Errorf("injected array caller writeback failure") }; return nil })
+	if err := argument.Sync(); err == nil { t.Fatal("Sync succeeded despite injected writeback failure") }
+	if addRefs != 1 { t.Fatalf("AddRef calls after first Sync = %d, want 1", addRefs) }
+	if argument.pendingValue == nil || !argument.pendingCellWritten { t.Fatal("decoded SAFEARRAY graph was not retained after writeback failure") }
+	items, ok := argument.pendingValue.Value.([]AutomationValue)
+	if !ok || len(items) != 1 { t.Fatalf("pending SAFEARRAY payload = %#v", argument.pendingValue.Value) }
+	if _, ok := items[0].Value.(*NativeAutomationDispatchReference); !ok { t.Fatalf("array element reference = %T", items[0].Value) }
+	if err := argument.Sync(); err != nil { t.Fatalf("Sync retry: %v", err) }
+	if addRefs != 1 { t.Fatalf("retry reacquired nested interface: AddRef calls = %d", addRefs) }
+	if writebacks != 2 { t.Fatalf("writeback calls = %d, want 2", writebacks) }
+	if argument.pendingValue != nil || argument.pendingCellWritten { t.Fatal("successful retry did not transfer array graph ownership") }
+	published, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	publishedItems := published.Value.([]AutomationValue)
+	reference, ok := publishedItems[0].Value.(*NativeAutomationDispatchReference)
+	if !ok || reference.Pointer() != objectPointer { t.Fatalf("published array element = %#v", publishedItems[0].Value) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
+	if releases != 1 { t.Fatalf("nested interface Release calls = %d, want 1", releases) }
+}
