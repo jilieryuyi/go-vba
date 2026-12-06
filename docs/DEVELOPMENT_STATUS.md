@@ -13323,3 +13323,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The latest CI result for this test commit is recorded separately after checking GitHub Actions; test execution is not assumed from commit creation.
 
 - CI for `36727d36` (run `47645284639`) again reports both Linux and Windows jobs as failed. The dedicated job-steps endpoint returned empty arrays for both jobs, the run has no artifacts, and job logs are unavailable (404). This indicates no actionable step-level diagnostic is exposed; it does not establish that gofmt or Go tests ran or failed.
+
+
+---
+
+## 2026-12-06 continuation — Environment partial cleanup recovery
+
+- Added `TestEnvironmentCloseContinuesAfterIndependentReleaseFailure` in commit `3137c183`.
+- The test injects a one-shot COM Release failure into the middle variable (B) of three independently owned cells. It verifies reverse declaration cleanup (C, B, A), continued cleanup of independent cells after B fails, error identity preservation via `errors.Is`, and a second Close that retries only B without repeating successful releases for A or C.
+- Added `docs/DEVLOG_2026-12-06_ENVIRONMENT_PARTIAL_CLEANUP.md` in commit `fbdff726`.
+- CI runs `47645813669` (test commit) and `47645828888` (documentation commit) both completed as failures with `runner_id=0` and `steps=[]` for Linux and Windows. No runner was allocated and no formatting, compilation, or Go test step is evidenced. This is an infrastructure/runner-startup result, not a test failure or pass.
+- Validation remains pending. Once a runner is available, run the focused regression, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
