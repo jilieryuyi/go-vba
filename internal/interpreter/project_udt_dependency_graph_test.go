@@ -1259,6 +1259,11 @@ func TestImportReferencedUserTypeGraphRejectsMutualCycleAtomically(t *testing.T)
 	if !strings.Contains(strings.ToLower(err.Error()), "cyclic") {
 		t.Fatalf("cycle error = %v, want an explicit cyclic dependency diagnostic", err)
 	}
+	for _, part := range []string{"Types.First", "Types.Second"} {
+		if !strings.Contains(err.Error(), part) {
+			t.Errorf("cycle diagnostic %q does not identify dependency node %q", err, part)
+		}
+	}
 	if len(context.userTypes) != 0 || len(context.userTypeIdentities) != 0 {
 		t.Fatalf("failed cyclic graph import leaked staged declarations: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
 	}
@@ -1306,6 +1311,9 @@ func TestImportReferencedUserTypeGraphRejectsSelfCycleAtomically(t *testing.T) {
 	}
 	if !strings.Contains(strings.ToLower(err.Error()), "cyclic") {
 		t.Fatalf("self-cycle error = %v, want an explicit cyclic dependency diagnostic", err)
+	}
+	if !strings.Contains(err.Error(), "Types.Node") {
+		t.Errorf("self-cycle diagnostic %q does not identify Types.Node", err)
 	}
 	if len(context.userTypes) != 0 || len(context.userTypeIdentities) != 0 {
 		t.Fatalf("failed self-cycle import leaked staged declarations: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
