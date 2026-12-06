@@ -72,3 +72,15 @@ This is distinct from positional-after-named syntax (which the shared planner in
 ## CI status for named-first batch
 
 The named-first test commit `c0ac53e6` triggered workflow run `47626856692` (run 10248). The workflow concluded failure. The Jobs API returned no step list or per-job log URL, and the run-log endpoint returned no content through the available GitHub integration. Consequently, this result does not identify a source compilation or test failure; the new tests remain unverified.
+
+## Omitted trailing Optional index slots
+
+Commits `6ba6b1c6` and `2b960c72` add coverage for an Optional index that follows a required index and precedes the implicit final Property value parameter:
+
+- `TestIndexedPropertyLetOmittedTrailingOptionalIndexKeepsValueSlot`
+- `TestIndexedPropertySetOmittedTrailingOptionalIndexKeepsObjectValueSlot`
+
+The calls omit the optional second index while still supplying the final Let/Set value:
+`item.Item(2) = 5` and `Set item.Child(3) = sourceObject`.
+
+The assertions verify that the supplied value does not shift into the omitted index slot, the declaration default is applied, and Property Set preserves object identity. These tests add coverage only; no runtime binding implementation was changed.
