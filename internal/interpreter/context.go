@@ -5201,8 +5201,8 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 			if nestedContinuation != nil {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(nestedContinuation.goSubFrames)
 				frame.resumeState.goSubFrames = cloneGoSubReturnFrames(nestedContinuation.goSubFrames)
-				frame.resumeState.continuation = nestedContinuation.remaining
-				frame.resumeState.retryContinuation = nestedContinuation.retry
+				frame.resumeState.continuation = cloneStatementSlice(nestedContinuation.remaining)
+				frame.resumeState.retryContinuation = cloneStatementSlice(nestedContinuation.retry)
 				frame.resumeState.withStack = append([]runtime.Variant(nil), nestedContinuation.withStack...)
 				frame.resumeState.withCellStack = append([]*variable(nil), nestedContinuation.withCellStack...)
 			}
