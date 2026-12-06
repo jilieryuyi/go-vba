@@ -378,10 +378,21 @@ func TestRegisterTypeLibraryCoClassFactorySupportsNameCLSIDAndProgID(t *testing.
 	calls := 0
 	if err := ctx.RegisterTypeLibraryCoClassFactory(library, "Widget", "Vendor.Widget", func(activation CoClassActivation) (runtime.Object, error) {
 		calls++
+		wantCoClassIdentity := (typelib.TypeIdentity{
+			Library: library.Identity, GUID: "{WIDGET-CLSID}", Name: "Widget", Kind: typelib.KindCoClass,
+		}).Key()
+		wantDefaultIdentity := (typelib.TypeIdentity{
+			Library: library.Identity, Name: "IWidget", Kind: typelib.KindDispatch,
+		}).Key()
 		if activation.LibraryIdentity != library.Identity.Key() ||
 			activation.CoClassName != "Widget" ||
 			activation.CLSID != "{WIDGET-CLSID}" ||
-			activation.DefaultInterface != "IWidget" {
+			activation.CoClassIdentity != wantCoClassIdentity ||
+			activation.DefaultInterface != "IWidget" ||
+			activation.DefaultInterfaceIdentity != wantDefaultIdentity ||
+			len(activation.ImplementedInterfaces) != 1 ||
+			activation.ImplementedInterfaces[0].Identity != wantDefaultIdentity ||
+			!activation.ImplementedInterfaces[0].Default {
 			t.Fatalf("unexpected activation metadata: %#v", activation)
 		}
 		return &coclassFactoryTestObject{typeName: "IWidget"}, nil
@@ -4229,5 +4240,66 @@ func TestExternalSourceInterfaceIdentityIndexIsSeparateAndDefensive(t *testing.T
 	}
 	if len(ctx.externalObjectInterfacesByIdentity[classIdentity]) != 0 {
 		t.Fatalf("source interface leaked into ordinary inheritance graph: %#v", ctx.externalObjectInterfacesByIdentity[classIdentity])
+	}
+}
+
+type identityCoclassFactoryTestObject struct {
+	typeName string
+	identity string
+}
+
+func (o *identityCoclassFactoryTestObject) VBATypeName() string { return o.typeName }
+func (o *identityCoclassFactoryTestObject) ImplementsVBAType(name string) bool {
+	return strings.EqualFold(name, o.typeName)
+}
+func (o *identityCoclassFactoryTestObject) ImplementsVBAInterfaceIdentity(identity string) bool {
+	return identity == o.identity
+}
+
+func TestCoClassFactoryRequiresExactIdentityForAmbiguousDefaultInterface(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-AMBIGUOUS-LIB}", Version: "1.0", LCID: "0"},
+		Name: "AmbiguousCoClassAutomation",
+		Types: []typelib.Type{
+			{Name: "IWidget", Kind: typelib.KindDispatch},
+			{Name: "Widget", Kind: typelib.KindCoClass, GUID: "{AMBIGUOUS-WIDGET-CLSID}", DefaultInterface: "IWidget"},
+		},
+	}
+	otherLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-OTHER-LIB}", Version: "1.0", LCID: "0"},
+		Name: "OtherWidgetAutomation",
+		Types: []typelib.Type{{Name: "IWidget", GUID: "{OTHER-IWIDGET-IID}", Kind: typelib.KindDispatch}},
+	}
+	otherCtx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := otherCtx.RegisterExternalTypeLibrary(otherLibrary); err != nil {
+		t.Fatalf("register other library with colliding interface name: %v", err)
+	}
+	nameOnlyCtx := otherCtx
+	if err := nameOnlyCtx.RegisterTypeLibraryCoClassFactory(library, "Widget", "Vendor.AmbiguousWidget", func(CoClassActivation) (runtime.Object, error) {
+		return &coclassFactoryTestObject{typeName: "IWidget"}, nil
+	}); err != nil {
+		t.Fatalf("register ambiguous CoClass factory: %v", err)
+	}
+	if _, err := nameOnlyCtx.Resolve("__new_class__:Vendor.AmbiguousWidget"); err == nil {
+		t.Fatal("activation accepted a name-only host for an ambiguous default interface")
+	}
+
+	exactCtx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := exactCtx.RegisterExternalTypeLibrary(otherLibrary); err != nil {
+		t.Fatalf("register other library in exact-identity context: %v", err)
+	}
+	wantIdentity := (typelib.TypeIdentity{
+		Library: library.Identity, Name: "IWidget", Kind: typelib.KindDispatch,
+	}).Key()
+	if err := exactCtx.RegisterTypeLibraryCoClassFactory(library, "Widget", "Vendor.ExactWidget", func(activation CoClassActivation) (runtime.Object, error) {
+		if activation.DefaultInterfaceIdentity != wantIdentity {
+			t.Fatalf("default interface identity = %q, want %q", activation.DefaultInterfaceIdentity, wantIdentity)
+		}
+		return &identityCoclassFactoryTestObject{typeName: "IWidget", identity: wantIdentity}, nil
+	}); err != nil {
+		t.Fatalf("register exact-identity CoClass factory: %v", err)
+	}
+	if _, err := exactCtx.Resolve("__new_class__:Vendor.ExactWidget"); err != nil {
+		t.Fatalf("activation rejected exact interface identity evidence: %v", err)
 	}
 }
