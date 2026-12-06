@@ -587,3 +587,32 @@ func TestNativeAutomationByRefCloseRetainsSafeArrayWhenDestroyFails(t *testing.T
 	if calls != 2 { t.Fatalf("SafeArrayDestroy calls = %d, want 2", calls) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationSafeArrayByRefSyncRegistersElementCleanupInCallScope(t *testing.T) {
+	initial := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 3, Upper: 3}},
+		Value:   []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(17)}},
+	}
+	cell, err := NewAutomationReferenceCell("byref-array-scope", initial)
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	before := len(scope.resources)
+	if err := argument.Sync(); err != nil { t.Fatalf("Sync: %v", err) }
+	if got := len(scope.resources); got != before+1 {
+		t.Fatalf("scope resources after SAFEARRAY element decode = %d, want %d (one temporary VARIANT cleanup)", got, before+1)
+	}
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	items, ok := value.Value.([]AutomationValue)
+	if !ok || len(items) != 1 || items[0].Value.(int32) != 17 {
+		t.Fatalf("ByRef array cell after Sync = %#v", value)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
+}
