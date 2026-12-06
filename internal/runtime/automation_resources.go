@@ -104,8 +104,15 @@ func (s *AutomationResourceScope) Close() error {
 		pending[left], pending[right] = pending[right], pending[left]
 	}
 	s.mu.Lock()
-	pending = append(pending, s.resources...)
-	s.resources = pending
+	// Own calls made after Close began are cleaned immediately and append
+	// only failed late registrations to s.resources. Preserve those entries,
+	// but do not re-append the snapshot: doing so duplicates failed resources
+	// on every retry and retains already completed cleanup records forever.
+	late := []*AutomationResource(nil)
+	if len(s.resources) > len(resources) {
+		late = append(late, s.resources[len(resources):]...)
+	}
+	s.resources = append(pending, late...)
 	s.closeErr = result
 	s.closing = false
 	close(done)
