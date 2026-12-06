@@ -3103,3 +3103,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Assertions expect the getter and setter each to run twice, the ByRef index mutation to accumulate across both evaluations, the second computed index to be stored by the successful setter, and the assigned value/caller continuation/Err metadata/frame cleanup to remain correct.
 - This records the intended statement-level retry behavior as a regression target. The test has not been executed here, so the exact runtime behavior remains unverified; if the test fails, inspect resume-state capture and expression evaluation replay before changing semantics.
 - Validation pending: no local Go test runner output. Check CI for actual test steps before claiming success.
+
+
+## 2026-12-06 continuation — object-valued Property Get recreation on Property Set Resume
+
+- Added `TestPropertySetResumeRecreatesObjectReturnedByNestedPropertyGet` in commit `d4e8b18d`.
+- The caller assigns `Set sink.Child = factory.Value`. The object-valued Property Get creates a new child object on every activation and stamps it with its getter attempt number. The outer Property Set fails on its first activation; the caller captures error 758 and executes bare `Resume`.
+- Assertions expect both the getter and setter to execute twice, and the object ultimately stored by the successful setter to expose `Value = 2`. This distinguishes the second getter result from the first temporary object (`Value = 1`) and guards against reusing a stale object result across statement retry.
+- The regression is committed but not executed in this workflow. It specifies expected statement re-evaluation and object identity behavior; it does not establish COM reference-counting or deterministic temporary-object destruction.
+- Validation pending: no local Go test execution or actionable Actions runner output is available.
