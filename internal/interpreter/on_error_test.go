@@ -2911,3 +2911,57 @@ func TestResumeNextPreservesNestedForLoopContinuation(t *testing.T) {
 		t.Fatal("handler should be inactive after nested-loop Resume Next")
 	}
 }
+
+
+func TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, initial := range map[string]runtime.Variant{
+		"handlerCount": runtime.Long(0),
+		"secondErrorNumber": runtime.Long(0),
+		"continued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatal(err)
+		}
+	}
+	module := &ast.Module{Name: "ResetActiveError", Declarations: []ast.Declaration{
+		procedure("ResetAndReraise", ast.SubProcedure, nil, nil,
+			"On Error GoTo Handler\n" +
+				"Err.Raise 714, \"first.source\", \"first failure\"\n" +
+				"Exit Sub\n" +
+				"Handler:\n" +
+				"handlerCount = handlerCount + 1\n" +
+				"If handlerCount = 1 Then\n" +
+				"On Error GoTo -1\n" +
+				"Err.Raise 715, \"second.source\", \"second failure\"\n" +
+				"GoTo Done\n" +
+				"End If\n" +
+				"secondErrorNumber = Err.Number\n" +
+				"Resume Next\n" +
+				"Done:\n" +
+				"continued = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ResetAndReraise()")); err != nil {
+		t.Fatalf("same handler should handle the error raised after GoTo -1: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handlerCount": 2,
+		"secondErrorNumber": 715,
+		"continued": 1,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" {
+		t.Fatalf("Err state after successful Resume Next = (%d, %q), want cleared",
+			ctx.errState.number, ctx.errState.description)
+	}
+}
