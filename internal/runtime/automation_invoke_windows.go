@@ -377,19 +377,12 @@ func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResour
 	if pointer == 0 {
 		return AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}}, nil
 	}
-	dims, _, _ := procSafeArrayGetDim.Call(pointer)
-	if dims == 0 || dims > uintptr(^uint16(0)) {
-		return AutomationValue{}, fmt.Errorf("SAFEARRAY has invalid rank %d", dims)
-	}
-	bounds := make([]ArrayBound, int(dims))
-	for dimension := uint32(1); dimension <= uint32(dims); dimension++ {
-		var lower, upper int32
-		hr1, _, _ := procSafeArrayGetLBound.Call(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&lower)))
-		hr2, _, _ := procSafeArrayGetUBound.Call(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&upper)))
-		if int32(uint32(hr1)) < 0 || int32(uint32(hr2)) < 0 {
-			return AutomationValue{}, fmt.Errorf("read SAFEARRAY bounds for dimension %d failed", dimension)
-		}
-		bounds[len(bounds)-int(dimension)] = ArrayBound{Lower:int64(lower), Upper:int64(upper)}
+	// Use the same descriptor validation and injectable API seams as direct
+	// SAFEARRAY access. This keeps Invoke-result decoding from silently
+	// accepting failed bound reads or bypassing the native bounds contract.
+	bounds, err := readNativeSafeArrayBounds(pointer)
+	if err != nil {
+		return AutomationValue{}, fmt.Errorf("read Invoke result SAFEARRAY bounds: %w", err)
 	}
 	count, err := arrayElementCount(bounds)
 	if err != nil {
