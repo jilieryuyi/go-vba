@@ -95,3 +95,12 @@ Fixed a lifecycle edge case where an AutomationResource was being closed directl
 The scope now retains the unfinished resource and joins the exported `ErrAutomationResourceCleanupInProgress` sentinel into the close result. Callers can use `errors.Is` to distinguish this incomplete pass, wait for the independent resource owner, and retry scope close. Added a regression test for this sequence, including the observable `WaitForClose` result.
 
 Validation remains pending until a GitHub Actions runner successfully starts and executes the Go test steps.
+
+
+## 2026-12-07 follow-up — per-resource cleanup completion observation
+
+Added AutomationResource.WaitForClose so callers that close an individual resource directly can observe completion and receive the cleanup error without polling. Each cleanup attempt now owns an immutable result record and completion channel. A waiter that attaches to a failed attempt continues to receive that attempt's error even if another caller starts and completes a retry before the waiter is scheduled.
+
+The API follows the existing scope-level WaitForClose contract. Recursive cleanup callbacks must not wait on the resource they are currently releasing. Added tests for concurrent waiters, failure propagation, retry result isolation, idle resources, and nil receivers.
+
+Validation is still pending: GitHub Actions jobs have repeatedly failed before runner assignment (runner_id 0, no steps), so no Go compilation or test execution has been observed.
