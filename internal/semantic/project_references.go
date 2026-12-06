@@ -3,6 +3,7 @@ package semantic
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -36,7 +37,14 @@ type ProjectReferenceResolver struct {
 // BuildProjectReferenceResolver resolves only loaded project references.
 // Unloaded references remain metadata for a future Type Library/project loader.
 func BuildProjectReferenceResolver(owner *project.Project) (*ProjectReferenceResolver, error) {
-	return buildProjectReferenceResolver(owner, nil, nil)
+	resolver, err := buildProjectReferenceResolver(owner, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := finalizeProjectReferenceGraph(resolver); err != nil {
+		return nil, err
+	}
+	return resolver, nil
 }
 
 func buildProjectReferenceResolver(owner *project.Project, nestedResolvers map[string]*ProjectReferenceResolver, nestedViews map[string]*ProjectExportView) (*ProjectReferenceResolver, error) {
@@ -54,6 +62,19 @@ func buildProjectReferenceResolver(owner *project.Project, nestedResolvers map[s
 		nestedResolvers: nestedResolvers, nestedViews: nestedViews,
 	}
 	resolver.nestedResolvers[owner.Identity()] = resolver
+	// Cache the owner's export view before traversing edges. A back-edge in a
+	// cyclic graph can then resolve to the same snapshot instead of disappearing.
+	if resolver.nestedViews[owner.Identity()] == nil {
+		scopes, err := BuildProjectScopes(owner)
+		if err != nil {
+			return nil, fmt.Errorf("owner scopes: %w", err)
+		}
+		view, err := BuildProjectExportView(owner, scopes)
+		if err != nil {
+			return nil, fmt.Errorf("owner exports: %w", err)
+		}
+		resolver.nestedViews[owner.Identity()] = view
+	}
 	for _, reference := range owner.References {
 		if reference.Target == nil {
 			continue
@@ -78,23 +99,43 @@ func buildProjectReferenceResolver(owner *project.Project, nestedResolvers map[s
 			// before its UDT descriptors are indexed.
 			targetIdentity := reference.Target.Identity()
 			if resolver.nestedResolvers[targetIdentity] == nil && reference.Target != owner {
-				child, err := buildProjectReferenceResolver(reference.Target, resolver.nestedResolvers, resolver.nestedViews)
-				if err != nil {
+				if _, err := buildProjectReferenceResolver(reference.Target, resolver.nestedResolvers, resolver.nestedViews); err != nil {
 					return nil, fmt.Errorf("nested reference %q: %w", reference.Name, err)
-				}
-				if view.scopes != nil {
-					attachProjectReferenceImports(reference.Target, view.scopes, child)
-					view.scopes.bindDeclaredTypes()
-					registry, registryErr := buildTypeRegistry(view.scopes, child)
-					if registryErr != nil {
-						return nil, fmt.Errorf("nested reference %q type registry: %w", reference.Name, registryErr)
-					}
-					view.scopes.TypeRegistry = registry
 				}
 			}
 		}
 	}
 	return resolver, nil
+}
+
+
+// finalizeProjectReferenceGraph wires imports only after every project view
+// and resolver has been created. This two-phase construction is required for
+// cycles: every project sees complete snapshots for all of its direct edges.
+func finalizeProjectReferenceGraph(root *ProjectReferenceResolver) error {
+	if root == nil {
+		return nil
+	}
+	identities := make([]string, 0, len(root.nestedResolvers))
+	for identity := range root.nestedResolvers {
+		identities = append(identities, identity)
+	}
+	sort.Strings(identities)
+	for _, identity := range identities {
+		resolver := root.nestedResolvers[identity]
+		view := root.nestedViews[identity]
+		if resolver == nil || view == nil || view.scopes == nil {
+			continue
+		}
+		attachProjectReferenceImports(resolver.owner, view.scopes, resolver)
+		view.scopes.bindDeclaredTypes()
+		registry, err := buildTypeRegistry(view.scopes, resolver)
+		if err != nil {
+			return fmt.Errorf("project %q type registry: %w", resolver.owner.Name, err)
+		}
+		view.scopes.TypeRegistry = registry
+	}
+	return nil
 }
 
 // attachProjectReferenceImports installs a referenced project's own export
