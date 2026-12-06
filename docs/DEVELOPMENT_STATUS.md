@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — partial SAFEARRAY decoding and insertion cleanup
+
+- Strengthened `TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFailure` (commit `8b8c20f4`). The native SAFEARRAY now has two elements: a valid VT_I4 first element and a VT_DISPATCH second element that the current decoder rejects. The assertion requires the failure to identify element index 1, proving the decoder has already copied an earlier element before failing. It also checks the nested IDispatch reference count before and after closing the Invoke result scope.
+- Updated `BuildNativeAutomationSafeArray` (commit `daf72a01`) to preserve both `SafeArrayPutElement` and temporary-element `VariantClear` errors via `errors.Join`. The native temporary VARIANT is still cleared after every insertion attempt; a failure in either operation no longer masks the other.
+- CI for test commit `8b8c20f49a7315e2f15c5897b61c06cda26a5a27` created run `47595404907`, but both Go 1.23 jobs failed with `steps=null` and no job logs. This is insufficient evidence to determine whether compilation or tests ran; do not treat it as a code failure or a passing test. CI for `daf72a014d01f5367d45e729584ee380e9cc4dd9` was queued at the time of inspection (run `47595428353`). No local Windows amd64 test run was available.
+- Next: inspect the queued run; add targeted tests around SAFEARRAY bounds/get-element failures and resource-scope retry behavior after `SafeArrayDestroy` failure. When Windows execution is available, run gofmt and the complete Windows amd64 runtime suite before treating this batch as verified.
+
+
 ## 2026-12-06 continuation — SAFEARRAY element decode and cleanup
 
 - Updated `NativeAutomationSafeArray.Element` in `internal/runtime/automation_safearray_windows.go` (commit `aaeff174`) to retain both the element conversion error and a subsequent `VariantClear` HRESULT failure using `errors.Join`. The function already attempted VariantClear after conversion; the previous branch order could hide a decode error whenever cleanup also failed. It now reports either or both errors without changing the cleanup attempt.
