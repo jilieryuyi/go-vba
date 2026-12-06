@@ -3853,3 +3853,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - This is an implementation-path assumption, not an Office/VBA conformance claim; verify clone ordering on a real runner or replace with an explicit test seam.
 - Commit: `f8b44da9420cc48029ac8142766bad99cd9ec748`; devlog: `d02ad6f570868e6b77e34c5faeab799a4125593e`.
 - Not executed (no allocated Actions runner).
+
+
+## 2026-12-07 continuation — LValue cleanup retry ordering
+
+- 修复 `Environment.Close` 对 `lvalueCleanup` 的反向遍历：原实现把失败项 append 到原切片的前部，可能覆盖尚未访问的快照，造成漏释放和同轮重复 Release。
+- 改为独立 pending slice；逆序释放行为不变，只有失败项留给后续 Close。
+- 新增 `TestEnvironmentCloseDoesNotOverwriteUnvisitedLValueSnapshots`，覆盖两个独立对象快照、后一个 Release 瞬时失败、前一个仍成功释放、第二次 Close 仅重试失败项。
+- Commits: runtime `878345b3dbef922fd7bfd526bea7782788c43ce1`; test `495f433eb0b1145b682f56ba7aecb4a0783d7857`; devlog `bab1d8df357e385c1000405297203936185c1f52`; status `97fd8fd729fec7d8019235464a20642d8117d71c`.
+- Not execution-verified. No gofmt / go test / race / vet pass is claimed; recent Actions runner-allocation failures remain the blocker.
+- Next: execute the focused cleanup regression together with Environment cleanup, indexed Property ByRef, and panic-unwind suites on a real Go runner; then run the full suite, race detector, and vet.
