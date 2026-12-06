@@ -90,6 +90,10 @@ func (e *HostArgumentTransactionError) Error() string {
 	if primary == nil {
 		primary = e.Outcome.CommitError
 	}
+	commitError := e.Outcome.CommitError
+	if commitError != nil && !errors.Is(primary, commitError) {
+		primary = errors.Join(primary, commitError)
+	}
 	joined := errors.Join(primary, e.Outcome.RollbackError, e.Outcome.CloseError)
 	if joined == nil {
 		return "Host argument transaction failed"
@@ -105,6 +109,9 @@ func (e *HostArgumentTransactionError) Unwrap() []error {
 	primary := e.Outcome.PrimaryError
 	if primary == nil {
 		primary = e.Outcome.CommitError
+	}
+	if e.Outcome.CommitError != nil && !errors.Is(primary, e.Outcome.CommitError) {
+		causes = append(causes, e.Outcome.CommitError)
 	}
 	for _, cause := range []error{primary, e.Outcome.RollbackError, e.Outcome.CloseError} {
 		if cause != nil {
