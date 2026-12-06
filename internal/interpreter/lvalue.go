@@ -317,7 +317,13 @@ func indexedMemberCell(context *EvaluationContext, object runtime.Object, name s
 	if !canRead || (!canLet && !canSet) {
 		return nil, fmt.Errorf("%w: indexed member %s cannot be used ByRef", ErrUnsupportedMember, name)
 	}
-	copied := append([]runtime.Variant(nil), indices...)
+	if context == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	copied, err := context.retainLValueVariantSnapshots(indices)
+	if err != nil {
+		return nil, err
+	}
 	return &variable{
 		name: name,
 		readValue: func() (runtime.Variant, error) {
