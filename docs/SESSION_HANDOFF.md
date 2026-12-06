@@ -1992,3 +1992,12 @@ Next:
 - Commits: `82483159`, `7b8e9971`, `3b1f861a`.
 - CI run `47598248505` (run 9527) failed both Go 1.23 jobs with no steps/log URLs. No local Windows test or gofmt was run; keep this test unverified.
 - Next: test failed HRESULT cleanup for mixed BSTR/SAFEARRAY inputs and verify every caller-owned argument is released exactly once.
+
+
+## 2026-12-06 continuation — mixed argument cleanup after failed Invoke
+
+- Added `TestNativeIDispatchInvokeFixtureFailedHRESULTRetriesMixedArgumentCleanup`. The fixture checks reversed COM argument order and complete BSTR/SAFEARRAY payloads, then returns E_FAIL. Caller-scope cleanup injects one failure for the SAFEARRAY slot and verifies other slots are still cleared, the exact failed slot is retried, and repeated Close is idempotent.
+- Test commit: `b5a4212f`.
+- CI run `47598349608` (run 9530) failed both Go 1.23 jobs with no steps/log URLs. No local Windows test or gofmt was run; keep this test unverified.
+- The native fixture now covers mixed BSTR/SAFEARRAY argument values through Invoke success and failure, including argument reversal and cleanup retry.
+- Next: harden fixture-side SAFEARRAY decode-failure behavior without masking caller ownership cleanup; then advance VT_DISPATCH / VT_UNKNOWN return support and explicit reference-count ownership tests.
