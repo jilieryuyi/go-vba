@@ -105,3 +105,37 @@ func TestRegisterSameNamedExternalInterfacesByDistinctIdentity(t *testing.T) {
 		}
 	}
 }
+
+type nameOnlySameNamedInterfaceHost struct{}
+
+func (*nameOnlySameNamedInterfaceHost) VBATypeName() string { return "NameOnlySharedHost" }
+func (*nameOnlySameNamedInterfaceHost) ImplementsVBAType(name string) bool {
+	return strings.EqualFold(name, "IShared")
+}
+
+func TestQuerySameNamedExternalInterfaceRequiresIdentityEvidence(t *testing.T) {
+	libraryAID := typelib.Identity{GUID: "{SHARED-LIB-A}", Version: "1.0", LCID: "0"}
+	libraryBID := typelib.Identity{GUID: "{SHARED-LIB-B}", Version: "1.0", LCID: "0"}
+	makeLibrary := func(identity typelib.Identity, iid string) *typelib.Library {
+		return &typelib.Library{
+			Identity: identity,
+			Name: identity.GUID,
+			Types: []typelib.Type{{
+				Name: "IShared", GUID: iid, Kind: typelib.KindDispatch,
+			}},
+		}
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{
+		makeLibrary(libraryAID, "{SHARED-IID-A}"),
+		makeLibrary(libraryBID, "{SHARED-IID-B}"),
+	}); err != nil {
+		t.Fatalf("register duplicate interface names: %v", err)
+	}
+	identityA := (typelib.TypeIdentity{
+		Library: libraryAID, GUID: "{SHARED-IID-A}", Name: "IShared", Kind: typelib.KindDispatch,
+	}).Key()
+	if _, err := ctx.QueryExternalInterfaceByIdentity(runtime.ObjectValue(&nameOnlySameNamedInterfaceHost{}), identityA); err == nil {
+		t.Fatal("identity query accepted a name-only host for an ambiguous interface name")
+	}
+}
