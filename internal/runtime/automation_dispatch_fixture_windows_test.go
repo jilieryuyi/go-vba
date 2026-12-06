@@ -149,7 +149,7 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 			layout.vt = uint16(AutomationVTDispatch)
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
 		}
-		if state.resultUnknown != nil {
+		if state.resultUnknown != nil && !state.resultUnknownRaw {
 			pointer, err := state.resultUnknown.AddRefPointer()
 			if err != nil { state.err = fmt.Errorf("fixture AddRef result IUnknown: %w", err); return nativeFixtureEFail }
 			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result))
@@ -1365,9 +1365,9 @@ func TestNativeIDispatchInvokeUnknownAddRefFailureStillClearsResultVariant(t *te
 		t.Fatalf("Invoke error=%v, want VT_UNKNOWN AddRef failure", err)
 	}
 	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
-	if resultObject.references != 4 { t.Fatalf("references before result cleanup=%d, want 4", resultObject.references) }
+	if resultObject.references != 3 { t.Fatalf("references before result cleanup=%d, want 3", resultObject.references) }
 	if err := scope.Close(); err != nil { t.Fatalf("scope must clear raw VT_UNKNOWN result after decode failure: %v", err) }
-	if resultObject.references != 3 { t.Fatalf("references after result cleanup=%d, want 3", resultObject.references) }
+	if resultObject.references != 2 { t.Fatalf("references after result cleanup=%d, want 2", resultObject.references) }
 	if err := resultReference.Close(); err != nil { t.Fatal(err) }
 	if err := serverReference.Close(); err != nil { t.Fatal(err) }
 	if resultObject.references != 1 || serverObject.references != 1 { t.Fatalf("final refs result=%d server=%d, want 1 each", resultObject.references, serverObject.references) }
