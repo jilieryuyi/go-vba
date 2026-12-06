@@ -81,3 +81,15 @@ CI 状态：
 - `09b0518` 对应 Actions Run #10703，Go 1.23 与 Windows Native Automation 两个 Job 均失败；job steps 未提供，日志接口返回 BlobNotFound，无法判定失败原因。
 - `c045950` 查询时未发现对应 Actions run。
 - 当前没有可用的本地 Go 测试结果。上述新增测试仍待可靠执行验证。
+
+
+## 同一 Project 多别名引用的 UDT 导入幂等性
+
+提交 `470f386` 新增 `TestReferencedUDTGraphImportIsIdempotentAcrossAliases`：
+
+- Consumer Project 通过 `PrimaryAlias` 与 `SecondaryAlias` 两个别名引用同一个 Library Project。
+- 先经 PrimaryAlias 导入包含嵌套依赖的 `SharedRoot -> SharedLeaf`。
+- 再经 SecondaryAlias 导入同一依赖图。
+- 验证第二次导入不替换已有 AST 声明、不改变类型和身份注册数量，且两个 UDT 的 Project/Module 身份保持不变。
+
+该测试用于区分“不同 Project 的同名类型冲突”与“同一 Project 的多个别名指向同一类型身份”两种情况。提交后未发现 Actions run；本地测试结果不可用，仍待 CI 验证。
