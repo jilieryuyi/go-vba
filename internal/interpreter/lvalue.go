@@ -46,7 +46,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, node.Name, nil); handled {
 				return cell, cellErr
 			}
-			return hostMemberCell(object, node.Name)
+			return hostMemberCell(c, object, node.Name)
 		}
 		if moduleIdentifier, ok := node.Receiver.(*ast.IdentifierExpression); ok {
 			if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
@@ -107,7 +107,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 				if indexErr != nil {
 					return nil, indexErr
 				}
-				return indexedMemberCell(object, member.Name, indices)
+				return indexedMemberCell(c, object, member.Name, indices)
 			}
 			if moduleIdentifier, isModule := member.Receiver.(*ast.IdentifierExpression); isModule {
 				if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
@@ -279,7 +279,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	}, nil
 }
 
-func hostMemberCell(object runtime.Object, name string) (*variable, error) {
+func hostMemberCell(context *EvaluationContext, object runtime.Object, name string) (*variable, error) {
 	reader, canRead := object.(runtime.MemberReader)
 	letWriter, canLet := object.(runtime.MemberLetWriter)
 	setWriter, canSet := object.(runtime.MemberSetWriter)
@@ -296,17 +296,21 @@ func hostMemberCell(object runtime.Object, name string) (*variable, error) {
 				if !canSet {
 					return fmt.Errorf("%w: host member %s does not support Set", ErrUnsupportedMember, name)
 				}
-				return setWriter.SetMember(name, value)
+				return context.invokeHostMemberSetter([]runtime.Variant{value}, func(arguments []runtime.Variant) error {
+					return setWriter.SetMember(name, arguments[0])
+				})
 			}
 			if !canLet {
 				return fmt.Errorf("%w: host member %s does not support Let", ErrUnsupportedMember, name)
 			}
-			return letWriter.LetMember(name, value)
+			return context.invokeHostMemberSetter([]runtime.Variant{value}, func(arguments []runtime.Variant) error {
+				return letWriter.LetMember(name, arguments[0])
+			})
 		},
 	}, nil
 }
 
-func indexedMemberCell(object runtime.Object, name string, indices []runtime.Variant) (*variable, error) {
+func indexedMemberCell(context *EvaluationContext, object runtime.Object, name string, indices []runtime.Variant) (*variable, error) {
 	invoker, canRead := object.(runtime.MemberInvoker)
 	letWriter, canLet := object.(runtime.IndexedMemberLetWriter)
 	setWriter, canSet := object.(runtime.IndexedMemberSetWriter)
@@ -320,16 +324,21 @@ func indexedMemberCell(object runtime.Object, name string, indices []runtime.Var
 			return invoker.InvokeMember(name, copied)
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			arguments := append(append([]runtime.Variant(nil), copied...), value)
 			if kind == ast.SetAssignment {
 				if !canSet {
 					return fmt.Errorf("%w: indexed member %s does not support Set", ErrUnsupportedMember, name)
 				}
-				return setWriter.SetMemberWithArguments(name, copied, value)
+				return context.invokeHostMemberSetter(arguments, func(owned []runtime.Variant) error {
+					return setWriter.SetMemberWithArguments(name, owned[:len(owned)-1], owned[len(owned)-1])
+				})
 			}
 			if !canLet {
 				return fmt.Errorf("%w: indexed member %s does not support Let", ErrUnsupportedMember, name)
 			}
-			return letWriter.LetMemberWithArguments(name, copied, value)
+			return context.invokeHostMemberSetter(arguments, func(owned []runtime.Variant) error {
+				return letWriter.LetMemberWithArguments(name, owned[:len(owned)-1], owned[len(owned)-1])
+			})
 		},
 	}, nil
 }
