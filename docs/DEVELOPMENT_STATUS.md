@@ -13714,3 +13714,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 下一步：继续审查所有权事务的 panic 路径和 pending cleanup 的接管边界，确保部分 AddRef、panic、Release 错误均不会丢失 Lease。
 
 - 对应 Actions run `47679054815` 重跑失败后仍无 steps / logs；直接获取两个 Job 日志返回 HTTP 404 `BlobNotFound`。因此无法判定 Go 测试命令是否执行，不作通过或代码失败结论。
+
+
+---
+
+## 2026-12-07 continuation — Clone 返回部分 Object 的回滚重试
+
+- 发现兼容路径 CloneAutomationObjectReference() 同时返回非空 Object 和 error 时，旧代码直接丢弃 Object；若部分 native wrapper 的 Release 失败，就无法纳入 pending cleanup 重试。
+- 修复：非空部分 Object 在返回错误前先登记到当前 objectReferenceTransaction，由统一 rollback 逆序释放；失败时保留 PendingObjectReferenceCleanup。
+- 新增 TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError，覆盖非空部分 wrapper + clone error、首次 Release 瞬时失败、errors.As 提取 pending、Retry 成功、成功后不重复 Release。
+- 提交：runtime 887e312a；测试 976d752d；开发记录 70acf7c5。
+- 尚未执行 gofmt / go test / race / vet；待真实 Runner 验证。
+- 下一步：检查 pending cleanup 并发 Retry / 新失败项合并时的生命周期竞争，以及所有者 API 的 panic 契约。
