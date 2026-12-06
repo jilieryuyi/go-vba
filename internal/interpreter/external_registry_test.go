@@ -3908,3 +3908,77 @@ func TestRegisteredExternalMemberResolvesThroughMultipleImplementedInterfaces(t 
 		t.Fatalf("secondary interface member binding = %#v, want ISecondaryAutomation.SecondaryOperation", secondary)
 	}
 }
+
+
+type crossLibraryInheritedInterfaceHost struct{}
+func (*crossLibraryInheritedInterfaceHost) VBATypeName() string { return "IDerivedExternal" }
+func (*crossLibraryInheritedInterfaceHost) VBATypeIdentity() string {
+	return (typelib.TypeIdentity{
+		Library: typelib.Identity{GUID: "{DERIVED-LIB}", Version: "1.0", LCID: "0"},
+		GUID: "{DERIVED-EXTERNAL-IID}", Name: "IDerivedExternal", Kind: typelib.KindDispatch,
+	}).Key()
+}
+func (*crossLibraryInheritedInterfaceHost) VBAInterfaceTypeIdentity(name string) string {
+	library := typelib.Identity{GUID: "{DERIVED-LIB}", Version: "1.0", LCID: "0"}
+	guid := "{DERIVED-EXTERNAL-IID}"
+	kind := typelib.KindDispatch
+	if normalizeIdentifier(name) == "ibaseexternal" {
+		library = typelib.Identity{GUID: "{BASE-LIB}", Version: "1.0", LCID: "0"}
+		guid = "{BASE-EXTERNAL-IID}"
+		kind = typelib.KindInterface
+	}
+	return (typelib.TypeIdentity{Library: library, GUID: guid, Name: name, Kind: kind}).Key()
+}
+
+func TestRegisteredExternalMemberResolvesQualifiedCrossLibraryInterface(t *testing.T) {
+	baseLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BASE-LIB}", Version: "1.0", LCID: "0"},
+		Name: "BaseAutomation",
+		Types: []typelib.Type{{
+			Name: "IBaseExternal", GUID: "{BASE-EXTERNAL-IID}", Kind: typelib.KindInterface,
+			Members: []typelib.Member{{Name: "BaseExternalOperation", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod}},
+		}},
+	}
+	derivedLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DERIVED-LIB}", Version: "1.0", LCID: "0"},
+		Name: "DerivedAutomation",
+		References: []typelib.Identity{baseLibrary.Identity},
+		Types: []typelib.Type{{
+			Name: "IDerivedExternal", GUID: "{DERIVED-EXTERNAL-IID}", Kind: typelib.KindDispatch,
+			ImplementedInterfaces: []typelib.ImplementedInterface{{
+				Reference: typelib.TypeReference{Name: "IBaseExternal", Library: &baseLibrary.Identity},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{baseLibrary, derivedLibrary}); err != nil {
+		t.Fatalf("register cross-library interface graph: %v", err)
+	}
+	bound := ctx.registeredExternalMember(&crossLibraryInheritedInterfaceHost{}, "BaseExternalOperation", typelib.InvokeMethod)
+	if bound == nil || bound.TypeName != "IBaseExternal" || bound.LibraryName != "BaseAutomation" {
+		t.Fatalf("cross-library inherited lookup = %#v, want BaseAutomation.IBaseExternal.BaseExternalOperation", bound)
+	}
+}
+
+func TestExternalInterfaceRegistrationRejectsUndeclaredCrossLibraryReference(t *testing.T) {
+	baseLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{UNDECLARED-BASE-LIB}", Version: "1.0", LCID: "0"},
+		Name: "UndeclaredBase",
+		Types: []typelib.Type{{Name: "IUndeclaredBase", GUID: "{UNDECLARED-BASE-IID}", Kind: typelib.KindInterface}},
+	}
+	derivedLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{UNDECLARED-DERIVED-LIB}", Version: "1.0", LCID: "0"},
+		Name: "UndeclaredDerived",
+		Types: []typelib.Type{{
+			Name: "IUndeclaredDerived", GUID: "{UNDECLARED-DERIVED-IID}", Kind: typelib.KindDispatch,
+			ImplementedInterfaces: []typelib.ImplementedInterface{{
+				Reference: typelib.TypeReference{Name: "IUndeclaredBase", Library: &baseLibrary.Identity},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	err := ctx.registerExternalTypeLibraries([]*typelib.Library{baseLibrary, derivedLibrary})
+	if err == nil || !strings.Contains(err.Error(), "undeclared library") {
+		t.Fatalf("registration error = %v, want undeclared-library diagnostic", err)
+	}
+}
