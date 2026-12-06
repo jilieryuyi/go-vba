@@ -172,3 +172,70 @@ func TestPropertySetByRefObjectBindingFailurePreservesIndexAndReleasesObject(t *
 		t.Fatalf("failed binding leaked object references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
+
+// Resume Next after a failed indexed Property Set value binding must leave
+// the next invocation free to bind a valid object and execute exactly once.
+func TestPropertySetByRefBindingFailureResumeNextAllowsValidRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "RetryExpectedPropertyChild", Kind: ast.ClassModule}); err != nil {
+		t.Fatalf("register expected class: %v", err)
+	}
+	longType := &ast.TypeReference{Name: "Long"}
+	childType := &ast.TypeReference{Name: "RetryExpectedPropertyChild"}
+	holderModule := &ast.Module{
+		Name: "ResumeAfterByRefSetBindingFailure",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "calls", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: childType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("calls = calls + 1\nindex = index + 1"),
+			},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Calls", ReturnType: longType, Body: parseStatementsForContext("Calls = calls")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil { t.Fatalf("register holder: %v", err) }
+	holder, err := ctx.Evaluate(parseExpressionForContext("New ResumeAfterByRefSetBindingFailure"))
+	if err != nil { t.Fatalf("create holder: %v", err) }
+	if err := ctx.DeclareVariable("holder", holder); err != nil { t.Fatal(err) }
+	validObject, err := ctx.Evaluate(parseExpressionForContext("New RetryExpectedPropertyChild"))
+	if err != nil { t.Fatalf("create valid object: %v", err) }
+	if err := ctx.DeclareVariable("validObject", validObject); err != nil { t.Fatal(err) }
+
+	state := &environmentOwnedObjectState{}
+	if err := ctx.DeclareVariable("wrongObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare wrong object: %v", err)
+	}
+	if err := ctx.DeclareVariable("indexValue", runtime.Long(30)); err != nil { t.Fatal(err) }
+	program := parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"Set holder.Child(indexValue) = wrongObject\n" +
+			"Set holder.Child(indexValue) = validObject",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next should continue into valid setter call: %v", err)
+	}
+	index, err := ctx.Evaluate(parseExpressionForContext("indexValue"))
+	if err != nil { t.Fatalf("read index: %v", err) }
+	if got, valueErr := index.Int64(); valueErr != nil || got != 31 {
+		t.Fatalf("indexValue = %v, %v; want 31 (only valid setter invocation executes)", index, valueErr)
+	}
+	calls, err := ctx.Evaluate(parseExpressionForContext("holder.Calls"))
+	if err != nil { t.Fatalf("read setter calls: %v", err) }
+	if got, valueErr := calls.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("setter calls = %v, %v; want 1", calls, valueErr)
+	}
+	assertErrMetadata(t, ctx, runtime.ErrNumberTypeMismatch, "", "")
+	if live := state.clones - state.releases; live != 1 {
+		t.Fatalf("wrong object live references after Resume Next = %d; want source variable only", live)
+	}
+	assertProcedureFrameRestored(t, ctx)
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if state.clones != state.releases {
+		t.Fatalf("wrong object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
