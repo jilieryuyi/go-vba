@@ -67,3 +67,36 @@ func TestExecutionFrameOwnsProcedureRecoveryStateReference(t *testing.T) {
 		t.Fatalf("recovery state index = %d, want shared procedure state value 9", state.index)
 	}
 }
+
+
+func TestCloneGoSubReturnFramesIsolatesSnapshots(t *testing.T) {
+	originalStatements := []ast.Statement{&ast.LabelStatement{Name: "Original"}}
+	originalLabels := map[string]int{"original": 0}
+	original := []goSubReturnFrame{{
+		statements: originalStatements,
+		labels:     originalLabels,
+		pc:         7,
+	}}
+
+	cloned := cloneGoSubReturnFrames(original)
+	if len(cloned) != 1 {
+		t.Fatalf("cloned frame count = %d, want 1", len(cloned))
+	}
+	cloned[0].pc = 99
+	cloned[0].labels["original"] = 42
+	cloned[0].labels["new"] = 1
+	cloned[0].statements[0] = &ast.LabelStatement{Name: "Changed"}
+
+	if original[0].pc != 7 {
+		t.Fatalf("mutating cloned PC changed original PC to %d", original[0].pc)
+	}
+	if original[0].labels["original"] != 0 {
+		t.Fatalf("mutating cloned labels changed original label index: %#v", original[0].labels)
+	}
+	if _, exists := original[0].labels["new"]; exists {
+		t.Fatalf("new cloned label leaked into original namespace: %#v", original[0].labels)
+	}
+	if got := original[0].statements[0].(*ast.LabelStatement).Name; got != "Original" {
+		t.Fatalf("mutating cloned statement slice changed original label to %q", got)
+	}
+}
