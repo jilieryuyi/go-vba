@@ -160,3 +160,63 @@ func TestValidateExternalObjectBaseIdentityGraphDetectsCyclesAcrossSameNamedInte
 		t.Fatal("identity graph accepted a cross-library inheritance cycle")
 	}
 }
+
+func TestCoClassExposesDefaultAdditionalAndSourceInterfaceIdentities(t *testing.T) {
+	libraryIdentity := typelib.Identity{GUID: "{COCLASS-MULTI-LIB}", Version: "1.0", LCID: "0"}
+	library := &typelib.Library{
+		Identity: libraryIdentity,
+		Name:     "CoClassMultiInterface",
+		Types: []typelib.Type{
+			{Name: "IPrimary", GUID: "{COCLASS-IID-PRIMARY}", Kind: typelib.KindDispatch},
+			{Name: "ISecondary", GUID: "{COCLASS-IID-SECONDARY}", Kind: typelib.KindInterface},
+			{Name: "IEvents", GUID: "{COCLASS-IID-EVENTS}", Kind: typelib.KindDispatch, SourceInterface: true},
+			{
+				Name: "Widget", GUID: "{COCLASS-CLSID-WIDGET}", Kind: typelib.KindCoClass,
+				ImplementedInterfaces: []typelib.ImplementedInterface{
+					{Reference: typelib.TypeReference{Name: "IPrimary"}, Default: true},
+					{Reference: typelib.TypeReference{Name: "ISecondary"}},
+					{Reference: typelib.TypeReference{Name: "IEvents"}, Source: true},
+				},
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register multi-interface CoClass: %v", err)
+	}
+
+	coClassIdentity := (typelib.TypeIdentity{
+		Library: libraryIdentity, GUID: "{COCLASS-CLSID-WIDGET}", Name: "Widget", Kind: typelib.KindCoClass,
+	}).Key()
+	primaryIdentity := (typelib.TypeIdentity{
+		Library: libraryIdentity, GUID: "{COCLASS-IID-PRIMARY}", Name: "IPrimary", Kind: typelib.KindDispatch,
+	}).Key()
+	secondaryIdentity := (typelib.TypeIdentity{
+		Library: libraryIdentity, GUID: "{COCLASS-IID-SECONDARY}", Name: "ISecondary", Kind: typelib.KindInterface,
+	}).Key()
+	eventsIdentity := (typelib.TypeIdentity{
+		Library: libraryIdentity, GUID: "{COCLASS-IID-EVENTS}", Name: "IEvents", Kind: typelib.KindDispatch,
+	}).Key()
+
+	if got := ctx.ExternalDefaultInterfaceIdentity(coClassIdentity); got != primaryIdentity {
+		t.Fatalf("default interface identity = %q, want %q", got, primaryIdentity)
+	}
+	gotImplemented := ctx.ExternalImplementedInterfaceIdentities(coClassIdentity)
+	if len(gotImplemented) != 2 || gotImplemented[0] != primaryIdentity || gotImplemented[1] != secondaryIdentity {
+		t.Fatalf("implemented interface identities = %#v, want default then additional interfaces", gotImplemented)
+	}
+	gotSources := ctx.ExternalSourceInterfaceIdentities(coClassIdentity)
+	if len(gotSources) != 1 || gotSources[0] != eventsIdentity {
+		t.Fatalf("source interface identities = %#v, want [%q]", gotSources, eventsIdentity)
+	}
+
+	// Returned slices must be detached from registry storage.
+	gotImplemented[0] = "corrupted"
+	gotSources[0] = "corrupted"
+	if ctx.ExternalDefaultInterfaceIdentity(coClassIdentity) != primaryIdentity {
+		t.Fatal("mutating returned interface identities changed the registered default interface")
+	}
+	if got := ctx.ExternalSourceInterfaceIdentities(coClassIdentity); len(got) != 1 || got[0] != eventsIdentity {
+		t.Fatalf("mutating returned source identities changed registry storage: %#v", got)
+	}
+}
