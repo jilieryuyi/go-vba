@@ -5297,3 +5297,92 @@ func TestExternalMixedNamedByRefArgumentsWriteBackAcrossOptionalHole(t *testing.
 		t.Fatalf("last caller variable = %v, want 20", last)
 	}
 }
+
+
+type mixedOptionalAliasedByRefDispatchHost struct {
+	request runtime.DispatchRequest
+	aliasObserved bool
+	secondReadAfterFirstWrite runtime.Variant
+}
+
+func (*mixedOptionalAliasedByRefDispatchHost) VBATypeName() string { return "IMixedAliasWidget" }
+
+func (h *mixedOptionalAliasedByRefDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.request = request
+	if len(request.Arguments) != 3 {
+		return runtime.Variant{}, fmt.Errorf("got %d arguments, want 3", len(request.Arguments))
+	}
+	first, firstOK := request.Arguments[0].Reference.(runtime.DispatchReferenceIdentity)
+	last, lastOK := request.Arguments[2].Reference.(runtime.DispatchReferenceIdentity)
+	h.aliasObserved = firstOK && lastOK && first.DispatchReferenceIdentity() == last.DispatchReferenceIdentity()
+	if !h.aliasObserved {
+		return runtime.Variant{}, fmt.Errorf("positional and named ByRef arguments do not share identity")
+	}
+	if err := request.Arguments[0].Reference.Write(runtime.Long(11)); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := request.Arguments[2].Reference.Read()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	h.secondReadAfterFirstWrite = value
+	if got, _ := value.Int64(); got != 11 {
+		return runtime.Variant{}, fmt.Errorf("second alias read %v after first write, want 11", value)
+	}
+	if err := request.Arguments[2].Reference.Write(runtime.Long(22)); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Empty(), nil
+}
+
+func TestExternalMixedPositionalNamedByRefAliasesShareIdentityAcrossOptionalHole(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-MIXED-ALIASED-BYREF}", Version: "1.0", LCID: "0"},
+		Name: "ExternalMixedAliasedByRef",
+		Types: []typelib.Type{{
+			Name: "IMixedAliasWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Update", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{
+					{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+					{Name: "middle", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
+					{Name: "last", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &mixedOptionalAliasedByRefDispatchHost{}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sharedValue", runtime.Long(3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("host.Update sharedValue, last:=sharedValue")); err != nil {
+		t.Fatalf("execute aliased mixed ByRef call: %v", err)
+	}
+	if !host.aliasObserved {
+		t.Fatal("host did not observe one shared ByRef identity")
+	}
+	if len(host.request.Arguments) != 3 ||
+		host.request.Arguments[0].Named ||
+		host.request.Arguments[1].Value.Kind() != runtime.MissingKind ||
+		!host.request.Arguments[1].Missing ||
+		!host.request.Arguments[2].Named {
+		t.Fatalf("dispatch slot metadata/order = %#v", host.request.Arguments)
+	}
+	if got, _ := host.secondReadAfterFirstWrite.Int64(); got != 11 {
+		t.Fatalf("second alias observed %d after first write, want 11", got)
+	}
+	value, err := ctx.Resolve("sharedValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 22 {
+		t.Fatalf("caller shared variable after aliased writes = %d, want 22", got)
+	}
+}
