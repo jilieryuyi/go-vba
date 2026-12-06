@@ -1246,3 +1246,40 @@ func TestCloneOwnedObjectReferencesPreservesNestedCompositeOwnership(t *testing.
 	if state.releases != 2 { t.Fatalf("COM releases = %d, want 2", state.releases) }
 }
 
+
+
+type failingCloneOwnedObject struct {
+	state *ownedVariantObjectState
+	err error
+}
+
+func (o *failingCloneOwnedObject) CloneAutomationObjectReference() (Object, error) {
+	o.state.clones++
+	return nil, o.err
+}
+
+func TestCloneOwnedObjectReferencesRollsBackEarlierArrayElementsOnFailure(t *testing.T) {
+	state := &ownedVariantObjectState{}
+	retainErr := errors.New("simulated COM AddRef failure")
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 2}}, Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(1, ObjectValue(&ownedVariantObject{state: state})); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetElement(2, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = CloneOwnedObjectReferences(array)
+	if !errors.Is(err, retainErr) {
+		t.Fatalf("CloneOwnedObjectReferences error = %v, want wrapped retain error %v", err, retainErr)
+	}
+	if state.clones != 2 {
+		t.Fatalf("clone attempts = %d, want successful first clone and failing second attempt", state.clones)
+	}
+	if state.releases != 1 {
+		t.Fatalf("rollback releases = %d, want 1 for the previously retained element", state.releases)
+	}
+}
