@@ -25,3 +25,7 @@ The lease release closure retains failed obligations in acquisition order. Every
 ## Validation
 
 No local Go tests, race detector, vet, or formatting checks are claimed. The repository is not checked out in the execution container. CI results must be evaluated by runner assignment and actual executed steps.
+
+The public package also re-exports `ErrEvaluationContextCloseReentrant` so Session/API callers can inspect the nested-close rejection without importing the internal interpreter package.
+
+Actions run `47687066751` for main head `512c71eb` completed with both Linux and Windows jobs unassigned (`runner_id=0`, empty steps). No test process ran; no passing test result is claimed.
