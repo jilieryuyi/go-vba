@@ -1,3 +1,12 @@
+## 2026-12-06 — Exit Do from GoSub target
+
+- [x] Add a source-level regression for Exit Do issued from a GoSub target inside Do While.
+- [x] Assert the loop exits immediately and GoSub Return/tail plus post-call continuation are skipped.
+- [x] Assert post-loop/caller execution and procedure-frame cleanup.
+- [ ] Run focused GoSub/loop tests and full Go 1.23 test/vet suites on an allocated runner.
+
+---
+
 ## 2026-12-06 — Exit For from GoSub target
 
 - [x] Add a source-level test for Exit For issued from a GoSub target inside For Each.
