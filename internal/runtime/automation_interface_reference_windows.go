@@ -206,7 +206,7 @@ type NativeAutomationInterfaceReference struct {
 	closing bool
 	activeCalls int
 	iid NativeAutomationInterfaceID
-	registeredScope *AutomationResourceScope
+	registered bool
 	registering bool
 }
 
@@ -307,7 +307,7 @@ func (reference *NativeAutomationInterfaceReference) Register(scope *AutomationR
 		reference.mu.Unlock()
 		return fmt.Errorf("COM interface reference is closed")
 	}
-	if reference.registering || reference.registeredScope != nil {
+	if reference.registering || reference.registered {
 		reference.mu.Unlock()
 		return fmt.Errorf("COM reference is already registered with an Automation resource scope")
 	}
@@ -325,7 +325,7 @@ func (reference *NativeAutomationInterfaceReference) Register(scope *AutomationR
 	// inside the closed scope. Retain the scope association while the wrapper
 	// remains live; a successful immediate cleanup has already closed it.
 	if !reference.closed && reference.pointer != 0 {
-		reference.registeredScope = scope
+		reference.registered = true
 	}
 	reference.mu.Unlock()
 	return err
