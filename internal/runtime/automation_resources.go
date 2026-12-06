@@ -119,6 +119,21 @@ func (s *AutomationResourceScope) Close() error {
 	return result
 }
 
+// runAutomationResourceCleanup turns a panicking native cleanup callback
+// into a retryable error. AutomationResource.Close must always leave its
+// in-flight state before returning to its owner.
+func runAutomationResourceCleanup(cleanup func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("Automation resource cleanup panicked: %w", cause)
+			} else {
+				err = fmt.Errorf("Automation resource cleanup panicked: %v", recovered)
+			}
+		}
+	}()
+	return cleanup()
+}
 // Close discharges this resource's cleanup obligation. A failed cleanup
 // remains pending and may be retried; successful cleanup runs exactly once.
 // Concurrent or recursive callers return while an attempt is active rather
@@ -149,7 +164,7 @@ func (r *AutomationResource) Close() error {
 	cleanup := r.cleanup
 	r.mu.Unlock()
 
-	err := cleanup()
+	err := runAutomationResourceCleanup(cleanup)
 
 	r.mu.Lock()
 	r.closeErr = err
