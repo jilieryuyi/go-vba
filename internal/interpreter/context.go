@@ -2288,21 +2288,35 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			automationArguments := make([]runtime.NamedArgument, len(call.Arguments))
 			dispatchArguments := make([]runtime.DispatchArgument, len(call.Arguments))
 			positionalArguments := make([]runtime.Variant, len(call.Arguments))
+			evaluatedCount := 0
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					_ = c.closeTemporaryVariants(positionalArguments[:evaluatedCount])
+					panic(recovered)
+				}
+			}()
 			for i, argument := range call.Arguments {
 				if argument == nil || argument.Value == nil {
-					return runtime.Variant{}, fmt.Errorf("%w: invalid host member argument %d", ErrUnsupportedArgument, i+1)
+					return runtime.Variant{}, errors.Join(
+						fmt.Errorf("%w: invalid host member argument %d", ErrUnsupportedArgument, i+1),
+						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
+					)
 				}
 				if argument.Name != "" {
 					hasNamedArgument = true
 				}
 				value, evalErr := c.Evaluate(argument.Value)
 				if evalErr != nil {
-					return runtime.Variant{}, evalErr
+					return runtime.Variant{}, errors.Join(
+						evalErr,
+						c.closeTemporaryVariants(append(positionalArguments[:evaluatedCount], value)),
+					)
 				}
 				_, missing := argument.Value.(*ast.MissingExpression)
 				automationArguments[i] = runtime.NamedArgument{Name: argument.Name, Value: value.Clone()}
 				dispatchArguments[i] = runtime.DispatchArgument{Name: argument.Name, Value: value.Clone(), Missing: missing}
 				positionalArguments[i] = value
+				evaluatedCount++
 			}
 			if hasNamedArgument && !supportsDispatch && !supportsNamed {
 				return runtime.Variant{}, errors.Join(
@@ -2310,6 +2324,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 					c.closeTemporaryVariants(positionalArguments),
 				)
 			}
+			evaluatedCount = 0 // invokeHostMemberCall now owns argument cleanup.
 			return c.invokeHostMemberCall(positionalArguments, func() (runtime.Variant, error) {
 				if supportsDispatch {
 					return dispatchInvoker.InvokeDispatch(runtime.DispatchRequest{
