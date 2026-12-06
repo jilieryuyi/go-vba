@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -55,6 +56,29 @@ type Object interface{}
 type ObjectReferenceLease interface { Close() error }
 type ObjectReferenceOwner interface { RetainObjectReference() (ObjectReferenceLease, error) }
 
+// objectReferenceCloseState is shared by value-copies of one owned leaf. A
+// successful Release is remembered; a failed Release remains retryable.
+type objectReferenceCloseState struct {
+	mu sync.Mutex
+	closed bool
+}
+
+func (state *objectReferenceCloseState) close(release func() error) error {
+	if state == nil {
+		return release()
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.closed {
+		return nil
+	}
+	if err := release(); err != nil {
+		return err
+	}
+	state.closed = true
+	return nil
+}
+
 // ObjectTypeProvider exposes the VBA-visible class or interface name used by
 // typed object variables. Host adapters can implement this without depending
 // on interpreter internals.
@@ -83,6 +107,7 @@ type Variant struct {
 	object       Object
 	objectLease  ObjectReferenceLease
 	objectOwned  bool
+	objectClose  *objectReferenceCloseState
 	array        []Variant
 	arrayBounds  []ArrayBound
 	arrayDefault *Variant
@@ -1021,7 +1046,7 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (
 			if lease == nil {
 				return Variant{}, fmt.Errorf("retain object reference: owner returned a nil lease without an error")
 			}
-			return tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true}), nil
+			return tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}}), nil
 		}
 		if owned, ok := object.(interface {
 			CloneAutomationObjectReference() (Object, error)
@@ -1030,7 +1055,7 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (
 			if cloneErr != nil {
 				return Variant{}, fmt.Errorf("clone owned VBA object reference: %w", cloneErr)
 			}
-			return tx.track(Variant{kind: ObjectKind, object: clone, objectOwned: true}), nil
+			return tx.track(Variant{kind: ObjectKind, object: clone, objectOwned: true, objectClose: &objectReferenceCloseState{}}), nil
 		}
 		return value.Clone(), nil
 	case ArrayKind:
@@ -1125,7 +1150,7 @@ func closeOwnedObjectReferencesInPlace(value *Variant) error {
 			return errors.Join(result, err)
 		}
 		if value.objectLease != nil {
-			if err := value.objectLease.Close(); err != nil {
+			if err := value.objectClose.close(value.objectLease.Close); err != nil {
 				return errors.Join(result, err)
 			}
 			value.objectLease = nil
@@ -1133,10 +1158,14 @@ func closeOwnedObjectReferencesInPlace(value *Variant) error {
 			return result
 		}
 		if value.objectOwned {
-			if owned, ok := object.(interface{ Close() error }); ok {
-				if err := owned.Close(); err != nil {
-					return errors.Join(result, err)
+			release := func() error {
+				if owned, ok := object.(interface{ Close() error }); ok {
+					return owned.Close()
 				}
+				return nil
+			}
+			if err := value.objectClose.close(release); err != nil {
+				return errors.Join(result, err)
 			}
 			value.objectOwned = false
 		}
@@ -1181,6 +1210,7 @@ func (v Variant) Clone() Variant {
 	}
 	out.objectLease = nil
 	out.objectOwned = false
+	out.objectClose = nil
 	if v.decimal != nil {
 		out.decimal = new(big.Rat).Set(v.decimal)
 	}
