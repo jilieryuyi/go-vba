@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -83,5 +82,4 @@ func TestByRefDynamicArrayRefreshesAfterLaterArgumentSideEffect(t *testing.T) {
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}
-	_ = runtime.Empty()
 }
