@@ -3790,3 +3790,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Devlog commit: `22814a4682e15bd24c76ab7835cb2ff805dab617`.
 - Validation is pending an actual runner; prior Actions jobs have failed before runner allocation.
 - Next: run this with nested UDT refresh, duplicate-alias, and mixed ByVal/ByRef suites. If it fails, fix the proxy chain narrowly. Independently verify the language semantics with native VBA.
+
+
+## 2026-12-07 continuation — Parent replacement plus duplicate ByRef aliases
+
+- Updated test commit: `b3a56538c194b5d5838ab58615cedc55658074d8`.
+- The parent-replacement regression now passes the same nested l-value twice as ByRef. A later argument replaces the intermediate UDT; the callee increments through the first alias (7 to 8), then adds 6 through the second alias. Both result and caller storage must be 14.
+- This tests alias identity and parent-path refresh together. It remains an implementation-model regression until verified against native Microsoft VBA.
+- Test has not run because Actions jobs still fail before runner allocation.
