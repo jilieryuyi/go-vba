@@ -3539,7 +3539,7 @@ func TestInvokePublicProcedurePreservesCrossProjectByRefObjectIdentity(t *testin
 	counter := &ast.Module{
 		Name: "CallerCounter", Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
 				Name: "Value", Type: &ast.TypeReference{Name: "Long"},
 			}}},
 			procedure("Increment", ast.SubProcedure, nil, nil, "Value = Value + 1"),
