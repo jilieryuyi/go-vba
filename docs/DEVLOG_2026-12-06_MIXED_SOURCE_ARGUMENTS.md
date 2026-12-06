@@ -148,3 +148,11 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - The test is specifically a mid-array decode failure at the first element; additional coverage should add a valid first element followed by an unsupported element to prove partial Go-side copy does not affect native container cleanup.
 - Workflow lookup for commit `6409573646c62ed5f239182f7f2002e3822e5213` returned no run. No local Windows test or gofmt/build was run. Keep this batch unverified.
 - Next: inspect and test SAFEARRAY dimension/bounds failures, partial element-copy failures, and errors.Join identity for simultaneous decode/VariantClear failures. Then run gofmt and Windows amd64 tests when a Windows runner is available.
+
+
+## 2026-12-06 continuation — partial SAFEARRAY decoding and insertion cleanup
+
+- Strengthened `TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFailure` (commit `8b8c20f4`). The native SAFEARRAY now has two elements: a valid VT_I4 first element and a VT_DISPATCH second element that the current decoder rejects. The assertion requires the failure to identify element index 1, proving the decoder has already copied an earlier element before failing. It also checks the nested IDispatch reference count before and after closing the Invoke result scope.
+- Updated `BuildNativeAutomationSafeArray` (commit `daf72a01`) to preserve both `SafeArrayPutElement` and temporary-element `VariantClear` errors via `errors.Join`. The native temporary VARIANT is still cleared after every insertion attempt; a failure in either operation no longer masks the other.
+- CI for test commit `8b8c20f49a7315e2f15c5897b61c06cda26a5a27` created run `47595404907`, but both Go 1.23 jobs failed with `steps=null` and no job logs. This is insufficient evidence to determine whether compilation or tests ran; do not treat it as a code failure or a passing test. CI for `daf72a014d01f5367d45e729584ee380e9cc4dd9` was queued at the time of inspection (run `47595428353`). No local Windows amd64 test run was available.
+- Next: inspect the queued run; add targeted tests around SAFEARRAY bounds/get-element failures and resource-scope retry behavior after `SafeArrayDestroy` failure. When Windows execution is available, run gofmt and the complete Windows amd64 runtime suite before treating this batch as verified.
