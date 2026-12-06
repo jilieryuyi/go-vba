@@ -1043,7 +1043,7 @@ func TestErrErlReportsFailingStatementLineAndClearResetsIt(t *testing.T) {
 	program := parseStatementsForContext(
 		"On Error GoTo Handler\n" +
 			"reportedLine = 1\n" +
-			"Err.Raise 713, \"erl.test\", \"line tracking\"\n" +
+			"30 Err.Raise 713, \"erl.test\", \"line tracking\"\n" +
 			"GoTo Done\n" +
 			"Handler:\n" +
 			"reportedLine = Err.Erl\n" +
@@ -1057,8 +1057,8 @@ func TestErrErlReportsFailingStatementLineAndClearResetsIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := value.Int64(); got != 3 {
-		t.Fatalf("Err.Erl = %d, want failing statement line 3", got)
+	if got, _ := value.Int64(); got != 30 {
+		t.Fatalf("Err.Erl = %d, want numeric VBA line label 30", got)
 	}
 
 	if _, err := ctx.Evaluate(parseExpressionForContext("Err.Clear")); err != nil {
@@ -1094,7 +1094,7 @@ func TestErrErlPreservesInnerFaultLineThroughNestedBlock(t *testing.T) {
 	program := parseStatementsForContext(
 		"On Error GoTo Handler\n" +
 			"If True Then\n" +
-			"  Err.Raise 714, \"nested.erl\", \"nested line\"\n" +
+			"  300 Err.Raise 714, \"nested.erl\", \"nested line\"\n" +
 			"End If\n" +
 			"GoTo Done\n" +
 			"Handler:\n" +
@@ -1109,7 +1109,34 @@ func TestErrErlPreservesInnerFaultLineThroughNestedBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := value.Int64(); got != 3 {
-		t.Fatalf("Err.Erl for nested fault = %d, want original inner line 3", got)
+	if got, _ := value.Int64(); got != 300 {
+		t.Fatalf("Err.Erl for nested fault = %d, want original numeric line label 300", got)
+	}
+}
+
+
+func TestErrErlIsZeroWithoutNumericLineLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("reportedLine", runtime.Long(-1)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"Err.Raise 715, \"erl.test\", \"unlabelled\"\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"reportedLine = Err.Erl\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	value, err := ctx.Resolve("reportedLine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 0 {
+		t.Fatalf("Err.Erl without a numeric line label = %d, want 0", got)
 	}
 }
