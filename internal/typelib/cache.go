@@ -11,10 +11,19 @@ import (
 type CachingProvider struct {
 	source Provider
 
-	mu       sync.RWMutex
+	mu       sync.Mutex
 	cache    map[string]*Library
+	flights  map[string]*cacheLoad
 	epoch    uint64
 	versions map[string]uint64
+}
+
+type cacheLoad struct {
+	done    chan struct{}
+	epoch   uint64
+	version uint64
+	library *Library
+	err     error
 }
 
 // NewCachingProvider wraps source with an initially empty cache.
@@ -22,6 +31,7 @@ func NewCachingProvider(source Provider) *CachingProvider {
 	return &CachingProvider{
 		source:   source,
 		cache:    make(map[string]*Library),
+		flights:  make(map[string]*cacheLoad),
 		versions: make(map[string]uint64),
 	}
 }
@@ -45,42 +55,69 @@ func (p *CachingProvider) LoadTypeLibrary(ctx context.Context, identity Identity
 	}
 
 	key := identity.Key()
-	p.mu.RLock()
-	cached := p.cache[key]
-	p.mu.RUnlock()
-	if cached != nil {
+	p.mu.Lock()
+	if cached := p.cache[key]; cached != nil {
+		p.mu.Unlock()
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		return cached.Clone(), nil
 	}
-
-	p.mu.RLock()
 	epoch := p.epoch
 	version := p.versions[key]
-	p.mu.RUnlock()
+	if flight := p.flights[key]; flight != nil && flight.epoch == epoch && flight.version == version {
+		p.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-flight.done:
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if flight.err != nil {
+				return nil, flight.err
+			}
+			return flight.library.Clone(), nil
+		}
+	}
+	flight := &cacheLoad{done: make(chan struct{}), epoch: epoch, version: version}
+	if p.flights == nil {
+		p.flights = make(map[string]*cacheLoad)
+	}
+	p.flights[key] = flight
+	p.mu.Unlock()
 
 	loaded, err := loadResolvedTypeLibrary(ctx, p.source, identity)
+	if err == nil {
+		err = loaded.Validate()
+		if err != nil {
+			err = fmt.Errorf("type library cache: source returned invalid library %q: %w", key, err)
+		}
+	}
+	if err == nil {
+		err = ctx.Err()
+	}
+
+	p.mu.Lock()
+	if err == nil {
+		flight.library = loaded.Clone()
+		if p.epoch == epoch && p.versions[key] == version {
+			if p.cache == nil {
+				p.cache = make(map[string]*Library)
+			}
+			p.cache[key] = flight.library.Clone()
+		}
+	}
+	flight.err = err
+	if p.flights[key] == flight {
+		delete(p.flights, key)
+	}
+	close(flight.done)
+	p.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	if err := loaded.Validate(); err != nil {
-		return nil, fmt.Errorf("type library cache: source returned invalid library %q: %w", key, err)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-
-	snapshot := loaded.Clone()
-	p.mu.Lock()
-	if p.epoch == epoch && p.versions[key] == version {
-		if p.cache == nil {
-			p.cache = make(map[string]*Library)
-		}
-		p.cache[key] = snapshot
-	}
-	p.mu.Unlock()
-	return snapshot.Clone(), nil
+	return flight.library.Clone(), nil
 }
 
 // Invalidate removes one identity from the cache. An in-flight load started
