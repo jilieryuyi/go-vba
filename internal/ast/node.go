@@ -91,9 +91,13 @@ type ArrayBound struct {
 type TypeReference struct {
 	NodeBase
 	Name        string
-	IsObject    bool
-	IsVariant   bool
-	FixedLength Expression
+	// ProjectAliases is the ordered project-reference path for a qualified type.
+	// ModuleName is empty for the two-part Alias.Class form.
+	ProjectAliases []string
+	ModuleName     string
+	IsObject       bool
+	IsVariant      bool
+	FixedLength    Expression
 }
 type ConstantDeclaration struct {
 	NodeBase
