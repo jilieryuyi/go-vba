@@ -919,12 +919,16 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 		clonedDefault, err := CloneOwnedObjectReferences(defaultValue)
 		if err != nil { return Variant{}, fmt.Errorf("clone array default: %w", err) }
 		bounds, err := value.ArrayBounds()
-		if err != nil { _ = CloseOwnedObjectReferences(clonedDefault); return Variant{}, err }
+		if err != nil {
+			return Variant{}, errors.Join(err, CloseOwnedObjectReferences(clonedDefault))
+		}
 		if len(bounds) == 0 {
 			return Variant{kind: ArrayKind, arrayDefault: &clonedDefault}, nil
 		}
 		elements, err := value.Elements()
-		if err != nil { _ = CloseOwnedObjectReferences(clonedDefault); return Variant{}, err }
+		if err != nil {
+			return Variant{}, errors.Join(err, CloseOwnedObjectReferences(clonedDefault))
+		}
 		out := Variant{
 			kind: ArrayKind,
 			array: make([]Variant, len(elements)),
@@ -934,8 +938,8 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 		for i, element := range elements {
 			cloned, cloneErr := CloneOwnedObjectReferences(element)
 			if cloneErr != nil {
-				_ = CloseOwnedObjectReferences(out)
-				return Variant{}, fmt.Errorf("clone array element %d: %w", i, cloneErr)
+				rollbackErr := CloseOwnedObjectReferences(out)
+				return Variant{}, fmt.Errorf("clone array element %d: %w", i, errors.Join(cloneErr, rollbackErr))
 			}
 			out.array[i] = cloned
 		}
@@ -947,8 +951,13 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 		for name, field := range fields {
 			cloned, cloneErr := CloneOwnedObjectReferences(field)
 			if cloneErr != nil {
-				for _, previous := range clonedFields { _ = CloseOwnedObjectReferences(previous) }
-				return Variant{}, fmt.Errorf("clone UDT field %s: %w", name, cloneErr)
+				var rollbackErr error
+				for previousName, previous := range clonedFields {
+					if closeErr := CloseOwnedObjectReferences(previous); closeErr != nil {
+						rollbackErr = errors.Join(rollbackErr, fmt.Errorf("close previously cloned UDT field %s: %w", previousName, closeErr))
+					}
+				}
+				return Variant{}, fmt.Errorf("clone UDT field %s: %w", name, errors.Join(cloneErr, rollbackErr))
 			}
 			clonedFields[name] = cloned
 		}
