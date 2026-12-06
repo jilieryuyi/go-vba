@@ -3519,3 +3519,10 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - A class exposes same-name indexed Property Let and Property Set accessors. Scalar assignment and object Set assignment are each checked against independent call counters, proving the assignment form selects the intended accessor.
 - Actions run `47663114393` failed before runner allocation on both Linux and Windows (`runner_id=0`, `steps=[]`); no Go tests ran.
 - Next: test that invalid indexed Property Set value binding leaves index ByRef aliases and object ownership untouched, then cover retry/error-unwind with replacement.
+
+## 2026-12-06 continuation — Property Set binding failure cleanup
+
+- Added `TestPropertySetByRefObjectBindingFailurePreservesIndexAndReleasesObject` in commit `3ead324f`.
+- An indexed setter has a ByRef index and an incompatible ByRef object value. The test verifies binding fails before setter execution, the caller index is unchanged, the evaluated object temporary is released, and references balance after context close.
+- Actions run `47663255125` failed before runner allocation on both platforms (`runner_id=0`, `steps=[]`); no Go tests ran.
+- Next: exercise the same failure through `On Error Resume Next`, then retry with a valid object and assert no stale argument slots or reference leaks.
