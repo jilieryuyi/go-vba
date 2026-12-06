@@ -16,6 +16,9 @@ import (
 
 const automationLocaleUserDefault uint32 = 0x0400
 
+// nativeAutomationInvokeSyscallN is a narrow seam for deterministic lifetime tests.
+var nativeAutomationInvokeSyscallN = syscall.SyscallN
+
 type nativeEXCEPINFOLayout struct {
 	wCode             uint16
 	wReserved         uint16
@@ -70,7 +73,7 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	if !call.HasLCID {
 		lcid = automationLocaleUserDefault
 	}
-	hr, _, _ := syscall.SyscallN(invoke,
+	hr, _, _ := nativeAutomationInvokeSyscallN(invoke,
 		dispatch,
 		uintptr(uint32(call.DISPID)),
 		uintptr(unsafe.Pointer(&iidNull[0])),
