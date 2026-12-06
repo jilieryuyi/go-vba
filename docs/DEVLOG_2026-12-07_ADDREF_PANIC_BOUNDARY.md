@@ -37,3 +37,13 @@ Local `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` have n
 2. Audit interpreter-owned clone boundaries outside `host_member_ownership.go` and ensure Host callbacks cannot bypass the cleanup registry.
 3. Verify repeated `EvaluationContext.Close` behavior when cleanup panics more than once.
 4. Re-run Linux and Windows CI when GitHub runners are available.
+
+
+## Follow-up: Release panic retry coverage
+
+Commit `6ebce6` adds two more interpreter regression tests:
+
+- Setter snapshot cleanup: a panic from a host object's Release hook is converted to a boundary error, retained in `pendingVariantCleanup`, and successfully retried by `EvaluationContext.Close`.
+- Persistent ByRef/l-value cleanup: a Release panic during context teardown remains in `pendingLValueCleanup` and is retried by a subsequent `Close`.
+
+The workflow for this commit (`47672019548`) again reports both Go 1.23 Linux and Windows Automation jobs as failed immediately, with no steps and no runner/log information. This is not a test result. Runtime validation remains blocked pending an available GitHub runner or a local Go test run.
