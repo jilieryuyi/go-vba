@@ -1151,3 +1151,39 @@ func TestNativeIDispatchInvokeScalarBSTRResultVariantClearFailureCanRetry(t *tes
 	if err := scope.Close(); err != nil || calls != 2 { t.Fatalf("Close after retry: err=%v calls=%d", err, calls) }
 	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
 }
+
+
+func TestNativeIDispatchInvokeFixtureFailedHRESULTRetriesMixedArgumentCleanup(t *testing.T) {
+	arrayExpected := AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Bounds: []ArrayBound{{Lower: 0, Upper: 1}}, Value: []AutomationValue{{VARTYPE: AutomationVTBSTR, Value: "failure-array"}, {VARTYPE: AutomationVTI4, Value: int32(77)}}}
+	state := &nativeAutomationDispatchFixtureState{invokeResult: nativeFixtureEFail, expectedArguments: []AutomationVARTYPE{AutomationVTBSTR, AutomationVTArray | AutomationVTVariant, AutomationVTBSTR}, expectedValues: []AutomationValue{{VARTYPE: AutomationVTBSTR, Value: "failure-head"}, arrayExpected, {VARTYPE: AutomationVTBSTR, Value: "failure-tail"}}}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil { t.Fatal(err) }
+	request := DispatchRequest{MemberName: "FailMixed", InvokeKind: DispatchInvokeMethod, Arguments: []DispatchArgument{{Name: "tail", Value: String("failure-tail")}, {Name: "items", Value: Array([]Variant{String("failure-array"), Long(77)})}, {Name: "head", Value: String("failure-head")}}}
+	parameters, err := BuildAutomationDispatchParameters(request, nil)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	if _, err := dispatch.Invoke(AutomationInvokeCall{DISPID: 77, Flags: AutomationDispatchMethod, Parameters: parameters}, &scope); err == nil { t.Fatal("Invoke unexpectedly succeeded despite fixture E_FAIL") }
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	originalClear := variantClearCall
+	defer func() { variantClearCall = originalClear }()
+	var cleared []uintptr
+	var failedPointer uintptr
+	variantClearCall = func(pointer uintptr) uintptr {
+		cleared = append(cleared, pointer)
+		if len(cleared) == 3 { failedPointer = pointer; return uintptr(uint32(0x80004005)) }
+		return originalClear(pointer)
+	}
+	if err := scope.Close(); err == nil { t.Fatal("first scope Close succeeded despite injected SAFEARRAY argument clear failure") }
+	if failedPointer == 0 { t.Fatal("SAFEARRAY argument slot was not selected for injected failure") }
+	if err := scope.Close(); err != nil { t.Fatalf("retry scope Close: %v", err) }
+	if len(cleared) != 5 { t.Fatalf("VariantClear calls=%d, want 5 (result, tail, failed array, head, array retry)", len(cleared)) }
+	if cleared[2] != failedPointer || cleared[4] != failedPointer { t.Fatalf("failed slot pointer=%#x retry pointer=%#x; want same address", failedPointer, cleared[4]) }
+	if err := scope.Close(); err != nil || len(cleared) != 5 { t.Fatalf("Close after retry: err=%v calls=%d", err, len(cleared)) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("fixture references=%d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
