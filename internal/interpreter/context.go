@@ -4423,7 +4423,7 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 				return nil
 			}
 
-			bodyErr := c.executeNested(statement.Body)
+			bodyErr := c.executeWithGoSubFrames(statement.Body, cursor)
 			if bodyErr != nil {
 				var signal *controlFlowSignal
 				if errors.As(bodyErr, &signal) && signal.target == ast.ExitFor {
@@ -4528,7 +4528,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			if assignErr := c.assignForEachValue(statement.Variable, element); assignErr != nil {
 				return assignErr
 			}
-			bodyErr := c.executeNested(statement.Body)
+			bodyErr := c.executeWithGoSubFrames(statement.Body, cursor)
 			if bodyErr == nil {
 				continue
 			}
