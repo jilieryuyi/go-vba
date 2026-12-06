@@ -12483,3 +12483,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 
 - CI follow-up for the SAFEARRAY regression commit 201fcda2: workflow run 47603028718 marks both Go 1.23 jobs failed, but the jobs endpoint again returns steps=null and logs_url=null. This run provides no actionable compiler or test output; the SAFEARRAY regression remains unverified.
+
+
+## 2026-12-06 continuation — mixed IDispatch/IUnknown array cleanup retry
+
+- Added `TestNativeAutomationByRefCloseRetriesMixedArrayInterfaceCleanup` in `internal/runtime/automation_byref_windows_test.go`.
+- The fixture models one SAFEARRAY(VARIANT) object graph containing two independently owned IDispatch references to the same COM identity plus one IUnknown reference. The test temporarily removes only the IUnknown Release vtable entry to force a deterministic partial-cleanup failure.
+- First `Close` must reset the shared reference cell to an unallocated array, release both IDispatch ownership units exactly once, preserve the failed IUnknown wrapper and retain the pending graph. After restoring the Release entry, `scope.Close` must release only IUnknown, discard the pending graph, and free native ByRef storage.
+- This is fault-injection coverage of wrapper ownership/retry semantics; it does not invoke real COM objects or prove Windows OLE Automation behavior.
+- Commit: `5da6451ff4fdaf2b314a67e3fece32b8d4d39dc5` (test implementation and distinct ownership wrappers).
+- Validation is pending. CI jobs in the recent repository history have been marked failed while returning `steps=null` and `logs_url=null`; no claim of test success is made.
+- Next: validate native VARIANT/SAFEARRAY ownership transfer when SAFEARRAY(VARIANT) elements contain both VT_DISPATCH and VT_UNKNOWN, including SafeArrayPutElement's copy/AddRef semantics and failed temporary VariantClear cleanup.
