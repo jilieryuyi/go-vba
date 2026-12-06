@@ -18,7 +18,6 @@ func (c *EvaluationContext) ensureOpen() error {
 	return nil
 }
 
-// registerClassInstance records an instance as owned by this context.
 // retainPendingHostLeaseCleanup transfers a failed lease-release obligation
 // to context teardown. The closure itself retains only leases whose release
 // has not yet succeeded.
@@ -38,6 +37,7 @@ func retryHostLeaseCleanup(release func() error) (err error) {
 	return release()
 }
 
+// registerClassInstance records an instance as owned by this context.
 func (c *EvaluationContext) registerClassInstance(instance *classInstance) {
 	if c == nil || instance == nil {
 		return
