@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -205,4 +206,29 @@ func TestEnvironmentPendingObjectCleanupRetriesInReverseAcquisitionOrder(t *test
 	}
 	if len(cell.pendingObjectCleanup)!=0 { t.Fatalf("pending cleanup entries after success = %d, want 0",len(cell.pendingObjectCleanup)) }
 	if err:=env.Close(); err!=nil { t.Fatal(err) }
+}
+
+
+func TestEnvironmentCloseUsesReverseDeclarationOrderAndRetriesInThatOrder(t *testing.T) {
+	state := &orderedCleanupState{fail:true}
+	env := NewEnvironment()
+	for _, id := range []string{"A","B","C"} {
+		if err := env.Declare("item"+id,runtime.ObjectValue(&orderedCleanupObject{state:state,id:id}),false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := env.Close(); err == nil {
+		t.Fatal("expected initial cleanup failure")
+	}
+	if got := strings.Join(state.order,""); got != "CBA" {
+		t.Fatalf("first cleanup order = %q, want CBA",got)
+	}
+	state.fail=false
+	state.order=nil
+	if err := env.Close(); err != nil {
+		t.Fatalf("retry Close: %v",err)
+	}
+	if got := strings.Join(state.order,""); got != "CBA" {
+		t.Fatalf("retry cleanup order = %q, want CBA",got)
+	}
 }
