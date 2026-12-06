@@ -67,3 +67,13 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `5cfefe77` (callback seam and one-shot behavior), `3cb9b327` (failure cleanup regression), `1804642d` (DISP_E_EXCEPTION gating), `31369bb8` (gating regression).
 - No workflow run was returned for the latest test commit at inspection time. No local Windows test or gofmt was run; this batch is unverified.
 - Next: test scalar Invoke result VariantClear failure/retry, audit result decoding when `VT_BSTR` copy fails, and verify NativeAutomationVariantArgBuffer cleanup registration/transfer ordering on partial array marshalling.
+
+
+## 2026-12-06 continuation — scalar Invoke result cleanup retry and BSTR decode failure
+
+- Added an injectable `nativeBSTRLenCall` seam so oversized native BSTR length handling can be tested without dereferencing an invalid buffer.
+- Added `TestNativeInvokeScalarResultVariantClearFailureCanRetry`: a scalar Invoke-result VARIANT owns a BSTR; the first VariantClear returns an injected failure, the first scope Close reports it and retains ownership, and the second Close retries the same VARIANT successfully. A subsequent Close is a no-op.
+- Added `TestNativeInvokeResultBSTRCopyFailureStillClearsResultVariant`: BSTR copying fails at the length validation boundary, then the already scope-owned result VARIANT still releases its BSTR during scope cleanup.
+- Commits: `a06d65e0` (BSTR length seam), `1b0f13c8` (retry and decode-failure regressions).
+- CI run `47597464748` (run 9507) failed both Go 1.23 jobs; GitHub returned `steps=null` and no logs URL. Direct job-log retrieval returned BlobNotFound. No local Windows test or gofmt was run; the tests remain unverified.
+- Next: add a native IDispatch fixture returning a scalar BSTR whose result VariantClear fails once, proving the complete Invoke path keeps the result cleanup retryable; then test VARIANTARG buffer partial-build ownership and SAFEARRAY transfer order with mixed BSTR/array arguments.
