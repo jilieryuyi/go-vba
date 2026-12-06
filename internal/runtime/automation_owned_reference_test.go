@@ -452,34 +452,22 @@ func TestAutomationOwnedReferenceCellReadCloneCanReenterCellClose(t *testing.T) 
 
 func TestAutomationOwnedReferenceTransactionReadCloneCanReenterRollback(t *testing.T) {
 	var tx *AutomationOwnedReferenceTransaction
-	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
-		if err:=tx.Rollback();err!=nil {return nil,err}
-		return &snapshotReentrantOwnedObject{},nil
-	}}
+	armed:=false
+	var cloneFn func()(Object,error)
+	cloneFn=func()(Object,error) {
+		if armed {
+			if err:=tx.Rollback();err!=nil {return nil,err}
+		}
+		return &snapshotReentrantOwnedObject{clone:cloneFn},nil
+	}
+	source:=&snapshotReentrantOwnedObject{clone:cloneFn}
 	cell,err:=NewAutomationOwnedReferenceCell("reentrant/tx-read",AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
 	if err!=nil {t.Fatal(err)}
 	tx,err=BeginAutomationOwnedReferenceTransaction(cell)
 	if err!=nil {t.Fatal(err)}
-	// The transaction snapshot owns an independent clone. Make that clone's
-	// Clone callback re-enter Rollback during Transaction.Read.
-	snapshotOwner:=tx.snapshots[cell].owner
-	if err:=snapshotOwner.Close();err!=nil {t.Fatal(err)}
-	// Recreate the transaction with a source whose clone callback is armed
-	// only after Begin has completed.
-	armed:=false
-	readSource:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
-		if armed {
-			if err:=tx.Rollback();err!=nil {return nil,err}
-		}
-		return &snapshotReentrantOwnedObject{},nil
-	}}
-	cell2,err:=NewAutomationOwnedReferenceCell("reentrant/tx-read-2",AutomationValue{VARTYPE:AutomationVTUnknown,Value:readSource})
-	if err!=nil {t.Fatal(err)}
-	tx,err=BeginAutomationOwnedReferenceTransaction(cell2)
-	if err!=nil {t.Fatal(err)}
 	armed=true
 	done:=make(chan error,1)
-	go func(){value,readErr:=tx.Read(cell2);if readErr==nil {readErr=CloseOwnedAutomationValue(value)};done<-readErr}()
+	go func(){value,readErr:=tx.Read(cell);if readErr==nil {readErr=CloseOwnedAutomationValue(value)};done<-readErr}()
 	select {
 	case err:=<-done:
 		if err!=nil {t.Fatalf("Transaction.Read: %v",err)}
