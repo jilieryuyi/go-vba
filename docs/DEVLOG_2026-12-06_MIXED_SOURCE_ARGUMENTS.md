@@ -64,3 +64,10 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - Added `TestExternalMixedByValSnapshotIsolatedFromRepeatedByRefAliases` in `internal/interpreter/external_registry_test.go` (commit `b7e79e61`). The call passes the same caller variable to two ByRef parameters, also passes it to an intervening named ByVal parameter, and leaves another Optional parameter omitted.
 - The host verifies the ByVal argument has no reference and retains its original value after writing through the first ByRef reference; the second ByRef reference observes the shared identity and can write the final value back to the caller.
 - Assertions also cover declaration-order slots, named-origin metadata, Optional Missing, and final caller storage. No local Go test was executed; keep the test unverified pending usable CI or local Go 1.23 results.
+
+
+## Host error after successful ByRef mutation
+
+- Added `TestExternalByRefWriteRemainsVisibleWhenHostReturnsError` in `internal/interpreter/external_registry_test.go` (commit `15cea1e5`). The Automation host writes `99` through a caller-owned ByRef reference and then returns a sentinel error.
+- The regression asserts that the interpreter propagates the host failure and that the successful immediate caller-storage write remains visible as `99`. This documents the current non-transactional ByRef contract: a later host error does not roll back earlier successful writes.
+- No local Go test was executed. Keep the regression unverified until CI logs or a local Go 1.23 run are available.
