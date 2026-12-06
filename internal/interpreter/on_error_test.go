@@ -3156,11 +3156,12 @@ func TestOnErrorGoToMinusOneClearsActiveErrorButPreservesHandlerPolicy(t *testin
 	if ctx.resumeState.errorLabel != "Handler" {
 		t.Fatalf("error handler policy = %q, want Handler to remain configured", ctx.resumeState.errorLabel)
 	}
-	if ctx.errState == nil {
-		t.Fatal("Err state is nil")
+	errNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil {
+		t.Fatalf("evaluate Err.Number: %v", err)
 	}
-	if got := ctx.errState.number; got != 0 {
-		t.Fatalf("Err.Number = %d after On Error GoTo -1, want 0", got)
+	if got, valueErr := errNumber.Int64(); valueErr != nil || got != 0 {
+		t.Fatalf("Err.Number = %v, %v after On Error GoTo -1; want 0", errNumber, valueErr)
 	}
 }
 
@@ -3186,10 +3187,11 @@ func TestOnErrorGoToZeroDisablesHandlerPolicy(t *testing.T) {
 	if ctx.resumeState.errorLabel != "" {
 		t.Fatalf("error handler policy = %q, want disabled", ctx.resumeState.errorLabel)
 	}
-	if ctx.errState == nil {
-		t.Fatal("Err state is nil")
+	errNumber, err := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if err != nil {
+		t.Fatalf("evaluate Err.Number: %v", err)
 	}
-	if got := ctx.errState.number; got != 0 {
-		t.Fatalf("Err.Number = %d after On Error GoTo 0, want 0", got)
+	if got, valueErr := errNumber.Int64(); valueErr != nil || got != 0 {
+		t.Fatalf("Err.Number = %v, %v after On Error GoTo 0; want 0", errNumber, valueErr)
 	}
 }
