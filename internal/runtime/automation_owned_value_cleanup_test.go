@@ -370,3 +370,69 @@ func TestAutomationOwnedValueRegistersRepeatedWrapperAliasOnce(t *testing.T) {
 		t.Fatalf("shared wrapper released again: %d", shared.closed)
 	}
 }
+
+
+func TestAutomationOwnedValueReplaceAndTakeRejectAlreadyDischargedResourceAtomically(t *testing.T) {
+	var cleanupCalls [2]int
+	var scope AutomationResourceScope
+	first, err := scope.Own(func() error { cleanupCalls[0]++; return nil })
+	if err != nil { t.Fatal(err) }
+	second, err := scope.Own(func() error { cleanupCalls[1]++; return nil })
+	if err != nil { t.Fatal(err) }
+
+	owner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)},
+		cleanup: &scope,
+		resources: []*AutomationResource{first, second},
+	}
+	// Model a resource whose cleanup has already been discharged by another
+	// path. Handoff must reject the entire old value, not disown its siblings.
+	second.mu.Lock()
+	second.done = true
+	second.cleanup = nil
+	second.mu.Unlock()
+
+	replacement := &automationOwnedObjectFixture{}
+	if _, err := owner.Replace(AutomationValue{VARTYPE: AutomationVTUnknown, Value: replacement}); !errors.Is(err, ErrAutomationResourceOwnershipUnavailable) {
+		t.Fatalf("Replace error = %v, want ErrAutomationResourceOwnershipUnavailable", err)
+	}
+	first.mu.Lock()
+	firstDone := first.done
+	first.mu.Unlock()
+	if firstDone { t.Fatal("Replace partially disowned a still-live resource") }
+	if replacement.closed != 1 { t.Fatalf("rejected replacement close count = %d, want 1", replacement.closed) }
+
+	if _, err := owner.Take(); !errors.Is(err, ErrAutomationResourceOwnershipUnavailable) {
+		t.Fatalf("Take error = %v, want ErrAutomationResourceOwnershipUnavailable", err)
+	}
+	first.mu.Lock()
+	firstDone = first.done
+	first.mu.Unlock()
+	if firstDone { t.Fatal("Take partially disowned a still-live resource") }
+
+	if err := owner.Close(); err != nil { t.Fatalf("Close original owner: %v", err) }
+	if cleanupCalls != [2]int{1, 0} { t.Fatalf("cleanup calls = %v, want [1 0]", cleanupCalls) }
+}
+
+func TestDisownAutomationResourcesRejectsDuplicateWithoutDeadlock(t *testing.T) {
+	var scope AutomationResourceScope
+	resource, err := scope.Own(func() error { return nil })
+	if err != nil { t.Fatal(err) }
+	done := make(chan error, 1)
+	go func() {
+		done <- disownAutomationResources([]*AutomationResource{resource, resource})
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrAutomationResourceOwnershipUnavailable) {
+			t.Fatalf("duplicate disown error = %v, want ErrAutomationResourceOwnershipUnavailable", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("duplicate resource list deadlocked while acquiring resource locks")
+	}
+	resource.mu.Lock()
+	wasDone := resource.done
+	resource.mu.Unlock()
+	if wasDone { t.Fatal("duplicate rejection changed resource ownership") }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
