@@ -1,0 +1,116 @@
+package govba
+
+import (
+	"errors"
+	"path/filepath"
+	"testing"
+)
+
+func TestWALHostArgumentTransactionOperationRegistryPersistsAndReplaysTransitions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	id := newRegistryTestID(t, "wal-registry-replay")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, created, err := registry.Reserve(" workbook ", id, registryTestFingerprint)
+	if err != nil || !created || prepared.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("Reserve = (%+v, %v, %v)", prepared, created, err)
+	}
+	decided, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
+	if err != nil || decided.State != HostArgumentTransactionResolutionCommitDecided || !decided.CommitDecisionRecorded {
+		t.Fatalf("CommitDecided = (%+v, %v)", decided, err)
+	}
+	committed, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted, "result-123")
+	if err != nil || committed.State != HostArgumentTransactionResolutionCommitted || committed.ResultToken != "result-123" {
+		t.Fatalf("Committed = (%+v, %v)", committed, err)
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got != committed {
+		t.Fatalf("replayed Get = (%+v, %v), want %+v", got, err, committed)
+	}
+	if _, created, err := reopened.Reserve("workbook", id, registryTestFingerprint); err != nil || created {
+		t.Fatalf("idempotent Reserve created=%v err=%v", created, err)
+	}
+	if _, _, err := reopened.Reserve("workbook", id, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("fingerprint mismatch error = %v", err)
+	}
+}
+
+func TestWALHostArgumentTransactionOperationRegistryPersistsAbortEvidence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	id := newRegistryTestID(t, "wal-registry-abort")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil {
+		t.Fatal(err)
+	}
+	aborted, err := registry.ResolveUnknownHostArgumentTransactionAsAborted(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionAbortEvidence{Authority: "host-tx-log", Reference: "abort/991"},
+	)
+	if err != nil || aborted.State != HostArgumentTransactionResolutionAborted {
+		t.Fatalf("abort resolution = (%+v, %v)", aborted, err)
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got != aborted {
+		t.Fatalf("replayed abort = (%+v, %v), want %+v", got, err, aborted)
+	}
+}
+
+func TestWALHostArgumentTransactionOperationRegistryInstancesRefreshSharedJournal(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	first, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	second, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+
+	id := newRegistryTestID(t, "wal-registry-shared")
+	if _, created, err := first.Reserve("workbook", id, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("first Reserve created=%v err=%v", created, err)
+	}
+	got, err := second.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("second instance did not observe reservation: (%+v, %v)", got, err)
+	}
+	if _, err := second.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err = first.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got.State != HostArgumentTransactionResolutionCommitDecided {
+		t.Fatalf("first instance did not observe transition: (%+v, %v)", got, err)
+	}
+}
