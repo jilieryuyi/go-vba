@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — On Error GoTo -1 handler re-entry and Err metadata
+
+- Fixed newline escaping in the newly added test source (`69f6d044`).
+- Strengthened existing `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError` (`cdde901e`) instead of retaining duplicate standalone tests. The handler clears the active error using `On Error GoTo -1`, raises another error, and must be re-entered by the same configured handler. Assertions now cover `Err.Number`, `Err.Source`, and `Err.Description` for the second error, followed by Err cleanup after `Resume Next`.
+- Updated `docs/DEVLOG_2026-12-06_ON_ERROR_MINUS_ONE_VS_ZERO.md` (`2383a258`).
+- CI run `47630634397` again failed before any steps were exposed on Linux and Windows. No test execution has been verified.
+
+---
+
 ## 2026-12-06 continuation — recursive Property Get ByRef index error unwind
 
 - Added `TestIndexedPropertyGetByRefIndexSurvivesRecursiveErrorUnwind` in commit `911da6b1` (declaration-slice correction in `fa2b732e`).
