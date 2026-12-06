@@ -900,7 +900,6 @@ func (v Variant) Fields() (map[string]Variant, error) {
 // been constructed; otherwise Rollback releases acquisitions in reverse order.
 type objectReferenceTransaction struct {
 	acquired []Variant
-	committed bool
 }
 
 func (tx *objectReferenceTransaction) track(value Variant) Variant {
@@ -928,7 +927,6 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 	if err != nil {
 		return Variant{}, errors.Join(err, tx.rollback())
 	}
-	tx.committed = true
 	tx.acquired = nil
 	return cloned, nil
 }
