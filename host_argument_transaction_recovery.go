@@ -1,0 +1,98 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// ErrInvalidHostArgumentOperationID reports an empty or malformed stable
+// operation identifier supplied for transaction recovery.
+var ErrInvalidHostArgumentOperationID = errors.New("govba: invalid Host argument transaction operation ID")
+
+// ErrInvalidHostArgumentTransactionFingerprint reports a malformed request
+// fingerprint supplied to the recovery API.
+var ErrInvalidHostArgumentTransactionFingerprint = errors.New("govba: invalid Host argument transaction fingerprint")
+
+// ErrHostArgumentTransactionFingerprintMismatch reports that an operation ID
+// is already bound to a different canonical request.
+var ErrHostArgumentTransactionFingerprintMismatch = errors.New("govba: Host argument transaction fingerprint mismatch")
+
+// HostArgumentTransactionOperationID identifies one logical Host transaction
+// across transport retries and process restarts. The caller, not GoVBA, must
+// generate it before the first attempt and reuse it only for that same logical
+// operation. It must have sufficient entropy for the adapter's retention scope.
+type HostArgumentTransactionOperationID string
+
+// NewHostArgumentTransactionOperationID validates and normalizes a caller
+// supplied operation ID. It does not generate an ID; callers must provide a
+// stable, high-entropy value.
+func NewHostArgumentTransactionOperationID(value string) (HostArgumentTransactionOperationID, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", fmt.Errorf("%w: value must not be empty", ErrInvalidHostArgumentOperationID)
+	}
+	return HostArgumentTransactionOperationID(value), nil
+}
+
+// String returns the underlying operation identifier.
+func (id HostArgumentTransactionOperationID) String() string { return string(id) }
+
+// HostArgumentTransactionResolutionState is the durable coordinator's
+// knowledge about one registered logical operation.
+type HostArgumentTransactionResolutionState string
+
+const (
+	HostArgumentTransactionResolutionPrepared      HostArgumentTransactionResolutionState = "prepared"
+	HostArgumentTransactionResolutionCommitDecided HostArgumentTransactionResolutionState = "commit_decided"
+	HostArgumentTransactionResolutionCommitted     HostArgumentTransactionResolutionState = "committed"
+	HostArgumentTransactionResolutionAborted       HostArgumentTransactionResolutionState = "aborted"
+	HostArgumentTransactionResolutionUnknown       HostArgumentTransactionResolutionState = "unknown"
+)
+
+// HostArgumentTransactionResolution is a point-in-time result returned by an
+// adapter's durable operation registry. ResultToken is opaque and optional.
+// Unknown means the adapter cannot prove a terminal outcome; callers must not
+// infer that the operation did not commit.
+type HostArgumentTransactionResolution struct {
+	State       HostArgumentTransactionResolutionState
+	OperationID HostArgumentTransactionOperationID
+	Fingerprint string
+	ResultToken string
+}
+
+// HostArgumentTransactionRecovery is an optional coordinator capability.
+// Implementations must validate that OperationID is bound to Fingerprint.
+// Resolution must never re-execute VBA or independently replay business writes.
+// A CommitDecided record may be driven to completion from its durable staged
+// payload, but must not create a second logical operation.
+type HostArgumentTransactionRecovery interface {
+	ResolveHostArgumentTransaction(
+		ctx context.Context,
+		domainIdentity string,
+		operationID HostArgumentTransactionOperationID,
+		requestFingerprint string,
+	) (HostArgumentTransactionResolution, error)
+}
+
+// ValidateHostArgumentTransactionRecoveryRequest validates the stable
+// operation ID, domain, and canonical SHA-256 fingerprint before an adapter
+// resolver is called.
+func ValidateHostArgumentTransactionRecoveryRequest(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) error {
+	if strings.TrimSpace(domainIdentity) == "" {
+		return fmt.Errorf("%w: domain identity is required", ErrInvalidHostArgumentOperationID)
+	}
+	if _, err := NewHostArgumentTransactionOperationID(string(operationID)); err != nil {
+		return err
+	}
+	if len(requestFingerprint) != 64 {
+		return fmt.Errorf("%w: expected 64 lowercase hexadecimal characters", ErrInvalidHostArgumentTransactionFingerprint)
+	}
+	for _, character := range requestFingerprint {
+		if (character < '0' || character > '9') && (character < 'a' || character > 'f') {
+			return fmt.Errorf("%w: expected 64 lowercase hexadecimal characters", ErrInvalidHostArgumentTransactionFingerprint)
+		}
+	}
+	return nil
+}
