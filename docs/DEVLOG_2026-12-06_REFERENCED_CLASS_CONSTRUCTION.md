@@ -23,7 +23,7 @@ The returned object therefore retains the declaring project's EvaluationContext.
 
 Added:
 
-- `TestNewReferencedClassInstanceUsesOwningProjectContext`: creates a class in a third project behind two reference aliases, verifies the returned class instance belongs to the terminal context and project identity, then invokes its public method twice to verify persistent instance state.
+- `TestNewReferencedClassInstanceUsesOwningProjectContext`: creates a class in a third project behind two reference aliases, verifies the returned class instance belongs to the terminal context and project identity, then invokes its public method twice to verify persistent instance state and creates a second instance to verify state isolation.
 - `TestNewReferencedClassInstanceRejectsMissingAliasAndPrivateModule`: verifies missing aliases and `Option Private Module` are rejected.
 
 ## Scope
