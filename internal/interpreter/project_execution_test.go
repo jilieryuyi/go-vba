@@ -3526,6 +3526,9 @@ func TestInvokePublicProcedurePreservesCrossProjectByRefObjectIdentity(t *testin
 			procedure("Clear", ast.SubProcedure, []*ast.Parameter{{
 				Name: "value", Type: objectType, Passing: ast.ByRef,
 			}}, nil, "Set value = Nothing"),
+			procedure("TouchByVal", ast.SubProcedure, []*ast.Parameter{{
+				Name: "value", Type: objectType, Passing: ast.ByVal,
+			}}, nil, "value.Increment\nSet value = Nothing"),
 		},
 	}
 	if err := target.RegisterModule(bridge); err != nil {
@@ -3565,6 +3568,31 @@ func TestInvokePublicProcedurePreservesCrossProjectByRefObjectIdentity(t *testin
 	}
 	if got, _ := value.Int64(); got != 11 {
 		t.Fatalf("caller object Value = %d, want 11", got)
+	}
+	// ByVal copies the reference, not the object: mutations remain visible,
+	// while rebinding the callee's local slot must not clear the caller.
+	current, err := caller.Evaluate(parseExpressionForContext("item"))
+	if err != nil {
+		t.Fatalf("read caller object before ByVal call: %v", err)
+	}
+	if _, err := target.InvokePublicProcedure("ObjectBridge", "TouchByVal", []ProjectProcedureArgument{{
+		Value: current,
+	}}); err != nil {
+		t.Fatalf("invoke cross-project ByVal object method: %v", err)
+	}
+	value, err = caller.Evaluate(parseExpressionForContext("item.Value"))
+	if err != nil {
+		t.Fatalf("read caller object after ByVal call: %v", err)
+	}
+	if got, _ := value.Int64(); got != 12 {
+		t.Fatalf("caller object Value after ByVal mutation = %d, want 12", got)
+	}
+	identity, err := caller.Evaluate(parseExpressionForContext("item Is Nothing"))
+	if err != nil {
+		t.Fatalf("read caller object after ByVal local rebinding: %v", err)
+	}
+	if got, _ := identity.Bool(); got {
+		t.Fatal("ByVal local Nothing assignment cleared caller's object reference")
 	}
 	if _, err := target.InvokePublicProcedure("ObjectBridge", "Clear", []ProjectProcedureArgument{{
 		Reference: reference,
