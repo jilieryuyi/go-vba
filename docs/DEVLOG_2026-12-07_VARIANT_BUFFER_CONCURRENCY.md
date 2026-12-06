@@ -8,11 +8,38 @@ Added `TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose`.
 
 A native VariantClear callback is blocked while `buffer.Clear()` is active. A concurrent `scope.Close()` attempts the registered cleanup. The buffer mutex serializes the two operations, so the slot is cleared once. A subsequent scope.Close remains idempotent.
 
-## Synchronous Invoke lifetime review
+## Synchronous Invoke lifetime
 
-Reviewed `InvokeNativeAutomationDispatch` and its synchronous `syscall.SyscallN` call. The implementation retains the parameter buffer, result VARIANT, EXCEPINFO, argument-error storage, IID storage, dispatch pointer, and scope through the native call. ByRef write-back and EXCEPINFO completion occur before result decoding.
+`InvokeNativeAutomationDispatch` is synchronous. Its parameter buffer, result VARIANT, EXCEPINFO, argument-error storage, IID storage, dispatch pointer, and scope must remain valid until the native call and all post-call processing finish. ByRef write-back and EXCEPINFO completion occur before result decoding.
 
-The scope owns native argument and result memory. Therefore the caller must not close it concurrently with an in-flight Invoke. The next hardening step is a scope-use lease that makes this lifetime rule enforceable rather than relying solely on caller discipline.
+The scope owns native argument and result memory. Concurrently closing it during Invoke is therefore unsafe unless the scope itself coordinates active users. The next implementation step is an internal use lease, not merely a caller-side comment.
+
+## Scope-use lease contract
+
+Implement the lease at the resource-scope boundary and acquire it at the very beginning of `InvokeNativeAutomationDispatch`:
+
+- `BeginUse() (release func, err error)` rejects a scope that is closing or already closed; otherwise it increments an active-use count under the same mutex that protects the closing state.
+- The returned release function is idempotent and decrements the active-use count exactly once. It signals waiting Close callers when the count reaches zero.
+- `Close()` transitions the scope to closing while holding the mutex, prevents new leases, waits for existing leases to drain, then runs cleanup callbacks. It must not hold the state mutex while invoking native cleanup callbacks.
+- Concurrent Close calls must share one cleanup execution/result; a failed cleanup remains retryable under the existing retry contract. Do not let a second Close bypass an in-progress close.
+- Avoid a self-deadlock: Invoke must release its lease on every return path (defer immediately after successful acquisition); cleanup callbacks must not synchronously call Close on the same scope.
+- Preserve existing cleanup ordering, error identity/join behavior, panic recovery, and retry semantics.
+
+If the current scope implementation cannot safely support a blocking Close without changing its public contract, introduce the smallest internal primitive and keep the public API backward-compatible.
+
+## Required regression coverage
+
+1. Close starts while a lease is held: Close must block and must not run cleanup early.
+2. Releasing the lease unblocks Close; cleanup runs exactly once.
+3. BeginUse racing with Close: either the lease wins and Close waits, or Close wins and BeginUse returns a stable closed/closing error. No intermediate state is allowed.
+4. Multiple concurrent leases: Close waits for all of them.
+5. Double release: active-use count is decremented once.
+6. Multiple concurrent Close calls: no duplicate cleanup and consistent completion/error behavior.
+7. Cleanup callback panic/error: preserve current recovery and retry guarantees.
+8. Invoke returns an error at each pre-call/post-call failure point: lease is always released.
+9. Blocking Invoke seam: start Invoke, overlap scope.Close, prove native argument/result memory remains live until Invoke completes.
+
+Use deterministic channels/barriers rather than sleeps. Run the platform-independent scope tests under `go test -race ./...`; run Windows/amd64 native Automation tests on a Windows runner. Do not claim either suite passed unless the workflow result is available.
 
 ## EXCEPINFO cleanup
 
@@ -20,4 +47,4 @@ EXCEPINFO cleanup is registered with the scope before the COM call. Failure-path
 
 ## Validation
 
-Windows/amd64 test added but not executed in this session. No test pass is claimed.
+The Windows/amd64 concurrency test added in the preceding change was not executed in that session. No test pass is claimed.
