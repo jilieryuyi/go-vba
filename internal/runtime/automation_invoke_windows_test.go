@@ -471,3 +471,68 @@ func TestOwnNativeInvokeResultClosedScopeDoesNotRetryFailedClearInline(t *testin
 	if err := scope.Close(); err != nil { t.Fatalf("idempotent close: %v", err) }
 	if calls != 2 { t.Fatalf("VariantClear repeated after success: %d", calls) }
 }
+
+
+func TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease(t *testing.T) {
+	// The nested IUnknown Release entry is initially unavailable. The outer
+	// IDispatch can be released immediately and must not be released twice
+	// when the retained object graph is retried by the scope.
+	dispatchVTable := [3]uintptr{1, 2, 0x333}
+	unknownVTable := [3]uintptr{1, 2, 0}
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&dispatchVTable[0]))}
+	unknownObject := [1]uintptr{uintptr(unsafe.Pointer(&unknownVTable[0]))}
+	dispatchPointer := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
+	dispatch := &NativeAutomationDispatchReference{pointer: dispatchPointer}
+	unknown := &NativeAutomationUnknownReference{pointer: unknownPointer}
+
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	var released []uintptr
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 0x333 && function != 0x444 {
+			t.Fatalf("Release function=%#x, want one of the synthetic slots", function)
+		}
+		released = append(released, pointer)
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{
+			VARTYPE: AutomationVTArray | AutomationVTVariant,
+			Bounds: []ArrayBound{{Lower: -2, Upper: -1}},
+			Value: []AutomationValue{
+				{VARTYPE: AutomationVTDispatch, Value: dispatch},
+				{VARTYPE: AutomationVTUnknown, Value: unknown},
+			},
+		}},
+	}
+	var scope AutomationResourceScope
+	if err := cleanupDecodedAutomationValue(value, &scope); err == nil {
+		t.Fatal("nested cleanup succeeded despite unavailable IUnknown::Release")
+	}
+	if dispatch.Pointer() != 0 || unknown.Pointer() != unknownPointer {
+		t.Fatalf("after first pass dispatch=%#x unknown=%#x", dispatch.Pointer(), unknown.Pointer())
+	}
+	if len(released) != 1 || released[0] != dispatchPointer {
+		t.Fatalf("first pass releases=%#v, want only dispatch %#x", released, dispatchPointer)
+	}
+
+	unknownVTable[2] = 0x444
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope retry: %v", err)
+	}
+	if dispatch.Pointer() != 0 || unknown.Pointer() != 0 {
+		t.Fatalf("after retry dispatch=%#x unknown=%#x, want both closed", dispatch.Pointer(), unknown.Pointer())
+	}
+	if len(released) != 2 || released[1] != unknownPointer {
+		t.Fatalf("release sequence=%#v, want dispatch once then unknown once", released)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope close: %v", err)
+	}
+	if len(released) != 2 {
+		t.Fatalf("successful references released again: %#v", released)
+	}
+}
