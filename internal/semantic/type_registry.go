@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"fmt"
+	"reflect"
 	"sort"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -165,9 +166,9 @@ func (r *TypeRegistry) Register(descriptor TypeDescriptor) error {
 		return err
 	}
 	if existing, ok := r.byIdentity[key]; ok {
-		if existing.Resolved.Name == descriptor.Resolved.Name &&
-			existing.Resolved.Kind == descriptor.Resolved.Kind &&
-			existing.Symbol == descriptor.Symbol {
+		if existing.Symbol == descriptor.Symbol &&
+			reflect.DeepEqual(existing.Resolved, descriptor.Resolved) &&
+			reflect.DeepEqual(existing.Fields, descriptor.Fields) {
 			return nil
 		}
 		return fmt.Errorf("%w: identity collision for %s", ErrInvalidTypeIdentity, descriptor.Resolved.Name)
