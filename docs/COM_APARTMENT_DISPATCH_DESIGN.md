@@ -59,3 +59,20 @@ Before enabling Office automation, test at least:
 ## 7. Deliberate non-goals
 
 This design does not implement a COM dispatcher, COM initialization helpers, message pumping, or Excel/Word object models. Those belong in the concrete Windows adapter. It also does not change the VBA interpreter's scheduling model. Any future dispatcher API should be introduced only with a concrete adapter use case and Windows tests, rather than adding an unused generic abstraction to the interpreter now.
+
+
+## 8. Session and resource ownership model
+
+A concrete Office adapter should document an ownership graph before implementing the dispatcher. A practical default is:
+
+- **Adapter factory** owns process-level configuration and creates sessions; it does not own individual workbook COM references after transferring them to a session.
+- **Automation session** owns one apartment dispatcher, its COM initialization lifetime, the root Application/Document or Workbook references, and the shutdown state.
+- **Transaction** owns its snapshot, staged Go values, location descriptors, and any temporary COM references acquired specifically for that transaction. It does not own the session dispatcher.
+- **Location descriptor** is a borrowed capability valid only while its owning session generation remains alive. It must not silently outlive session shutdown or workbook replacement.
+- **Returned object values** need an explicit ownership rule: either detached immutable Go data, or a separately reference-counted/marshaled COM proxy with a defined release path. A raw interface pointer is never an acceptable implicit return value.
+
+Shutdown should be a state machine, not a single boolean: Open -> Quiescing -> Draining -> Releasing -> Closed, with a Failed/NeedsCleanup state when apartment-owned releases cannot complete. Quiescing rejects new transactions; Draining waits for accepted requests and active transactions; Releasing closes workbook/document references and remaining COM objects on the owning STA; only then may COM be uninitialized and the OS thread unlocked. If cleanup fails, preserve the outstanding release obligations and keep the apartment alive for retry where possible.
+
+Every transaction should hold a session-generation reference. Session Close must not invalidate handles while transactions are active. Conversely, transaction Close must not close the shared Application/session. A workbook replacement or reopen increments the generation so stale descriptors are rejected before dereferencing old COM handles.
+
+A resource ownership table should be maintained in the concrete adapter source, listing acquisition site, owning scope, release operation, apartment/thread requirement, retry policy, and behavior after shutdown begins. This is particularly important for SAFEARRAYs, VARIANT-owned interfaces, event sinks, connection points, and temporary Range/Worksheet wrappers.
