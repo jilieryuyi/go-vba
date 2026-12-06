@@ -123,3 +123,89 @@ func TestHostArgumentTransactionOperationRequestBeginContainsIdentityPanic(t *te
 		t.Fatalf("identity panic error = %v", err)
 	}
 }
+
+
+type idempotentRequestTrackedTransaction struct {
+	closeCalls int
+	closeErr error
+}
+
+func (*idempotentRequestTrackedTransaction) Read(context.Context, HostArgumentLocation) (Value, error) {
+	return Value{}, nil
+}
+func (*idempotentRequestTrackedTransaction) Stage(context.Context, HostArgumentLocation, Value) error {
+	return nil
+}
+func (*idempotentRequestTrackedTransaction) Commit(context.Context) error { return nil }
+func (*idempotentRequestTrackedTransaction) Rollback(context.Context) error { return nil }
+func (tx *idempotentRequestTrackedTransaction) Close() error {
+	tx.closeCalls++
+	return tx.closeErr
+}
+
+func TestHostArgumentTransactionOperationRequestBeginClosesPartialHandleOnError(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	closeErr := errors.New("close partial transaction")
+	tx := &idempotentRequestTrackedTransaction{closeErr: closeErr}
+	beginErr := errors.New("begin initialization failed")
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{Transaction: tx},
+		err: beginErr,
+	}
+
+	_, err := request.Begin(context.Background(), coordinator)
+	if !errors.Is(err, beginErr) || !errors.Is(err, closeErr) {
+		t.Fatalf("Begin error must preserve both initialization and cleanup failures: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("partial transaction Close calls = %d, want 1", tx.closeCalls)
+	}
+}
+
+func TestHostArgumentTransactionOperationRequestBeginClosesInvalidResultHandle(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	tx := &idempotentRequestTrackedTransaction{}
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{
+			Transaction: tx,
+			Resolution: HostArgumentTransactionResolution{
+				State: HostArgumentTransactionResolutionCommitted,
+				OperationID: request.OperationID,
+				Fingerprint: request.Fingerprint,
+			},
+		},
+	}
+
+	_, err := request.Begin(context.Background(), coordinator)
+	if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("invalid result error = %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("rejected transaction Close calls = %d, want 1", tx.closeCalls)
+	}
+}
+
+func TestHostArgumentTransactionOperationRequestBeginContainsCallbackPanic(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	coordinator := &idempotentRequestTestCoordinator{identity: "test-coordinator"}
+	coordinator.result = HostArgumentTransactionBeginResult{}
+	coordinator.err = nil
+	// Replace the ordinary coordinator with a panic-capable implementation.
+	panicking := idempotentBeginPanicCoordinator{}
+	_, err := request.Begin(context.Background(), panicking)
+	if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Begin callback panic error = %v", err)
+	}
+}
+
+type idempotentBeginPanicCoordinator struct{}
+
+func (idempotentBeginPanicCoordinator) Identity() string { return "test-coordinator" }
+func (idempotentBeginPanicCoordinator) Begin(context.Context, string, []HostArgumentLocation) (HostArgumentTransaction, error) {
+	return nil, errors.New("legacy Begin must not run")
+}
+func (idempotentBeginPanicCoordinator) BeginHostArgumentTransaction(context.Context, string, []HostArgumentLocation, HostArgumentTransactionOperationID, string) (HostArgumentTransactionBeginResult, error) {
+	panic("begin panic")
+}
