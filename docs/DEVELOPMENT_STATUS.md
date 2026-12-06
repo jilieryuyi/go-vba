@@ -12465,3 +12465,6 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - No local Windows amd64 test or gofmt/build has been run. CI status must be checked for the latest commit; do not claim these tests passed until a Windows runner provides actionable step logs.
 - Next: add equivalent nested COM-reference coverage for SAFEARRAY(VARIANT) ByRef outputs, including partial Release failure/retry; then audit aliasing when multiple ByRef parameters share the same AutomationReferenceCell and one writeback fails.
 - Architecture remains unchanged: GoVBA owns the VBA language/runtime; Office integration remains a future Host Adapter to the user's existing Go Office kernel.
+
+
+- CI follow-up for commit 1055f816: workflow run 47602815800 reports both Go 1.23 jobs as failed. The jobs endpoint has steps=null and logs_url=null; fetching either job log returns GitHub BlobNotFound (404). This is runner/log infrastructure evidence only and does not establish whether compilation or tests ran. This code batch remains unverified.
