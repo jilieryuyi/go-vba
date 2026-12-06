@@ -1,4 +1,13 @@
 
+
+## 2026-12-06 continuation — unsupported VT_DISPATCH Invoke result cleanup
+
+- Added `TestNativeIDispatchInvokeFixtureClearsUnsupportedDispatchResult` in `internal/runtime/automation_dispatch_fixture_windows_test.go` (commit `3ee65626`). The native fixture returns a real AddRef'd `VT_DISPATCH` result while the current result decoder intentionally rejects that VARTYPE.
+- The regression verifies the conversion error is surfaced, the result object's reference count includes the VARIANT-owned reference before scope close, and closing the Invoke resource scope releases exactly that reference. It then closes the fixture/source wrappers and checks both COM objects return to their baseline fixture reference count.
+- This exercises the production result VARIANT's registered `Clear` cleanup on a post-Invoke decode failure. It does not expand supported result VARTYPEs; VT_DISPATCH result decoding remains a separate compatibility task.
+- Workflow lookup for commit `3ee65626fdd719d5b50574da96b05aae63207a5c` returned no run. No local Windows test was run. Keep this regression unverified until Windows CI executes with actionable logs.
+- Next: add a malformed SAFEARRAY(VARIANT) result fixture that fails during element decoding after at least one element has been copied, and verify the containing result VARIANT still destroys the original SAFEARRAY. Then audit SAFEARRAY.Element so VariantClear is attempted even when decoding fails, while preserving both errors.
+
 - Follow-up fixture correction (commit `460cedd7`): the SAFEARRAY ByRef writeback-failure case now starts from a correctly typed, allocated Variant array instead of Empty, so the regression reaches the intended native replacement/writeback path rather than failing during input marshalling. No workflow run was returned for this correction commit.
 
 
