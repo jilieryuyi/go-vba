@@ -3627,3 +3627,9 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - It snapshots the owned-object AddRef/Release counters around the failed statement and requires the getter/assignment temporary graph to leave no net reference imbalance. It then reads the original Property Get again, verifies the nested object is still the original live object, releases that returned value, closes the context, and checks total ownership balance.
 - The malformed nested UDT identity is injected at the host/legacy boundary; this is defensive runtime coverage, not a claim that normal typed VBA can manufacture the invalid value.
 - Test committed but not execution-verified. Next: verify the test actually compiles/runs on CI; if CI is still runner-starved, inspect workflow configuration and continue with a smaller deterministic ownership case rather than broadening unverified fixtures.
+
+## 2026-12-06 continuation — Resume Next after rejected Property Get UDT array assignment
+
+- Commit `35ba86a0` extends `TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership`: execute the invalid nested-identity assignment under `On Error Resume Next`, assert the following statement executes, assert `Err.Number` is nonzero, then compare AddRef/Release deltas and re-read the original Property Get value.
+- This specifically exercises cleanup when a runtime assignment error is handled by VBA error-resume semantics, not only when the Go-level execution call propagates the error.
+- Test remains unverified locally. CI currently fails before job steps start (`runner_id=0`, empty steps); do not interpret that as a test failure or success.
