@@ -13236,3 +13236,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Property Get audit: class Property Get dispatch funnels through `invokeBound`, whose defer always calls `cleanupTemporaryArgumentCells` and joins cleanup errors with execution errors. Existing dedicated tests cover object, array and nested UDT result ownership. This pass did not find sufficient evidence to change getter dispatch itself.
 - Latest GitHub Actions run: run 47642869255 completed/failure. Job step details are still unavailable; test execution is unverified.
 - Next: review replacement semantics in `SetArrayAt` and variable/UDT assignment, especially committed replacement followed by failed old-value release and retry retention.
+
+
+## 2026-12-06 continuation — harden partial lease acquisition
+
+- Commit `4e4bd71f` closes a non-nil lease if `RetainObjectReference` returns both a lease and an error. Cleanup failure is joined with the primary retain error, preventing a partially acquired native reference from being abandoned.
+- Commit `5e6d171f` adds `TestCloneOwnedObjectReferencesClosesLeaseReturnedWithRetainError`, verifying both errors remain discoverable with `errors.Is` and the partial lease is closed exactly once.
+- Together with `94323bf2` and `d584fda7`, the retain contract now explicitly handles nil-success and partial-success-with-error outcomes.
+- Array-default coverage: `2743c729` tests successful retention/release of an unallocated array default; `1fd9fef4` injects a later element failure and verifies the default acquisition is rolled back.
+- Latest workflow status: 47642982759 completed/failure. Job step details unavailable; no test pass is claimed.
