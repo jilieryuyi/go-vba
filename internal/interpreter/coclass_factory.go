@@ -80,33 +80,13 @@ func (c *EvaluationContext) RegisterTypeLibraryCoClassFactory(
 		return fmt.Errorf("register Type Library CoClass: %s has no CLSID", coClass.Name)
 	}
 	resolveInterface := func(reference typelib.TypeReference) (typelib.Type, string, error) {
-		libraryIdentity := library.Identity
-		if reference.Library != nil {
-			libraryIdentity = *reference.Library
+		target, identity, err := resolveRegisteredTypeReference(library, reference, c.externalTypeDefinitionsByIdentity)
+		if err != nil {
+			return typelib.Type{}, "", fmt.Errorf("register Type Library CoClass: %w", err)
 		}
-		var target typelib.Type
-		found := false
-		if libraryIdentity.Key() == library.Identity.Key() {
-			target, found = library.FindType(reference.Name)
-		} else {
-			prefix := libraryIdentity.Key() + "|"
-			for identity, candidate := range c.externalTypeDefinitionsByIdentity {
-				if strings.HasPrefix(identity, prefix) &&
-					strings.EqualFold(strings.TrimSpace(candidate.Name), strings.TrimSpace(reference.Name)) &&
-					(candidate.Kind == typelib.KindInterface || candidate.Kind == typelib.KindDispatch) {
-					if found {
-						return typelib.Type{}, "", fmt.Errorf("register Type Library CoClass: interface reference %q is ambiguous in library %q", reference.Name, libraryIdentity.Key())
-					}
-					target, found = candidate, true
-				}
-			}
+		if target.Kind != typelib.KindInterface && target.Kind != typelib.KindDispatch {
+			return typelib.Type{}, "", fmt.Errorf("register Type Library CoClass: type reference %q resolves to non-interface kind %q", reference.Name, target.Kind)
 		}
-		if !found || (target.Kind != typelib.KindInterface && target.Kind != typelib.KindDispatch) {
-			return typelib.Type{}, "", fmt.Errorf("register Type Library CoClass: interface %q is missing or not an interface in library %q", reference.Name, libraryIdentity.Key())
-		}
-		identity := (typelib.TypeIdentity{
-			Library: libraryIdentity, GUID: target.GUID, Name: target.Name, Kind: target.Kind,
-		}).Key()
 		return target, identity, nil
 	}
 
