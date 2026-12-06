@@ -4275,3 +4275,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Latest workflow run observed for this continuation: `47706390229` (head `57f53719`). Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` completed as failure with `runner_id=0` and empty `steps`; no Go command ran. This is infrastructure allocation failure evidence, not a code test result.
 - No local checkout is available in this execution environment, so gofmt, `go test ./...`, `go test -race ./...`, and `go vet ./...` remain unexecuted. Keep verification status explicitly pending.
+
+
+## 2026-12-07 continuation — prerequisite ownership races
+
+- Added `internal/runtime/automation_resources_dependency_ownership_race_test.go` with 256 synchronized iterations each for `OwnAfter` versus prerequisite `Disown`, and `OwnAfter` versus prerequisite `TransferTo`.
+- The tests assert exactly one operation wins and verify cleanup is executed exactly once by the final owner, or not at all for a successfully disowned prerequisite. Rejected dependent registrations must never execute their callback.
+- Commit: `60d0a317aa54603f8aacd2ee8f81f754192bd763`.
+- Devlog: `docs/DEVLOG_2026-12-07_DEPENDENCY_OWNERSHIP_RACES.md` (commit `da7091a6c0c74b5aba51e070131ac29734459fb9`).
+- Verification remains pending: no local Go execution; recent Actions jobs failed at runner allocation (`runner_id=0`, no steps), not in Go tests.
+- Next: race complete dependency-group transfer against OwnAfter, then add a post-operation dependency ownership invariant test.
