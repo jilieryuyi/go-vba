@@ -36,6 +36,8 @@ const (
 	hostArgumentTransactionRolledBack
 	hostArgumentTransactionBeginFailed
 	hostArgumentTransactionRollbackFailed
+	hostArgumentTransactionCommitFailed
+	hostArgumentTransactionCommitOutcomeUnknown
 )
 
 type hostArgumentTransactionScope struct {
@@ -288,7 +290,15 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 			err = hostTransactionPanicError("Commit", recovered, true)
 		}
 	}()
-	if err = s.transaction.Commit(s.ctx); err == nil { s.state = hostArgumentTransactionCommitted }
+	if err = s.transaction.Commit(s.ctx); err == nil {
+		s.state = hostArgumentTransactionCommitted
+		return nil
+	}
+	if errors.Is(err, runtime.ErrHostArgumentCommitOutcomeUnknown) {
+		s.state = hostArgumentTransactionCommitOutcomeUnknown
+	} else {
+		s.state = hostArgumentTransactionCommitFailed
+	}
 	return err
 }
 
