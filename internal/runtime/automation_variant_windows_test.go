@@ -298,3 +298,58 @@ func TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray
 		t.Fatalf("scope Close after successful retry: err=%v offsets=%v", err, offsets)
 	}
 }
+
+
+func TestNativeAutomationVariantArgBufferRetriesMultipleFailedSlotsOnly(t *testing.T) {
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	buffer := &NativeAutomationVariantArgBuffer{
+		layouts: make([]nativeVARIANTARGLayout, 4),
+		elementInitialized: []bool{true, true, true, true},
+		initialized: true,
+	}
+	base := uintptr(unsafe.Pointer(&buffer.layouts[0]))
+	failed := map[uintptr]bool{
+		0: false,
+		2 * NativeAutomationVariantArgSize(): false,
+	}
+	var offsets []uintptr
+	variantClearCall = func(pointer uintptr) uintptr {
+		offset := pointer - base
+		offsets = append(offsets, offset)
+		if wasInjected, ok := failed[offset]; ok && !wasInjected {
+			failed[offset] = true
+			return uintptr(uint32(0x80004005))
+		}
+		return 0
+	}
+	if err := buffer.Clear(); err == nil {
+		t.Fatal("first Clear succeeded despite two injected slot failures")
+	}
+	if want := []bool{true, false, true, false}; !reflect.DeepEqual(buffer.elementInitialized, want) {
+		t.Fatalf("initialized slots after first pass=%v, want %v", buffer.elementInitialized, want)
+	}
+	if !buffer.initialized {
+		t.Fatal("buffer marked fully cleared while two slots still own cleanup obligations")
+	}
+	if err := buffer.Clear(); err != nil {
+		t.Fatalf("retry Clear for failed slots: %v", err)
+	}
+	if buffer.initialized {
+		t.Fatal("buffer remains initialized after all failed slots were retried")
+	}
+	wantOffsets := []uintptr{
+		3 * NativeAutomationVariantArgSize(),
+		2 * NativeAutomationVariantArgSize(),
+		NativeAutomationVariantArgSize(),
+		0,
+		2 * NativeAutomationVariantArgSize(),
+		0,
+	}
+	if !reflect.DeepEqual(offsets, wantOffsets) {
+		t.Fatalf("VariantClear offsets=%v, want %v", offsets, wantOffsets)
+	}
+	if err := buffer.Clear(); err != nil || !reflect.DeepEqual(offsets, wantOffsets) {
+		t.Fatalf("Clear after successful retries: err=%v offsets=%v", err, offsets)
+	}
+}
