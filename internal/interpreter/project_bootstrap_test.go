@@ -961,6 +961,14 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 		Name: "Widget", ModuleName: "Widget",
 		ProjectAliases: []string{"BridgeAlias", "OwnerAlias"},
 	}
+	parameterWidgetType := &ast.TypeReference{
+		Name: "Widget", ModuleName: "Widget",
+		ProjectAliases: []string{"BridgeAlias", "OwnerAlias"},
+	}
+	returnWidgetType := &ast.TypeReference{
+		Name: "Widget", ModuleName: "Widget",
+		ProjectAliases: []string{"BridgeAlias", "OwnerAlias"},
+	}
 	mainModule := &ast.Module{
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
@@ -969,6 +977,11 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 			}, {
 				Name: "typedWidget", Type: qualifiedWidgetType,
 			}}},
+			&ast.ProcedureDeclaration{
+				Name: "EchoWidget", Kind: ast.FunctionProcedure,
+				ReturnType: returnWidgetType,
+				Parameters: []*ast.Parameter{{Name: "value", Type: parameterWidgetType, Passing: ast.ByVal}},
+			},
 			&ast.ProcedureDeclaration{
 				Name: "CreateWidget", Kind: ast.SubProcedure,
 				Body: append([]ast.Statement{
@@ -1005,6 +1018,18 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 	}
 	if got, want := localBinding.Resolved.ProjectIdentity, owner.Identity(); got != want {
 		t.Fatalf("qualified local Class project identity = %q, want %q", got, want)
+	}
+	for label, reference := range map[string]*ast.TypeReference{
+		"Function parameter": parameterWidgetType,
+		"Function return": returnWidgetType,
+	} {
+		bound, found := analysis.Bindings.LookupType(reference)
+		if !found {
+			t.Fatalf("%s has no semantic type binding", label)
+		}
+		if got, want := bound.Resolved.ProjectIdentity, owner.Identity(); got != want {
+			t.Fatalf("%s project identity = %q, want %q", label, got, want)
+		}
 	}
 	if err := ctx.Execute(mainModule.Declarations[1].(*ast.ProcedureDeclaration).Body); err != nil {
 		t.Fatalf("execute project-qualified New statement: %v", err)
