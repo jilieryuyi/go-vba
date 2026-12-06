@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — repeated Resume retry fault recovery
+
+- Added `internal/interpreter/resume_retry_reentry_test.go` covering a failing statement retried by `Resume`, a second failure that re-enters the same procedure handler, and a second `Resume` after repairing the cause.
+- Assertions check exactly two handler invocations, quotient/result = 5, handler deactivation, and no stale continuation/retry/loop recovery state.
+- Commit: `512edeb46bebeff04e332a93d24a591561e744c8`; devlog: `docs/DEVLOG_2026-12-06_RESUME_RETRY_REENTRY.md`.
+- Verification remains pending. Actions has repeatedly failed before runner allocation (`runner_id=0`, empty steps); do not report the regression as passing.
+
+---
+
 ## 2026-12-06 continuation — With + For Each control-flow coverage
 
 - Added `internal/interpreter/with_foreach_control_test.go` with two source-level regressions: Exit For inside With/For Each, and nested With inside For Each with repeated Resume Next recovery.
