@@ -1,3 +1,11 @@
+## 2026-12-06 — Exit Function from active error handler with nested GoSub
+
+- [x] Add Function-level regression parallel to Exit Sub: raise inside GoSub within For Each, then Exit Function from procedure error handler.
+- [x] Assert function result preservation, abandoned GoSub/loop continuations, caller recovery, and frame cleanup.
+- [ ] Execute focused interpreter tests and full Go 1.23 test/vet suites on an allocated runner.
+
+---
+
 ## 2026-12-06 — Procedure exit from active error handler with nested GoSub
 
 - [x] Add source-level regression for Exit Sub from an active procedure error handler while a GoSub return address and For Each continuation are suspended.
