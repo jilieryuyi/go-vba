@@ -554,3 +554,69 @@ func TestAutomationResourceDisownAndCloseRaceHasSingleOwner(t *testing.T) {
 		}
 	}
 }
+
+func TestAutomationResourceRetriesCleanupAfterPanic(t *testing.T) {
+	panicCause := errors.New("native Release panicked")
+	var attempts int
+	resource := &AutomationResource{cleanup: func() error {
+		attempts++
+		if attempts == 1 {
+			panic(panicCause)
+		}
+		return nil
+	}}
+
+	if err := resource.Close(); !errors.Is(err, panicCause) {
+		t.Fatalf("first Close error = %v, want panic cause", err)
+	}
+	if resource.isDone() {
+		t.Fatal("resource marked done after cleanup panic")
+	}
+	resource.mu.Lock()
+	closing := resource.closing
+	resource.mu.Unlock()
+	if closing {
+		t.Fatal("resource remained in closing state after cleanup panic")
+	}
+	if err := resource.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if !resource.isDone() || attempts != 2 {
+		t.Fatalf("done=%v attempts=%d, want true and 2", resource.isDone(), attempts)
+	}
+	if err := resource.Close(); err != nil || attempts != 2 {
+		t.Fatalf("Close after success: err=%v attempts=%d", err, attempts)
+	}
+}
+
+func TestAutomationResourceScopeRetriesPanickingCleanup(t *testing.T) {
+	panicCause := errors.New("SAFEARRAY destroy panicked")
+	var attempts int
+	var scope AutomationResourceScope
+	_, err := scope.Own(func() error {
+		attempts++
+		if attempts == 1 {
+			panic(panicCause)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := scope.Close(); !errors.Is(err, panicCause) {
+		t.Fatalf("first scope Close error = %v, want panic cause", err)
+	}
+	if attempts != 1 {
+		t.Fatalf("cleanup attempts after panic = %d, want 1", attempts)
+	}
+	if len(scope.resources) != 1 {
+		t.Fatalf("pending resources after panic = %d, want 1", len(scope.resources))
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry: %v", err)
+	}
+	if attempts != 2 || len(scope.resources) != 0 {
+		t.Fatalf("cleanup attempts=%d pending=%d, want 2 and 0", attempts, len(scope.resources))
+	}
+}
