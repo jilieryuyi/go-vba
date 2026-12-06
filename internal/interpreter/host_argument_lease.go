@@ -153,9 +153,13 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			cleanupErr := releaseAll()
+			var retryCleanup func() error
+			if cleanupErr != nil {
+				retryCleanup = releaseAll
+			}
 			panic(&HostArgumentLeaseAcquirePanicError{
 				Key: acquiringKey, Value: recovered,
-				CleanupError: cleanupErr, Cleanup: releaseAll,
+				CleanupError: cleanupErr, Cleanup: retryCleanup,
 			})
 		}
 	}()
@@ -172,11 +176,20 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 				acquired = append(acquired, acquiredLease{key: key, release: release})
 			}
 			cleanupErr := releaseAll()
-			return releaseAll, &HostArgumentLeaseAcquireError{Key: key, Cause: err, CleanupError: cleanupErr}
+			var retryCleanup func() error
+			if cleanupErr != nil {
+				retryCleanup = releaseAll
+			}
+			return retryCleanup, &HostArgumentLeaseAcquireError{Key: key, Cause: err, CleanupError: cleanupErr}
 		}
 		if release == nil {
-			return releaseAll, &HostArgumentLeaseAcquireError{
-				Key: key, Cause: errors.New("nil release function"), CleanupError: releaseAll(),
+			cleanupErr := releaseAll()
+			var retryCleanup func() error
+			if cleanupErr != nil {
+				retryCleanup = releaseAll
+			}
+			return retryCleanup, &HostArgumentLeaseAcquireError{
+				Key: key, Cause: errors.New("nil release function"), CleanupError: cleanupErr,
 			}
 		}
 		acquired = append(acquired, acquiredLease{key: key, release: release})
