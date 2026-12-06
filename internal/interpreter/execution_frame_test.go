@@ -54,3 +54,16 @@ func TestExecutionFrameRejectsDuplicateLabels(t *testing.T) {
 		t.Fatal("expected duplicate label error")
 	}
 }
+
+func TestExecutionFrameOwnsProcedureRecoveryStateReference(t *testing.T) {
+	state := &resumeExecutionState{index: 4}
+	frame := newExecutionFrame(nil, nil, state)
+
+	if frame.resumeState != state {
+		t.Fatal("execution frame must retain the procedure recovery state supplied at construction")
+	}
+	frame.resumeState.index = 9
+	if state.index != 9 {
+		t.Fatalf("recovery state index = %d, want shared procedure state value 9", state.index)
+	}
+}
