@@ -4403,3 +4403,43 @@ func TestCoClassFactoryResolvesQualifiedDefaultInterfaceFromReferencedLibrary(t 
 		t.Fatalf("activate CoClass with referenced default interface: %v", err)
 	}
 }
+
+func TestCoClassFactoryCannotMutateInterfaceValidationMetadata(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{COCLASS-MUTATION-ISOLATION}", Version: "1.0", LCID: "0"},
+		Name: "MutationIsolation",
+		Types: []typelib.Type{
+			{Name: "IPrimary", GUID: "{MUTATION-IID-PRIMARY}", Kind: typelib.KindDispatch},
+			{Name: "ISecondary", GUID: "{MUTATION-IID-SECONDARY}", Kind: typelib.KindInterface},
+			{
+				Name: "Widget", GUID: "{MUTATION-CLSID}", Kind: typelib.KindCoClass,
+				ImplementedInterfaces: []typelib.ImplementedInterface{
+					{Reference: typelib.TypeReference{Name: "IPrimary"}, Default: true},
+					{Reference: typelib.TypeReference{Name: "ISecondary"}},
+				},
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterTypeLibraryCoClassFactory(library, "Widget", "Vendor.MutationWidget", func(activation CoClassActivation) (runtime.Object, error) {
+		if len(activation.ImplementedInterfaces) != 2 {
+			t.Fatalf("factory received %d interfaces, want 2", len(activation.ImplementedInterfaces))
+		}
+		// Attempt to rewrite the second interface so that the returned host
+		// object appears to satisfy a weaker declaration.
+		activation.ImplementedInterfaces[1].Name = "IPrimary"
+		activation.ImplementedInterfaces[1].Identity = activation.ImplementedInterfaces[0].Identity
+		activation.SourceInterfaces = append(activation.SourceInterfaces, CoClassInterfaceIdentity{
+			Name: "IPrimary", Identity: activation.DefaultInterfaceIdentity,
+		})
+		return &multiInterfaceCoclassFactoryTestObject{
+			typeName: "IPrimary",
+			interfaces: map[string]bool{"iprimary": true},
+		}, nil
+	}); err != nil {
+		t.Fatalf("register CoClass factory: %v", err)
+	}
+	if _, err := ctx.Resolve("__new_class__:Vendor.MutationWidget"); err == nil {
+		t.Fatal("activation accepted a host object after factory attempted to weaken interface validation metadata")
+	}
+}
