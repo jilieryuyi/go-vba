@@ -38,6 +38,7 @@ func (o *indexedByRefLeaseObject) Close() error {
 // retained index snapshot without releasing the caller's source object slot.
 func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	state := &indexedByRefLeaseState{}
 	longType := &ast.TypeReference{Name: "Long"}
 	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
 
@@ -91,7 +92,6 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 	if err != nil {
 		t.Fatalf("create service object: %v", err)
 	}
-	state := &indexedByRefLeaseState{}
 	if err := ctx.DeclareVariable("box", box); err != nil {
 		t.Fatal(err)
 	}
