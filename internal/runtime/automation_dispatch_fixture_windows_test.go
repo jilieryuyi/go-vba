@@ -1409,3 +1409,53 @@ func TestNativeAutomationUnknownReferenceReleaseLookupFailureCanRetry(t *testing
 	runtime.KeepAlive(privateVTable)
 	runtime.KeepAlive(object)
 }
+
+
+func TestNativeAutomationUnknownReferenceConcurrentCloseReleasesOnce(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	object.references++
+	reference, err := AdoptNativeAutomationUnknownReference(pointer)
+	if err != nil { t.Fatal(err) }
+	const workers = 32
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	errorsFound := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			<-start
+			_ = reference.Pointer()
+			if err := reference.Close(); err != nil { errorsFound <- err }
+		}()
+	}
+	close(start)
+	group.Wait()
+	close(errorsFound)
+	for err := range errorsFound { t.Errorf("concurrent Close: %v", err) }
+	if reference.Pointer() != 0 { t.Fatalf("pointer after concurrent Close=%#x, want 0", reference.Pointer()) }
+	if object.references != 1 { t.Fatalf("fixture references after concurrent Close=%d, want 1", object.references) }
+	runtime.KeepAlive(reference)
+	runtime.KeepAlive(object)
+}
+
+func TestNativeAutomationUnknownReferenceRegisterTransfersCleanupToScope(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	object.references++
+	reference, err := AdoptNativeAutomationUnknownReference(pointer)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	if err := reference.Register(&scope); err != nil { t.Fatalf("Register: %v", err) }
+	if object.references != 2 { t.Fatalf("references before scope Close=%d, want 2", object.references) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
+	if reference.Pointer() != 0 || object.references != 1 {
+		t.Fatalf("after scope Close: pointer=%#x refs=%d, want pointer 0 refs 1", reference.Pointer(), object.references)
+	}
+	if err := reference.Close(); err != nil { t.Fatalf("repeated Close: %v", err) }
+	runtime.KeepAlive(reference)
+	runtime.KeepAlive(object)
+}
