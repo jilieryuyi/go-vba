@@ -92,3 +92,49 @@ func TestAutomationOwnedReferenceCellWriteAfterCloseDoesNotLeak(t *testing.T) {
 	if replacement.clones != 1 { t.Fatalf("replacement clone attempts = %d, want 1", replacement.clones) }
 	if initial.closed != 1 { t.Fatalf("initial close count = %d, want 1", initial.closed) }
 }
+
+func TestAutomationOwnedReferenceCellCloseFailureCanBeRetried(t *testing.T) {
+	object := &automationOwnedObjectFixture{failClose: true}
+	cell, err := NewAutomationOwnedReferenceCell("com/retry/close", AutomationValue{VARTYPE: AutomationVTUnknown, Value: object})
+	if err != nil { t.Fatal(err) }
+	if err := cell.Close(); err == nil { t.Fatal("expected Close failure") }
+	if object.closed != 1 { t.Fatalf("first close attempts = %d, want 1", object.closed) }
+	object.failClose = false
+	if err := cell.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if object.closed != 2 { t.Fatalf("total close attempts = %d, want 2", object.closed) }
+	if err := cell.RetryCleanup(); err != nil { t.Fatal(err) }
+	if object.closed != 2 { t.Fatal("successful cleanup was repeated") }
+}
+
+func TestAutomationOwnedReferenceTransactionRollbackFailureCanBeRetried(t *testing.T) {
+	initial := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell("com/retry/rollback", AutomationValue{VARTYPE: AutomationVTUnknown, Value: initial})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}}); err != nil { t.Fatal(err) }
+	staged := tx.staged[cell].value.Value.(*automationOwnedObjectFixture)
+	staged.failClose = true
+	if err := tx.Rollback(); err == nil { t.Fatal("expected rollback cleanup failure") }
+	if staged.closed != 1 { t.Fatalf("first staged close attempts = %d, want 1", staged.closed) }
+	staged.failClose = false
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if staged.closed != 2 { t.Fatalf("total staged close attempts = %d, want 2", staged.closed) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestAutomationOwnedReferenceTransactionCommitCleanupFailureCanBeRetried(t *testing.T) {
+	initial := &automationOwnedObjectFixture{failClose: true}
+	cell, err := NewAutomationOwnedReferenceCell("com/retry/commit", AutomationValue{VARTYPE: AutomationVTUnknown, Value: initial})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}}); err != nil { t.Fatal(err) }
+	if err := tx.Commit(); err == nil { t.Fatal("expected old-value cleanup failure") }
+	if initial.closed != 1 { t.Fatalf("first old-value close attempts = %d, want 1", initial.closed) }
+	initial.failClose = false
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if initial.closed != 2 { t.Fatalf("total old-value close attempts = %d, want 2", initial.closed) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
+
