@@ -48,3 +48,14 @@ GitHub Actions runner allocation has repeatedly failed before any job steps star
 - The test verifies that the field is classified as `UDTFieldStorageFixedArray` and that the edge participates in inline layout cycle detection.
 - Together with the dynamic-array and scalar-field cases, the tests now distinguish the three storage forms that are currently inferable from the AST.
 - Go execution remains unverified because the repository's latest Actions jobs have been failing before runner allocation; do not interpret the test source as a passing run.
+
+
+## Canonical semantic type identity
+
+- Added semantic `TypeIdentity`, distinct from the lower-level Type Library identity model.
+- Project-declared types are keyed by kind, project identity, module, and normalized type name. This prevents same-named UDTs/enums/classes in separate projects from colliding.
+- External Automation types use the declaring Type Library's `TypeIdentity.Key()`, preserving library GUID/version/LCID and type identity.
+- Added `ResolvedType.Identity()`, `IdentityKey()`, and `Validate()` for stable comparisons and descriptor integrity checks.
+- Added tests for project-qualified UDT identity, case-normalized intrinsic identity, and rejection of incomplete project identities.
+- This is semantic metadata only; it does not create runtime values or bind an Office object.
+- CI status must be checked separately; no local Go test execution has been performed in this change.
