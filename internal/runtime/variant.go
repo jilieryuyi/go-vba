@@ -462,7 +462,7 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 	v.array[offset] = next
 	if variantHasOwnedObjectReferences(previous) {
 		state.retain(previous)
-		if err := state.drain(); err != nil {
+		if err := state.drainForMutation(); err != nil {
 			return errors.Join(pendingErr, fmt.Errorf("release replaced array element (replacement is committed and cleanup is pending): %w", err))
 		}
 	}
