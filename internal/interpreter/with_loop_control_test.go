@@ -101,3 +101,105 @@ func TestExitForInsideWithRestoresReceiverAndStopsLoop(t *testing.T) {
 		t.Fatalf("With receiver stack leaked %d entries after Exit For", len(ctx.withStack))
 	}
 }
+
+
+// TestExitDoInsideWithRestoresReceiverAndStopsLoop verifies that Exit Do
+// crosses a With scope without leaking its receiver or skipping following code.
+func TestExitDoInsideWithRestoresReceiverAndStopsLoop(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"i":      runtime.Long(0),
+		"after":  runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"Do While i < 3\\n" +
+			"  i = i + 1\\n" +
+			"  With target\\n" +
+			"    .Value = .Value + 1\\n" +
+			"    If i = 2 Then Exit Do\\n" +
+			"  End With\\n" +
+			"Loop\\n" +
+			"after = 9",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Exit Do from inside With: %v", err)
+	}
+
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("target.Value = %v, %v; want 2", value, valueErr)
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 9 {
+		t.Fatalf("after = %v, %v; want 9", after, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked after Exit Do: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
+
+// TestWithInsideDoWhileRepeatedResumeNextFaultsPreservesLoopAndReceiver
+// covers repeated handler transfers while a Do While continuation is active.
+func TestWithInsideDoWhileRepeatedResumeNextFaultsPreservesLoopAndReceiver(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target":     runtime.ObjectValue(object),
+		"i":          runtime.Long(0),
+		"errorsSeen": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\\n" +
+			"Do While i < 2\\n" +
+			"  i = i + 1\\n" +
+			"  With target\\n" +
+			"    missingDoWhileWithVariable = i\\n" +
+			"    .Value = .Value + i\\n" +
+			"  End With\\n" +
+			"Loop\\n" +
+			"GoTo Done\\n" +
+			"Handler:\\n" +
+			"errorsSeen = errorsSeen + 1\\n" +
+			"Resume Next\\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("With inside Do While with repeated Resume Next faults: %v", err)
+	}
+
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+		t.Fatalf("target.Value = %v, %v; want 3", value, valueErr)
+	}
+	errorsSeen, err := ctx.Resolve("errorsSeen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := errorsSeen.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("errorsSeen = %v, %v; want 2", errorsSeen, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked after Resume Next: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
