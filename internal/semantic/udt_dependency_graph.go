@@ -141,6 +141,9 @@ func BuildUDTDependencyGraph(root *project.Project) (*UDTDependencyGraph, error)
 		return udtNodeKey(left.To) < udtNodeKey(right.To)
 	})
 	graph.Cycles = findUDTDependencyCycles(graph.Edges)
+	if err := graph.Validate(); err != nil {
+		return nil, err
+	}
 	return graph, nil
 }
 
