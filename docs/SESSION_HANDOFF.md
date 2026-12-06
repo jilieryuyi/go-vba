@@ -2060,3 +2060,13 @@ Next:
 
 - Follow-up: Dispatch reference construction now also delegates to the shared `addRefNativeAutomationInterface` primitive (`62b0324c`), removing the last duplicated AddRef vtable lookup.
 - CI run `47599459997` (run 9567) again failed both Go 1.23 jobs immediately with no steps/log URL/runner ID. This is not enough evidence to attribute the failure to code or infrastructure.
+
+
+## 2026-12-06 continuation — typed QueryInterface and Invoke/Close synchronization
+
+- Added a blocking native fixture regression proving Dispatch.Close waits until an in-flight Invoke returns, then releases the interface reference exactly once.
+- Added native GUID definitions and shared QueryInterface dispatch through IUnknown vtable slot 0. Both IDispatch and IUnknown wrappers now expose explicit `QueryInterfaceUnknown` and `QueryInterfaceDispatch` methods, returning typed wrappers with independent ownership. HRESULT failure and unexpected non-NULL failure output are handled; successful NULL output is rejected.
+- Fixture supports IID_IUnknown and IID_IDispatch with AddRef accounting. Tests cover all four typed conversion directions, unsupported IID, and cleanup of a non-NULL pointer returned alongside failure.
+- Commits: `212d4c85`, `3d702aa5`, `fed9c3f4`, `7f071c7f`, `8d247643`, `af2da0b2`, `32cb6c21`, `568549bc`, `3e505e04`.
+- CI run `47599814383` (run 9578) failed both jobs after about two seconds. Raw Jobs API shows empty steps, runner ID 0, and no runner name; no logs/artifacts were produced. This resembles a runner startup/dispatch failure, but is not definitive proof of the cause. No local Windows tests or gofmt were run; keep changes unverified.
+- Next: address runner-start diagnostics, add a true IUnknown-only fixture vtable, and test unsupported IDispatch QueryInterface from that interface plus malformed successful output handling.
