@@ -450,3 +450,46 @@ func TestNativeAutomationSafeArrayPutFailureDefersDestroyUntilTemporaryVariantRe
 		t.Fatalf("cleanup repeated after success: clear=%d destroy=%d", clearCalls, destroyCalls)
 	}
 }
+
+
+func TestBuildNativeAutomationSafeArrayKeepsUnallocatedArrayAsNullPointer(t *testing.T) {
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Value:   []AutomationValue{},
+	}
+	var scope AutomationResourceScope
+	array, err := BuildNativeAutomationSafeArray(value, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if array == nil {
+		t.Fatal("builder returned a nil owner; want an explicit unallocated-array wrapper")
+	}
+	if pointer := array.Pointer(); pointer != 0 {
+		t.Fatalf("unallocated array pointer=%#x, want NULL", pointer)
+	}
+	pointer, err := array.TransferToVariant()
+	if err != nil {
+		t.Fatalf("TransferToVariant: %v", err)
+	}
+	if pointer != 0 {
+		t.Fatalf("transferred pointer=%#x, want NULL for unallocated array", pointer)
+	}
+	if !array.closed {
+		t.Fatal("zero-pointer transfer must close the wrapper")
+	}
+	if err := array.Close(); err != nil {
+		t.Fatalf("Close after null transfer: %v", err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close after null transfer: %v", err)
+	}
+}
+
+func TestNativeSafeArrayBoundsRejectsZeroElementDimension(t *testing.T) {
+	// An inclusive portable bound with upper < lower would encode cElements=0.
+	// SAFEARRAYBOUND.cElements is required to be nonzero by [MS-OAUT].
+	if _, err := nativeSafeArrayBounds([]ArrayBound{{Lower: 0, Upper: -1}}); err == nil {
+		t.Fatal("native SAFEARRAY bounds accepted a zero-element dimension")
+	}
+}
