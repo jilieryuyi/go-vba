@@ -317,10 +317,11 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		}
 	}
 
-	// Non-owned reference cells have no owned-resource transaction API.
-	// Decode-all-before-write ensures conversion/native decoding failures
-	// cannot cause partial updates; individual external Write failures remain
-	// retryable through the per-argument written flags.
+	// Ordinary reference cells have their own platform-neutral atomic
+	// transaction. External AutomationReference implementations that do not
+	// expose a concrete cell retain the compatibility Write fallback.
+	ordinary := make(map[*AutomationReferenceCell]AutomationValue)
+	ordinaryReferences := make([]*NativeAutomationByRefArgument, 0)
 	for _, reference := range arguments {
 		if reference.ownedCell != nil { continue }
 		written := reference.pendingCellWritten
@@ -328,10 +329,30 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		if written { continue }
 		var decoded AutomationValue
 		if reference.base == AutomationVTDispatch { decoded = *reference.pendingDispatchValue } else { decoded = *reference.pendingValue }
+		if cell, ok := reference.cell.(*AutomationReferenceCell); ok {
+			ordinary[cell] = decoded
+			ordinaryReferences = append(ordinaryReferences, reference)
+			continue
+		}
 		if err := reference.cell.Write(decoded); err != nil {
-			return fmt.Errorf("publish ByRef cell VARTYPE %#x: %w", reference.base, err)
+			return fmt.Errorf("publish external ByRef cell VARTYPE %#x: %w", reference.base, err)
 		}
 		if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+	}
+	if len(ordinary) > 0 {
+		cells := make([]*AutomationReferenceCell, 0, len(ordinary))
+		for cell := range ordinary { cells = append(cells, cell) }
+		tx, err := BeginAutomationReferenceTransaction(cells...)
+		if err != nil { return fmt.Errorf("begin ordinary ByRef result transaction: %w", err) }
+		if err := tx.StageBatch(ordinary); err != nil {
+			return errors.Join(fmt.Errorf("stage ordinary ByRef result batch: %w", err), tx.Rollback())
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("commit ordinary ByRef result batch: %w", err)
+		}
+		for _, reference := range ordinaryReferences {
+			if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+		}
 	}
 
 	// Original caller storage is external code. It is deliberately invoked
