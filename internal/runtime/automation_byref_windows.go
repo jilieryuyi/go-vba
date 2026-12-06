@@ -34,9 +34,7 @@ type NativeAutomationByRefArgument struct {
 	base AutomationVARTYPE
 	pointer uintptr
 	variantCell bool
-	initialDispatch *NativeAutomationDispatchReference
 	initialDispatchPointer uintptr
-	initialUnknown *NativeAutomationUnknownReference
 	initialUnknownPointer uintptr
 	dispatchSynced bool
 	syncComplete bool
@@ -144,7 +142,6 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			acquiredPointer, err := reference.AddRefPointer()
 			if err != nil { return fmt.Errorf("acquire VT_UNKNOWN ByRef source reference: %w", err) }
 			unknownPointer = acquiredPointer
-			argument.initialUnknown = reference
 			argument.initialUnknownPointer = acquiredPointer
 		}
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(unknownPointer))
@@ -159,7 +156,6 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			acquiredPointer, err := reference.AddRefPointer()
 			if err != nil { return fmt.Errorf("acquire VT_DISPATCH ByRef source reference: %w", err) }
 			dispatchPointer = acquiredPointer
-			argument.initialDispatch = reference
 			argument.initialDispatchPointer = dispatchPointer
 		}
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(dispatchPointer))
