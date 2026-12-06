@@ -1920,3 +1920,11 @@ Next:
 
 
 - CI follow-up: run 47596738292 (run 9484) completed with both jobs failed and returned steps=null/logs_url=null. The source tests remain unverified; no conclusion about code correctness can be drawn from this run.
+
+
+## 2026-12-06 continuation — Invoke-scoped nested SAFEARRAY element cleanup
+
+- `NativeAutomationSafeArray.ElementWithScope` now lets `SafeArrayGetElement` temporary VARIANT cleanup join the caller's resource scope. Native Invoke result decoding propagates that same scope through SAFEARRAY elements, so element temporaries are cleared before the result VARIANT destroys its original SAFEARRAY.
+- The malformed two-element SAFEARRAY fixture now injects a failed cleanup for the second element's temporary IDispatch VARIANT. It verifies first Close reports the failed cleanup but still clears the other element and destroys the original SAFEARRAY; second Close retries the retained temporary VARIANT and balances the COM reference. Commits: `c20233d3`, `840cb989`, `a24b2298`, `a4dbfe9e`, `2b8fd14f`.
+- CI run `47596981553` (run 9493) completed with both Go 1.23 jobs failed and no steps/log URLs. The test remains unverified; no local Windows execution or gofmt was run.
+- Next: audit EXCEPINFO deferred BSTR ownership and NativeAutomationVariantArgBuffer cleanup registration order, then add retryable cleanup coverage for scalar Invoke results.
