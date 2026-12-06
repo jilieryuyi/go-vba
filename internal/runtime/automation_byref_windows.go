@@ -172,7 +172,10 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 	if argument == nil || argument.pointer == 0 { return AutomationValue{}, fmt.Errorf("native ByRef storage is closed") }
 	if argument.base == (AutomationVTArray|AutomationVTVariant) {
 		pointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)))
-		return automationValueFromNativeSafeArray(pointer)
+		// Element reads create temporary native VARIANTs. Register their
+		// cleanup in the Invoke call scope so they are cleared before the
+		// ByRef storage (and its SAFEARRAY) is destroyed.
+		return automationValueFromNativeSafeArray(pointer, argument.scope)
 	}
 	if argument.base == AutomationVTDispatch {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
@@ -205,7 +208,9 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		return value, nil
 	}
 	if argument.base == AutomationVTVariant {
-		return automationValueFromNativeVariant((*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer)))
+		// Nested SAFEARRAY elements decoded from a replacement VARIANT
+		// must share the call scope for deterministic temporary cleanup.
+		return automationValueFromNativeVariantWithScope((*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer)), argument.scope)
 	}
 	bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 	value := AutomationValue{VARTYPE:argument.base}
