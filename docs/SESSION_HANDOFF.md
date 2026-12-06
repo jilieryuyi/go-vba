@@ -2010,3 +2010,12 @@ Next:
 - Commits: `5ef89a02`, `f9edffcc`.
 - CI run `47598500214` (run 9534) failed both Go 1.23 jobs with no steps/log URLs. No local Windows test or gofmt was run; implementation remains unverified.
 - Next: close the acquired dispatch reference if VBA Variant conversion fails; cover NULL VT_DISPATCH and failed AddRef; then implement the corresponding VT_UNKNOWN ownership path without weakening scope/result ownership separation.
+
+
+## 2026-12-06 continuation — VT_DISPATCH null result and conversion cleanup
+
+- Added cleanup of the newly acquired dispatch AddRef if VBA Variant conversion fails before the returned Variant can own it.
+- Extended the native fixture to produce a NULL VT_DISPATCH and added `TestNativeIDispatchInvokeFixtureReturnsNullDispatchAsNothing`; NULL maps to VBA `Nothing` without an extra COM reference.
+- Commits: `9c68b3a2`, `e086ee0d`.
+- Workflow lookup for `e086ee0d` returned no runs yet. No local Windows test or gofmt was run; pending CI verification.
+- Next: test failed AddRef and then implement VT_UNKNOWN using an IUnknown-specific ownership wrapper/shared interface abstraction, never dispatching through an IUnknown vtable.
