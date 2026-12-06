@@ -35,8 +35,15 @@ type HostArgumentTransactionReference interface {
 // HostArgumentTransactionCoordinator begins one transaction over the complete
 // location set. Identity must return a non-empty, stable identifier for the
 // coordinator instance; it must not vary between calls during one invocation.
-// Adapters should make Identity side-effect-free and safe to call during
-// preflight. Begin must establish a consistent snapshot or fail atomically.
+// Adapters must make Identity side-effect-free and safe to call during preflight.
+// Begin must establish one consistent snapshot across the entire requested
+// location set or fail without exposing a partially usable transaction.
+//
+// Coordinator implementations must be safe for concurrent Begin/Commit/Close
+// calls on independent transactions. They must synchronize access to shared
+// Host state; callers do not serialize invocations on the coordinator's behalf.
+// A coordinator may use locks, version tokens, native Host transactions, or
+// another mechanism, but it must not hold a global lock across VBA execution.
 // If Begin returns both a non-nil transaction and an error, the caller closes
 // that partial handle exactly once and does not call Rollback. If Begin panics,
 // no transaction handle can be transferred; the coordinator must clean up any
@@ -47,13 +54,23 @@ type HostArgumentTransactionCoordinator interface {
 }
 
 // HostArgumentTransaction stages values for a predeclared set of locations.
-// Commit must publish all staged changes or none. A Commit error must leave
-// storage unchanged unless it wraps ErrHostArgumentCommitOutcomeUnknown, which
-// signals that publication may have happened and must not be retried blindly.
-// Once Commit is invoked it is a terminal attempt: the caller will not invoke
-// Rollback, even when Commit returns an error or panics. Rollback is only for
-// failures before Commit is attempted. Close releases resources after the
-// terminal operation and must not alter the transaction's established outcome.
+// Commit must publish all staged changes or none, including when multiple
+// locations are staged. Implementations must validate the complete snapshot
+// before publishing any write; a conflict at one location must not publish
+// writes to other locations. A definite optimistic-concurrency conflict should
+// wrap ErrHostArgumentTransactionConflict and leave all transaction writes
+// unpublished. Other definite Commit errors must also leave storage unchanged.
+// An error wrapping ErrHostArgumentCommitOutcomeUnknown signals that publication
+// may have happened and must not be retried blindly.
+//
+// Transaction methods may be called concurrently on distinct transaction
+// instances. A single transaction instance is used sequentially by the
+// interpreter, but its implementation must not assume exclusive access to the
+// coordinator's shared Host state. Once Commit is invoked it is a terminal
+// attempt: the caller will not invoke Rollback, even when Commit returns an
+// error or panics. Rollback is only for failures before Commit is attempted.
+// Close releases resources after the terminal operation and must not alter the
+// transaction's established outcome.
 type HostArgumentTransaction interface {
 	Read(context.Context, HostArgumentTransactionLocation) (Variant, error)
 	Stage(context.Context, HostArgumentTransactionLocation, Variant) error
