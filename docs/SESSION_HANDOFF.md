@@ -3828,3 +3828,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Tests remain unexecuted on a real runner.
 - Devlog: `02a3b83d20b4021fd41f49dbc285bf12e458effb`.
 - Next: add integration coverage where the caller procedure frame itself closes and releases its snapshots, then run cleanup/ByRef/indexed-property suites.
+
+
+## 2026-12-07 continuation — Indexed Property ByRef frame unwind integration
+
+- Added `TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds`: object-valued indexed Property Get/Let ByRef argument, callee write followed by Host panic, caller activation cleanup, source-slot preservation, and interpreter frame restoration.
+- Test commit: `9999e9302826c5b74cdfcfb45b76241793fb38fd`; devlog: `a643373da5f3352a2697aa0c7931bba460ed1635`.
+- No runtime change. Not executed on a real runner.
+- Next: execute the test on a working Go runner, then combine transient Release failure and Context.Close retry.
