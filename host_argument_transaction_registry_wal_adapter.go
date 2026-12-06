@@ -65,6 +65,8 @@ func OpenWALHostArgumentTransactionOperationRegistry(path string) (*WALHostArgum
 func (r *WALHostArgumentTransactionOperationRegistry) Close() error {
 	r.lock.Lock()
 	defer r.lock.Unlock()
+	r.lock.Lock()
+	defer r.lock.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.wal.Close()
@@ -83,6 +85,8 @@ func (r *WALHostArgumentTransactionOperationRegistry) Reserve(
 	domainIdentity = strings.TrimSpace(domainIdentity)
 	key := hostArgumentTransactionRegistryKey{domainIdentity: domainIdentity, operationID: operationID}
 
+	r.lock.Lock()
+	defer r.lock.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.refreshLocked(); err != nil {
@@ -123,6 +127,8 @@ func (r *WALHostArgumentTransactionOperationRegistry) Get(
 		domainIdentity: strings.TrimSpace(domainIdentity),
 		operationID: operationID,
 	}
+	r.lock.Lock()
+	defer r.lock.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.refreshLocked(); err != nil {
@@ -161,6 +167,8 @@ func (r *WALHostArgumentTransactionOperationRegistry) CompareAndTransition(
 		domainIdentity: strings.TrimSpace(domainIdentity),
 		operationID: operationID,
 	}
+	r.lock.Lock()
+	defer r.lock.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.refreshLocked(); err != nil {
@@ -226,6 +234,8 @@ func (r *WALHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgument
 		domainIdentity: strings.TrimSpace(domainIdentity),
 		operationID: operationID,
 	}
+	r.lock.Lock()
+	defer r.lock.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.refreshLocked(); err != nil {
