@@ -4444,3 +4444,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] 执行全量测试、Race Detector、Vet；根据结果再决定是否修改运行时或增加混合参数覆盖。
 
 测试提交：`8e9ea1f7`；开发记录：`8008af7b04`。
+
+
+## 2026-12-07 — ByRef 深层 UDT 跨中间父字段替换
+
+- [x] 新增 `byref_nested_udt_parent_replacement_test.go`：后续实参整体替换 `source.Payload` 后，验证此前绑定的 `source.Payload.Value` ByRef 代理是否沿根存储路径读写。
+- [ ] 在真实 Go Runner 上执行本轮和既有嵌套 UDT / ByRef / 混合 ByVal-ByRef 回归。
+- [ ] 用 Microsoft VBA / Office 自动化核对中间 UDT 整体替换时的 ByRef 语义，避免将当前代理设计假设当作兼容规范。
+
+测试提交：`8c1dab3304e13cc0fed3b4055f3b8e6d685a3e4d`；开发记录：`22814a4682e15bd24c76ab7835cb2ff805dab617`。
