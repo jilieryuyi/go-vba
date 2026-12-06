@@ -348,7 +348,10 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 		if parameter.IsParamArray {
 			offset := variadicOffsets[parameterIndex]
 			if offset >= len(slots[parameterIndex].Variadic) {
-				return nil, fmt.Errorf("%w: invalid ParamArray source mapping for %s", ErrUnsupportedArgument, parameter.Name)
+				return nil, errors.Join(
+					fmt.Errorf("%w: invalid ParamArray source mapping for %s", ErrUnsupportedArgument, parameter.Name),
+					c.closeTemporaryVariants([]runtime.Variant{value}),
+				)
 			}
 			slots[parameterIndex].Variadic[offset] = value.Clone()
 			variadicOffsets[parameterIndex]++
@@ -811,7 +814,9 @@ func (c *EvaluationContext) assignRegisteredExternalExpression(
 	}})
 	if err != nil { return true, err }
 	value, err := c.Evaluate(valueExpression)
-	if err != nil { return true, err }
+	if err != nil {
+		return true, errors.Join(err, c.closeTemporaryVariants(externalSlotTemporaryValues(slots)))
+	}
 	for i := range slots {
 		if strings.EqualFold(slots[i].Parameter.Name, valueParameter) {
 			slots[i].Value = value.Clone()
@@ -820,7 +825,10 @@ func (c *EvaluationContext) assignRegisteredExternalExpression(
 			return handled, dispatchErr
 		}
 	}
-	return true, fmt.Errorf("%w: setter value parameter %q has no bound slot", ErrUnsupportedArgument, valueParameter)
+	return true, errors.Join(
+		fmt.Errorf("%w: setter value parameter %q has no bound slot", ErrUnsupportedArgument, valueParameter),
+		c.closeTemporaryVariants(externalSlotTemporaryValues(slots)),
+	)
 }
 
 func (c *EvaluationContext) assignRegisteredExternalSlots(
