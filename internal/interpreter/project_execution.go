@@ -268,6 +268,66 @@ func (c *EvaluationContext) RegisterProjectReference(alias string, target *Evalu
 	return nil
 }
 
+// resolveReferencedProjectPath follows a source-level Project Reference alias
+// chain. Each hop remains an independent EvaluationContext; the terminal
+// context owns the module state and procedure activation.
+func (c *EvaluationContext) resolveReferencedProjectPath(aliases []string) (*EvaluationContext, error) {
+	if c == nil || len(aliases) == 0 {
+		return nil, ErrUnknownProcedure
+	}
+	current := c
+	visited := map[*EvaluationContext]bool{c: true}
+	for _, alias := range aliases {
+		next := current.projectReferences[normalizeIdentifier(alias)]
+		if next == nil {
+			return nil, fmt.Errorf("%w: project reference %s", ErrUnknownProcedure, alias)
+		}
+		if visited[next] {
+			return nil, fmt.Errorf("%w: runtime project reference path repeats at %s", semantic.ErrCyclicProjectReference, alias)
+		}
+		visited[next] = true
+		current = next
+	}
+	return current, nil
+}
+
+// projectQualifiedCallPath recognizes Alias.Module.Procedure and
+// Alias1.Alias2.Module.Procedure without confusing arbitrary object chains.
+// aliases are returned in traversal order, from the calling project outward.
+func projectQualifiedCallPath(expression ast.Expression) (aliases []string, moduleName, procedureName string, ok bool) {
+	procedure, isMember := expression.(*ast.MemberExpression)
+	if !isMember || procedure == nil || procedure.Receiver == nil {
+		return nil, "", "", false
+	}
+	var collect func(ast.Expression) (string, []string, bool)
+	collect = func(node ast.Expression) (string, []string, bool) {
+		switch current := node.(type) {
+		case *ast.IdentifierExpression:
+			if current == nil || normalizeIdentifier(current.Name) == "" {
+				return "", nil, false
+			}
+			return current.Name, nil, true
+		case *ast.MemberExpression:
+			if current == nil || current.Receiver == nil {
+				return "", nil, false
+			}
+			root, parts, valid := collect(current.Receiver)
+			if !valid {
+				return "", nil, false
+			}
+			return root, append(parts, current.Name), true
+		default:
+			return "", nil, false
+		}
+	}
+	root, parts, valid := collect(procedure.Receiver)
+	if !valid || len(parts) == 0 {
+		return nil, "", "", false
+	}
+	aliases = append([]string{root}, parts[:len(parts)-1]...)
+	return aliases, parts[len(parts)-1], procedure.Name, true
+}
+
 // InvokeReferencedPublicProcedure routes a fully qualified project-reference
 // call through the registered alias while keeping execution in the target
 // project's own EvaluationContext.
