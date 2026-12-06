@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — procedure-activation-scoped l-value cleanup
+
+- Persistent indexed l-value snapshots are now owned by the active Environment, so procedure-local proxies are released when their activation closes. Release failures remain retryable on that Environment.
+- Added activation lifetime and retry tests. Commits: `ffac82fd`, `9d974d86`, `2688f18f`; devlog `docs/DEVLOG_2026-12-06_ACTIVATION_LVALUE_LIFETIME.md`.
+- Not execution-verified; CI runner allocation remains unreliable.
+- Next: classify ByRef proxy escape across activation boundaries and formalize Host adapter retention leases.
+
+---
+
 ## 2026-12-06 continuation — persistent indexed l-value argument ownership
 
 - Indexed Host and registered external indexed Property Get proxies now retain independent snapshots of object-valued index arguments in a context-owned cleanup registry.
