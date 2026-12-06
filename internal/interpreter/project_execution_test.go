@@ -3333,7 +3333,7 @@ func TestNewReferencedClassInstanceRejectsMissingAliasAndPrivateModule(t *testin
 	if err := target.RegisterClassModule(&ast.Module{
 		Name: "HiddenWidget",
 		Kind: ast.ClassModule,
-		Options: []*ast.OptionStatement{{Name: "PrivateModule"}},
+		Options: []*ast.OptionStatement{{Name: "Private", Value: &ast.IdentifierExpression{Name: "Module"}}},
 	}); err != nil {
 		t.Fatal(err)
 	}
