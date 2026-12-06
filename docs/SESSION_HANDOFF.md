@@ -1643,3 +1643,12 @@ Next:
 
 
 - Follow-up run `47591367699` also failed both jobs immediately and returned no step metadata/logs, reproducing the prior run signature. This strengthens the pre-runner infrastructure diagnosis; exact cause remains unknown. Do not infer a test failure or test pass from these runs.
+
+
+## 2026-12-06 continuation — named ByRef across same-name libraries
+
+- Added end-to-end `TestSameNamedExternalInterfacesPreserveNamedByRefArguments`. Both Type Libraries are registered in the same EvaluationContext; each host identity is invoked with reversed named source order and two aliased ByRef references.
+- Assertions cover declaration-order dispatch slots, `Named` metadata, selected Type Library, canonical TypeIdentity, DISPID, shared reference identity, and final caller variable value after host writes.
+- Relevant commits: `df126ba1`, `13de7a9e`, `c1ce5e19`.
+- Run `47591644036` failed both jobs with no step/log metadata, repeating the runner-side failure signature. Do not treat this as evidence that the new Go test itself failed or passed. CI remains unverified.
+- Next: validate this test in a working Go 1.23 environment; then add Optional/Missing and `[out]` parameter coverage to the same cross-library execution path. Review `Named` metadata and ByRef writeback against the existing dispatch contract before changing production code.
