@@ -203,3 +203,31 @@ func TestNativeSafeArrayBoundsReversesDimensionsAndValidatesLONG(t *testing.T) {
 		}
 	}
 }
+
+
+func TestReadNativeSafeArrayBoundsReportsUBoundHRESULT(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, _ uintptr) uintptr {
+		return uintptr(uint32(0x80004005))
+	}
+	if _, err := readNativeSafeArrayBounds(0x44); err == nil || !strings.Contains(err.Error(), "SafeArrayGetUBound") {
+		t.Fatalf("bounds error=%v, want UBound HRESULT", err)
+	}
+}
+
+func TestReadNativeSafeArrayBoundsRejectsZeroDimensionDescriptor(t *testing.T) {
+	oldDim := safeArrayGetDimCall
+	defer func() { safeArrayGetDimCall = oldDim }()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 0, 0 }
+	if _, err := readNativeSafeArrayBounds(0x44); err == nil || !strings.Contains(err.Error(), "returned zero") {
+		t.Fatalf("bounds error=%v, want zero-dimension error", err)
+	}
+}
