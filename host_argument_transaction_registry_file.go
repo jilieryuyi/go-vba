@@ -1,0 +1,256 @@
+package govba
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+)
+
+const hostArgumentTransactionRegistryFileVersion uint32 = 1
+
+var ErrHostArgumentTransactionRegistryFileVersion = errors.New("govba: unsupported transaction registry file version")
+
+type hostArgumentTransactionRegistryFileSnapshot struct {
+	Version uint32 `json:"version"`
+	Records []HostArgumentTransactionRegistryRecord `json:"records"`
+}
+
+// FileHostArgumentTransactionOperationRegistry persists a complete registry
+// snapshot using write-sync-rename. It coordinates goroutines through one
+// instance, but intentionally does not claim cross-process or multi-instance
+// locking. Use one instance per path in a process.
+type FileHostArgumentTransactionOperationRegistry struct {
+	mu sync.Mutex
+	path string
+	memory *MemoryHostArgumentTransactionOperationRegistry
+}
+
+// OpenFileHostArgumentTransactionOperationRegistry opens or initializes a
+// single-process durable registry. The parent directory is created with
+// owner-only permissions where supported; the data file is written as 0600.
+func OpenFileHostArgumentTransactionOperationRegistry(path string) (*FileHostArgumentTransactionOperationRegistry, error) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return nil, fmt.Errorf("%w: registry file path is required", ErrInvalidHostArgumentTransaction)
+	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("govba: resolve registry file path: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(absolute), 0700); err != nil {
+		return nil, fmt.Errorf("govba: create registry directory: %w", err)
+	}
+	registry := &FileHostArgumentTransactionOperationRegistry{
+		path: absolute,
+		memory: NewMemoryHostArgumentTransactionOperationRegistry(),
+	}
+	if err := registry.load(); err != nil {
+		return nil, err
+	}
+	return registry, nil
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) load() error {
+	data, err := os.ReadFile(r.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return r.persistLocked()
+	}
+	if err != nil {
+		return fmt.Errorf("govba: read transaction registry: %w", err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	var snapshot hostArgumentTransactionRegistryFileSnapshot
+	if err := decoder.Decode(&snapshot); err != nil {
+		return fmt.Errorf("%w: decode registry snapshot: %v", ErrHostArgumentTransactionRecordCorrupt, err)
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return fmt.Errorf("%w: trailing registry snapshot data", ErrHostArgumentTransactionRecordCorrupt)
+	}
+	if snapshot.Version != hostArgumentTransactionRegistryFileVersion {
+		return fmt.Errorf("%w: got %d, supported %d", ErrHostArgumentTransactionRegistryFileVersion, snapshot.Version, hostArgumentTransactionRegistryFileVersion)
+	}
+	loaded := make(map[hostArgumentTransactionRegistryKey]memoryHostArgumentTransactionOperation, len(snapshot.Records))
+	for _, record := range snapshot.Records {
+		if err := ValidateHostArgumentTransactionRegistryRecord(record); err != nil {
+			return err
+		}
+		key := hostArgumentTransactionRegistryKey{
+			domainIdentity: record.DomainIdentity,
+			operationID: record.Resolution.OperationID,
+		}
+		if _, exists := loaded[key]; exists {
+			return fmt.Errorf("%w: duplicate domain/operation key", ErrHostArgumentTransactionRecordCorrupt)
+		}
+		loaded[key] = memoryHostArgumentTransactionOperation{resolution: record.Resolution}
+	}
+	r.memory.mu.Lock()
+	r.memory.operations = loaded
+	r.memory.mu.Unlock()
+	return nil
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) persistLocked() error {
+	r.memory.mu.RLock()
+	records := make([]HostArgumentTransactionRegistryRecord, 0, len(r.memory.operations))
+	for key, operation := range r.memory.operations {
+		record, err := NewHostArgumentTransactionRegistryRecord(key.domainIdentity, operation.resolution)
+		if err != nil {
+			r.memory.mu.RUnlock()
+			return err
+		}
+		records = append(records, record)
+	}
+	r.memory.mu.RUnlock()
+	sort.Slice(records, func(i, j int) bool {
+		if records[i].DomainIdentity != records[j].DomainIdentity {
+			return records[i].DomainIdentity < records[j].DomainIdentity
+		}
+		return records[i].Resolution.OperationID < records[j].Resolution.OperationID
+	})
+	data, err := json.Marshal(hostArgumentTransactionRegistryFileSnapshot{
+		Version: hostArgumentTransactionRegistryFileVersion,
+		Records: records,
+	})
+	if err != nil {
+		return fmt.Errorf("govba: encode transaction registry snapshot: %w", err)
+	}
+	return writeHostArgumentTransactionRegistrySnapshot(r.path, data)
+}
+
+func writeHostArgumentTransactionRegistrySnapshot(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	temp, err := os.CreateTemp(dir, ".govba-registry-*.tmp")
+	if err != nil {
+		return fmt.Errorf("govba: create registry temp file: %w", err)
+	}
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	if err := temp.Chmod(0600); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("govba: set registry file permissions: %w", err)
+	}
+	if _, err := temp.Write(data); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("govba: write registry snapshot: %w", err)
+	}
+	if err := temp.Sync(); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("govba: sync registry snapshot: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		return fmt.Errorf("govba: close registry snapshot: %w", err)
+	}
+	if err := os.Rename(tempName, path); err != nil {
+		return fmt.Errorf("govba: atomically replace registry snapshot: %w", err)
+	}
+	// Windows does not support opening/syncing directories through the same
+	// portable API. The file itself is synced before rename on every platform.
+	if runtime.GOOS != "windows" {
+		directory, err := os.Open(dir)
+		if err != nil {
+			return fmt.Errorf("govba: open registry directory for sync: %w", err)
+		}
+		syncErr := directory.Sync()
+		closeErr := directory.Close()
+		if syncErr != nil {
+			return fmt.Errorf("govba: sync registry directory: %w", syncErr)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("govba: close registry directory: %w", closeErr)
+		}
+	}
+	return nil
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) withMutation(mutate func() error) error {
+	before := r.cloneOperations()
+	if err := mutate(); err != nil {
+		return err
+	}
+	if err := r.persistLocked(); err != nil {
+		r.replaceOperations(before)
+		return err
+	}
+	return nil
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) cloneOperations() map[hostArgumentTransactionRegistryKey]memoryHostArgumentTransactionOperation {
+	r.memory.mu.RLock()
+	defer r.memory.mu.RUnlock()
+	cloned := make(map[hostArgumentTransactionRegistryKey]memoryHostArgumentTransactionOperation, len(r.memory.operations))
+	for key, value := range r.memory.operations {
+		cloned[key] = value
+	}
+	return cloned
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) replaceOperations(operations map[hostArgumentTransactionRegistryKey]memoryHostArgumentTransactionOperation) {
+	r.memory.mu.Lock()
+	r.memory.operations = operations
+	r.memory.mu.Unlock()
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) Reserve(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) (HostArgumentTransactionResolution, bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var resolution HostArgumentTransactionResolution
+	var created bool
+	err := r.withMutation(func() error {
+		var err error
+		resolution, created, err = r.memory.Reserve(domainIdentity, operationID, requestFingerprint)
+		return err
+	})
+	if err != nil {
+		return HostArgumentTransactionResolution{}, false, err
+	}
+	return resolution, created, nil
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) Get(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) (HostArgumentTransactionResolution, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.memory.Get(domainIdentity, operationID, requestFingerprint)
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) CompareAndTransition(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, expected, next HostArgumentTransactionResolutionState, resultToken string) (HostArgumentTransactionResolution, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var resolution HostArgumentTransactionResolution
+	err := r.withMutation(func() error {
+		var err error
+		resolution, err = r.memory.CompareAndTransition(domainIdentity, operationID, requestFingerprint, expected, next, resultToken)
+		return err
+	})
+	if err != nil {
+		return resolution, err
+	}
+	return resolution, nil
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumentTransactionAsAborted(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, evidence HostArgumentTransactionAbortEvidence) (HostArgumentTransactionResolution, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var resolution HostArgumentTransactionResolution
+	err := r.withMutation(func() error {
+		var err error
+		resolution, err = r.memory.ResolveUnknownHostArgumentTransactionAsAborted(domainIdentity, operationID, requestFingerprint, evidence)
+		return err
+	})
+	if err != nil {
+		return resolution, err
+	}
+	return resolution, nil
+}
+
+var _ HostArgumentTransactionOperationRegistry = (*FileHostArgumentTransactionOperationRegistry)(nil)
+var _ HostArgumentTransactionUnknownAbortResolver = (*FileHostArgumentTransactionOperationRegistry)(nil)
