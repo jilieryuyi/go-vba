@@ -48,6 +48,11 @@ func (s *AutomationResourceScope) Own(cleanup func() error) (*AutomationResource
 	s.mu.Unlock()
 	err := resource.Close()
 	if err != nil {
+		// Keep failed late registrations reachable so a subsequent scope
+		// Close can retry them, even if another Close is currently finishing.
+		s.mu.Lock()
+		s.resources = append(s.resources, resource)
+		s.mu.Unlock()
 		return nil, fmt.Errorf("Automation scope is closed; late resource cleanup failed: %w", err)
 	}
 	return nil, errors.New("Automation resource scope is already closed")
@@ -93,6 +98,7 @@ func (s *AutomationResourceScope) Close() error {
 		}
 	}
 	s.mu.Lock()
+	pending = append(pending, s.resources...)
 	s.resources = pending
 	s.closeErr = result
 	s.closing = false
