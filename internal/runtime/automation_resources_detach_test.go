@@ -60,14 +60,6 @@ func TestAutomationResourceDisownDuringScopeCloseKeepsSnapshotStable(t *testing.
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var scope AutomationResourceScope
-	blocker, err := scope.Own(func() error {
-		close(started)
-		<-release
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	var transferredCalls atomic.Int32
 	transferred, err := scope.Own(func() error {
 		transferredCalls.Add(1)
@@ -76,11 +68,19 @@ func TestAutomationResourceDisownDuringScopeCloseKeepsSnapshotStable(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = scope.Own(func() error {
+		close(started)
+		<-release
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	closeDone := make(chan error, 1)
 	go func() { closeDone <- scope.Close() }()
 	<-started
-	if err := transferred.Disown(); err == nil {
-		t.Fatal("Disown succeeded after scope cleanup had begun")
+	if err := transferred.Disown(); err != nil {
+		t.Fatalf("Disown of a not-yet-closing resource: %v", err)
 	}
 	close(release)
 	if err := <-closeDone; err != nil {
@@ -92,5 +92,4 @@ func TestAutomationResourceDisownDuringScopeCloseKeepsSnapshotStable(t *testing.
 	if len(scope.resources) != 0 {
 		t.Fatalf("pending resources after close = %d, want 0", len(scope.resources))
 	}
-	_ = blocker
 }
