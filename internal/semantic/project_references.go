@@ -352,6 +352,18 @@ func (r *ProjectReferenceResolver) ResolveQualifiedTypePath(aliases []string, mo
 	return ResolvedType{}, ErrUnknownProjectReference
 }
 
+// Refresh rebuilds this resolver from its owning project's current reference graph.
+// The receiver and every resolver previously obtained from it remain immutable
+// snapshots; callers must use the returned resolver for subsequent analysis.
+// Refresh also rebuilds export views, so declaration changes in referenced
+// projects become visible without mutating symbols held by existing analyses.
+func (r *ProjectReferenceResolver) Refresh() (*ProjectReferenceResolver, error) {
+	if r == nil || r.owner == nil {
+		return nil, ErrNilProject
+	}
+	return BuildProjectReferenceResolver(r.owner)
+}
+
 // importScope creates the intermediate scope used by a module: its own
 // declarations remain nearest, followed by imported symbols, then project
 // declarations and VBA built-ins. The scope is intentionally per module so
