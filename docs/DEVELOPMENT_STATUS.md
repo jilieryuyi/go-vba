@@ -3,7 +3,7 @@
 - Numeric line labels are now distinguished from symbolic labels and parsed in forms such as `10 Print`, `20: x = 1`, and standalone label lines.
 - Parser annotates statements with effective numeric line metadata; nested bodies inherit the enclosing line, while nested numeric labels override it within their block.
 - Interpreter `Err.Erl` now uses this numeric metadata rather than physical source line numbers. Unnumbered code reports 0; nested Resume continuations retain the inner fault's line.
-- Added parser and interpreter regression coverage for these cases, including `GoTo 100` jumping to a numeric line label. CI is pending; previous runs failed before runner allocation, so tests have not yet been verified by Actions.
+- Added parser and interpreter regression coverage for these cases, including `GoTo 100`, `On Error GoTo 900`, and `Resume 200` numeric targets. CI is pending; previous runs failed before runner allocation, so tests have not yet been verified by Actions.
 - Devlog: `docs/DEVLOG_2026-12-06_NUMERIC_ERL.md`.
 
 ---
