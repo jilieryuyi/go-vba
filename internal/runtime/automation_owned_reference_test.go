@@ -605,6 +605,8 @@ func TestAutomationOwnedReferenceCommitCleanupErrorReportsCommittedState(t *test
 	if err != nil { t.Fatal(err) }
 	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)}); err != nil { t.Fatal(err) }
 
+	oldWrapper := initial.lastClone
+	if oldWrapper == nil { t.Fatal("cell did not clone the initial owned object") }
 	err = tx.Commit()
 	var committedErr *AutomationOwnedReferenceCommitCleanupError
 	if !errors.As(err, &committedErr) {
@@ -619,8 +621,8 @@ func TestAutomationOwnedReferenceCommitCleanupErrorReportsCommittedState(t *test
 	}
 	if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
 
-	initial.failClose = false
+	oldWrapper.failClose = false
 	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
-	if initial.closed != 2 { t.Fatalf("old value Release attempts = %d, want 2", initial.closed) }
+	if oldWrapper.closed != 2 { t.Fatalf("old value Release attempts = %d, want 2", oldWrapper.closed) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
