@@ -738,15 +738,24 @@ func (v *Variant) SetField(name string, value Variant) error {
 	}
 	for fieldName, expected := range v.fields {
 		if strings.EqualFold(fieldName, name) {
-			// Apply the declared field's assignment rules before mutation.
-			// This includes scalar conversion and recursive validation for
-			// nested UDTs, arrays, and Enum declarations.
+			// Validate and coerce before acquiring ownership or mutating the
+			// record. The replacement becomes visible only after its complete
+			// object-reference tree has been retained successfully.
 			coerced, err := coerceDeclaredValue(expected, value)
 			if err != nil {
 				return err
 			}
-			value = coerced
-			v.fields[fieldName] = value.Clone()
+			next, err := CloneOwnedObjectReferences(coerced)
+			if err != nil {
+				return fmt.Errorf("retain assigned UDT field %s: %w", fieldName, err)
+			}
+			previous := v.fields[fieldName]
+			v.fields[fieldName] = next
+			if variantHasOwnedObjectReferences(previous) {
+				if err := CloseOwnedObjectReferences(previous); err != nil {
+					return fmt.Errorf("release replaced UDT field %s (replacement is committed): %w", fieldName, err)
+				}
+			}
 			return nil
 		}
 	}
