@@ -3619,3 +3619,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The test assigns `target.Items = holder.Values` through normal VBA execution and expects `ErrUDTTypeMismatch`. It verifies the previously allocated destination array bounds and nested value remain unchanged.
 - This extends the direct variable-source rejection cases to a Property Get expression boundary. The malformed nested identity is deliberately injected as a host/legacy value; normal typed VBA assignment should prevent creating it.
 - Not execution-verified. Next: add ownership assertions for object-bearing elements in a rejected Property Get array assignment, then inspect/retest CI execution when runners are available.
+
+## 2026-12-06 continuation — object ownership cleanup on rejected UDT Property Get assignment
+
+- Added `TestUDTArrayFieldPropertyGetRejectedAssignmentBalancesNestedObjectOwnership` in commit `22430eeb`.
+- The test returns a Variant array through `Property Get`; an element contains a nested UDT with a foreign declaration identity and an owned object field. Assignment into a typed UDT array field must fail with `ErrUDTTypeMismatch`.
+- It snapshots the owned-object AddRef/Release counters around the failed statement and requires the getter/assignment temporary graph to leave no net reference imbalance. It then reads the original Property Get again, verifies the nested object is still the original live object, releases that returned value, closes the context, and checks total ownership balance.
+- The malformed nested UDT identity is injected at the host/legacy boundary; this is defensive runtime coverage, not a claim that normal typed VBA can manufacture the invalid value.
+- Test committed but not execution-verified. Next: verify the test actually compiles/runs on CI; if CI is still runner-starved, inspect workflow configuration and continue with a smaller deterministic ownership case rather than broadening unverified fixtures.
