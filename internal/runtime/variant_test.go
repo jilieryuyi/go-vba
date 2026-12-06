@@ -5,7 +5,8 @@ import (
 	"math/big"
 	"testing"
 	"time"
-)
+
+	"strings")
 
 
 func TestObjectValueNormalizesTypedNilObjectsToNothing(t *testing.T) {
@@ -1451,5 +1452,22 @@ func TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails(t *test
 	}
 	if state.releases != 1 {
 		t.Fatalf("rollback releases = %d, want array default reference released", state.releases)
+	}
+}
+
+
+type nilLeaseOwnedObject struct{}
+
+func (*nilLeaseOwnedObject) RetainObjectReference() (ObjectReferenceLease, error) {
+	return nil, nil
+}
+
+func TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease(t *testing.T) {
+	_, err := CloneOwnedObjectReferences(ObjectValue(&nilLeaseOwnedObject{}))
+	if err == nil {
+		t.Fatal("CloneOwnedObjectReferences succeeded with a nil object-reference lease")
+	}
+	if !strings.Contains(err.Error(), "nil lease") {
+		t.Fatalf("clone error = %v, want nil-lease diagnostic", err)
 	}
 }
