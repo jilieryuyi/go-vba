@@ -3954,6 +3954,17 @@ func TestRegisteredExternalMemberResolvesQualifiedCrossLibraryInterface(t *testi
 	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{baseLibrary, derivedLibrary}); err != nil {
 		t.Fatalf("register cross-library interface graph: %v", err)
 	}
+	derivedIdentity := (typelib.TypeIdentity{
+		Library: derivedLibrary.Identity, GUID: derivedLibrary.Types[0].GUID,
+		Name: derivedLibrary.Types[0].Name, Kind: derivedLibrary.Types[0].Kind,
+	}).Key()
+	baseIdentity := (typelib.TypeIdentity{
+		Library: baseLibrary.Identity, GUID: baseLibrary.Types[0].GUID,
+		Name: baseLibrary.Types[0].Name, Kind: baseLibrary.Types[0].Kind,
+	}).Key()
+	if got := ctx.externalObjectInterfacesByIdentity[derivedIdentity]; len(got) != 1 || got[0] != baseIdentity {
+		t.Fatalf("identity-keyed inherited interfaces = %#v, want [%q]", got, baseIdentity)
+	}
 	bound := ctx.registeredExternalMember(&crossLibraryInheritedInterfaceHost{}, "BaseExternalOperation", typelib.InvokeMethod)
 	if bound == nil || bound.TypeName != "IBaseExternal" || bound.LibraryName != "BaseAutomation" {
 		t.Fatalf("cross-library inherited lookup = %#v, want BaseAutomation.IBaseExternal.BaseExternalOperation", bound)
@@ -4178,5 +4189,45 @@ func TestExternalTypeDefinitionAndMemberIndexesUseCanonicalIdentity(t *testing.T
 	again, ok := ctx.ExternalTypeDefinitionByIdentity(identity)
 	if !ok || again.Name != "IIdentityIndexed" {
 		t.Fatalf("identity definition accessor did not return a defensive copy: %#v, %v", again, ok)
+	}
+}
+
+
+func TestExternalSourceInterfaceIdentityIndexIsSeparateAndDefensive(t *testing.T) {
+	sourceLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{SOURCE-IDENTITY-LIB}", Version: "1.0", LCID: "0"},
+		Name: "SourceIdentityLibrary",
+		Types: []typelib.Type{{
+			Name: "IEventsIdentity", GUID: "{SOURCE-IDENTITY-IID}", Kind: typelib.KindDispatch, SourceInterface: true,
+		}, {
+			Name: "EventsIdentityClass", GUID: "{SOURCE-IDENTITY-CLASS}", Kind: typelib.KindCoClass,
+			ImplementedInterfaces: []typelib.ImplementedInterface{{
+				Reference: typelib.TypeReference{Name: "IEventsIdentity"}, Source: true,
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.registerExternalTypeLibraries([]*typelib.Library{sourceLibrary}); err != nil {
+		t.Fatalf("register source interface identity graph: %v", err)
+	}
+	classIdentity := (typelib.TypeIdentity{
+		Library: sourceLibrary.Identity, GUID: sourceLibrary.Types[1].GUID,
+		Name: sourceLibrary.Types[1].Name, Kind: sourceLibrary.Types[1].Kind,
+	}).Key()
+	sourceIdentity := (typelib.TypeIdentity{
+		Library: sourceLibrary.Identity, GUID: sourceLibrary.Types[0].GUID,
+		Name: sourceLibrary.Types[0].Name, Kind: sourceLibrary.Types[0].Kind,
+	}).Key()
+	got := ctx.ExternalSourceInterfaceIdentities(classIdentity)
+	if len(got) != 1 || got[0] != sourceIdentity {
+		t.Fatalf("source interface identities = %#v, want [%q]", got, sourceIdentity)
+	}
+	got[0] = "mutated"
+	again := ctx.ExternalSourceInterfaceIdentities(classIdentity)
+	if len(again) != 1 || again[0] != sourceIdentity {
+		t.Fatalf("source interface identity accessor leaked internal storage: %#v", again)
+	}
+	if len(ctx.externalObjectInterfacesByIdentity[classIdentity]) != 0 {
+		t.Fatalf("source interface leaked into ordinary inheritance graph: %#v", ctx.externalObjectInterfacesByIdentity[classIdentity])
 	}
 }
