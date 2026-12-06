@@ -20,6 +20,43 @@ func (*panickingIdentityView) VBAObjectIdentity() Object {
 	panic("host identity callback failed")
 }
 
+type nilIdentityView struct{}
+
+func (*nilIdentityView) VBAObjectIdentity() Object { return nil }
+
+type typedNilIdentityView struct {
+	target *identityTestObject
+}
+
+func (v *typedNilIdentityView) VBAObjectIdentity() Object { return v.target }
+
+func TestObjectIsRejectsNilIdentityProviderResults(t *testing.T) {
+	tests := []struct {
+		name string
+		left Object
+		right Object
+	}{
+		{
+			name: "nil interface",
+			left: &nilIdentityView{},
+			right: &nilIdentityView{},
+		},
+		{
+			name: "typed nil pointer",
+			left: &typedNilIdentityView{},
+			right: &typedNilIdentityView{},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := ObjectIs(ObjectValue(test.left), ObjectValue(test.right))
+			if !errors.Is(err, ErrNotComparable) {
+				t.Fatalf("ObjectIs error = %v, want ErrNotComparable", err)
+			}
+		})
+	}
+}
+
 func TestObjectIsConvertsIdentityProviderPanicToComparisonError(t *testing.T) {
 	left := ObjectValue(&panickingIdentityView{})
 	right := ObjectValue(&identityTestObject{value: 1})
