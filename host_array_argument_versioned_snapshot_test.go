@@ -1,0 +1,150 @@
+package govba
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+type versionedPublicArraySnapshotFixture struct {
+	value    Value
+	metadata HostArrayArgumentMetadata
+	version  string
+}
+
+func (r *versionedPublicArraySnapshotFixture) Read() (Value, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *versionedPublicArraySnapshotFixture) Write(value Value) error {
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *versionedPublicArraySnapshotFixture) ArrayMetadata() (HostArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+
+func (r *versionedPublicArraySnapshotFixture) ArgumentReferenceIdentity() string {
+	return "versioned-public-array"
+}
+
+func (r *versionedPublicArraySnapshotFixture) ArrayStorageIdentity() string {
+	return "versioned-public-array"
+}
+
+func (r *versionedPublicArraySnapshotFixture) ReadArrayWithMetadataAndVersion() (Value, HostArrayArgumentMetadata, string, error) {
+	return r.value.Clone(), r.metadata.Clone(), r.version, nil
+}
+
+func (r *versionedPublicArraySnapshotFixture) CompareAndWriteArray(expected string, value Value, metadata HostArrayArgumentMetadata) (string, error) {
+	if expected != r.version {
+		return r.version, ErrHostArrayVersionConflict
+	}
+	r.value = value.Clone()
+	r.metadata = metadata.Clone()
+	r.version += "-next"
+	return r.version, nil
+}
+
+var _ VersionedHostArrayArgumentReference = (*versionedPublicArraySnapshotFixture)(nil)
+var _ HostArrayArgumentReferenceIdentity = (*versionedPublicArraySnapshotFixture)(nil)
+
+func TestPublicVersionedHostArrayAdapterValidatesAtomicSnapshot(t *testing.T) {
+	bounds := []ArrayBound{{Lower: -1, Upper: 2}}
+	value, err := ArrayWithBounds(bounds, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := &versionedPublicArraySnapshotFixture{
+		value: value,
+		metadata: HostArrayArgumentMetadata{
+			ElementDefault: Long(0),
+			Bounds: bounds,
+		},
+		version: "v1",
+	}
+
+	adapted, err := adaptPublicHostArrayArgumentReference(fixture)
+	if err != nil {
+		t.Fatalf("adapt versioned Host array: %v", err)
+	}
+	versioned, ok := adapted.(runtime.VersionedArrayArgumentReference)
+	if !ok {
+		t.Fatalf("adapted reference type %T does not preserve versioned array capability", adapted)
+	}
+	gotValue, gotMetadata, gotVersion, err := versioned.ReadArrayWithMetadataAndVersion()
+	if err != nil {
+		t.Fatalf("read valid atomic snapshot: %v", err)
+	}
+	if gotVersion != "v1" {
+		t.Fatalf("snapshot version = %q, want v1", gotVersion)
+	}
+	if err := gotMetadata.ValidateValue(gotValue); err != nil {
+		t.Fatalf("adapter returned an inconsistent snapshot: %v", err)
+	}
+}
+
+func TestPublicVersionedHostArrayAdapterRejectsMismatchedAtomicSnapshot(t *testing.T) {
+	valueBounds := []ArrayBound{{Lower: 0, Upper: 1}}
+	value, err := ArrayWithBounds(valueBounds, Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name     string
+		value    Value
+		metadata HostArrayArgumentMetadata
+	}{
+		{
+			name:  "bounds mismatch",
+			value: value,
+			metadata: HostArrayArgumentMetadata{
+				ElementDefault: Long(0),
+				Bounds: []ArrayBound{{Lower: 0, Upper: 2}},
+			},
+		},
+		{
+			name:  "element subtype mismatch",
+			value: value,
+			metadata: HostArrayArgumentMetadata{
+				ElementDefault: String(""),
+				Bounds: valueBounds,
+			},
+		},
+		{
+			name:  "non-array value",
+			value: Long(7),
+			metadata: HostArrayArgumentMetadata{
+				ElementDefault: Long(0),
+				Bounds: valueBounds,
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := &versionedPublicArraySnapshotFixture{
+				value: test.value,
+				metadata: test.metadata,
+				version: "v1",
+			}
+			adapted, err := adaptPublicHostArrayArgumentReference(fixture)
+			if err != nil {
+				t.Fatalf("adapt versioned Host array: %v", err)
+			}
+			versioned, ok := adapted.(runtime.VersionedArrayArgumentReference)
+			if !ok {
+				t.Fatalf("adapted reference type %T lost versioned array capability", adapted)
+			}
+			_, _, version, err := versioned.ReadArrayWithMetadataAndVersion()
+			if err == nil {
+				t.Fatal("accepted mismatched atomic array snapshot")
+			}
+			if version != "v1" {
+				t.Fatalf("snapshot version on validation error = %q, want v1", version)
+			}
+		})
+	}
+}
