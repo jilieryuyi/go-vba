@@ -4405,3 +4405,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Regression-test commit: `357e5819d877b6142885318ce83c10df23dd3840`.
 - Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_CONCURRENT_LIFECYCLES.md` (commit `571fa9298f8b8605b15f93b079f384c094997ee7`).
 - Regression coverage only; no production behavior changed. Runner-backed verification remains pending; do not claim test or race-detector success.
+
+- Follow-up fixture correction: use `runtime.Long(int32)` consistently with the runtime constructor; commit `30149f1f29271390fb9ae1a1e34c5fe5c52aff17`. Devlog correction: `add590ee03d76e013047cd3dd95d0657e7370eec`.
