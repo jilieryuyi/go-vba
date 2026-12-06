@@ -3,6 +3,8 @@ package semantic
 import (
 	"fmt"
 	"sort"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
 )
 
 // TypeDescriptor is the canonical, host-neutral registry entry for a declared
@@ -12,6 +14,40 @@ type TypeDescriptor struct {
 	Identity TypeIdentity
 	Resolved ResolvedType
 	Symbol   *Symbol
+	Fields   []UDTFieldDescriptor
+}
+
+// UDTFieldDescriptor preserves source order and the semantic type of a UDT field.
+type UDTFieldDescriptor struct {
+	Name                  string
+	Index                 int
+	Type                  ResolvedType
+	StorageKind           UDTFieldStorageKind
+	Array                 *ArrayTypeDescriptor
+	FixedLength           bool
+	FixedLengthExpression ast.Expression
+}
+
+// Validate checks field metadata consistency without deciding VBA layout ABI.
+func (f UDTFieldDescriptor) Validate() error {
+	if normalizeName(f.Name) == "" {
+		return fmt.Errorf("%w: UDT field name is empty", ErrInvalidTypeIdentity)
+	}
+	if err := f.Type.Validate(); err != nil {
+		return fmt.Errorf("UDT field %q: %w", f.Name, err)
+	}
+	if f.StorageKind > UDTFieldStorageDynamicArray {
+		return fmt.Errorf("%w: UDT field %q has unknown storage kind", ErrInvalidTypeIdentity, f.Name)
+	}
+	if f.Array != nil {
+		if f.StorageKind != UDTFieldStorageFixedArray && f.StorageKind != UDTFieldStorageDynamicArray {
+			return fmt.Errorf("%w: UDT array field %q has non-array storage kind", ErrInvalidTypeIdentity, f.Name)
+		}
+		if err := f.Array.Validate(); err != nil {
+			return fmt.Errorf("UDT field %q array: %w", f.Name, err)
+		}
+	}
+	return nil
 }
 
 // TypeRegistry indexes type descriptors by canonical identity and maintains a
@@ -47,6 +83,9 @@ func (r *TypeRegistry) Register(descriptor TypeDescriptor) error {
 		return fmt.Errorf("%w: descriptor and resolved identities disagree", ErrInvalidTypeIdentity)
 	}
 	descriptor.Identity = identity
+	for _, field := range descriptor.Fields {
+		if err := field.Validate(); err != nil { return err }
+	}
 	if existing, ok := r.byIdentity[key]; ok {
 		if existing.Resolved.Name == descriptor.Resolved.Name &&
 			existing.Resolved.Kind == descriptor.Resolved.Kind &&
@@ -121,9 +160,15 @@ func buildTypeRegistry(scopes *ProjectScopes) (*TypeRegistry, error) {
 		if err != nil {
 			return err
 		}
-		return registry.Register(TypeDescriptor{
+		descriptor := TypeDescriptor{
 			Identity: resolved.Identity(), Resolved: resolved, Symbol: symbol,
-		})
+		}
+		if declaration, ok := symbol.Node.(*ast.UserTypeDeclaration); ok {
+			fields, fieldErr := buildUDTFieldDescriptors(scopes, symbol.ModuleName, declaration)
+			if fieldErr != nil { return fmt.Errorf("UDT %q fields: %w", symbol.Name, fieldErr) }
+			descriptor.Fields = fields
+		}
+		return registry.Register(descriptor)
 	}
 	for _, symbol := range scopes.Project.LocalSymbols() {
 		if err := register(symbol); err != nil {
@@ -162,4 +207,44 @@ func (p *ProjectScopes) LookupTypesByName(name string) []TypeDescriptor {
 		return nil
 	}
 	return p.TypeRegistry.LookupByName(name)
+}
+
+
+// buildUDTFieldDescriptors resolves each field in declaration context while
+// preserving source order. Array descriptors retain bounds/rank and their
+// resolved element type; this does not calculate native ABI offsets.
+func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declaration *ast.UserTypeDeclaration) ([]UDTFieldDescriptor, error) {
+	if scopes == nil || declaration == nil {
+		return nil, fmt.Errorf("%w: missing UDT declaration context", ErrInvalidTypeIdentity)
+	}
+	fields := make([]UDTFieldDescriptor, 0, len(declaration.Fields))
+	for index, field := range declaration.Fields {
+		if field == nil { continue }
+		resolved := ResolvedType{Name: "Variant", Kind: VariantType}
+		var err error
+		if field.Type != nil {
+			resolved, err = scopes.ResolveTypeReference(moduleName, field.Type)
+			if err != nil { return nil, fmt.Errorf("field %q type %q: %w", field.Name, field.Type.Name, err) }
+		}
+		descriptor := UDTFieldDescriptor{
+			Name: field.Name, Index: index, Type: resolved,
+			StorageKind: UDTFieldStorageInline,
+			FixedLength: field.Type != nil && field.Type.FixedLength != nil,
+		}
+		if field.Type != nil { descriptor.FixedLengthExpression = field.Type.FixedLength }
+		if field.IsArray {
+			arrayType, arrayErr := scopes.ResolveArrayTypeDescriptor(moduleName, field)
+			if arrayErr != nil { return nil, fmt.Errorf("field %q array: %w", field.Name, arrayErr) }
+			descriptor.Array = &arrayType
+			descriptor.Type = arrayType.Element
+			if arrayType.Dynamic {
+				descriptor.StorageKind = UDTFieldStorageDynamicArray
+			} else {
+				descriptor.StorageKind = UDTFieldStorageFixedArray
+			}
+		}
+		if err := descriptor.Validate(); err != nil { return nil, err }
+		fields = append(fields, descriptor)
+	}
+	return fields, nil
 }
