@@ -300,3 +300,89 @@ func TestIndexedPropertySetParenthesizedAndTrueByRefSlotsRemainDistinct(t *testi
 	if err != nil { t.Fatal(err) }
 	if actual != child { t.Fatalf("stored object identity = %p, want %p", actual, child) }
 }
+
+
+func TestIndexedPropertyLetNamedFirstReorderedArgumentsPreserveByRefAlias(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "NamedFirstReorderedIndexedLet",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByRef},
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("row = row + column\nstored = row + newValue"),
+			},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType, Body: parseStatementsForContext("Value = stored")},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	instance, err := ctx.Evaluate(parseExpressionForContext("New NamedFirstReorderedIndexedLet"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("item", instance); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("rowIndex", runtime.Long(10)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("item.Item(column:=3, row:=rowIndex) = 7")); err != nil {
+		t.Fatalf("named-first reordered Property Let: %v", err)
+	}
+	row, err := ctx.Resolve("rowIndex")
+	if err != nil { t.Fatal(err) }
+	if got, _ := row.Int64(); got != 13 { t.Fatalf("ByRef rowIndex = %v, want 13", row) }
+	value, err := ctx.Evaluate(parseExpressionForContext("item.Value"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := value.Int64(); got != 20 { t.Fatalf("stored value = %v, want 20", value) }
+}
+
+func TestIndexedPropertySetNamedFirstReorderedArgumentsPreserveByRefAlias(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	module := &ast.Module{
+		Name: "NamedFirstReorderedIndexedSet",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "storedIndex", Type: longType}, {Name: "storedObject", Type: objectType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByRef},
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("row = row + column\nstoredIndex = row\nSet storedObject = newValue"),
+			},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Index", ReturnType: longType, Body: parseStatementsForContext("Index = storedIndex")},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Child", ReturnType: objectType, Body: parseStatementsForContext("Set Child = storedObject")},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	instance, err := ctx.Evaluate(parseExpressionForContext("New NamedFirstReorderedIndexedSet"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("item", instance); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("rowIndex", runtime.Long(20)); err != nil { t.Fatal(err) }
+	child := &testHostObject{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(child)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("Set item.Item(column:=4, row:=rowIndex) = sourceObject")); err != nil {
+		t.Fatalf("named-first reordered Property Set: %v", err)
+	}
+	row, err := ctx.Resolve("rowIndex")
+	if err != nil { t.Fatal(err) }
+	if got, _ := row.Int64(); got != 24 { t.Fatalf("ByRef rowIndex = %v, want 24", row) }
+	index, err := ctx.Evaluate(parseExpressionForContext("item.Index"))
+	if err != nil { t.Fatal(err) }
+	if got, _ := index.Int64(); got != 24 { t.Fatalf("stored index = %v, want 24", index) }
+	stored, err := ctx.Evaluate(parseExpressionForContext("item.Child"))
+	if err != nil { t.Fatal(err) }
+	actual, err := stored.Object()
+	if err != nil { t.Fatal(err) }
+	if actual != child { t.Fatalf("stored object identity = %p, want %p", actual, child) }
+}
