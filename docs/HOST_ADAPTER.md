@@ -177,6 +177,7 @@ return fmt.Errorf("%w: location %q", govba.ErrHostArgumentTransactionConflict, l
 | Host transaction snapshot isolation | repeated Read after a competing Host write returns the Begin snapshot; stale Commit reports the typed conflict and preserves the competing value/version | `TestHostTransactionSnapshotRemainsStableAcrossExternalWrite` |
 | Host transaction read-set validation | disjoint writes must not both commit when each transaction read a location changed by the other; validate the full declared dependency set to prevent write skew | `TestHostTransactionReadSetValidationPreventsWriteSkew` |
 | Host transaction multi-location snapshot | `Begin` must expose one consistent snapshot across the complete declared location set; later reads cannot mix values from a subsequent Host publication | `TestHostTransactionSnapshotPreventsReadSkewAcrossLocations` |
+| Host transaction mixed scalar/array conflict atomicity | A version conflict at either the scalar or array location prevents publication of every staged write; array value and declaration metadata remain paired | `TestHostProcedureMixedScalarArrayConflictPublishesNeitherStagedWrite` |
 | Failure aggregation | primary write、rollback、lease release 的 error/panic 全部可通过 errors.Is/As 追踪；释放不得短路 | `TestHostProcedureReportsInconsistentStorageWhenRollbackAndLeaseReleaseFail`、`TestAcquireHostArgumentLeasesAggregatesMultipleReleaseFailures` |
 
 ### Adapter 实现验收原则
