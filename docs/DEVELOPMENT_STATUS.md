@@ -14429,3 +14429,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: request envelope `6949e5bc`; constructor validation correction `e32a29aa`; tests `c178c14c`; protocol docs `a051c4f5e1be04be330db6887a44a0632f389dc5`.
 - This is still a preflight/reservation API, not invocation integration. It does not make Coordinator.Begin idempotent, does not execute VBA, and does not guarantee durable recovery when backed by the memory registry.
 - No local Go test/gofmt/race/vet result is claimed.
+
+
+## 2026-12-07 continuation — operation request validation hardening
+
+- `HostArgumentTransactionOperationRequest.Resolve` now normalizes a nil context to `context.Background()`, matching the resolver's nil-context behavior.
+- Added regression coverage that the request builder rejects an empty OperationID.
+- Commits: nil-context handling `7ef41e73`; invalid-ID test `f365f496`.
+- Latest observed workflow run `47713284495` completed with failure for both Go 1.23 jobs, but GitHub returned `steps: null` and no job log URLs. The failure cause is therefore unknown; no test pass is claimed.
