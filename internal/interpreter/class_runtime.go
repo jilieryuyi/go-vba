@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -2405,45 +2406,71 @@ func (o *classInstance) memberCell(name string) *variable {
 	}
 }
 
-// finishDispose detaches event relationships and releases per-instance runtime
-// state. It is safe to call after both successful and failed termination.
-func (o *classInstance) finishDispose() {
+// finishDispose detaches event relationships and releases every environment
+// owned by the instance. Failed COM releases remain attached to their
+// Environment, so a later ReleaseObject call can retry cleanup without running
+// Class_Terminate a second time.
+func (o *classInstance) finishDispose() error {
 	if o == nil {
-		return
+		return nil
 	}
-	o.disposed = true
 	o.terminating = false
 	o.detachWithEvents()
 	o.listeners = nil
-	o.staticLocals = nil
+
+	var cleanupErr error
+	if o.fields != nil {
+		if err := o.fields.Close(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("release fields of %s: %w", o.class.module.Name, err))
+		} else {
+			o.fields = nil
+		}
+	}
+	for key, environment := range o.staticLocals {
+		if environment == nil {
+			delete(o.staticLocals, key)
+			continue
+		}
+		if err := environment.Close(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("release Static locals of %s: %w", o.class.module.Name, err))
+			continue
+		}
+		delete(o.staticLocals, key)
+	}
+	if len(o.staticLocals) == 0 {
+		o.staticLocals = nil
+	}
+	o.disposed = o.fields == nil && len(o.staticLocals) == 0
+	return cleanupErr
 }
 
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
 // automatic reference-counted destruction is intentionally not implied.
 func (o *classInstance) dispose() error {
-	if o == nil || o.disposed || o.terminating {
+	if o == nil || o.terminating {
 		return nil
 	}
+	if o.disposed {
+		return o.finishDispose()
+	}
 	if !o.initialized {
-		o.finishDispose()
-		return nil
+		return o.finishDispose()
 	}
 	terminator := o.findProcedure("Class_Terminate", ast.SubProcedure)
 	if terminator == nil {
-		o.finishDispose()
-		return nil
+		return o.finishDispose()
 	}
 	if len(terminator.Parameters) != 0 {
-		o.finishDispose()
-		return fmt.Errorf("%w: Class_Terminate must not declare parameters", ErrUnsupportedArgument)
+		terminationErr := fmt.Errorf("%w: Class_Terminate must not declare parameters", ErrUnsupportedArgument)
+		return errors.Join(terminationErr, o.finishDispose())
 	}
 	o.terminating = true
-	_, err := o.invoke(terminator, nil)
-	o.finishDispose()
-	if err != nil {
-		return fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, err)
+	_, terminationErr := o.invoke(terminator, nil)
+	cleanupErr := o.finishDispose()
+	if terminationErr != nil {
+		terminationErr = fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, terminationErr)
 	}
-	return nil
+	return errors.Join(terminationErr, cleanupErr)
 }
 
 // ReleaseObject deterministically releases a GoVBA class instance and runs its
