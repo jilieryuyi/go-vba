@@ -35,6 +35,7 @@ type nativeAutomationDispatchFixtureState struct {
 	err         error
 	invokeResult uintptr
 	resultDispatch *NativeAutomationDispatchReference
+	resultUnknown *NativeAutomationUnknownReference
 	resultNullDispatch bool
 	resultArray uintptr
 	resultValue *AutomationValue
@@ -144,6 +145,13 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 			if err != nil { state.err = fmt.Errorf("fixture AddRef result IDispatch: %w", err); return nativeFixtureEFail }
 			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result))
 			layout.vt = uint16(AutomationVTDispatch)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
+		}
+		if state.resultUnknown != nil {
+			pointer, err := state.resultUnknown.AddRefPointer()
+			if err != nil { state.err = fmt.Errorf("fixture AddRef result IUnknown: %w", err); return nativeFixtureEFail }
+			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result))
+			layout.vt = uint16(AutomationVTUnknown)
 			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
 		}
 		if state.resultNullDispatch {
@@ -1264,4 +1272,40 @@ func TestNativeAutomationDispatchReferenceAddRefFailureDoesNotTransferOwnership(
 	}
 	runtime.KeepAlive(adopted)
 	runtime.KeepAlive(object)
+}
+
+
+func TestNativeIDispatchInvokeFixtureReturnsOwnedUnknownReference(t *testing.T) {
+	resultObject := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	resultPointer := uintptr(unsafe.Pointer(resultObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(resultPointer)
+	resultObject.references++
+	resultReference, err := AdoptNativeAutomationUnknownReference(resultPointer)
+	if err != nil { t.Fatal(err) }
+	state := &nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}, resultUnknown: resultReference}
+	serverObject := newNativeAutomationDispatchFixture(state)
+	serverPointer := uintptr(unsafe.Pointer(serverObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(serverPointer)
+	serverReference, err := NewNativeAutomationDispatchReference(serverPointer)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	got, err := serverReference.Invoke(AutomationInvokeCall{DISPID:77, Flags:1, Parameters:AutomationDispatchParameters{Arguments:[]DispatchArgument{}}}, &scope)
+	if err != nil { t.Fatalf("Invoke VT_UNKNOWN result: %v (fixture: %v)", err, state.err) }
+	object, err := got.Object()
+	if err != nil { t.Fatalf("returned Variant.Object: %v", err) }
+	unknown, ok := object.(*NativeAutomationUnknownReference)
+	if !ok { t.Fatalf("returned object type=%T, want *NativeAutomationUnknownReference", object) }
+	if unknown.Pointer() != resultPointer { t.Fatalf("IUnknown pointer=%#x, want %#x", unknown.Pointer(), resultPointer) }
+	if resultObject.references != 4 { t.Fatalf("references before scope close=%d, want 4", resultObject.references) }
+	if err := scope.Close(); err != nil { t.Fatalf("close result scope: %v", err) }
+	if resultObject.references != 3 { t.Fatalf("references after scope close=%d, want 3", resultObject.references) }
+	if err := unknown.Close(); err != nil { t.Fatalf("close returned IUnknown: %v", err) }
+	if err := resultReference.Close(); err != nil { t.Fatalf("close original IUnknown: %v", err) }
+	if err := serverReference.Close(); err != nil { t.Fatal(err) }
+	if resultObject.references != 1 || serverObject.references != 1 { t.Fatalf("final refs result=%d server=%d, want 1 each", resultObject.references, serverObject.references) }
+	runtime.KeepAlive(unknown)
+	runtime.KeepAlive(resultReference)
+	runtime.KeepAlive(serverReference)
+	runtime.KeepAlive(resultObject)
+	runtime.KeepAlive(serverObject)
 }
