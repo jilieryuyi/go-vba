@@ -61,7 +61,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 		}
 	}
 	scopes.bindDeclaredTypes()
-	registry, err := buildTypeRegistry(scopes)
+	registry, err := buildTypeRegistry(scopes, references)
 	if err != nil {
 		return nil, err
 	}
