@@ -4907,7 +4907,7 @@ func TestExternalOptionalArgumentHolesPreserveFollowingArguments(t *testing.T) {
 			Members: []typelib.Member{{
 				Name: "Combine", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
 				Parameters: []typelib.Parameter{
-					{Name: "first", Type: "Long", Direction: typelib.DirectionIn, Optional: true},
+					{Name: "first", Type: "Variant", Direction: typelib.DirectionIn, Optional: true},
 					{Name: "second", Type: "Long", Direction: typelib.DirectionIn, Optional: true},
 				},
 			}},
