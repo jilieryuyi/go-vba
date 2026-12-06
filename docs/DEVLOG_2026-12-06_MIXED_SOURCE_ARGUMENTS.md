@@ -86,3 +86,11 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - Added `TestAutomationDispatchReferenceSetReportsCompensationFailure` in `internal/runtime/automation_dispatch_reference_test.go` (commits `428618a6`, `3e4da3df`). The first caller reference accepts its forward write but rejects its compensation write; the second reference rejects its initial write.
 - The test requires `WriteBack` to report both the primary write failure and compensation failure, confirms the first caller location remains partially updated when compensation cannot restore it, and confirms the second location remains unchanged. This makes the best-effort—not guaranteed—nature of multi-reference compensation explicit.
 - No local Go test was executed. CI results for the latest test commit must be checked separately.
+
+
+## Native ByRef synchronization continues after an individual caller write fails
+
+- Added `TestNativeDISPPARAMSByRefSyncContinuesAfterCallerWriteFailure` to `internal/runtime/automation_dispatch_windows_test.go` (commit `bd2d3ce9`). Two native VARIANT ByRef cells are changed by the simulated COM side; the first caller reference rejects its writeback while the second accepts it.
+- The test asserts `SyncByReferences` reports the first failure but still attempts and completes the second writeback. This locks in the implementation's aggregate-error/continue-through-all-arguments behavior rather than silently stopping at the first failed caller assignment.
+- Existing fixture coverage also confirms failed HRESULT calls still synchronize ByRef outputs before returning the COM exception; this is deliberate because a server can populate output storage before returning failure.
+- This is a Windows/amd64-specific test. No local Windows Go test was executed; CI result must be checked before treating it as verified.
