@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/binary"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync"
@@ -656,4 +657,72 @@ func TestNativeAutomationSafeArrayConcurrentCloseDestroysOnce(t *testing.T) {
 	if array.pointer != 0 || !array.closed {
 		t.Fatalf("final state pointer=%#x closed=%v", array.pointer, array.closed)
 	}
+}
+
+
+func TestNativeAutomationSafeArrayElementSerializesAgainstClose(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
+	}()
+
+	const pointer = uintptr(0x992200)
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	getStarted, releaseGet := make(chan struct{}), make(chan struct{})
+	safeArrayGetElementCall = func(got, _ uintptr, output uintptr) uintptr {
+		if got != pointer { t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, pointer) }
+		close(getStarted)
+		<-releaseGet
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout.vt = uint16(AutomationVTI4)
+		*(*int32)(unsafe.Pointer(&layout.alignment)) = 19
+		return 0
+	}
+	variantClearCall = func(uintptr) uintptr { return 0 }
+	var mu sync.Mutex
+	destroyCalls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer { t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer) }
+		mu.Lock()
+		destroyCalls++
+		mu.Unlock()
+		return 0
+	}
+
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	elementDone := make(chan error, 1)
+	go func() {
+		value, err := array.Element(0)
+		if err == nil && value.Value != int32(19) { err = fmt.Errorf("element value=%v, want 19", value.Value) }
+		elementDone <- err
+	}()
+	<-getStarted
+	closeDone := make(chan error, 1)
+	closeStarted := make(chan struct{})
+	go func() { close(closeStarted); closeDone <- array.Close() }()
+	<-closeStarted
+	time.Sleep(20 * time.Millisecond)
+	mu.Lock()
+	beforeRelease := destroyCalls
+	mu.Unlock()
+	if beforeRelease != 0 { t.Fatalf("SafeArrayDestroy ran during active Element: calls=%d", beforeRelease) }
+
+	close(releaseGet)
+	if err := <-elementDone; err != nil { t.Fatalf("Element: %v", err) }
+	if err := <-closeDone; err != nil { t.Fatalf("Close: %v", err) }
+	mu.Lock()
+	got := destroyCalls
+	mu.Unlock()
+	if got != 1 { t.Fatalf("SafeArrayDestroy calls=%d, want 1", got) }
+	if array.Pointer() != 0 { t.Fatal("Pointer remains non-zero after Close") }
 }
