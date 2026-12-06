@@ -44,3 +44,7 @@ Introduced `beginSnapshot` and `snapshotPinned` so cell/transaction state locks 
 ## Follow-up: late Own and Disown/Close race coverage
 
 Added `TestAutomationResourceScopeRetainsLateOwnFailureDuringClose` to prove a late registration whose immediate cleanup fails remains reachable after the active Close pass finishes and is retried by a later Close. Added `TestAutomationResourceDisownAndCloseRaceHasSingleOwner` (128 iterations) to assert exactly one ownership outcome between concurrent Disown and Close. Test commit: `fa55fe0a`. Not gofmt/test/race/vet verified.
+
+## Follow-up: atomic resource transfer in OwnedValue Replace/Take
+
+Found that iterating `AutomationResource.Disown` could partially transfer old cleanup obligations if a later resource was already closing. Added `disownAutomationResources`, which locks the resource set, validates the entire transfer before mutating any entry, and then disowns atomically. `Replace` now also cleans a rejected replacement outside the owner lock and retains failed cleanup for retry. Added `TestAutomationOwnedValueReplaceAndTakeDoNotPartiallyDisown`. Commits: runtime `00f92831`, test `87bc5263`. Actions run `47683919985` shows both jobs failed but exposes no steps/logs; no local Go validation has been performed.
