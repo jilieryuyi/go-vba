@@ -4465,3 +4465,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] 若验证失败，再根据代理身份和写回链路定位运行时缺陷；验证前不做推测性改动。
 
 测试提交：`2235be7180c732f31f3b27b2410e834e572c3334`；开发记录提交：`6ed547be620f1cb00bfa064377d0f8235223ea76`。
+
+
+## 2026-12-07 — ByRef 借用激活帧与 LValue 快照生命周期
+
+- [x] 新增 `TestBorrowedActivationDoesNotReleaseCallerLValueSnapshots`：验证 ByRef 借用激活帧关闭不会提前释放调用方拥有的索引 LValue 快照。
+- [x] 覆盖两个快照的逆序释放、单个 Release 失败保留，以及重复 Close 只重试失败项。
+- [ ] 在真实 Go Runner 上执行生命周期测试和相关 ByRef/索引属性/递归展开回归。
+- [ ] 运行全量 go test、race、vet。
+
+测试提交：`faa182625c7d03e6be74ac81f1ec75a594ca96b3`；开发记录提交：`2c1229708834843051eb390b3270be2f01046b53`。
