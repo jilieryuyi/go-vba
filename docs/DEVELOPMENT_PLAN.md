@@ -3995,3 +3995,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Extend same-name cross-library registration coverage to exercise the runtime member-resolution path (registeredExternalMember) using each host object's canonical TypeIdentity.
 - [x] Assert that two hosts reporting the same VBA-visible interface name resolve Ping to their own Type Library binding after one atomic registration.
 - [ ] Verify invocation dispatch and argument/return-value marshalling for the same dual-interface host, then run focused and full CI suites.
+
+
+## 2026-12-06 — Identity-aware external dispatch execution regression
+
+- [x] Extend same-name cross-library interface coverage beyond resolver selection into invokeRegisteredExternalMember.
+- [x] Assert the host receives the selected Type Library name and that interface's own DISPID, and that the returned Variant comes from the selected library dispatch.
+- [ ] Confirm the focused and full Go 1.23 CI run succeeds; inspect logs for any compile/test failures before marking verified.
