@@ -948,6 +948,9 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	if c == nil || definition == nil || definition.module == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: invalid Class definition", ErrUnsupportedStatement)
 	}
+	if err := c.ensureOpen(); err != nil {
+		return runtime.Variant{}, err
+	}
 	name := definition.module.Name
 	instance := &classInstance{
 		context:              c,
@@ -958,6 +961,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 		withEventsUnsubs:     make(map[string][]func()),
 		withEventsGeneration: make(map[string]uint64),
 	}
+	c.registerClassInstance(instance)
 	previousVariables, previousOptions := c.Variables, c.Options
 	c.Variables, c.Options = instance.fields, definition.options
 	constructed := false
@@ -2444,6 +2448,9 @@ func (o *classInstance) finishDispose() error {
 		o.staticLocals = nil
 	}
 	o.disposed = o.fields == nil && len(o.staticLocals) == 0
+	if o.disposed && o.context != nil {
+		o.context.unregisterClassInstance(o)
+	}
 	return cleanupErr
 }
 
@@ -2468,7 +2475,13 @@ func (o *classInstance) dispose() error {
 		return errors.Join(terminationErr, o.finishDispose())
 	}
 	o.terminating = true
+	if o.context != nil && o.context.closing {
+		o.context.teardownDepth++
+	}
 	_, terminationErr := o.invoke(terminator, nil)
+	if o.context != nil && o.context.closing && o.context.teardownDepth > 0 {
+		o.context.teardownDepth--
+	}
 	cleanupErr := o.finishDispose()
 	if terminationErr != nil {
 		terminationErr = fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, terminationErr)
