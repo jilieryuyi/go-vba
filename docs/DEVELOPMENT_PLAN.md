@@ -4028,3 +4028,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - [x] Invoke an external member with an omitted Optional [in] parameter and verify the dispatch slot carries Missing plus the declared default value and optional/default metadata.
 - [ ] Verify under Go 1.23 in CI or a local environment; workflow lookup had not returned a run at documentation time.
+
+
+## 2026-12-06 — Optional argument holes and named binding
+
+- [x] Add end-to-end coverage for an omitted first Optional parameter followed by a supplied second parameter, both positionally (`host.Combine(, 12)`) and by name (`host.Combine second:=12`).
+- [ ] Verify parser, binder, and dispatch behavior under Go 1.23; no local test execution is available in this session.
