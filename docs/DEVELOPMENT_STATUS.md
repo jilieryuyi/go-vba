@@ -14284,3 +14284,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Injected a first-call Release panic to verify the acquired interface reference remains owned by the call scope and is retried on `scope.Close()`. The test also checks both temporary VARIANTs are cleared exactly once and Close remains idempotent.
 - Test commit: `702d239b`; devlog commit: `22bd6e0456ce2000f74dd01dfcc1c4f63ac9eb3e`.
 - This is regression coverage of existing rollback behavior, not a production-code change. Windows/amd64 execution remains pending.
+
+## 2026-12-07 continuation — nested mixed COM-reference rollback
+
+- Added a Windows/amd64 regression test for an outer SAFEARRAY containing a `VT_DISPATCH`, a nested SAFEARRAY containing a `VT_UNKNOWN`, and a final unsupported element that forces partial-decode rollback.
+- Injected independent first-Release failures for both objects. The test asserts both obligations are retried by the scope, all three temporary VARIANTs are cleared once, and repeated Close is idempotent.
+- Test commit: `84ee1a10`; devlog: `docs/DEVLOG_2026-12-07_NESTED_MIXED_COM_ROLLBACK.md` (commit `ae1dfd232482fee1bcb66e1e52a6755a50bd7354`).
+- This is regression coverage only; no production-code change. Windows/amd64 execution remains pending, and no test pass is claimed.
+
