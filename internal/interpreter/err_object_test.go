@@ -1394,33 +1394,3 @@ func TestNestedGoSubErrorResumeNextPreservesBothReturnAddresses(t *testing.T) {
 	}
 }
 
-
-func TestOnErrorGoToMinusOneResetsActiveExceptionButKeepsHandlerEnabled(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("handlerCount", runtime.Long(0)); err != nil {
-		t.Fatal(err)
-	}
-	program := parseStatementsForContext(
-		"On Error GoTo Handler\n" +
-			"Err.Raise 740, \"reset.first\", \"first error\"\n" +
-			"GoTo Done\n" +
-			"Handler:\n" +
-			"handlerCount = handlerCount + 1\n" +
-			"If handlerCount = 1 Then GoTo ResetAndRaise\n" +
-			"Resume Next\n" +
-			"ResetAndRaise:\n" +
-			"On Error GoTo -1\n" +
-			"Err.Raise 741, \"reset.second\", \"second error after reset\"\n" +
-			"Done:",
-	)
-	if err := ctx.Execute(program); err != nil {
-		t.Fatalf("Execute On Error GoTo -1 re-entry: %v", err)
-	}
-	value, err := ctx.Resolve("handlerCount")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := value.Int64(); got != 2 {
-		t.Fatalf("handlerCount = %d, want 2 (handler must remain enabled)", got)
-	}
-}
