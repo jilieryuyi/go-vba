@@ -27,6 +27,7 @@ type AutomationDispatchReferenceSet struct {
 	ByArgument []*AutomationDispatchReferenceBinding
 	bindings   []*AutomationDispatchReferenceBinding
 	closed     bool
+	compensationPending []*AutomationDispatchReferenceBinding
 }
 
 // BindAutomationDispatchReferences snapshots caller-owned ByRef arguments
@@ -146,12 +147,36 @@ func (s *AutomationDispatchReferenceSet) Discard() error {
 	return nil
 }
 
+// RetryCompensation retries caller-storage restorations that failed during
+// WriteBack. The set remains closed to further writes; only failed restoration
+// callbacks are retried. It is safe to call repeatedly after transient errors.
+func (s *AutomationDispatchReferenceSet) RetryCompensation() error {
+	if s == nil {
+		return fmt.Errorf("Automation dispatch reference set is nil")
+	}
+	if !s.closed {
+		return fmt.Errorf("Automation dispatch reference set has not completed WriteBack")
+	}
+	var failures []*AutomationDispatchReferenceBinding
+	var result error
+	for i := len(s.compensationPending) - 1; i >= 0; i-- {
+		binding := s.compensationPending[i]
+		if err := binding.Reference.Write(binding.initial.Clone()); err != nil {
+			result = errors.Join(result, fmt.Errorf("retry restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
+			failures = append(failures, binding)
+		}
+	}
+	s.compensationPending = failures
+	return result
+}
+
 func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatchReferenceBinding, cause error) error {
 	var rollbackErrors []error
 	for i := len(written) - 1; i >= 0; i-- {
 		binding := written[i]
 		if err := binding.Reference.Write(binding.initial.Clone()); err != nil {
 			rollbackErrors = append(rollbackErrors, fmt.Errorf("restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
+			s.compensationPending = append(s.compensationPending, binding)
 		}
 	}
 	if len(rollbackErrors) == 0 {
