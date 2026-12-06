@@ -71,6 +71,19 @@ func objectIdentity(value Object) (objectIdentityKey, error) {
 		if err != nil {
 			return objectIdentityKey{}, err
 		}
+		// A transparent view must resolve to a concrete object identity.
+		// Treating a nil result as the zero identity would make unrelated
+		// broken views compare equal to one another.
+		if next == nil {
+			return objectIdentityKey{}, ErrNotComparable
+		}
+		nextValue := reflect.ValueOf(next)
+		switch nextValue.Kind() {
+		case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+			if nextValue.IsNil() {
+				return objectIdentityKey{}, ErrNotComparable
+			}
+		}
 		value = next
 	}
 }
