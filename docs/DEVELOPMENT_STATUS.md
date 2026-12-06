@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — Type Library cache load coalescing
+
+- `CachingProvider` now coalesces concurrent misses for the same Type Library identity and cache generation into one underlying provider load; each caller still receives an isolated clone.
+- Waiters can cancel independently. `Invalidate`/`Clear` generation fencing prevents stale in-flight loads from repopulating or overwriting newer cache state. Errors and invalid snapshots remain uncached.
+- Added `TestCachingProviderCoalescesConcurrentMisses` with a blocked leader and deterministic follower-join synchronization.
+- Commits: `2eda4ed6` (single-flight implementation), `b6cee50c` (contract comment), `98a1be14` (concurrency regression), `08b30640` (bounded test wait), `5b67d4f6` (devlog).
+- Not execution-verified. No Go test/race/vet result is claimed; recent Actions runner allocation failures remain the verification blocker.
+- Next: add a waiter-cancellation regression, then return to the Host indexed-property l-value panic-unwind and cleanup-retry chain recorded below.
+
+---
+
 ## 2026-12-06 continuation — UDT field ByRef panic unwind
 
 - Added `TestNestedUDTFieldByRefMutationSurvivesHostPanicUnwind`: a nested UDT field is passed through two ByRef procedure frames, mutated, then a Host callback panics. The test asserts the caller's field retains the committed write and interpreter call state is restored.
