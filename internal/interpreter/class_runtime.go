@@ -146,20 +146,20 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	}
 	seenInterfaces := make(map[string]bool)
 	for _, interfaceName := range module.Implements {
-		interfaceKey := normalizeIdentifier(interfaceName)
-		if interfaceKey == "" || seenInterfaces[interfaceKey] {
+		contract, err := c.resolveImplementedInterface(interfaceName)
+		if err != nil {
+			return fmt.Errorf("%w: %s implements %s: %v", ErrInvalidInterfaceImplementation, module.Name, interfaceName, err)
+		}
+		identity := classDefinitionIdentityKey(contract.projectIdentity, contract.module.Name)
+		if identity == "" || seenInterfaces[identity] {
 			return fmt.Errorf("%w: duplicate or empty interface %q in %s", ErrInvalidInterfaceImplementation, interfaceName, module.Name)
 		}
-		seenInterfaces[interfaceKey] = true
-		contract := c.classes[interfaceKey]
-		if contract == nil {
-			return fmt.Errorf("%w: interface class %s is not registered", ErrInvalidInterfaceImplementation, interfaceName)
-		}
+		seenInterfaces[identity] = true
 		if err := validateInterfaceImplementation(module.Name, definition, contract); err != nil {
 			return err
 		}
 		definition.implements = append(definition.implements, contract.module.Name)
-		definition.implementsIdentities = append(definition.implementsIdentities, classDefinitionIdentityKey(contract.projectIdentity, contract.module.Name))
+		definition.implementsIdentities = append(definition.implementsIdentities, identity)
 	}
 	defaultMember, err := resolveClassDefaultMember(module.Name, module.Attributes, definition.procedures)
 	if err != nil {
@@ -909,6 +909,34 @@ func (o *classInstance) ImplementsVBATypeIdentity(identity string) bool {
 // Class declaration in its owning VBA project.
 func classDefinitionIdentityKey(projectIdentity, className string) string {
 	return strings.TrimSpace(projectIdentity) + "::" + normalizeIdentifier(className)
+}
+
+// resolveImplementedInterface resolves a local interface name or a
+// project-qualified alias path such as BridgeAlias.OwnerAlias.IReader.
+func (c *EvaluationContext) resolveImplementedInterface(reference string) (*classDefinition, error) {
+	if c == nil {
+		return nil, ErrInvalidInterfaceImplementation
+	}
+	parts := strings.Split(strings.TrimSpace(reference), ".")
+	if len(parts) == 0 || parts[len(parts)-1] == "" {
+		return nil, ErrInvalidInterfaceImplementation
+	}
+	name := normalizeIdentifier(parts[len(parts)-1])
+	var target *EvaluationContext
+	if len(parts) == 1 {
+		target = c
+	} else {
+		var err error
+		target, err = c.resolveReferencedProjectPath(parts[:len(parts)-1])
+		if err != nil {
+			return nil, err
+		}
+	}
+	contract := target.classes[name]
+	if contract == nil || contract.module == nil || contract.module.Kind != ast.ClassModule {
+		return nil, fmt.Errorf("interface Class %s is not registered in the referenced project", reference)
+	}
+	return contract, nil
 }
 
 // RegisterClassModuleWithIdentity registers a Class Module under an explicit
