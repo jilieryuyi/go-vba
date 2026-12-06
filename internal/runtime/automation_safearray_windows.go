@@ -207,10 +207,10 @@ func (array *NativeAutomationSafeArray) Len() int {
 		return 0
 	}
 	total, err := arrayElementCount(bounds)
-	if err != nil || total > int64(^uint(0)>>1) {
+	if err != nil {
 		return 0
 	}
-	return int(total)
+	return total
 }
 
 // Element copies one VARIANT element using row-major coordinates.
@@ -226,7 +226,7 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 	if err != nil {
 		return AutomationValue{}, fmt.Errorf("invalid SAFEARRAY bounds: %w", err)
 	}
-	if flatIndex < 0 || int64(flatIndex) >= total {
+	if flatIndex < 0 || flatIndex >= total {
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY element index %d is out of range", flatIndex)
 	}
 	indices := safeArrayIndices(flatIndex, bounds)
