@@ -22,6 +22,8 @@ type UDTFieldDescriptor struct {
 	Name                  string
 	Index                 int
 	Type                  ResolvedType
+	TypeResolved          bool
+	ResolutionError       string
 	StorageKind           UDTFieldStorageKind
 	Array                 *ArrayTypeDescriptor
 	FixedLength           bool
@@ -33,8 +35,12 @@ func (f UDTFieldDescriptor) Validate() error {
 	if normalizeName(f.Name) == "" {
 		return fmt.Errorf("%w: UDT field name is empty", ErrInvalidTypeIdentity)
 	}
-	if err := f.Type.Validate(); err != nil {
-		return fmt.Errorf("UDT field %q: %w", f.Name, err)
+	if f.TypeResolved {
+		if err := f.Type.Validate(); err != nil {
+			return fmt.Errorf("UDT field %q: %w", f.Name, err)
+		}
+	} else if f.ResolutionError == "" {
+		return fmt.Errorf("%w: UDT field %q has neither a resolved type nor a resolution error", ErrInvalidTypeIdentity, f.Name)
 	}
 	if f.StorageKind > UDTFieldStorageDynamicArray {
 		return fmt.Errorf("%w: UDT field %q has unknown storage kind", ErrInvalidTypeIdentity, f.Name)
@@ -221,26 +227,37 @@ func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declarat
 	for index, field := range declaration.Fields {
 		if field == nil { continue }
 		resolved := ResolvedType{Name: "Variant", Kind: VariantType}
-		var err error
+		typeResolved := true
+		var resolutionError string
 		if field.Type != nil {
-			resolved, err = scopes.ResolveTypeReference(moduleName, field.Type)
-			if err != nil { return nil, fmt.Errorf("field %q type %q: %w", field.Name, field.Type.Name, err) }
+			var resolveErr error
+			resolved, resolveErr = scopes.ResolveTypeReference(moduleName, field.Type)
+			if resolveErr != nil {
+				typeResolved = false
+				resolutionError = resolveErr.Error()
+			}
 		}
 		descriptor := UDTFieldDescriptor{
-			Name: field.Name, Index: index, Type: resolved,
-			StorageKind: UDTFieldStorageInline,
+			Name: field.Name, Index: index, Type: resolved, TypeResolved: typeResolved,
+			ResolutionError: resolutionError, StorageKind: UDTFieldStorageInline,
 			FixedLength: field.Type != nil && field.Type.FixedLength != nil,
 		}
 		if field.Type != nil { descriptor.FixedLengthExpression = field.Type.FixedLength }
 		if field.IsArray {
 			arrayType, arrayErr := scopes.ResolveArrayTypeDescriptor(moduleName, field)
-			if arrayErr != nil { return nil, fmt.Errorf("field %q array: %w", field.Name, arrayErr) }
-			descriptor.Array = &arrayType
-			descriptor.Type = arrayType.Element
-			if arrayType.Dynamic {
-				descriptor.StorageKind = UDTFieldStorageDynamicArray
+			if arrayErr != nil {
+				descriptor.StorageKind = UDTFieldStorageUnknown
+				if descriptor.ResolutionError == "" { descriptor.ResolutionError = arrayErr.Error() }
+				descriptor.TypeResolved = false
 			} else {
-				descriptor.StorageKind = UDTFieldStorageFixedArray
+				descriptor.Array = &arrayType
+				descriptor.Type = arrayType.Element
+				descriptor.TypeResolved = true
+				if arrayType.Dynamic {
+					descriptor.StorageKind = UDTFieldStorageDynamicArray
+				} else {
+					descriptor.StorageKind = UDTFieldStorageFixedArray
+				}
 			}
 		}
 		if err := descriptor.Validate(); err != nil { return nil, err }
