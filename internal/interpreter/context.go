@@ -73,6 +73,7 @@ type resumeExecutionState struct {
 // so Resume Next must restore the nested tail before advancing that loop.
 type resumeContinuationError struct {
 	cause     error
+	line      int
 	remaining []ast.Statement
 	retry     []ast.Statement
 	withStack     []runtime.Variant
@@ -5019,7 +5020,11 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		}
 		err = MapExecutionError(err)
 		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.projectExecution.snapshot())
-		c.recordRuntimeErrorAt(err, statement.GetSpan().Start.Line)
+		line := statement.GetSpan().Start.Line
+		if nestedContinuation != nil && nestedContinuation.line > 0 {
+			line = nestedContinuation.line
+		}
+		c.recordRuntimeErrorAt(err, line)
 		if c.resumeNext {
 			pc++
 			continue
@@ -5042,7 +5047,11 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 					} else {
 						retry = append(retry, remaining...)
 					}
-					return &resumeContinuationError{cause: err, remaining: remaining, retry: retry}
+					line := statement.GetSpan().Start.Line
+					if nestedContinuation != nil && nestedContinuation.line > 0 {
+						line = nestedContinuation.line
+					}
+					return &resumeContinuationError{cause: err, line: line, remaining: remaining, retry: retry}
 				}
 				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.errorLabel, err)
 			}
