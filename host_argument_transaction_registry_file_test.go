@@ -199,3 +199,39 @@ func TestFileHostArgumentTransactionRegistryConcurrentReserve(t *testing.T) {
 		t.Fatalf("creator count = %d, want 1", got)
 	}
 }
+
+
+func TestFileHostArgumentTransactionRegistryInstancesShareFreshState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.json")
+	first, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := OpenFileHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := newRegistryTestID(t, "two-file-registry-instances")
+	if _, created, err := first.Reserve("workbook", id, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("first Reserve created=%v err=%v", created, err)
+	}
+	// The second instance was opened before the reservation. It must reload
+	// under the shared canonical-path lock instead of returning stale state.
+	got, err := second.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("second instance Get = (%+v, %v)", got, err)
+	}
+	again, created, err := second.Reserve("workbook", id, registryTestFingerprint)
+	if err != nil || created || again != got {
+		t.Fatalf("second duplicate Reserve = (%+v, %v, %v)", again, created, err)
+	}
+	decided, err := second.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refreshed, err := first.Get("workbook", id, registryTestFingerprint)
+	if err != nil || refreshed != decided {
+		t.Fatalf("first instance did not observe second instance update: (%+v, %v), want %+v", refreshed, err, decided)
+	}
+}
