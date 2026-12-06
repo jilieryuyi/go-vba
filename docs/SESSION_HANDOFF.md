@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — Exit Function with active GoSub/For Each continuation
+
+- Added `TestExitFunctionFromErrorHandlerUnwindsGoSubInsideForEach`, complementing the Exit Sub regression with Function return-value preservation.
+- It asserts the assigned Function result survives Exit Function in the handler; suspended GoSub/Return and For Each continuations are abandoned; caller execution resumes; no handler/call frame leaks remain.
+- Test commit: `3e5d8a88a33c903dbf10ca015e033ef7774c449f`; devlog commit recorded separately.
+- CI remains unverified until a runner actually executes the Go 1.23 jobs; recent Actions failures still provide no usable test logs.
+
+---
+
 ## 2026-12-06 continuation — Exit Sub unwinds GoSub and loop continuations
 
 - Added source-level regression `TestExitSubFromErrorHandlerUnwindsGoSubInsideForEach`: a trappable error raised in a GoSub target inside For Each is handled by the procedure handler, which exits the Sub.
