@@ -172,7 +172,11 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	if current.State == HostArgumentTransactionResolutionCommitDecided {
 		current.CommitDecisionRecorded = true
 	}
-	if next == HostArgumentTransactionResolutionCommitDecided {
+	if next == HostArgumentTransactionResolutionCommitDecided ||
+		next == HostArgumentTransactionResolutionCommitted {
+		// A committed outcome necessarily proves that publication occurred;
+		// keep the monotonic decision marker true even when recovering from
+		// Unknown whose earlier history was not available to this process.
 		current.CommitDecisionRecorded = true
 	}
 	if next == HostArgumentTransactionResolutionAborted && current.CommitDecisionRecorded {
