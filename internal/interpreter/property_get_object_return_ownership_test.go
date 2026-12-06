@@ -783,3 +783,109 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefNormalReturn(t *testing.T) 
 		t.Fatalf("normal nested ByRef return left unbalanced references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
+
+// Replacing a Property Get temporary through a nested ByRef call on the
+// normal return path must update only the temporary slot. The property's
+// backing field must retain its original object and the replacement must not
+// escape the temporary argument's lifetime.
+func TestIndexedPropertySetGetterTemporaryNestedByRefReplacementNormalReturn(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
+	factoryModule := &ast.Module{
+		Name: "IndexedByRefReplaceFactory",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue")},
+			&ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set mValue = newValue")},
+		},
+	}
+	helpers := &ast.Module{
+		Name: "IndexedByRefReplaceHelpers",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "ReplaceIndexedValue",
+				Parameters: []*ast.Parameter{{Name: "target", Type: objectType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set target = replacementObject"),
+			},
+		},
+	}
+	sinkModule := &ast.Module{
+		Name: "IndexedByRefReplaceSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}, {Name: "newValue", Type: objectType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("ReplaceIndexedValue newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{factoryModule, sinkModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+	if err := ctx.RegisterModule(helpers); err != nil {
+		t.Fatalf("register helpers: %v", err)
+	}
+	originalState := &environmentOwnedObjectState{}
+	replacementState := &environmentOwnedObjectState{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: originalState})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	if err := ctx.DeclareVariable("replacementObject", runtime.ObjectValue(&environmentOwnedObject{state: replacementState})); err != nil {
+		t.Fatalf("declare replacement object: %v", err)
+	}
+	factory, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefReplaceFactory"))
+	if err != nil {
+		t.Fatalf("create factory: %v", err)
+	}
+	sink, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefReplaceSink"))
+	if err != nil {
+		t.Fatalf("create sink: %v", err)
+	}
+	if err := ctx.DeclareVariable("factory", factory); err != nil {
+		t.Fatalf("declare factory: %v", err)
+	}
+	if err := ctx.DeclareVariable("sink", sink); err != nil {
+		t.Fatalf("declare sink: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = sourceObject")); err != nil {
+		t.Fatalf("initialize factory: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set sink.Child(1) = factory.Value")); err != nil {
+		t.Fatalf("execute indexed setter with nested ByRef replacement: %v", err)
+	}
+
+	if live := originalState.clones - originalState.releases; live != 2 {
+		t.Fatalf("original references after normal setter return = %d (AddRef=%d Release=%d); want source + factory field", live, originalState.clones, originalState.releases)
+	}
+	if live := replacementState.clones - replacementState.releases; live != 1 {
+		t.Fatalf("replacement references after normal setter return = %d (AddRef=%d Release=%d); want source only", live, replacementState.clones, replacementState.releases)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("factory.Value"))
+	if err != nil {
+		t.Fatalf("read factory property after nested ByRef replacement: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read factory property object: %v", err)
+	}
+	owned, ok := object.(*environmentOwnedObject)
+	if !ok || owned.state != originalState {
+		t.Fatalf("factory.Value object = %T; want original backing object", object)
+	}
+	if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+		t.Fatalf("release factory getter result: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if originalState.clones != originalState.releases {
+		t.Fatalf("original object references unbalanced: AddRef=%d Release=%d", originalState.clones, originalState.releases)
+	}
+	if replacementState.clones != replacementState.releases {
+		t.Fatalf("replacement object references unbalanced: AddRef=%d Release=%d", replacementState.clones, replacementState.releases)
+	}
+}
