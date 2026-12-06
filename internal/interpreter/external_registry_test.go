@@ -4636,3 +4636,72 @@ func TestExternalMemberRegistrationRejectsMissingQualifiedParameterType(t *testi
 		t.Fatalf("registration error = %v, want missing qualified type diagnostic", err)
 	}
 }
+
+
+func TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers(t *testing.T) {
+	newLibrary := func(guid, name string, dispid int32) *typelib.Library {
+		return &typelib.Library{
+			Identity: typelib.Identity{GUID: guid, Version: "1.0", LCID: "0"},
+			Name: name,
+			Types: []typelib.Type{{
+				Name: "ISharedAutomation", GUID: "{SHARED-INTERFACE-IID}", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{{
+					Name: "Ping", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+					DISPID: dispid, HasDISPID: true,
+				}},
+			}},
+		}
+	}
+	first := newLibrary("{SHARED-LIBRARY-A}", "SharedLibraryA", 101)
+	second := newLibrary("{SHARED-LIBRARY-B}", "SharedLibraryB", 202)
+	identityFor := func(library *typelib.Library) string {
+		typ := library.Types[0]
+		return (typelib.TypeIdentity{Library: library.Identity, GUID: typ.GUID, Name: typ.Name, Kind: typ.Kind}).Key()
+	}
+	firstIdentity, secondIdentity := identityFor(first), identityFor(second)
+
+	for _, register := range []struct {
+		name string
+		run func(*EvaluationContext) error
+	}{
+		{
+			name: "same atomic batch",
+			run: func(ctx *EvaluationContext) error {
+				return ctx.registerExternalTypeLibraries([]*typelib.Library{first, second})
+			},
+		},
+		{
+			name: "separate registration batches",
+			run: func(ctx *EvaluationContext) error {
+				if err := ctx.registerExternalTypeLibraries([]*typelib.Library{first}); err != nil {
+					return err
+				}
+				return ctx.registerExternalTypeLibraries([]*typelib.Library{second})
+			},
+			},
+		},
+	} {
+		t.Run(register.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			if err := register.run(ctx); err != nil {
+				t.Fatalf("register same-named interfaces: %v", err)
+			}
+			for identity, wantDISPID := range map[string]int32{firstIdentity: 101, secondIdentity: 202} {
+				members := ctx.externalMembersByIdentity[identity]
+				if members == nil || members[normalizeIdentifier("Ping")] == nil {
+					t.Fatalf("identity %q has no Ping binding: %#v", identity, members)
+				}
+				bound := members[normalizeIdentifier("Ping")][string(typelib.InvokeMethod)]
+				if bound == nil || bound.Member.DDISPID != wantDISPID {
+					t.Fatalf("identity %q Ping binding = %#v, want DISPID %d", identity, bound, wantDISPID)
+				}
+			}
+			// The name-only map is deliberately first-wins; it must not be
+			// overwritten by the later same-named declaration.
+			legacy := ctx.externalMembers[normalizeIdentifier("ISharedAutomation")][normalizeIdentifier("Ping")][string(typelib.InvokeMethod)]
+			if legacy == nil || legacy.Member.DDISPID != 101 {
+				t.Fatalf("legacy name fallback = %#v, want first declaration DISPID 101", legacy)
+			}
+		})
+	}
+}
