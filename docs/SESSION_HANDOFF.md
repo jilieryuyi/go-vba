@@ -3563,3 +3563,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The paired normal-return replacement test is in commit `c3f7f673`.
 - CI runs for the recent commits continue to terminate before runner allocation (`runner_id=0`, `steps=[]`); no tests have been executed by those runs. Local Go tooling is unavailable in this session, so neither test is claimed as passing.
 - Next: add direct assignment/consumption cases for Property Get temporaries (including nested UDT/array/object graphs), then re-run focused/full/race/vet when CI runners are allocated.
+
+## 2026-12-06 continuation — direct assignment of aggregate Property Get results
+
+- Added `TestPropertyGetVariantArrayAssignmentRetainsNestedObjectOwnership` in commit `7dd6d325`: an array-valued Property Get is assigned directly into a local Variant. The test checks that source, class field, and destination variable own independent object references after the getter temporary has been consumed.
+- Added `TestPropertyGetUDTAssignmentRetainsNestedObjectOwnership` in commit `35287134`, with a nested UDT and object-valued fields. It verifies that direct and nested object leaves survive getter-temporary cleanup and remain independently owned by the destination Variant.
+- Corrected the UDT assertion description in a follow-up commit; the test contains two object leaves, each with source/property/destination ownership.
+- These tests are committed but not yet execution-verified. Confirm actual CI runner allocation and run focused interpreter tests, full tests, race, gofmt, and vet before treating them as passing.
+- Next: cover assignment replacement (destination already owns an aggregate containing objects), including displaced-reference cleanup and failed assignment rollback. Then cover aggregate assignment followed by error unwind and retry.
