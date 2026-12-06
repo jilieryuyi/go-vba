@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"runtime"
 	"syscall"
@@ -89,10 +90,27 @@ func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr
 	runtime.KeepAlive(iid)
 	runtime.KeepAlive(pointer)
 	if int32(uint32(hr)) < 0 {
-		if result != 0 {
-			_ = releaseNativeAutomationInterface(result)
+		queryErr := fmt.Errorf("IUnknown::QueryInterface failed: HRESULT %#x", uint32(hr))
+		if result == 0 {
+			return 0, queryErr
 		}
-		return 0, fmt.Errorf("IUnknown::QueryInterface failed: HRESULT %#x", uint32(hr))
+		var cleanup AutomationResourceScope
+		_, ownErr := cleanup.Own(func() error {
+			return releaseNativeAutomationInterface(result)
+		})
+		if ownErr != nil {
+			return 0, &NativeAutomationQueryInterfaceError{
+				Cause: errors.Join(queryErr, fmt.Errorf("retain unexpected QueryInterface output: %w", ownErr)),
+				Cleanup: &cleanup,
+			}
+		}
+		if cleanupErr := cleanup.Close(); cleanupErr != nil {
+			return 0, &NativeAutomationQueryInterfaceError{
+				Cause: errors.Join(queryErr, fmt.Errorf("release unexpected QueryInterface output: %w", cleanupErr)),
+				Cleanup: &cleanup,
+			}
+		}
+		return 0, queryErr
 	}
 	if result == 0 {
 		return 0, fmt.Errorf("IUnknown::QueryInterface succeeded with NULL interface")
@@ -100,6 +118,31 @@ func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr
 	return result, nil
 }
 
+
+// NativeAutomationQueryInterfaceError reports a failed QueryInterface whose
+// server also returned an unexpected non-NULL pointer that could not be
+// released. Cleanup retains that exact Release obligation for a later retry.
+type NativeAutomationQueryInterfaceError struct {
+	Cause error
+	Cleanup *AutomationResourceScope
+}
+
+func (err *NativeAutomationQueryInterfaceError) Error() string {
+	if err == nil { return "<nil>" }
+	if err.Cleanup != nil { return fmt.Sprintf("%v (unexpected interface Release remains pending)", err.Cause) }
+	return err.Cause.Error()
+}
+
+func (err *NativeAutomationQueryInterfaceError) Unwrap() error {
+	if err == nil { return nil }
+	return err.Cause
+}
+
+// RetryCleanup retries only the unexpected interface pointer Release.
+func (err *NativeAutomationQueryInterfaceError) RetryCleanup() error {
+	if err == nil || err.Cleanup == nil { return nil }
+	return err.Cleanup.Close()
+}
 
 // NativeAutomationInterfaceID is the binary COM GUID used by QueryInterface.
 type NativeAutomationInterfaceID struct {
