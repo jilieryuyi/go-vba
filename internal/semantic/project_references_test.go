@@ -1220,11 +1220,19 @@ func TestResolveImportedUDTArrayFieldBoundsInDeclaringProjectScope(t *testing.T)
 func TestAnalyzeProjectSemanticsBindsTransitiveQualifiedMemberToAST(t *testing.T) {
 	third := referenceProject(t, "BindingThird", "PublicAPI", "ExternalFunc", ast.PublicAccess)
 	second, err := project.New("BindingSecond")
-	if err != nil { t.Fatal(err) }
-	if err := second.AddProjectReference("ThirdAlias", third); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
 	consumer, err := project.New("BindingConsumer")
-	if err != nil { t.Fatal(err) }
-	if err := consumer.AddProjectReference("SecondAlias", second); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
 
 	identifier := &ast.IdentifierExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Name: "SecondAlias"}
 	firstHop := &ast.MemberExpression{NodeBase: ast.NodeBase{Span: testSpan()}, Receiver: identifier, Name: "ThirdAlias"}
@@ -1251,7 +1259,9 @@ func TestAnalyzeProjectSemanticsBindsTransitiveQualifiedMemberToAST(t *testing.T
 	}
 
 	analysis, err := AnalyzeProjectSemantics(consumer)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	binding, ok := analysis.Bindings.Lookup(qualified)
 	if !ok {
 		t.Fatal("qualified AST member has no semantic binding")
@@ -1335,11 +1345,19 @@ func TestProjectReferenceResolverRequiresRebuildAfterNestedReferenceMutation(t *
 
 func TestProjectReferenceResolverPreservesResolverIdentityAcrossCycle(t *testing.T) {
 	first, err := project.New("CycleFirst")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	second, err := project.New("CycleSecond")
-	if err != nil { t.Fatal(err) }
-	if err := first.AddProjectReference("SecondAlias", second); err != nil { t.Fatal(err) }
-	if err := second.AddProjectReference("FirstAlias", first); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.AddProjectReference("FirstAlias", first); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := first.AddModule(&ast.Module{
 		Name: "FirstTypes", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
@@ -1354,16 +1372,24 @@ func TestProjectReferenceResolverPreservesResolverIdentityAcrossCycle(t *testing
 	}, "SecondTypes.bas"); err != nil { t.Fatal(err) }
 
 	root, err := BuildProjectReferenceResolver(first)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	secondResolver, err := root.ReferencedResolver("SecondAlias")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	backToRoot, err := secondResolver.ReferencedResolver("FirstAlias")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if backToRoot != root {
 		t.Fatalf("cycle resolver identity was not reused: got %p, want root %p", backToRoot, root)
 	}
 	rootAgain, err := backToRoot.ReferencedResolver("SecondAlias")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if rootAgain != secondResolver {
 		t.Fatalf("second cycle edge rebuilt resolver: got %p, want %p", rootAgain, secondResolver)
 	}
