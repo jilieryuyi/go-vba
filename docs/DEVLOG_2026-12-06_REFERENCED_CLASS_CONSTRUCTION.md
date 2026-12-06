@@ -23,7 +23,7 @@ The returned object therefore retains the declaring project's EvaluationContext.
 
 Added:
 
-- `TestNewReferencedClassInstanceUsesOwningProjectContext`: creates a class in a third project behind two reference aliases, verifies the returned class instance belongs to the terminal context and project identity, then invokes its public method twice to verify persistent instance state and creates a second instance to verify state isolation.
+- `TestNewReferencedClassInstanceUsesOwningProjectContext`: creates a class in a third project behind two reference aliases, verifies the returned class instance belongs to the terminal context and project identity, then exercises Property Let/Get through the consumer context, invokes the public method twice to verify persistent instance state, and creates a second instance to verify state isolation.
 - `TestNewReferencedClassInstanceRejectsMissingAliasAndPrivateModule`: verifies missing aliases and `Option Private Module` are rejected.
 - The runtime test now evaluates `New SecondAlias.ThirdAlias.Widget` from source.
 - `TestAnalyzeProjectSemanticsBindsTransitiveQualifiedNewClassExpression`: verifies the `NewExpression` binds to the terminal project's exposed Class symbol.
