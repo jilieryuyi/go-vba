@@ -3546,3 +3546,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `TestIndexedPropertySetGetterTemporaryNestedByRefNormalReturn` in commit `7993c132`. This pairs with the exceptional-unwind test: nested ByRef clears the Property Get temporary and returns normally. The backing field remains object-valued; temporary references are released; final AddRef/Release counts balance.
 - CI execution remains unverified until Actions runners are allocated; previous jobs failed before any steps ran.
 - Next: check whether the two paired tests compile and run when runner service recovers; then extend coverage to nested helper mutation/replacement of the ByRef slot rather than only assigning Nothing.
+
+## 2026-12-06 continuation — nested ByRef replacement on normal return
+
+- Added `TestIndexedPropertySetGetterTemporaryNestedByRefReplacementNormalReturn` in commit `c3f7f673`.
+- The indexed Property Set receives an object-valued Property Get temporary by ByRef and forwards it to a nested helper that replaces the slot with a different object before returning normally.
+- Assertions verify the original factory backing field remains unchanged, the replacement does not escape the temporary ByRef argument lifetime, both object reference graphs balance after context close, and the caller can still read the original object.
+- No local Go test/gofmt/race/vet execution was available. The latest Actions run must be checked for actual runner allocation and execution; no pass is claimed.
+- Next: cover the same nested ByRef replacement followed by a VBA error, including Resume Next, cleanup of the replacement temporary, preservation of the original field, and a valid retry without stale argument/frame state.
