@@ -3,6 +3,8 @@
 package runtime
 
 import (
+	"encoding/binary"
+	"runtime"
 	"strings"
 	"testing"
 	"unsafe"
@@ -168,4 +170,81 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeFailureKeepsSourceOwnedB
 	if destroyCalls != 0 {
 		t.Fatalf("source SAFEARRAY destroyed %d times during partial decode; outer result VARIANT remains owner", destroyCalls)
 	}
+}
+
+
+func TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	const sourcePointer = uintptr(0x995500)
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	objectPointer := uintptr(unsafe.Pointer(&object[0]))
+	safeArrayGetDimCall = func(got uintptr) (uintptr, uintptr) {
+		if got != sourcePointer { t.Errorf("SafeArrayGetDim pointer=%#x, want %#x", got, sourcePointer) }
+		return 1, 0
+	}
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 1
+		return 0
+	}
+	getCalls := 0
+	safeArrayGetElementCall = func(got, _ uintptr, output uintptr) uintptr {
+		if got != sourcePointer { t.Errorf("SafeArrayGetElement pointer=%#x, want %#x", got, sourcePointer) }
+		getCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		if getCalls == 1 {
+			layout.vt = uint16(AutomationVTDispatch)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(objectPointer))
+		} else {
+			layout.vt = 0x7fff
+		}
+		return 0
+	}
+	addRefs, releaseAttempts, clearCalls := 0, 0, 0
+	nativeCOMAddRefCall = func(function, got uintptr) uintptr {
+		if function != 2 || got != objectPointer { t.Errorf("AddRef(function=%#x, pointer=%#x), want (2, %#x)", function, got, objectPointer) }
+		addRefs++
+		return 2
+	}
+	nativeCOMReleaseCall = func(function, got uintptr) {
+		if function != 3 || got != objectPointer { t.Errorf("Release(function=%#x, pointer=%#x), want (3, %#x)", function, got, objectPointer) }
+		releaseAttempts++
+		if releaseAttempts == 1 { panic("injected transient COM Release failure") }
+	}
+	variantClearCall = func(address uintptr) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+
+	var scope AutomationResourceScope
+	_, err := automationValueFromNativeSafeArray(sourcePointer, &scope)
+	if err == nil || !strings.Contains(err.Error(), "not yet supported") {
+		t.Fatalf("decode error=%v, want unsupported second element VARTYPE", err)
+	}
+	if getCalls != 2 { t.Fatalf("SafeArrayGetElement calls=%d, want 2", getCalls) }
+	if addRefs != 1 { t.Fatalf("COM AddRef calls=%d, want 1", addRefs) }
+	if releaseAttempts != 1 { t.Fatalf("Release attempts before scope Close=%d, want 1", releaseAttempts) }
+	if clearCalls != 0 { t.Fatalf("temporary VARIANT cleared before scope Close %d times, want 0", clearCalls) }
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close should retry COM Release and clear temporary VARIANT: %v", err) }
+	if releaseAttempts != 2 { t.Fatalf("total COM Release attempts=%d, want 2", releaseAttempts) }
+	if clearCalls != 1 { t.Fatalf("temporary VariantClear calls=%d, want exactly 1", clearCalls) }
+	if err := scope.Close(); err != nil { t.Fatalf("idempotent scope Close: %v", err) }
+	if releaseAttempts != 2 || clearCalls != 1 { t.Fatalf("cleanup repeated: Release=%d VariantClear=%d", releaseAttempts, clearCalls) }
+	runtime.KeepAlive(object)
+	runtime.KeepAlive(vtable)
 }
