@@ -197,12 +197,15 @@ func TestAutomationResourceSameScopeTransferRejectsClosingScope(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var scope AutomationResourceScope
-	resource, err := scope.Own(func() error {
+	resource, err := scope.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.Own(func() error {
 		close(started)
 		<-release
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
 	closeDone := make(chan error, 1)
