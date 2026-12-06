@@ -10,7 +10,7 @@ import (
 
 func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	ctx.handlerActive = true
+	ctx.resumeState.handlerActive = true
 	ctx.resumeState.index = 0
 
 	pending := ast.Statement(&ast.OnErrorStatement{Mode: ast.OnErrorResumeNext})
@@ -42,7 +42,7 @@ func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 
 func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	ctx.handlerActive = true
+	ctx.resumeState.handlerActive = true
 	ctx.resumeState.index = 0
 
 	pending := ast.Statement(&ast.OnErrorStatement{Mode: ast.OnErrorResumeNext})
@@ -69,7 +69,7 @@ func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
 	if loopContinuationCalled {
 		t.Fatal("Resume label executed a loop continuation instead of jumping to its target")
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("successful Resume label left the error handler active")
 	}
 }
