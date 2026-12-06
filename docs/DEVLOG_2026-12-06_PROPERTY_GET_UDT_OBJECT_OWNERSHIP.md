@@ -121,3 +121,6 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - `59c4646c` lets valid array/UDT assignments proceed even when an earlier deferred release still fails. The cleanup error remains visible; replacement ownership is acquired before the new value is committed. Retain failure leaves the current value unchanged and joins any pending cleanup error.
 - `0089dc2d` adds a regression test covering repeated transient release failures while assignments continue, followed by successful cleanup recovery.
 - Latest workflow: 47644191319 completed/failure. Test execution remains unverified because job step output is unavailable.
+
+
+- `884b567d` clarifies that a pending-cleanup error returned after a valid array/UDT assignment explicitly states that the replacement is already committed. This avoids callers mistaking a cleanup warning for an atomic assignment rollback.
