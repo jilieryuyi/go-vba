@@ -525,3 +525,22 @@ func (r *ProjectReferenceResolver) importScope(parent *Scope) *Scope {
 func projectReferenceAliasSymbol(alias string) *Symbol {
 	return &Symbol{Name: alias, Kind: ProjectReferenceSymbol}
 }
+
+// ResolveQualifiedTypeReference resolves a parsed project-qualified Type
+// reference. The parser stores aliases in traversal order; the two-part
+// Alias.Class form uses the class name as its module name, while longer forms
+// explicitly name the declaration module (Alias.Module.Type).
+func (r *ProjectReferenceResolver) ResolveQualifiedTypeReference(reference *ast.TypeReference) (ResolvedType, error) {
+	if reference == nil || len(reference.ProjectAliases) == 0 {
+		return ResolvedType{}, fmt.Errorf("%w: missing qualified project type path", ErrInvalidTypeTarget)
+	}
+	moduleName := reference.ModuleName
+	if moduleName == "" {
+		if len(reference.ProjectAliases) != 1 {
+			return ResolvedType{}, fmt.Errorf("%w: class shorthand requires exactly one project alias", ErrInvalidTypeTarget)
+		}
+		moduleName = reference.Name
+	}
+	return r.ResolveQualifiedTypePath(reference.ProjectAliases, moduleName, reference.Name)
+}
+
