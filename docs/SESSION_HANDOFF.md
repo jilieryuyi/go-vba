@@ -4527,3 +4527,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: canonical ID validation `996650d1`; validation test `eb4553b4`; registry hardening `860f95e6`; zero-value/token test `849ca9a6`.
 - Registry core commits: implementation `868ca70e`, type-name correction `6e817369`, concurrency/state tests `e9673e93`, protocol docs `b5b0a111`.
 - No local Go test or race-detector result is claimed. Durable persistence and invocation integration remain unimplemented.
+
+
+## 2026-12-07 continuation — registry-backed recovery resolver
+
+- Added `HostArgumentTransactionRegistryResolver`, which adapts any `HostArgumentTransactionOperationRegistry` to the read-only `HostArgumentTransactionRecovery` interface.
+- Resolver checks nil dependencies, respects context cancellation, and performs exact domain/OperationID/Fingerprint lookup. It cannot execute VBA, begin transactions, stage, commit, or replay Host writes.
+- Added tests for exact state resolution, missing records, canceled contexts, and nil registry construction.
+- Updated recovery protocol status to distinguish implemented API primitives from still-unimplemented durable recovery; corrected the resolution example to use the typed OperationID.
+- Commits: resolver `abdca794`; resolver tests `154115c8`; recovery docs `<DOC>`.
+- Not yet wired into Session or automatically installed on coordinators. No durable registry, idempotent Begin/Commit, or crash-safe publication exists.
+- No local Go test/race/vet execution is claimed; CI result must be checked separately.
