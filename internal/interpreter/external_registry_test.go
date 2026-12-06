@@ -365,6 +365,16 @@ type coclassFactoryTestObject struct {
 func (o *coclassFactoryTestObject) VBATypeName() string { return o.typeName }
 func (o *coclassFactoryTestObject) ImplementsVBAType(name string) bool { return strings.EqualFold(name, o.typeName) }
 
+type multiInterfaceCoclassFactoryTestObject struct {
+	typeName string
+	interfaces map[string]bool
+}
+
+func (o *multiInterfaceCoclassFactoryTestObject) VBATypeName() string { return o.typeName }
+func (o *multiInterfaceCoclassFactoryTestObject) ImplementsVBAType(name string) bool {
+	return o.interfaces[normalizeIdentifier(name)]
+}
+
 func TestRegisterTypeLibraryCoClassFactorySupportsNameCLSIDAndProgID(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{COCLASS-FACTORY-LIB}", Version: "1.0", LCID: "0"},
@@ -4341,7 +4351,10 @@ func TestCoClassFactoryActivationCarriesAdditionalAndSourceInterfaceIdentities(t
 			!activation.SourceInterfaces[0].Source {
 			t.Fatalf("source interface metadata = %#v", activation.SourceInterfaces)
 		}
-		return &coclassFactoryTestObject{typeName: "IPrimary"}, nil
+		return &multiInterfaceCoclassFactoryTestObject{
+			typeName: "IPrimary",
+			interfaces: map[string]bool{"iprimary": true, "isecondary": true},
+		}, nil
 	}); err != nil {
 		t.Fatalf("register multi-interface CoClass factory: %v", err)
 	}
