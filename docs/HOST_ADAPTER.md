@@ -169,6 +169,7 @@ return fmt.Errorf("%w: location %q", govba.ErrHostArgumentTransactionConflict, l
 | Array ByRef | 声明元数据与值一致、ReDim/Erase 后元数据同步、补偿恢复 bounds | `host_procedure_repeated_redim_test.go` |
 | Versioned Array | 原子快照、CAS 失败不修改值/元数据、冲突时不使用旧 token 补偿 | `host_procedure_versioned_array_test.go` |
 | Lease | 稳定排序获取、逆序释放、别名只获取一次、panic/error 后继续清理 | `host_argument_lease_test.go` |
+| Array metadata panic + Lease | 元数据回调 panic 转换为结构化错误，并在 VBA 执行前释放已获取 Lease | `TestExternalSessionReleasesArrayLeaseWhenMetadataCallbackPanics` |
 | Capability composition | 同一逻辑 location 的不同 wrapper 可分别提供 Lease 与 Versioned 能力，但必须共享非空 transaction identity | `TestHostProcedureNegotiatesLeaseAndVersionedProviderAcrossDifferentAliases` |
 | Concurrent access | 多个独立 EvaluationContext 访问同一 Host location 时，Lease 必须保护整个 read/execute/write-back 区间 | `TestHostProcedureLeasePreventsLostUpdatesAcrossIndependentContexts`、`TestHostProcedureLeaseProtectsLocationWhenOnlyAliasProvidesLease` |
 | Failure aggregation | primary write、rollback、lease release 的 error/panic 全部可通过 errors.Is/As 追踪；释放不得短路 | `TestHostProcedureReportsInconsistentStorageWhenRollbackAndLeaseReleaseFail`、`TestAcquireHostArgumentLeasesAggregatesMultipleReleaseFailures` |
@@ -230,7 +231,7 @@ _, updated, err := session.InvokePublicProcedureWithHostArguments(
 
 ## 公开 Host Array ByRef 元数据接口
 
-根包新增 `HostArrayArgumentReference` 与 `HostArrayArgumentMetadata`。`ArrayMetadata` 返回当前声明和分配状态：`ElementDefault` 表示元素 Variant 子类型/声明载体，`Bounds` 使用闭区间，空 bounds 表示尚未分配的动态数组；`Fixed`、Enum/UDT `ElementTypeIdentity` 及对象元素类型身份用于声明校验。`Clone` 会复制 bounds 与 Value payload，桥接器还会验证元数据结构。 `ArrayMetadata` 回调若 panic，公开适配层会转换为 `HostArgumentCapabilityPanicError`（capability 为 `array metadata`），保留原始 panic payload，避免预检阶段 panic 逃逸。
+根包新增 `HostArrayArgumentReference` 与 `HostArrayArgumentMetadata`。`ArrayMetadata` 返回当前声明和分配状态：`ElementDefault` 表示元素 Variant 子类型/声明载体，`Bounds` 使用闭区间，空 bounds 表示尚未分配的动态数组；`Fixed`、Enum/UDT `ElementTypeIdentity` 及对象元素类型身份用于声明校验。`Clone` 会复制 bounds 与 Value payload，桥接器还会验证元数据结构。 `ArrayMetadata` 回调若 panic，公开适配层会转换为 `HostArgumentCapabilityPanicError`（capability 为 `array metadata`），保留原始 panic payload，避免预检阶段 panic 逃逸。 数组元数据预检发生在 Lease 获取之后；因此回调错误或 panic 必须沿调用错误路径返回，并由 invocation defer 释放 Lease。公开回归测试覆盖了这一顺序，同时确认此时尚未读取或写回数组值。
 
 当前已公开 `HostArrayArgumentReferenceIdentity`（要求 `ArrayStorageIdentity()` 与 ByRef identity 为同一个非空值）和 `VersionedHostArrayArgumentReference`。后者通过 `ReadArrayWithMetadataAndVersion` 原子读取值、元数据与版本 token，并通过 `CompareAndWriteArray` 原子替换；token 必须非空，任何非 nil 错误都必须保证本次调用未修改值与元数据。数组基础能力、数组身份、数组版本快照/CAS 已在数组专用适配器中组合，且保留内部解释器所需的接口方法集。
 
