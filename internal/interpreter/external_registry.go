@@ -909,10 +909,19 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
 	registeredLibraries := make(map[string]*typelib.Library)
+	registeredTypeDefinitions := make(map[string]typelib.Type, len(c.externalTypeDefinitionsByIdentity))
+	for identity, definition := range c.externalTypeDefinitionsByIdentity {
+		registeredTypeDefinitions[identity] = *definition.Clone()
+	}
 	for _, library := range libraries {
 		registeredLibraries[library.Identity.Key()] = library
 		for typeIndex := range library.Types {
 			externalType := &library.Types[typeIndex]
+			identity := (typelib.TypeIdentity{Library: library.Identity, GUID: externalType.GUID, Name: externalType.Name, Kind: externalType.Kind}).Key()
+			if _, exists := registeredTypeDefinitions[identity]; exists {
+				return fmt.Errorf("external type library registration: type identity %s is already registered", identity)
+			}
+			registeredTypeDefinitions[identity] = *externalType.Clone()
 		}
 	}
 	typeIdentityFor := func(target *typelib.Type) string {
@@ -932,46 +941,29 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		return ""
 	}
 	resolveInterfaceReference := func(declaring *typelib.Library, reference typelib.TypeReference, ownerName string) (*typelib.Type, error) {
-		nameKey := normalizeIdentifier(reference.Name)
-		if nameKey == "" {
-			return nil, fmt.Errorf("external type library registration: %s references an empty interface name", ownerName)
+		resolved, identity, err := resolveRegisteredTypeReference(declaring, reference, registeredTypeDefinitions)
+		if err != nil {
+			return nil, fmt.Errorf("external type library registration: %s: %w", ownerName, err)
 		}
-		if reference.Library == nil {
-			// An unqualified TypeReference is local to the declaring Type
-			// Library. Never resolve it through the batch-wide library index:
-			// doing so would silently create an undeclared cross-library edge.
-			for typeIndex := range declaring.Types {
-				candidate := &declaring.Types[typeIndex]
-				if normalizeIdentifier(candidate.Name) != nameKey {
-					continue
-				}
-				if candidate.Kind != typelib.KindInterface && candidate.Kind != typelib.KindDispatch {
-					return nil, fmt.Errorf("external type library registration: %s references invalid interface %q", ownerName, reference.Name)
-				}
-				return candidate, nil
-			}
-			return nil, fmt.Errorf("external type library registration: %s references missing local interface %q", ownerName, reference.Name)
+		if resolved.Kind != typelib.KindInterface && resolved.Kind != typelib.KindDispatch {
+			return nil, fmt.Errorf("external type library registration: %s references non-interface type %q", ownerName, reference.Name)
 		}
-		libraryKey := reference.Library.Key()
-		declared := false
-		for _, item := range declaring.References {
-			if item.Key() == libraryKey { declared = true; break }
+		libraryIdentity := declaring.Identity
+		if reference.Library != nil {
+			libraryIdentity = *reference.Library
 		}
-		if !declared {
-			return nil, fmt.Errorf("external type library registration: %s references interface %q from undeclared library %q", ownerName, reference.Name, libraryKey)
-		}
-		targetLibrary := registeredLibraries[libraryKey]
+		targetLibrary := registeredLibraries[libraryIdentity.Key()]
 		if targetLibrary == nil {
-			return nil, fmt.Errorf("external type library registration: %s references interface %q from unregistered library %q", ownerName, reference.Name, libraryKey)
+			return nil, fmt.Errorf("external type library registration: %s references unregistered library %q", ownerName, libraryIdentity.Key())
 		}
 		for typeIndex := range targetLibrary.Types {
 			candidate := &targetLibrary.Types[typeIndex]
-			if strings.EqualFold(strings.TrimSpace(candidate.Name), strings.TrimSpace(reference.Name)) &&
-				(candidate.Kind == typelib.KindInterface || candidate.Kind == typelib.KindDispatch) {
+			candidateIdentity := (typelib.TypeIdentity{Library: libraryIdentity, GUID: candidate.GUID, Name: candidate.Name, Kind: candidate.Kind}).Key()
+			if candidateIdentity == identity {
 				return candidate, nil
 			}
 		}
-		return nil, fmt.Errorf("external type library registration: %s references missing interface %q in library %q", ownerName, reference.Name, libraryKey)
+		return nil, fmt.Errorf("external type library registration: %s resolved %q but its declaration is unavailable", ownerName, reference.Name)
 	}
 	for _, library := range libraries {
 		for typeIndex := range library.Types {
