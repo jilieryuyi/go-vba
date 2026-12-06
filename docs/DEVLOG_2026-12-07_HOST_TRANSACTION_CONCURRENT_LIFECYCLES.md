@@ -22,3 +22,8 @@ Not executed in this environment. The latest Actions jobs must be inspected for 
 ## Commit
 
 - `357e5819d877b6142885318ce83c10df23dd3840`
+
+## Follow-up correction
+
+- Aligned the stress fixture's numeric values with the runtime's VBA `Long` constructor (`int32`) rather than passing `int64`.
+- Correction commit: `30149f1f29271390fb9ae1a1e34c5fe5c52aff17`.
