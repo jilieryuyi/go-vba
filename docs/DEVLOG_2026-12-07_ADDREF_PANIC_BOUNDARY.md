@@ -112,3 +112,6 @@ A blocking Host Release regression test verifies that a second close through a d
 
 
 The final alias-safety pass also serializes array/UDT field mutation with cleanup and teardown. `SetArrayAt` and `SetField` acquire a shared-container mutation state for the full retain/replace/release transaction; a concurrent mutation or teardown receives `ErrObjectReferenceReleaseInProgress` before changing the container. The mutation owner uses a dedicated pending-cleanup drain path. Regression coverage blocks the first mutation inside a Host Release callback and verifies a second mutation is rejected without replacing the first result.
+
+
+Validation note for the concurrency follow-up: Actions run `47673853230` (head `0e3ab3c`) completed with both Go 1.23 Linux and Windows Automation jobs marked failed, but the jobs endpoint returned no steps and the log download returned `BlobNotFound`. A Go 1.23.2 toolchain is present in the working container, but cloning the repository for local execution failed because the container could not resolve `github.com`. Therefore no local `go test` or `go test -race` result is available; this change set remains unverified by execution.
