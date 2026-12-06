@@ -30,3 +30,10 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 
 - Added `TestExternalMixedPositionalNamedArgumentsPreserveOptionalHoleAndSourceOrder` in `internal/interpreter/external_registry_test.go` (commit `2992c66f`). It exercises the actual external argument expression evaluator with a positional first argument, an omitted middle Optional Variant slot, and a later named argument. It asserts source-order expression evaluation, final parameter-slot placement, Missing preservation, Named origin, and source-index mapping.
 - Workflow lookup for this commit had not returned a run at the time of this note. No local test execution was performed; keep this regression unverified until CI or a local Go run completes.
+
+
+## Full external dispatch follow-up
+
+- Added `TestExternalMixedPositionalNamedCallReachesDispatchInParameterOrder` in `internal/interpreter/external_registry_test.go` (commit `e30a5fce`). Unlike the previous evaluator-only test, this executes a registered Automation member through the public interpreter call path and inspects the actual `DispatchRequest`.
+- The fixture calls `host.Combine(NextValue(), last:=NextValue())` against a three-parameter signature with an omitted middle Optional Variant. Assertions cover declaration-order dispatch slots, Missing metadata, Named origin, values, and exactly-once source-order evaluation.
+- Push workflow run `47593329375` (run 9382) failed both Go 1.23 jobs. The jobs endpoint again returned no steps and no downloadable logs; runner allocation is not observable. This does not establish whether source compilation or tests ran. The new regression remains unverified.
