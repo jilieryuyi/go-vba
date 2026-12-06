@@ -92,6 +92,18 @@ type resumeExecutionState struct {
 // resumeContinuationError carries statements that follow a fault inside a
 // nested block. The procedure-level handler lives in an outer Execute loop,
 // so Resume Next must restore the nested tail before advancing that loop.
+// takePendingGoSubFrames transfers a scoped GoSub continuation into exactly
+// one Execute invocation. Clearing the source prevents a later nested block
+// from inheriting the same return addresses a second time.
+func (s *resumeExecutionState) takePendingGoSubFrames() []goSubReturnFrame {
+	if s == nil || len(s.pendingGoSubFrames) == 0 {
+		return nil
+	}
+	frames := append([]goSubReturnFrame(nil), s.pendingGoSubFrames...)
+	s.pendingGoSubFrames = nil
+	return frames
+}
+
 type resumeContinuationError struct {
 	cause       error
 	line        int
@@ -4925,8 +4937,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	// Each Execute invocation owns its statement stream, label namespace,
 	// program counter, and GoSub return stack. Nested Execute calls therefore
 	// cannot accidentally reinterpret a caller's continuation state.
-	frame := newExecutionFrame(statements, c.resumeState.pendingGoSubFrames, &c.resumeState)
-	c.resumeState.pendingGoSubFrames = nil
+	frame := newExecutionFrame(statements, c.resumeState.takePendingGoSubFrames(), &c.resumeState)
 	c.executeDepth++
 	defer func() { c.executeDepth-- }()
 	if err := frame.indexLabels(); err != nil {
