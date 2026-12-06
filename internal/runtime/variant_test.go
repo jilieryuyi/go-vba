@@ -2015,3 +2015,38 @@ func TestSharedVariantContainerRejectsConcurrentCloseWithoutRacing(t *testing.T)
 		t.Fatalf("completed shared container released again: %d", got)
 	}
 }
+
+
+func TestSharedVariantContainerRejectsConcurrentMutation(t *testing.T) {
+	state := &blockingReleaseState{
+		started:       make(chan struct{}),
+		continueClose: make(chan struct{}),
+	}
+	owned, err := CloneOwnedObjectReferences(Array([]Variant{
+		ObjectValue(&blockingReleaseObject{state: state}),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	firstDone := make(chan error, 1)
+	go func() {
+		firstDone <- owned.SetElement(0, Long(1))
+	}()
+	<-state.started
+	if err := owned.SetElement(0, Long(2)); !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("concurrent mutation error = %v, want ErrObjectReferenceReleaseInProgress", err)
+	}
+	close(state.continueClose)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first mutation: %v", err)
+	}
+	value, err := owned.Element(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := value.Int64()
+	if err != nil || got != 1 {
+		t.Fatalf("stored value = %d, %v; want Long(1)", got, err)
+	}
+}
