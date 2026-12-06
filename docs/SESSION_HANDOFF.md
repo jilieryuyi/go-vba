@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — integration coverage for pure `[in]` ByRef isolation
+
+- Added `TestNativeIDispatchInvokeFixtureDoesNotPublishPureInByRefMutation` to exercise the full native IDispatch fixture path rather than only constructing DISPPARAMS directly.
+- The fixture deliberately mutates the native `VARIANT*` cell during a successful Invoke. The caller reference must receive zero writes and retain its original value, proving that input-only scratch mutation is not published after the call.
+- Audited existing failed-HRESULT fixture coverage: the suite already checks BSTR, VARIANT, and SAFEARRAY `[out]` publication on failure, combined Invoke/writeback errors, and release of dispatch/BSTR/SAFEARRAY outputs when caller writeback fails. No duplicate tests or policy change were added for those cases.
+- The remaining validation gap is execution on Windows/amd64; recent Actions runs have returned failed jobs without usable step logs.
+
+
 ## 2026-12-06 continuation — honor `[in]` direction during native ByRef publication
 
 - Native ByRef marshalling now precomputes output capability per normalized caller-reference identity. Explicit `[in]` arguments do not attach a caller writeback callback; `[out]` and `[in,out]` aliases enable one callback for their shared native cell.
