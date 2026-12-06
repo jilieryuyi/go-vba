@@ -1,6 +1,6 @@
 # Procedure Activation Ownership and Teardown
 
-Status: design contract; runtime integration is pending.
+Status: runtime activation cleanup and return-value handoff are implemented; panic-path cleanup retry is implemented. Remaining lifecycle audits are listed below.
 
 ## Purpose
 
@@ -48,11 +48,14 @@ The result handoff must be explicit in internal APIs. Avoid changing public Vari
 ## Implementation sequence
 
 - [ ] Trace every procedure invocation path: ordinary calls, recursive calls, module-qualified calls, class methods, Property Get/Let/Set, and Host callbacks.
-- [ ] Introduce an internal result-owner/handoff type that can represent no result, scalar result, and an owned Variant object graph.
-- [ ] Ensure Function result snapshots are created before activation cleanup and that temporary owners are closed on every caller-side failure path.
-- [ ] Add a single activation teardown guard that handles normal return, VBA error propagation, Resume/handler paths, and panic unwinding without double-close.
-- [ ] Verify ByRef aliases remain live after callee teardown and completed writes survive error propagation.
-- [ ] Keep Static environments out of activation cleanup; add explicit module/class/context disposal paths separately.
+- [x] Function and Property Get object results are independently cloned before activation cleanup.
+- [x] Each invocation closes its activation Environment on normal return, VBA runtime error, control-flow exit, and Go panic unwinding.
+- [x] ByRef aliases remain borrowed; activation cleanup releases only cells owned by the activation.
+- [x] Procedure Static storage remains outside the activation owner.
+- [x] Failed activation cleanup is retained across panic unwinding and retried by EvaluationContext.Close.
+- [ ] Audit every temporary owned argument/result path at call-site boundaries and define explicit disposal on all caller-side failures.
+- [ ] Audit panic behavior when a Host Release/Close callback itself panics.
+- [ ] Add/extend tests for recursive object-returning calls, discarded results, and cleanup failures on ordinary VBA error paths.
 - [ ] Add leak-sensitive tests with fake owned COM wrappers for nested arrays and UDT fields, returned objects, discarded function results, recursive calls, ByRef aliases, and cleanup failures.
 - [ ] Run focused tests, go test -race -count=1 ./..., go vet ./..., and Windows native Automation tests on runners that expose actual step logs.
 
