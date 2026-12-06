@@ -1,3 +1,13 @@
+## 2026-12-06 — GoSub Resume retry and execution-frame audit
+
+- Added source-level regression `TestResumeRetryReentersHandlerInsideGoSubAndReturnsOnce` in commit `df36909c`. It faults twice at the same GoSub target statement, re-enters the procedure handler, repairs the divisor, retries successfully, and asserts one worker-tail execution, one GoSub Return, one caller continuation, and complete handler/procedure/recovery-state cleanup.
+- Audited the execution-frame handoff in `internal/interpreter/context.go` and `internal/interpreter/execution_frame.go`. The current `pendingGoSubFrames` field is consumed by the next arbitrary `Execute` call through `takePendingGoSubFrames`; loop recovery scopes the handoff with `withPendingGoSubFrames`, but the transfer is still ambient context state rather than an explicit argument to the intended continuation invocation.
+- This is a design-hardening item, not a confirmed failing behavior. Do not replace it with a global GoSub stack or claim the ambient handoff is already unsafe in a demonstrated test.
+- CI for latest test commit: run `47618449903` failed for both Go 1.23 jobs. Jobs `145983830739` and `145983830987` expose `steps=null` and `logs_url=null`; no compiler/test failure details are available. The new regression and accumulated suite remain unverified.
+- Next: refactor loop continuation replay to pass suspended GoSub frames explicitly to the intended execution-frame constructor, remove ambient pending-frame transfer only after all nested continuation paths are migrated, and add a regression proving an unrelated nested Execute cannot consume the suspended frames. Then obtain actionable Go 1.23 test/vet and Windows Automation CI output.
+
+---
+
 ## 2026-12-06 compatibility correction — normative On Error GoTo -1
 
 - Restored `On Error GoTo -1` support after checking the normative MS-VBAL §5.4.4.1 grammar, which explicitly includes `GoTo -1`. It resets the current Err/active-handler state while retaining the configured procedure error policy; `GoTo 0` remains the policy-disable operation.
