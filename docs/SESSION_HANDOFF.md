@@ -2537,3 +2537,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The test places a GoSub target in a For Each loop over a three-element Variant array. Each target raises a trappable error; the handler uses Resume Next.
 - Assertions require all three enumerated items to be processed exactly once, each GoSub target to resume and return to the same iteration, and the final sum to equal 10.
 - This covers the enumerator continuation in addition to the GoSub return address. It remains unverified until a successful CI run executes it.
+
+
+## Do While body-local GoSub coverage and continuation review
+
+- Added `TestGoSubInsideDoWhileUsesBodyLocalReturnAddress` in commit `a705f717`. It exercises three Do While iterations, with GoSub/Return labels scoped to the loop body, and checks that each Return resumes the correct iteration.
+- Reviewed `EvaluationContext.Execute` and the loop executors in `internal/interpreter/context.go`. Each Execute invocation currently owns a local GoSub return-address stack, while Resume recovery can re-execute nested statement tails in a new Execute invocation. This makes the interaction between a pending GoSub Return and a fault-handler round trip a separate lifecycle problem; the existing tests should not be treated as proof that this case is correct.
+- No runtime change was made in this pass: moving the stack to shared context state without preserving label-frame identity and return continuations could cause cross-procedure or cross-block Return leakage. The next implementation step is to model GoSub frames with an owning execution frame and a resumable return continuation, then test nested loop and handler re-entry cases.
+- CI for the preceding For Each test commit reported failure, but the GitHub Jobs endpoint returned no steps or logs. The actual failing stage remains unknown; do not mark the regression matrix as passing.
