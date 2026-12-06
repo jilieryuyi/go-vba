@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — panic-safe procedure activation cleanup retry
+
+- Confirmed existing invocation behavior: each procedure activation owns a child Environment, Function/Property Get results are independently cloned before frame cleanup, ByRef aliases remain borrowed, and Static storage is outside the activation owner.
+- Fixed a lost-cleanup case: when a host COM Release failed during Go panic unwinding, the deferred frame cleanup error was assigned to a named return value that the panic path never returned. Failed activation environments are now retained in `EvaluationContext.pendingFrameCleanup`.
+- `EvaluationContext.Close` retries retained activation cleanup before releasing module/project parent environments. Successful scopes are detached; failed scopes remain retryable. The original panic value and propagation policy are unchanged.
+- Added panic-path tests for successful ByVal object cleanup, interpreter state restoration, failed Release retention, and retry during context teardown.
+- Commits: `13772071`, `c4810f1e`, `09e222ac`, `4f717e8c`; devlog `DEVLOG_2026-12-06_PROCEDURE_FRAME_PANIC_CLEANUP.md`.
+- GitHub Actions run `47665831807` was queued at documentation time. Do not claim tests passed until the Go and Windows jobs expose actual completed steps/logs.
+
+---
+
 ## 2026-12-06 continuation — COM object ownership in Variant and Environment storage
 
 - Added `runtime.CloneOwnedObjectReferences` and `runtime.CloseOwnedObjectReferences` for VBA Variant graphs. They preserve ordinary Host object identity, clone native COM wrappers through the explicit clone contract, and recurse through arrays (including the array default value) and UDT fields. Each COM reference stored in an array element/default receives an independent wrapper; do not use shallow `Variant.Clone` as an ownership transfer.
@@ -7,7 +18,7 @@
 - Added tests for declare/assign/scope cleanup, independent snapshots, borrowed ByRef alias behavior, retry after failed Release, closed-scope access, and nested array/UDT COM reference ownership.
 - Commits: `c8d12927` (Variant ownership graph helpers), `57edc296` (composite ownership transfer correction), `357f7782` (Environment owned slots and cleanup), `ede49792` (independent COM refs in array elements), `63a01b1b` (Environment lifecycle tests), `ba21aedc` (nested composite tests), `a4f81d31` (closed environment guards), `22961dc7` (closed-scope regression test).
 - CI run `47635558284` for the latest code/test commit failed for both Go and Windows native jobs. GitHub returned null job steps and the Go job log endpoint returned `BlobNotFound`, so the failure cause is unknown. Do not treat the implementation as verified or claim tests passed.
-- Important integration boundary still open: `Environment.Close` is now available, but procedure execution has not yet been changed to close each activation automatically. A procedure's returned COM object needs an explicit ownership-transfer path before frame cleanup can safely be deferred; blindly closing a frame would invalidate a returned object, while skipping cleanup leaks local COM references. The next step is to trace expression-result consumption and implement a return/temporary ownership handoff, then wire frame close into every normal/error/panic exit. Also audit module, class-instance, Static-local, and EvaluationContext reset/disposal paths.
+- Subsequent audit confirmed that activation cleanup and Function/Property Get result cloning were already integrated in `invokeProcedureDeclaration`; the above integration-gap note was stale. See `DEVLOG_2026-12-06_PROCEDURE_FRAME_PANIC_CLEANUP.md` for the follow-up fix that retains failed activation cleanup after panic and retries it from `EvaluationContext.Close`. Remaining audit items include panic inside a host Release callback and temporary owned argument values created before activation entry.
 - Architecture remains unchanged: GoVBA implements the VBA runtime; Office object-model integration remains a later adapter over the user's existing Go Office kernel.
 
 ---
