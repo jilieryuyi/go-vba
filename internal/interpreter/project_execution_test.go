@@ -3682,3 +3682,107 @@ func TestInvokePublicProcedureReturnsClassOwnedByReferencedProject(t *testing.T)
 		t.Fatalf("consumer Widget.Ping() = %d, want 73", got)
 	}
 }
+
+
+func TestNewReferencedClassInterfaceProjectsDeclaringProjectContract(t *testing.T) {
+	library, err := project.New("ReferencedInterfaceLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{REFERENCED-INTERFACE-LIBRARY}"
+	owner := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := owner.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	exposed := func() []*ast.Attribute {
+		return []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}}
+	}
+	contract := &ast.Module{
+		Name: "IReader", Kind: ast.ClassModule, Attributes: exposed(),
+		Declarations: []ast.Declaration{
+			procedure("Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, ""),
+		},
+	}
+	implementation := &ast.Module{
+		Name: "Reader", Kind: ast.ClassModule, Attributes: exposed(),
+		Implements: []string{"IReader"},
+		Declarations: []ast.Declaration{
+			procedure("_IReader_Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "_IReader_Read = 314"),
+		},
+	}
+	if err := owner.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
+		t.Fatalf("register exposed interface and implementation: %v", err)
+	}
+	consumer := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := consumer.RegisterProjectReference("Lib", owner); err != nil {
+		t.Fatalf("register Library reference: %v", err)
+	}
+
+	projected, err := consumer.NewReferencedClassInterface([]string{"Lib"}, "Reader", "IReader")
+	if err != nil {
+		t.Fatalf("construct referenced IReader: %v", err)
+	}
+	if projected.Kind() != runtime.ObjectKind {
+		t.Fatalf("projected interface kind = %s, want Object", projected.Kind())
+	}
+	object, err := projected.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, ok := object.(*classInterfaceView)
+	if !ok {
+		t.Fatalf("projected object = %T, want *classInterfaceView", object)
+	}
+	if view.interfaceName != "IReader" {
+		t.Fatalf("static interface = %q, want IReader", view.interfaceName)
+	}
+	if view.instance.context != owner {
+		t.Fatal("interface view lost the declaring project's EvaluationContext")
+	}
+	if got, want := view.VBATypeIdentity(), classDefinitionIdentityKey(library.Identity(), "Reader"); got != want {
+		t.Fatalf("concrete type identity = %q, want %q", got, want)
+	}
+	result, err := view.InvokeMember("Read", nil)
+	if err != nil {
+		t.Fatalf("dispatch IReader.Read through referenced interface: %v", err)
+	}
+	if got, _ := result.Int64(); got != 314 {
+		t.Fatalf("IReader.Read() = %d, want 314", got)
+	}
+	if err := consumer.DeclareVariable("reader", projected); err != nil {
+		t.Fatalf("store projected interface in consumer: %v", err)
+	}
+	fromConsumer, err := consumer.Evaluate(parseExpressionForContext("reader.Read()"))
+	if err != nil {
+		t.Fatalf("invoke interface from consumer context: %v", err)
+	}
+	if got, _ := fromConsumer.Int64(); got != 314 {
+		t.Fatalf("consumer IReader.Read() = %d, want 314", got)
+	}
+}
+
+func TestNewReferencedClassInterfaceRejectsUnexposedOrUnimplementedContract(t *testing.T) {
+	owner := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	class := &ast.Module{
+		Name: "PlainReader", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+	}
+	hiddenContract := &ast.Module{Name: "IHiddenReader", Kind: ast.ClassModule}
+	unimplemented := &ast.Module{
+		Name: "IUnimplementedReader", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+	}
+	if err := owner.RegisterClassModules([]*ast.Module{class, hiddenContract, unimplemented}); err != nil {
+		t.Fatal(err)
+	}
+	consumer := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := consumer.RegisterProjectReference("Lib", owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := consumer.NewReferencedClassInterface([]string{"Lib"}, "PlainReader", "IHiddenReader"); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("hidden interface error = %v, want ErrMemberNotAccessible", err)
+	}
+	if _, err := consumer.NewReferencedClassInterface([]string{"Lib"}, "PlainReader", "IUnimplementedReader"); !errors.Is(err, ErrInvalidInterfaceImplementation) {
+		t.Fatalf("unimplemented interface error = %v, want ErrInvalidInterfaceImplementation", err)
+	}
+}
