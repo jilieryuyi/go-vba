@@ -481,6 +481,123 @@ func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
 	return nil
 }
 
+// TransferResourcesTo atomically moves a complete dependency-connected set
+// of resources from this scope to target. Every live dependency edge touching
+// the selected set must remain inside the set; partial transfers are rejected.
+// The operation preserves the original cleanup callbacks and dependency graph.
+func (s *AutomationResourceScope) TransferResourcesTo(target *AutomationResourceScope, resources ...*AutomationResource) error {
+	if s == nil {
+		return errors.New("nil source Automation resource scope")
+	}
+	if target == nil {
+		return errors.New("nil target Automation resource scope")
+	}
+	if len(resources) == 0 {
+		return errors.New("no Automation resources supplied for group transfer")
+	}
+	if s == target {
+		return errors.New("source and target Automation resource scopes are identical")
+	}
+
+	automationResourceTransferMu.Lock()
+	defer automationResourceTransferMu.Unlock()
+
+	selected := make(map[*AutomationResource]struct{}, len(resources))
+	for _, resource := range resources {
+		if resource == nil {
+			return errors.New("nil Automation resource in transfer group")
+		}
+		if _, duplicate := selected[resource]; duplicate {
+			return errors.New("duplicate Automation resource in transfer group")
+		}
+		selected[resource] = struct{}{}
+	}
+
+	// Lock selected resources before either scope, matching TransferTo's
+	// resource -> source scope -> target scope lock order.
+	for _, resource := range resources {
+		resource.mu.Lock()
+	}
+	defer func() {
+		for i := len(resources) - 1; i >= 0; i-- {
+			resources[i].mu.Unlock()
+		}
+	}()
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	target.mu.Lock()
+	defer target.mu.Unlock()
+
+	if s.closed || s.closing {
+		return errors.New("source Automation resource scope is closing or already closed")
+	}
+	if target.closed || target.closing {
+		return errors.New("target Automation resource scope is closing or already closed")
+	}
+	if s.activeUses > 0 {
+		return errors.New("cannot transfer Automation resources while source scope has active uses")
+	}
+
+	registered := make(map[*AutomationResource]struct{}, len(s.resources))
+	for _, resource := range s.resources {
+		registered[resource] = struct{}{}
+	}
+	for _, resource := range resources {
+		if resource.owner != s {
+			return errors.New("every Automation resource must be owned by the source scope")
+		}
+		if resource.done || resource.closing || resource.cleanup == nil {
+			return errors.New("transfer group contains a closed, closing, or disowned Automation resource")
+		}
+		if _, ok := registered[resource]; !ok {
+			return errors.New("Automation resource is missing from source scope registry")
+		}
+	}
+
+	// A dependency edge may not cross the ownership boundary after transfer.
+	// Check both directions: selected resources' prerequisites and resources
+	// outside the group that depend on a selected resource.
+	for _, resource := range resources {
+		for _, dependency := range resource.after {
+			if _, included := selected[dependency]; !included {
+				return errors.New("partial Automation resource group: prerequisite is outside transfer set")
+			}
+		}
+	}
+	for _, candidate := range s.resources {
+		_, candidateSelected := selected[candidate]
+		for _, dependency := range candidate.after {
+			_, dependencySelected := selected[dependency]
+			if candidateSelected != dependencySelected {
+				return errors.New("partial Automation resource group: dependency edge crosses transfer set")
+			}
+		}
+	}
+
+	// Commit only after all validation has succeeded. Preserve source ordering
+	// in the target registry so unconstrained resources retain stable cleanup
+	// ordering relative to one another.
+	moved := make([]*AutomationResource, 0, len(selected))
+	remaining := make([]*AutomationResource, 0, len(s.resources)-len(selected))
+	for _, resource := range s.resources {
+		if _, ok := selected[resource]; ok {
+			moved = append(moved, resource)
+		} else {
+			remaining = append(remaining, resource)
+		}
+	}
+	if len(moved) != len(selected) {
+		return errors.New("Automation resource transfer group is not fully registered")
+	}
+	s.resources = remaining
+	target.resources = append(target.resources, moved...)
+	for _, resource := range moved {
+		resource.owner = target
+	}
+	return nil
+}
+
 // Disown marks the resource as transferred to another owner. Its cleanup
 // callback will not run when either the resource or its former scope closes.
 // When the former scope is still open, the resource is removed from its registry.
