@@ -14395,6 +14395,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `MemoryHostArgumentTransactionOperationRegistry` as a mutex-protected process-local reference implementation. Same domain/ID/fingerprint reservations converge on one Prepared record; a different fingerprint is rejected. This implementation is explicitly non-durable and must not be used to claim crash recovery.
 - Implemented a restrictive state graph: Prepared -> CommitDecided/Aborted/Unknown; CommitDecided -> Committed/Unknown; Unknown -> proven Committed/Aborted. Committed and Aborted are terminal. CAS prevents concurrent stale transitions from both succeeding.
 - Added tests for idempotent reservation, fingerprint key-reuse rejection, state transition rules, Unknown reconciliation, 128-way concurrent reservation, and 64-way competing CAS transitions.
-- Commits: registry implementation `868ca70e`; type-name correction `6e817369`; registry tests `e9673e93`; recovery protocol documentation `<DOC_COMMIT>`.
+- Commits: registry implementation `868ca70e`; type-name correction `6e817369`; registry tests `e9673e93`; recovery protocol documentation `b5b0a1116ae1bdd8b7935a22f8132964943f2037`.
 - No local Go compilation, gofmt, unit, race, or vet result is available. CI must be checked for actual runner execution; no test pass is claimed.
 - Remaining: durable adapter implementation, operation registry + Host publication atomicity, invocation API wiring, idempotent Begin/Commit, and crash-injection conformance tests.
