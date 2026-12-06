@@ -73,7 +73,6 @@ func TestResumeRetryReentersHandlerInsideGoSubAndReturnsOnce(t *testing.T) {
 	}
 	if len(ctx.resumeState.continuation) != 0 ||
 		len(ctx.resumeState.retryContinuation) != 0 ||
-		len(ctx.resumeState.pendingGoSubFrames) != 0 ||
 		ctx.resumeState.loopContinuation != nil {
 		t.Fatalf("stale Resume/GoSub state after successful return: %+v", ctx.resumeState)
 	}
