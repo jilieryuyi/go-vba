@@ -4475,3 +4475,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] 运行全量 go test、race、vet。
 
 测试提交：`faa182625c7d03e6be74ac81f1ec75a594ca96b3`；开发记录提交：`2c1229708834843051eb390b3270be2f01046b53`。
+
+
+## 2026-12-07 — ByRef LValue 快照注册入口覆盖
+
+- [x] 强化 `TestBorrowedActivationDoesNotReleaseCallerLValueSnapshots`，改为经由生产入口 `retainLValueVariantSnapshots` 注册快照，不再手工向 `lvalueCleanup` 注入。
+- [x] 修正快照生命周期注释：所有权属于解析 LValue 时的当前 Environment；借用该 LValue 的 callee 不负责释放。
+- [ ] 在真实 Go Runner 上执行环境清理、ByRef、indexed property 和递归错误展开测试集。
+
+提交：测试 `7c0fcd01645537ba89eaa386a8cb647a2a039e4e`；注释 `233fc21624476305dcda9e5424e072adab47829c`；开发记录 `02a3b83d20b4021fd41f49dbc285bf12e458effb`。
