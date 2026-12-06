@@ -1,3 +1,13 @@
+## 2026-12-06 compatibility correction — On Error GoTo -1
+
+- Important: do not implement `On Error GoTo -1` as VBA syntax. It was accidentally borrowed from VB.NET. The Microsoft VBA language spec MS-VBAL §5.4.4.1 does not include `-1` in the grammar; valid forms are Resume Next or GoTo statement-label, with numeric label 0 disabling the handler policy.
+- Parser now reports an error for `On Error GoTo -1`; AST/interpreter no longer carry a separate reset mode. Regression test added.
+- Commits: `2c4a58379f274ecc3cf5c40b4e69e1b90a28ab6f`, `255977035312786265aa9c2985ed3bc05668fc08`, `4d12cdfc559d520c1c858a9de7b2966a4256b19c`, `90ceb1b26efc418c5161bdaf3adfe107394b4559`.
+- Normative reference: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a
+- CI still needs a real runner execution.
+
+---
+
 ## 2026-12-06 continuation — GoSub error recovery
 
 - Regression tests now exercise `Err.Raise` inside a GoSub target with `On Error GoTo Handler` / `Resume Next`, verifying that execution continues in the subroutine and the original caller continuation is retained.
