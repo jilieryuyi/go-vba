@@ -423,3 +423,97 @@ func TestPublicHostTransactionAdapterPreservesPartialTransactionOnBeginError(t *
 	if tx == nil { t.Fatal("Begin discarded the non-nil partial transaction handle") }
 	if err := tx.Close(); err != nil { t.Fatalf("close partial transaction: %v", err) }
 }
+
+
+type bridgeTypedNilTransaction struct{}
+
+func (*bridgeTypedNilTransaction) Read(context.Context, HostArgumentLocation) (Value, error) {
+	return Value{}, nil
+}
+func (*bridgeTypedNilTransaction) Stage(context.Context, HostArgumentLocation, Value) error { return nil }
+func (*bridgeTypedNilTransaction) Commit(context.Context) error { return nil }
+func (*bridgeTypedNilTransaction) Rollback(context.Context) error { return nil }
+func (*bridgeTypedNilTransaction) Close() error { return nil }
+
+func TestPublicHostTransactionAdapterRejectsNilBeginResults(t *testing.T) {
+	location, err := NewHostArgumentLocation("sheet1!A1", "opaque-A1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		transaction *bridgeTestTransaction
+		beginErr error
+	}{
+		{name: "nil transaction without error"},
+		{name: "nil transaction with error", beginErr: errors.New("begin rejected")},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			coordinator := &bridgeTestCoordinator{transaction: test.transaction, beginErr: test.beginErr}
+			reference := &bridgeTestReference{coordinator: coordinator, location: location}
+			adapted, err := adaptPublicHostArgumentReference(reference)
+			if err != nil {
+				t.Fatalf("adapt reference: %v", err)
+			}
+			descriptor, err := adapted.(runtime.HostArgumentTransactionReference).HostArgumentTransactionDescriptor()
+			if err != nil {
+				t.Fatalf("descriptor: %v", err)
+			}
+			tx, beginErr := descriptor.Coordinator.Begin(context.Background(), descriptor.DomainIdentity, []runtime.HostArgumentTransactionLocation{descriptor.Location})
+			if tx != nil {
+				t.Fatalf("Begin returned transaction %T for nil coordinator result", tx)
+			}
+			if test.beginErr != nil {
+				if !errors.Is(beginErr, test.beginErr) {
+					t.Fatalf("Begin error = %v, want original error", beginErr)
+				}
+			} else if !errors.Is(beginErr, ErrInvalidHostArgumentTransaction) {
+				t.Fatalf("Begin error = %v, want ErrInvalidHostArgumentTransaction", beginErr)
+			}
+		})
+	}
+
+	t.Run("typed nil transaction", func(t *testing.T) {
+		var typedNil *bridgeTypedNilTransaction
+		coordinator := &bridgeTypedNilCoordinator{transaction: typedNil}
+		reference := &bridgeTestReference{coordinator: &bridgeTestCoordinator{}, location: location}
+		// Use the same descriptor reference shape with a coordinator whose
+		// interface result contains a nil pointer.
+		typedReference := &bridgeTypedNilReference{location: location, coordinator: coordinator}
+		adapted, err := adaptPublicHostArgumentReference(typedReference)
+		if err != nil {
+			t.Fatalf("adapt reference: %v", err)
+		}
+		descriptor, err := adapted.(runtime.HostArgumentTransactionReference).HostArgumentTransactionDescriptor()
+		if err != nil {
+			t.Fatalf("descriptor: %v", err)
+		}
+		tx, beginErr := descriptor.Coordinator.Begin(context.Background(), descriptor.DomainIdentity, []runtime.HostArgumentTransactionLocation{descriptor.Location})
+		if tx != nil || !errors.Is(beginErr, ErrInvalidHostArgumentTransaction) {
+			t.Fatalf("Begin = (%T, %v), want (nil, ErrInvalidHostArgumentTransaction)", tx, beginErr)
+		}
+		_ = reference
+	})
+}
+
+type bridgeTypedNilCoordinator struct {
+	transaction HostArgumentTransaction
+}
+
+func (*bridgeTypedNilCoordinator) Identity() string { return "typed-nil-coordinator" }
+func (c *bridgeTypedNilCoordinator) Begin(context.Context, string, []HostArgumentLocation) (HostArgumentTransaction, error) {
+	return c.transaction, nil
+}
+
+type bridgeTypedNilReference struct {
+	location HostArgumentLocation
+	coordinator HostArgumentTransactionCoordinator
+}
+
+func (*bridgeTypedNilReference) Read() (Value, error) { return Long(1), nil }
+func (*bridgeTypedNilReference) Write(Value) error { return nil }
+func (r *bridgeTypedNilReference) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
+	return r.coordinator, "workbook", r.location, nil
+}
