@@ -3,6 +3,7 @@ package typelib
 import (
 	"context"
 	"errors"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -191,4 +192,63 @@ func sampleLibraryWithIdentity(identity Identity) *Library {
 	library := sampleLibrary()
 	library.Identity = identity
 	return library
+}
+
+
+func TestCachingProviderCoalescesConcurrentMisses(t *testing.T) {
+	identity := Identity{GUID: "{CACHE-SINGLE-FLIGHT}", Version: "1", LCID: "0"}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var calls atomic.Int32
+	source := cacheTestProvider(func(context.Context, Identity) (*Library, error) {
+		calls.Add(1)
+		close(started)
+		<-release
+		return sampleLibraryWithIdentity(identity), nil
+	})
+	cache := NewCachingProvider(source)
+
+	const workers = 16
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			library, err := cache.LoadTypeLibrary(context.Background(), identity)
+			if err != nil {
+				t.Errorf("LoadTypeLibrary: %v", err)
+				return
+			}
+			library.Types[0].Name = "caller-local"
+		}()
+	}
+	<-started
+
+	key := identity.Key()
+	for {
+		cache.mu.Lock()
+		flight := cache.flights[key]
+		joined := 0
+		if flight != nil {
+			joined = flight.waiters
+		}
+		cache.mu.Unlock()
+		if joined == workers-1 {
+			break
+		}
+		runtime.Gosched()
+	}
+	close(release)
+	wg.Wait()
+
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("source calls = %d, want 1 for %d concurrent misses", got, workers)
+	}
+	library, err := cache.LoadTypeLibrary(context.Background(), identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if library.Types[0].Name != "IWidget" {
+		t.Fatalf("coalesced caller mutated shared cache snapshot: %q", library.Types[0].Name)
+	}
 }
