@@ -1757,3 +1757,59 @@ func TestNativeAutomationGenericInterfaceReferenceOwnsCustomIID(t *testing.T) {
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
 }
+
+
+type nativeFixtureCountingByRefReference struct {
+	value Variant
+	writes int
+}
+
+func (reference *nativeFixtureCountingByRefReference) Read() (Variant, error) {
+	return reference.value.Clone(), nil
+}
+
+func (reference *nativeFixtureCountingByRefReference) Write(value Variant) error {
+	reference.writes++
+	reference.value = value.Clone()
+	return nil
+}
+
+func (reference *nativeFixtureCountingByRefReference) DispatchReferenceIdentity() any {
+	return reference
+}
+
+func TestNativeIDispatchInvokeFixtureDoesNotPublishPureInByRefMutation(t *testing.T) {
+	state := &nativeAutomationDispatchFixtureState{
+		replacement: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(909)},
+		invokeResult: nativeFixtureSOK,
+	}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil { t.Fatal(err) }
+	callerReference := &nativeFixtureCountingByRefReference{value: Long(41)}
+	call := AutomationInvokeCall{
+		DISPID: 77, Flags: 1,
+		Parameters: AutomationDispatchParameters{Arguments: []DispatchArgument{{
+			Name: "input", Value: Long(41), ByReference: true, Reference: callerReference,
+			Direction: "in", AutomationType: AutomationVTVariant,
+		}}},
+	}
+	var scope AutomationResourceScope
+	if _, err := dispatch.Invoke(call, &scope); err != nil {
+		t.Fatalf("Invoke pure [in] argument: %v", err)
+	}
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	if callerReference.writes != 0 {
+		t.Fatalf("pure [in] caller write count = %d, want 0", callerReference.writes)
+	}
+	if got, err := callerReference.value.Int64(); err != nil || got != 41 {
+		t.Fatalf("pure [in] caller value = %d, err=%v; want unchanged 41", got, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
