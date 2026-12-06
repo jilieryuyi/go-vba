@@ -4361,3 +4361,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Decoder implementation was already recursive; this commit establishes a focused regression contract at the native boundary.
 - Test commits: `d5494415`, `85e02918`; devlog commit: `c7d9f999a8a9acac5f1c5c885e26cac2a40ca448`.
 - Windows/amd64 execution remains pending; no test pass is claimed.
+
+
+## 2026-12-07 continuation — SAFEARRAY COM-reference rollback
+
+- Added a Windows/amd64 test for a `SAFEARRAY(VARIANT)` whose first element decodes to `VT_DISPATCH` and whose second element intentionally fails decoding.
+- Injected a first-call Release panic to verify the acquired interface reference remains owned by the call scope and is retried on `scope.Close()`. The test also checks both temporary VARIANTs are cleared exactly once and Close remains idempotent.
+- Test commit: `702d239b`; devlog commit: `22bd6e0456ce2000f74dd01dfcc1c4f63ac9eb3e`.
+- This is regression coverage of existing rollback behavior, not a production-code change. Windows/amd64 execution remains pending.
