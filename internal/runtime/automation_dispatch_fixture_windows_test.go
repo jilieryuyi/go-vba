@@ -1001,8 +1001,8 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 		t.Fatalf("references after first scope close = %d, want 3 (temporary copied VARIANT still owns one reference)", resultObject.references)
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("retry malformed result cleanup: %v", err) }
-	if clearCalls != 3 {
-		t.Fatalf("VariantClear calls = %d, want 3 (failed element, result VARIANT, retried element)", clearCalls)
+	if clearCalls != 4 {
+		t.Fatalf("VariantClear calls = %d, want 4 (failed second element, first element, result VARIANT, retried second element)", clearCalls)
 	}
 	if resultObject.references != 2 { t.Fatalf("references after cleanup retry = %d, want 2", resultObject.references) }
 	if err := serverReference.Close(); err != nil { t.Fatal(err) }
