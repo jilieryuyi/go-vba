@@ -2293,3 +2293,12 @@ Next:
 - Commits: `33a25e2d` (unify ByRef VariantClear seam), `bac434d1` (mixed COM array regression test).
 - Validation pending; no successful Windows runner output is available yet. The new test models oleaut32 array-copy/destruction semantics through injected seams and does not replace a real Windows OLE Automation integration test.
 - Next: cover ByRef VARIANT output replacement from an old mixed-COM SAFEARRAY to a new mixed-COM SAFEARRAY, including failure/retry paths where VariantClear fails after a replacement has been published.
+
+
+## 2026-12-06 continuation — transactional ByRef VARIANT array replacement
+
+- Changed `NativeAutomationByRefArgument.writeNative` for `VT_VARIANT` array values to build the replacement SAFEARRAY before clearing the existing VARIANT. A construction error now leaves the original cell untouched. If clearing the old value fails, the old cell remains available for retry and the newly built array remains registered with the call scope for later cleanup. Only after successful clear is the replacement array ownership transferred into the VARIANT cell.
+- Added `TestNativeAutomationByRefVariantArrayReplacementIsTransactional`. It injects SAFEARRAY construction failure and VariantClear failure, verifies the original pointer/VARTYPE remain unchanged in both cases, and verifies scope cleanup reclaims the uninstalled replacement and retries cleanup of the original array.
+- Commits: `5c847285` (transactional replacement implementation), `c8792725` (regression test).
+- Validation: no local Windows execution is available in this workflow. CI status must be inspected; injected tests are not evidence of a real OLE Automation runtime run.
+- Next: inspect `VT_VARIANT|VT_BYREF` output publication/Sync semantics for a successful replacement returned by a COM callee, including preserving the replacement if caller-cell writeback fails. Do not assume the callee and caller share the same SAFEARRAY destruction responsibility; the native VARIANT cell remains the authoritative owner until VariantClear succeeds.
