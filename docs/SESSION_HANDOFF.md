@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — With + For Each control-flow coverage
+
+- Added `internal/interpreter/with_foreach_control_test.go` with two source-level regressions: Exit For inside With/For Each, and nested With inside For Each with repeated Resume Next recovery.
+- The Exit For test checks that enumeration stops after the second item, the following statement executes, and the With receiver stack is empty.
+- The nested-recovery test checks that both nested receivers are restored correctly on each resumed tail and that the enumerator factory is called once.
+- Commit: `820a3b035b0ea49ed9a88e77b5c3517d5e5faf6c`; development log: `docs/DEVLOG_2026-12-06_WITH_FOREACH_CONTROL.md`.
+- Verification is pending. The previous Actions retry failed with runner_id=0 and no steps, so it did not execute Go tests.
+
+---
+
 
 
 ## 2026-12-06 continuation — integration coverage for pure `[in]` ByRef isolation
