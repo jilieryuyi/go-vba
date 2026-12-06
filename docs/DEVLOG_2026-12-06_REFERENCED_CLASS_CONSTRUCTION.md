@@ -73,3 +73,13 @@ A public factory Function in a referenced project returns a newly constructed, e
 - The returned instance can be stored in the consumer context and invoked there; member dispatch still executes against the owning project.
 
 This exercises the object-return path across the project boundary independently of ByRef/ByVal argument passing. It does not yet establish source-level interface-typed factory return declarations or automatic interface projection for project-qualified Class return types.
+
+
+## Referenced-project interface construction and dispatch
+
+Added two integration tests for `NewReferencedClassInterface`:
+
+- `TestNewReferencedClassInterfaceProjectsDeclaringProjectContract` constructs an exposed Class through a project-reference alias, projects it to the exposed interface registered by the declaring project, checks that the static interface view and concrete project-qualified Class identity are both retained, and invokes the interface member from the consumer context.
+- `TestNewReferencedClassInterfaceRejectsUnexposedOrUnimplementedContract` verifies that a hidden interface contract is rejected and that a Class which does not implement the requested contract cannot be projected.
+
+The interface view is intentionally resolved against the target Class instance's owning context. A same-named interface in the consumer must not substitute its contract or implementation dispatch.
