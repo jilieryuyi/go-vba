@@ -34,12 +34,12 @@ Before accepting staged writes, the adapter must durably register the operation 
 | State | Meaning | Recovery interpretation |
 |---|---|---|
 | Prepared | Identity/fingerprint reserved; no publication | Not committed; transaction may be resumed or safely abandoned according to adapter policy |
-| CommitDecided | Durable decision to publish exists | Must complete publication or report pending; never start a second logical operation |
+| CommitDecided | Durable decision and complete staged payload exist | Must complete publication or report pending; never start a second logical operation |
 | Committed | All locations published atomically | Return the original committed result |
 | Aborted | Definitive no-publication decision | Safe to report not committed |
 | Unknown | Adapter cannot prove any of the above | Caller must continue reconciliation; no automatic re-execution |
 
-The adapter's storage engine must atomically couple the Commit decision, all location writes, and the durable Committed record. If the backend cannot do that, it cannot advertise durable outcome recovery. Writing a status record before or after an unrelated multi-location update is insufficient because a crash between the two creates a false answer.
+Before recording CommitDecided, the adapter must durably persist the complete staged write set (including array declaration metadata) and its fingerprint. The adapter's recovery worker must be able to finish publication from that durable payload without rerunning VBA or relying on the lost client process. The storage engine must atomically couple the Commit decision, all location writes, and the durable Committed record. If the backend cannot do that, it cannot advertise durable outcome recovery. Writing a status record before or after an unrelated multi-location update is insufficient because a crash between the two creates a false answer.
 
 ## 4. Resolve, do not retry
 
@@ -101,7 +101,7 @@ A conforming adapter must inject a crash/fault at each boundary and prove that R
 Expected rules:
 
 - Before CommitDecided, recovery may prove Aborted/not committed.
-- After CommitDecided, recovery must complete or report Pending/Unknown; it cannot report Aborted merely because the response was lost.
+- After CommitDecided, the complete staged payload is already durable; recovery must complete or report Pending/Unknown; it cannot report Aborted merely because the response was lost.
 - The all-location publication and Committed record must share one atomic durability boundary.
 - Close failure never changes Committed to Aborted.
 - If the backend cannot atomically couple data and operation record, Resolve must report Unknown rather than manufacture certainty.
