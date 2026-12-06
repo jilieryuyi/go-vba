@@ -28,7 +28,7 @@ var (
 // NativeAutomationByRefArgument owns native storage for one VT_BYREF argument.
 // Scalar cells, BSTR pointer cells, and full VARIANT cells are synchronized after Invoke.
 type NativeAutomationByRefArgument struct {
-	cell *AutomationReferenceCell
+	cell AutomationReference
 	base AutomationVARTYPE
 	pointer uintptr
 	variantCell bool
