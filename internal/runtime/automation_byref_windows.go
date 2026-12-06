@@ -53,7 +53,15 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	if value.Reference == nil { return nil, fmt.Errorf("native ByRef builder requires a reference cell") }
 	initial, _, err := value.Reference.Read()
 	if err != nil { return nil, err }
-	return buildNativeAutomationByRefArgument(value, scope, &initial)
+	result, buildErr := buildNativeAutomationByRefArgument(value, scope, &initial)
+	if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
+		cleanupErr := CloseOwnedAutomationValue(initial)
+		if cleanupErr != nil {
+			if result != nil { cleanupErr = errors.Join(cleanupErr, result.Close()) }
+			return nil, errors.Join(buildErr, fmt.Errorf("release initial owned ByRef snapshot: %w", cleanupErr))
+		}
+	}
+	return result, buildErr
 }
 
 // BuildNativeAutomationByRefArgumentUninitialized allocates a zeroed native
@@ -318,9 +326,8 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 			if err == nil { err = argument.writeback(converted) }
 			if err != nil { return err }
 		}
-		if _, owned := argument.cell.(interface{ ownsAutomationReferenceSnapshots() }); owned {
-			if err := closeAutomationValueReferences(value); err != nil { return fmt.Errorf("release owned ByRef dispatch snapshot: %w", err) }
-		}
+		// The caller's Variant reference receives this wrapper through Writeback;
+		// the owned staging cell has already cloned its own independent copy.
 		argument.pendingDispatchValue = nil
 		argument.pendingDispatchCellWritten = false
 		argument.dispatchSynced = true
@@ -343,12 +350,8 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 		if err == nil { err = argument.writeback(converted) }
 		if err != nil { return err }
 	}
-	// Owned reference cells clone both the staged value and caller writeback;
-	// release the decoder's temporary graph only after both publications succeed.
-	// Legacy cells retain their historical shallow-alias semantics.
-	if _, owned := argument.cell.(interface{ ownsAutomationReferenceSnapshots() }); owned {
-		if err := closeAutomationValueReferences(value); err != nil { return fmt.Errorf("release owned ByRef snapshot: %w", err) }
-	}
+	// The caller's Variant storage receives the decoded wrapper through
+	// writeback. The owned staging cell keeps its own independent clone.
 	argument.pendingValue = nil
 	argument.pendingCellWritten = false
 	argument.syncComplete = true
