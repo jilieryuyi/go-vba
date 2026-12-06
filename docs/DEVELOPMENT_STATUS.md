@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — SAFEARRAY read/transfer exclusion
+
+- Added a regression test proving TransferToVariant blocks while Element is inside SafeArrayGetElement and only transfers ownership after element decoding and temporary VARIANT cleanup finish.
+- The test also verifies that the former resource scope does not destroy the SAFEARRAY after ownership has transferred.
+- Windows/amd64 test execution remains unverified because Actions jobs return no step/log details.
+- Follow-up: validate ownership of SAFEARRAYs decoded from Invoke result VARIANTs, especially partial decode failure and cleanup of nested COM references.
+
+
 ## 2026-12-06 continuation — SAFEARRAY read lifetime synchronization
 
 - Protected `Pointer`, `Len`, and `ElementWithScope` with the same owner mutex used by Close/TransferToVariant. The native SAFEARRAY pointer is stable for the full duration of an element read and its decode/cleanup registration.
