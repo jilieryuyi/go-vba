@@ -1701,3 +1701,11 @@ Next:
 - Recorded details in docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
 - CI run 47593129670 (run 9375) failed both Go 1.23 jobs. Jobs reported runner_id=0, no steps, and no downloadable logs. This does not establish that compilation or tests ran; keep the new test unverified.
 - Next: expand end-to-end Type Library calls with explicit Missing holes and multiple Optional defaults, then validate named argument ordering and ByRef forwarding at the dispatch boundary. Once Actions allocates a runner, execute gofmt, go test ./..., and go vet ./....
+
+
+## 2026-12-06 continuation — External mixed argument evaluation
+
+- Added TestExternalMixedPositionalNamedArgumentsPreserveOptionalHoleAndSourceOrder in internal/interpreter/external_registry_test.go (commit 2992c66f). It exercises the actual external argument evaluator with positional + named arguments around an omitted middle Optional Variant slot, checking Missing, Named, source indices, parameter-order placement, and source-order side effects.
+- Detailed note appended to docs/DEVLOG_2026-12-06_MIXED_SOURCE_ARGUMENTS.md.
+- Workflow lookup for 2992c66f had not returned a run yet; no local execution was performed. Keep this test unverified.
+- Next: exercise the same shape through a registered dispatch host and assert final DispatchRequest ordering/flags. Then cover multiple Optional holes and ByRef arguments in mixed calls. Track CI runner allocation separately from source validation.
