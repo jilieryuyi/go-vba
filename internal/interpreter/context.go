@@ -155,6 +155,7 @@ type EvaluationContext struct {
 	closed                   bool
 	teardownDepth            int
 	classInstances           []*classInstance
+	pendingFrameCleanup      []*Environment
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
@@ -2564,7 +2565,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	// ownerEnvironment is this frame. A returned object is cloned into a
 	// separate owner before this deferred cleanup runs.
 	defer func() {
-		resultErr = errors.Join(resultErr, frame.Close())
+		if closeErr := frame.Close(); closeErr != nil {
+			// A panic bypasses the named return value, so retain failed cleanup
+			// scopes on the context for a later Close retry instead of losing
+			// their only references during stack unwinding.
+			c.pendingFrameCleanup = append(c.pendingFrameCleanup, frame)
+			resultErr = errors.Join(resultErr, closeErr)
+		}
 	}()
 	for i, parameter := range procedure.Parameters {
 		if parameter == nil {
