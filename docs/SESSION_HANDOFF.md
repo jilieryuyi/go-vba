@@ -4496,3 +4496,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added tests for argument-order and alias invariance, identity/metadata sensitivity, and invalid input rejection (commit `1b050fd3e1cd8b0dcdd033712e70840994474df0`).
 - This is a reusable foundation only: it does not yet add an invocation OperationID option, durable registry, idempotent Begin/Commit, or a resolver. Adapters must bind a stable caller-supplied OperationID to the fingerprint in durable storage.
 - Validation remains pending a functioning Go 1.23 runner; do not report tests as passed.
+
+
+## 2026-12-07 continuation — public recovery capability contract
+
+- Added `HostArgumentTransactionOperationID`, constructor/validation, typed recovery states and result, and optional `HostArgumentTransactionRecovery` interface in `host_argument_transaction_recovery.go` (commit `7585d8c51bd0690901316525cb5fdb2dffd694a3`).
+- Added tests for whitespace normalization, empty IDs, required domain, and lowercase SHA-256 fingerprint syntax (commit `99c32c7934892dece619e12c0d6d5368c15bb128`).
+- Existing `HostArgumentTransactionCoordinator` remains unchanged; recovery is an optional capability and does not break current adapters.
+- The recovery interface is not yet wired into Session invocation and no durable registry/idempotent Begin/Commit exists. The adapter must bind OperationID to the fingerprint and return `ErrHostArgumentTransactionFingerprintMismatch` on key reuse with a different request.
+- The previous fingerprint helper's validation sentinel was corrected to the existing public `ErrInvalidHostArgumentLocation` sentinel; its regression test now uses `errors.Is` rather than string matching (fix commit `f411c0e9b4c7348f3c5ff0f6bec931cfd83ce891`, test commit `4f93f7c7f5403b82fb6e15370687adf6d33b7547`).
+- No Go tests are claimed as executed; CI runner allocation has not yielded usable job steps/logs.
