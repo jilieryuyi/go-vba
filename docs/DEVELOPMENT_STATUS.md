@@ -13002,3 +13002,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Verify `Resume Next` continues after the failed setter statement and preserves completed ByRef index/value writes.
 - [x] Verify captured Err metadata and procedure-frame cleanup.
 - [ ] Execute the focused regression, `gofmt`, full `go test ./...`, and `go vet ./...` on a runner with actionable logs. No test pass is claimed in this workflow.
+
+
+## 2026-12-06 continuation — indexed Property Get/Set caller named handlers
+
+- [x] Cover indexed Property Get errors entering a caller `On Error GoTo` handler.
+- [x] Verify failed getter assignment leaves the destination unchanged, preserves completed ByRef index writes, and resumes after the read statement.
+- [x] Cover indexed Property Set errors entering a caller named handler.
+- [x] Verify completed ByRef index/object writes, Err metadata, caller continuation, and procedure-frame cleanup.
+- [ ] Run focused indexed-property handler tests, `gofmt`, full `go test ./...`, and `go vet ./...` with actionable runner logs. No test pass is claimed.
