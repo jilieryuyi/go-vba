@@ -63,7 +63,7 @@ func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 	moduleVariables := newCleanupTestEnvironment(t, state)
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.rootVariables = root
-	ctx.Variables = root
+	ctx.Variables = moduleVariables
 	ctx.modules["probe"] = &moduleRuntime{
 		module: &ast.Module{Name: "Probe"},
 		variables: moduleVariables,
