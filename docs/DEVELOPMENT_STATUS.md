@@ -12423,3 +12423,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - CI run `47602184266` (run 9640) completed with both Go 1.23 jobs marked failed. The Jobs API returned `steps=null` and `logs_url=null` for both jobs. This is not actionable test output and does not establish whether compilation or tests ran. No local Windows amd64 test was run; this batch remains unverified.
 - Next: execute the Windows/amd64 Automation suite and full Go tests on a functioning runner; continue validating zero-element SAFEARRAY semantics against the Windows API/VBA contract before changing portable array behavior.
 - Architecture remains unchanged: GoVBA owns the interpreted VBA runtime; Office object-model integration is a later Host Adapter to the user's existing Go Office kernel.
+
+
+## 2026-12-06 continuation — unallocated SAFEARRAY representation
+
+- Confirmed and pinned the existing distinction between an unallocated dynamic array and an allocated SAFEARRAY: the portable Automation form uses `VT_ARRAY|VT_VARIANT` with an empty payload and no bounds; native construction returns an explicit owner with a NULL SAFEARRAY pointer; transfer preserves NULL and closes the wrapper.
+- Added a portable round-trip regression proving `AutomationValueToVariant` returns an unallocated Array Variant rather than an allocated array.
+- Added Windows/amd64 tests for NULL-pointer construction/transfer/cleanup and for rejecting a zero-element native dimension. The latter follows [MS-OAUT] SAFEARRAYBOUND, which requires nonzero `cElements`; do not encode an empty dimension as `Upper = Lower - 1`.
+- Commits: `a57a5b52` (portable round-trip), `a5b51a57` (native ownership and zero-count tests), `04bc8d63` (devlog).
+- CI run `47602320732` (run 9645) completed with both Go 1.23 jobs marked failed, but the Jobs API returned `steps=null` and `logs_url=null` for both. This is not actionable test output and does not establish whether tests executed. No local Windows amd64 run was performed; this batch remains unverified.
+- Next: verify NULL SAFEARRAY VARIANT behavior and zero-count creation behavior on a functioning Windows OLE Automation runner; audit Invoke input/output and ByRef paths to preserve NULL/unallocated state; then continue multidimensional bounds and ownership coverage.
+- Architecture remains unchanged: GoVBA implements the VBA language/runtime; Office object-model integration is a future Host Adapter to the user's existing Go Office kernel.
