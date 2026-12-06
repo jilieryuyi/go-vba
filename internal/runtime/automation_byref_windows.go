@@ -181,9 +181,17 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 			binary.LittleEndian.PutUint64(bytes, 0)
 			return AutomationValue{VARTYPE:AutomationVTDispatch, Value:argument.initialDispatch}, nil
 		}
-		binary.LittleEndian.PutUint64(bytes, 0)
 		reference, err := AdoptNativeAutomationDispatchReference(pointer)
-		if err != nil { _ = releaseNativeAutomationDispatch(pointer); return AutomationValue{}, err }
+		if err != nil {
+			// Do not discard the caller-owned pointer until the compensating
+			// Release succeeds. A failed Release leaves the cell retryable.
+			if releaseErr := releaseNativeAutomationByRefDispatchCall(pointer); releaseErr != nil {
+				return AutomationValue{}, errors.Join(err, fmt.Errorf("release rejected ByRef IDispatch pointer: %w", releaseErr))
+			}
+			binary.LittleEndian.PutUint64(bytes, 0)
+			return AutomationValue{}, err
+		}
+		binary.LittleEndian.PutUint64(bytes, 0)
 		return AutomationValue{VARTYPE:AutomationVTDispatch, Value:reference}, nil
 	}
 	if argument.base == AutomationVTBSTR {
