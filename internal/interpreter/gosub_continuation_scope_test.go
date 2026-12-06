@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -76,4 +77,72 @@ func TestNestedLoopContinuationsShareUpdatedGoSubCursor(t *testing.T) {
 	if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
 		t.Fatalf("tail = %v, %v; want 1", value, valueErr)
 	}
+}
+
+
+func TestDirectLoopExitDiscardsLoopOwnedGoSubFrames(t *testing.T) {
+	newCursor := func() *goSubFrameCursor {
+		return &goSubFrameCursor{frames: []goSubReturnFrame{{
+			statements: parseStatementsForContext("tail = tail + 1"),
+			labels:     map[string]int{},
+			pc:         0,
+		}}}
+	}
+	assertCleared := func(t *testing.T, name string, cursor *goSubFrameCursor) {
+		t.Helper()
+		if len(cursor.frames) != 0 {
+			t.Fatalf("%s retained loop-owned GoSub frames: %#v", name, cursor.frames)
+		}
+	}
+
+	t.Run("For", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.DeclareVariable("i", runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+		statements := parseStatementsForContext("For i = 1 To 1\nExit For\nNext")
+		loop, ok := statements[0].(*ast.ForStatement)
+		if !ok {
+			t.Fatalf("parsed loop has type %T, want *ast.ForStatement", statements[0])
+		}
+		cursor := newCursor()
+		if err := ctx.executeForWithGoSubCursor(loop, cursor); err != nil {
+			t.Fatalf("execute For Exit For: %v", err)
+		}
+		assertCleared(t, "For", cursor)
+	})
+
+	t.Run("For Each", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		if err := ctx.DeclareVariable("items", runtime.Array([]runtime.Variant{runtime.Long(1)})); err != nil {
+			t.Fatal(err)
+		}
+		if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+			t.Fatal(err)
+		}
+		statements := parseStatementsForContext("For Each item In items\nExit For\nNext item")
+		loop, ok := statements[0].(*ast.ForEachStatement)
+		if !ok {
+			t.Fatalf("parsed loop has type %T, want *ast.ForEachStatement", statements[0])
+		}
+		cursor := newCursor()
+		if err := ctx.executeForEachWithGoSubCursor(loop, cursor); err != nil {
+			t.Fatalf("execute For Each Exit For: %v", err)
+		}
+		assertCleared(t, "For Each", cursor)
+	})
+
+	t.Run("Do", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+		statements := parseStatementsForContext("Do\nExit Do\nLoop")
+		loop, ok := statements[0].(*ast.DoStatement)
+		if !ok {
+			t.Fatalf("parsed loop has type %T, want *ast.DoStatement", statements[0])
+		}
+		cursor := newCursor()
+		if err := ctx.executeDoWithGoSubCursor(loop, cursor); err != nil {
+			t.Fatalf("execute Do Exit Do: %v", err)
+		}
+		assertCleared(t, "Do", cursor)
+	})
 }
