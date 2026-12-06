@@ -97,6 +97,11 @@ func (s *AutomationResourceScope) OwnAfter(cleanup func() error, after ...*Autom
 		return nil, errors.New("nil Automation resource cleanup")
 	}
 	resource := &AutomationResource{cleanup: cleanup, owner: s, after: append([]*AutomationResource(nil), after...)}
+	// Serialize against group transfers, which may lock several resources in
+	// caller order. The transfer mutex prevents an inverse multi-resource lock
+	// order from forming with this stable prerequisite ordering.
+	automationResourceTransferMu.Lock()
+	defer automationResourceTransferMu.Unlock()
 	// Lock prerequisites before the scope, matching the resource -> scope
 	// order used by TransferTo. This makes registration atomic with respect
 	// to direct prerequisite Close/Disown/Transfer operations.
