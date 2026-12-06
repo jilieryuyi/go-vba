@@ -314,13 +314,13 @@ func buildTypeRegistry(scopes *ProjectScopes, references ...*ProjectReferenceRes
 	}
 	for _, moduleScope := range scopes.Modules {
 		for _, symbol := range moduleScope.LocalSymbols() {
-			if err := register(symbol); err != nil {
+			if err := register(scopes, symbol); err != nil {
 				return nil, fmt.Errorf("register module type %q: %w", symbol.Name, err)
 			}
 		}
 	}
 	for _, symbol := range scopes.TypeLibraries.LocalSymbols() {
-		if err := register(symbol); err != nil {
+		if err := register(scopes, symbol); err != nil {
 			return nil, fmt.Errorf("register external type %q: %w", symbol.Name, err)
 		}
 	}
