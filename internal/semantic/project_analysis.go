@@ -10,11 +10,11 @@ import (
 
 // ProjectAnalysis is the result of the first integrated project semantic pass.
 type ProjectAnalysis struct {
-	Scopes        *ProjectScopes
-	References    *ProjectReferenceResolver
+	Scopes          *ProjectScopes
+	References      *ProjectReferenceResolver
 	UDTDependencies *UDTDependencyGraph
-	ModuleOptions map[string]ModuleOptions
-	Diagnostics   []source.Diagnostic
+	ModuleOptions   map[string]ModuleOptions
+	Diagnostics     []source.Diagnostic
 }
 
 // AnalyzeProjectSemantics builds project scopes, evaluates per-module Option
