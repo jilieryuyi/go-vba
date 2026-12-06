@@ -3571,3 +3571,10 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Corrected the UDT assertion description in a follow-up commit; the test contains two object leaves, each with source/property/destination ownership.
 - These tests are committed but not yet execution-verified. Confirm actual CI runner allocation and run focused interpreter tests, full tests, race, gofmt, and vet before treating them as passing.
 - Next: cover assignment replacement (destination already owns an aggregate containing objects), including displaced-reference cleanup and failed assignment rollback. Then cover aggregate assignment followed by error unwind and retry.
+
+## 2026-12-06 continuation — replacing aggregate Variant values
+
+- Added `TestPropertyGetVariantArrayAssignmentReleasesDisplacedObjectOwnership` in commit `98f0e250`. It replaces a local Variant array containing an owned object with an array returned by Property Get, then checks the displaced object is released and the new array remains independently owned.
+- Added `TestPropertyGetUDTAssignmentReleasesDisplacedNestedObjectOwnership` in commit `3988f935`. It replaces a local Variant containing a UDT with nested and direct object leaves, verifies both displaced leaves are released, and checks the new UDT's two object leaves remain accessible and independently owned.
+- These are regression tests only; no interpreter/runtime behavior was changed in this batch. They are not execution-verified until a CI runner actually executes them.
+- Next: cover failed aggregate assignment atomicity (destination remains intact when assignment fails), then test error unwind and retry. If a CI runner becomes available, first run the two focused tests and the full interpreter suite.
