@@ -1660,3 +1660,11 @@ Next:
 - Assertions cover Missing/no-reference semantics for omission, output-only value/no stale input for the supplied argument, and caller-variable writeback from the host.
 - CI workflow lookup for this commit had not yet returned a run at handoff time; no local execution was performed. Validate under Go 1.23 before marking this test verified.
 - Next: test Optional [in] defaults and explicit Missing in end-to-end calls, then test multiple [out]/[in,out] slots and host errors after partial writes.
+
+
+## 2026-12-06 continuation — Optional [in] default
+
+- Added `TestOptionalInDefaultExternalParameterEndToEnd` (commit `24f63608`). A registered external method has an Optional `[in] Long` parameter with default 7; executing `host.Echo()` must produce a Missing slot retaining Optional/HasDefault flags and the converted default value.
+- This deliberately verifies that the host adapter receives the default metadata while the omitted argument remains Missing; it does not incorrectly substitute the default at the interpreter boundary.
+- Workflow lookup had not returned a run and no local test execution was performed. Keep this test marked unverified until Go 1.23 execution.
+- Next: exercise explicit Missing for a non-trailing Optional parameter and verify later positional arguments retain declaration-order slots; then test named arguments mixed with omitted optionals.
