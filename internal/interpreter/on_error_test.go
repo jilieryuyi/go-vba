@@ -3061,6 +3061,7 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 		procedure("CalleeWithRetryingHandler", ast.SubProcedure, nil, nil,
 			"Static attempts As Long\n" +
 				"attempts = attempts + 1\n" +
+				"calleeAttempts = calleeAttempts + 1\n" +
 				"On Error GoTo ChildHandler\n" +
 				"Err.Raise 786, \"Leaf.Source\", \"leaf failure\"\n" +
 				"Exit Sub\n" +
@@ -3088,6 +3089,7 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 	for name, want := range map[string]int64{
 		"outerHandlerCount": 1,
 		"callerContinued": 42,
+		"calleeAttempts": 2,
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext(name))
 		if err != nil {
@@ -3097,9 +3099,6 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	staticValue, err := ctx.Evaluate(parseExpressionForContext("CalleeWithRetryingHandler"))
-	_ = staticValue
-	_ = err
 	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "" {
 		t.Fatalf("caller error-handler state leaked after retry: %+v", ctx.resumeState)
 	}
