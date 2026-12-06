@@ -13302,3 +13302,12 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 
 - `884b567d` clarifies that a pending-cleanup error returned after a valid array/UDT assignment explicitly states that the replacement is already committed. This avoids callers mistaking a cleanup warning for an atomic assignment rollback.
+
+
+## 2026-12-06 continuation — Environment cleanup ordering
+
+- `73e60ccf` changes `variable.retryObjectCleanup()` to retry pending owned values in reverse acquisition order, matching Runtime composite cleanup. Failed entries are retained and restored to original queue order so every subsequent retry follows the same LIFO rule.
+- `7ea39b6d` adds `TestEnvironmentPendingObjectCleanupRetriesInReverseAcquisitionOrder`: two consecutive replacements fail to release A and B; a later retry releases B before A and empties the pending queue.
+- Existing Environment behavior was audited: bound ByRef aliases are not owners; `Environment.Close()` only releases variables whose `ownerEnvironment` is the closing scope, and continues processing other variables after a release error.
+- Property Let/Set and host ByRef transaction paths were inspected at the API boundary. No ownership rewrite was made without a concrete failing lifecycle case; dedicated setter/ByRef regression tests already cover atomic writeback and error unwind.
+- CI status is pending inspection for the latest test commit; do not infer test success from a commit alone.
