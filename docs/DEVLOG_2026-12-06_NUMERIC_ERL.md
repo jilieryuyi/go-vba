@@ -28,13 +28,9 @@
 - Test commit: `ff494bde8351f92316dd125aaf118e5593ef7d36`.
 - CI remains unverified until an Actions runner actually executes the Go test steps.
 
-## Compatibility correction — On Error GoTo -1
+## Superseded compatibility note — On Error GoTo -1
 
-- Rechecked the behavior against the normative Microsoft VBA language specification, MS-VBAL §5.4.4.1. Its grammar permits `On Error Resume Next` or `On Error GoTo statement-label`; numeric label 0 disables the policy. It does not define `On Error GoTo -1`.
-- The earlier parser comment and follow-up implementation incorrectly borrowed the VB.NET `On Error GoTo -1` extension. Removed that mode from the AST/interpreter and restored a parser diagnostic for this syntax. The VBA-specific documented forms remain `On Error GoTo line`, `On Error Resume Next`, and `On Error GoTo 0`.
-- Added a parser regression test rejecting `On Error GoTo -1` under the VBA grammar.
-- Correction commits: `2c4a58379f274ecc3cf5c40b4e69e1b90a28ab6f`, `255977035312786265aa9c2985ed3bc05668fc08`, `4d12cdfc559d520c1c858a9de7b2966a4256b19c`, `90ceb1b26efc418c5161bdaf3adfe107394b4559`, `e84f061e1a146a3f4b1de6f101f426ad12d60350`.
-- Normative reference: Microsoft [MS-VBAL §5.4.4.1](https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/e2561165-c99a-444b-8bc0-be60a196867a).
+- This interim note incorrectly rejected `On Error GoTo -1`. It is superseded by the normative correction immediately below, which follows MS-VBAL §5.4.4.1 and restores the grammar/runtime support.
 
 ## Compatibility correction — normative On Error GoTo -1 support
 
