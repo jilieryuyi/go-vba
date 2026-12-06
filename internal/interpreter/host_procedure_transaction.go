@@ -205,7 +205,12 @@ func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []Ho
 func sampleHostArgumentTransactionDescriptor(provider runtime.HostArgumentTransactionReference) (descriptor runtime.HostArgumentTransactionDescriptor, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = &HostArgumentCapabilityPanicError{Capability: "transaction descriptor", Value: recovered}
+			panicErr := error(&HostArgumentCapabilityPanicError{Capability: "transaction descriptor", Value: recovered})
+			if cause, ok := recovered.(error); ok {
+				err = errors.Join(panicErr, cause)
+				return
+			}
+			err = panicErr
 		}
 	}()
 	return provider.HostArgumentTransactionDescriptor()
