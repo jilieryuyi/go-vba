@@ -274,8 +274,9 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 		}
 	}
 	trailingConsumed := false
+	slotCleanupInstalled := false
 	defer func() {
-		if !trailingConsumed {
+		if !trailingConsumed && !slotCleanupInstalled {
 			resultErr = errors.Join(resultErr, c.closeTemporaryVariants(trailingOwned))
 		}
 	}()
@@ -294,6 +295,7 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedArgument, err)
 	}
+	slotCleanupInstalled = true
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			_ = c.closeTemporaryVariants(externalSlotTemporaryValues(slots))
