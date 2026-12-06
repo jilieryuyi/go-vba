@@ -346,7 +346,7 @@ func (reference *NativeAutomationInterfaceReference) QueryInterface(iid NativeAu
 	}()
 	result, err := queryNativeAutomationInterface(pointer, nativeCOMGUID(iid))
 	if err != nil { return nil, err }
-	return &NativeAutomationInterfaceReference{pointer: pointer, iid: iid}, nil
+	return &NativeAutomationInterfaceReference{pointer: result, iid: iid}, nil
 }
 
 // QueryInterfaceUnknown explicitly requests IID_IUnknown and returns a
@@ -369,7 +369,7 @@ func (reference *NativeAutomationInterfaceReference) QueryInterfaceUnknown() (*N
 	}()
 	result, err := queryNativeAutomationInterface(pointer, nativeCOMIIDUnknown)
 	if err != nil { return nil, err }
-	return &NativeAutomationUnknownReference{pointer: pointer}, nil
+	return &NativeAutomationUnknownReference{pointer: result}, nil
 }
 
 // QueryInterfaceDispatch explicitly requests IID_IDispatch and returns a
@@ -392,7 +392,7 @@ func (reference *NativeAutomationInterfaceReference) QueryInterfaceDispatch() (*
 	}()
 	result, err := queryNativeAutomationInterface(pointer, nativeCOMIIDDispatch)
 	if err != nil { return nil, err }
-	return &NativeAutomationDispatchReference{pointer: pointer}, nil
+	return &NativeAutomationDispatchReference{pointer: result}, nil
 }
 
 // isNativeAutomationUnknownReference marks arbitrary COM interface pointers
