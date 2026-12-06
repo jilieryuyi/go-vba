@@ -1601,3 +1601,18 @@ Next:
 
 - Workflow run `47590368422` (run 9318) failed in both Go Test and Windows native Automation jobs.
 - GitHub again returned no job logs or step details. The implementation is committed, but automated validation remains unverified; no claim of passing tests is made.
+
+
+## 2026-12-06 continuation — TypeIdentity-scoped same-name external interface registration
+
+- Fixed external member registration so pending duplicate detection uses the canonical TypeIdentity rather than the VBA-visible interface name when identity is available.
+- Identity-scoped member tables retain both same-named declarations. The legacy name-only member table remains deterministic and first-wins, and no longer rejects or overwrites the identity-aware entries during sequential registration.
+- Added TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers; it covers both same-batch and separate-batch registration of two ISharedAutomation.Ping declarations and checks the corresponding library bindings.
+- Commits: ff084073 (implementation), e28d5161 (final test correction; includes the test).
+- Latest commit: e28d51613d81d0c7ccb8a507ecb1cfb8aaf71b30.
+- Verification remains pending: GitHub returned no push workflow run and no combined status entries for the latest test commit. Do not claim compile or test success.
+- Next:
+  1. Run go test ./internal/interpreter -run TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers and then go test ./..., go test -race ./..., and go vet ./... on Go 1.23.
+  2. Add identity-aware resolution tests for same-named interface member dispatch through host objects that implement both interfaces.
+  3. Audit all remaining name-only external type/member consumers; keep name lookup only as an explicitly ambiguity-checked compatibility fallback.
+  4. Continue cross-library CoClass identity support only after interface dispatch is verified end to end.
