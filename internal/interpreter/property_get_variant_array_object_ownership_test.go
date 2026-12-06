@@ -184,7 +184,7 @@ func TestPropertyGetVariantArrayAssignmentReleasesDisplacedObjectOwnership(t *te
 	holderModule := &ast.Module{
 		Name: "PropertyGetArrayReplaceOwnershipHolder",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.Declaration{
+		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValues", Type: variantType}}},
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Values", ReturnType: variantType, Body: parseStatementsForContext("Values = mValues")},
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Values", Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mValues = value")},
