@@ -117,7 +117,11 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	return converted, nil
 }
 
-func automationValueFromNativeVariant(layout *nativeVARIANTARGLayout) (AutomationValue, error) {\n\treturn automationValueFromNativeVariantWithScope(layout, nil)\n}\n\nfunc automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, scope *AutomationResourceScope) (AutomationValue, error) {
+func automationValueFromNativeVariant(layout *nativeVARIANTARGLayout) (AutomationValue, error) {
+	return automationValueFromNativeVariantWithScope(layout, nil)
+}
+
+func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, scope *AutomationResourceScope) (AutomationValue, error) {
 	if layout == nil {
 		return AutomationValue{}, fmt.Errorf("nil native VARIANT result")
 	}
