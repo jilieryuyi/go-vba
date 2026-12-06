@@ -3798,3 +3798,76 @@ func TestHostProcedureRetainsFailedLeaseReleaseUntilContextCloseRetry(t *testing
 		t.Fatalf("successful lease release was repeated: attempts=%d, want 2", reference.releaseAttempts)
 	}
 }
+
+
+func TestHostProcedureTransfersFailedLeaseCleanupWhenLaterAcquirePanics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLeaseAcquirePanicCleanupRetry",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 1: second = second + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	acquirePanic := errors.New("later Host lease acquisition panicked")
+	events := []string{}
+	first := &retryableHostLeaseReference{
+		identity: "a-first", value: runtime.Long(10),
+	}
+	second := &leaseAwareHostReference{
+		identity: "z-second", value: runtime.Long(20),
+		events: &events, acquirePanic: acquirePanic,
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = ctx.InvokePublicProcedureWithHostArguments(
+			"HostLeaseAcquirePanicCleanupRetry", "Mutate",
+			[]HostCallArgument{
+				{Value: runtime.Empty(), Reference: first},
+				{Value: runtime.Empty(), Reference: second},
+			},
+		)
+	}()
+
+	panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %T (%v), want *HostArgumentLeaseAcquirePanicError", recovered, recovered)
+	}
+	if panicErr.Key != "identity:z-second" || !errors.Is(panicErr, acquirePanic) {
+		t.Fatalf("panic key/cause = %q / %v, want identity:z-second and original panic", panicErr.Key, recovered)
+	}
+	if !errors.Is(panicErr.CleanupError, errTransientHostLeaseRelease) {
+		t.Fatalf("initial cleanup error = %v, want transient release failure", panicErr.CleanupError)
+	}
+	if panicErr.Cleanup == nil {
+		t.Fatal("acquisition panic did not preserve a retry cleanup handle")
+	}
+	if first.held != 1 || first.releaseAttempts != 1 {
+		t.Fatalf("after acquisition panic: held=%d release attempts=%d, want 1 and 1", first.held, first.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending context lease cleanup count=%d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+	if len(events) != 2 || events[0] != "acquire:a-first" || events[1] != "acquire:z-second" {
+		t.Fatalf("Host acquisition events = %#v, want both acquisitions in sorted order", events)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if first.held != 0 || first.releaseAttempts != 2 {
+		t.Fatalf("after Context.Close: held=%d release attempts=%d, want 0 and 2", first.held, first.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 0 {
+		t.Fatalf("pending lease cleanups after successful retry=%d, want 0", len(ctx.pendingHostLeaseCleanup))
+	}
+}
