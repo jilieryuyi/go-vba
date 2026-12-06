@@ -163,10 +163,13 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 			}
 			ownedClone, ok := clone.(AutomationOwnedObjectReference)
 			if !ok {
-				if clone != nil {
-					_ = clone.Close()
+				contractErr := fmt.Errorf("cloned COM object reference %T does not implement AutomationOwnedObjectReference", clone)
+				if closer, canClose := clone.(interface{ Close() error }); canClose {
+					if closeErr := closer.Close(); closeErr != nil {
+						contractErr = errors.Join(contractErr, fmt.Errorf("release invalid cloned COM reference: %w", closeErr))
+					}
 				}
-				return AutomationValue{}, fmt.Errorf("cloned COM object reference %T does not implement AutomationOwnedObjectReference", clone)
+				return AutomationValue{}, contractErr
 			}
 			*acquired = append(*acquired, ownedClone)
 			out.Value = ownedClone
