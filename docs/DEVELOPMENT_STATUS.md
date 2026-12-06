@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — preserve Err metadata across On Error mode changes
+
+- Corrected `On Error` execution semantics: changing or disabling the current procedure's error-handling policy no longer calls `Err.Clear` or discards the public `Err` metadata. `On Error` configures handling; `Err.Clear` remains the explicit public-state reset, while successful Resume / handler-exit lifecycle retains its separately implemented cleanup behavior.
+- Replaced the prior test that encoded implicit clearing with `TestOnErrorStatementPreservesErrState`, covering both `On Error GoTo 0` and switching back to `On Error Resume Next`. It also checks that `Error()`'s last-raised description remains available.
+- Implementation commits: `2a8300ce` (runtime semantics), `d55c1e1c` (regression test).
+- Validation is pending; GitHub Actions has repeatedly failed with jobs lacking step data/logs. Do not claim compilation or tests passed until actionable runner output is available.
+- Next: audit procedure-exit and nested-handler Err clearing against the VBA lifecycle, add end-to-end coverage for error-state visibility across caller/callee boundaries, then continue Resume retry/re-raise coverage.
+
+---
+
 ## 2026-12-06 follow-up — repair helper formatting and verify Resume handoff
 
 - Follow-up commit `1c8a381b` corrects the generated source formatting for `cloneStatementSlice`; the helper is now ordinary Go source with real line breaks.
