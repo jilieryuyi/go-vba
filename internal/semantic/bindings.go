@@ -28,12 +28,55 @@ type SymbolBinding struct {
 // BindingTable stores semantic bindings by AST node identity. AST nodes are
 // pointer-backed, so the same parsed tree can be queried without source-text
 // re-resolution. The table belongs to one ProjectAnalysis snapshot.
+type TypeBinding struct {
+	Reference *ast.TypeReference
+	Resolved  ResolvedType
+}
+
+// BindingTable stores semantic bindings by AST node identity. AST nodes are
+// pointer-backed, so the same parsed tree can be queried without source-text
+// re-resolution. The table belongs to one ProjectAnalysis snapshot.
 type BindingTable struct {
-	entries map[ast.Node]SymbolBinding
+	entries     map[ast.Node]SymbolBinding
+	typeEntries map[*ast.TypeReference]TypeBinding
 }
 
 func NewBindingTable() *BindingTable {
-	return &BindingTable{entries: make(map[ast.Node]SymbolBinding)}
+	return &BindingTable{
+		entries: make(map[ast.Node]SymbolBinding),
+		typeEntries: make(map[*ast.TypeReference]TypeBinding),
+	}
+}
+
+// BindType records the canonical semantic result for a qualified type
+// reference. A reference cannot be rebound to a different declaration.
+func (t *BindingTable) BindType(reference *ast.TypeReference, resolved ResolvedType) error {
+	if t == nil || reference == nil {
+		return fmt.Errorf("cannot bind a nil table or type reference")
+	}
+	if err := resolved.Validate(); err != nil {
+		return err
+	}
+	if t.typeEntries == nil {
+		t.typeEntries = make(map[*ast.TypeReference]TypeBinding)
+	}
+	if existing, ok := t.typeEntries[reference]; ok {
+		if existing.Resolved.IdentityKey() != resolved.IdentityKey() {
+			return fmt.Errorf("type reference already bound to a different declaration: %s", reference.Name)
+		}
+		return nil
+	}
+	t.typeEntries[reference] = TypeBinding{Reference: reference, Resolved: resolved}
+	return nil
+}
+
+// LookupType returns the canonical type bound to the exact AST reference.
+func (t *BindingTable) LookupType(reference *ast.TypeReference) (TypeBinding, bool) {
+	if t == nil || reference == nil {
+		return TypeBinding{}, false
+	}
+	binding, ok := t.typeEntries[reference]
+	return binding, ok
 }
 
 // Bind records a resolved symbol. Rebinding a node to a different symbol is
@@ -78,6 +121,48 @@ func (t *BindingTable) bindIdentifiers(bindings []IdentifierBinding) error {
 			continue
 		}
 		if err := t.Bind(binding.Node, binding.Name, LexicalBinding, binding.Symbol); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// BindQualifiedTypeReferences resolves explicitly project-qualified
+// declaration types once during semantic analysis and stores their canonical
+// identity for the interpreter to consume later.
+func BindQualifiedTypeReferences(declarations []ast.Declaration, resolver *ProjectReferenceResolver, table *BindingTable) error {
+	if resolver == nil || table == nil {
+		return nil
+	}
+	var references []*ast.TypeReference
+	add := func(reference *ast.TypeReference) {
+		if reference != nil && len(reference.ProjectAliases) > 0 {
+			references = append(references, reference)
+		}
+	}
+	for _, declaration := range declarations {
+		switch node := declaration.(type) {
+		case *ast.VariableDeclaration:
+			for _, item := range node.Variables { if item != nil { add(item.Type) } }
+		case *ast.ConstantDeclaration:
+			add(node.Type)
+		case *ast.ProcedureDeclaration:
+			add(node.ReturnType)
+			for _, item := range node.Parameters { if item != nil { add(item.Type) } }
+		case *ast.UserTypeDeclaration:
+			for _, item := range node.Fields { if item != nil { add(item.Type) } }
+		case *ast.EventDeclaration:
+			for _, item := range node.Parameters { if item != nil { add(item.Type) } }
+		case *ast.ExternalDeclaration:
+			for _, item := range node.Parameters { if item != nil { add(item.Type) } }
+		}
+	}
+	for _, reference := range references {
+		resolved, err := resolver.ResolveQualifiedTypeReference(reference)
+		if err != nil {
+			return fmt.Errorf("resolve qualified type %s: %w", reference.Name, err)
+		}
+		if err := table.BindType(reference, resolved); err != nil {
 			return err
 		}
 	}
