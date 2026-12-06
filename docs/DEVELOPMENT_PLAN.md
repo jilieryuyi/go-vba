@@ -4114,3 +4114,11 @@ Implementation/test commit: `6c1a09a8`; devlog commit: `4384ea71`.
 - [ ] Next inspect Resume / Resume label interactions while a GoSub return address is pending, including handler re-entry and nested statement blocks.
 
 Test commit: `cae2e509`; devlog commit: `5af721ce`.
+
+
+## 2026-12-06 — Resume label with pending GoSub
+
+- [x] Add a regression where an error handler uses `Resume Recovery` from an error inside a GoSub target; the recovery label's `Return` must consume the original GoSub continuation.
+- [ ] Execute all GoSub/Resume regressions on a runner and inspect real job logs before marking compatibility verified.
+- [ ] Follow with handler re-entry and nested-loop recovery while a GoSub continuation is pending.
+- Test commit: `fc0df093`; devlog commit: `e34942b1`.
