@@ -6,8 +6,9 @@ Added an inspectable transaction outcome to the interpreter's Host ByRef transac
 
 The public interpreter package now exposes:
 
-- `HostArgumentTransactionOutcome`
-- `HostArgumentTransactionError`
+- `HostArgumentTransactionState` and its stable state constants;
+- `HostArgumentTransactionOutcome`;
+- `HostArgumentTransactionError`.
 
 When invocation or transaction cleanup fails, the returned error can be inspected with `errors.As`. Its `Outcome` snapshot reports:
 
@@ -17,7 +18,7 @@ When invocation or transaction cleanup fails, the returned error can be inspecte
 - whether Close was attempted and succeeded;
 - the original invocation error, Commit error, Rollback error, and Close error as separate fields.
 
-The error implements multi-error unwrapping for the primary invocation and cleanup errors. Existing `errors.Is` / `errors.As` checks continue to work; callers no longer need to parse adapter error strings to determine whether publication is uncertain or cleanup failed.
+The error implements multi-error unwrapping for the primary invocation, Commit, Rollback, and Close errors. Duplicate Commit causes already contained by the primary error are not redundantly rendered. Existing `errors.Is` / `errors.As` checks continue to work; callers no longer need to parse adapter error strings to determine whether publication is uncertain or cleanup failed.
 
 ## Lifecycle invariants
 
@@ -38,4 +39,4 @@ Added `internal/interpreter/host_procedure_transaction_outcome_test.go`:
 
 ## Verification
 
-Changes are committed to `main`. CI has repeatedly reported failures with empty step/log payloads. No local Go execution was available in this session, so the new tests are not yet claimed as passing.
+Changes are committed to `main`. CI has repeatedly reported immediate failures before runner allocation: the latest inspected jobs have `runner_id=0`, empty `runner_name`, zero steps, and complete within about two seconds. Their log downloads return `BlobNotFound`. This points to a GitHub Actions scheduling/service-side failure rather than a Go test failure, but the source changes remain unverified because no job reached a runner. No local Go execution was available in this session, so the new tests are not yet claimed as passing.
