@@ -2173,3 +2173,11 @@ Next:
 - Commits: implementation `522bf61e`; regression test `76d4d9d0`.
 - Verification: Windows/amd64 tests not executed locally; inspect GitHub CI after the test commit. Do not claim test success without a successful run.
 - CI for regression-test commit 76d4d9d0: workflow run 47601905541 (run 9631) reports both Windows native Automation and portable Go 1.23 jobs as failure; both job records again return `steps=null` and `logs_url=null`. The result remains non-diagnostic and cannot establish whether source tests failed or runner infrastructure failed.
+
+## 2026-12-06 continuation — late Invoke result registration retry
+
+- Audited the native Invoke result VARIANT registration path and found the same late-registration double-cleanup pattern previously removed from SAFEARRAY construction: when `scope.Own(result.Clear)` ran against an already-closed scope, `Own` attempted cleanup and retained a failed obligation, but the caller immediately called `result.Clear()` again.
+- Removed the redundant inline retry and isolated registration in `ownNativeInvokeResult`, documenting that the scope owns retry scheduling.
+- Added `TestOwnNativeInvokeResultClosedScopeDoesNotRetryFailedClear`: a closed scope triggers exactly one immediate failing `VariantClear`, retains the obligation, retries once on a later `scope.Close`, and remains idempotent after success.
+- Commits: `75c84883` (remove duplicate immediate cleanup), `e73e4da6` (isolate ownership registration), `68c55118` (regression test).
+- Verification: Windows/amd64 tests have not been executed locally. CI result is recorded below after the workflow run is inspected.
