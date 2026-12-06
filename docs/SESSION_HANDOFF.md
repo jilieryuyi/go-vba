@@ -1965,3 +1965,12 @@ Next:
 - Commits: `7e0314d0`, `98ae2190`.
 - CI run `47597796019` (run 9515) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; test remains unverified.
 - Next: cover SAFEARRAY construction failure after partial insertion where temporary element VARIANT cleanup fails, ensuring array destruction waits until temporary cleanup obligations are discharged; then cover multiple failed rgvarg slots in one cleanup pass.
+
+
+## 2026-12-06 continuation — SAFEARRAY insertion failure and deferred temporary cleanup
+
+- Added a `safeArrayPutElementCall` injection seam and a regression where the first BSTR SAFEARRAY element inserts successfully, the second insertion fails, and clearing its temporary VARIANT also fails once.
+- The test verifies both errors are surfaced, SAFEARRAY destruction is deferred while the temporary VARIANT remains owned, scope cleanup retries the temporary VARIANT before destroying the array, and repeated Close is idempotent.
+- Commits: `71b074a2`, `dfb3739b`.
+- CI run `47597915587` (run 9519) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; keep the regression unverified.
+- Next: cover multiple independently failed rgvarg slots in one cleanup pass, then exercise mixed BSTR/SAFEARRAY arguments through the native IDispatch fixture.
