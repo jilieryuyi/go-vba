@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — numeric recovery targets and GoSub/Return
+
+- Added integration coverage for numeric `On Error GoTo 900` and `Resume 200` targets.
+- Implemented GoSub/Return lexing, parsing, and execution using a procedure-execution-local LIFO return stack; supports numeric and symbolic labels, nested GoSub calls, and explicit invalid Return diagnostics.
+- Added parser/interpreter tests for nested GoSub and caller continuation. CI still fails before runner allocation; test results remain unverified.
+- Devlog: `docs/DEVLOG_2026-12-06_NUMERIC_ERL.md`.
+
+---
+
 ## 2026-12-06 continuation — numeric VBA line labels and Erl
 
 - Numeric line labels are now distinguished from symbolic labels and parsed in forms such as `10 Print`, `20: x = 1`, and standalone label lines.
