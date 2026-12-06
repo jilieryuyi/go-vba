@@ -1181,9 +1181,11 @@ func TestErrErlTracksNumericLabelAfterGoTo(t *testing.T) {
 			"GoTo 100\n" +
 			"200 Err.Raise 717, \"erl.test\", \"must be skipped\"\n" +
 			"100 Err.Raise 718, \"erl.test\", \"jump target\"\n" +
+			"GoTo Done\n" +
 			"Handler:\n" +
 			"reportedLine = Err.Erl\n" +
-			"Resume Next",
+			"Resume Next\n" +
+			"Done:",
 	)
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Execute: %v", err)
