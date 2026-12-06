@@ -185,6 +185,47 @@ func TestResumeInsideNestedHandlerBlockReturnsToProcedureExecutionLoop(t *testin
 	}
 }
 
+
+func TestResumeContinuationDoesNotMutateCallerASTBackingArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{"innerAfter": true, "middleAfter": true, "outerAfter": true} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	parsed := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"If True Then\n" +
+			"If True Then\n" +
+			"missingInsideNestedIf = 1\n" +
+			"innerAfter = 11\n" +
+			"End If\n" +
+			"middleAfter = 22\n" +
+			"End If\n" +
+			"outerAfter = 33\n" +
+			"GoTo Done\n" +
+			"Handler:\nResume Next\n" +
+			"Done:",
+	)
+	original := append([]ast.Statement(nil), parsed...)
+	sentinel := &ast.LabelStatement{Name: "__caller_backing_array_sentinel"}
+	backing := make([]ast.Statement, len(parsed), len(parsed)+4)
+	copy(backing, parsed)
+	backing = append(backing, sentinel, nil, nil, nil)
+
+	if err := ctx.Execute(backing[:len(parsed)]); err != nil {
+		t.Fatalf("Execute with nested Resume Next: %v", err)
+	}
+	for i := range original {
+		if backing[i] != original[i] {
+			t.Errorf("caller AST slot %d was overwritten by Resume continuation insertion", i)
+		}
+	}
+	if backing[len(parsed)] != sentinel {
+		t.Fatal("caller AST backing-array sentinel was overwritten")
+	}
+}
+
 func TestOnErrorResumeNextContinuesInsideNestedBlocks(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name := range map[string]bool{"innerAfter": true, "middleAfter": true, "outerAfter": true} {
