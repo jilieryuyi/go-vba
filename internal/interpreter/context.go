@@ -5036,9 +5036,9 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				withCellDepth := len(c.withCellStack)
 				c.withStack = append(c.withStack, savedWithStack...)
 				c.withCellStack = append(c.withCellStack, savedWithCellStack...)
-				c.pendingGoSubFrames = append([]goSubReturnFrame(nil), savedGoSubFrames...)
-				continuationErr := loopContinuation(resume.next)
-				c.pendingGoSubFrames = nil
+				continuationErr := c.withPendingGoSubFrames(savedGoSubFrames, func() error {
+					return loopContinuation(resume.next)
+				})
 				c.withStack = c.withStack[:withDepth]
 				c.withCellStack = c.withCellStack[:withCellDepth]
 				if continuationErr != nil {
