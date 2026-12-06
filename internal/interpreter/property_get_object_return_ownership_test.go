@@ -92,30 +92,35 @@ func TestPropertyGetObjectReturnTransfersOwnedReferenceToCaller(t *testing.T) {
 	}
 }
 
-func TestPropertyGetVariantArrayReturnTransfersNestedOwnedReferences(t *testing.T) {
+func TestPropertyGetErrorReleasesLocallyAcquiredObjectReference(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
 	holderModule := &ast.Module{
-		Name: "PropertyGetArrayOwnershipHolder",
+		Name: "PropertyGetErrorCleanupHolder",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{
 				Access: ast.PrivateAccess,
-				Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: variantType}},
+				Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}},
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess,
 				Kind: ast.PropertyGetProcedure,
 				Name: "Value",
-				ReturnType: variantType,
-				Body: parseStatementsForContext("Value = mValue"),
+				ReturnType: objectType,
+				Body: parseStatementsForContext(
+					"Dim temporary As Object\n" +
+						"Set temporary = mValue\n" +
+						"Err.Raise 754, \"property.get.cleanup\", \"getter failed after acquiring object\"",
+				),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess,
-				Kind: ast.PropertyLetProcedure,
+				Kind: ast.PropertySetProcedure,
 				Name: "Value",
-				Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("mValue = value"),
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = value"),
 			},
 		},
 	}
@@ -124,54 +129,54 @@ func TestPropertyGetVariantArrayReturnTransfersNestedOwnedReferences(t *testing.
 	}
 
 	state := &environmentOwnedObjectState{}
-	source := runtime.Array([]runtime.Variant{runtime.ObjectValue(&environmentOwnedObject{state: state})})
-	if err := ctx.DeclareVariable("sourceArray", source); err != nil {
-		t.Fatalf("declare source array: %v", err)
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
 	}
-	holder, err := ctx.Evaluate(parseExpressionForContext("New PropertyGetArrayOwnershipHolder"))
+	holder, err := ctx.Evaluate(parseExpressionForContext("New PropertyGetErrorCleanupHolder"))
 	if err != nil {
 		t.Fatalf("create holder: %v", err)
 	}
 	if err := ctx.DeclareVariable("holder", holder); err != nil {
 		t.Fatalf("declare holder: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("holder.Value = sourceArray")); err != nil {
-		t.Fatalf("assign Property Let: %v", err)
+	if err := ctx.DeclareVariable("observed", runtime.Nothing()); err != nil {
+		t.Fatalf("declare observed: %v", err)
+	}
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {
+		t.Fatalf("declare continued: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Value = sourceObject")); err != nil {
+		t.Fatalf("set holder property: %v", err)
 	}
 
-	returned, err := ctx.Evaluate(parseExpressionForContext("holder.Value"))
-	if err != nil {
-		t.Fatalf("evaluate Property Get: %v", err)
+	// The getter acquires a local reference, then raises a VBA error before
+	// assigning its return slot. Resume Next must receive the error only after
+	// the procedure frame has released that local reference.
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"Set observed = holder.Value\n" +
+			"continued = 1",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle getter failure: %v", err)
 	}
-	if returned.Kind() != runtime.ArrayKind {
-		t.Fatalf("Property Get result kind = %v, want Array", returned.Kind())
+	if value, err := ctx.Resolve("continued"); err != nil {
+		t.Fatalf("resolve continuation marker: %v", err)
+	} else if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("caller continuation marker = %v, %v; want 1", got, valueErr)
 	}
-	element, err := returned.ArrayAt([]int64{0})
-	if err != nil {
-		t.Fatalf("read returned array element: %v", err)
-	}
-	if element.Kind() != runtime.ObjectKind {
-		t.Fatalf("returned array element kind = %v, want Object", element.Kind())
-	}
-	if state.clones != state.releases+3 {
-		t.Fatalf("reference counts after getter: AddRef=%d Release=%d; want three live owners (source, field, returned array)", state.clones, state.releases)
-	}
+	assertErrMetadata(t, ctx, 754, "getter failed after acquiring object", "property.get.cleanup")
+	assertProcedureFrameRestored(t, ctx)
 
-	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
-		t.Fatalf("release returned array: %v", err)
-	}
-	again, err := ctx.Evaluate(parseExpressionForContext("holder.Value"))
-	if err != nil {
-		t.Fatalf("Property Get after releasing prior array: %v", err)
-	}
-	if err := runtime.CloseOwnedObjectReferences(again); err != nil {
-		t.Fatalf("release subsequent returned array: %v", err)
+	// Only the source variable and class field may still own references. The
+	// temporary acquired by the failed getter must already have been released.
+	if live := state.clones - state.releases; live != 2 {
+		t.Fatalf("live object references after failed getter = %d (AddRef=%d Release=%d); want source + class field only", live, state.clones, state.releases)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
 	if state.clones != state.releases {
-		t.Fatalf("nested Property Get references unbalanced after teardown: AddRef=%d Release=%d", state.clones, state.releases)
+		t.Fatalf("object references unbalanced after failed getter teardown: AddRef=%d Release=%d", state.clones, state.releases)
 	}
+	_ = longType
 }
-
