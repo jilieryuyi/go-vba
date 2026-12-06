@@ -697,17 +697,6 @@ func TestParseGoSubAndReturn(t *testing.T) {
 
 
 
-func TestParseOnErrorGoToMinusOneIsRejectedByVBAGrammar(t *testing.T) {
-	tokens, lexDiags := lexer.New("On Error GoTo -1").Scan()
-	if len(lexDiags) != 0 {
-		t.Fatalf("lexer diagnostics: %+v", lexDiags)
-	}
-	_, diagnostics := New(tokens).ParseStatements()
-	if len(diagnostics) == 0 {
-		t.Fatal("expected a parser diagnostic for non-VBA On Error GoTo -1 syntax")
-	}
-}
-
 
 func TestParseOnErrorGoToMinusOneAsResetMode(t *testing.T) {
 	statements := parseStatements(t, "On Error GoTo -1\nOn Error GoTo 0")
