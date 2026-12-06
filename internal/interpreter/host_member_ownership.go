@@ -77,3 +77,35 @@ func (c *EvaluationContext) invokeHostMemberCall(
 	}
 	return retained, nil
 }
+
+
+// invokeHostMemberSetter gives opaque Host Let/Set callbacks an independently
+// owned snapshot of every input. A Host that retains an argument must clone
+// its owned object references before returning; the interpreter releases the
+// call-scoped snapshots after the callback.
+func (c *EvaluationContext) invokeHostMemberSetter(
+	arguments []runtime.Variant,
+	invoke func([]runtime.Variant) error,
+) (resultErr error) {
+	owned := make([]runtime.Variant, 0, len(arguments))
+	for i, argument := range arguments {
+		clone, err := runtime.CloneOwnedObjectReferences(argument)
+		if err != nil {
+			return errors.Join(
+				fmt.Errorf("retain Host setter argument %d: %w", i+1, err),
+				c.closeTemporaryVariants(owned),
+			)
+		}
+		owned = append(owned, clone)
+	}
+	closed := false
+	defer func() {
+		if !closed {
+			resultErr = errors.Join(resultErr, c.closeTemporaryVariants(owned))
+		}
+	}()
+	invokeErr := invoke(owned)
+	cleanupErr := c.closeTemporaryVariants(owned)
+	closed = true
+	return errors.Join(invokeErr, cleanupErr)
+}
