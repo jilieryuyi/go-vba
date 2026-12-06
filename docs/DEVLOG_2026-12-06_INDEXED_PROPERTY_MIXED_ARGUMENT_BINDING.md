@@ -54,3 +54,17 @@ This distinguishes alias identity from equal initial values: both formals begin 
 ## Latest CI status
 
 The parenthesized-temporary test commit `f8e1503e` triggered run `47626672657` (run 10244). Both Go 1.23 jobs concluded failure, but the Jobs API again returned `steps=null` and `logs_url=null`. No compiler/test output is available. All regression tests in this batch remain unverified.
+
+## Named-first reordered argument coverage
+
+Commit `c0ac53e6` adds two indexed setter tests:
+
+- `TestIndexedPropertyLetNamedFirstReorderedArgumentsPreserveByRefAlias`
+- `TestIndexedPropertySetNamedFirstReorderedArgumentsPreserveByRefAlias`
+
+The call supplies every index argument by name, with declaration order intentionally reversed:
+
+- `item.Item(column:=3, row:=rowIndex) = 7`
+- `Set item.Item(column:=4, row:=rowIndex) = sourceObject`
+
+This is distinct from positional-after-named syntax (which the shared planner intentionally rejects). The tests verify parameter-name mapping, ByRef writeback to `rowIndex`, and scalar/object assignment results. They do not alter the planner implementation; they exercise its existing named-slot mapping through indexed Property Let/Set.
