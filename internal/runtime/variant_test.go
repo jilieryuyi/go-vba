@@ -1330,3 +1330,38 @@ func TestCloneOwnedObjectReferencesReportsRollbackReleaseFailure(t *testing.T) {
 		t.Fatalf("rollback releases = %d, want exactly 1", state.releases)
 	}
 }
+
+
+func TestCloneOwnedObjectReferencesRollsBackAcrossNestedUDTArray(t *testing.T) {
+	state := &ownedVariantObjectState{}
+	retainErr := errors.New("nested COM AddRef failure")
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 1, Upper: 3}}, Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := UserDefinedValue("FirstRecord", map[string]Variant{
+		"Payload": ObjectValue(&ownedVariantObject{state: state}),
+	})
+	second := UserDefinedValue("SecondRecord", map[string]Variant{
+		"Payload": ObjectValue(&ownedVariantObject{state: state}),
+	})
+	third := UserDefinedValue("ThirdRecord", map[string]Variant{
+		"Payload": ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr}),
+	})
+	for index, item := range []Variant{first, second, third} {
+		if err := array.SetElement(int64(index+1), item); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_, err = CloneOwnedObjectReferences(array)
+	if !errors.Is(err, retainErr) {
+		t.Fatalf("nested clone error = %v, want %v", err, retainErr)
+	}
+	if state.clones != 3 {
+		t.Fatalf("clone attempts = %d, want 3", state.clones)
+	}
+	if state.releases != 2 {
+		t.Fatalf("rollback releases = %d, want both earlier nested UDT references", state.releases)
+	}
+}
