@@ -196,7 +196,7 @@ func TestPropertyGetUDTAssignmentRetainsNestedObjectOwnership(t *testing.T) {
 		t.Fatalf("assign Property Get result to local Variant: %v", err)
 	}
 	if live := state.clones - state.releases; live != 6 {
-		t.Fatalf("live nested references after direct UDT assignment = %d (AddRef=%d Release=%d); want source + property + local Variant ownership for three object leaves", live, state.clones, state.releases)
+		t.Fatalf("live nested references after direct UDT assignment = %d (AddRef=%d Release=%d); want source + property + local Variant ownership for two object leaves", live, state.clones, state.releases)
 	}
 	copied, err := ctx.Evaluate(parseExpressionForContext("copied"))
 	if err != nil {
