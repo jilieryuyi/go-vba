@@ -1,10 +1,22 @@
+## 2026-12-06 — explicit mutable GoSub continuation cursor
+
+- [x] Replace the ambient pending-frame field and scoped context mutation with an explicit `goSubFrameCursor`.
+- [x] Thread the same cursor through composed loop continuations so nested replay updates the remaining GoSub stack rather than reusing a stale snapshot.
+- [x] Route continuation execution through the explicit execution-frame entry point; ordinary nested `Execute` calls receive no suspended frames.
+- [x] Propagate the cursor through For, For Each, Do, While, and Do/While precondition/postcondition retry callbacks.
+- [x] Discard suspended GoSub frames on Exit Sub / Exit Function / Exit Property while retaining them for loop exits.
+- [x] Add regressions for unrelated Execute isolation, Return consumption, and nested continuation cursor updates.
+- [ ] Run focused GoSub/Resume/loop tests, `gofmt`, full Go 1.23 `go test ./...`, `go vet ./...`, and Windows native Automation tests on a runner with actionable step logs.
+
+---
+
 ## 2026-12-06 — explicit GoSub continuation handoff
 
 - [x] Add repeated `Resume` retry regression inside a GoSub target, including handler re-entry and exact-once continuation assertions.
 - [x] Audit the current GoSub frame transfer and identify the ambient `pendingGoSubFrames` handoff boundary.
-- [ ] Change loop-recovery continuation APIs to carry suspended GoSub frames explicitly into the intended execution invocation.
-- [ ] Remove ambient pending-frame state after every continuation replay path has migrated.
-- [ ] Add a regression where an unrelated nested Execute occurs during recovery setup and prove it cannot consume the suspended GoSub frames.
+- [x] Change loop-recovery continuation APIs to carry suspended GoSub frames explicitly into the intended execution invocation.
+- [x] Remove ambient pending-frame state after every continuation replay path has migrated.
+- [x] Add a regression where an unrelated nested Execute occurs during recovery setup and prove it cannot consume the suspended GoSub frames.
 - [ ] Run focused GoSub/Resume tests, `gofmt`, full Go 1.23 `go test ./...`, `go vet ./...`, and Windows native Automation tests on runners with usable step logs.
 
 ---
