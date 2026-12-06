@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — opaque Host Let/Set argument ownership
+
+- Added `EvaluationContext.invokeHostMemberSetter` and routed opaque Host l-value writes through it. Direct and indexed Let/Set now receive independent owned snapshots of the assigned value and index arguments; adapters must clone if retaining references.
+- Callback errors and panics preserve their original outcome while call-scoped COM snapshots are released. Failed Release remains retryable through `pendingVariantCleanup`.
+- Added tests for direct Let/Set, indexed Let/Set, borrowed Environment value preservation, and callback error/panic cleanup.
+- Commits: `59e84aba` (owned setter boundary), `0a1a1ef9` / `02a3d425` (l-value integration), `8bd1093f` / `248948b8` / `2a1385d7` / `56cb8b2a` (regression coverage and imports). Devlog: `docs/DEVLOG_2026-12-06_HOST_LET_SET_OWNERSHIP.md`.
+- Not execution-verified; latest Actions jobs are failing before runner allocation with `runner_id: 0` and empty step arrays.
+- Next: deterministic ownership and disposal for indexed Host l-value snapshots and persistent indexed external Property Get snapshots.
+
+---
+
 ## 2026-12-06 continuation — external Property Put/PutRef borrowed RHS ownership
 
 - Fixed a COM lifetime bug in external setter argument construction. `assignRegisteredExternalSlots` could pass a borrowed Environment value into a helper that released trailing Variant inputs as temporaries.
