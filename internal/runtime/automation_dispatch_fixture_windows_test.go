@@ -926,26 +926,42 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 	if err != nil { t.Fatal(err) }
 
 	if err := procSafeArrayCreate.Find(); err != nil { t.Fatal(err) }
-	bound := nativeSAFEARRAYBOUND{elements:1, lower:0}
+	bound := nativeSAFEARRAYBOUND{elements:2, lower:0}
 	arrayPointer, _, callErr := procSafeArrayCreate.Call(uintptr(AutomationVTVariant), 1, uintptr(unsafe.Pointer(&bound)))
 	runtime.KeepAlive(&bound)
 	if arrayPointer == 0 { t.Fatalf("SafeArrayCreate failed: %v", callErr) }
 	if err := procSafeArrayPutElement.Find(); err != nil { procSafeArrayDestroy.Call(arrayPointer); t.Fatal(err) }
+
+	// Element zero is valid and must be copied before element one fails.
+	var first nativeVARIANTARGLayout
+	first.vt = uint16(AutomationVTI4)
+	binary.LittleEndian.PutUint32(first.unionBytes(), uint32(314))
+	firstIndex := int32(0)
+	hr, _, _ := procSafeArrayPutElement.Call(arrayPointer, uintptr(unsafe.Pointer(&firstIndex)), uintptr(unsafe.Pointer(&first)))
+	runtime.KeepAlive(&first)
+	if int32(uint32(hr)) < 0 { procSafeArrayDestroy.Call(arrayPointer); t.Fatalf("SafeArrayPutElement first element failed: %#x", uint32(hr)) }
+	if clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&first))); int32(uint32(clearHR)) < 0 {
+		procSafeArrayDestroy.Call(arrayPointer)
+		t.Fatalf("VariantClear first source element failed: %#x", uint32(clearHR))
+	}
+
 	dispatchPointer, err := resultReference.AddRefPointer()
 	if err != nil { procSafeArrayDestroy.Call(arrayPointer); t.Fatal(err) }
-	var element nativeVARIANTARGLayout
-	element.vt = uint16(AutomationVTDispatch)
-	binary.LittleEndian.PutUint64(element.unionBytes(), uint64(dispatchPointer))
-	index := int32(0)
-	hr, _, _ := procSafeArrayPutElement.Call(arrayPointer, uintptr(unsafe.Pointer(&index)), uintptr(unsafe.Pointer(&element)))
-	runtime.KeepAlive(&element)
+	var second nativeVARIANTARGLayout
+	second.vt = uint16(AutomationVTDispatch)
+	binary.LittleEndian.PutUint64(second.unionBytes(), uint64(dispatchPointer))
+	secondIndex := int32(1)
+	hr, _, _ = procSafeArrayPutElement.Call(arrayPointer, uintptr(unsafe.Pointer(&secondIndex)), uintptr(unsafe.Pointer(&second)))
+	runtime.KeepAlive(&second)
 	if int32(uint32(hr)) < 0 {
 		procSafeArrayDestroy.Call(arrayPointer)
 		releaseNativeAutomationDispatch(dispatchPointer)
-		t.Fatalf("SafeArrayPutElement failed: HRESULT %#x", uint32(hr))
+		t.Fatalf("SafeArrayPutElement second element failed: HRESULT %#x", uint32(hr))
 	}
-	clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&element)))
-	if int32(uint32(clearHR)) < 0 { procSafeArrayDestroy.Call(arrayPointer); t.Fatalf("VariantClear source element failed: %#x", uint32(clearHR)) }
+	if clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&second))); int32(uint32(clearHR)) < 0 {
+		procSafeArrayDestroy.Call(arrayPointer)
+		t.Fatalf("VariantClear second source element failed: %#x", uint32(clearHR))
+	}
 	if resultObject.references != 3 { t.Fatalf("references after array insertion = %d, want 3", resultObject.references) }
 
 	state := &nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}, resultArray:arrayPointer}
@@ -959,12 +975,13 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 		DISPID:77, Flags:1,
 		Parameters:AutomationDispatchParameters{Arguments:[]DispatchArgument{}},
 	}, &scope)
-	if invokeErr == nil || !strings.Contains(invokeErr.Error(), "not yet supported") {
-		t.Fatalf("Invoke error = %v, want unsupported SAFEARRAY element VARTYPE", invokeErr)
+	if invokeErr == nil || !strings.Contains(invokeErr.Error(), "element 1") || !strings.Contains(invokeErr.Error(), "not yet supported") {
+		t.Fatalf("Invoke error = %v, want second-element unsupported VARTYPE", invokeErr)
 	}
 	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
-	// Element() clears its temporary VARIANT copy; the original array owns
-	// the remaining reference until the Invoke result scope is closed.
+	// The first element has already been copied into Go when the second
+	// element fails. The second element's temporary copy is VariantCleared;
+	// the original array retains its own reference until scope close.
 	if resultObject.references != 3 { t.Fatalf("references before result scope close = %d, want 3", resultObject.references) }
 	if err := scope.Close(); err != nil { t.Fatalf("close malformed result scope: %v", err) }
 	if resultObject.references != 2 { t.Fatalf("references after result scope close = %d, want 2", resultObject.references) }
