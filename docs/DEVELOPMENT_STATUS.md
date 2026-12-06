@@ -12441,3 +12441,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Audited `automationValueFromNativeSafeArray`: a NULL SAFEARRAY pointer already decodes to the no-bounds Automation array representation. Added a Windows/amd64 regression test that validates the decoded AutomationValue and confirms conversion produces an unallocated VBA Array Variant.
 - Commit: `377eac6f`.
 - No workflow run was associated with this test commit at the time of this handoff. The latest observed run for the preceding docs commit `d25b506d` is run `47602351199`; the prior Go 1.23 runs still report failed jobs with no usable job steps/logs. The new test is unverified.
+
+
+## 2026-12-06 continuation — ByRef nested Automation cleanup scope
+
+- Fixed `NativeAutomationByRefArgument.readNative` to pass its owning Invoke-call `AutomationResourceScope` into SAFEARRAY and VARIANT decoding.
+- This matters because SAFEARRAY element access creates temporary native VARIANT values. Their `VariantClear` obligations now belong to the call scope and are released in reverse order before the ByRef argument closes and destroys its SAFEARRAY storage.
+- Nested SAFEARRAYs decoded from a ByRef VARIANT now use the same scope rather than creating detached local cleanup scopes.
+- Added a Windows/amd64 regression test that synchronizes a ByRef SAFEARRAY and asserts the element's temporary VARIANT cleanup is registered in the same call scope.
+- Commits: `9e798c7c` (scope propagation), `6ff6461b` (regression test).
+- CI: no run was associated with test commit `6ff6461b`. The workflow run for implementation commit `9e798c7c` is `47602512212`; both Go 1.23 jobs are marked failed, but the Jobs API again returns `steps=null` and `logs_url=null`. No actionable test output is available. This batch remains unverified.
+- Next: cover ByRef VARIANT containing nested SAFEARRAYs and interface references; verify failure/retry behavior when caller writeback fails after a decoded object graph has been published to the reference cell; add real Windows COM fixture coverage.
+- Architecture remains unchanged: GoVBA owns the VBA runtime; Office object-model integration remains a future Host Adapter to the user's existing Go Office kernel.
