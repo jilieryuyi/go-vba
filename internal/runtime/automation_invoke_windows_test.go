@@ -598,3 +598,76 @@ func TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns(t *tes
 		t.Fatalf("scope retained %d resources after close", len(scope.resources))
 	}
 }
+
+
+func TestInvokeNativeAutomationDispatchReleasesScopeLeaseOnFailure(t *testing.T) {
+	tests := []struct {
+		name string
+		invoke func() (uintptr, uintptr, syscall.Errno)
+		vtableEntry uintptr
+		wantInvoke bool
+	}{
+		{
+			name: "missing Invoke vtable entry",
+			vtableEntry: 0,
+			wantInvoke: false,
+		},
+		{
+			name: "failed HRESULT",
+			vtableEntry: 0x1234,
+			invoke: func() (uintptr, uintptr, syscall.Errno) {
+				return uintptr(uint32(0x80004005)), 0, 0
+			},
+			wantInvoke: true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			originalInvoke := nativeAutomationInvokeSyscallN
+			defer func() { nativeAutomationInvokeSyscallN = originalInvoke }()
+			calls := 0
+			nativeAutomationInvokeSyscallN = func(_ uintptr, _ ...uintptr) (uintptr, uintptr, syscall.Errno) {
+				calls++
+				if test.invoke == nil {
+					t.Fatal("unexpected native Invoke call")
+					return 0, 0, 0
+				}
+				return test.invoke()
+			}
+
+			var vtable [7]uintptr
+			vtable[6] = test.vtableEntry
+			dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+			dispatch := uintptr(unsafe.Pointer(&dispatchObject[0]))
+			var scope AutomationResourceScope
+			_, invokeErr := InvokeNativeAutomationDispatch(dispatch, AutomationInvokeCall{
+				DISPID: 1,
+				Flags: AutomationDispatchMethod,
+				HasLCID: true,
+				LCID: automationLocaleUserDefault,
+			}, &scope)
+			if invokeErr == nil {
+				t.Fatal("Invoke unexpectedly succeeded")
+			}
+			if test.wantInvoke && calls != 1 {
+				t.Fatalf("native Invoke calls=%d, want 1", calls)
+			}
+			if !test.wantInvoke && calls != 0 {
+				t.Fatalf("native Invoke calls=%d, want 0", calls)
+			}
+			closeDone := make(chan error, 1)
+			go func() { closeDone <- scope.Close() }()
+			select {
+			case err := <-closeDone:
+				if err != nil {
+					t.Fatalf("scope.Close after failed Invoke: %v", err)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("scope.Close blocked; failed Invoke leaked its scope lease")
+			}
+			if len(scope.resources) != 0 {
+				t.Fatalf("scope retained %d resources after failed Invoke", len(scope.resources))
+			}
+		})
+	}
+}
