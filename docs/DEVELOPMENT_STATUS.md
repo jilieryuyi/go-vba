@@ -4,6 +4,7 @@
 - Audited the execution-frame handoff in `internal/interpreter/context.go` and `internal/interpreter/execution_frame.go`. The current `pendingGoSubFrames` field is consumed by the next arbitrary `Execute` call through `takePendingGoSubFrames`; loop recovery scopes the handoff with `withPendingGoSubFrames`, but the transfer is still ambient context state rather than an explicit argument to the intended continuation invocation.
 - This is a design-hardening item, not a confirmed failing behavior. Do not replace it with a global GoSub stack or claim the ambient handoff is already unsafe in a demonstrated test.
 - CI for latest test commit: run `47618449903` failed for both Go 1.23 jobs. Jobs `145983830739` and `145983830987` expose `steps=null` and `logs_url=null`; no compiler/test failure details are available. The new regression and accumulated suite remain unverified.
+- Registered task completion after this update: 1145/1850 = 61.89% (checked Markdown task boxes; this is not VBA compatibility coverage).
 - Next: refactor loop continuation replay to pass suspended GoSub frames explicitly to the intended execution-frame constructor, remove ambient pending-frame transfer only after all nested continuation paths are migrated, and add a regression proving an unrelated nested Execute cannot consume the suspended frames. Then obtain actionable Go 1.23 test/vet and Windows Automation CI output.
 
 ---
