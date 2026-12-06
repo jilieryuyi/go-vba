@@ -834,9 +834,12 @@ func TestNativeIDispatchInvokeFixtureReleasesSafeArrayWhenCallerWritebackFails(t
 	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
 	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
 	if err != nil { t.Fatal(err) }
-	caller := &nativeFailingCallerByRefReference{value:Empty()}
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Empty())
+	if err != nil { t.Fatal(err) }
+	if err := initial.SetArrayAt([]int64{0}, Long(1)); err != nil { t.Fatal(err) }
+	caller := &nativeFailingCallerByRefReference{value:initial}
 	call := AutomationInvokeCall{DISPID:77, Flags:1, Parameters:AutomationDispatchParameters{
-		Arguments:[]DispatchArgument{{Name:"items", Value:Empty(), ByReference:true, Reference:caller, AutomationType:AutomationVTArray|AutomationVTVariant}},
+		Arguments:[]DispatchArgument{{Name:"items", Value:initial, ByReference:true, Reference:caller, AutomationType:AutomationVTArray|AutomationVTVariant}},
 	}}
 	var scope AutomationResourceScope
 	_, invokeErr := InvokeNativeAutomationDispatch(dispatch.Pointer(), call, &scope)
