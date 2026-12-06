@@ -616,3 +616,88 @@ func TestNativeAutomationSafeArrayByRefSyncRegistersElementCleanupInCallScope(t 
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
 }
+
+
+func TestNativeAutomationVariantByRefSyncRetainsNestedDispatchAcrossWritebackRetry(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-variant-dispatch-retry", AutomationValue{VARTYPE: AutomationVTEmpty})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	layout.vt = uint16(AutomationVTDispatch)
+	binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
+
+	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() { nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease }()
+	addRefs, releases := 0, 0
+	nativeCOMAddRefCall = func(uintptr, uintptr) uintptr { addRefs++; return 2 }
+	nativeCOMReleaseCall = func(uintptr, uintptr) { releases++ }
+
+	writebacks := 0
+	argument.SetWriteback(func(Variant) error {
+		writebacks++
+		if writebacks == 1 { return fmt.Errorf("injected VARIANT caller writeback failure") }
+		return nil
+	})
+	if err := argument.Sync(); err == nil { t.Fatal("Sync succeeded despite injected writeback failure") }
+	if addRefs != 1 { t.Fatalf("AddRef calls after first Sync = %d, want 1", addRefs) }
+	if argument.pendingValue == nil || !argument.pendingCellWritten {
+		t.Fatal("decoded VARIANT was not retained as pending after writeback failure")
+	}
+	if err := argument.Sync(); err != nil { t.Fatalf("Sync retry: %v", err) }
+	if addRefs != 1 { t.Fatalf("retry reacquired interface reference: AddRef calls = %d", addRefs) }
+	if writebacks != 2 { t.Fatalf("writeback calls = %d, want 2", writebacks) }
+	if argument.pendingValue != nil || argument.pendingCellWritten {
+		t.Fatal("successful retry did not transfer pending ownership")
+	}
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	reference, ok := value.Value.(*NativeAutomationDispatchReference)
+	if !ok || reference.Pointer() != pointer { t.Fatalf("published VARIANT object = %#v", value.Value) }
+
+	// The synthetic interface pointer is not a real COM object; clear the
+	// native VARIANT without invoking oleaut32 on the fixture pointer.
+	clear(layout.unionBytes())
+	layout.vt = uint16(AutomationVTEmpty)
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+	if err := reference.Close(); err != nil { t.Fatal(err) }
+	if releases != 1 { t.Fatalf("Release calls = %d, want 1", releases) }
+}
+
+func TestNativeAutomationVariantByRefCloseReleasesPendingNestedDispatch(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-variant-dispatch-abandon", AutomationValue{VARTYPE: AutomationVTEmpty})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	layout.vt = uint16(AutomationVTDispatch)
+	binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
+
+	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() { nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease }()
+	addRefs, releases := 0, 0
+	nativeCOMAddRefCall = func(uintptr, uintptr) uintptr { addRefs++; return 2 }
+	nativeCOMReleaseCall = func(uintptr, uintptr) { releases++ }
+	argument.SetWriteback(func(Variant) error { return fmt.Errorf("injected writeback failure") })
+	if err := argument.Sync(); err == nil { t.Fatal("Sync succeeded despite injected writeback failure") }
+	if err := argument.Close(); err != nil { t.Fatalf("Close pending VARIANT: %v", err) }
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE != AutomationVTEmpty { t.Fatalf("cell after abandoning pending VARIANT = %#v, want Empty", value) }
+	if addRefs != 1 || releases != 1 { t.Fatalf("AddRef/Release = %d/%d, want 1/1", addRefs, releases) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
