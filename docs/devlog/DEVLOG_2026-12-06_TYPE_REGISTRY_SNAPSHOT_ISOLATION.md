@@ -54,3 +54,12 @@ go test -race ./...
 ## 当前验证
 
 新提交的 Actions 仍失败。需查看 job 是否真正分配 Runner；如果仍是 `runner_id=0` 且无 steps，则属于基础设施启动问题，不能作为 Go 编译/测试结果。当前未宣称测试通过。
+
+## 注册等价判断的边界收紧
+
+新增 `sameResolvedTypeMetadata`、`sameArrayTypeMetadata` 与 `sameTypeDescriptorMetadata`，将幂等判断限定在稳定语义元数据上：
+- Symbol、Type Library、Type Library Type 使用指针身份比较，不递归遍历 Scope 或外部对象图。
+- 字段类型、字段顺序/名称、解析状态、存储类别、数组 rank/dynamic/bounds 均参与比较。
+- 固定长度表达式保留 AST 源锚点，并以结构比较判定重复注册一致性。
+
+新增字段类型变化、数组边界变化、存储类别变化三类冲突回归用例。实现提交 `021130c`，测试提交 `待提交`。
