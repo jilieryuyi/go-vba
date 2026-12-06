@@ -538,18 +538,42 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 		}
 	}
 
-	next, err := ArrayWithBounds(bounds, v.arrayDefaultValue())
+	total, err := arrayElementCount(bounds)
 	if err != nil {
 		return Variant{}, err
+	}
+	defaultValue, err := CloneOwnedObjectReferences(v.arrayDefaultValue())
+	if err != nil {
+		return Variant{}, fmt.Errorf("retain ReDim element default: %w", err)
+	}
+	next := Variant{
+		kind: ArrayKind,
+		array: make([]Variant, total),
+		arrayBounds: append([]ArrayBound(nil), bounds...),
+		arrayDefault: &defaultValue,
+	}
+	fail := func(cause error) (Variant, error) {
+		if closeErr := CloseOwnedObjectReferences(next); closeErr != nil {
+			cause = errors.Join(cause, fmt.Errorf("release incomplete ReDim result: %w", closeErr))
+		}
+		return Variant{}, cause
+	}
+	// Every newly allocated slot owns its default independently. This matters
+	// for object-valued defaults and gives ReDim results the same ownership
+	// contract as arrays produced by CloneOwnedObjectReferences.
+	for i := range next.array {
+		element, cloneErr := CloneOwnedObjectReferences(defaultValue)
+		if cloneErr != nil {
+			return fail(fmt.Errorf("initialize ReDim element %d: %w", i, cloneErr))
+		}
+		next.array[i] = element
 	}
 	if !preserve {
 		return next, nil
 	}
 
-	// Preserve can change only the final upper bound. VBA arrays use
-	// row-major storage, so each prefix of dimensions is one contiguous row.
-	// Copy the overlapping portion of each row directly instead of converting
-	// every flat offset to subscripts and back through arrayOffset.
+	// Preserve can change only the final upper bound. VBA arrays use row-major
+	// storage, so each prefix of dimensions is one contiguous row.
 	oldFinalLength := uint64(v.arrayBounds[len(v.arrayBounds)-1].Upper) -
 		uint64(v.arrayBounds[len(v.arrayBounds)-1].Lower) + 1
 	newFinalLength := uint64(bounds[len(bounds)-1].Upper) -
@@ -559,22 +583,28 @@ func (v Variant) ReDim(bounds []ArrayBound, preserve bool) (Variant, error) {
 		copyLength = newFinalLength
 	}
 	prefixCount := uint64(len(v.array)) / oldFinalLength
-	elementDefault := next.arrayDefaultValue()
+	elementDefault := *next.arrayDefault
 	for prefix := uint64(0); prefix < prefixCount; prefix++ {
 		oldStart := prefix * oldFinalLength
 		newStart := prefix * newFinalLength
 		for column := uint64(0); column < copyLength; column++ {
 			source := v.array[int(oldStart+column)]
-			// Preserve must retain the declared-element assignment semantics
-			// of SetArrayAt, including recursive coercion and UDT/Enum identity
-			// checks. The contiguous copy avoids index translation, not typing.
-			value, err := coerceDeclaredValue(elementDefault, source)
-			if err != nil {
+			value, coerceErr := coerceDeclaredValue(elementDefault, source)
+			if coerceErr != nil {
 				flat := int(oldStart + column)
 				indices := arrayIndices(flat, v.arrayBounds)
-				return Variant{}, fmt.Errorf("%w: preserve element at %v: %v", ErrInvalidArrayPreserve, indices, err)
+				return fail(fmt.Errorf("%w: preserve element at %v: %v", ErrInvalidArrayPreserve, indices, coerceErr))
 			}
-			next.array[int(newStart+column)] = value
+			owned, retainErr := CloneOwnedObjectReferences(value)
+			if retainErr != nil {
+				return fail(fmt.Errorf("retain preserved element at offset %d: %w", oldStart+column, retainErr))
+			}
+			offset := int(newStart + column)
+			previous := next.array[offset]
+			next.array[offset] = owned
+			if closeErr := CloseOwnedObjectReferences(previous); closeErr != nil {
+				return fail(fmt.Errorf("release initialized element at offset %d: %w", newStart+column, closeErr))
+			}
 		}
 	}
 	return next, nil
