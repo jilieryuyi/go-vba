@@ -12037,3 +12037,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added regressions for default/secondary/source flag separation and qualified default/source references.
 - Commits: `dcbfe40f`, `12280003`, `08ed3b84`; devlog: `docs/devlog/DEVLOG_2026-12-06_COCLASS_INTERFACE_FLAGS.md`.
 - Verification pending: no local Go test/gofmt/vet result or completed CI run is confirmed.
+
+
+## 2026-12-06 — Interface reference scope and CoClass flag validation
+
+- Unqualified `ImplementedInterfaces` references now resolve only within the declaring Type Library; they cannot create undeclared cross-library edges by matching a global name.
+- Qualified references retain strict `References` declaration and same-batch target requirements.
+- CoClass registration rejects multiple default implementation flags, a source interface marked default, and a default interface definition marked as a source interface.
+- Added atomic-registration regressions for unqualified cross-library references and invalid default flags.
+- Commits: `6b64bf65`, `c647706c`, `ad631926`, `142308ac`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_REFERENCE_SCOPE.md`.
+- Verification pending: no local Go test/gofmt/vet result or completed CI run is confirmed.
