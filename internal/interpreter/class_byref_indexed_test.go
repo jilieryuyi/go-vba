@@ -135,6 +135,14 @@ func TestClassMethodByRefForwardsAliasedIndexedPropertyArguments(t *testing.T) {
 				},
 				Body: parseStatementsForContext("MutateAliases left, right"),
 			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "ForwardOuterAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "outerLeft", Type: longType, Passing: ast.ByRef},
+					{Name: "outerRight", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("ForwardAliases outerLeft, outerRight"),
+			},
 		},
 	}
 	if err := ctx.RegisterClassModule(valueClass); err != nil {
@@ -157,7 +165,7 @@ func TestClassMethodByRefForwardsAliasedIndexedPropertyArguments(t *testing.T) {
 	if err := ctx.DeclareVariable("service", service); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("service.ForwardAliases(value.Item(2), value.Item(2))")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("service.ForwardOuterAliases(value.Item(2), value.Item(2))")); err != nil {
 		t.Fatalf("forward aliased indexed-property arguments: %v", err)
 	}
 	got, err := ctx.Evaluate(parseExpressionForContext("value.Item(2)"))
