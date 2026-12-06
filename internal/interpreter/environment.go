@@ -180,14 +180,22 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 }
 
 func (v *variable) retryObjectCleanup() error {
-	if v == nil || len(v.pendingObjectCleanup) == 0 { return nil }
+	if v == nil || len(v.pendingObjectCleanup) == 0 {
+		return nil
+	}
 	remaining := make([]runtime.Variant, 0, len(v.pendingObjectCleanup))
 	var result error
-	for _, pending := range v.pendingObjectCleanup {
+	// Release in reverse acquisition order, matching composite Variant cleanup.
+	for i := len(v.pendingObjectCleanup) - 1; i >= 0; i-- {
+		pending := v.pendingObjectCleanup[i]
 		if err := runtime.CloseOwnedObjectReferences(pending); err != nil {
 			remaining = append(remaining, pending)
 			result = errors.Join(result, err)
 		}
+	}
+	// Keep the original acquisition order so each retry again walks backward.
+	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
+		remaining[left], remaining[right] = remaining[right], remaining[left]
 	}
 	v.pendingObjectCleanup = remaining
 	return result
