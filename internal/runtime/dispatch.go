@@ -87,7 +87,10 @@ type DispatchRequest struct {
 }
 
 // DispatchMemberInvoker is the metadata-aware Automation adapter contract.
-// Its returned Variant is the VBA-visible function result, including a COM
+// Argument Variants (including Variadic items and Default values) are borrowed
+// for the duration of InvokeDispatch. An adapter retaining them must clone
+// their owned object references. The returned Variant transfers its owned
+// object references to the caller and is the VBA-visible function result, including a COM
 // [out, retval] value normalized by the provider. IsRetval argument slots are
 // reserved metadata and must not be treated as ordinary source arguments.
 // It is optional: existing MemberInvoker and NamedMemberInvoker implementations
