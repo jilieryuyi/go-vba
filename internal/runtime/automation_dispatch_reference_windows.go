@@ -24,6 +24,7 @@ type NativeAutomationDispatchReference struct {
 	pointer uintptr
 	closed  bool
 	closing bool
+	activeCalls int
 }
 
 
@@ -66,11 +67,21 @@ func (reference *NativeAutomationDispatchReference) Invoke(call AutomationInvoke
 		return Variant{}, fmt.Errorf("nil IDispatch reference")
 	}
 	reference.mu.Lock()
-	defer reference.mu.Unlock()
 	if reference.closed || reference.closing || reference.pointer == 0 {
+		reference.mu.Unlock()
 		return Variant{}, fmt.Errorf("IDispatch reference is closed")
 	}
-	result, err := InvokeNativeAutomationDispatch(reference.pointer, call, scope)
+	pointer := reference.pointer
+	reference.activeCalls++
+	reference.mu.Unlock()
+
+	// Invoke can call back into the host and re-enter this wrapper. Keep the
+	// native reference pinned with activeCalls instead of holding mu across it.
+	result, err := InvokeNativeAutomationDispatch(pointer, call, scope)
+
+	reference.mu.Lock()
+	reference.activeCalls--
+	reference.mu.Unlock()
 	runtime.KeepAlive(reference)
 	return result, err
 }
@@ -130,7 +141,7 @@ func (reference *NativeAutomationDispatchReference) Close() error {
 		reference.mu.Unlock()
 		return nil
 	}
-	if reference.closing {
+	if reference.closing || reference.activeCalls > 0 {
 		reference.mu.Unlock()
 		return ErrNativeAutomationReferenceCloseInProgress
 	}
