@@ -10,3 +10,12 @@
 - Follow-up regression tests: `de057c6476234d248488f606e6e50e2a82fdc861` and `f4df1586551bfafa8c9661e3dc54fbe2a0e9c5b1`. The GoTo test also resumes past the handler after recovery (`83e2351bdcae325b54bfd06f6b5a27978ba2e9a9`).
 - Implementation commits: `fd8fb861e6400b507e110e235cf924cb4a96cd10`, `0d862aca327185adcbc99e5b8b1dfe07ba98438a`, `4ff556183ef262d9c11713c8a6c782157a5f8d9d`, `fca7df2edf42f234832b2a5f751dc50746538063`, `613b569dbe19144d4ebb44b37004ee7632b8cfb1`, `981afb3ab2c2bf4425ac468cc65f98883570581f`, `5fcc71850db71782af48ed109af5080bd90d2f34`, `3a2dfab52aac0dfd891d75ceaeb0d977b53d135f`, `5624c3eb9c5108d612e6416c98d10063fb4969df`, `ec3e05fc163be896c7402033482520c6ec5e1494`, `fe6d6dcac3ea0473101214fa4e751b0d6f2fa230`.
 - Verification: CI execution pending. Previous runs failed before runner allocation (`runner_id=0`, no steps); no test pass is claimed.
+
+## Follow-up — numeric recovery targets and GoSub/Return
+
+- Added interpreter coverage for `On Error GoTo 900` and `Resume 200`, proving numeric labels are accepted as handler and recovery targets.
+- Implemented lexer/parser support for the VBA `GoSub label` and `Return` statements. The AST already defined these statement types; this change completes their dispatch and execution path.
+- Added a procedure-local LIFO GoSub return stack to the execution loop. GoSub resolves symbolic or numeric labels, pushes the statement after the call, and Return restores that continuation. Return without an active GoSub reports a clear control-flow error.
+- Tests cover parsing, numeric GoSub target, caller continuation, nested GoSub calls, and invalid Return.
+- Commits: `28c8120fd2e3cdf729edbad81bf5caa93e8b84ce`, `348c0feb0c7d65769ecc82009196ebf0b06b6660`, `f90f4f5cfc6eb72cbfb9528e28d66de5af71782f`, `483897073e4daa54a422a8cbd48c57e0650e5694`, `4dcce40f1a37569cb17e0697ee0f9d664579dd1d`, `cf570c6187f8aa6debe07014e299cfb45de97907`, `a0efdf1f5733104c34b3fa0dc0c096c15f97f455`, `4e62494d157e0e87c8ad4f7db85ff2d49d0af44f`.
+- CI status: the latest Actions run still fails before runner allocation (`runner_id=0`, `steps=[]`); no Go test execution or pass is claimed.
