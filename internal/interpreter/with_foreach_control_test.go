@@ -262,3 +262,82 @@ func TestNestedWithForEachResumeRetriesFaultWithoutRecreatingEnumerator(t *testi
 		t.Fatal("successful Resume retained a stale loop continuation")
 	}
 }
+
+
+func TestNestedWithForEachResumeRetryReentersHandlerWithoutLosingEnumerator(t *testing.T) {
+	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	inner := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	for name, value := range map[string]runtime.Variant{
+		"outerObject":  runtime.ObjectValue(outer),
+		"innerObject":  runtime.ObjectValue(inner),
+		"items":        runtime.ObjectValue(collection),
+		"item":         runtime.Long(0),
+		"divisor":      runtime.Long(0),
+		"handlerCount": runtime.Long(0),
+		"bodyCount":    runtime.Long(0),
+		"tailCount":    runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"For Each item In items\n" +
+			"  bodyCount = bodyCount + 1\n" +
+			"  With outerObject\n" +
+			"    With innerObject\n" +
+			"      .Value = .Value + item / divisor\n" +
+			"    End With\n" +
+			"    .Value = .Value + item\n" +
+			"  End With\n" +
+			"  tailCount = tailCount + 1\n" +
+			"Next item\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"handlerCount = handlerCount + 1\n" +
+			"If handlerCount = 1 Then\n" +
+			"  Resume\n" +
+			"End If\n" +
+			"divisor = 1\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("nested With For Each Resume handler reentry: %v", err)
+	}
+
+	for name, object := range map[string]*withTestObject{"outer": outer, "inner": inner} {
+		value, err := object.ReadMember("value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+			t.Errorf("%s.Value = %v, %v; want 3", name, value, valueErr)
+		}
+	}
+	for name, want := range map[string]int64{
+		"handlerCount": 2, "bodyCount": 2, "tailCount": 2,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 1 {
+		t.Errorf("VBAForEach calls = %d, want 1", collection.calls)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Errorf("nested With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+	if ctx.resumeState.handlerActive || len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 || ctx.resumeState.loopContinuation != nil {
+		t.Errorf("successful retry retained stale Resume state: %+v", ctx.resumeState)
+	}
+}
