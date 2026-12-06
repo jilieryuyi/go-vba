@@ -1,3 +1,11 @@
+## 2026-12-06 — Identity-aware external default-member lookup
+
+- `registeredExternalDefaultMember` now resolves the receiver's type definition by canonical identity and traverses base plus implemented-interface identity edges in deterministic breadth-first order.
+- If the host exposes a type identity, default-member lookup no longer falls back to an unrelated same-named type when the identity graph has no match.
+- Extended the same-named interface regression to cover both explicit `sharedX.Run()` and implicit default-member `sharedX()` invocation.
+- Commits: `283418ef`, `daffbc91`, `4461651a`, devlog `1fe7f297`.
+- Local Go verification remains unavailable; CI must be checked.
+
 ## 2026-12-06 — Identity-keyed inheritance validation follow-up
 
 - Added cycle validation over the canonical external object base-identity graph, separate from the compatibility name graph.
