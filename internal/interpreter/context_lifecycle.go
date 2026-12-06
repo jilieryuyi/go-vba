@@ -69,9 +69,14 @@ func (c *EvaluationContext) Close() error {
 	if c == nil || c.closed {
 		return nil
 	}
+	if c.closeActive {
+		return ErrEvaluationContextCloseReentrant
+	}
 	if c.executeDepth > 0 || c.callDepth > 0 || (c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return ErrResetDuringExecution
 	}
+	c.closeActive = true
+	defer func() { c.closeActive = false }()
 	c.closing = true
 	var result error
 
