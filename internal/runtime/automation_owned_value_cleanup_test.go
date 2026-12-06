@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestAutomationOwnedValueRetriesOnlyFailedArrayLeaves(t *testing.T) {
@@ -76,4 +77,68 @@ func TestAutomationOwnedValueSnapshotCloneRollbackErrorRemainsDiscoverable(t *te
 	var cloneErr *AutomationCloneError
 	if errors.As(err, &cloneErr) { t.Fatal("clone error unexpectedly carried rollback resources without any acquired clone") }
 	if err := owner.Close(); err != nil { t.Fatal(err) }
+}
+
+
+type reentrantAutomationOwnedValueObject struct {
+	closeCalls int
+	failFirst bool
+	onClose func() error
+}
+
+func (o *reentrantAutomationOwnedValueObject) CloneAutomationObjectReference() (Object, error) {
+	return &reentrantAutomationOwnedValueObject{failFirst:o.failFirst,onClose:o.onClose},nil
+}
+
+func (o *reentrantAutomationOwnedValueObject) Close() error {
+	o.closeCalls++
+	if o.onClose != nil {
+		if err:=o.onClose(); err!=nil { return err }
+	}
+	if o.failFirst && o.closeCalls==1 { return errors.New("transient reentrant Release failure") }
+	return nil
+}
+
+func TestAutomationOwnedValueCloseReleaseCanReenterOwner(t *testing.T) {
+	var owner *AutomationOwnedValue
+	var callbackCalls int
+	source:=&reentrantAutomationOwnedValueObject{onClose:func() error {
+		callbackCalls++
+		if _,err:=owner.Snapshot(); err==nil { return errors.New("Snapshot unexpectedly succeeded while owner is closing") }
+		if err:=owner.Close(); err!=nil { return err }
+		return nil
+	}}
+	var err error
+	owner,err=AdoptAutomationOwnedValue(AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil { t.Fatal(err) }
+	done:=make(chan error,1)
+	go func(){ done<-owner.Close() }()
+	select {
+	case err:=<-done:
+		if err!=nil { t.Fatalf("Close: %v",err) }
+	case <-time.After(2*time.Second):
+		t.Fatal("Close deadlocked when Release callback re-entered owner")
+	}
+	if callbackCalls!=1 { t.Fatalf("Release callbacks=%d, want 1",callbackCalls) }
+	if err:=owner.Close(); err!=nil { t.Fatal(err) }
+	if callbackCalls!=1 { t.Fatal("successful Release repeated after reentrant Close") }
+}
+
+func TestAutomationOwnedValueCloseReentrantRetryRetainsFailure(t *testing.T) {
+	var owner *AutomationOwnedValue
+	var callbackCalls int
+	source:=&reentrantAutomationOwnedValueObject{failFirst:true,onClose:func() error {
+		callbackCalls++
+		if err:=owner.Close(); err!=nil { return err }
+		return nil
+	}}
+	var err error
+	owner,err=AdoptAutomationOwnedValue(AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil { t.Fatal(err) }
+	if err:=owner.Close(); err==nil { t.Fatal("first Close should report transient Release failure") }
+	if callbackCalls!=1 { t.Fatalf("first Release callbacks=%d, want 1",callbackCalls) }
+	if err:=owner.Close(); err!=nil { t.Fatalf("retry Close: %v",err) }
+	if callbackCalls!=2 { t.Fatalf("Release callbacks after retry=%d, want 2",callbackCalls) }
+	if err:=owner.Close(); err!=nil { t.Fatal(err) }
+	if callbackCalls!=2 { t.Fatal("successful retry was repeated") }
 }
