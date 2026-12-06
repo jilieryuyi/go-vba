@@ -234,21 +234,108 @@ func (value *NativeAutomationDispatchParameters) KeepAlive() {
 func NativeAutomationDISPPARAMSSize() uintptr { return unsafe.Sizeof(nativeDISPPARAMSLayout{}) }
 
 
-// SyncByReferences publishes native [in,out] scalar values to caller references.
-// The same reference identity is synchronized once, after the COM call.
+// SyncByReferences decodes every unique native ByRef cell before publishing
+// any result. Owned cells are staged through one transaction, so an invalid
+// later argument cannot leave an earlier owned cell updated. Caller-storage
+// callbacks run only after cell publication and remain individually retryable.
 func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 	if value == nil { return nil }
 	seen := make(map[*NativeAutomationByRefArgument]struct{}, len(value.byReferences))
-	var result error
+	arguments := make([]*NativeAutomationByRefArgument, 0, len(value.byReferences))
+	staged := make(map[*AutomationOwnedReferenceCell]AutomationValue)
 	for _, reference := range value.byReferences {
 		if reference == nil { continue }
 		if _, ok := seen[reference]; ok { continue }
 		seen[reference] = struct{}{}
-		if err := reference.Sync(); err != nil { result = errors.Join(result, err) }
-	}
-	return result
-}
+		if reference.syncComplete { continue }
 
+		var decoded AutomationValue
+		if reference.base == AutomationVTDispatch {
+			if reference.pendingDispatchValue == nil {
+				var err error
+				decoded, err = reference.readNative()
+				if err != nil { return fmt.Errorf("decode ByRef dispatch result: %w", err) }
+				reference.pendingDispatchValue = &decoded
+			}
+			decoded = *reference.pendingDispatchValue
+		} else {
+			if reference.pendingValue == nil {
+				var err error
+				decoded, err = reference.readNative()
+				if err != nil { return fmt.Errorf("decode ByRef result VARTYPE %#x: %w", reference.base, err) }
+				reference.pendingValue = &decoded
+			}
+			decoded = *reference.pendingValue
+		}
+
+		cellWritten := reference.pendingCellWritten
+		if reference.base == AutomationVTDispatch { cellWritten = reference.pendingDispatchCellWritten }
+		if reference.ownedCell != nil && !cellWritten {
+			staged[reference.ownedCell] = decoded
+		}
+		arguments = append(arguments, reference)
+	}
+
+	// StageBatch validates/clones the complete owned result set before
+	// replacing any staged value. Commit validates all captured versions
+	// before publishing any cell owner.
+	if len(staged) > 0 {
+		cells := make([]*AutomationOwnedReferenceCell, 0, len(staged))
+		for cell := range staged { cells = append(cells, cell) }
+		tx, err := BeginAutomationOwnedReferenceTransaction(cells...)
+		if err != nil { return fmt.Errorf("begin ByRef result transaction: %w", err) }
+		if err := tx.StageBatch(staged); err != nil {
+			return errors.Join(fmt.Errorf("stage ByRef result batch: %w", err), tx.Rollback())
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("commit ByRef result batch: %w", err)
+		}
+		for _, reference := range arguments {
+			if reference.ownedCell == nil { continue }
+			if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+		}
+	}
+
+	// Non-owned reference cells have no owned-resource transaction API.
+	// Decode-all-before-write ensures conversion/native decoding failures
+	// cannot cause partial updates; individual external Write failures remain
+	// retryable through the per-argument written flags.
+	for _, reference := range arguments {
+		if reference.ownedCell != nil { continue }
+		written := reference.pendingCellWritten
+		if reference.base == AutomationVTDispatch { written = reference.pendingDispatchCellWritten }
+		if written { continue }
+		var decoded AutomationValue
+		if reference.base == AutomationVTDispatch { decoded = *reference.pendingDispatchValue } else { decoded = *reference.pendingValue }
+		if err := reference.cell.Write(decoded); err != nil {
+			return fmt.Errorf("publish ByRef cell VARTYPE %#x: %w", reference.base, err)
+		}
+		if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+	}
+
+	// Original caller storage is external code. It is deliberately invoked
+	// after all runtime cells have been published, and each successful
+	// callback is remembered so retries never repeat completed writebacks.
+	for _, reference := range arguments {
+		if reference.writeback != nil {
+			var decoded AutomationValue
+			if reference.base == AutomationVTDispatch { decoded = *reference.pendingDispatchValue } else { decoded = *reference.pendingValue }
+			converted, err := AutomationValueToVariant(decoded)
+			if err == nil { err = reference.writeback(converted) }
+			if err != nil { return fmt.Errorf("write back caller ByRef storage: %w", err) }
+		}
+		if reference.base == AutomationVTDispatch {
+			reference.pendingDispatchValue = nil
+			reference.pendingDispatchCellWritten = false
+			reference.dispatchSynced = true
+		} else {
+			reference.pendingValue = nil
+			reference.pendingCellWritten = false
+		}
+		reference.syncComplete = true
+	}
+	return nil
+}
 
 func zeroAutomationByRefVariant(base AutomationVARTYPE) (Variant, error) {
 	switch base {
