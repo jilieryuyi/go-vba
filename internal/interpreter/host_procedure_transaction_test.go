@@ -4022,3 +4022,60 @@ func TestHostArgumentTransactionRollbackAcceptsNilContext(t *testing.T) {
 		t.Fatalf("Rollback calls/context error = %d/%v, want 1/nil", owner.rollbackCalls, owner.rollbackContextErr)
 	}
 }
+
+func TestHostProcedurePreservesCommittedHostValuesWhenClosePanics(t *testing.T) {
+	const moduleName = "HostTransactionCloseAfterCommitPanic"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	closePanic := errors.New("transaction close panicked after commit")
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(40)},
+		panicCloseCause: closePanic,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, closePanic) {
+		t.Fatalf("invoke error = %v, want Close panic cause", err)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("invoke error type = %T, want *HostArgumentTransactionError", err)
+	}
+
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitted ||
+		!outcome.CommitAttempted || !outcome.CommitSucceeded || outcome.CommitOutcomeUnknown {
+		t.Fatalf("transaction outcome = %#v, want committed state despite Close panic", outcome)
+	}
+	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil ||
+		!outcome.CloseAttempted || outcome.CloseSucceeded || !errors.Is(outcome.CloseError, closePanic) {
+		t.Fatalf("cleanup outcome = %#v, want no Rollback and recorded Close panic", outcome)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 41 {
+		t.Fatalf("Host value = %d, want committed value 41 despite Close panic", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
