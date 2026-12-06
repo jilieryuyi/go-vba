@@ -22,7 +22,7 @@ This is a source-level interpreter regression test. It does not claim compatibil
 
 ## Verification
 
-No local Go test execution was available when this change was committed. The test is **not verified** until a Go 1.23 runner actually executes the test and reports its steps and result. A workflow failure with no allocated runner or no job steps is infrastructure evidence, not a test result.
+The test commit triggered workflow run `47626018504` (run 10225). Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` jobs concluded `failure`, but the Jobs API returned `steps=null` and `logs_url=null` for both jobs. Therefore there is no actionable compiler or test output, and this result does **not** establish that the source failed to compile or that tests executed. No local Go test execution was available. The regression remains **unverified**.
 
 ## Next
 
