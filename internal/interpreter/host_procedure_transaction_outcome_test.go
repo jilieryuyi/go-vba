@@ -29,7 +29,7 @@ func TestHostArgumentTransactionErrorExposesUnknownCommitAndSuccessfulClose(t *t
 		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError: %v", err, err)
 	}
 	outcome := transactionErr.Outcome
-	if outcome.State != "commit-outcome-unknown" || !outcome.CommitAttempted ||
+	if outcome.State != HostArgumentTransactionStateCommitOutcomeUnknown || !outcome.CommitAttempted ||
 		outcome.CommitSucceeded || !outcome.CommitOutcomeUnknown {
 		t.Fatalf("Commit outcome = %#v; want attempted, unknown, not successful", outcome)
 	}
@@ -68,7 +68,7 @@ func TestHostArgumentTransactionErrorAggregatesPrimaryRollbackAndCloseFailures(t
 		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError: %v", err, err)
 	}
 	outcome := transactionErr.Outcome
-	if outcome.State != "rollback-failed" || outcome.CommitAttempted {
+	if outcome.State != HostArgumentTransactionStateRollbackFailed || outcome.CommitAttempted {
 		t.Fatalf("terminal outcome = %#v; want rollback-failed before Commit", outcome)
 	}
 	if !outcome.RollbackAttempted || outcome.RollbackSucceeded ||
@@ -107,7 +107,7 @@ func TestHostArgumentTransactionErrorReportsSuccessfulRollbackAndFailedClose(t *
 		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError: %v", err, err)
 	}
 	outcome := transactionErr.Outcome
-	if outcome.State != "rolled-back" || !outcome.RollbackAttempted || !outcome.RollbackSucceeded {
+	if outcome.State != HostArgumentTransactionStateRolledBack || !outcome.RollbackAttempted || !outcome.RollbackSucceeded {
 		t.Fatalf("Rollback outcome = %#v; want successful rollback", outcome)
 	}
 	if !outcome.CloseAttempted || outcome.CloseSucceeded || !errors.Is(outcome.CloseError, closeFailure) {
@@ -115,5 +115,39 @@ func TestHostArgumentTransactionErrorReportsSuccessfulRollbackAndFailedClose(t *
 	}
 	if !errors.Is(err, primary) || !errors.Is(err, closeFailure) {
 		t.Fatalf("aggregate error = %v; want primary and Close failures", err)
+	}
+}
+
+func TestHostArgumentTransactionErrorReportsPartialBeginAndCloseFailure(t *testing.T) {
+	beginFailure := errors.New("adapter Begin partially allocated resources")
+	closeFailure := errors.New("partial transaction Close failed")
+	coordinator := &atomicHostTransactionCoordinator{closeErr: closeFailure}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: &atomicHostTransaction{owner: coordinator},
+		state: hostArgumentTransactionBeginFailed,
+	}
+
+	err := scope.finish(beginFailure)
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError: %v", err, err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateBeginFailed {
+		t.Fatalf("state = %q, want %q", outcome.State, HostArgumentTransactionStateBeginFailed)
+	}
+	if outcome.CommitAttempted || outcome.RollbackAttempted || outcome.RollbackSucceeded {
+		t.Fatalf("partial Begin must not Commit or Rollback: %#v", outcome)
+	}
+	if !outcome.CloseAttempted || outcome.CloseSucceeded || !errors.Is(outcome.CloseError, closeFailure) {
+		t.Fatalf("partial Begin Close outcome = %#v; want failed Close", outcome)
+	}
+	if !errors.Is(outcome.PrimaryError, beginFailure) || !errors.Is(err, beginFailure) || !errors.Is(err, closeFailure) {
+		t.Fatalf("aggregate error lost Begin or Close failure: %v", err)
+	}
+	if coordinator.commitCalls != 0 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("adapter calls Commit/Rollback/Close = %d/%d/%d, want 0/0/1",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
