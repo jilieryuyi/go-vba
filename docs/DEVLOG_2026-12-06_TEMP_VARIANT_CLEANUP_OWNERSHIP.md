@@ -210,3 +210,13 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `212d4c85` (Invoke/Close concurrency test), `3d702aa5` (shared QueryInterface primitive), `fed9c3f4` (typed QI from Dispatch), `7f071c7f` (typed QI from Unknown), `8d247643` (fixture and QI tests), `af2da0b2` (IUnknown AddRef helper cleanup), `32cb6c21` (deterministic concurrency assertion), `568549bc` (failed QI output cleanup), `3e505e04` (all typed QI directions).
 - CI run `47599814383` (run 9578) again failed both Linux and Windows jobs after approximately two seconds. Raw Jobs API shows `steps: []`, `runner_id: 0`, and empty runner names; no job steps ran and no logs/artifacts were produced. This points to a runner/dispatch-level failure pattern, but there is insufficient evidence to assign a definitive root cause. No local Windows test or gofmt was run; native changes remain unverified.
 - Next: make CI diagnostics available even for runner-start failures if possible; add a fixture that exposes a non-dispatch IUnknown-only vtable and verify QueryInterfaceDispatch returns E_NOINTERFACE; add typed QueryInterface tests for a successful IUnknown-only source and validate pointer cleanup on malformed success output.
+
+
+## 2026-12-06 continuation — true IUnknown-only fixture
+
+- Added a separate three-slot IUnknown-only vtable fixture. Its QueryInterface implementation supports IID_IUnknown only and cannot service IDispatch calls.
+- Added `TestNativeAutomationUnknownOnlyInterfaceRejectsQueryInterfaceDispatch`: confirms IID_IDispatch returns E_NOINTERFACE without changing the source wrapper or its reference count, while QueryInterface(IID_IUnknown) succeeds and returns a separately owned wrapper.
+- Added `TestNativeAutomationQueryInterfaceRejectsSuccessWithNullOutput`: a malformed server returning S_OK with a NULL output pointer is rejected, and the source reference remains intact.
+- Commit: `7dd62da8`.
+- CI run `47599924007` (run 9581) again failed both jobs with no exposed steps/log URLs. Previous raw job payloads showed runner ID 0 and empty steps; this run's wrapped Jobs response also has null steps/logs. No local Windows tests or gofmt were run; the native changes remain unverified.
+- Next: add a typed interface capability object for future non-IUnknown/non-IDispatch interfaces, then connect the new typed QueryInterface wrappers to AutomationValue conversion without allowing unsupported interface types to masquerade as dispatch objects.
