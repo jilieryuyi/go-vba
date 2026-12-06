@@ -1199,6 +1199,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		if err := validateExternalObjectBaseGraph(current.externalObjectBases, pendingObjectTypes); err != nil {
 			return fmt.Errorf("external type library registration: %w", err)
 		}
+		if err := validateExternalObjectBaseIdentityGraph(current.externalObjectBasesByIdentity, pendingObjectTypes); err != nil {
+			return fmt.Errorf("external type library registration: %w", err)
+		}
 		for _, item := range pendingObjectTypes {
 			if current.classes[item.key] != nil || current.lookupUserType(item.name) != nil {
 				return fmt.Errorf("external type library registration: object type %s conflicts with a VBA class or UDT", item.name)
@@ -1425,8 +1428,13 @@ func validateExternalObjectBaseGraph(existing map[string]string, pending []pendi
 		bases[key] = base
 	}
 	for _, item := range pending {
+		// The name graph is a compatibility view. For same-named interfaces,
+		// preserve the first edge and validate every declaration separately in
+		// the identity graph below.
 		if item.baseType != "" {
-			bases[item.key] = item.baseType
+			if _, exists := bases[item.key]; !exists {
+				bases[item.key] = item.baseType
+			}
 		}
 	}
 	state := make(map[string]uint8, len(bases))
@@ -1457,6 +1465,44 @@ func validateExternalObjectBaseGraph(existing map[string]string, pending []pendi
 	return nil
 }
 
+
+func validateExternalObjectBaseIdentityGraph(existing map[string]string, pending []pendingExternalObjectType) error {
+	bases := make(map[string]string, len(existing)+len(pending))
+	for identity, base := range existing {
+		bases[identity] = base
+	}
+	for _, item := range pending {
+		if item.identityKey != "" && item.baseIdentity != "" {
+			bases[item.identityKey] = item.baseIdentity
+		}
+	}
+	state := make(map[string]uint8, len(bases))
+	var visit func(string) error
+	visit = func(identity string) error {
+		switch state[identity] {
+		case 1:
+			return fmt.Errorf("cyclic external object type inheritance involving identity %s", identity)
+		case 2:
+			return nil
+		}
+		state[identity] = 1
+		if parent := bases[identity]; parent != "" {
+			if _, known := bases[parent]; known {
+				if err := visit(parent); err != nil {
+					return err
+				}
+			}
+		}
+		state[identity] = 2
+		return nil
+	}
+	for identity := range bases {
+		if err := visit(identity); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // ExternalSourceInterfaces returns the source interfaces declared by a
 // registered CoClass. The result is detached from registry storage.
