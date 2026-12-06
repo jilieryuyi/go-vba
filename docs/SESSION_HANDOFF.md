@@ -1,5 +1,14 @@
 
 
+## 2026-12-06 continuation — successful ByRef synchronization is idempotent
+
+- Added a completion latch to `NativeAutomationByRefArgument.Sync`. After both the shared AutomationReferenceCell and any original storage writer have accepted the output, subsequent Sync calls return without decoding native storage or publishing the same result again.
+- This closes a lifecycle gap for non-dispatch values, especially `VT_VARIANT` and `SAFEARRAY(VARIANT)` graphs: unlike the dispatch-specific path, a repeated successful Sync previously could decode the same native graph again and acquire duplicate interface references.
+- Failed writeback remains retryable: the completion latch is set only after all publication steps succeed, while the pending decoded value and cell-written marker remain intact on failure.
+- Added `TestNativeAutomationByRefSyncIsIdempotentAfterSuccessfulWriteback`, asserting two SyncByReferences calls produce exactly one caller write.
+- Windows/amd64 execution remains unverified until CI provides usable job logs or a local Windows runner.
+
+
 ## 2026-12-06 continuation — reject incompatible native types for aliased ByRef variables
 
 - Dispatch parameter construction now validates the native VARTYPE every time an aliased caller reference reuses an existing native ByRef cell.
