@@ -133,6 +133,7 @@ func writeAtomicWALSnapshot(path string, data []byte) error {
 // loadWALSnapshot validates and loads the checkpoint's complete history.
 func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 	w.entries = nil
+	w.currentRecords = make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord)
 	w.sequence = 0
 
 	data, err := os.ReadFile(w.path + ".snapshot")
@@ -170,6 +171,10 @@ func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 		return fmt.Errorf("%w: invalid snapshot history: %v", ErrHostArgumentTransactionWALCorrupt, err)
 	}
 	w.entries = append([]HostArgumentTransactionRegistryWALEntry(nil), payload.Entries...)
+	for _, entry := range payload.Entries {
+		key := hostArgumentTransactionRegistryWALBaselineKey{domain: entry.Record.DomainIdentity, id: entry.Record.Resolution.OperationID}
+		w.currentRecords[key] = entry.Record
+	}
 	w.sequence = payload.LastSequence
 	return nil
 }
