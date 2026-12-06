@@ -35,3 +35,17 @@ The runtime API is now reachable from VBA source expressions such as `New Lib.Wi
 ## Validation
 
 The GitHub Actions jobs for recent commits have continued to return failed jobs without step summaries or log URLs. The repository file API does not provide a local Go execution environment, so this change must not be considered test-verified until CI or a local Go toolchain reports actual test results.
+
+
+## Referenced Class interface projection
+
+Added `EvaluationContext.NewReferencedClassInterface(aliases, className, interfaceName)`.
+
+This constructs the referenced class in its terminal project and projects the instance through an explicitly exposed interface Class Module declared by that same project. The interface contract is looked up in the instance owner's context, not the consumer's local class registry. The operation rejects hidden interface contracts and classes that do not implement the requested interface.
+
+Regression tests:
+
+- `TestNewReferencedClassInterfaceDispatchesInDeclaringProject`: resolves a two-hop reference, projects an exposed Reader through IReader, verifies concrete type identity and owner context, then dispatches the interface method to the implementation's private `_IReader_Read` member.
+- `TestNewReferencedClassInterfaceRejectsUnimplementedOrHiddenContract`: verifies that a non-exposed interface cannot be projected.
+
+This is an explicit runtime API for obtaining a typed interface view. Source-level project-qualified interface declarations and `As`/assignment binding remain separate follow-up work.
