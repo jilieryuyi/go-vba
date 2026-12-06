@@ -77,16 +77,12 @@ func TestPropertyGetObjectReturnTransfersOwnedReferenceToCaller(t *testing.T) {
 	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
 		t.Fatalf("release caller's Property Get result: %v", err)
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext("holder.Value")); err != nil {
+	again, err := ctx.Evaluate(parseExpressionForContext("holder.Value"))
+	if err != nil {
 		t.Fatalf("Property Get after releasing prior result: %v", err)
 	}
-	// The second Evaluate result is caller-owned as well; close it explicitly.
-	second, err := ctx.Evaluate(parseExpressionForContext("holder.Value"))
-	if err != nil {
-		t.Fatalf("evaluate Property Get again: %v", err)
-	}
-	if err := runtime.CloseOwnedObjectReferences(second); err != nil {
-		t.Fatalf("release second Property Get result: %v", err)
+	if err := runtime.CloseOwnedObjectReferences(again); err != nil {
+		t.Fatalf("release subsequent Property Get result: %v", err)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
