@@ -13728,3 +13728,16 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 下一步：检查 pending cleanup 并发 Retry / 新失败项合并时的生命周期竞争，以及所有者 API 的 panic 契约。
 
 - 对应 Actions run `47679330910`：Linux Go 1.23 与 Windows native Automation Job 均显示 failure，但 Jobs API 返回 `steps: null`、无日志 URL，且 run 无 artifacts；不能确认 workflow 是否执行到 Go 命令，不作测试通过或代码失败结论。
+
+
+---
+
+## 2026-12-07 continuation — Pending Clone Cleanup 的解释器所有权交接
+
+- 发现 runtime CloneOwnedObjectReferences 在回滚释放失败时会返回 PendingObjectReferenceCleanup，但若调用点不保存该句柄，后续 Retry 将失去入口。
+- Environment.Declare 失败路径将 pending 交给 Environment；Environment.GetOwned 也由 Environment 持有；变量赋值失败路径将 pending 交给变量 cell，并由 retryObjectCleanup / Environment.Close 重试。
+- EvaluationContext 增加 retainPendingCloneCleanup；Host member 参数克隆、过程返回值克隆失败时将 pending 交给 Context.Close 队列。
+- 新增 environment_pending_clone_cleanup_test.go，覆盖初始声明、变量赋值、EvaluationContext.Close 三条释放失败后重试路径。
+- 代码提交：Environment 24df957a / 4eee39af；Context 885e5273 / 694d89c7；测试 4e60a53f / 7612155c / 3faf71fa；开发记录 6a83bdbc。
+- Actions run 47679909296：Linux 与 Windows jobs 均显示 failure，但 steps=null、无日志 URL、无 artifacts；无法确认是否执行到 Go 命令。本轮未声称 gofmt、go test、race、vet 通过。
+- 下一步：审计其他 CloneOwnedObjectReferences 调用点、检查 scope teardown 的跨队列释放顺序，并继续 Host Adapter panic/reentrancy 契约。
