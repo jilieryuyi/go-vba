@@ -35,6 +35,7 @@ type NativeAutomationByRefArgument struct {
 	initialDispatch *NativeAutomationDispatchReference
 	initialDispatchPointer uintptr
 	dispatchSynced bool
+	syncComplete bool
 	pendingDispatchValue *AutomationValue
 	pendingDispatchCellWritten bool
 	// pendingValue retains decoded non-dispatch values (including arrays
@@ -255,6 +256,7 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 // Sync copies the native value back into the shared reference cell.
 func (argument *NativeAutomationByRefArgument) Sync() error {
 	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
+	if argument.syncComplete { return nil }
 
 	// A successful readNative for VT_DISPATCH transfers the callee's owned
 	// interface pointer out of the native cell. Keep that reference in Go
@@ -281,6 +283,7 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 		argument.pendingDispatchValue = nil
 		argument.pendingDispatchCellWritten = false
 		argument.dispatchSynced = true
+		argument.syncComplete = true
 		return nil
 	}
 
@@ -303,6 +306,7 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 	// release any interface references decoded from a nested VARIANT/array.
 	argument.pendingValue = nil
 	argument.pendingCellWritten = false
+	argument.syncComplete = true
 	return nil
 }
 
