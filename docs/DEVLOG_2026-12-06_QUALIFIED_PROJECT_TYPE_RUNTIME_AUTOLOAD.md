@@ -23,3 +23,11 @@ A bootstrap gap was found while tracing source-level object construction: depend
 The interpreter now walks expression trees in expression statements, assignments, and Randomize seeds, converts dotted `New` class paths into project-qualified type references, and feeds them through the same reference-aware dependency loader. A regression test builds a consumer → bridge → owner project graph, uses the foreign class only in a `Set ... = New ...` statement, bootstraps without manually supplied runtime contexts, executes the statement, and checks that the instance and method dispatch retain the owner project's identity/context.
 
 This closes discovery and bootstrap for the New-only class dependency case. It does not claim full typed assignment compatibility or cross-project interface-variable declaration support.
+
+## Follow-up: qualified object declaration identity checks
+
+The interpreter now resolves a Class-typed `TypeReference` carrying `ProjectAliases` against the referenced runtime context instead of looking up its final name in the consumer's local class-name index. The exact class definition supplies both the declared VBA type name and its stable `project::class` identity. References with a non-empty `ModuleName` remain module-qualified type declarations and are not misclassified as Class declarations.
+
+A regression test registers two different projects that both declare `Widget`, declares a variable as `FirstAlias.Widget`, accepts an instance from the first project, rejects an instance from the second project with `ErrObjectTypeMismatch`, and verifies that the failed assignment leaves the original object stored. This exercises the existing object-assignment identity guard with project-qualified declaration metadata.
+
+This change covers qualified Class declaration metadata and assignment identity validation. It does not yet implement a general semantic-bound type binding for every source expression, nor multi-hop class type syntax beyond the AST's explicit alias-path representation.
