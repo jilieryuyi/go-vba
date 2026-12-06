@@ -125,6 +125,10 @@ func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr
 // retry after the active Close attempt finishes.
 var ErrNativeAutomationReferenceCloseInProgress = errors.New("COM reference Close is already in progress")
 
+// ErrNativeAutomationReferenceRegistrationInProgress is returned when Close
+// races with Register before the cleanup obligation has been attached to a scope.
+var ErrNativeAutomationReferenceRegistrationInProgress = errors.New("COM reference scope registration is already in progress")
+
 // NativeAutomationReferenceCleanupError reports a failed operation whose
 // compensating Release also failed. The cleanup scope retains the owned
 // reference so callers can retry it without repeating the original operation.
