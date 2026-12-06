@@ -12047,3 +12047,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added atomic-registration regressions for unqualified cross-library references and invalid default flags.
 - Commits: `6b64bf65`, `c647706c`, `ad631926`, `142308ac`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_REFERENCE_SCOPE.md`.
 - Verification pending: no local Go test/gofmt/vet result or completed CI run is confirmed.
+
+
+## 2026-12-06 — Canonical TypeIdentity indexes (compatibility-preserving phase 1)
+
+- Added identity-keyed external member and type-definition indexes alongside the legacy name-based indexes.
+- Direct host member-binding registration and atomic Type Library registration populate the canonical member index.
+- Member dispatch now checks an exact host-provided `TypeIdentity.Key()` before using the legacy name/inheritance graph.
+- Added `ExternalTypeDefinitionByIdentity` with defensive-copy semantics.
+- Added regression coverage for identity-first member selection and identity-keyed type-definition retrieval.
+- Commits: `e5d2cbfe`, `272daf35`, `4ea6228d`, `ee761826`, `b8a7d502`; devlog: `docs/devlog/DEVLOG_2026-12-06_CANONICAL_TYPE_IDENTITY_INDEXES.md`.
+- Remaining: migrate interface graph edges to identity keys and introduce explicit name ambiguity handling before allowing duplicate object type names in atomic Type Library registration.
+- Verification pending: no local Go test/gofmt/vet result or completed CI run is confirmed.
