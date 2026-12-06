@@ -1319,3 +1319,79 @@ func TestImportReferencedUserTypeGraphRejectsSelfCycleAtomically(t *testing.T) {
 		t.Fatalf("failed self-cycle import leaked staged declarations: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
 	}
 }
+
+
+// Project References can form a cycle even when each project's own UDT
+// declarations are individually valid. The importer must detect the repeated
+// declaration identity across project boundaries and leave the context intact.
+func TestImportReferencedUserTypeGraphRejectsCrossProjectCycleAtomically(t *testing.T) {
+	projectA, err := project.New("CycleProjectA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	projectA.GUID = "{CROSS-PROJECT-CYCLE-A}"
+	projectB, err := project.New("CycleProjectB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	projectB.GUID = "{CROSS-PROJECT-CYCLE-B}"
+
+	if err := projectA.AddProjectReference("ProjectB", projectB); err != nil {
+		t.Fatal(err)
+	}
+	if err := projectB.AddProjectReference("ProjectA", projectA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := projectA.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "ARecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Other", Type: &ast.TypeReference{Name: "BRecord"}}},
+			},
+		},
+	}, "TypesA.bas"); err != nil {
+		t.Fatalf("add Project A UDT: %v", err)
+	}
+	if _, err := projectB.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "BRecord",
+				Fields: []*ast.VariableDeclarator{{Name: "Other", Type: &ast.TypeReference{Name: "ARecord"}}},
+			},
+		},
+	}, "TypesB.bas"); err != nil {
+		t.Fatalf("add Project B UDT: %v", err)
+	}
+
+	consumer, err := project.New("CrossProjectCycleConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{CROSS-PROJECT-CYCLE-CONSUMER}"
+	if err := consumer.AddProjectReference("CycleA", projectA); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+
+	err = context.ImportReferencedUserTypeGraphFromResolver(resolver, "CycleA", "Types", "ARecord")
+	if err == nil {
+		t.Fatal("expected cross-project UDT dependency cycle to be rejected")
+	}
+	for _, part := range []string{"cyclic", "Types.ARecord", "Types.BRecord"} {
+		if !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(part)) {
+			t.Errorf("cross-project cycle diagnostic %q does not contain %q", err, part)
+		}
+	}
+	if len(context.userTypes) != 0 || len(context.userTypeIdentities) != 0 {
+		t.Fatalf("failed cross-project cycle import leaked declarations: types=%v identities=%v", context.userTypes, context.userTypeIdentities)
+	}
+}
