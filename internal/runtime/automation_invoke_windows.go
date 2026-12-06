@@ -41,9 +41,7 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 		return Variant{}, err
 	}
 	result := &NativeAutomationVariantArg{initialized: true}
-	if _, err := scope.Own(result.Clear); err != nil {
-		// Own already attempts late cleanup and retains a failed obligation
-		// for a later Scope.Close. Do not issue a second immediate VariantClear.
+	if err := ownNativeInvokeResult(scope, result); err != nil {
 		return Variant{}, err
 	}
 	var exception nativeEXCEPINFOLayout
@@ -120,6 +118,21 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 		return Variant{}, errors.Join(fmt.Errorf("convert IDispatch::Invoke result: %w", err), cleanupErr)
 	}
 	return converted, nil
+}
+
+ 
+// ownNativeInvokeResult registers the native result VARIANT with the call
+// scope. A closed scope performs one immediate cleanup attempt itself and
+// retains failed cleanup for a later Close; callers must not retry inline.
+func ownNativeInvokeResult(scope *AutomationResourceScope, result *NativeAutomationVariantArg) error {
+	if scope == nil {
+		return fmt.Errorf("nil Automation resource scope")
+	}
+	if result == nil {
+		return fmt.Errorf("nil native Invoke result")
+	}
+	_, err := scope.Own(result.Clear)
+	return err
 }
 
 func automationValueFromNativeVariant(layout *nativeVARIANTARGLayout) (AutomationValue, error) {
