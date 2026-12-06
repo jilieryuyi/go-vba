@@ -1552,6 +1552,13 @@ type atomicHostTransactionCoordinator struct {
 	orphanedBeginResources int
 	returnTransactionOnBeginError bool
 	panicCommit bool
+	panicReadCause error
+	panicStageCause error
+	panicReadArrayCause error
+	panicStageArrayCause error
+	panicCommitCause error
+	panicRollbackCause error
+	panicCloseCause error
 	readErr error
 	stageErr error
 	rollbackErr error
@@ -1630,6 +1637,7 @@ type atomicHostTransaction struct {
 
 func (tx *atomicHostTransaction) Read(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
+	if tx.owner.panicReadCause != nil { panic(tx.owner.panicReadCause) }
 	if tx.owner.readErr != nil { return runtime.Variant{}, tx.owner.readErr }
 	if !tx.allowed[location.Identity] { return runtime.Variant{}, fmt.Errorf("undeclared location %q", location.Identity) }
 	if value, ok := tx.staged[location.Identity]; ok { return value.Clone(), nil }
@@ -1638,6 +1646,7 @@ func (tx *atomicHostTransaction) Read(ctx context.Context, location runtime.Host
 }
 func (tx *atomicHostTransaction) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
+	if tx.owner.panicStageCause != nil { panic(tx.owner.panicStageCause) }
 	if tx.owner.stageErr != nil { return tx.owner.stageErr }
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
 	tx.staged[location.Identity] = value.Clone()
@@ -1645,6 +1654,7 @@ func (tx *atomicHostTransaction) Stage(ctx context.Context, location runtime.Hos
 	return nil
 }
 func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
+	if tx.owner.panicReadArrayCause != nil { panic(tx.owner.panicReadArrayCause) }
 	if tx.owner.panicReadArray { panic("read array exploded") }
 	if !tx.allowed[location.Identity] { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("undeclared location %q", location.Identity) }
 	if tx.owner.readArrayErr != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, tx.owner.readArrayErr }
@@ -1658,6 +1668,7 @@ func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.H
 	return value.Clone(), metadata.Clone(), nil
 }
 func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	if tx.owner.panicStageArrayCause != nil { panic(tx.owner.panicStageArrayCause) }
 	if tx.owner.panicStageArray { panic("stage array exploded") }
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
 	if tx.owner.stageArrayErr != nil { return tx.owner.stageArrayErr }
@@ -1670,6 +1681,7 @@ func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
 	defer tx.owner.commitMu.Unlock()
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	tx.owner.commitCalls++
+	if tx.owner.panicCommitCause != nil { panic(tx.owner.panicCommitCause) }
 	if tx.owner.panicCommit { panic("commit exploded") }
 	if tx.owner.beforeCommit != nil { tx.owner.beforeCommit(); tx.owner.beforeCommit = nil }
 	if err := ctx.Err(); err != nil { return err }
@@ -1685,6 +1697,7 @@ func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
 }
 func (tx *atomicHostTransaction) Rollback(ctx context.Context) error {
 	tx.owner.rollbackCalls++
+	if tx.owner.panicRollbackCause != nil { panic(tx.owner.panicRollbackCause) }
 	if tx.owner.panicRollback { panic("rollback exploded") }
 	tx.owner.rollbackContextErr = ctx.Err()
 	tx.staged = make(map[string]runtime.Variant)
@@ -1694,6 +1707,7 @@ func (tx *atomicHostTransaction) Rollback(ctx context.Context) error {
 }
 func (tx *atomicHostTransaction) Close() error {
 	tx.owner.closeCalls++
+	if tx.owner.panicCloseCause != nil { panic(tx.owner.panicCloseCause) }
 	if tx.owner.panicClose { panic("close exploded") }
 	return tx.owner.closeErr
 }
@@ -3792,4 +3806,97 @@ func TestSnapshotHostArgumentTransactionsPreservesDescriptorPanicCause(t *testin
 	if capabilityPanic.Capability != "transaction descriptor" {
 		t.Fatalf("capability = %q, want transaction descriptor", capabilityPanic.Capability)
 	}
+}
+
+
+func TestHostArgumentTransactionOperationsPreserveErrorPanicCauses(t *testing.T) {
+	panicCause := errors.New("adapter operation panic cause")
+	t.Run("Read", func(t *testing.T) {
+		owner := &atomicHostTransactionCoordinator{panicReadCause: panicCause}
+		scope := &hostArgumentTransactionScope{
+			ctx: context.Background(),
+			transaction: &atomicHostTransaction{owner: owner},
+			locations: map[int]runtime.HostArgumentTransactionLocation{0: {Identity: "cell-A1"}},
+			state: hostArgumentTransactionActive,
+		}
+		_, err := scope.read(0)
+		if !errors.Is(err, panicCause) || !strings.Contains(err.Error(), "Read panicked") {
+			t.Fatalf("Read error = %v, want contextual panic preserving cause", err)
+		}
+	})
+	t.Run("Stage", func(t *testing.T) {
+		owner := &atomicHostTransactionCoordinator{panicStageCause: panicCause}
+		scope := &hostArgumentTransactionScope{
+			ctx: context.Background(),
+			transaction: &atomicHostTransaction{owner: owner},
+			locations: map[int]runtime.HostArgumentTransactionLocation{0: {Identity: "cell-A1"}},
+			state: hostArgumentTransactionActive,
+		}
+		err := scope.stage(0, runtime.Long(2))
+		if !errors.Is(err, panicCause) || !strings.Contains(err.Error(), "Stage panicked") {
+			t.Fatalf("Stage error = %v, want contextual panic preserving cause", err)
+		}
+	})
+	t.Run("ReadArray", func(t *testing.T) {
+		owner := &atomicHostTransactionCoordinator{panicReadArrayCause: panicCause}
+		scope := &hostArgumentTransactionScope{
+			ctx: context.Background(),
+			transaction: &atomicHostTransaction{owner: owner},
+			locations: map[int]runtime.HostArgumentTransactionLocation{0: {Identity: "array-A1"}},
+			state: hostArgumentTransactionActive,
+		}
+		_, _, err := scope.readArray(0)
+		if !errors.Is(err, panicCause) || !strings.Contains(err.Error(), "ReadArray panicked") {
+			t.Fatalf("ReadArray error = %v, want contextual panic preserving cause", err)
+		}
+	})
+	t.Run("StageArray", func(t *testing.T) {
+		owner := &atomicHostTransactionCoordinator{panicStageArrayCause: panicCause}
+		metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
+		value, err := runtime.ArrayWithBounds(metadata.Bounds, runtime.Long(0))
+		if err != nil { t.Fatal(err) }
+		scope := &hostArgumentTransactionScope{
+			ctx: context.Background(),
+			transaction: &atomicHostTransaction{owner: owner},
+			locations: map[int]runtime.HostArgumentTransactionLocation{0: {Identity: "array-A1"}},
+			state: hostArgumentTransactionActive,
+		}
+		err = scope.stageArray(0, value, metadata)
+		if !errors.Is(err, panicCause) || !strings.Contains(err.Error(), "StageArray panicked") {
+			t.Fatalf("StageArray error = %v, want contextual panic preserving cause", err)
+		}
+	})
+	t.Run("Commit", func(t *testing.T) {
+		owner := &atomicHostTransactionCoordinator{panicCommitCause: panicCause}
+		scope := &hostArgumentTransactionScope{ctx: context.Background(), transaction: &atomicHostTransaction{owner: owner}, state: hostArgumentTransactionActive}
+		err := scope.commit()
+		if !errors.Is(err, panicCause) || !errors.Is(err, runtime.ErrHostArgumentCommitOutcomeUnknown) {
+			t.Fatalf("Commit error = %v, want original cause and unknown-outcome sentinel", err)
+		}
+		if scope.state != hostArgumentTransactionCommitOutcomeUnknown || !scope.commitOutcomeUnknown {
+			t.Fatalf("Commit state = %d, outcome unknown = %t", scope.state, scope.commitOutcomeUnknown)
+		}
+	})
+	t.Run("Rollback", func(t *testing.T) {
+		owner := &atomicHostTransactionCoordinator{panicRollbackCause: panicCause}
+		scope := &hostArgumentTransactionScope{ctx: context.Background(), transaction: &atomicHostTransaction{owner: owner}, state: hostArgumentTransactionActive}
+		err := scope.rollback()
+		if !errors.Is(err, panicCause) || !strings.Contains(err.Error(), "Rollback panicked") {
+			t.Fatalf("Rollback error = %v, want contextual panic preserving cause", err)
+		}
+		if scope.state != hostArgumentTransactionRollbackFailed {
+			t.Fatalf("Rollback state = %d, want rollback-failed", scope.state)
+		}
+	})
+	t.Run("Close", func(t *testing.T) {
+		owner := &atomicHostTransactionCoordinator{panicCloseCause: panicCause}
+		scope := &hostArgumentTransactionScope{ctx: context.Background(), transaction: &atomicHostTransaction{owner: owner}, state: hostArgumentTransactionActive}
+		err := scope.close()
+		if !errors.Is(err, panicCause) || !strings.Contains(err.Error(), "Close panicked") {
+			t.Fatalf("Close error = %v, want contextual panic preserving cause", err)
+		}
+		if !scope.closeAttempted || scope.closeSucceeded {
+			t.Fatalf("Close flags attempted/succeeded = %t/%t", scope.closeAttempted, scope.closeSucceeded)
+		}
+	})
 }
