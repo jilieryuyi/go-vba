@@ -145,16 +145,16 @@ func TestAutomationResourceScopeConcurrentCloseWaitsForCleanup(t *testing.T) {
 	}()
 	select {
 	case <-secondDone:
-		t.Fatal("concurrent Close returned before cleanup completed")
-	case <-time.After(20 * time.Millisecond):
+	case <-time.After(time.Second):
+		t.Fatal("reentrant-safe concurrent Close did not return")
+	}
+	select {
+	case <-started:
+	default:
+		t.Fatal("cleanup did not start")
 	}
 	close(release)
 	wg.Wait()
-	select {
-	case <-secondDone:
-	case <-time.After(time.Second):
-		t.Fatal("concurrent Close did not complete")
-	}
 }
 
 
@@ -293,15 +293,13 @@ func TestAutomationResourceConcurrentCloseRunsCleanupOnce(t *testing.T) {
 	go func() { secondDone <- resource.Close() }()
 	select {
 	case err := <-secondDone:
-		t.Fatalf("concurrent Close returned before cleanup completed: %v", err)
-	case <-time.After(20 * time.Millisecond):
+		if err != nil { t.Fatalf("concurrent Close: %v", err) }
+	case <-time.After(time.Second):
+		t.Fatal("concurrent Close blocked behind active cleanup")
 	}
 	close(release)
 	if err := <-firstDone; err != nil {
 		t.Fatalf("first Close: %v", err)
-	}
-	if err := <-secondDone; err != nil {
-		t.Fatalf("second Close: %v", err)
 	}
 	if calls != 1 || !resource.isDone() {
 		t.Fatalf("cleanup calls=%d done=%v, want 1 and true", calls, resource.isDone())
@@ -445,15 +443,13 @@ func TestAutomationResourceConcurrentCloseFailureIsRetryable(t *testing.T) {
 	go func() { second <- resource.Close() }()
 	select {
 	case err := <-second:
-		t.Fatalf("concurrent Close returned before active cleanup: %v", err)
-	case <-time.After(20 * time.Millisecond):
+		if err != nil { t.Fatalf("concurrent Close: %v", err) }
+	case <-time.After(time.Second):
+		t.Fatal("concurrent Close blocked behind active cleanup")
 	}
 	close(release)
 	if err := <-first; !errors.Is(err, transient) {
 		t.Fatalf("first Close error = %v, want transient error", err)
-	}
-	if err := <-second; !errors.Is(err, transient) {
-		t.Fatalf("waiting Close error = %v, want same transient error", err)
 	}
 	if resource.isDone() {
 		t.Fatal("resource marked done after failed cleanup")
@@ -466,3 +462,43 @@ func TestAutomationResourceConcurrentCloseFailureIsRetryable(t *testing.T) {
 	}
 }
 
+
+
+func TestAutomationResourceCleanupCanRecursivelyCloseResource(t *testing.T) {
+	var resource *AutomationResource
+	var calls int
+	resource=&AutomationResource{cleanup:func() error {
+		calls++
+		return resource.Close()
+	}}
+	done:=make(chan error,1)
+	go func(){done<-resource.Close()}()
+	select {
+	case err:=<-done:
+		if err!=nil {t.Fatalf("Close: %v",err)}
+	case <-time.After(time.Second):
+		t.Fatal("recursive resource Close deadlocked")
+	}
+	if calls!=1 || !resource.isDone() {t.Fatalf("cleanup calls=%d done=%v",calls,resource.isDone())}
+}
+
+func TestAutomationResourceScopeCleanupCanRecursivelyCloseScope(t *testing.T) {
+	var scope AutomationResourceScope
+	var calls int
+	_,err:=scope.Own(func() error {
+		calls++
+		return scope.Close()
+	})
+	if err!=nil {t.Fatal(err)}
+	done:=make(chan error,1)
+	go func(){done<-scope.Close()}()
+	select {
+	case err:=<-done:
+		if err!=nil {t.Fatalf("Close: %v",err)}
+	case <-time.After(time.Second):
+		t.Fatal("recursive scope Close deadlocked")
+	}
+	if calls!=1 {t.Fatalf("cleanup calls=%d, want 1",calls)}
+	if err:=scope.Close();err!=nil {t.Fatal(err)}
+	if calls!=1 {t.Fatal("recursive Close repeated successful cleanup")}
+}
