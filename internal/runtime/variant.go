@@ -1138,6 +1138,12 @@ func closeOwnedObjectReferencesForRollback(value Variant) (err error) {
 // while a clone transaction was rolling back. Call Retry from the owning
 // EvaluationContext teardown path; successful leaves are detached, so retries
 // never release them twice.
+func reverseVariantSlice(values []Variant) {
+	for left, right := 0, len(values)-1; left < right; left, right = left+1, right-1 {
+		values[left], values[right] = values[right], values[left]
+	}
+}
+
 type PendingObjectReferenceCleanup struct {
 	mu       sync.Mutex
 	values   []Variant
@@ -1179,6 +1185,9 @@ func (p *PendingObjectReferenceCleanup) Retry() error {
 			result = errors.Join(result, fmt.Errorf("retry acquired object reference cleanup: %w", err))
 		}
 	}
+	// Keep the retained subset in acquisition order. Retry always walks
+	// backward, so every retry attempt preserves reverse-acquisition order.
+	reverseVariantSlice(remaining)
 
 	p.mu.Lock()
 	p.values = append(remaining, p.values...)
@@ -1199,6 +1208,10 @@ func (tx *objectReferenceTransaction) rollback() error {
 	}
 	tx.acquired = nil
 	if len(pending) > 0 {
+		// Rollback collected failures in reverse acquisition order. Store them
+		// in acquisition order because PendingObjectReferenceCleanup.Retry
+		// releases by walking the retained slice backward.
+		reverseVariantSlice(pending)
 		return errors.Join(result, &PendingObjectReferenceCleanup{values: pending})
 	}
 	return result
