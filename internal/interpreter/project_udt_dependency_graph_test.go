@@ -1461,3 +1461,77 @@ func TestImportReferencedUserTypeGraphCanRetryAfterDependencyIsAdded(t *testing.
 		t.Fatalf("retried LateLeaf identity = %q, want %q", got, want)
 	}
 }
+
+
+// Multiple aliases to the same referenced project must resolve to the same
+// declaration identity. Importing the same graph through both aliases is
+// idempotent and must not duplicate or replace the runtime declaration.
+func TestReferencedUDTGraphImportIsIdempotentAcrossAliases(t *testing.T) {
+	library, err := project.New("AliasedUDTLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{ALIASED-UDT-LIBRARY}"
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "SharedLeaf",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "SharedRoot",
+				Fields: []*ast.VariableDeclarator{{Name: "Leaf", Type: &ast.TypeReference{Name: "SharedLeaf"}}},
+			},
+		},
+	}, "Types.bas"); err != nil {
+		t.Fatalf("add library UDT declarations: %v", err)
+	}
+
+	consumer, err := project.New("AliasedUDTConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{ALIASED-UDT-CONSUMER}"
+	if err := consumer.AddProjectReference("PrimaryAlias", library); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("SecondaryAlias", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "PrimaryAlias", "Types", "SharedRoot"); err != nil {
+		t.Fatalf("import graph through primary alias: %v", err)
+	}
+
+	rootDeclaration := context.lookupUserType("SharedRoot")
+	leafDeclaration := context.lookupUserType("SharedLeaf")
+	rootIdentity := library.Identity() + ".types.sharedroot"
+	leafIdentity := library.Identity() + ".types.sharedleaf"
+	if context.userTypeIdentity("SharedRoot") != rootIdentity || context.userTypeIdentity("SharedLeaf") != leafIdentity {
+		t.Fatalf("unexpected imported identities: root=%q leaf=%q", context.userTypeIdentity("SharedRoot"), context.userTypeIdentity("SharedLeaf"))
+	}
+	registeredTypeCount := len(context.userTypes)
+	registeredIdentityCount := len(context.userTypeIdentities)
+
+	if err := context.ImportReferencedUserTypeGraphFromResolver(resolver, "SecondaryAlias", "Types", "SharedRoot"); err != nil {
+		t.Fatalf("re-import identical graph through secondary alias: %v", err)
+	}
+	if context.lookupUserType("SharedRoot") != rootDeclaration || context.lookupUserType("SharedLeaf") != leafDeclaration {
+		t.Fatal("idempotent import replaced an existing UDT declaration")
+	}
+	if len(context.userTypes) != registeredTypeCount || len(context.userTypeIdentities) != registeredIdentityCount {
+		t.Fatalf("idempotent import changed registry sizes: types %d -> %d, identities %d -> %d",
+			registeredTypeCount, len(context.userTypes), registeredIdentityCount, len(context.userTypeIdentities))
+	}
+	if context.userTypeIdentity("SharedRoot") != rootIdentity || context.userTypeIdentity("SharedLeaf") != leafIdentity {
+		t.Fatal("idempotent import changed declaration identities")
+	}
+}
