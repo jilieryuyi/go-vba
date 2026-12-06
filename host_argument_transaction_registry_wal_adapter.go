@@ -276,13 +276,12 @@ func (r *WALHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgument
 }
 
 func (r *WALHostArgumentTransactionOperationRegistry) refreshLocked() error {
-	entries, err := r.wal.Entries()
+	records, err := r.wal.CurrentRecords()
 	if err != nil {
 		return err
 	}
-	operations := make(map[hostArgumentTransactionRegistryKey]HostArgumentTransactionResolution)
-	for _, entry := range entries {
-		record := entry.Record
+	operations := make(map[hostArgumentTransactionRegistryKey]HostArgumentTransactionResolution, len(records))
+	for _, record := range records {
 		key := hostArgumentTransactionRegistryKey{
 			domainIdentity: record.DomainIdentity,
 			operationID:    record.Resolution.OperationID,
