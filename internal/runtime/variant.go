@@ -182,7 +182,7 @@ func (state *objectReferenceCleanupState) drain() error {
 	var result error
 	for i := len(work) - 1; i >= 0; i-- {
 		value := work[i]
-		if err := closeOwnedObjectReferencesSafely(value); err != nil {
+		if err := closeOwnedObjectReferencesForRollback(value); err != nil {
 			remaining = append(remaining, value)
 			result = errors.Join(result, err)
 		}
