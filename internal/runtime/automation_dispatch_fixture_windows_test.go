@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync"
@@ -36,6 +37,7 @@ type nativeAutomationDispatchFixtureState struct {
 	resultDispatch *NativeAutomationDispatchReference
 	resultArray uintptr
 	resultValue *AutomationValue
+	expectedValues []AutomationValue
 }
 
 var nativeAutomationDispatchFixtureStates sync.Map
@@ -108,6 +110,31 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 			argument := (*nativeVARIANTARGLayout)(unsafe.Pointer(params.rgvarg + uintptr(index)*unsafe.Sizeof(nativeVARIANTARGLayout{})))
 			if AutomationVARTYPE(argument.vt) != expected {
 				state.err = fmt.Errorf("fixture rgvarg[%d] VARTYPE = %#x, want %#x", index, argument.vt, expected)
+				return nativeFixtureEFail
+			}
+		}
+		if state.expectedValues != nil {
+			if len(state.expectedValues) != int(params.cArgs) {
+				state.err = fmt.Errorf("fixture expected %d argument values, got %d", len(state.expectedValues), params.cArgs)
+				return nativeFixtureEFail
+			}
+			var decodeScope AutomationResourceScope
+			for index, expected := range state.expectedValues {
+				argument := (*nativeVARIANTARGLayout)(unsafe.Pointer(params.rgvarg + uintptr(index)*unsafe.Sizeof(nativeVARIANTARGLayout{})))
+				actual, err := automationValueFromNativeVariantWithScope(argument, &decodeScope)
+				if err != nil {
+					state.err = fmt.Errorf("fixture decode rgvarg[%d]: %w", index, err)
+					_ = decodeScope.Close()
+					return nativeFixtureEFail
+				}
+				if !reflect.DeepEqual(actual, expected) {
+					state.err = fmt.Errorf("fixture rgvarg[%d] value = %#v, want %#v", index, actual, expected)
+					_ = decodeScope.Close()
+					return nativeFixtureEFail
+				}
+			}
+			if err := decodeScope.Close(); err != nil {
+				state.err = fmt.Errorf("fixture decoded argument cleanup: %w", err)
 				return nativeFixtureEFail
 			}
 		}
