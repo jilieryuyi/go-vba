@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"runtime"
 	"syscall"
+	"sync"
 	"unsafe"
 )
 
@@ -99,15 +100,6 @@ func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr
 	return result, nil
 }
 
-//go:build windows && amd64
-
-package runtime
-
-import (
-	"fmt"
-	"runtime"
-	"sync"
-)
 
 // NativeAutomationInterfaceID is the binary COM GUID used by QueryInterface.
 type NativeAutomationInterfaceID struct {
