@@ -2966,3 +2966,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Recorded in `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md` (commit `39283069`).
 - Validation pending; prior Actions jobs fail before reporting steps. Do not infer source-level failure or success from empty job metadata.
 - Next: run a local Go 1.23 focused test if an execution environment is available; otherwise keep tests unverified and continue with the next edge-case matrix.
+
+---
+
+## 2026-12-06 continuation — named-first reordered indexed setter arguments
+
+- Added `TestIndexedPropertyLetNamedFirstReorderedArgumentsPreserveByRefAlias` and `TestIndexedPropertySetNamedFirstReorderedArgumentsPreserveByRefAlias` in commit `c0ac53e6`.
+- Both calls provide all index arguments by name, in reverse declaration order: `column:=...` precedes `row:=rowIndex`. This is valid named-first reordering, not positional-after-named syntax.
+- Property Let checks ByRef writeback to 13 and stored scalar value 20. Property Set checks ByRef writeback/stored index 24 and object identity.
+- Recorded in `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md` (commit `1dcb2870`).
+- No local Go test execution; validation remains pending until an actual Go 1.23 runner executes the tests.
+- Next: inspect the property setter binding call path for differences from procedure argument planning, then add focused coverage for Optional index omission and error preflight without evaluating side-effecting actual arguments.
