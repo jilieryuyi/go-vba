@@ -26,3 +26,10 @@ The new field is additive for Go struct users and serialized registries. Durable
 
 - Code and regression tests committed to main.
 - CI runner allocation and executed test steps must be checked before claiming test success. No local Go test result is claimed in this session.
+
+
+## Follow-up: validate coordinator responses
+
+- Idempotent Begin now validates the commit-decision invariant in every returned resolution: Prepared and Aborted cannot carry a commit decision; CommitDecided and Committed must carry it; Unknown may carry either value but must not return a transaction handle.
+- Added a regression test rejecting a Committed response that omits the durable commit-decision marker.
+- Follow-up commits: response validation 0ab3b40a; committed fixture 5dcc7ccd; regression 6817aa0e.
