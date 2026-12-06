@@ -2813,6 +2813,8 @@ func TestResumeNextPreservesNestedForLoopContinuation(t *testing.T) {
 	for name, value := range map[string]runtime.Variant{
 		"innerCount": runtime.Long(0),
 		"outerCount": runtime.Long(0),
+		"outerIndex": runtime.Long(0),
+		"innerIndex": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, value); err != nil {
 			t.Fatal(err)
