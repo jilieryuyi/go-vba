@@ -965,6 +965,15 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		}
 		return nil, fmt.Errorf("external type library registration: %s resolved %q but its declaration is unavailable", ownerName, reference.Name)
 	}
+	validateDeclaredTypeReference := func(declaring *typelib.Library, reference typelib.TypeReference, owner string) error {
+		if reference.Library == nil {
+			return nil
+		}
+		if _, _, err := resolveRegisteredTypeReference(declaring, reference, registeredTypeDefinitions); err != nil {
+			return fmt.Errorf("external type library registration: %s: %w", owner, err)
+		}
+		return nil
+	}
 	for _, library := range libraries {
 		for typeIndex := range library.Types {
 			externalType := &library.Types[typeIndex]
@@ -1108,6 +1117,19 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			}
 			for memberIndex := range externalType.Members {
 				member := &externalType.Members[memberIndex]
+				if member.ReturnTypeLibrary != nil {
+					if err := validateDeclaredTypeReference(library, typelib.TypeReference{Name: member.ReturnType, Library: member.ReturnTypeLibrary}, externalType.Name+"."+member.Name+" return type"); err != nil {
+						return err
+					}
+				}
+				for _, parameter := range member.Parameters {
+					if parameter.TypeLibrary == nil {
+						continue
+					}
+					if err := validateDeclaredTypeReference(library, typelib.TypeReference{Name: parameter.Type, Library: parameter.TypeLibrary}, externalType.Name+"."+member.Name+" parameter "+parameter.Name); err != nil {
+						return err
+					}
+				}
 				if member.Kind == typelib.MemberConstant {
 					continue
 				}
