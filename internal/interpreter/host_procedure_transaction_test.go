@@ -3690,3 +3690,38 @@ func TestBeginHostArgumentTransactionPanicRequiresAdapterOwnedCleanup(t *testing
 		t.Fatalf("simulated adapter-owned partial resources = %d, want 1", coordinator.orphanedBeginResources)
 	}
 }
+
+
+type errorPanickingBeginCoordinator struct {
+	*atomicHostTransactionCoordinator
+	panicErr error
+}
+
+func (c *errorPanickingBeginCoordinator) Begin(context.Context, string, []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+	panic(c.panicErr)
+}
+
+func TestBeginHostArgumentTransactionPreservesErrorPanicCause(t *testing.T) {
+	panicCause := errors.New("adapter begin panic cause")
+	coordinator := &errorPanickingBeginCoordinator{
+		atomicHostTransactionCoordinator: &atomicHostTransactionCoordinator{},
+		panicErr: panicCause,
+	}
+	_, err := beginHostArgumentTransaction(context.Background(), map[int]runtime.HostArgumentTransactionDescriptor{
+		0: {
+			Coordinator: coordinator,
+			CoordinatorID: coordinator.Identity(),
+			DomainIdentity: "workbook-1",
+			Location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+		},
+	})
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("Begin panic error = %v, want errors.Is to preserve panic cause", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "Host transaction Begin panicked") {
+		t.Fatalf("Begin error = %v, want contextual panic error", err)
+	}
+	if coordinator.beginCalls != 0 {
+		t.Fatalf("embedded coordinator Begin calls = %d, want 0", coordinator.beginCalls)
+	}
+}
