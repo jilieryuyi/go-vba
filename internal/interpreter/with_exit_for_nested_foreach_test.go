@@ -34,6 +34,7 @@ func TestExitForInsideNestedWithAndForEachExitsNearestFor(t *testing.T) {
 		"For Each item In items\n" +
 			"  For i = 1 To 3\n" +
 			"    With outerObject\n" +
+			"      .Value = .Value + item\n" +
 			"      With innerObject\n" +
 			"        .Value = .Value + item\n" +
 			"        iterations = iterations + 1\n" +
@@ -59,8 +60,8 @@ func TestExitForInsideNestedWithAndForEachExitsNearestFor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, valueErr := outerValue.Int64(); valueErr != nil || got != 0 {
-		t.Errorf("outer.Value = %v, %v; want 0 (outer receiver is not written)", outerValue, valueErr)
+	if got, valueErr := outerValue.Int64(); valueErr != nil || got != 12 {
+		t.Errorf("outer.Value = %v, %v; want 12", outerValue, valueErr)
 	}
 	for name, want := range map[string]int64{"iterations": 6, "after": 31} {
 		value, resolveErr := ctx.Resolve(name)
