@@ -3380,6 +3380,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		case ast.OnErrorDisable:
 			c.resumeNext, c.errorLabel, c.handlerActive = false, "", false
 			return nil
+		case ast.OnErrorReset:
+			// GoTo -1 clears the active exception but leaves the configured
+			// handler enabled so a subsequent error can enter it again.
+			c.handlerActive = false
+			return nil
 		case ast.OnErrorGoToLabel:
 			if strings.TrimSpace(node.Label) == "" {
 				return fmt.Errorf("%w: empty error-handler label", ErrUnsupportedStatement)
