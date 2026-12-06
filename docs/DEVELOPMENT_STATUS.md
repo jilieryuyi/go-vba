@@ -14143,3 +14143,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - scope.Close retries VariantClear; the successful mock VariantClear destroys the SAFEARRAY exactly once. A subsequent scope.Close performs no additional clear or destroy.
 - Expected lifecycle: SafeArrayCreate=1, SafeArrayPutElement=1, failed VariantClear=1, successful retry VariantClear=1, SafeArrayDestroy=1.
 - Windows/amd64 execution remains unverified pending a real Actions runner; no test pass is claimed.
+
+## 2026-12-07 continuation — multiple transferred SAFEARRAY rollback order
+
+- Added TestBuildNativeAutomationVariantArgBufferClearsTransferredSafeArraysInReverseOrderAndRetriesOnlyFailure.
+- Two SAFEARRAY arguments are successfully created and transferred into buffer slots 0 and 1; a third invalid Decimal argument forces partial-build rollback.
+- The buffer visits slots in reverse order: the slot-1 SAFEARRAY VariantClear is injected to fail, then slot-0 cleanup succeeds. The caller-owned scope retains the buffer cleanup callback.
+- scope.Close retries only slot 1. The successful slot-0 cleanup is not repeated; each SAFEARRAY is destroyed exactly once.
+- Expected VariantClear array order: [slot 1, slot 0, slot 1 retry]. Expected destroy order: [slot 0, slot 1].
+- Existing SAFEARRAY construction regression already covers SafeArrayPutElement failure combined with temporary element VariantClear failure: the temporary clear is retried before the partially populated SAFEARRAY is destroyed.
+- Windows/amd64 tests remain unexecuted pending an allocated Actions runner; no pass is claimed.
