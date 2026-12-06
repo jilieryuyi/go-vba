@@ -83,7 +83,7 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(scope)
 	byRefErr := parameters.SyncByReferences()
-	fillErr := completeNativeEXCEPINFO(&exception)
+	fillErr := completeNativeEXCEPINFOForHRESULT(uint32(hr), &exception)
 	if int32(uint32(hr)) < 0 {
 		info, copyErr := copyNativeEXCEPINFO(&exception)
 		cleanupErr := clearNativeEXCEPINFO(&exception)
@@ -242,6 +242,18 @@ func oleDateToAutomationTime(value float64) (time.Time, error) {
 	// including when the integral day offset is negative.
 	fraction := math.Abs(value - wholeDays)
 	return date.Add(time.Duration(math.Round(fraction * float64(24*time.Hour)))), nil
+}
+
+// DISP_E_EXCEPTION is the only Invoke result that authorizes the
+// EXCEPINFO deferred-fill callback. Other HRESULTs must not execute a
+// callback pointer supplied alongside an unrelated failure or success.
+const automationDISPExceptionHRESULT uint32 = 0x80020009
+
+func completeNativeEXCEPINFOForHRESULT(hr uint32, value *nativeEXCEPINFOLayout) error {
+	if hr != automationDISPExceptionHRESULT {
+		return nil
+	}
+	return completeNativeEXCEPINFO(value)
 }
 
 var deferredEXCEPInfoFillCall = func(callback, value uintptr) uintptr {
