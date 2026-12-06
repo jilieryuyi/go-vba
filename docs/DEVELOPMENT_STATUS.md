@@ -14538,3 +14538,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 明确当前 WAL 是可复用日志原语，尚未替换 File Registry、尚未做状态机跨事件校验、压缩/快照、Session 接线或 Office Host 原子发布；不宣称 exactly-once。
 - 提交：WAL `a6bc9faa`；多实例刷新修复 `a5269e85`；测试 `dfbd692f`；严格解码与 Entries 刷新 `15580319`；测试调整 `e2db0c9b`；协议文档 `3b13c7f0`。
 - 未获得真实 Go Runner 的测试步骤与日志；本轮不宣称 go test/race/vet 通过。
+
+
+## 2026-12-07 continuation — WAL 历史状态机校验
+
+- 新增 `host_argument_transaction_registry_wal_state.go`，对完整 WAL 事件序列做跨记录语义校验：每个 domain/operation 的首条记录必须为 Prepared；后续事件必须符合事务状态图。
+- 校验 fingerprint 不可改变、CommitDecisionRecorded 不可回退、ResultToken 不可替换、Abort evidence 只能随 Unknown -> Aborted 写入且终态后不能再有后续事件。
+- Append 在真正写盘前验证候选完整历史；Open 重放后再次验证历史，阻止 checksum 正确但业务状态迁移非法的 WAL 被接受。
+- 新增测试覆盖 Prepared 直接跳到 Committed、首条记录不是 Prepared；调整 WAL 重启测试使两条记录属于同一个 operation 的 Prepared -> CommitDecided 合法演进。
+- 修复此前 WAL 文件头重复导入 `io` 的编译问题。
+- 提交：`66855fab`（重复导入修复）、`d335a865`（历史校验器）、`926d659a`（接入 Append/Replay）、`7c34e0d3`（回归测试）、`8e29b91e`（协议文档）。
+- 本轮仍未执行本地 gofmt / go test / race / vet；CI runner 分配情况需以最新 run 的 Jobs API 为准。
