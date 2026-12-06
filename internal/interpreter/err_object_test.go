@@ -1033,3 +1033,54 @@ func TestErrorFunctionAndErrRaiseUseExpandedRuntimeCatalog(t *testing.T) {
 		t.Fatalf("Err.Description after Err.Raise 48 = %q, want catalog description", got)
 	}
 }
+
+
+func TestErrErlReportsFailingStatementLineAndClearResetsIt(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("reportedLine", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"reportedLine = 1\n" +
+			"Err.Raise 713, \"erl.test\", \"line tracking\"\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"reportedLine = Err.Erl\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	value, err := ctx.Resolve("reportedLine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 3 {
+		t.Fatalf("Err.Erl = %d, want failing statement line 3", got)
+	}
+
+	if _, err := ctx.Evaluate(parseExpressionForContext("Err.Clear")); err != nil {
+		t.Fatalf("Err.Clear: %v", err)
+	}
+	erl, err := ctx.Evaluate(parseExpressionForContext("Err.Erl"))
+	if err != nil {
+		t.Fatalf("read Err.Erl after clear: %v", err)
+	}
+	if got, _ := erl.Int64(); got != 0 {
+		t.Fatalf("Err.Erl after Err.Clear = %d, want 0", got)
+	}
+}
+
+func TestErrErlIsZeroWhenStatementHasNoSourceLine(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.recordRuntimeErrorAt(runtime.ErrDivisionByZero, 0)
+	value, err := ctx.Evaluate(parseExpressionForContext("Err.Erl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 0 {
+		t.Fatalf("Err.Erl without source line = %d, want 0", got)
+	}
+}
