@@ -126,7 +126,9 @@ func finalizeProjectReferenceGraph(root *ProjectReferenceResolver) error {
 	for _, identity := range identities {
 		resolver := root.nestedResolvers[identity]
 		view := root.nestedViews[identity]
-		if resolver == nil || view == nil || view.scopes == nil { continue }
+		if resolver == nil || view == nil || view.scopes == nil {
+			continue
+		}
 		attachProjectReferenceImports(resolver.owner, view.scopes, resolver)
 		view.scopes.bindDeclaredTypes()
 	}
@@ -136,7 +138,9 @@ func finalizeProjectReferenceGraph(root *ProjectReferenceResolver) error {
 		view := root.nestedViews[identity]
 		if resolver == nil || view == nil || view.scopes == nil { continue }
 		registry, err := buildTypeRegistry(view.scopes, resolver)
-		if err != nil { return fmt.Errorf("project %q type registry: %w", resolver.owner.Name, err) }
+		if err != nil {
+			return fmt.Errorf("project %q type registry: %w", resolver.owner.Name, err)
+		}
 		view.scopes.TypeRegistry = registry
 	}
 	return nil
@@ -144,7 +148,7 @@ func finalizeProjectReferenceGraph(root *ProjectReferenceResolver) error {
 
 // attachProjectReferenceImports installs a referenced project's own export
 // layer before its declaration types are rebound. It is used while building
-// immutable nested reference snapshots; it does not connect an Office host.
+// graph snapshots before type descriptors are built; it does not connect an Office host.
 func attachProjectReferenceImports(model *project.Project, scopes *ProjectScopes, resolver *ProjectReferenceResolver) {
 	if model == nil || scopes == nil || resolver == nil {
 		return
