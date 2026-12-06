@@ -13226,3 +13226,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - This verifies the transaction manager's stack-like unwind contract, not merely the number of releases.
 - GitHub Actions status for the latest push: run 47642521352: completed/failure. Earlier runs expose `steps:null`; test execution is not confirmed.
 - Next: add coverage for owned references in array default values and audit Property Get's intermediate-value cleanup.
+
+
+## 2026-12-06 continuation — array default ownership and lease contract
+
+- Commit `2743c729` adds coverage for retaining/releasing an object stored as an unallocated array's declared element default.
+- Commit `1fd9fef4` adds a failure-path regression: the default object is retained first, a later element retain fails, and the transaction must release the default's acquired reference.
+- Review found `ObjectReferenceOwner.RetainObjectReference` could return `(nil, nil)`. Previously this was accepted as an owned reference with no lease, making deterministic release impossible for owners that do not also implement `Close`. Commit `94323bf2` rejects a nil lease without an error; `d584fda7` adds the regression, and `cc0f0699` normalizes imports.
+- Property Get audit: class Property Get dispatch funnels through `invokeBound`, whose defer always calls `cleanupTemporaryArgumentCells` and joins cleanup errors with execution errors. Existing dedicated tests cover object, array and nested UDT result ownership. This pass did not find sufficient evidence to change getter dispatch itself.
+- Latest GitHub Actions run: run 47642869255 completed/failure. Job step details are still unavailable; test execution is unverified.
+- Next: review replacement semantics in `SetArrayAt` and variable/UDT assignment, especially committed replacement followed by failed old-value release and retry retention.
