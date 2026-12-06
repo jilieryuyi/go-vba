@@ -8,8 +8,8 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
-// A ByRef l-value into a nested UDT must remain attached to the caller's
-// storage path when a later argument replaces the intermediate UDT field.
+// Duplicate ByRef l-values into a nested UDT must remain aliases to the
+// caller's storage path when a later argument replaces the intermediate field.
 func TestByRefNestedUDTFieldTracksIntermediateParentReplacement(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
@@ -29,8 +29,9 @@ func TestByRefNestedUDTFieldTracksIntermediateParentReplacement(t *testing.T) {
 			}},
 			procedure("AddToReplacedNestedField", ast.FunctionProcedure, []*ast.Parameter{
 				{Name: "target", Type: longType, Passing: ast.ByRef},
+				{Name: "alias", Type: longType, Passing: ast.ByRef},
 				{Name: "amount", Type: longType, Passing: ast.ByVal},
-			}, longType, "target = target + amount\nAddToReplacedNestedField = target"),
+			}, longType, "target = target + 1\nalias = alias + amount\nAddToReplacedNestedField = alias"),
 			procedure("ReplaceIntermediateUDTAndReturn", ast.FunctionProcedure, nil, longType,
 				"source.Payload = replacement\nReplaceIntermediateUDTAndReturn = 6"),
 		},
@@ -65,13 +66,13 @@ func TestByRefNestedUDTFieldTracksIntermediateParentReplacement(t *testing.T) {
 	}
 
 	got, err := ctx.Evaluate(parseExpressionForContext(
-		"AddToReplacedNestedField(source.Payload.Value, ReplaceIntermediateUDTAndReturn())",
+		"AddToReplacedNestedField(source.Payload.Value, source.Payload.Value, ReplaceIntermediateUDTAndReturn())",
 	))
 	if err != nil {
 		t.Fatalf("invoke after replacing intermediate UDT: %v", err)
 	}
-	if number, numberErr := got.Int64(); numberErr != nil || number != 13 {
-		t.Fatalf("result = %v (%v), want 13 from replacement value 7 plus 6", got, numberErr)
+	if number, numberErr := got.Int64(); numberErr != nil || number != 14 {
+		t.Fatalf("result = %v (%v), want 14 after the first alias increments 7 to 8 and the second alias adds 6", got, numberErr)
 	}
 	stored, err := sourceCell.currentValue()
 	if err != nil {
@@ -85,8 +86,8 @@ func TestByRefNestedUDTFieldTracksIntermediateParentReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if number, numberErr := value.Int64(); numberErr != nil || number != 13 {
-		t.Fatalf("source.Payload.Value = %v (%v), want 13 after ByRef write-through", value, numberErr)
+	if number, numberErr := value.Int64(); numberErr != nil || number != 14 {
+		t.Fatalf("source.Payload.Value = %v (%v), want 14 after both aliased ByRef writes", value, numberErr)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
