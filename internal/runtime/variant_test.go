@@ -1470,3 +1470,42 @@ func TestCloneOwnedObjectReferencesRejectsNilSuccessfulLease(t *testing.T) {
 		t.Fatalf("clone error = %v, want nil-lease diagnostic", err)
 	}
 }
+
+
+type testObjectReferenceLease struct {
+	closed int
+	err error
+}
+
+func (lease *testObjectReferenceLease) Close() error {
+	lease.closed++
+	return lease.err
+}
+
+type retainErrorWithLeaseObject struct {
+	lease ObjectReferenceLease
+	err error
+}
+
+func (o *retainErrorWithLeaseObject) RetainObjectReference() (ObjectReferenceLease, error) {
+	return o.lease, o.err
+}
+
+func TestCloneOwnedObjectReferencesClosesLeaseReturnedWithRetainError(t *testing.T) {
+	retainErr := errors.New("retain failed after acquiring native reference")
+	releaseErr := errors.New("cleanup of partial native reference failed")
+	lease := &testObjectReferenceLease{err: releaseErr}
+	_, err := CloneOwnedObjectReferences(ObjectValue(&retainErrorWithLeaseObject{
+		lease: lease,
+		err: retainErr,
+	}))
+	if !errors.Is(err, retainErr) {
+		t.Fatalf("clone error = %v, want retain error %v", err, retainErr)
+	}
+	if !errors.Is(err, releaseErr) {
+		t.Fatalf("clone error = %v, want partial-lease cleanup error %v", err, releaseErr)
+	}
+	if lease.closed != 1 {
+		t.Fatalf("partial lease close calls = %d, want 1", lease.closed)
+	}
+}
