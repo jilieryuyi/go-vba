@@ -2144,3 +2144,11 @@ Next:
 - Verification remains pending on Windows/amd64. The latest source changes are platform-gated; previous workflow failures exposed no job steps or logs, so no pass is claimed.
 - Next: continue reviewing native VARIANT/SAFEARRAY/ByRef cleanup paths and improve diagnosability of Windows CI before treating native Automation regressions as verified.
 - CI for commit 04f206c0: workflow run 47601353868 (run 9617) again reports both Go 1.23 jobs as failure with `steps=null` and `logs_url=null`. The failure remains non-diagnostic; Windows tests have not been verified.
+
+## 2026-12-06 continuation — SAFEARRAY late cleanup and ByRef close retry
+
+- Audited SAFEARRAY construction when its resource scope has already closed. `AutomationResourceScope.Own` immediately invokes cleanup and retains a failed late cleanup for a later scope.Close retry. `BuildNativeAutomationSafeArray` then made an unnecessary second direct `result.Close()` attempt after Own returned an error. Removed that eager retry so one construction attempt produces one SafeArrayDestroy attempt and the scope remains the sole retry owner. Commit: ece63a07.
+- Added `TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmediately`: injects one SafeArrayDestroy failure during late registration, verifies only one attempt occurs in the builder, then verifies scope.Close retries successfully and does not repeat cleanup. Commit: 4f6a5329.
+- Added `TestNativeAutomationByRefCloseRetainsSafeArrayWhenDestroyFails`: verifies ByRef.Close preserves both the SAFEARRAY pointer and backing storage after a failed destroy, then retries and frees storage only after successful destruction. Commit: 06462260.
+- Verification: Windows/amd64 tests are not executed in this environment. CI must be checked after the latest test commit; prior GitHub job metadata was non-diagnostic (no steps/log URLs).
+- Next: continue the resource ownership audit for VARIANT ByRef and SAFEARRAY element conversion; ensure every failed native cleanup has one durable retry owner and no eager duplicate cleanup path.
