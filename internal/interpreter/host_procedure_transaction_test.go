@@ -1688,7 +1688,7 @@ func (tx *atomicHostTransaction) Commit(ctx context.Context) error {
 	if tx.owner.commitErr != nil { return tx.owner.commitErr }
 	for identity := range tx.allowed {
 		if tx.owner.versions[identity] != tx.snapshotVersions[identity] {
-			return fmt.Errorf("transaction conflict at %q: snapshot version %d, current version %d", identity, tx.snapshotVersions[identity], tx.owner.versions[identity])
+			return fmt.Errorf("%w at %q: snapshot version %d, current version %d", runtime.ErrHostArgumentTransactionConflict, identity, tx.snapshotVersions[identity], tx.owner.versions[identity])
 		}
 	}
 	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone(); tx.owner.versions[identity]++ }
@@ -1781,7 +1781,7 @@ func TestAtomicHostTransactionsWithOverlappingLocationsRejectStaleCommit(t *test
 	if err := first.Stage(context.Background(), location, runtime.Long(11)); err != nil { t.Fatal(err) }
 	if err := second.Stage(context.Background(), location, runtime.Long(12)); err != nil { t.Fatal(err) }
 	if err := first.Commit(context.Background()); err != nil { t.Fatalf("first Commit: %v", err) }
-	if err := second.Commit(context.Background()); err == nil || !strings.Contains(err.Error(), "transaction conflict") {
+	if err := second.Commit(context.Background()); err == nil || !errors.Is(err, runtime.ErrHostArgumentTransactionConflict) {
 		t.Fatalf("second Commit error = %v, want stale snapshot conflict", err)
 	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
@@ -1922,7 +1922,7 @@ func TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot(t *testi
 	outcome := transactionErr.Outcome
 	if outcome.State != HostArgumentTransactionStateCommitFailed || !outcome.CommitAttempted ||
 		outcome.CommitSucceeded || outcome.CommitOutcomeUnknown || outcome.CommitError == nil ||
-		!strings.Contains(outcome.CommitError.Error(), "transaction conflict") {
+		!errors.Is(outcome.CommitError, runtime.ErrHostArgumentTransactionConflict) {
 		t.Fatalf("conflict outcome = %#v, want definite CommitFailed conflict", outcome)
 	}
 	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil ||
