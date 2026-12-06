@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — repair assertion placement in Err metadata regression
+
+- Commit `cdde901e` initially inserted `Err.Source` / `Err.Description` assertions at the first matching cleanup anchor, which was inside the unrelated `TestCallerHandlerReceivesErrorAfterNestedCalleeHandlesItsOwnError`; those identifiers were not declared there.
+- Corrected in `bdb3e83c`: removed the misplaced block and placed the assertions inside `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError`, where `secondErrorSource` and `secondErrorDescription` are declared and populated.
+- Inspected the corrective commit diff; it only relocates those assertions. Workflow run `47630956920` again failed before any job steps were exposed on Linux or Windows. No Go test execution is verified.
+- Existing `err_object.go` and `err_object_test.go` already cover Err.Clear, Err.Raise optional/Missing arguments, LastDllError isolation, Err.Erl, overflow protection, and the separation between public Err state and `Error()`'s last-raised record. Avoid duplicating those tests; next work should target an uncovered runtime behavior with source-level evidence.
+
+---
+
 ## 2026-12-06 continuation — strengthen GoTo -1 handler re-entry assertions
 
 - Fixed the new regression program's newline escaping in commit `69f6d044`; the source now passes actual multiline VBA input to the parser.
