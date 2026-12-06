@@ -26,3 +26,7 @@ No local Go test execution was available when the test was committed. The test m
 ## Next
 
 Add named-plus-positional index coverage and contrast parenthesized temporary semantics with an unparenthesized true ByRef alias for both setter kinds. Then execute the focused interpreter tests and full suite on an actionable runner.
+
+## CI follow-up
+
+The test commit triggered workflow run `47626188143` (run 10229). Both Go 1.23 jobs concluded `failure`, but the Jobs API returned `steps=null` and `logs_url=null`; the job-steps endpoint returned empty step lists. No compiler or test output is available. The regression remains unverified, and this workflow result cannot be classified as a source failure.
