@@ -4456,3 +4456,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 
 
 - [x] 扩展父字段替换回归：同一个深层 l-value 同时绑定两个 ByRef 参数；替换中间 UDT 后依次经两个别名写入，验证共享存储最终为 14。测试更新提交：`b3a56538c194b5d5838ab58615cedc55658074d8`。
+
+
+## 2026-12-07 — 三层过程转发中的嵌套 UDT 重复 ByRef 别名
+
+- [x] 新增 `byref_three_level_nested_udt_alias_forwarding_test.go`：同一 `source.Payload.Value` 以两个 ByRef 参数进入第一层，连续转发至第三层，分别经两个别名写入，调用方字段预期为 11。
+- [ ] 在实际 Go Runner 上执行该测试及已有三层转发、重复别名、递归错误展开测试。
+- [ ] 若验证失败，再根据代理身份和写回链路定位运行时缺陷；验证前不做推测性改动。
+
+测试提交：`2235be7180c732f31f3b27b2410e834e572c3334`；开发记录提交：`6ed547be620f1cb00bfa064377d0f8235223ea76`。
