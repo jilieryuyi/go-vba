@@ -4,6 +4,8 @@ import (
 	"errors"
 	"reflect"
 	"sync"
+	"sync/atomic"
+	"strings"
 	"testing"
 	"time"
 )
@@ -371,3 +373,96 @@ func TestAutomationResourceScopeRetryPreservesReverseReleaseOrder(t *testing.T) 
 		t.Fatalf("cleanup order=%v want %v", order, want)
 	}
 }
+
+func TestAutomationResourceScopeConcurrentOwnAndCloseDoNotLeak(t *testing.T) {
+	var scope AutomationResourceScope
+	const workers = 64
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	var cleaned atomic.Int32
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			resource, err := scope.Own(func() error {
+				cleaned.Add(1)
+				return nil
+			})
+			if err != nil {
+				if resource != nil {
+					errs <- errors.New("late Own returned both resource and error")
+				}
+				if !strings.Contains(err.Error(), "already closed") {
+					errs <- err
+				}
+				return
+			}
+			if resource == nil {
+				errs <- errors.New("successful Own returned nil resource")
+			}
+		}()
+	}
+	close(start)
+	if err := scope.Close(); err != nil {
+		t.Errorf("scope Close: %v", err)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+	if got := cleaned.Load(); got != workers {
+		t.Fatalf("cleanup count = %d, want %d", got, workers)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("final scope Close: %v", err)
+	}
+	if got := cleaned.Load(); got != workers {
+		t.Fatalf("cleanup count after repeated Close = %d, want %d", got, workers)
+	}
+}
+
+func TestAutomationResourceConcurrentCloseFailureIsRetryable(t *testing.T) {
+	transient := errors.New("transient cleanup failure")
+	var attempts atomic.Int32
+	started := make(chan struct{})
+	release := make(chan struct{})
+	resource := &AutomationResource{cleanup: func() error {
+		attempt := attempts.Add(1)
+		if attempt == 1 {
+			close(started)
+			<-release
+			return transient
+		}
+		return nil
+	}}
+	first := make(chan error, 1)
+	go func() { first <- resource.Close() }()
+	<-started
+	second := make(chan error, 1)
+	go func() { second <- resource.Close() }()
+	select {
+	case err := <-second:
+		t.Fatalf("concurrent Close returned before active cleanup: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(release)
+	if err := <-first; !errors.Is(err, transient) {
+		t.Fatalf("first Close error = %v, want transient error", err)
+	}
+	if err := <-second; !errors.Is(err, transient) {
+		t.Fatalf("waiting Close error = %v, want same transient error", err)
+	}
+	if resource.isDone() {
+		t.Fatal("resource marked done after failed cleanup")
+	}
+	if err := resource.Close(); err != nil {
+		t.Fatalf("retry after concurrent failure: %v", err)
+	}
+	if got := attempts.Load(); got != 2 {
+		t.Fatalf("cleanup attempts = %d, want 2", got)
+	}
+}
+
