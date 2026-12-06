@@ -249,6 +249,26 @@ func closeOwnedValueList(values []*AutomationOwnedValue) ([]*AutomationOwnedValu
 	return failed, result
 }
 
+// AutomationOwnedReferenceCommitCleanupError reports that a transaction was
+// committed successfully, but releasing superseded values or private snapshots
+// failed. The cell writes are already visible and must not be treated as rolled
+// back; callers may retry retained cleanup through tx.RetryCleanup.
+type AutomationOwnedReferenceCommitCleanupError struct {
+	Err error
+}
+
+func (err *AutomationOwnedReferenceCommitCleanupError) Error() string {
+	if err == nil || err.Err == nil {
+		return "Automation reference transaction committed with cleanup failure"
+	}
+	return fmt.Sprintf("Automation reference transaction committed; cleanup failed: %v", err.Err)
+}
+
+func (err *AutomationOwnedReferenceCommitCleanupError) Unwrap() error {
+	if err == nil { return nil }
+	return err.Err
+}
+
 // AutomationOwnedReferenceTransaction stages independent owned snapshots and
 // transfers staged owners into cells only after every version check succeeds.
 type AutomationOwnedReferenceTransaction struct {
@@ -413,6 +433,9 @@ func (tx *AutomationOwnedReferenceTransaction) retainPending(owner *AutomationOw
 // Commit validates every version before transferring any staged owner. Once
 // published, old cell values and transaction snapshots are released outside
 // tx.mu: COM Release callbacks are external code and may re-enter this object.
+// If cleanup fails after publication, Commit returns
+// *AutomationOwnedReferenceCommitCleanupError: the writes are committed, not
+// rolled back, and retained cleanup can be retried with RetryCleanup.
 func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
 	tx.mu.Lock()
@@ -450,7 +473,10 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	tx.closed = true
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
 	tx.mu.Unlock()
-	return tx.closeOwners(ownersToClose)
+	if err := tx.closeOwners(ownersToClose); err != nil {
+		return &AutomationOwnedReferenceCommitCleanupError{Err: err}
+	}
+	return nil
 }
 
 // detachPrivateOwnersLocked transfers all transaction-private owners to the
