@@ -171,3 +171,14 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - Code commits: `886c2692` (retry semantics), `07d90244` (retry tests), `330082d4` (contract comments), `7df4ca69` (late-resource retention), `13a7885b` (late-resource retry test).
 - Workflow run `47595599636` for the first resource retry commit failed both Go 1.23 jobs with `steps=null` and no logs URL, matching the earlier runner diagnostics. No local test run was performed. The follow-up late-registration test commit has no run visible yet. Treat this batch as unverified pending executable CI/local test results.
 - Next: inspect for lock/reentrancy risks in cleanup callbacks and test concurrent failed-close/retry behavior. Then continue native SAFEARRAY bounds and SafeArrayDestroy retry coverage. Keep GoVBA focused on the VBA runtime; Office integration remains an adapter to the user's existing Go Office kernel.
+
+
+## 2026-12-06 continuation — concurrent cleanup and SAFEARRAY destroy retry
+
+- Refined `AutomationResource.Close`: cleanup callbacks now run outside the resource mutex, while an in-flight marker/channel serializes concurrent callers. This avoids holding the resource lock across OS cleanup calls; concurrent Close callers wait for the active attempt. `Disown` rejects resources currently closing.
+- Corrected retry ordering in `AutomationResourceScope.Close`: retained failed resources are restored to registration order so the next reverse-order pass preserves LIFO release semantics.
+- Added portable regression tests for concurrent resource Close, callback re-entry into read-only resource state, Disown during in-flight cleanup, and LIFO order across retry passes.
+- Added a narrow SAFEARRAY destroy call seam and Windows/amd64 test proving failed `SafeArrayDestroy` retains pointer ownership and a later `Close` retries; successful retry clears ownership exactly once.
+- Code commits: `1066c6ad` (serialized callback execution), `3a0d6063` (concurrency/order tests), `407761bf` (SAFEARRAY destroy seam), `e9c6723c` (destroy retry test).
+- Workflow run `47595805704` for the resource concurrency commit failed both Go 1.23 jobs with `steps=null` and no job logs. This remains an unclassified CI/runner failure; it does not establish that tests executed. The SAFEARRAY test commit has no run visible yet. No local test run was performed; this batch is unverified.
+- Next: add injectable SAFEARRAY bounds/read calls only where they materially improve deterministic HRESULT failure tests; audit zero-element and multidimensional bounds semantics against Windows SAFEARRAY contracts; then exercise VariantClear failure handling and native integration on a functioning Windows runner. Keep Office object-model integration in a future adapter to the user's existing Go Office kernel.
