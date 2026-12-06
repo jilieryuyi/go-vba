@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — ByRef proxy ownership audit
+
+- Audited l-value construction groups: array-element and UDT-field proxies are cell-backed borrowed views; class/module member proxies remain owned by their instance/module storage; indexed Host/external property proxies retain argument snapshots in the active Environment.
+- Confirmed the current ByRef binder aliases caller cells rather than transferring ownership to the callee activation. No speculative cross-activation lease was introduced.
+- Extended indexed class-property ByRef regression coverage to three procedure layers (outer forwarder → inner forwarder → mutation method).
+- Commits: `b7e5127b` (three-level indexed ByRef test), `e6d994ef` (ownership audit devlog).
+- Not execution-verified; Actions still fails before runner allocation.
+- Next: inspect retained-frame cleanup retry during panic/error unwind, then add multi-depth UDT-field and array-element lifetime tests.
+
+---
+
 ## 2026-12-06 continuation — ByRef alias activation boundary
 
 - Confirmed source-level ByRef binding uses `Environment.BindReference`: the callee frame borrows the caller's cell and must not acquire or release ownership of the caller's indexed l-value snapshots.
