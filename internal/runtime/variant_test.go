@@ -1998,6 +1998,9 @@ func TestSharedVariantContainerRejectsConcurrentCloseWithoutRacing(t *testing.T)
 	if err := CloseOwnedObjectReferences(alias); !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
 		t.Fatalf("concurrent alias Close error = %v, want ErrObjectReferenceReleaseInProgress", err)
 	}
+	if err := owned.SetElement(0, Long(9)); !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("mutation during Close error = %v, want ErrObjectReferenceReleaseInProgress", err)
+	}
 	close(state.continueClose)
 	if err := <-firstDone; err != nil {
 		t.Fatalf("first Close: %v", err)
