@@ -7,6 +7,45 @@ import (
 	"time"
 )
 
+
+func TestObjectValueNormalizesTypedNilObjectsToNothing(t *testing.T) {
+	var nilPointer *cloneIdentityObject
+	var nilMap map[string]int
+	var nilSlice []int
+	var nilFunction func()
+	var nilChannel chan int
+
+	for name, object := range map[string]Object{
+		"nil pointer": nilPointer,
+		"nil map": nilMap,
+		"nil slice": nilSlice,
+		"nil function": nilFunction,
+		"nil channel": nilChannel,
+	} {
+		t.Run(name, func(t *testing.T) {
+			value := ObjectValue(object)
+			if value.Kind() != NothingKind {
+				t.Fatalf("ObjectValue(%s) kind = %s, want Nothing", name, value.Kind())
+			}
+		})
+	}
+}
+
+func TestObjectValuePreservesNonNilObjects(t *testing.T) {
+	object := &cloneIdentityObject{value: 7}
+	value := ObjectValue(object)
+	if value.Kind() != ObjectKind {
+		t.Fatalf("ObjectValue(non-nil) kind = %s, want Object", value.Kind())
+	}
+	got, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != object {
+		t.Fatalf("ObjectValue changed object identity: got %T %p, want %p", got, got, object)
+	}
+}
+
 func TestSpecialValuesRemainDistinct(t *testing.T) {
 	values := []Variant{Empty(), Null(), Nothing(), ErrorValue(2042)}
 	want := []Kind{EmptyKind, NullKind, NothingKind, ErrorKind}
