@@ -11,9 +11,9 @@ import (
 )
 
 // NativeAutomationDispatchReference owns one IDispatch interface reference.
-// Calls are serialized against Close so the pointer cannot be released while
-// Invoke is using it. COM apartment initialization and thread affinity remain
-// the caller's responsibility.
+// Active native calls are pinned against Close so the pointer cannot be
+// released while Invoke, QueryInterface, or AddRef is using it. COM apartment
+// initialization and thread affinity remain the caller's responsibility.
 var nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
 	count, _, _ := syscall.SyscallN(function, pointer)
 	return count
