@@ -4,6 +4,7 @@
 - [x] Resolve leading-dot member reads, assignments, and method calls through the active receiver.
 - [x] Preserve receiver values across Resume / Resume Next synthetic continuation blocks.
 - [x] Cover nested With restoration, error cleanup, and Resume Next continuation.
+- [x] Add With nested inside For Each with Resume Next and enumerator-preservation coverage.
 - [ ] Add With + For / For Each repeated-fault and Exit control-flow coverage.
 - [ ] Design writable UDT With receivers using stable storage cells rather than detached Variant values.
 - [ ] Run focused tests and full Go 1.23 suites when Actions runners are available.
