@@ -421,3 +421,18 @@ func TestClassInstanceReferenceLeaseRetriesFailedFinalDisposal(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+func TestNestedArrayObjectLeaseReleasesClassInstanceReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "ArrayLeaseClass", Kind: ast.ClassModule}); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New ArrayLeaseClass"))
+	if err != nil { t.Fatal(err) }
+	object, _ := value.Object()
+	instance := object.(*classInstance)
+	array := runtime.Array([]runtime.Variant{value})
+	ownedArray, err := runtime.CloneOwnedObjectReferences(array)
+	if err != nil { t.Fatal(err) }
+	if instance.references != 1 { t.Fatalf("nested owned refs = %d, want 1", instance.references) }
+	if err := runtime.CloseOwnedObjectReferences(ownedArray); err != nil { t.Fatal(err) }
+	if instance.references != 0 || !instance.disposed { t.Fatal("closing an owned array did not release its nested class instance lease") }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
