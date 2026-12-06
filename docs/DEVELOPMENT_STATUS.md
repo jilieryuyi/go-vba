@@ -14162,3 +14162,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Repeated scope.Close also remains a no-op. This is a deterministic synchronization regression, not a timing-only stress test.
 - Reviewed InvokeNativeAutomationDispatch: parameters, result, EXCEPINFO, argument-error storage, IID storage, dispatch, and scope are kept alive through the synchronous SyscallN; ByRef synchronization and EXCEPINFO completion occur before result decoding.
 - Windows/amd64 test execution remains unverified because Actions has not allocated runners.
+
+## 2026-12-07 continuation — concurrent buffer clear and scope close
+
+- Added TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose.
+- The test blocks a native VariantClear call while buffer.Clear is active, then starts scope.Close. The buffer mutex serializes the scope-owned cleanup; the same VARIANT slot is cleared exactly once.
+- Repeated scope.Close remains idempotent.
+- Reviewed InvokeNativeAutomationDispatch's synchronous SyscallN lifetime: parameters, result, EXCEPINFO, argument-error, IID, dispatch and scope are kept alive until the call returns. ByRef write-back and EXCEPINFO completion happen before decoding the result.
+- API lifetime precondition: callers must not close the supplied scope concurrently with Invoke; the scope owns pointers used by the in-flight COM call. A future scope lease mechanism may enforce this instead of relying only on caller discipline.
+- EXCEPINFO cleanup errors on error paths are either joined into the returned Invoke error or retained by the scope-owned cleanup callback for the caller's eventual scope.Close.
+- Windows/amd64 test execution is still pending an allocated Actions runner.
