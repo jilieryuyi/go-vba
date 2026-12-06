@@ -273,12 +273,12 @@ func (r *TypeRegistry) Len() int {
 // buildTypeRegistry indexes project-declared Enum, UDT, Class and imported
 // Automation types. Visibility is intentionally not applied here: visibility
 // is a resolution concern, while the registry is a complete declaration index.
-func buildTypeRegistry(scopes *ProjectScopes) (*TypeRegistry, error) {
+func buildTypeRegistry(scopes *ProjectScopes, references ...*ProjectReferenceResolver) (*TypeRegistry, error) {
 	registry := NewTypeRegistry()
 	if scopes == nil {
 		return registry, nil
 	}
-	register := func(symbol *Symbol) error {
+	register := func(ownerScopes *ProjectScopes, symbol *Symbol) error {
 		if symbol == nil {
 			return nil
 		}
@@ -299,7 +299,7 @@ func buildTypeRegistry(scopes *ProjectScopes) (*TypeRegistry, error) {
 			Identity: resolved.Identity(), Resolved: resolved, Symbol: symbol,
 		}
 		if declaration, ok := symbol.Node.(*ast.UserTypeDeclaration); ok {
-			fields, fieldErr := buildUDTFieldDescriptors(scopes, symbol.ModuleName, declaration)
+			fields, fieldErr := buildUDTFieldDescriptors(ownerScopes, symbol.ModuleName, declaration)
 			if fieldErr != nil {
 				return fmt.Errorf("UDT %q fields: %w", symbol.Name, fieldErr)
 			}
@@ -308,7 +308,7 @@ func buildTypeRegistry(scopes *ProjectScopes) (*TypeRegistry, error) {
 		return registry.Register(descriptor)
 	}
 	for _, symbol := range scopes.Project.LocalSymbols() {
-		if err := register(symbol); err != nil {
+		if err := register(scopes, symbol); err != nil {
 			return nil, fmt.Errorf("register project type %q: %w", symbol.Name, err)
 		}
 	}
@@ -322,6 +322,33 @@ func buildTypeRegistry(scopes *ProjectScopes) (*TypeRegistry, error) {
 	for _, symbol := range scopes.TypeLibraries.LocalSymbols() {
 		if err := register(symbol); err != nil {
 			return nil, fmt.Errorf("register external type %q: %w", symbol.Name, err)
+		}
+	}
+	// Imported descriptors retain their original project identity. Resolve
+	// each UDT's fields in its declaring project's scopes, not the consumer's.
+	for _, resolver := range references {
+		if resolver == nil {
+			continue
+		}
+		for _, view := range resolver.views {
+			if view == nil || view.scopes == nil {
+				continue
+			}
+			for _, symbols := range view.Symbols {
+				for _, symbol := range symbols {
+					if symbol == nil {
+						continue
+					}
+					switch symbol.Kind {
+					case EnumSymbol, UserTypeSymbol, ClassSymbol:
+					default:
+						continue
+					}
+					if err := register(view.scopes, symbol); err != nil {
+						return nil, fmt.Errorf("register referenced project type %q from %s: %w", symbol.Name, view.ProjectName, err)
+					}
+				}
+			}
 		}
 	}
 	return registry, nil
