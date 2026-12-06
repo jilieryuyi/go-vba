@@ -141,8 +141,10 @@ func (c *EvaluationContext) invokeHostMemberSetter(
 
 
 // retainLValueVariantSnapshots gives a persistent ByRef/property l-value its
-// own object-reference graph. The snapshots live until EvaluationContext.Close;
-// failed releases remain registered for a later Close retry.
+// own object-reference graph. The environment active when the l-value is
+// resolved owns these snapshots; closing a callee activation that merely
+// borrows the l-value must not release them. Failed releases remain registered
+// with that owner environment for a later Close retry.
 func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Variant) ([]runtime.Variant, error) {
 	owned := make([]runtime.Variant, 0, len(values))
 	for i, value := range values {
