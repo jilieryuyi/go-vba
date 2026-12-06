@@ -238,13 +238,13 @@ func (value AutomationValue) validateDepth(depth int) error {
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 			validationErr := fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
 			if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
-				return errors.Join(validationErr, CloseOwnedAutomationValue(current))
+				return errors.Join(validationErr, closeAutomationReferenceSnapshot(value.Reference, current))
 			}
 			return validationErr
 		}
 		validationErr := current.Validate()
 		if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
-			return errors.Join(validationErr, CloseOwnedAutomationValue(current))
+			return errors.Join(validationErr, closeAutomationReferenceSnapshot(value.Reference, current))
 		}
 		return validationErr
 	}
@@ -431,16 +431,16 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 		_, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() })
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 			conversionErr := fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
-			if independentlyOwned { return Variant{}, errors.Join(conversionErr, CloseOwnedAutomationValue(current)) }
+			if independentlyOwned { return Variant{}, errors.Join(conversionErr, closeAutomationReferenceSnapshot(value.Reference, current)) }
 			return Variant{}, conversionErr
 		}
 		if err := current.Validate(); err != nil {
-			if independentlyOwned { return Variant{}, errors.Join(err, CloseOwnedAutomationValue(current)) }
+			if independentlyOwned { return Variant{}, errors.Join(err, closeAutomationReferenceSnapshot(value.Reference, current)) }
 			return Variant{}, err
 		}
 		converted, conversionErr := AutomationValueToVariant(current)
 		if conversionErr != nil && independentlyOwned {
-			conversionErr = errors.Join(conversionErr, CloseOwnedAutomationValue(current))
+			conversionErr = errors.Join(conversionErr, closeAutomationReferenceSnapshot(value.Reference, current))
 		}
 		return converted, conversionErr
 	}
