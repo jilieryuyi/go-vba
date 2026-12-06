@@ -139,6 +139,16 @@ func (c *EvaluationContext) registeredExternalMember(object runtime.Object, memb
 	if identityProvider, ok := object.(ExternalTypeIdentityProvider); ok {
 		requestedIdentity = strings.TrimSpace(identityProvider.VBATypeIdentity())
 	}
+	// When the host supplies a canonical identity, consult the identity
+	// index before the legacy name graph. This avoids selecting a same-named
+	// binding from a different Type Library.
+	if requestedIdentity != "" {
+		if invocations := c.externalMembersByIdentity[requestedIdentity][memberKey]; invocations != nil {
+			if bound := invocations[invokeKey]; bound != nil {
+				return bound
+			}
+		}
+	}
 	// Breadth-first traversal gives the directly declared interface priority,
 	// then follows implemented interfaces in Type Library declaration order.
 	// This supports multiple inherited interfaces without making map iteration
@@ -1289,6 +1299,25 @@ func (c *EvaluationContext) ExternalSourceInterfaces(coClassName string) []strin
 	return append([]string(nil), names...)
 }
 
+
+// ExternalTypeDefinitionByIdentity returns a defensive snapshot selected
+// by the canonical typelib.TypeIdentity.Key(). Unlike the legacy name-based
+// accessor, this method is safe when callers need to distinguish declarations
+// that share a VBA-visible type name.
+func (c *EvaluationContext) ExternalTypeDefinitionByIdentity(identity string) (typelib.Type, bool) {
+	if c == nil || strings.TrimSpace(identity) == "" {
+		return typelib.Type{}, false
+	}
+	definition, exists := c.externalTypeDefinitionsByIdentity[strings.TrimSpace(identity)]
+	if !exists {
+		return typelib.Type{}, false
+	}
+	clone := definition.Clone()
+	if clone == nil {
+		return typelib.Type{}, false
+	}
+	return *clone, true
+}
 
 // ExternalTypeDefinition returns a defensive snapshot of a registered
 // Automation interface, dispatch interface, or CoClass definition. It
