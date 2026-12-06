@@ -10,10 +10,23 @@ import (
 // closeTemporaryVariants releases temporary object-reference graphs in reverse
 // argument order. Failed releases remain attached to the EvaluationContext so
 // Close can retry them even when the caller is unwinding a Go panic.
+func closeOwnedObjectReferencesSafely(value runtime.Variant) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("COM object Release panicked: %w", cause)
+			} else {
+				err = fmt.Errorf("COM object Release panicked: %v", recovered)
+			}
+		}
+	}()
+	return runtime.CloseOwnedObjectReferences(value)
+}
+
 func (c *EvaluationContext) closeTemporaryVariants(values []runtime.Variant) error {
 	var result error
 	for i := len(values) - 1; i >= 0; i-- {
-		if err := runtime.CloseOwnedObjectReferences(values[i]); err != nil {
+		if err := closeOwnedObjectReferencesSafely(values[i]); err != nil {
 			c.pendingVariantCleanup = append(c.pendingVariantCleanup, values[i])
 			result = errors.Join(result, fmt.Errorf("close temporary Host argument/result %d: %w", i+1, err))
 		}
