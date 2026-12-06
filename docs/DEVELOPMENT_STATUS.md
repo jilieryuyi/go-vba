@@ -14462,3 +14462,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 
 - 后续加固：Idempotent Begin 对 Coordinator 返回的状态进行一致性校验：Prepared/Aborted 不得携带提交决定；CommitDecided/Committed 必须携带提交决定；Unknown 可保留任一历史事实但不得携带事务句柄。新增缺失 CommitDecisionRecorded 的 Committed 响应拒绝测试。提交：0ab3b40a、5dcc7ccd、6817aa0e、ed1b94f3。
+
+
+## 2026-12-07 continuation — recovered Committed decision marker
+
+- 修复注册表 `Unknown -> Committed` 恢复路径未自动置位 `CommitDecisionRecorded` 的不一致：现在进入 CommitDecided 或 Committed 都会单调记录提交决定。
+- 新增 `TestMemoryHostArgumentTransactionRegistryRecoveredCommittedRecordsDecision`，覆盖 Prepared -> Unknown -> Committed，验证恢复结果 token 与提交决定标记。
+- 提交：运行时代码 e76dc18e；回归测试 6a43136d；开发记录 51480d49。
+- 尚未取得真实 Runner 执行结果；不宣称 gofmt、go test、race 或 vet 已通过。
