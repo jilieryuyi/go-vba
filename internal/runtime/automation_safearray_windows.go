@@ -89,11 +89,15 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 		clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&native)))
 		runtime.KeepAlive(indices)
 		runtime.KeepAlive(&native)
+		var putErr, clearErr error
 		if int32(uint32(hr)) < 0 {
-			return nil, fmt.Errorf("SafeArrayPutElement element %d failed with HRESULT %#x", flatIndex, uint32(hr))
+			putErr = fmt.Errorf("SafeArrayPutElement element %d failed with HRESULT %#x", flatIndex, uint32(hr))
 		}
 		if int32(uint32(clearHR)) < 0 {
-			return nil, fmt.Errorf("VariantClear temporary SAFEARRAY element %d failed with HRESULT %#x", flatIndex, uint32(clearHR))
+			clearErr = fmt.Errorf("VariantClear temporary SAFEARRAY element %d failed with HRESULT %#x", flatIndex, uint32(clearHR))
+		}
+		if putErr != nil || clearErr != nil {
+			return nil, errors.Join(putErr, clearErr)
 		}
 	}
 	return result, nil
