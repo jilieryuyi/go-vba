@@ -81,7 +81,7 @@ func (c *EvaluationContext) Close() error {
 	// panicked), retain the exact Variant graph and retry before parent scopes.
 	pendingVariants := c.pendingVariantCleanup[:0]
 	for _, value := range c.pendingVariantCleanup {
-		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+		if err := closeOwnedObjectReferencesSafely(value); err != nil {
 			pendingVariants = append(pendingVariants, value)
 			result = errors.Join(result, fmt.Errorf("retry temporary Host value cleanup: %w", err))
 		}
