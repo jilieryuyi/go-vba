@@ -1,3 +1,11 @@
+## 2026-12-06 continuation — Exit Do inside nested With in For Each
+
+- Added `TestExitDoInsideNestedWithForEachRestoresReceiversAndEnumerator` (`89a65e020cdcbab77c6dd179a2b7b1f92eae6ba0`).
+- The test exits an inner Do from two nested With scopes inside a For Each body; it checks both receiver stacks unwind, the outer enumerator continues through all items exactly once, and following code executes.
+- CI validation is pending; latest Actions runs still fail before runner allocation and provide no test logs.
+
+---
+
 ## 2026-12-06 continuation — Exit Function with active GoSub/For Each continuation
 
 - Added `TestExitFunctionFromErrorHandlerUnwindsGoSubInsideForEach`, complementing the Exit Sub regression with Function return-value preservation.
