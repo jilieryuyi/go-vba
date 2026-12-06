@@ -18,3 +18,7 @@ A durable implementation must persist `AbortEvidenceAuthority`, `AbortEvidenceRe
 ## Verification
 
 Changes and tests were committed to `main`. No local Go test execution is claimed; Actions runner allocation and actual job steps must be checked independently.
+
+## Follow-up invariant
+
+The idempotent Begin response validator now also rejects an `Aborted` resolution unless both audit evidence fields are present. This closes the second entry point where a coordinator could otherwise return an unaudited terminal abort even though the registry CAS path requires evidence. Added tests for missing, partial, and complete evidence.
