@@ -4532,3 +4532,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `internal/runtime/automation_resources_direct_close_test.go` for direct-close ordering, retry after prerequisite failure, and a concurrent prerequisite-cleanup boundary.
 - Commits: `24aac335` (runtime guard), `3747a21e` (regression tests).
 - Validation remains unverified until a Go runner executes the test suite. GitHub Actions jobs previously failed before runner assignment.
+
+
+## 2026-12-07 continuation — scope retry while a prerequisite is independently releasing
+
+- Added a concurrency regression test for an independently invoked prerequisite `AutomationResource.Close` that is blocked inside its native cleanup callback while `AutomationResourceScope.Close` begins.
+- The test asserts the scope reports both cleanup-in-progress and dependency-pending, does not invoke or mark the dependent resource complete, and releases the dependent exactly once after a subsequent scope Close retry.
+- Commit: `1f3fee00`.
+- Test execution is still pending a functioning GitHub Actions runner; do not interpret commit creation as test success.
