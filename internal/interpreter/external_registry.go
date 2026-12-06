@@ -894,7 +894,8 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		bound *semantic.BoundExternalMember
 	}
 	pendingObjectTypes := make([]pendingExternalObjectType, 0)
-	seenObjectTypes := make(map[string]typelib.Type)
+	type seenExternalObjectType struct { definition typelib.Type; identity string }
+	seenObjectTypes := make(map[string]seenExternalObjectType)
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
 	registeredLibraries := make(map[string]*typelib.Library)
@@ -974,18 +975,14 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					// Interface names are scoped by their Type Library identity.
 					// Keep allowing distinct identities with the same VBA-visible
 					// name; CoClass names remain globally unambiguous.
-					if previous.Kind == typelib.KindCoClass || externalType.Kind == typelib.KindCoClass {
+					if previous.definition.Kind == typelib.KindCoClass || externalType.Kind == typelib.KindCoClass {
 						return fmt.Errorf("external type library registration: duplicate CoClass/object type name %s across registered libraries", externalType.Name)
 					}
-					previousIdentity := (typelib.TypeIdentity{
-						Library: registeredLibrariesForTypeIdentity(libraries, previous), GUID: previous.GUID,
-						Name: previous.Name, Kind: previous.Kind,
-					}).Key()
-					if previousIdentity == identityKey {
+					if previous.identity == identityKey {
 						return fmt.Errorf("external type library registration: duplicate interface identity %s", identityKey)
 					}
 				} else {
-					seenObjectTypes[key] = *externalType.Clone()
+					seenObjectTypes[key] = seenExternalObjectType{definition: *externalType.Clone(), identity: identityKey}
 				}
 				baseType := externalType.BaseType
 				baseIdentity := ""
