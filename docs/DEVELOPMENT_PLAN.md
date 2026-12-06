@@ -4022,3 +4022,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Exercise an omitted Optional [out] parameter through a real VBA external-member call and assert Missing is delivered without a ByRef reference.
 - [x] Exercise the supplied Optional [out] parameter through the same call path and assert the host writes through the caller reference.
 - [ ] Obtain successful Go 1.23 execution output; CI has repeatedly failed before job steps/logs become available.
+
+
+## 2026-12-06 — Optional [in] default end-to-end coverage
+
+- [x] Invoke an external member with an omitted Optional [in] parameter and verify the dispatch slot carries Missing plus the declared default value and optional/default metadata.
+- [ ] Verify under Go 1.23 in CI or a local environment; workflow lookup had not returned a run at documentation time.
