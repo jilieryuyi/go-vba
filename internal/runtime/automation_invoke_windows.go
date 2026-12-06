@@ -157,6 +157,20 @@ func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, s
 			return AutomationValue{}, err
 		}
 		value.Value = text
+	case AutomationVTDispatch:
+		pointer := uintptr(binary.LittleEndian.Uint64(union))
+		if pointer == 0 {
+			value.Value = nil
+			break
+		}
+		// Invoke's result VARIANT owns one interface reference. Acquire a
+		// second reference for the returned VBA Object so scope cleanup can
+		// VariantClear the native result without invalidating the caller value.
+		reference, err := NewNativeAutomationDispatchReference(pointer)
+		if err != nil {
+			return AutomationValue{}, fmt.Errorf("retain VT_DISPATCH result: %w", err)
+		}
+		value.Value = reference
 	case AutomationVTArray | AutomationVTVariant:
 		array, err := automationValueFromNativeSafeArray(uintptr(binary.LittleEndian.Uint64(union)), scope)
 		if err != nil {
