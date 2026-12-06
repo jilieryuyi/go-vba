@@ -622,7 +622,7 @@ func TestParseNumericLineLabels(t *testing.T) {
 	}{
 		{source: "10 Print \"hello\"", number: "10"},
 		{source: "200: x = 1", number: "200"},
-		{source: "400\\nPrint \\"standalone label\\"", number: "400"},
+		{source: "400\nPrint \"standalone label\"", number: "400"},
 	} {
 		statements := parseStatements(t, tc.source)
 		if len(statements) != 2 {
