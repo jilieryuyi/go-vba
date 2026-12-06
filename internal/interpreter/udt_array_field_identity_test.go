@@ -304,3 +304,92 @@ func TestUDTArrayFieldAssignmentRejectsForeignNestedIdentityWithoutReplacingExis
 		t.Fatalf("failed assignment changed retained nested value = %v, %v; want 314", value, valueErr)
 	}
 }
+
+// A Property Get returning a Variant-wrapped UDT array must pass through the
+// same nested declaration-identity validation as a direct array assignment.
+func TestUDTArrayFieldPropertyGetRejectsForeignNestedIdentityWithoutMutation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	holderModule := &ast.Module{
+		Name: "UDTArrayPropertyGetIdentityHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValues", Type: variantType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Values", ReturnType: variantType, Body: parseStatementsForContext("Values = mValues")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Values", Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Passing: ast.ByVal}}, Body: parseStatementsForContext("mValues = value")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register Property Get holder: %v", err)
+	}
+	module := &ast.Module{
+		Name: "UDTArrayPropertyGetIdentityTarget",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{udtField("Value", "Long")}},
+			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{{Name: "Leaf", Type: udtType("LeafRecord")}}},
+			&ast.UserTypeDeclaration{Name: "ContainerRecord", Fields: []*ast.VariableDeclarator{{Name: "Items", Type: udtType("ItemRecord"), IsArray: true}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "target", Type: udtType("ContainerRecord")}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register target UDT module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ReDim target.Items(3 To 3)\ntarget.Items(3).Leaf.Value = 271")); err != nil {
+		t.Fatalf("initialize destination: %v", err)
+	}
+
+	foreignLeaf := runtime.UserDefinedValueWithIdentity("LeafRecord", "{FOREIGN-PROJECT}.leafrecord", map[string]runtime.Variant{"Value": runtime.Long(19)})
+	item := runtime.UserDefinedValueWithIdentity("ItemRecord", ctx.userTypeIdentity("ItemRecord"), map[string]runtime.Variant{"Leaf": foreignLeaf})
+	foreignArray, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, item)
+	if err != nil {
+		t.Fatalf("construct foreign nested array: %v", err)
+	}
+	if err := ctx.DeclareVariable("incoming", foreignArray); err != nil {
+		t.Fatalf("declare incoming Variant array: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New UDTArrayPropertyGetIdentityHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("holder.Values = incoming")); err != nil {
+		t.Fatalf("store incoming array in Variant property: %v", err)
+	}
+
+	err = ctx.ExecuteModule(module.Name, parseStatementsForContext("target.Items = holder.Values"))
+	if !errors.Is(err, ErrUDTTypeMismatch) {
+		t.Fatalf("assign Property Get array to typed UDT field = %v, want ErrUDTTypeMismatch", err)
+	}
+	target, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := target.Field("Items")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := stored.ArrayBounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bounds) != 1 || bounds[0].Lower != 3 || bounds[0].Upper != 3 {
+		t.Fatalf("failed Property Get assignment changed destination bounds: %v", bounds)
+	}
+	retained, err := stored.ArrayAt([]int64{3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := retained.Field("Leaf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := leaf.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 271 {
+		t.Fatalf("failed Property Get assignment changed retained nested value = %v, %v; want 271", value, valueErr)
+	}
+}
