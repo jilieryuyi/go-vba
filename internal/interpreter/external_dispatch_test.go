@@ -615,7 +615,7 @@ func TestExternalMixedArgumentsPreserveOptionalDefaultAtDispatchBoundary(t *test
 		!request.Arguments[1].Optional || !request.Arguments[1].HasDefault {
 		t.Fatalf("omitted Optional default slot = %#v", request.Arguments[1])
 	}
-	if request.Arguments[1].DefaultValue.Kind() != runtime.LongKind {
+	if request.Arguments[1].Default.Kind() != runtime.LongKind {
 		t.Fatalf("Optional default value kind = %v, want Long", request.Arguments[1].DefaultValue.Kind())
 	}
 }
