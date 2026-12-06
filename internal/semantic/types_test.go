@@ -709,3 +709,61 @@ func TestTypeRegistryPreservesSameNamedTypesAsDistinctIdentities(t *testing.T) {
 		t.Fatalf("local declaration should resolve despite registry name multiplicity: %v", err)
 	}
 }
+
+
+func TestProjectScopesBuildResolvedUDTFieldDescriptors(t *testing.T) {
+	model, _ := project.New("FieldDescriptors")
+	_, err := model.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "Node",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Value", Type: &ast.TypeReference{Name: "Long"}},
+					{Name: "Children", Type: &ast.TypeReference{Name: "Node"}, IsArray: true},
+				},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptors := scopes.LookupTypesByName("Node")
+	if len(descriptors) != 1 {
+		t.Fatalf("Node descriptors = %d, want 1", len(descriptors))
+	}
+	fields := descriptors[0].Fields
+	if len(fields) != 2 {
+		t.Fatalf("UDT fields = %d, want 2", len(fields))
+	}
+	if fields[0].Name != "Value" || fields[0].Index != 0 || fields[0].Type.Kind != IntrinsicType || fields[0].StorageKind != UDTFieldStorageInline {
+		t.Fatalf("unexpected scalar field descriptor: %#v", fields[0])
+	}
+	if fields[1].Name != "Children" || fields[1].Index != 1 || fields[1].Type.Kind != UserDefinedType {
+		t.Fatalf("unexpected array element descriptor: %#v", fields[1])
+	}
+	if fields[1].StorageKind != UDTFieldStorageDynamicArray || fields[1].Array == nil || !fields[1].Array.Dynamic {
+		t.Fatalf("dynamic array metadata missing: %#v", fields[1])
+	}
+	if fields[1].Array.Element.IdentityKey() != fields[1].Type.IdentityKey() {
+		t.Fatal("array element identity differs from field type identity")
+	}
+}
+
+func TestUDTFieldDescriptorRejectsInvalidArrayStorageMetadata(t *testing.T) {
+	field := UDTFieldDescriptor{
+		Name: "Items", Type: ResolvedType{Name: "Long", Kind: IntrinsicType},
+		StorageKind: UDTFieldStorageInline,
+		Array: &ArrayTypeDescriptor{
+			Element: ResolvedType{Name: "Long", Kind: IntrinsicType},
+			Dynamic: true,
+		},
+	}
+	if err := field.Validate(); !errors.Is(err, ErrInvalidTypeIdentity) {
+		t.Fatalf("Validate error = %v, want ErrInvalidTypeIdentity", err)
+	}
+}
