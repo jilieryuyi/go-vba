@@ -18,6 +18,7 @@ type AutomationOwnedReferenceCell struct {
 	version uint64
 	closed bool
 	pending []*AutomationOwnedValue
+	pendingCleanup []*AutomationResourceScope
 	declaredType AutomationVARTYPE
 	hasDeclaredType bool
 }
@@ -44,7 +45,17 @@ func (*AutomationOwnedReferenceCell) ownsAutomationReferenceSnapshots() {}
 func (cell *AutomationOwnedReferenceCell) closeSnapshot(snapshot AutomationValue) error {
 	owner, err := AdoptAutomationOwnedValue(snapshot)
 	if err != nil {
-		return errors.Join(fmt.Errorf("adopt owned ByRef snapshot for cleanup: %w", err), CloseOwnedAutomationValue(snapshot))
+		scope, _, scopeErr := automationValueCleanupScope(snapshot)
+		if scopeErr != nil {
+			return errors.Join(fmt.Errorf("adopt owned ByRef snapshot for cleanup: %w", err), scopeErr, CloseOwnedAutomationValue(snapshot))
+		}
+		closeErr := scope.Close()
+		if closeErr != nil {
+			cell.mu.Lock()
+			cell.pendingCleanup = append(cell.pendingCleanup, scope)
+			cell.mu.Unlock()
+		}
+		return errors.Join(fmt.Errorf("adopt owned ByRef snapshot for cleanup: %w", err), closeErr)
 	}
 	if err := owner.Close(); err != nil {
 		cell.mu.Lock()
@@ -200,14 +211,27 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 
 	cell.mu.Lock()
 	pending := cell.pending
+	scopes := cell.pendingCleanup
 	cell.pending = nil
+	cell.pendingCleanup = nil
 	cell.mu.Unlock()
 
 	failed, err := closeOwnedValueList(pending)
+	failedScopes := make([]*AutomationResourceScope, 0, len(scopes))
+	for i := len(scopes) - 1; i >= 0; i-- {
+		if closeErr := scopes[i].Close(); closeErr != nil {
+			err = errors.Join(err, closeErr)
+			failedScopes = append(failedScopes, scopes[i])
+		}
+	}
+	for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
+		failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
+	}
 	cell.mu.Lock()
 	// Preserve older failed obligations ahead of cleanup work queued while
 	// callbacks were running. A later Retry therefore retains acquisition order.
 	cell.pending = append(failed, cell.pending...)
+	cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
 	cell.mu.Unlock()
 	return err
 }
