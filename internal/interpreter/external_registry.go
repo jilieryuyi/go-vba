@@ -909,7 +909,10 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	pending := make([]pendingBinding, 0)
 	seen := make(map[string]struct{})
 	registeredLibraries := make(map[string]*typelib.Library)
-	registeredTypeDefinitions := make(map[string]typelib.Type, len(c.externalTypeDefinitionsByIdentity))
+	registeredTypeDefinitions := make(map[string]typelib.Type, len(c.externalTypeReferencesByIdentity)+len(c.externalTypeDefinitionsByIdentity))
+	for identity, definition := range c.externalTypeReferencesByIdentity {
+		registeredTypeDefinitions[identity] = *definition.Clone()
+	}
 	for identity, definition := range c.externalTypeDefinitionsByIdentity {
 		registeredTypeDefinitions[identity] = *definition.Clone()
 	}
@@ -1216,6 +1219,17 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 	}
 	// Preflight every target context. No writes occur until all contexts pass.
 	for _, current := range contexts {
+		for _, library := range libraries {
+			for typeIndex := range library.Types {
+				typ := &library.Types[typeIndex]
+				identity := (typelib.TypeIdentity{Library: library.Identity, GUID: typ.GUID, Name: typ.Name, Kind: typ.Kind}).Key()
+				if _, exists := current.externalTypeReferencesByIdentity[identity]; exists {
+					return fmt.Errorf("external type library registration: type identity %q is already registered", identity)
+				}
+			}
+		}
+	}
+	for _, current := range contexts {
 		if err := validateExternalObjectBaseGraph(current.externalObjectBases, pendingObjectTypes); err != nil {
 			return fmt.Errorf("external type library registration: %w", err)
 		}
@@ -1273,6 +1287,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		if current.externalTypeDefinitionsByIdentity == nil {
 			current.externalTypeDefinitionsByIdentity = make(map[string]typelib.Type)
 		}
+		if current.externalTypeReferencesByIdentity == nil {
+			current.externalTypeReferencesByIdentity = make(map[string]typelib.Type)
+		}
 		if current.externalMembersByIdentity == nil {
 			current.externalMembersByIdentity = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
 		}
@@ -1293,6 +1310,13 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		}
 		if current.externalSourceInterfacesByIdentity == nil {
 			current.externalSourceInterfacesByIdentity = make(map[string][]string)
+		}
+		for _, library := range libraries {
+			for typeIndex := range library.Types {
+				typ := &library.Types[typeIndex]
+				identity := (typelib.TypeIdentity{Library: library.Identity, GUID: typ.GUID, Name: typ.Name, Kind: typ.Kind}).Key()
+				current.externalTypeReferencesByIdentity[identity] = *typ.Clone()
+			}
 		}
 		for _, item := range pendingObjectTypes {
 			// Name indexes are compatibility conveniences only. Preserve the
