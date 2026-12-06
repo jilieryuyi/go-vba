@@ -107,3 +107,19 @@ func TestHostArgumentTransactionOperationRequestBeginRejectsInvalidCoordinatorRe
 		t.Fatalf("coordinator identity mismatch = %v", err)
 	}
 }
+
+type idempotentRequestPanicCoordinator struct{}
+func (idempotentRequestPanicCoordinator) Identity() string { panic("identity panic") }
+func (idempotentRequestPanicCoordinator) Begin(context.Context, string, []HostArgumentLocation) (HostArgumentTransaction, error) {
+	return nil, errors.New("legacy Begin must not run")
+}
+func (idempotentRequestPanicCoordinator) BeginHostArgumentTransaction(context.Context, string, []HostArgumentLocation, HostArgumentTransactionOperationID, string) (HostArgumentTransactionBeginResult, error) {
+	return HostArgumentTransactionBeginResult{}, errors.New("idempotent Begin must not run")
+}
+
+func TestHostArgumentTransactionOperationRequestBeginContainsIdentityPanic(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	if _, err := request.Begin(context.Background(), idempotentRequestPanicCoordinator{}); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("identity panic error = %v", err)
+	}
+}
