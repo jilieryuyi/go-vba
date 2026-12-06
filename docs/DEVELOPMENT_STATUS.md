@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — repeated Resume retry fault recovery
+
+- Added a source-level regression where `Resume` retries a failing statement, that retry fails again, and the handler is entered a second time to repair the cause and retry successfully.
+- The test checks exactly two handler entries, successful assignment result, handler deactivation, and cleanup of continuation/retry/loop recovery state.
+- Test committed but not executed; Actions still fails before runner allocation (`runner_id=0`, no steps).
+- Detailed record: `docs/DEVLOG_2026-12-06_RESUME_RETRY_REENTRY.md`.
+
+---
+
 ## 2026-12-06 continuation — With + For Each control-flow coverage
 
 - Added source-level regression coverage for Exit For inside With nested in For Each, including enumerator call count, post-loop continuation, and receiver-stack cleanup.
