@@ -1286,7 +1286,7 @@ func TestGoSubCanTargetNumericLineAndReturnToCaller(t *testing.T) {
 func TestReturnWithoutGoSubReportsControlFlowError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	err := ctx.Execute(parseStatementsForContext("Return"))
-	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "without an active gosub") {
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "return without gosub") {
 		t.Fatalf("Execute Return without GoSub error = %v, want explicit control-flow error", err)
 	}
 }
