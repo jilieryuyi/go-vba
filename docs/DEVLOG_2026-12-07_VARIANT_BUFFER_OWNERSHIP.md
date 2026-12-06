@@ -17,3 +17,5 @@ Added a Windows/amd64 test that builds a BSTR-containing argument buffer against
 ## Validation
 
 Windows/amd64 test committed; execution depends on GitHub Actions runner availability.
+
+Additional regression coverage verifies the same closed-scope path for `VT_DISPATCH`: the buffer takes one independent AddRef, the synchronous VariantClear releases exactly that temporary reference, and the caller's original wrapper remains valid until explicitly closed.

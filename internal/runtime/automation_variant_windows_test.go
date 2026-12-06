@@ -502,3 +502,53 @@ func TestBuildNativeAutomationVariantArgBufferClosedScopeClearsAfterMarshalling(
 		t.Fatalf("VariantClear repeated after successful immediate cleanup: calls=%d", calls)
 	}
 }
+func TestBuildNativeAutomationVariantArgBufferClosedScopeReleasesMarshalledCOMReference(t *testing.T) {
+	originalAddRef, originalRelease, originalClear := nativeCOMAddRefCall, nativeCOMReleaseCall, variantClearCall
+	defer func() {
+		nativeCOMAddRefCall, nativeCOMReleaseCall, variantClearCall = originalAddRef, originalRelease, originalClear
+	}()
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	addRefs, releases, clears := 0, 0, 0
+	nativeCOMAddRefCall = func(_ uintptr, got uintptr) uintptr {
+		if got != pointer { t.Fatalf("AddRef pointer=%#x want %#x", got, pointer) }
+		addRefs++
+		return uintptr(addRefs + 1)
+	}
+	nativeCOMReleaseCall = func(_ uintptr, got uintptr) {
+		if got != pointer { t.Fatalf("Release pointer=%#x want %#x", got, pointer) }
+		releases++
+	}
+	variantClearCall = func(address uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+		if layout.vt != uint16(AutomationVTDispatch) {
+			t.Fatalf("VariantClear VARTYPE=%#x want VT_DISPATCH", layout.vt)
+		}
+		if got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes())); got != pointer {
+			t.Fatalf("VariantClear interface pointer=%#x want %#x", got, pointer)
+		}
+		clears++
+		nativeCOMReleaseCall(3, pointer)
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+	reference := &NativeAutomationDispatchReference{pointer:pointer}
+	var scope AutomationResourceScope
+	if err := scope.Close(); err != nil { t.Fatalf("close scope: %v", err) }
+	_, err := BuildNativeAutomationVariantArgBuffer([]AutomationValue{
+		{VARTYPE: AutomationVTDispatch, Value: reference},
+	}, &scope)
+	if err == nil { t.Fatal("buffer build succeeded with an already-closed scope") }
+	if addRefs != 1 || releases != 1 || clears != 1 {
+		t.Fatalf("AddRef=%d Release=%d VariantClear=%d, want 1 each", addRefs, releases, clears)
+	}
+	if reference.Pointer() != pointer { t.Fatal("buffer cleanup released the caller-owned source reference") }
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close after immediate cleanup: %v", err) }
+	if addRefs != 1 || releases != 1 || clears != 1 {
+		t.Fatalf("cleanup repeated: AddRef=%d Release=%d VariantClear=%d", addRefs, releases, clears)
+	}
+	if err := reference.Close(); err != nil { t.Fatalf("close source reference: %v", err) }
+	if releases != 2 { t.Fatalf("total Release=%d want 2", releases) }
+}
