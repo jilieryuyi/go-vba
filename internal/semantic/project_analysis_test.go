@@ -358,3 +358,61 @@ func TestAnalyzeProjectSemanticsResolvesReferencedUDTFieldsInRegistry(t *testing
 		t.Fatalf("consumer variable lost referenced type identity: %#v", current.DeclaredType)
 	}
 }
+
+func TestAnalyzeProjectSemanticsResolvesNestedReferencedUDTFieldTypes(t *testing.T) {
+	base, err := project.New("BaseTypes")
+	if err != nil { t.Fatal(err) }
+	base.GUID = "{BASE-TYPES}"
+	if _, err := base.AddModule(&ast.Module{
+		Name: "CoreTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Core",
+				Fields: []*ast.VariableDeclarator{{Name: "Value", Type: &ast.TypeReference{Name: "Long"}}}},
+		},
+	}, "CoreTypes.bas"); err != nil { t.Fatal(err) }
+
+	middle, err := project.New("MiddleTypes")
+	if err != nil { t.Fatal(err) }
+	middle.GUID = "{MIDDLE-TYPES}"
+	if err := middle.AddProjectReference("BaseLib", base); err != nil { t.Fatal(err) }
+	if _, err := middle.AddModule(&ast.Module{
+		Name: "EnvelopeTypes", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Envelope",
+				Fields: []*ast.VariableDeclarator{{Name: "Payload", Type: &ast.TypeReference{Name: "Core"}}}},
+		},
+	}, "EnvelopeTypes.bas"); err != nil { t.Fatal(err) }
+
+	consumer, err := project.New("NestedConsumer")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("MiddleLib", middle); err != nil { t.Fatal(err) }
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Current", Type: &ast.TypeReference{Name: "Envelope"},
+			}}},
+		},
+	}, "Main.bas"); err != nil { t.Fatal(err) }
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	for _, diagnostic := range analysis.Diagnostics {
+		if diagnostic.Code == "SEM014" || diagnostic.Code == "SEM016" {
+			t.Fatalf("nested referenced field type was not resolved: %#v", diagnostic)
+		}
+	}
+	envelopes := analysis.Scopes.LookupTypesByName("Envelope")
+	if len(envelopes) != 1 || len(envelopes[0].Fields) != 1 {
+		t.Fatalf("Envelope descriptors = %#v", envelopes)
+	}
+	field := envelopes[0].Fields[0]
+	if !field.TypeResolved || field.Type.Name != "Core" ||
+		field.Type.ProjectIdentity != base.Identity() ||
+		field.Type.ModuleName != "CoreTypes" {
+		t.Fatalf("nested field lost transitive source type identity: %#v", field)
+	}
+	if _, err := analysis.Scopes.ResolveTypeReference("Main", &ast.TypeReference{Name: "Core"}); !errors.Is(err, ErrUnknownType) {
+		t.Fatalf("transitive dependency leaked into consumer unqualified namespace: %v", err)
+	}
+}
