@@ -1795,7 +1795,7 @@ func TestOnErrorResumeLabelDiscardsActiveLoopContinuation(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("Resume label left a stale loop continuation")
 	}
 }
@@ -2048,7 +2048,7 @@ func TestOnErrorResumeComposesDoPostConditionInsideFor(t *testing.T) {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("successful nested Do recovery left a stale loop continuation")
 	}
 }
@@ -2100,7 +2100,7 @@ func TestOnErrorResumeRetriesDoPreConditionInsideForEach(t *testing.T) {
 	if items.calls != 1 {
 		t.Fatalf("For Each enumerator factory called %d times; want 1", items.calls)
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("successful nested Do recovery left a stale loop continuation")
 	}
 }
@@ -2149,7 +2149,7 @@ func TestOnErrorResumeNextSkipsDoPreConditionInsideForEach(t *testing.T) {
 	if items.calls != 1 {
 		t.Fatalf("For Each enumerator factory called %d times; want 1", items.calls)
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("Resume Next left a stale loop continuation")
 	}
 }
@@ -2199,7 +2199,7 @@ func TestOnErrorResumeNextSkipsDoPostConditionInsideForEach(t *testing.T) {
 	if items.calls != 1 {
 		t.Fatalf("For Each enumerator factory called %d times; want 1", items.calls)
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("Resume Next left a stale loop continuation")
 	}
 }
@@ -2257,7 +2257,7 @@ func TestOnErrorResumeRearmsDoPreConditionInsideForEachAfterRepeatedFault(t *tes
 	if items.calls != 1 {
 		t.Fatalf("For Each enumerator factory called %d times; want 1", items.calls)
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("repeated nested Do recovery left a stale loop continuation")
 	}
 }
@@ -2313,7 +2313,7 @@ func TestOnErrorResumeNextAfterRepeatedDoPreConditionFaultInsideForEach(t *testi
 	if items.calls != 1 {
 		t.Fatalf("For Each enumerator factory called %d times; want 1", items.calls)
 	}
-	if ctx.resumeLoopContinuation != nil {
+	if ctx.resumeState.loopContinuation != nil {
 		t.Fatal("Resume Next after repeated Do fault left a stale loop continuation")
 	}
 }
@@ -2330,10 +2330,10 @@ func TestPushLoopContinuationComposesInnerBeforeOuter(t *testing.T) {
 		order = append(order, "outer")
 		return nil
 	})
-	if ctx.resumeLoopContinuation == nil {
+	if ctx.resumeState.loopContinuation == nil {
 		t.Fatal("pushLoopContinuation did not register a continuation")
 	}
-	if err := ctx.resumeLoopContinuation(false); err != nil {
+	if err := ctx.resumeState.loopContinuation(false); err != nil {
 		t.Fatalf("running composed continuation: %v", err)
 	}
 	if len(order) != 2 || order[0] != "inner" || order[1] != "outer" {
@@ -2363,19 +2363,19 @@ func TestPushLoopContinuationPreservesOuterAfterInnerRearmsOnFault(t *testing.T)
 		order = append(order, "outer")
 		return nil
 	})
-	first := ctx.resumeLoopContinuation
-	ctx.resumeLoopContinuation = nil
+	first := ctx.resumeState.loopContinuation
+	ctx.resumeState.loopContinuation = nil
 	if err := first(false); err == nil || err.Error() != "inner continuation retry fault" {
 		t.Fatalf("first continuation execution error = %v; want inner retry fault", err)
 	}
 	if outerCalls != 0 {
 		t.Fatalf("outer continuation ran %d times before inner retry completed", outerCalls)
 	}
-	if ctx.resumeLoopContinuation == nil {
+	if ctx.resumeState.loopContinuation == nil {
 		t.Fatal("inner retry fault lost the re-armed continuation chain")
 	}
-	second := ctx.resumeLoopContinuation
-	ctx.resumeLoopContinuation = nil
+	second := ctx.resumeState.loopContinuation
+	ctx.resumeState.loopContinuation = nil
 	if err := second(false); err != nil {
 		t.Fatalf("second continuation execution: %v", err)
 	}
@@ -2413,19 +2413,19 @@ func TestPushLoopContinuationPreservesMiddleAndOuterAfterInnerRearms(t *testing.
 		return nil
 	})
 
-	first := ctx.resumeLoopContinuation
-	ctx.resumeLoopContinuation = nil
+	first := ctx.resumeState.loopContinuation
+	ctx.resumeState.loopContinuation = nil
 	if err := first(false); err == nil || err.Error() != "inner retry fault" {
 		t.Fatalf("first execution error = %v; want inner retry fault", err)
 	}
 	if middleCalls != 0 || outerCalls != 0 {
 		t.Fatalf("middle/outer ran before inner retry: middle=%d outer=%d", middleCalls, outerCalls)
 	}
-	second := ctx.resumeLoopContinuation
+	second := ctx.resumeState.loopContinuation
 	if second == nil {
 		t.Fatal("re-armed continuation chain is nil")
 	}
-	ctx.resumeLoopContinuation = nil
+	ctx.resumeState.loopContinuation = nil
 	if err := second(false); err != nil {
 		t.Fatalf("second execution: %v", err)
 	}
@@ -2464,16 +2464,16 @@ func TestPushLoopContinuationPropagatesResumeNextAfterRearm(t *testing.T) {
 		skipValues = append(skipValues, skipFault)
 		return nil
 	})
-	first := ctx.resumeLoopContinuation
-	ctx.resumeLoopContinuation = nil
+	first := ctx.resumeState.loopContinuation
+	ctx.resumeState.loopContinuation = nil
 	if err := first(false); err == nil {
 		t.Fatal("first execution should fault")
 	}
-	second := ctx.resumeLoopContinuation
+	second := ctx.resumeState.loopContinuation
 	if second == nil {
 		t.Fatal("re-armed continuation chain is nil")
 	}
-	ctx.resumeLoopContinuation = nil
+	ctx.resumeState.loopContinuation = nil
 	if err := second(true); err != nil {
 		t.Fatalf("Resume Next continuation: %v", err)
 	}
