@@ -32,6 +32,10 @@ type automationResourceScopeCloseAttempt struct {
 // encountered a resource whose independent cleanup attempt is still active.
 var ErrAutomationResourceCleanupInProgress = errors.New("Automation resource cleanup is still in progress")
 
+// automationResourceTransferMu serializes two-scope ownership transfers.
+// Scope operations never acquire it, so it cannot form a lock cycle.
+var automationResourceTransferMu sync.Mutex
+
 // automationResourceCloseAttempt records one immutable resource cleanup result.
 type automationResourceCloseAttempt struct {
 	done chan struct{}
@@ -280,6 +284,61 @@ func (r *AutomationResource) WaitForClose() error {
 	err := r.closeErr
 	r.mu.Unlock()
 	return err
+}
+
+// TransferTo atomically moves this resource from its current scope to target.
+// It preserves the cleanup callback and guarantees that exactly one scope owns
+// the resource when the operation returns. Transfers are rejected once either
+// participating scope has started closing. An unscoped resource may be adopted.
+func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
+	if r == nil {
+		return errors.New("nil Automation resource")
+	}
+	if target == nil {
+		return errors.New("nil target Automation resource scope")
+	}
+	automationResourceTransferMu.Lock()
+	defer automationResourceTransferMu.Unlock()
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.done || r.closing || r.cleanup == nil {
+		return errors.New("Automation resource is already closed, closing, or transferred")
+	}
+	source := r.owner
+	if source == target {
+		return nil
+	}
+	if source != nil {
+		source.mu.Lock()
+		defer source.mu.Unlock()
+	}
+	target.mu.Lock()
+	defer target.mu.Unlock()
+	if target.closed || target.closing {
+		return errors.New("target Automation resource scope is closing or already closed")
+	}
+	if source != nil {
+		if source.closed || source.closing {
+			return errors.New("source Automation resource scope is closing or already closed")
+		}
+		found := false
+		for i, candidate := range source.resources {
+			if candidate == r {
+				copy(source.resources[i:], source.resources[i+1:])
+				source.resources[len(source.resources)-1] = nil
+				source.resources = source.resources[:len(source.resources)-1]
+				found = true
+				break
+			}
+		}
+		if !found {
+			return errors.New("Automation resource is not registered with its owning scope")
+		}
+	}
+	target.resources = append(target.resources, r)
+	r.owner = target
+	return nil
 }
 
 // Disown marks the resource as transferred to another owner. Its cleanup
