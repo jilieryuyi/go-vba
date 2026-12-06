@@ -418,7 +418,11 @@ func (s *hostArgumentTransactionScope) rollback() (err error) {
 			s.rollbackErr = err
 		}
 	}()
-	cleanupContext := context.WithoutCancel(s.ctx)
+	cleanupBase := s.ctx
+	if cleanupBase == nil {
+		cleanupBase = context.Background()
+	}
+	cleanupContext := context.WithoutCancel(cleanupBase)
 	err = s.transaction.Rollback(cleanupContext)
 	if err != nil {
 		s.state = hostArgumentTransactionRollbackFailed
