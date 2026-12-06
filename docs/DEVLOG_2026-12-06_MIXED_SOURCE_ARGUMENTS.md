@@ -37,3 +37,9 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - Added `TestExternalMixedPositionalNamedCallReachesDispatchInParameterOrder` in `internal/interpreter/external_registry_test.go` (commit `e30a5fce`). Unlike the previous evaluator-only test, this executes a registered Automation member through the public interpreter call path and inspects the actual `DispatchRequest`.
 - The fixture calls `host.Combine(NextValue(), last:=NextValue())` against a three-parameter signature with an omitted middle Optional Variant. Assertions cover declaration-order dispatch slots, Missing metadata, Named origin, values, and exactly-once source-order evaluation.
 - Push workflow run `47593329375` (run 9382) failed both Go 1.23 jobs. The jobs endpoint again returned no steps and no downloadable logs; runner allocation is not observable. This does not establish whether source compilation or tests ran. The new regression remains unverified.
+
+
+## Mixed named ByRef writeback follow-up
+
+- Added `TestExternalMixedNamedByRefArgumentsWriteBackAcrossOptionalHole` in `internal/interpreter/external_registry_test.go` (commit `3fd20234`). It calls a registered Automation member with a positional ByRef argument, an omitted middle Optional Variant, and a later named ByRef argument. The host writes through both references; assertions verify the Missing slot remains in declaration order, Named metadata is retained, and both caller variables receive their writes.
+- Workflow lookup for this commit had not returned a run when recorded. No local Go execution was performed; this regression remains unverified.
