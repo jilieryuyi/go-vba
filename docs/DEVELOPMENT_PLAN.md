@@ -4576,3 +4576,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added TestCloneOwnedAutomationValueAggregatesNestedAndOuterRollbackFailures, asserting both independent failures survive, one top-level retry cleans both, and another retry is idempotent.
 - Commits: 289b75f6 (implementation), 282fd787 (regression test).
 - GitHub Actions execution remains unverified where runners fail allocation before any job steps begin.
+
+
+## 2026-12-07 continuation — concurrent clone cleanup retry observation
+
+- Hardened AutomationCloneError.RetryCleanup against concurrent callers. AutomationResourceScope.Close deliberately returns immediately when a close pass is already active; that is appropriate for re-entrant cleanup but could make a second RetryCleanup caller interpret an in-progress pass as a completed successful release.
+- RetryCleanup now observes the scope's immutable close-attempt result through WaitForClose after requesting closure. Concurrent external callers therefore wait for the active attempt and receive its actual cleanup error instead of a false nil result.
+- Added TestAutomationCloneErrorConcurrentRetryWaitsForActiveCleanup, using a blocked cleanup callback and asserting both callers observe the same failed attempt only after it finishes.
+- Commits: 2b4c7d4e (implementation), 2d57651f (regression test).
+- Actions runner allocation remains the limiting factor; no test execution has been confirmed.
