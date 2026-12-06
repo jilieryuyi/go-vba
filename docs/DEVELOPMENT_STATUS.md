@@ -13752,3 +13752,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 交接实现最终统一：Host 参数与过程返回值使用既有 EvaluationContext.cloneOwnedObjectReferences 安全 helper（同时负责 panic 捕获和 pending 接管），不再保留重复的 Context helper，避免同一 pending 句柄重复登记。
 - GetOwned 的失败 clone 由 Environment 持有；新增 GetOwned 专项回归测试。最新代码修正 bd5ef6f8，开发记录 c6300cab。
 - 最新 Actions run 47680522487 两个 Job 均 failure，但 steps=null、无日志 URL；仍无法确认是否执行 gofmt / go test。
+
+
+- 又补齐 Clone hook panic 路径：Environment 的 Declare / assign / GetOwned 改用 cloneOwnedObjectReferencesSafely；当 runtime 在 panic unwind 中回滚失败并把 PendingObjectReferenceCleanup 包进 panic 时，安全边界会将其转为 error，Environment 因而能接管句柄。
+- 新增 TestEnvironmentDeclareRetainsRollbackCleanupAfterClonePanic：嵌套树前一项 clone 成功、后一项 Clone hook panic、rollback Release 失败，最终由 Environment.Close 重试成功。
+- 提交：panic-safe 边界 d8ea6ab3；回归测试 ee0b8992；开发记录 5bdcc626。
+- Actions run 47680710018：Linux / Windows 均显示 failure，但 steps=null、无日志 URL；无法确认测试命令执行情况。
