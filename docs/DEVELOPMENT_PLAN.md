@@ -4493,3 +4493,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] 增加带瞬时 Release 失败的同场景重试验证。
 
 提交：测试 `9999e9302826c5b74cdfcfb45b76241793fb38fd`；开发记录 `a643373da5f3352a2697aa0c7931bba460ed1635`。
+
+
+## 2026-12-07 — Indexed Property ByRef Panic Release 重试
+
+- [x] 扩展 indexed Property ByRef caller-frame panic 集成测试，注入一次瞬时对象引用 Release 失败。
+- [x] 验证首次 Context.Close 重试失败引用、第二次 Close 完成清理，并核对成功释放引用不重复 Release。
+- [ ] 在真实 Go Runner 上执行该测试及 ByRef / Host ownership / panic cleanup 回归集。
+- [ ] 将 fake 引用身份细分为源引用、索引快照与调用临时引用，确保失败归属可精确断言。
+
+提交：测试 `bdd89056041bca2c38e5c9da373a675f10d1d36e`；开发记录 `9f283181f5dd6b85ec42b347ec76abc4d03a40d9`。
