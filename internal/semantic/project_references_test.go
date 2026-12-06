@@ -1462,3 +1462,50 @@ func TestAnalyzeProjectSemanticsBindsTransitiveQualifiedNewClassExpression(t *te
 		t.Fatalf("New binding lost declaring Class identity: %#v", binding.Symbol)
 	}
 }
+
+func TestProjectReferenceResolverResolvesParsedQualifiedTypeReference(t *testing.T) {
+	owner, err := project.New("TypeOwner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = owner.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Customer"},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bridge, err := project.New("TypeBridge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bridge.AddProjectReference("OwnerAlias", owner); err != nil {
+		t.Fatal(err)
+	}
+	consumer, err := project.New("TypeConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("BridgeAlias", bridge); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &ast.TypeReference{
+		Name: "Customer", ModuleName: "Types",
+		ProjectAliases: []string{"BridgeAlias", "OwnerAlias"},
+	}
+	resolved, err := resolver.ResolveQualifiedTypeReference(reference)
+	if err != nil {
+		t.Fatalf("resolve parsed qualified type: %v", err)
+	}
+	if resolved.Kind != UserDefinedType || resolved.Name != "Customer" ||
+		resolved.ModuleName != "Types" || resolved.ProjectIdentity != owner.Identity() {
+		t.Fatalf("resolved type lost declaration identity: %#v", resolved)
+	}
+}
+
