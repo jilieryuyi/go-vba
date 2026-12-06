@@ -65,12 +65,20 @@ func (p *Parser) parseStatement() ast.Statement {
 		return nil
 	}
 	if t.Kind == token.Identifier || t.Kind == token.IntegerLiteral {
-		if p.peekN(1).Kind == token.Colon {
+		next := p.peekN(1)
+		isNumericLine := t.Kind == token.IntegerLiteral &&
+			(next.Kind == token.Colon || next.Kind == token.Identifier ||
+				next.Kind == token.Keyword || next.Kind == token.Dot)
+		if next.Kind == token.Colon || isNumericLine {
 			p.advance()
-			colon := p.advance()
+			end := t.Span.End
+			if next.Kind == token.Colon {
+				end = p.advance().Span.End
+			}
 			return &ast.LabelStatement{
-				NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: colon.Span.End}},
-				Name:     t.Lexeme,
+				NodeBase: ast.NodeBase{Span: source.Span{Start: t.Span.Start, End: end}},
+				Name: t.Lexeme,
+				NumericLine: t.Kind == token.IntegerLiteral,
 			}
 		}
 	}
