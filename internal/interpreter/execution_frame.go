@@ -10,6 +10,13 @@ import (
 // executionFrame is the owner of one Execute invocation's control-flow state.
 // A nested Execute receives a distinct frame rather than sharing a PC or label
 // namespace with its caller.
+// goSubFrameCursor is an explicit, scoped handoff for a suspended GoSub stack.
+// Continuation callbacks share the cursor so nested replay updates the remaining
+// return frames instead of repeatedly reusing an obsolete snapshot.
+type goSubFrameCursor struct {
+	frames []goSubReturnFrame
+}
+
 type executionFrame struct {
 	statements       []ast.Statement
 	labels           map[string]int
