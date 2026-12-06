@@ -690,19 +690,16 @@ func TestOnErrorGoToZeroInsideHandlerDisablesFurtherHandling(t *testing.T) {
 }
 
 
-func TestErrStateClearsOnOnErrorStatement(t *testing.T) {
+func TestOnErrorStatementPreservesErrState(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\nErr.Raise 777, \"Before.OnError\", \"old error\"")); err != nil {
 		t.Fatal(err)
 	}
-	if ctx.errState.number != 777 {
-		t.Fatalf("Err.Number before new On Error statement = %d, want 777", ctx.errState.number)
-	}
 	if err := ctx.Execute(parseStatementsForContext("On Error GoTo 0")); err != nil {
 		t.Fatal(err)
 	}
-	if ctx.errState.number != 0 || ctx.errState.description != "" || ctx.errState.source != "" {
-		t.Fatalf("On Error GoTo 0 did not clear Err properties: %+v", ctx.errState)
+	if ctx.errState.number != 777 || ctx.errState.description != "old error" || ctx.errState.source != "Before.OnError" {
+		t.Fatalf("On Error GoTo 0 unexpectedly cleared Err properties: %+v", ctx.errState)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("Error()"))
 	if err != nil {
@@ -711,7 +708,17 @@ func TestErrStateClearsOnOnErrorStatement(t *testing.T) {
 	if got, _ := value.Text(); got != "old error" {
 		t.Fatalf("Error() after On Error GoTo 0 = %q, want last raised description", got)
 	}
+
+	// Switching to another handling mode also preserves the current Err
+	// record. Only Err.Clear or a handled Resume lifecycle clears it.
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.errState.number != 777 || ctx.errState.description != "old error" {
+		t.Fatalf("On Error Resume Next unexpectedly cleared Err properties: %+v", ctx.errState)
+	}
 }
+
 
 func TestErrStateClearsWhenProcedureExitsFromErrorHandler(t *testing.T) {
 	for _, test := range []struct {
