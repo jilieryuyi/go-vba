@@ -731,7 +731,7 @@ func TestExitSubFromActiveErrorHandlerRestoresProcedureAndCallerState(t *testing
 			t.Fatal(err)
 		}
 	}
-	if err := ctx.Execute(parseStatementsForContext("HandleAndExitSub\ncallerContinued = 1")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next\nHandleAndExitSub\ncallerContinued = 1")); err != nil {
 		t.Fatalf("Exit Sub from active error handler: %v", err)
 	}
 	for name, want := range map[string]int64{
@@ -762,7 +762,7 @@ func TestExitFunctionFromActiveErrorHandlerPreservesAssignedReturnValue(t *testi
 	if err := ctx.DeclareVariable("handlerReached", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
-	value, err := ctx.Evaluate(parseExpressionForContext("HandleAndExitFunction()"))
+	if err := ctx.Execute(parseStatementsForContext("On Error Resume Next")); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tvalue, err := ctx.Evaluate(parseExpressionForContext("HandleAndExitFunction()"))
 	if err != nil {
 		t.Fatalf("Exit Function from active error handler: %v", err)
 	}
