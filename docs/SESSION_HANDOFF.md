@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — expanded built-in VBA error catalog
+
+- Expanded `runtime.VBAErrorCatalog` with 18 Microsoft-documented trappable error definitions missing from the existing common subset.
+- Added runtime definition assertions plus interpreter coverage for `Error(number)` and `Err.Raise` catalog descriptions.
+- Commits: `11a9502c7ffa68d6e05e33c5d0d3bf76b79e47f4`, `ae41a8a8ee71bcda25625c6c5e89387b1e952212`, `94684215463b9c0a2299f802f543350f57a7e508`; devlog: `docs/DEVLOG_2026-12-06_ERROR_CATALOG.md`.
+- Verification is pending a functioning Actions runner. Prior failures showed `runner_id=0` and empty steps; do not report tests as passing.
+
+---
+
 ## 2026-12-06 continuation — repeated Resume retry fault recovery
 
 - Added `internal/interpreter/resume_retry_reentry_test.go` covering a failing statement retried by `Resume`, a second failure that re-enters the same procedure handler, and a second `Resume` after repairing the cause.
