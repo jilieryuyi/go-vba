@@ -84,7 +84,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Object Get Resume recreation](docs/DEVLOG_2026-12-06_OBJECT_GET_RESUME_RECREATION.md) | Retried object Property Set receives the newly created getter result |
 | [Duplicate ByRef alias follow-up](docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_MIXED_ARGUMENT_BINDING.md) | Same caller storage passed through positional and named index slots |
 | [Scope dependency active-use review](docs/DEVLOG_2026-12-07_SCOPE_DEPENDENCY_ACTIVE_USE.md) | Required regression scenarios for dependency registration while scope Close waits for active use leases |
-| [Atomic dependency registration](docs/DEVLOG_2026-12-07_ATOMIC_DEPENDENCY_REGISTRATION.md) | Reject OwnAfter registration when a prerequisite is already closing, closed, disowned, or no longer owned by the scope |\n| [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
+| [Atomic dependency registration](docs/DEVLOG_2026-12-07_ATOMIC_DEPENDENCY_REGISTRATION.md) | Reject OwnAfter registration when a prerequisite is already closing, closed, disowned, or no longer owned by the scope |
+| [Dependency ownership races](docs/DEVLOG_2026-12-07_DEPENDENCY_OWNERSHIP_RACES.md) | Concurrent OwnAfter versus prerequisite Disown and TransferTo ownership invariants |\n| [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
 | [Host Adapter API](docs/HOST_ADAPTER.md) | Public Go embedding API, Variant values, and host object invocation |
 | [Host Array versioning](docs/HOST_ARRAY_VERSIONING.md) | Versioned array snapshots, conditional writes, rollback, and compatibility contract |
 | [Project references](docs/PROJECT_REFERENCES.md) | Loaded project references, export visibility, and cross-project resolution contract |
