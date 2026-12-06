@@ -61,6 +61,20 @@ func (v *externalInterfaceView) VBATypeIdentity() string {
 	return provider.VBATypeIdentity()
 }
 
+// VBAInterfaceTypeIdentity forwards per-interface identity queries through
+// the projected view so inherited-member lookup can validate the declaring
+// base interface without confusing it with the current derived interface.
+func (v *externalInterfaceView) VBAInterfaceTypeIdentity(interfaceName string) string {
+	if v == nil || v.instance == nil {
+		return ""
+	}
+	provider, ok := v.instance.(ExternalInterfaceTypeIdentityProvider)
+	if !ok {
+		return ""
+	}
+	return provider.VBAInterfaceTypeIdentity(interfaceName)
+}
+
 func (v *externalInterfaceView) VBAObjectIdentity() runtime.Object {
 	if v == nil || v.instance == nil {
 		return nil
