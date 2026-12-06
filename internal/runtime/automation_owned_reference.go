@@ -17,6 +17,8 @@ type AutomationOwnedReferenceCell struct {
 	version uint64
 	closed bool
 	pending []*AutomationOwnedValue
+	declaredType AutomationVARTYPE
+	hasDeclaredType bool
 }
 
 // NewAutomationOwnedReferenceCell adopts initial: after success the caller
@@ -37,6 +39,30 @@ func NewAutomationOwnedReferenceCell(identity string, initial AutomationValue) (
 func (cell *AutomationOwnedReferenceCell) Identity() string {
 	if cell == nil { return "" }
 	return cell.identity
+}
+
+// AutomationOwnedByRefValue creates a VT_BYREF descriptor backed by an
+// ownership-aware cell. The descriptor retains the cell, not a snapshot.
+func AutomationOwnedByRefValue(cell *AutomationOwnedReferenceCell, baseType AutomationVARTYPE) (AutomationValue, error) {
+	if cell == nil { return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: reference cell is nil") }
+	if baseType&AutomationVTByRef != 0 || (baseType&AutomationVTArray != 0 && baseType != AutomationVTArray|AutomationVTVariant) {
+		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: unsupported base VARTYPE %#x", baseType)
+	}
+	cell.mu.Lock()
+	defer cell.mu.Unlock()
+	if cell.closed || cell.owner == nil { return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: reference cell is closed") }
+	current, err := cell.owner.Snapshot()
+	if err != nil { return AutomationValue{}, err }
+	defer CloseOwnedAutomationValue(current)
+	if baseType != AutomationVTVariant && current.VARTYPE != baseType {
+		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: cell contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
+	}
+	if cell.hasDeclaredType && cell.declaredType != baseType {
+		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: cell %q already declared as VARTYPE %#x", cell.identity, cell.declaredType)
+	}
+	cell.declaredType = baseType
+	cell.hasDeclaredType = true
+	return AutomationValue{VARTYPE: baseType | AutomationVTByRef, Reference: cell}, nil
 }
 
 // Read returns a separately owned snapshot. The caller must close or adopt it.
@@ -60,6 +86,12 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 		cell.mu.Unlock()
 		_ = next.Close()
 		return fmt.Errorf("owned Automation reference cell is closed")
+	}
+	if cell.hasDeclaredType && cell.declaredType != AutomationVTVariant && next.value.VARTYPE != cell.declaredType {
+		expected := cell.declaredType
+		cell.mu.Unlock()
+		_ = next.Close()
+		return fmt.Errorf("owned Automation reference cell %q requires VARTYPE %#x", cell.identity, expected)
 	}
 	old := cell.owner
 	cell.owner = next
