@@ -77,7 +77,7 @@ func TestRecursiveByRefMutationsSurviveForwardedErrorAndCallerResumeNext(t *test
 		if err != nil {
 			t.Fatalf("resolve %s: %v", name, err)
 		}
-		if got, valueErr := value.StringValue(); valueErr != nil || got != want {
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
 			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 		}
 	}
