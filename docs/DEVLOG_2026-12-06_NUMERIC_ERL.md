@@ -19,3 +19,11 @@
 - Tests cover parsing, numeric GoSub target, caller continuation, nested GoSub calls, and invalid Return.
 - Commits: `28c8120fd2e3cdf729edbad81bf5caa93e8b84ce`, `348c0feb0c7d65769ecc82009196ebf0b06b6660`, `f90f4f5cfc6eb72cbfb9528e28d66de5af71782f`, `483897073e4daa54a422a8cbd48c57e0650e5694`, `4dcce40f1a37569cb17e0697ee0f9d664579dd1d`, `cf570c6187f8aa6debe07014e299cfb45de97907`, `a0efdf1f5733104c34b3fa0dc0c096c15f97f455`, `4e62494d157e0e87c8ad4f7db85ff2d49d0af44f`.
 - CI status: the latest Actions run still fails before runner allocation (`runner_id=0`, `steps=[]`); no Go test execution or pass is claimed.
+
+## Follow-up — GoSub and error-handler interaction
+
+- Added integration tests for an error raised inside a GoSub target, handled by the procedure's `On Error GoTo` handler with `Resume Next`; execution must continue inside the GoSub and then return to its caller.
+- Added nested GoSub recovery coverage to ensure both inner and outer return addresses survive the handler transfer and resume.
+- These tests specifically exercise the interaction between the procedure-local GoSub LIFO stack and the existing resume state machine; no interpreter behavior was changed in this pass because the stack remains owned by the enclosing execution loop.
+- Test commit: `ff494bde8351f92316dd125aaf118e5593ef7d36`.
+- CI remains unverified until an Actions runner actually executes the Go test steps.
