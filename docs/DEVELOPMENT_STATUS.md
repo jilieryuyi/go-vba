@@ -13642,3 +13642,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 测试提交：`9999e9302826c5b74cdfcfb45b76241793fb38fd`；开发记录：`a643373da5f3352a2697aa0c7931bba460ed1635`。
 - 未执行验证；Actions Runner 分配问题仍待解决。没有运行时改动。
 - 下一步：真实 Runner 执行该测试；随后组合一次 Release 瞬时失败并验证 Context.Close 重试。
+
+
+---
+
+## 2026-12-07 continuation — Indexed Property ByRef panic Release retry
+
+- indexed Property ByRef 帧展开测试新增一次瞬时 Release 失败注入。
+- 验证原始 panic 不被覆盖、首次 Context.Close 重试并报告清理错误、第二次 Close 完成；通过总 Release 次数检查无成功引用重复释放。
+- 测试提交：`bdd89056041bca2c38e5c9da373a675f10d1d36e`；开发记录：`9f283181f5dd6b85ec42b347ec76abc4d03a40d9`。
+- 尚未执行 gofmt/go test/race/vet；没有真实 Runner 结果。
+- 下一步细分 fake 引用身份，确保能证明失败的是索引快照而非调用临时引用。
