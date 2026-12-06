@@ -1,3 +1,14 @@
+## 2026-12-06 — direct loop-exit cleanup and repeated For Each GoSub retry
+
+- Fixed an asymmetric cleanup path: direct Exit For in For and For Each now clears the cursor owned by the abandoned loop body, just as resumed Exit For already did. Direct Exit Do from the resumable Do body now also clears its loop-owned cursor.
+- Added `TestForEachGoSubResumeRetriesTwiceWithoutRestartingEnumerator`: a GoSub worker faults twice at the same statement, the handler re-enters twice, then the worker completes; assertions cover one enumerator creation, three item visits, one successful worker tail per item, exact-once caller continuation, and clean handler/procedure execution state.
+- Added `TestDirectLoopExitDiscardsLoopOwnedGoSubFrames` for direct Exit For in For / For Each and direct Exit Do in Do.
+- Relevant commits: `7ca4066b` (direct exit cleanup), `483412cf` (repeated For Each GoSub Resume), `fe0fb7af` (indentation normalization), `be24ed5f` (direct-exit regression tests).
+- Latest CI run `47621045732` for `be24ed5f` failed before any job step ran. The Jobs API reports both jobs with empty `steps`, `runner_id=0`, and no runner name; this is an infrastructure/runner-start failure, not evidence of a Go compile or test failure. No local test run was possible in this environment. Treat all new code and tests as committed but unverified.
+- Next: obtain a functioning Actions runner and run focused GoSub / Resume / loop tests, `gofmt`, full `go test ./...`, `go vet ./...`, and Windows Automation. Continue auditing cursor ownership on replay errors and panic unwinding.
+
+---
+
 ## 2026-12-06 — loop-owned GoSub cursor and iterator replay
 
 - Tightened cursor ownership after auditing the first explicit-handoff implementation: each For / For Each / Do / While executor now starts with its own cursor rather than borrowing an unrelated parent execution frame's stack.
