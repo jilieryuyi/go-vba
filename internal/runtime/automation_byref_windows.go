@@ -37,6 +37,10 @@ type NativeAutomationByRefArgument struct {
 	dispatchSynced bool
 	pendingDispatchValue *AutomationValue
 	pendingDispatchCellWritten bool
+	// pendingValue retains decoded non-dispatch values (including arrays
+	// containing COM references) across a failed caller-storage writeback.
+	pendingValue *AutomationValue
+	pendingCellWritten bool
 	scope *AutomationResourceScope
 	writeback func(Variant) error
 }
@@ -263,14 +267,25 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 		return nil
 	}
 
-	value, err := argument.readNative()
-	if err != nil { return err }
-	if err := argument.cell.Write(value); err != nil { return err }
+	if argument.pendingValue == nil {
+		value, err := argument.readNative()
+		if err != nil { return err }
+		argument.pendingValue = &value
+	}
+	value := *argument.pendingValue
+	if !argument.pendingCellWritten {
+		if err := argument.cell.Write(value); err != nil { return err }
+		argument.pendingCellWritten = true
+	}
 	if argument.writeback != nil {
 		converted, err := AutomationValueToVariant(value)
 		if err == nil { err = argument.writeback(converted) }
 		if err != nil { return err }
 	}
+	// The caller and reference cell now own the published value. Do not
+	// release any interface references decoded from a nested VARIANT/array.
+	argument.pendingValue = nil
+	argument.pendingCellWritten = false
 	return nil
 }
 
@@ -316,6 +331,19 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		}
 		argument.pendingDispatchValue = nil
 		argument.pendingDispatchCellWritten = false
+	}
+	if argument.pendingValue != nil {
+		if argument.pendingCellWritten {
+			zero, err := zeroAutomationByRefValue(argument.base)
+			if err != nil { return err }
+			if err := argument.cell.Write(zero); err != nil { return err }
+		}
+		// A decoded array or VARIANT may contain several independently
+		// AddRef'd interfaces. Keep the pending graph until every Release
+		// succeeds so the resource scope can retry this Close safely.
+		if err := closeAutomationValueReferences(*argument.pendingValue); err != nil { return err }
+		argument.pendingValue = nil
+		argument.pendingCellWritten = false
 	}
 	if err := procCoTaskMemFree.Find(); err != nil { return err }
 	if argument.base == (AutomationVTArray|AutomationVTVariant) {
@@ -392,4 +420,13 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 		clear(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8))
 	}
 	return nil
+}
+
+
+// zeroAutomationByRefValue returns the neutral portable value used when a
+// pending ByRef publication is abandoned during cleanup.
+func zeroAutomationByRefValue(base AutomationVARTYPE) (AutomationValue, error) {
+	value, err := zeroAutomationByRefVariant(base)
+	if err != nil { return AutomationValue{}, err }
+	return VariantToAutomationValue(value)
 }
