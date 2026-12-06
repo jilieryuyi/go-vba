@@ -19,6 +19,7 @@ type ErrorDefinition struct {
 
 var (
 	ErrHostArgumentCommitOutcomeUnknown = errors.New("Host transaction Commit outcome is unknown")
+	ErrHostArgumentTransactionConflict = errors.New("Host argument transaction conflict")
 	ErrReturnWithoutGoSub    = errors.New("VBA Return without GoSub")
 	ErrOutOfStackSpace       = errors.New("VBA out of stack space")
 	ErrSubFunctionNotDefined = errors.New("VBA Sub or Function not defined")
