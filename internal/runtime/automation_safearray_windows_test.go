@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"unsafe"
 )
@@ -79,5 +80,105 @@ func TestNativeAutomationSafeArrayCloseCanRetryDestroyFailure(t *testing.T) {
 	}
 	if err := array.Close(); err != nil || calls != 2 {
 		t.Fatalf("Close after success: err=%v calls=%d", err, calls)
+	}
+}
+
+
+func TestReadNativeSafeArrayBoundsRestoresPortableDimensionOrder(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 2, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, dimension uintptr, output uintptr) uintptr {
+		bounds := map[uintptr]int32{1: -2, 2: 10}
+		*(*int32)(unsafe.Pointer(output)) = bounds[dimension]
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, dimension uintptr, output uintptr) uintptr {
+		bounds := map[uintptr]int32{1: 0, 2: 12}
+		*(*int32)(unsafe.Pointer(output)) = bounds[dimension]
+		return 0
+	}
+	got, err := readNativeSafeArrayBounds(0x44)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []ArrayBound{{Lower: 10, Upper: 12}, {Lower: -2, Upper: 0}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("bounds=%v want %v", got, want)
+	}
+	count, err := arrayElementCount(got)
+	if err != nil || count != 9 {
+		t.Fatalf("element count=%d err=%v, want 9", count, err)
+	}
+}
+
+func TestReadNativeSafeArrayBoundsReportsDimensionHRESULT(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 2, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, dimension uintptr, output uintptr) uintptr {
+		if dimension == 2 {
+			return uintptr(uint32(0x80004005))
+		}
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 1
+		return 0
+	}
+	if _, err := readNativeSafeArrayBounds(0x44); err == nil || !strings.Contains(err.Error(), "dimension 2") {
+		t.Fatalf("bounds error=%v, want dimension 2 HRESULT", err)
+	}
+}
+
+func TestReadNativeSafeArrayBoundsRejectsInvertedBounds(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 5
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 4
+		return 0
+	}
+	if _, err := readNativeSafeArrayBounds(0x44); err == nil || !strings.Contains(err.Error(), "invalid bounds") {
+		t.Fatalf("bounds error=%v, want invalid-bounds error", err)
+	}
+}
+
+func TestNativeAutomationSafeArrayElementReportsGetElementHRESULT(t *testing.T) {
+	oldDim, oldLower, oldUpper, oldGet := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall, safeArrayGetElementCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall, safeArrayGetElementCall = oldDim, oldLower, oldUpper, oldGet
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	calls := 0
+	safeArrayGetElementCall = func(_ uintptr, _ uintptr, _ uintptr) uintptr {
+		calls++
+		return uintptr(uint32(0x80004005))
+	}
+	array := &NativeAutomationSafeArray{pointer: 0x44}
+	if _, err := array.Element(0); err == nil || !strings.Contains(err.Error(), "SafeArrayGetElement") {
+		t.Fatalf("Element error=%v, want GetElement HRESULT", err)
+	}
+	if calls != 1 {
+		t.Fatalf("SafeArrayGetElement calls=%d, want 1", calls)
 	}
 }
