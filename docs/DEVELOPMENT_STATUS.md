@@ -13747,3 +13747,8 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Host 参数和过程返回值的 clone 调用统一改走既有 EvaluationContext.cloneOwnedObjectReferences 安全边界，避免绕开 panic 捕获和 pending 句柄接管；新增 Context helper 路径测试。
 - 补充提交：GetOwned 修复 15979e59；GetOwned 测试 45536df5；Context helper 测试 ba4e8a3a；过程返回边界修复 07c46926；devlog 更新 7636a399。
 - Actions run 47680382517：两个 job 均 failure，但 steps=null 且无日志 URL，不能确认 Go 命令是否执行。未声称测试通过。
+
+
+- 交接实现最终统一：Host 参数与过程返回值使用既有 EvaluationContext.cloneOwnedObjectReferences 安全 helper（同时负责 panic 捕获和 pending 接管），不再保留重复的 Context helper，避免同一 pending 句柄重复登记。
+- GetOwned 的失败 clone 由 Environment 持有；新增 GetOwned 专项回归测试。最新代码修正 bd5ef6f8，开发记录 c6300cab。
+- 最新 Actions run 47680522487 两个 Job 均 failure，但 steps=null、无日志 URL；仍无法确认是否执行 gofmt / go test。
