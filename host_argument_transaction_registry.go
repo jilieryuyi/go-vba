@@ -57,7 +57,7 @@ type memoryHostArgumentTransactionOperation struct {
 // process-local registry useful for tests and single-process coordination.
 // It is NOT durable: process termination loses all records, and it must not be
 // advertised as providing crash recovery or exactly-once Host publication.
-type MemoryHostArgumentArgumentTransactionOperationRegistry struct {
+type MemoryHostArgumentTransactionOperationRegistry struct {
 	mu         sync.RWMutex
 	operations map[hostArgumentTransactionRegistryKey]memoryHostArgumentTransactionOperation
 }
