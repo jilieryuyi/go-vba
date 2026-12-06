@@ -1492,6 +1492,30 @@ func TestNativeAutomationReferenceAllowsOnlyOneOwningScope(t *testing.T) {
 	})
 }
 
+func TestNativeAutomationReferenceConcurrentRegisterHasSingleOwner(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	reference, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	var first, second AutomationResourceScope
+	start := make(chan struct{})
+	results := make(chan struct { scope *AutomationResourceScope; err error }, 2)
+	go func() { <-start; results <- struct { scope *AutomationResourceScope; err error }{&first, reference.Register(&first)} }()
+	go func() { <-start; results <- struct { scope *AutomationResourceScope; err error }{&second, reference.Register(&second)} }()
+	close(start)
+	firstResult, secondResult := <-results, <-results
+	successes := 0
+	for _, result := range []struct { scope *AutomationResourceScope; err error }{firstResult, secondResult} {
+		if result.err == nil { successes++; if err := result.scope.Close(); err != nil { t.Fatalf("winning scope Close: %v", err) } }
+	}
+	if successes != 1 { t.Fatalf("successful registrations = %d, want exactly one", successes) }
+	if reference.Pointer() != 0 || object.references != 1 { t.Fatalf("pointer=%#x refs=%d, want 0/1", reference.Pointer(), object.references) }
+	if err := first.Close(); err != nil { t.Fatal(err) }
+	if err := second.Close(); err != nil { t.Fatal(err) }
+	runtime.KeepAlive(reference)
+	runtime.KeepAlive(object)
+}
 func TestNativeAutomationReferenceLateScopeRegistrationRetainsRetry(t *testing.T) {
 	object:=newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{});pointer:=uintptr(unsafe.Pointer(object));defer nativeAutomationDispatchFixtureStates.Delete(pointer)
 	reference,err:=NewNativeAutomationDispatchReference(pointer);if err!=nil{t.Fatal(err)}
