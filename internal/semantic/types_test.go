@@ -854,3 +854,49 @@ func TestAnalyzeProjectSemanticsPreservesAmbiguousImportedTypeOverLocalFallback(
 		t.Fatalf("ambiguous imported type resolved by falling back to consumer declaration: %v", err)
 	}
 }
+
+func TestAnalyzeProjectSemanticsRejectsImportedTypeAndValueNameCollision(t *testing.T) {
+	library, err := project.New("CollisionLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Shared"},
+		},
+	}, "Types.bas"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.AddModule(&ast.Module{
+		Name: "Values", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
+				Name: "Shared", Type: &ast.TypeReference{Name: "Long"},
+			}}},
+		},
+	}, "Values.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("CollisionConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("Lib", library); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = analysis.Scopes.ResolveTypeReference("Main", &ast.TypeReference{Name: "Shared"})
+	if !errors.Is(err, ErrAmbiguousType) {
+		t.Fatalf("type/value collision resolved as a type instead of ambiguity: %v", err)
+	}
+}
