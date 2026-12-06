@@ -31,3 +31,24 @@ statements = append([]ast.Statement(nil), statements...)
 ## 验证状态
 
 本次通过 GitHub 仓库接口提交代码和测试。当前执行环境没有本地 Go 测试运行结果；CI 是否真正启动 Runner 需以对应 Actions Job 的 runner 和 steps 信息判断，不将未执行的 Job 标记为测试通过。
+
+
+## 后续：按过程帧封装 Resume 恢复状态
+
+在 AST 切片隔离之后，将过程级恢复游标及其延迟工作收拢为
+`resumeExecutionState`，包含：
+
+- 恢复位置 `index`；
+- 嵌套块的后续语句 `continuation`；
+- 重试语句序列 `retryContinuation`；
+- 循环恢复回调 `loopContinuation`。
+
+过程调用入口现在以一个值整体清空恢复状态，退出时整体恢复调用方状态。
+这避免新增恢复字段时遗漏过程边界的保存/恢复逻辑，也使调用方挂起的循环恢复
+回调不会被被调过程覆盖。
+
+扩展 `TestNestedReenabledCalleeHandlerRestoresCallerHandler`：
+在调用方预置完整恢复状态，再执行会重设错误处理器并发生多次错误的被调过程；
+返回后验证恢复位置、两组语句切片及循环回调均仍属于调用方。
+
+本次变更是恢复状态生命周期的结构性整理，不改变 VBA 语法或错误处理策略。
