@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — recursive Err.Clear preserves parent handler policy
+
+- Added `TestRecursiveErrClearDoesNotDisableParentErrorHandler` in commit `116c152f`.
+- Three recursive activations each install `On Error GoTo Failed`, raise a distinct error after the child returns, record Err.Number, call `Err.Clear`, and execute `Resume Next`.
+- The regression asserts all three activation-local handlers run, clearing the shared Err object in a child does not disable the parent's handler, the outermost activation records error 731, and Err.Number is zero after completion.
+- Added `docs/DEVLOG_2026-12-06_RECURSIVE_ERR_CLEAR_SCOPE.md` in commit `f21abde7`.
+- Validation pending: no local Go test execution. Actions has repeatedly failed before runner allocation with empty steps; check for actual runner execution before claiming test success.
+
+---
+
 ## 2026-12-06 continuation — recursive procedure error-handler frame isolation
 
 - Added `TestRecursiveProcedureActivationsKeepErrorHandlersIsolated` in commit `4622ce5a`.
