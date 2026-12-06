@@ -1954,6 +1954,18 @@ func TestHostProcedurePreservesCommittedHostValuesWhenCloseFails(t *testing.T) {
 		{Value: runtime.Empty(), Reference: reference},
 	})
 	if !errors.Is(err, closeErr) { t.Fatalf("invoke error = %v, want Close error", err) }
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("invoke error type = %T, want *HostArgumentTransactionError", err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitted || !outcome.CommitAttempted || !outcome.CommitSucceeded || outcome.CommitOutcomeUnknown {
+		t.Fatalf("transaction outcome = %#v, want committed state despite Close failure", outcome)
+	}
+	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil ||
+		!outcome.CloseAttempted || outcome.CloseSucceeded || !errors.Is(outcome.CloseError, closeErr) {
+		t.Fatalf("cleanup outcome = %#v, want no Rollback and recorded Close failure", outcome)
+	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 41 {
 		t.Fatalf("Host value = %d, want committed value 41 despite Close failure", got)
 	}
