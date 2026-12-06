@@ -35,6 +35,7 @@ type nativeAutomationDispatchFixtureState struct {
 	invokeResult uintptr
 	resultDispatch *NativeAutomationDispatchReference
 	resultArray uintptr
+	resultValue *AutomationValue
 }
 
 var nativeAutomationDispatchFixtureStates sync.Map
@@ -242,6 +243,12 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 	default:
 		state.err = fmt.Errorf("fixture does not support ByRef VARTYPE %#x", argument.vt)
 		return nativeFixtureEFail
+	}
+	if result != 0 && state.resultValue != nil {
+		if err := populateNativeAutomationVariantArg(*state.resultValue, (*nativeVARIANTARGLayout)(unsafe.Pointer(result))); err != nil {
+			state.err = fmt.Errorf("fixture populate Invoke result: %w", err)
+			return nativeFixtureEFail
+		}
 	}
 	if state.invokeResult != nativeFixtureSOK {
 		return state.invokeResult
@@ -1014,4 +1021,36 @@ func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFa
 	runtime.KeepAlive(resultReference)
 	runtime.KeepAlive(serverObject)
 	runtime.KeepAlive(resultObject)
+}
+
+
+func TestNativeIDispatchInvokeScalarBSTRResultVariantClearFailureCanRetry(t *testing.T) {
+	originalClear := variantClearCall
+	defer func() { variantClearCall = originalClear }()
+	resultValue := AutomationValue{VARTYPE: AutomationVTBSTR, Value: "native invoke result"}
+	state := &nativeAutomationDispatchFixtureState{resultValue: &resultValue}
+	object := newNativeAutomationDispatchFixture(state)
+	objectPointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(objectPointer)
+	dispatch, err := NewNativeAutomationDispatchReference(objectPointer)
+	if err != nil { t.Fatal(err) }
+	defer dispatch.Close()
+	call := AutomationInvokeCall{DISPID: 77, Flags: 1}
+	var scope AutomationResourceScope
+	got, err := dispatch.Invoke(call, &scope)
+	if err != nil { t.Fatalf("Invoke: %v (fixture: %v)", err, state.err) }
+	if text, err := got.StringValue(); err != nil || text != "native invoke result" {
+		t.Fatalf("Invoke result = %q, err=%v", text, err)
+	}
+	calls := 0
+	variantClearCall = func(address uintptr) uintptr {
+		calls++
+		if calls == 1 { return uintptr(uint32(0x80004005)) }
+		return originalClear(address)
+	}
+	if err := scope.Close(); err == nil { t.Fatal("first scope Close succeeded despite injected result VariantClear failure") }
+	if err := scope.Close(); err != nil { t.Fatalf("retry scope Close: %v", err) }
+	if calls != 2 { t.Fatalf("result VariantClear calls=%d, want 2", calls) }
+	if err := scope.Close(); err != nil || calls != 2 { t.Fatalf("Close after retry: err=%v calls=%d", err, calls) }
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
 }
