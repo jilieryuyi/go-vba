@@ -657,8 +657,8 @@ func TestIndexedHostLValueRetainsAndClosesObjectIndexSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create indexed Host l-value: %v", err)
 	}
-	if len(ctx.pendingLValueCleanup) != 1 {
-		t.Fatalf("persistent l-value cleanup owners = %d, want 1", len(ctx.pendingLValueCleanup))
+	if len(ctx.Variables.lvalueCleanup) != 1 {
+		t.Fatalf("persistent l-value cleanup owners = %d, want 1", len(ctx.Variables.lvalueCleanup))
 	}
 	if _, err := lvalue.currentValue(); err != nil {
 		t.Fatalf("read indexed Host l-value: %v", err)
@@ -679,7 +679,7 @@ func TestIndexedHostLValueRetainsAndClosesObjectIndexSnapshot(t *testing.T) {
 		t.Fatalf("Release count after context teardown = %d, want 2 (l-value snapshot and Environment owner)", state.releases)
 	}
 	if len(ctx.pendingLValueCleanup) != 0 {
-		t.Fatalf("persistent l-value cleanup after Close = %d, want 0", len(ctx.pendingLValueCleanup))
+		t.Fatalf("context fallback l-value cleanup after Close = %d, want 0", len(ctx.pendingLValueCleanup))
 	}
 }
 
@@ -690,7 +690,8 @@ func TestIndexedHostLValueCleanupRetriesFailedRelease(t *testing.T) {
 	if err := ctx.DeclareVariable("indexObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
 		t.Fatalf("declare index object: %v", err)
 	}
-	cell, err := ctx.findVisibleVariable("indexObject")
+	root := ctx.Variables
+	cell, err := root.findVariable("indexObject")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,22 +699,71 @@ func TestIndexedHostLValueCleanupRetriesFailedRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	activation := NewChildEnvironment(root)
+	ctx.Variables = activation
 	if _, err := indexedMemberCell(ctx, &indexedObjectArgumentHost{}, "Item", []runtime.Variant{borrowed}); err != nil {
 		t.Fatalf("create indexed Host l-value: %v", err)
 	}
-	if err := ctx.Close(); err == nil {
-		t.Fatal("first Close should report the transient l-value Release failure")
+	if err := activation.Close(); err == nil {
+		t.Fatal("activation Close should report the transient l-value Release failure")
 	}
-	if len(ctx.pendingLValueCleanup) != 1 {
-		t.Fatalf("retained l-value owners after failed Close = %d, want 1", len(ctx.pendingLValueCleanup))
+	if len(activation.lvalueCleanup) != 1 {
+		t.Fatalf("retained activation l-value owners after failed Close = %d, want 1", len(activation.lvalueCleanup))
+	}
+	if err := activation.Close(); err != nil {
+		t.Fatalf("activation Close should retry the retained l-value Release: %v", err)
+	}
+	if len(activation.lvalueCleanup) != 0 {
+		t.Fatalf("retained activation l-value owners after successful retry = %d, want 0", len(activation.lvalueCleanup))
 	}
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("second Close should retry the retained l-value Release: %v", err)
-	}
-	if len(ctx.pendingLValueCleanup) != 0 {
-		t.Fatalf("retained l-value owners after successful retry = %d, want 0", len(ctx.pendingLValueCleanup))
+		t.Fatalf("close EvaluationContext: %v", err)
 	}
 	if state.releases != 2 {
 		t.Fatalf("successful Releases after retry = %d, want 2", state.releases)
+	}
+}
+
+
+func TestIndexedHostLValueSnapshotsCloseWithProcedureActivation(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.DeclareVariable("indexObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatal(err)
+	}
+	root := ctx.Variables
+	cell, err := root.findVariable("indexObject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	borrowed, err := cell.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	activation := NewChildEnvironment(root)
+	ctx.Variables = activation
+	if _, err := indexedMemberCell(ctx, &indexedObjectArgumentHost{}, "Item", []runtime.Variant{borrowed}); err != nil {
+		t.Fatal(err)
+	}
+	if len(activation.lvalueCleanup) != 1 {
+		t.Fatalf("activation l-value owners = %d, want 1", len(activation.lvalueCleanup))
+	}
+	if err := activation.Close(); err != nil {
+		t.Fatalf("close procedure activation: %v", err)
+	}
+	if len(activation.lvalueCleanup) != 0 {
+		t.Fatalf("activation l-value owners after close = %d, want 0", len(activation.lvalueCleanup))
+	}
+	if state.releases != 1 {
+		t.Fatalf("Release count after activation close = %d, want 1 (snapshot only)", state.releases)
+	}
+	if _, err := borrowed.Object(); err != nil {
+		t.Fatalf("activation cleanup consumed caller's object: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("Release count after context close = %d, want 2", state.releases)
 	}
 }
