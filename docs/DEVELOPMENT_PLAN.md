@@ -4513,3 +4513,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] 在真实 Go Runner 执行 focused test 及解释器回归集。
 
 提交：`f8b44da9420cc48029ac8142766bad99cd9ec748`；开发记录：`d02ad6f570868e6b77e34c5faeab799a4125593e`。
+
+
+## 2026-12-07 continuation — dependency ordering across active-use close
+
+- Added `internal/runtime/automation_resources_dependency_lease_test.go`.
+- Covered `OwnAfter` registration while `Close` is waiting for an active use lease; the accepted prerequisite and dependent must both enter the same close pass and cleanup must respect the declared edge.
+- Added a three-level dependency chain regression. When the root prerequisite fails, an independent resource is still cleaned while both transitive dependents remain pending; a later retry releases the root, middle, and leaf in order.
+- Added a 128-iteration race between dependency registration and final lease release. Registration must be wholly accepted into the close snapshot or rejected without executing/retaining the dependent cleanup.
+- Commit: `f3f59506`.
+- Validation is still pending. The GitHub Actions runner allocation issue has not provided a Go test execution result; do not claim compilation, ordinary tests, or race tests passed.
