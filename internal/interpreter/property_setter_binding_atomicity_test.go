@@ -115,3 +115,92 @@ func TestPropertyLetMissingRequiredIndexDoesNotEvaluateSuppliedIndices(t *testin
 		t.Fatalf("property index expression ran before required-index preflight: sequence = %d, want 0", got)
 	}
 }
+
+
+// Unknown named Property Let index arguments must be rejected by the shared
+// slot planner before any supplied index expression is evaluated.
+func TestPropertyLetUnknownNamedIndexDoesNotEvaluateAnyIndexExpression(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("NextIndex", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextIndex = sequence"),
+	}}); err != nil { t.Fatal(err) }
+
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "UnknownNamedLetPreflight",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Passing: ast.ByVal},
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil { t.Fatal(err) }
+	holder, err := ctx.Evaluate(parseExpressionForContext("New UnknownNamedLetPreflight"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("holder", holder); err != nil { t.Fatal(err) }
+
+	err = ctx.Execute(parseStatementsForContext("holder.Item(NextIndex(), missing:=NextIndex()) = 9"))
+	if err == nil { t.Fatal("expected unknown named Property Let index error") }
+	if !errors.Is(err, runtime.ErrNamedArgumentNotFound) {
+		t.Fatalf("error = %v, want ErrNamedArgumentNotFound", err)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil { t.Fatal(err) }
+	if got, _ := sequence.Int64(); got != 0 {
+		t.Fatalf("invalid Property Let evaluated an index expression: sequence = %d, want 0", got)
+	}
+}
+
+// Property Set must share the same side-effect-free named-slot preflight as
+// Property Let, including when the final value is an object expression.
+func TestPropertySetUnknownNamedIndexDoesNotEvaluateIndexOrValueExpressions(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("NextIndex", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextIndex = sequence"),
+		procedure("NextObject", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Object", IsObject: true},
+			"sequence = sequence + 1\nSet NextObject = Nothing"),
+	}}); err != nil { t.Fatal(err) }
+
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "UnknownNamedSetPreflight",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil { t.Fatal(err) }
+	holder, err := ctx.Evaluate(parseExpressionForContext("New UnknownNamedSetPreflight"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("holder", holder); err != nil { t.Fatal(err) }
+
+	err = ctx.Execute(parseStatementsForContext("Set holder.Child(NextIndex(), missing:=NextIndex()) = NextObject()"))
+	if err == nil { t.Fatal("expected unknown named Property Set index error") }
+	if !errors.Is(err, runtime.ErrNamedArgumentNotFound) {
+		t.Fatalf("error = %v, want ErrNamedArgumentNotFound", err)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil { t.Fatal(err) }
+	if got, _ := sequence.Int64(); got != 0 {
+		t.Fatalf("invalid Property Set evaluated index/value expressions: sequence = %d, want 0", got)
+	}
+}
