@@ -3611,3 +3611,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The assignment must return `ErrUDTTypeMismatch`; the test checks that destination bounds and the existing nested value remain unchanged. This complements the existing test that only checked an initially unallocated destination.
 - The source-cell injection intentionally models a value crossing an unsafe host/legacy boundary; it is not presented as ordinary VBA code constructing an invalid typed array.
 - Not execution-verified. Next: inspect whether whole-array Property Get assignment can reach the same validation path and whether object-bearing UDT arrays preserve reference ownership on rejection. Run focused tests once CI runners are available.
+
+## 2026-12-06 continuation — reject foreign nested UDT array returned by Property Get
+
+- Added `TestUDTArrayFieldPropertyGetRejectsForeignNestedIdentityWithoutMutation` in commit `f05dedc1`.
+- A class stores a Variant array and exposes it through `Property Get Values`. The returned array contains an `ItemRecord` whose nested `LeafRecord` carries a foreign declaration identity.
+- The test assigns `target.Items = holder.Values` through normal VBA execution and expects `ErrUDTTypeMismatch`. It verifies the previously allocated destination array bounds and nested value remain unchanged.
+- This extends the direct variable-source rejection cases to a Property Get expression boundary. The malformed nested identity is deliberately injected as a host/legacy value; normal typed VBA assignment should prevent creating it.
+- Not execution-verified. Next: add ownership assertions for object-bearing elements in a rejected Property Get array assignment, then inspect/retest CI execution when runners are available.
