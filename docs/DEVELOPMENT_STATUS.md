@@ -14046,3 +14046,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 明确验证发布结果与资源清理结果相互独立：Close 失败不能反向改写已成功 Commit 的状态。
 - 测试提交：634c689d、af210e46、929c0edd；开发记录：d96f6df54b0926906a67ed863df4dfeced9f9a2e。
 - 本轮未获得本地 Go 执行结果，CI 结果待检查；不得将提交视为测试通过。
+
+
+## 2026-12-07 continuation — Multi-location transaction conflict outcome
+
+- 扩展双 Host 位置快照冲突集成测试，使用 errors.As 检查 HostArgumentTransactionError.Outcome：Commit 已尝试且确定失败（commit-failed），原始 conflict 保留在 CommitError，CommitOutcomeUnknown=false。
+- 明确验证 Commit 已返回确定失败后不再 Rollback，Close 独立执行并成功；无冲突位置不发生部分发布，竞争写入位置保留竞争方新值。
+- 现有底层用例继续覆盖重叠快照拒绝过期提交、互不重叠位置可分别提交，以及 scalar + array 混合写入冲突时不发生部分发布。
+- 测试提交：6b13ee9a；开发记录：2e8bd8456e810978600c6beeb163df9780758539。
+- 本轮未获得本地 Go 执行结果；CI 待检查，不将提交视为测试通过。
