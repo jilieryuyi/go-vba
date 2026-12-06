@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/project"
+	"github.com/jilieryuyi/go-vba/internal/token"
 )
 
 func addUDTModule(t *testing.T, p *project.Project, moduleName string, declarations ...ast.Declaration) {
@@ -177,5 +178,34 @@ func TestUDTDependencyGraphScalarFieldCreatesInlineLayoutCycle(t *testing.T) {
 	}
 	if diagnostics := DiagnoseUDTLayoutCycles(graph); len(diagnostics) != 1 {
 		t.Fatalf("layout diagnostics = %#v", diagnostics)
+	}
+}
+
+
+func TestUDTDependencyGraphFixedArrayCreatesInlineLayoutCycle(t *testing.T) {
+	p, _ := project.New("UDTFixedArray")
+	addUDTModule(t, p, "Types",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name:   "Node",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Children",
+				Type: &ast.TypeReference{Name: "Node"},
+				IsArray: true,
+				Dimensions: []*ast.ArrayBound{{
+					Upper: &ast.LiteralExpression{Token: token.Token{Kind: token.IntegerLiteral, Lexeme: "3"}},
+				}},
+			}},
+		},
+	)
+	graph, err := BuildUDTDependencyGraph(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(graph.Edges) != 1 || graph.Edges[0].StorageKind != UDTFieldStorageFixedArray {
+		t.Fatalf("fixed array storage classification = %#v", graph.Edges)
+	}
+	if !graph.HasLayoutCycles() {
+		t.Fatal("fixed array of its containing UDT must be reported as an inline layout cycle")
 	}
 }
