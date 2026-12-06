@@ -569,3 +569,32 @@ func TestAutomationValueToVariantClosesOwnedByRefSnapshotOnTypeMismatch(t *testi
 	}
 	if err:=cell.Close();err!=nil {t.Fatal(err)}
 }
+
+
+func TestAutomationValueToVariantReleasesOwnedByRefArraySnapshotOnNestedConversionFailure(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	initial := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: object},
+			{VARTYPE: AutomationVTDecimal, Value: strings.Repeat("9", 100)},
+		},
+	}
+	cell, err := NewAutomationOwnedReferenceCell("convert/byref-array-decimal-overflow", initial)
+	if err != nil { t.Fatal(err) }
+	descriptor := AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant | AutomationVTByRef, Reference: cell}
+	if _, err := AutomationValueToVariant(descriptor); err == nil {
+		t.Fatal("expected nested Decimal conversion overflow")
+	}
+	if object.lastClone == nil || object.lastClone.closed != 1 {
+		t.Fatalf("snapshot COM wrapper close count=%v, want 1", object.lastClone)
+	}
+	if object.closed != 0 {
+		t.Fatal("failed ByRef conversion released the cell's source object")
+	}
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+	if object.closed != 1 {
+		t.Fatalf("source COM wrapper close count=%d, want 1", object.closed)
+	}
+}
