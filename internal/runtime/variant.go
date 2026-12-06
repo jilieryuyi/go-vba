@@ -124,6 +124,7 @@ type Variant struct {
 // Variant.Clone deliberately drops the state because Clone returns a borrowed
 // value rather than another owner.
 type objectReferenceCleanupState struct {
+	mu sync.Mutex
 	pending []Variant
 }
 
@@ -131,11 +132,18 @@ func (state *objectReferenceCleanupState) retain(value Variant) {
 	if state == nil || !variantHasOwnedObjectReferences(value) {
 		return
 	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
 	state.pending = append(state.pending, value)
 }
 
 func (state *objectReferenceCleanupState) drain() error {
-	if state == nil || len(state.pending) == 0 {
+	if state == nil {
+		return nil
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if len(state.pending) == 0 {
 		return nil
 	}
 	remaining := make([]Variant, 0, len(state.pending))
@@ -1022,11 +1030,17 @@ func closeOwnedObjectReferencesForRollback(value Variant) (err error) {
 // EvaluationContext teardown path; successful leaves are detached, so retries
 // never release them twice.
 type PendingObjectReferenceCleanup struct {
+	mu sync.Mutex
 	values []Variant
 }
 
 func (p *PendingObjectReferenceCleanup) Error() string {
-	if p == nil || len(p.values) == 0 {
+	if p == nil {
+		return "pending object-reference cleanup"
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.values) == 0 {
 		return "pending object-reference cleanup"
 	}
 	return fmt.Sprintf("pending cleanup for %d acquired object reference(s)", len(p.values))
@@ -1036,6 +1050,8 @@ func (p *PendingObjectReferenceCleanup) Retry() error {
 	if p == nil {
 		return nil
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	original := p.values
 	remaining := make([]Variant, 0, len(original))
 	var result error
