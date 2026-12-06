@@ -84,10 +84,13 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 		for i := range items {
 			item, err := CloneOwnedAutomationValue(items[i])
 			if err != nil {
+				var rollbackErr error
 				for j := i - 1; j >= 0; j-- {
-					_ = CloseOwnedAutomationValue(cloned[j])
+					if closeErr := CloseOwnedAutomationValue(cloned[j]); closeErr != nil {
+						rollbackErr = errors.Join(rollbackErr, fmt.Errorf("rollback Automation array element %d: %w", j, closeErr))
+					}
 				}
-				return AutomationValue{}, fmt.Errorf("clone Automation array element %d: %w", i, err)
+				return AutomationValue{}, errors.Join(fmt.Errorf("clone Automation array element %d: %w", i, err), rollbackErr)
 			}
 			cloned[i] = item
 		}
