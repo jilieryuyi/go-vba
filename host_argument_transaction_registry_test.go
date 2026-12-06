@@ -217,3 +217,30 @@ func TestMemoryHostArgumentTransactionRegistryPreparedUnknownCanStillAbort(t *te
 		t.Fatalf("Prepared -> Unknown -> Aborted = %+v", aborted)
 	}
 }
+
+
+func TestMemoryHostArgumentTransactionRegistryRecoveredCommittedRecordsDecision(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-unknown-committed")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil {
+		t.Fatal(err)
+	}
+	committed, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionCommitted, "recovered-result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted {
+		t.Fatalf("recovered state = %q, want committed", committed.State)
+	}
+	if !committed.CommitDecisionRecorded {
+		t.Fatal("Unknown -> Committed must record the irreversible commit decision")
+	}
+	if committed.ResultToken != "recovered-result" {
+		t.Fatalf("result token = %q, want recovered-result", committed.ResultToken)
+	}
+}
