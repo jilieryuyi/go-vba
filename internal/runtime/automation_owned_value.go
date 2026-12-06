@@ -309,6 +309,7 @@ func SnapshotAutomationVariantResult(owner *AutomationOwnedValue) (Variant, erro
  // owned COM leaf. The scope closes them in reverse acquisition order and keeps
  // successful leaves discharged when another leaf fails.
 func automationValueCleanupScope(value AutomationValue) (*AutomationResourceScope, []*AutomationResource, error) {
+	seen := make(map[automationOwnedReferenceIdentity]struct{})
 	scope := &AutomationResourceScope{}
 	var resources []*AutomationResource
 	var visit func(AutomationValue) error
@@ -323,6 +324,12 @@ func automationValueCleanupScope(value AutomationValue) (*AutomationResourceScop
 		if (current.VARTYPE != AutomationVTUnknown && current.VARTYPE != AutomationVTDispatch) || current.Value == nil { return nil }
 		owned, ok := current.Value.(AutomationOwnedObjectReference)
 		if !ok { return nil }
+		if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
+			if _, duplicate := seen[key]; duplicate {
+				return nil
+			}
+			seen[key] = struct{}{}
+		}
 		resource, err := scope.Own(owned.Close)
 		if err != nil { return err }
 		resources = append(resources, resource)
