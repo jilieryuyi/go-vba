@@ -3,7 +3,8 @@
 package runtime
 
 import (
-	"encoding/binary"\n\t"fmt"
+	"encoding/binary"
+	"fmt"
 	"testing"
 	"unsafe"
 )
