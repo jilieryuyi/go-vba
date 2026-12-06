@@ -4336,3 +4336,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `b9b6feafc01c35a6c03ecca98e091791c5342205`.
 - Devlog: `docs/DEVLOG_2026-12-07_NATIVE_INVOKE_LEASE_FAILURES.md` (commit `c575cc3d9d2ce50ad9f92eb252cbdea0fc212cbe`).
 - Windows/amd64 execution remains pending; no test pass is claimed.
+
+
+## 2026-12-07 continuation — ByRef IDispatch cleanup retry
+
+- Added `TestNativeAutomationByRefCloseRetriesDispatchRelease`: a failed IDispatch `Release` during scope cleanup must retain the pointer and native cell; a later `scope.Close()` retries and frees them exactly once after success.
+- Test commit: `a4df185af48f4999a2757d50f6350a6f1d092566`.
+- Devlog: `docs/DEVLOG_2026-12-07_BYREF_DISPATCH_RELEASE_RETRY.md` (commit `46cd1f27f1344c04e4d21ecd84a5228e1c0d6d51`).
+- Windows/amd64 execution is pending; no test pass is claimed.
