@@ -3502,5 +3502,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - An object-valued Property Get is passed directly to an indexed Property Set, which stores it. The test verifies that getter and ByVal argument temporaries are released while source, factory field, and sink field retain three independent references.
 - It reads the object back through indexed Property Get, releases that readback temporary, verifies durable owners remain, and checks final AddRef/Release balance after context teardown.
 - Added `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_SET_SUCCESS_OWNERSHIP.md`.
-- Actions run `47662837838` was queued at log time; check Linux and Windows job outcomes before reporting validation.
+- Actions run `47662837838` completed before runner allocation; Linux and Windows both report `runner_id=0` and `steps=[]`. No Go tests ran.
 - Next: test replacement of an existing indexed object value and verify displaced reference release; then cover Property Set/Let dispatch distinction and failed argument-binding atomicity.
