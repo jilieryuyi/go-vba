@@ -1589,3 +1589,15 @@ Next:
 
 - Workflow run `47589957144` (run 9307) completed with failures in both Windows native Automation and Go test jobs.
 - GitHub returned neither step summaries nor downloadable job logs. The cause cannot be determined from available diagnostics; this batch remains unverified.
+
+## Qualified member type-reference validation
+
+- Registration now validates explicitly qualified member return types (`ReturnTypeLibrary`) and parameter types (`Parameter.TypeLibrary`) against the exact referenced Type Library identity using the shared type-reference resolver.
+- Added a dedicated identity-indexed metadata registry for every registered Type Library type, not only callable object interfaces. This preserves record/enum/alias targets for later registration batches without polluting the object-interface lookup indexes.
+- Added tests for successful parameter and return type references when the referenced library was registered in an earlier batch, and for rejection of a missing qualified parameter type.
+- Commits: `f6cfd9b8`, `69253546`, `6a73fa9c`, `b4741fca`, `b08f332b`.
+
+### CI observation for qualified member type references
+
+- Workflow run `47590368422` (run 9318) failed in both Go Test and Windows native Automation jobs.
+- GitHub again returned no job logs or step details. The implementation is committed, but automated validation remains unverified; no claim of passing tests is made.
