@@ -121,3 +121,7 @@ Test commit `73494061` triggered workflow run `47627663003` (run 10269). Both Go
 ## Indexed setter caller error-handler propagation
 
 Commit `6f9863ff` adds `property_setter_error_handler_test.go` with matching Property Let and Property Set cases. Each setter mutates true ByRef caller storage and raises a distinct error via `Err.Raise`; the caller has `On Error Resume Next`, continues to the next statement, and then verifies the original error number/source/description, retained ByRef writes, and restored procedure frame. This specifically tests setter dispatch rather than relying only on ordinary Sub/Function error-handler coverage.
+
+## CI status for indexed setter error-handler batch
+
+Commit `6f9863ff` triggered workflow run `47627823487` (run 10274). Both Go 1.23 jobs concluded failure. The Jobs API returned `steps: null` and `logs_url: null`; direct job-log retrieval also returned GitHub `BlobNotFound` (404). There is therefore no usable diagnostic output, and the new tests remain unverified rather than being classified as code failures or passing tests.
