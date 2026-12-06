@@ -235,7 +235,7 @@ FileHostArgumentTransactionOperationRegistry provides a standard-library-only si
 
 Important scope limits:
 
-- One registry instance per file path in one process. There is no cross-process or multi-instance lock/CAS protocol.
+- Multiple registry instances for the same canonical path in one process share a path lock and reload the latest snapshot before each operation. Cross-process locking/CAS is not implemented; do not let separate processes write the same file.
 - Windows currently syncs the temporary file but skips parent-directory sync; crash-durability semantics require platform-specific validation.
 - The backend persists the registry snapshot only. It cannot atomically couple the record update with arbitrary external Host storage publication.
 - Therefore this backend is useful for local durable registry state and tests, but it does not by itself make the VBA invocation pipeline crash-safe or provide exactly-once Host publication.
