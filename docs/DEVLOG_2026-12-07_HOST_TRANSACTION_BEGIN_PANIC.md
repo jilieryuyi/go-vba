@@ -23,3 +23,5 @@ The public API and internal runtime contract now explicitly require the adapter 
 ## Validation
 
 No local `gofmt`, unit test, race, or vet result is claimed. CI must allocate a runner and execute the Go test job before this regression can be marked verified.
+
+CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with the Go 1.23 test job and Windows native Automation job both unassigned (`runner_id=0`, empty steps). No test process ran; this is runner allocation infrastructure failure, not a passing or failing code test result.
