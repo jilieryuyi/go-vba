@@ -2319,6 +2319,14 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
 					)
 				}
+				sourceCloseErr := c.closeTemporaryVariants([]runtime.Variant{value})
+				if sourceCloseErr != nil {
+					return runtime.Variant{}, errors.Join(
+						sourceCloseErr,
+						c.closeTemporaryVariants([]runtime.Variant{ownedValue}),
+						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
+					)
+				}
 				_, missing := argument.Value.(*ast.MissingExpression)
 				automationArguments[i] = runtime.NamedArgument{Name: argument.Name, Value: ownedValue.Clone()}
 				dispatchArguments[i] = runtime.DispatchArgument{Name: argument.Name, Value: ownedValue.Clone(), Missing: missing}
