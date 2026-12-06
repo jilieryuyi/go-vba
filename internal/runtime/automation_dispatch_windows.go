@@ -169,7 +169,13 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				} else {
 					native, err = BuildNativeAutomationByRefArgument(descriptor, scope)
 				}
-				if err != nil { return nil, fmt.Errorf("marshal ByRef argument %d: %w", i, err) }
+				if err != nil {
+					if ownedCell, ok := cell.(*AutomationOwnedReferenceCell); ok {
+						err = errors.Join(err, ownedCell.Close(), ownedCell.RetryCleanup())
+					}
+					return nil, fmt.Errorf("marshal ByRef argument %d: %w", i, err)
+				}
+				if ownedCell, ok := cell.(*AutomationOwnedReferenceCell); ok { native.ownedCell = ownedCell }
 				if writebackByRefIdentity[identity] {
 					native.SetWriteback(argument.Reference.Write)
 				}
