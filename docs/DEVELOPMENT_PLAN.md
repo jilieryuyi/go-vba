@@ -4008,3 +4008,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 - [x] Assert the identity-selected external invocation preserves canonical TypeIdentity, TypeName, MemberName, and InvokeKind in the outgoing DispatchRequest.
 - [ ] Restore actionable CI diagnostics: the prior failed jobs had runner_id=0, empty steps, and no artifacts, indicating failure before normal runner execution; confirm this with a fresh run before attributing failures to source code.
+
+
+## 2026-12-06 — Cross-library named ByRef invocation coverage
+
+- [x] Register two same-named interfaces from distinct Type Libraries in one EvaluationContext and exercise both identity-selected hosts.
+- [x] Invoke a two-parameter ByRef member with reversed named-argument source order; assert declaration-order slots, Named flags, canonical interface identity, per-library binding, aliased caller storage, and final writeback.
+- [ ] Obtain a successful CI run or local Go 1.23 test output. Run `47591644036` again failed both jobs without runner steps/logs, so this test is not CI-verified.
