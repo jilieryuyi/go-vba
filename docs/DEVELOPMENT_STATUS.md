@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — ByRef panic unwind and repeated activation retry
+
+- Added `TestNestedArrayElementByRefMutationSurvivesHostPanicUnwind`: nested ByRef mutation is committed before Host panic; original panic propagates; caller array value remains updated; procedure/call state is restored.
+- Strengthened `TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose` with two consecutive Release failures. First Context.Close retains the failed activation; second Close completes cleanup.
+- Commits: `75cd5f98` (ByRef mutation across panic), `ceb0daf4` (repeated activation retry), `b5f8a629` (devlog).
+- Not execution-verified; do not treat commit creation as test success.
+- Next: panic coverage for nested UDT field and Host indexed-property l-values, including unwind-time Release failure.
+
+---
+
 ## 2026-12-06 continuation — ByRef unwind review and array forwarding
 
 - Reviewed activation Close, ByRef alias ownership, panic-unwind retention, and Context.Close retry ordering. Failed frames are retained and retried before context l-value snapshots and parent/module environments; no ownership transfer change was warranted.
