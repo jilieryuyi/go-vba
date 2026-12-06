@@ -3474,7 +3474,7 @@ func TestNewReferencedClassInterfaceDispatchesInDeclaringProject(t *testing.T) {
 	if view.VBATypeIdentity() != classDefinitionIdentityKey(ownerProject.Identity(), "Reader") {
 		t.Fatalf("interface view type identity = %q", view.VBATypeIdentity())
 	}
-	result, err := view.InvokeMember("Read", []runtime.Variant{runtime.IntegerValue(2)})
+	result, err := view.InvokeMember("Read", []runtime.Variant{runtime.Long(2)})
 	if err != nil {
 		t.Fatalf("invoke referenced interface member: %v", err)
 	}
