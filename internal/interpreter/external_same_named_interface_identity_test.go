@@ -86,16 +86,17 @@ func TestRegisterSameNamedExternalInterfacesByDistinctIdentity(t *testing.T) {
 	}
 	for _, test := range []struct {
 		name string
+		variable string
 		view runtime.Variant
 		want int64
 	}{
-		{name: "library A", view: viewA, want: 101},
-		{name: "library B", view: viewB, want: 202},
+		{name: "library A", variable: "sharedA", view: viewA, want: 101},
+		{name: "library B", variable: "sharedB", view: viewB, want: 202},
 	} {
-		if err := ctx.DeclareVariable("shared", test.view); err != nil {
+		if err := ctx.DeclareVariable(test.variable, test.view); err != nil {
 			t.Fatalf("%s: declare projected interface: %v", test.name, err)
 		}
-		result, err := ctx.Evaluate(parseExpressionForContext("shared.Run()"))
+		result, err := ctx.Evaluate(parseExpressionForContext(test.variable + ".Run()"))
 		if err != nil {
 			t.Fatalf("%s: invoke identity-qualified member: %v", test.name, err)
 		}
