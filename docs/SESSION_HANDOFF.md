@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — isolate nested Resume statement slices
+
+- Added `cloneStatementSlice` as the shared helper for copying statement-slice backing arrays in execution-frame construction and suspended GoSub frame snapshots. AST nodes remain shared intentionally; execution treats parsed nodes as immutable, while mutable slice storage is isolated.
+- Updated nested Resume error-handler handoff to copy `remaining` and `retry` statement slices when storing them in procedure recovery state. This prevents a continuation payload and active recovery state from sharing mutable slice storage.
+- Added `TestCloneStatementSliceIsolatesBackingArray` to assert replacement in the clone cannot change the source slice while untouched AST node identity is preserved.
+- Source audit confirmed GoSub frame stacks use `cloneGoSubReturnFrames` at cursor import/export and Resume handoff boundaries.
+- Validation remains pending: GitHub Actions jobs have repeatedly failed before exposing steps/logs; no local Go toolchain execution is available here. Do not claim tests pass.
+
+---
+
 ## 2026-12-06 continuation — deep-copy GoSub frame snapshots
 
 - Latest implementation commits: `38a1c236`, `ef54df0c`, `0ce020ae`.
