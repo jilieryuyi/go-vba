@@ -74,6 +74,23 @@ func TestRegisterSameNamedExternalInterfacesByDistinctIdentity(t *testing.T) {
 	identityB := (typelib.TypeIdentity{
 		Library: libraryBID, GUID: "{SHARED-IID-B}", Name: "IShared", Kind: typelib.KindDispatch,
 	}).Key()
+
+	identities := ctx.ExternalTypeDefinitionIdentitiesByName("IShared")
+	if len(identities) != 2 || identities[0] == identities[1] {
+		t.Fatalf("same-named interface identities = %#v, want two distinct identities", identities)
+	}
+	if _, ok := ctx.ExternalTypeDefinitionByName("IShared"); ok {
+		t.Fatal("ambiguity-aware name lookup accepted a name shared by two Type Libraries")
+	}
+	definitions := ctx.ExternalTypeDefinitionsByName("IShared")
+	if len(definitions) != 2 {
+		t.Fatalf("same-named interface definitions = %d, want 2", len(definitions))
+	}
+	definitions[0].Name = "mutated"
+	if _, ok := ctx.ExternalTypeDefinitionByIdentity(identities[0]); !ok {
+		t.Fatal("identity lookup failed after mutating a returned name-based snapshot")
+	}
+
 	host := &sameNamedInterfaceHost{identities: map[string]string{"ishared": identityA}}
 
 	viewA, err := ctx.QueryExternalInterfaceByIdentity(runtime.ObjectValue(host), identityA)
