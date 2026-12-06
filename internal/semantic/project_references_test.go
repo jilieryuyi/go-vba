@@ -147,6 +147,94 @@ func TestAnalyzeProjectSemanticsRecognizesImportedNamesAndReferenceAliases(t *te
 	}
 }
 
+
+func TestProjectReferenceResolverResolvesTransitiveQualifiedMemberPath(t *testing.T) {
+	third := referenceProject(t, "Third", "PublicAPI", "ExternalFunc", ast.PublicAccess)
+	second, _ := project.New("Second")
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := project.New("First")
+	if err := first.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+
+	resolver, err := BuildProjectReferenceResolver(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := resolver.ResolveQualifiedMemberPath(
+		[]string{"SecondAlias", "ThirdAlias"}, "PublicAPI", "ExternalFunc",
+	)
+	if err != nil {
+		t.Fatalf("resolve transitive qualified member: %v", err)
+	}
+	if got == nil || got.Name != "ExternalFunc" || got.ProjectIdentity != third.Identity() {
+		t.Fatalf("resolved symbol lost declaring project identity: %#v", got)
+	}
+	if _, err := resolver.ResolveQualifiedMemberPath(
+		[]string{"SecondAlias", "MissingAlias"}, "PublicAPI", "ExternalFunc",
+	); !errors.Is(err, ErrUnknownProjectReference) {
+		t.Fatalf("unknown intermediate alias error = %v", err)
+	}
+}
+
+func TestAnalyzeProjectSemanticsAcceptsTransitiveQualifiedMemberExpression(t *testing.T) {
+	third := referenceProject(t, "Third", "PublicAPI", "ExternalFunc", ast.PublicAccess)
+	second, _ := project.New("Second")
+	if err := second.AddProjectReference("ThirdAlias", third); err != nil {
+		t.Fatal(err)
+	}
+	consumer, _ := project.New("Consumer")
+	if err := consumer.AddProjectReference("SecondAlias", second); err != nil {
+		t.Fatal(err)
+	}
+
+	expression := ast.Expression(&ast.MemberExpression{
+		NodeBase: ast.NodeBase{Span: testSpan()},
+		Receiver: &ast.MemberExpression{
+			NodeBase: ast.NodeBase{Span: testSpan()},
+			Receiver: &ast.MemberExpression{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Receiver: &ast.IdentifierExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Name: "SecondAlias",
+				},
+				Name: "ThirdAlias",
+			},
+			Name: "PublicAPI",
+		},
+		Name: "ExternalFunc",
+	})
+	procedure := &ast.ProcedureDeclaration{
+		Name: "Run", Kind: ast.SubProcedure,
+		Body: []ast.Statement{
+			&ast.ExpressionStatement{
+				NodeBase: ast.NodeBase{Span: testSpan()},
+				Expression: &ast.CallExpression{
+					NodeBase: ast.NodeBase{Span: testSpan()},
+					Callee: expression,
+				},
+			},
+		},
+	}
+	if _, err := consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{Name: "Explicit"}},
+		Declarations: []ast.Declaration{procedure},
+	}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics for transitive qualified member: %#v", analysis.Diagnostics)
+	}
+}
+
 func TestProjectReferenceResolverHandlesCyclesAndUnloadedReferences(t *testing.T) {
 	first, _ := project.New("First")
 	second, _ := project.New("Second")
