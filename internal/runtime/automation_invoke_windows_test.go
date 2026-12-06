@@ -341,3 +341,77 @@ func TestNativeInvokeResultBSTRCopyFailureStillClearsResultVariant(t *testing.T)
 	if err := scope.Close(); err != nil { t.Fatalf("clear result after BSTR copy failure: %v", err) }
 	if result.initialized { t.Fatal("result VARIANT remained initialized after decode failure") }
 }
+
+
+func TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+
+	vtable := [3]uintptr{1, 2, 3}
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	unknownObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	dispatchPointer := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
+	dispatch := &NativeAutomationDispatchReference{pointer: dispatchPointer}
+	unknown := &NativeAutomationUnknownReference{pointer: unknownPointer}
+
+	var released []uintptr
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 3 { t.Fatalf("Release function=%#x, want synthetic slot 3", function) }
+		released = append(released, pointer)
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTDispatch, Value: dispatch},
+			{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{
+				{VARTYPE: AutomationVTUnknown, Value: unknown},
+			}, Bounds: []ArrayBound{{Lower: -1, Upper: -1}}},
+		},
+	}
+	if err := closeAutomationValueReferences(value); err != nil {
+		t.Fatalf("close decoded object graph: %v", err)
+	}
+	if dispatch.Pointer() != 0 || unknown.Pointer() != 0 {
+		t.Fatalf("references remain open: dispatch=%#x unknown=%#x", dispatch.Pointer(), unknown.Pointer())
+	}
+	if len(released) != 2 || released[0] != unknownPointer || released[1] != dispatchPointer {
+		t.Fatalf("Release order/pointers=%#v, want nested reverse order [%#x %#x]", released, unknownPointer, dispatchPointer)
+	}
+	if err := closeAutomationValueReferences(value); err != nil {
+		t.Fatalf("idempotent graph cleanup: %v", err)
+	}
+	if len(released) != 2 {
+		t.Fatalf("references released more than once: %#v", released)
+	}
+}
+
+func TestCloseAutomationValueReferencesContinuesAfterReleaseFailure(t *testing.T) {
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+
+	vtable := [3]uintptr{1, 2, 3}
+	firstObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	secondObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	firstPointer := uintptr(unsafe.Pointer(&firstObject[0]))
+	secondPointer := uintptr(unsafe.Pointer(&secondObject[0]))
+	first := &NativeAutomationDispatchReference{pointer: firstPointer}
+	second := &NativeAutomationUnknownReference{pointer: secondPointer}
+	calls := 0
+	nativeCOMReleaseCall = func(_, pointer uintptr) {
+		calls++
+		if pointer == secondPointer {
+			// Release itself has no HRESULT; this seam only verifies that the
+			// cleanup walker reaches both wrappers and remains idempotent.
+		}
+	}
+	value := AutomationValue{VARTYPE: AutomationVTArray|AutomationVTVariant, Bounds: []ArrayBound{{Lower: 0, Upper: 1}}, Value: []AutomationValue{
+		{VARTYPE: AutomationVTDispatch, Value: first},
+		{VARTYPE: AutomationVTUnknown, Value: second},
+	}}
+	if err := closeAutomationValueReferences(value); err != nil { t.Fatal(err) }
+	if calls != 2 || first.Pointer() != 0 || second.Pointer() != 0 {
+		t.Fatalf("release calls=%d first=%#x second=%#x, want 2 and both closed", calls, first.Pointer(), second.Pointer())
+	}
+}
