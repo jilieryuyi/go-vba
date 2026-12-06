@@ -33,11 +33,15 @@ type HostArgumentReferenceIdentity interface {
 
 // HostArgumentLease optionally protects a host location for the complete
 // ByRef invocation, including read, VBA execution, write-back and compensation.
-// A successful acquisition must return a non-nil release function. The release
-// function must be retry-safe: nil means the lease is fully released; a non-nil
-// error must guarantee that the lease remains held and that calling the same
-// function again is safe. If the adapter cannot determine whether release took
-// effect, it must not expose that ambiguous operation through this capability.
+// A successful acquisition must return a non-nil release function. If
+// acquisition panics, the adapter must ensure that the currently attempted
+// acquisition did not leave an unreported lease held; the runtime can only
+// release leases for which an acquisition returned a cleanup function. The
+// release function must be retry-safe: nil means the lease is fully released;
+// a non-nil error must guarantee that the lease remains held and that calling
+// the same function again is safe. If the adapter cannot determine whether
+// release took effect, it must not expose that ambiguous operation through
+// this capability.
 type HostArgumentLease interface {
 	AcquireArgumentLease() (func() error, error)
 }
