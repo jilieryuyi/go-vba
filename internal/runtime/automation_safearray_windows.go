@@ -53,6 +53,31 @@ type NativeAutomationSafeArray struct {
 	resource *AutomationResource
 }
 
+// nativeSafeArrayBounds converts portable bounds to the reversed
+// SAFEARRAYBOUND order expected by SafeArrayCreate.
+func nativeSafeArrayBounds(portable []ArrayBound) ([]nativeSAFEARRAYBOUND, error) {
+	if len(portable) == 0 {
+		return nil, fmt.Errorf("SAFEARRAY requires at least one dimension")
+	}
+	if len(portable) > int(^uint16(0)) {
+		return nil, fmt.Errorf("SAFEARRAY rank %d exceeds USHORT limit", len(portable))
+	}
+	bounds := make([]nativeSAFEARRAYBOUND, len(portable))
+	for i := range portable {
+		bound := portable[len(portable)-1-i]
+		if bound.Lower < -2147483648 || bound.Lower > 2147483647 ||
+			bound.Upper < -2147483648 || bound.Upper > 2147483647 {
+			return nil, fmt.Errorf("SAFEARRAY bound %d cannot be represented by Windows LONG", len(portable)-1-i)
+		}
+		count := uint64(bound.Upper) - uint64(bound.Lower) + 1
+		if count == 0 || count > uint64(^uint32(0)) {
+			return nil, fmt.Errorf("SAFEARRAY bound %d element count cannot be represented by Windows ULONG", len(portable)-1-i)
+		}
+		bounds[i] = nativeSAFEARRAYBOUND{elements: uint32(count), lower: int32(bound.Lower)}
+	}
+	return bounds, nil
+}
+
 // BuildNativeAutomationSafeArray creates and populates a native SAFEARRAY.
 // Element values are copied by SafeArrayPutElement; the array owns its copies.
 func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationSafeArray, error) {
@@ -69,17 +94,9 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 	if len(value.Bounds) == 0 {
 		return &NativeAutomationSafeArray{}, nil
 	}
-	if len(value.Bounds) > int(^uint16(0)) {
-		return nil, fmt.Errorf("SAFEARRAY rank %d exceeds USHORT limit", len(value.Bounds))
-	}
-	bounds := make([]nativeSAFEARRAYBOUND, len(value.Bounds))
-	for i := range value.Bounds {
-		bound := value.Bounds[len(value.Bounds)-1-i]
-		count := bound.Upper - bound.Lower + 1
-		if bound.Lower < -2147483648 || bound.Lower > 2147483647 || count < 0 || count > 4294967295 {
-			return nil, fmt.Errorf("SAFEARRAY bound %d cannot be represented by Windows LONG/ULONG", i)
-		}
-		bounds[i] = nativeSAFEARRAYBOUND{elements: uint32(count), lower: int32(bound.Lower)}
+	bounds, err := nativeSafeArrayBounds(value.Bounds)
+	if err != nil {
+		return nil, err
 	}
 	if err := procSafeArrayCreate.Find(); err != nil {
 		return nil, err
