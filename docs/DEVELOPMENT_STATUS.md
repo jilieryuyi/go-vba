@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — recursive Resume retry inside GoSub
+
+- Added `TestRecursiveResumeRetryInsideGoSubRestoresEachActivation` in commit `dff04027`.
+- The three-level recursive procedure has an independent ByVal divisor and a live GoSub return frame in every activation. The deepest worker first faults, its handler retries the same statement and faults again, then repairs its own divisor and retries successfully. After unwind, both parent activations must still handle their own division failures and return through their own GoSub frames.
+- Assertions cover four handler entries (including deepest re-entry), exactly three worker tails, three post-GoSub continuations, three completed activations, quotient 5, and clean procedure/Resume state.
+- Added `docs/DEVLOG_2026-12-06_RECURSIVE_RESUME_RETRY_GOSUB.md` in commit `c7ac7527`.
+- Validation pending: no local Go test was executed; do not infer success from a queued workflow or jobs that fail before runner allocation.
+
+---
+
 ## 2026-12-06 continuation — recursive Err.Clear preserves parent handler policy
 
 - Added `TestRecursiveErrClearDoesNotDisableParentErrorHandler` in commit `116c152f`.
