@@ -4594,14 +4594,16 @@ func (c *EvaluationContext) withResumeContinuationContext(withStack []runtime.Va
 	if c == nil || run == nil {
 		return ErrUnsupportedStatement
 	}
-	withDepth := len(c.withStack)
-	withCellDepth := len(c.withCellStack)
+	previousWithStack := append([]runtime.Variant(nil), c.withStack...)
+	previousWithCellStack := append([]*variable(nil), c.withCellStack...)
 	previousHandlerActive := c.resumeState.handlerActive
 	c.withStack = append(c.withStack, withStack...)
 	c.withCellStack = append(c.withCellStack, withCellStack...)
 	defer func() {
-		c.withStack = c.withStack[:withDepth]
-		c.withCellStack = c.withCellStack[:withCellDepth]
+		// Restore the complete snapshots, not only their original lengths:
+		// nested execution may pop or overwrite entries owned by its caller.
+		c.withStack = previousWithStack
+		c.withCellStack = previousWithCellStack
 		c.resumeState.handlerActive = previousHandlerActive
 	}()
 	return run()
