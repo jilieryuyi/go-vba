@@ -263,3 +263,177 @@ func TestAutomationResourceTransferRejectsActiveSourceUse(t *testing.T) {
 		t.Fatalf("cleanup calls = %d, want 1", cleanupCalls.Load())
 	}
 }
+
+
+func TestAutomationResourceTransferResourcesToMovesDependencyGroupAtomically(t *testing.T) {
+	var source, target AutomationResourceScope
+	var order []string
+	root, err := source.Own(func() error {
+		order = append(order, "root")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	middle, err := source.OwnAfter(func() error {
+		order = append(order, "middle")
+		return nil
+	}, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := source.OwnAfter(func() error {
+		order = append(order, "leaf")
+		return nil
+	}, middle)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Deliberately pass reverse/mixed order. The API preserves source
+	// registration order and the dependency graph, not caller slice order.
+	if err := source.TransferResourcesTo(&target, leaf, root, middle); err != nil {
+		t.Fatalf("group transfer: %v", err)
+	}
+	if len(source.resources) != 0 {
+		t.Fatalf("source resources = %d, want 0", len(source.resources))
+	}
+	if len(target.resources) != 3 || target.resources[0] != root ||
+		target.resources[1] != middle || target.resources[2] != leaf {
+		t.Fatal("target did not receive the complete group in source order")
+	}
+	if err := source.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if len(order) != 0 {
+		t.Fatalf("source scope cleaned transferred resources: %v", order)
+	}
+	if err := target.Close(); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"leaf", "middle", "root"}
+	if len(order) != len(want) {
+		t.Fatalf("cleanup order = %v, want %v", order, want)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Fatalf("cleanup order = %v, want %v", order, want)
+		}
+	}
+}
+
+func TestAutomationResourceTransferResourcesToRejectsPartialDependencyGroup(t *testing.T) {
+	var source, target AutomationResourceScope
+	var cleanupCalls atomic.Int32
+	root, err := source.Own(func() error {
+		cleanupCalls.Add(1)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dependent, err := source.OwnAfter(func() error {
+		cleanupCalls.Add(1)
+		return nil
+	}, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := source.TransferResourcesTo(&target, root); err == nil {
+		t.Fatal("partial dependency transfer unexpectedly succeeded")
+	}
+	if len(source.resources) != 2 || source.resources[0] != root || source.resources[1] != dependent {
+		t.Fatal("rejected partial transfer changed source registry")
+	}
+	if len(target.resources) != 0 || root.owner != &source || dependent.owner != &source {
+		t.Fatal("rejected partial transfer changed ownership")
+	}
+	if cleanupCalls.Load() != 0 {
+		t.Fatal("rejected partial transfer ran cleanup")
+	}
+	if err := source.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if cleanupCalls.Load() != 2 {
+		t.Fatalf("cleanup calls = %d, want 2", cleanupCalls.Load())
+	}
+}
+
+func TestAutomationResourceTransferResourcesToRejectsOutsideDependent(t *testing.T) {
+	var source, target AutomationResourceScope
+	root, err := source.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.OwnAfter(func() error { return nil }, root); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.TransferResourcesTo(&target, root); err == nil {
+		t.Fatal("transfer ignored a dependent resource outside the group")
+	}
+	if len(source.resources) != 2 || len(target.resources) != 0 {
+		t.Fatal("failed transfer changed scope registries")
+	}
+	if err := source.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutomationResourceTransferResourcesToRejectsInvalidGroupsWithoutMutation(t *testing.T) {
+	var source, target AutomationResourceScope
+	resource, err := source.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		set  []*AutomationResource
+	}{
+		{name: "empty"},
+		{name: "duplicate", set: []*AutomationResource{resource, resource}},
+		{name: "nil", set: []*AutomationResource{nil}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := source.TransferResourcesTo(&target, tc.set...); err == nil {
+				t.Fatal("invalid group unexpectedly transferred")
+			}
+			if len(source.resources) != 1 || source.resources[0] != resource || len(target.resources) != 0 {
+				t.Fatal("invalid transfer changed ownership")
+			}
+		})
+	}
+	if err := source.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutomationResourceTransferResourcesToRejectsActiveSourceUse(t *testing.T) {
+	var source, target AutomationResourceScope
+	root, err := source.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	dependent, err := source.OwnAfter(func() error { return nil }, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := source.BeginUse()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := source.TransferResourcesTo(&target, root, dependent); err == nil {
+		t.Fatal("group transfer succeeded during active source use")
+	}
+	if len(source.resources) != 2 || len(target.resources) != 0 {
+		t.Fatal("rejected active-use transfer changed registries")
+	}
+	release()
+	if err := source.TransferResourcesTo(&target, root, dependent); err != nil {
+		t.Fatalf("group transfer after lease release: %v", err)
+	}
+	if err := target.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
