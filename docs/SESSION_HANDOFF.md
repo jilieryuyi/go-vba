@@ -2521,3 +2521,11 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The GoSub target raises two independent errors. Each error enters the same procedure-level handler, which uses `Resume Next`.
 - The regression asserts both continuation segments execute, the handler is entered twice, and the eventual `Return` resumes after the original GoSub.
 - This is test coverage only; no successful CI execution has yet verified it.
+
+
+## GoSub recovery nested inside For
+
+- Added `TestResumeNextInsideGoSubNestedInForPreservesBothContinuations` in commit `7dcb8b37`.
+- The test places a GoSub/Return pair inside a two-iteration For body. Each GoSub target raises a trappable error; the procedure-level handler uses Resume Next.
+- Assertions require the resumed GoSub target to finish, Return to continue the same loop iteration, and the For loop to advance normally. Handler and worker counts must both equal two.
+- This is a high-value interaction regression. It has not been executed successfully in CI; inspect the runner logs before treating it as verified.
