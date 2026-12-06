@@ -2049,3 +2049,73 @@ func TestNativeAutomationGenericInterfaceVariantRoundTripPreservesUnknownType(t 
 	runtime.KeepAlive(object)
 }
 
+func TestNativeAutomationOwnedVariantCloneHasIndependentCOMLifetime(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+
+	dispatch, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	generic, err := dispatch.QueryInterface(NativeAutomationInterfaceID{
+		Data1: 0x12345678, Data2: 0x9abc, Data3: 0xdef0,
+		Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := VariantToAutomationValue(ObjectValue(generic))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := atomic.LoadUint32(&object.references); got != 3 {
+		t.Fatalf("references before clone = %d, want 3", got)
+	}
+
+	clone, err := CloneOwnedAutomationValue(value)
+	if err != nil {
+		t.Fatalf("CloneOwnedAutomationValue: %v", err)
+	}
+	clonedReference, ok := clone.Value.(*NativeAutomationInterfaceReference)
+	if !ok {
+		t.Fatalf("cloned payload type = %T, want *NativeAutomationInterfaceReference", clone.Value)
+	}
+	if clonedReference == generic {
+		t.Fatal("owned clone reused the original COM wrapper")
+	}
+	if clonedReference.IID() != generic.IID() {
+		t.Fatalf("cloned IID = %#v, want %#v", clonedReference.IID(), generic.IID())
+	}
+	if got := atomic.LoadUint32(&object.references); got != 4 {
+		t.Fatalf("references after clone = %d, want 4", got)
+	}
+
+	if err := CloseOwnedAutomationValue(clone); err != nil {
+		t.Fatalf("close cloned value: %v", err)
+	}
+	if clonedReference.Pointer() != 0 || generic.Pointer() == 0 {
+		t.Fatalf("clone/original pointer state after clone close: clone=%#x original=%#x", clonedReference.Pointer(), generic.Pointer())
+	}
+	if got := atomic.LoadUint32(&object.references); got != 3 {
+		t.Fatalf("references after clone close = %d, want 3", got)
+	}
+
+	if err := CloseOwnedAutomationValue(value); err != nil {
+		t.Fatalf("close original value: %v", err)
+	}
+	if generic.Pointer() != 0 {
+		t.Fatal("closing original value did not close its wrapper")
+	}
+	if err := dispatch.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := atomic.LoadUint32(&object.references); got != 1 {
+		t.Fatalf("final COM references = %d, want fixture baseline 1", got)
+	}
+	runtime.KeepAlive(clonedReference)
+	runtime.KeepAlive(generic)
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
