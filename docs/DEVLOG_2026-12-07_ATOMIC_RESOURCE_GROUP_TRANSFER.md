@@ -67,3 +67,11 @@ The recent GitHub Actions runs report both Linux and Windows jobs as failed. The
 - Added `AutomationOwnedReferenceCommitCleanupError`, which explicitly means the transaction committed and only post-commit cleanup failed. The underlying cleanup error remains available through `errors.Unwrap` / `errors.As`.
 - Added a regression test that reads the committed value after a cleanup error and retries the retained old-value cleanup.
 - This preserves the existing transactional rule: version conflicts publish nothing; post-publication cleanup failures never imply rollback.
+
+## Call-level ByRef batch staging
+
+- Added `AutomationOwnedReferenceTransaction.StageBatch` for call frames that collect several ByRef outputs before publication.
+- Every supplied value is independently cloned first. Transaction membership and declared VARTYPE constraints are then checked for the complete set before any staged pointer is replaced.
+- A clone/validation/membership failure leaves the previous staged set unchanged; successful staging replaces all supplied cells together. The existing `Commit` remains the single publication point and validates every captured cell version before changing any cell owner.
+- Added tests for multi-cell commit and all-or-nothing behavior when one member of a batch is invalid.
+- The batch uses cell identity ordering for deterministic validation/cleanup; repeated aliases are naturally represented by one cell map entry, so one variable receives one final staged value.
