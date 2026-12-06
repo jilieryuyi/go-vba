@@ -435,7 +435,19 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 			leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: location.key, reference: reference})
 		}
 	}
-	releaseLeases, leaseErr := acquireHostArgumentLeases(leaseRequests)
+	var releaseLeases func() error
+	var leaseErr error
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				if panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError); ok && panicErr.Cleanup != nil {
+					c.retainPendingHostLeaseCleanup(panicErr.Cleanup)
+				}
+				panic(recovered)
+			}
+		}()
+		releaseLeases, leaseErr = acquireHostArgumentLeases(leaseRequests)
+	}()
 	if leaseErr != nil {
 		if releaseLeases != nil {
 			c.retainPendingHostLeaseCleanup(releaseLeases)
