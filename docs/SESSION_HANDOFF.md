@@ -3533,3 +3533,10 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commit `2542f8cb` removed an over-specific Err metadata assertion; observable behavior and ownership checks remain.
 - Actions run `47663379804` failed before runner allocation on Linux and Windows (`runner_id=0`, `steps=[]`); no Go tests ran.
 - Next: inspect and cover nested setter invocation/error unwinding where a Property Get temporary is forwarded into the ByRef value slot, then confirm retry does not retain stale frame or argument state.
+
+## 2026-12-06 continuation — nested ByRef indexed setter unwind
+
+- Added `TestIndexedPropertySetGetterTemporaryNestedByRefErrorUnwinds` (commit `97ad3659`; continuation marker fix `bc144598`). An object-valued Property Get is supplied as an indexed Property Set's ByRef value, forwarded into a nested ByRef helper, cleared, then the helper raises error 761.
+- Test checks Resume Next continuation, Err metadata, frame restoration, backing field survival, getter readback after recovery, and AddRef/Release balance.
+- Actions run `47663532989` failed before runner allocation on both Linux and Windows (`runner_id=0`, `steps=[]`); no Go tests ran. The scenario is not execution-verified.
+- Next: when CI runner service is available, run focused interpreter tests; then add a parallel case where the nested helper returns normally after clearing the ByRef temporary, distinguishing normal write-back from exceptional unwind.
