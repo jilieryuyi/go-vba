@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — CI verification depth
+
+- Updated `.github/workflows/ci.yml` to run uncached package tests with a coverage profile on Linux and Windows.
+- Added a Linux race-detector pass (`go test -race -count=1 ./...`) and included its log plus coverage output in the diagnostics artifact.
+- This improves the evidence collected once a runner starts; it does not resolve GitHub-hosted runner allocation failures and does not itself establish a passing test result.
+- Validation pending: the workflow change is committed, but no run has yet been observed executing these new steps.
+
+---
+
 ## 2026-12-06 continuation — recursive Property Get ByRef index error unwind
 
 - Added `TestIndexedPropertyGetByRefIndexSurvivesRecursiveErrorUnwind` in commit `911da6b1` (declaration-slice correction in `fa2b732e`).
