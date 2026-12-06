@@ -507,16 +507,66 @@ func (c *EvaluationContext) projectExternalDispatchResult(value runtime.Variant,
 		return value, nil
 	}
 	returnType := strings.TrimSpace(bound.Member.ReturnType)
-	if returnType == "" || bound.Member.ReturnTypeLibrary != nil {
-		// Qualified cross-library return references are retained in the metadata,
-		// but this context currently indexes registered external types by name.
-		// Do not guess when the declaration explicitly names another library.
+	if returnType == "" {
 		return value, nil
 	}
-	key := normalizeIdentifier(returnType)
-	definition, exists := c.externalTypeDefinitions[key]
-	if !exists || (definition.Kind != typelib.KindInterface && definition.Kind != typelib.KindDispatch) {
-		return value, nil
+
+	// A return type without an explicit library is declared in the library
+	// that owns the member. Resolve it through the canonical identity index;
+	// the legacy name index is only a compatibility fallback for hand-built
+	// bindings that do not carry a declaring TypeIdentity.
+	libraryIdentity := bound.Member.ReturnTypeLibrary
+	if libraryIdentity == nil && strings.TrimSpace(bound.TypeIdentity.Library.GUID) != "" {
+		identity := bound.TypeIdentity.Library
+		libraryIdentity = &identity
+	}
+	var definition typelib.Type
+	var identityKey string
+	if libraryIdentity != nil {
+		prefix := libraryIdentity.Key() + "|"
+		for candidateKey, candidate := range c.externalTypeDefinitionsByIdentity {
+			if !strings.HasPrefix(candidateKey, prefix) ||
+				!strings.EqualFold(strings.TrimSpace(candidate.Name), returnType) ||
+				(candidate.Kind != typelib.KindInterface && candidate.Kind != typelib.KindDispatch) {
+				continue
+			}
+			if identityKey != "" && identityKey != candidateKey {
+				return value, fmt.Errorf("%w: declared return type %q is ambiguous in library %q",
+					ErrInvalidInterfaceImplementation, returnType, libraryIdentity.Key())
+			}
+			definition = candidate
+			identityKey = candidateKey
+		}
+		if identityKey == "" {
+			return value, fmt.Errorf("%w: declared return interface %q was not registered from library %q",
+				ErrInvalidInterfaceImplementation, returnType, libraryIdentity.Key())
+		}
+	} else {
+		key := normalizeIdentifier(returnType)
+		var exists bool
+		definition, exists = c.externalTypeDefinitions[key]
+		if !exists || (definition.Kind != typelib.KindInterface && definition.Kind != typelib.KindDispatch) {
+			return value, nil
+		}
+	}
+
+	object, err := value.Object()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if libraryIdentity != nil && libraryIdentity.Key() != bound.TypeIdentity.Library.Key() {
+		// Cross-library projection must be confirmed by the host for this
+		// particular interface. A coclass identity or a same-named interface
+		// from another library is not sufficient evidence.
+		provider, ok := object.(ExternalInterfaceTypeIdentityProvider)
+		if !ok {
+			return value, fmt.Errorf("%w: host object %T does not expose the identity of returned interface %s",
+				ErrInvalidInterfaceImplementation, object, definition.Name)
+		}
+		if actual := strings.TrimSpace(provider.VBAInterfaceTypeIdentity(definition.Name)); actual != identityKey {
+			return value, fmt.Errorf("%w: host object %T reports interface identity %q for %s, want %q",
+				ErrInvalidInterfaceImplementation, object, actual, definition.Name, identityKey)
+		}
 	}
 	return c.QueryExternalInterface(value, definition.Name)
 }
