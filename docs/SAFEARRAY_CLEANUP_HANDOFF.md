@@ -24,8 +24,8 @@ BuildNativeAutomationSafeArray 为每个待插入元素创建栈上的 native VA
 ## 验证状态
 
 - 本轮没有可用的 Windows/amd64 本地执行环境。
-- Push workflow run 47600306309（run 9591）报告两个 Job 均为 failure：Test (Go 1.23) 与 Windows native Automation (Go 1.23)。
-- GitHub Jobs API 返回 steps=null、logs_url=null，未提供可诊断的步骤或日志。因此该结果不能证明测试已执行，也不能归因为源码测试失败；本批仍未验证。
+- Push workflow run 47600306309（run 9591）与 47600373588（run 9594）均报告两个 Job 失败：Test (Go 1.23) 与 Windows native Automation (Go 1.23)。
+- 两次 GitHub Jobs API 均返回 steps=null、logs_url=null，未提供可诊断的步骤或日志。因此这些结果不能证明测试已执行，也不能归因为源码测试失败；本批仍未验证。
 - 新增回归测试带有 windows && amd64 build constraint，必须在 Windows/amd64 runner 上实际执行。
 
 ## 下一步
