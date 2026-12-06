@@ -4217,3 +4217,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
   - TestAutomationValueFromNativeSafeArrayRetriesTemporaryVariantClearFailure: first VariantClear returns failure HRESULT, second scope.Close retries successfully, subsequent Close is idempotent.
   - Partial-decode test now uses a shared scope and explicitly closes it.
 - Next: audit every call to automationValueFromNativeVariant (nil-scope convenience wrapper) and decide whether VT_ARRAY should be rejected there by the new lower-level guard; add explicit contract tests. Then cover simultaneous COM Release and VariantClear failures under nested decode.
+
+## 2026-12-07 continuation — combined cleanup-failure regression
+
+- Renamed/expanded the nested rollback test to TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseAndVariantClearFailures.
+- Injects a panic in the first nested COM Release and E_FAIL from the first VariantClear in the same cleanup sequence.
+- First scope.Close retries Release, visits all three temporary VARIANT resources, and reports the failed clear. Second Close retries only that one clear. Third Close is idempotent.
+- Expected counters: AddRef=1, Release=2, VariantClear=4. Successful cleanup actions must not be repeated during the retry.
+- Existing SAFEARRAY Element-vs-Transfer concurrency coverage remains relevant and verifies transfer waits for an active element read before disowning the descriptor.
+- Next: inspect decoded-array success ownership and transfer rollback when a later VARIANTARG slot fails to marshal; in particular prove that already-transferred SAFEARRAY pointers are reclaimed exactly once by buffer cleanup.
