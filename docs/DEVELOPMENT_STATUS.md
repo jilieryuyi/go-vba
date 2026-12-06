@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — SAFEARRAY read lifetime synchronization
+
+- Protected `Pointer`, `Len`, and `ElementWithScope` with the same owner mutex used by Close/TransferToVariant. The native SAFEARRAY pointer is stable for the full duration of an element read and its decode/cleanup registration.
+- Added a blocked-read versus Close regression asserting destruction is deferred until the read completes.
+- Tests are committed but unverified locally; real Windows OLE Automation validation remains outstanding.
+- Follow-up: review reentrancy and lock-order interactions in nested SAFEARRAY decode and resource-scope cleanup.
+
+
 ## 2026-12-06 continuation — SAFEARRAY close/transfer serialization
 
 - Implemented `NativeAutomationSafeArray.closeMu` to serialize `Close` and `TransferToVariant`. This closes a double-destroy race when explicit cleanup and scope-owned cleanup overlap.
