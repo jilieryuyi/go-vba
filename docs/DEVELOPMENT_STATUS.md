@@ -13988,3 +13988,6 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 新增 TestEnvironmentDeclareRetainsRollbackCleanupAfterClonePanic：嵌套树前一项 clone 成功、后一项 Clone hook panic、rollback Release 失败，最终由 Environment.Close 重试成功。
 - 提交：panic-safe 边界 d8ea6ab3；回归测试 ee0b8992；开发记录 5bdcc626。
 - Actions run 47680710018：Linux / Windows 均显示 failure，但 steps=null、无日志 URL；无法确认测试命令执行情况。
+
+
+CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with the Go 1.23 test job and Windows native Automation job both unassigned (`runner_id=0`, empty steps). No test process ran; this is runner allocation infrastructure failure, not a passing or failing code test result.
