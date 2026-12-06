@@ -159,6 +159,7 @@ type EvaluationContext struct {
 	pendingVariantCleanup    []runtime.Variant
 	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
 	pendingLValueCleanup     []runtime.Variant
+	pendingHostLeaseCleanup  []func() error
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
