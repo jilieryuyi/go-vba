@@ -844,6 +844,19 @@ func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (
 		}
 		receiver := c.withStack[len(c.withStack)-1]
 		if receiver.Kind() == runtime.UserDefinedKind {
+			// Read through the live storage cell when available. A With receiver
+			// Variant is only a snapshot; preceding leading-dot writes must be
+			// visible to subsequent reads in the same With body.
+			if len(c.withCellStack) > 0 {
+				if cell := c.withCellStack[len(c.withCellStack)-1]; cell != nil {
+					current, cellErr := cell.currentValue()
+					if cellErr != nil {
+						return runtime.Variant{}, true, cellErr
+					}
+					value, fieldErr := current.Field(member.Name)
+					return value, true, fieldErr
+				}
+			}
 			value, err := receiver.Field(member.Name)
 			return value, true, err
 		}
