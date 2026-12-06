@@ -29,11 +29,16 @@ jobs:
             gofmt -d $(cat gofmt.log)
             exit 1
           fi
-      - name: Run tests
+      - name: Run tests with coverage
         shell: bash
         run: |
           set -o pipefail
-          go test ./... 2>&1 | tee go-test.log
+          go test -count=1 -coverprofile=coverage.out ./... 2>&1 | tee go-test.log
+      - name: Run race detector
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -race -count=1 ./... 2>&1 | tee go-race.log
       - name: Run vet
         shell: bash
         run: |
@@ -47,7 +52,9 @@ jobs:
           path: |
             gofmt.log
             go-test.log
+            go-race.log
             go-vet.log
+            coverage.out
           if-no-files-found: warn
           retention-days: 14
 
@@ -71,10 +78,10 @@ jobs:
             gofmt -d $unformatted
             exit 1
           }
-      - name: Run tests
+      - name: Run tests with coverage
         shell: pwsh
         run: |
-          go test ./... 2>&1 | Tee-Object -FilePath go-test.log
+          go test -count=1 -coverprofile=coverage.out ./... 2>&1 | Tee-Object -FilePath go-test.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run vet
         shell: pwsh
@@ -90,5 +97,6 @@ jobs:
             gofmt.log
             go-test.log
             go-vet.log
+            coverage.out
           if-no-files-found: warn
           retention-days: 14
