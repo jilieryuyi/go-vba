@@ -87,3 +87,10 @@ The recent GitHub Actions runs report both Linux and Windows jobs as failed. The
 - Windows CI/build validation is still required; this environment does not provide a local Go toolchain.
 
 - Follow-up compatibility hardening preserves the previous best-effort writeback contract: a failed caller-storage callback no longer prevents independent later ByRef callbacks from running. Successful callbacks are marked complete and are not repeated on retry; only failed callbacks are retried.
+
+## Ordinary ByRef reference transaction batching
+
+- Added `AutomationReferenceTransaction.StageBatch`. It validates the entire ordinary-cell batch (transaction membership, non-ByRef values, Automation validation, and declared VARTYPE) before replacing any staged entry.
+- Added regressions for all-or-nothing staging after a later member is invalid and successful multi-cell commit with alias deduplication.
+- Updated Windows native ByRef synchronization to publish concrete `AutomationReferenceCell` results through one ordinary-reference transaction instead of calling `Write` once per cell. Custom `AutomationReference` implementations without a concrete transaction adapter retain the compatibility write path.
+- Important remaining boundary: ordinary and owned-resource cells still use separate transaction implementations and are currently committed in separate phases. This does not yet provide atomicity across a mixed ordinary/owned call. Also, the Windows adapter currently constructs these result transactions during synchronization, after native Invoke; preserving pre-Invoke snapshots across the full native call is the next required correction.
