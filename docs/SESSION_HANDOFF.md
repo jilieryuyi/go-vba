@@ -1,5 +1,14 @@
 
 
+## 2026-12-06 continuation — retry only failed caller references after partial ByRef synchronization
+
+- Added `TestNativeDISPPARAMSSyncRetriesOnlyFailedByRefReference` with two independent `VT_VARIANT|VT_BYREF` arguments. The first caller writeback succeeds; the second is configured to fail once.
+- The first `SyncByReferences` pass must return the second writeback error while preserving the first published value and leaving the second caller value unchanged.
+- A second pass must skip the already completed first reference and retry only the second. The regression asserts write-attempt counts `(1,1)` after the first pass and `(1,2)` after retry, and verifies both final values.
+- This exercises call-level partial progress without pretending that arbitrary external caller writers can be made globally atomic. Per-reference completion is the recovery boundary.
+- Windows/amd64 execution remains unverified pending actionable CI logs.
+
+
 ## 2026-12-06 continuation — successful ByRef synchronization is idempotent
 
 - Added a completion latch to `NativeAutomationByRefArgument.Sync`. After both the shared AutomationReferenceCell and any original storage writer have accepted the output, subsequent Sync calls return without decoding native storage or publishing the same result again.
