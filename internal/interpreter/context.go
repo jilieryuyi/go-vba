@@ -4588,6 +4588,25 @@ func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, erro
 // pushLoopContinuation composes nested loop recovery from innermost to
 // outermost. An outer loop must not overwrite the continuation of an inner
 // loop whose body raised the original runtime error.
+// withResumeContinuationContext restores temporary With and handler state
+// even when a replayed loop continuation returns an error or panics.
+func (c *EvaluationContext) withResumeContinuationContext(withStack []runtime.Variant, withCellStack []*variable, run func() error) (err error) {
+	if c == nil || run == nil {
+		return ErrUnsupportedStatement
+	}
+	withDepth := len(c.withStack)
+	withCellDepth := len(c.withCellStack)
+	previousHandlerActive := c.resumeState.handlerActive
+	c.withStack = append(c.withStack, withStack...)
+	c.withCellStack = append(c.withCellStack, withCellStack...)
+	defer func() {
+		c.withStack = c.withStack[:withDepth]
+		c.withCellStack = c.withCellStack[:withCellDepth]
+		c.resumeState.handlerActive = previousHandlerActive
+	}()
+	return run()
+}
+
 func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault bool) error) {
 	if continuation == nil {
 		return
@@ -5033,15 +5052,11 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				frame.pc = resumeLabelTarget
 			} else if loopContinuation != nil {
 				c.resumeState.handlerActive = false
-				withDepth := len(c.withStack)
-				withCellDepth := len(c.withCellStack)
-				c.withStack = append(c.withStack, savedWithStack...)
-				c.withCellStack = append(c.withCellStack, savedWithCellStack...)
 				continuationErr := c.withPendingGoSubFrames(savedGoSubFrames, func() error {
-					return loopContinuation(resume.next)
+					return c.withResumeContinuationContext(savedWithStack, savedWithCellStack, func() error {
+						return loopContinuation(resume.next)
+					})
 				})
-				c.withStack = c.withStack[:withDepth]
-				c.withCellStack = c.withCellStack[:withCellDepth]
 				if continuationErr != nil {
 					// Re-dispatch a fault raised while replaying a saved loop
 					// continuation through this procedure's normal On Error path.
@@ -5134,6 +5149,8 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 					return &resumeContinuationError{
 						cause: err, line: line, remaining: remaining, retry: retry,
 						goSubFrames: append([]goSubReturnFrame(nil), frame.goSubReturnStack...),
+						withStack: append([]runtime.Variant(nil), frame.resumeState.withStack...),
+						withCellStack: append([]*variable(nil), frame.resumeState.withCellStack...),
 					}
 				}
 				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.resumeState.errorLabel, err)
