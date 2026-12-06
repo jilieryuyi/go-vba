@@ -1467,7 +1467,7 @@ func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 		calls := 0
 		nativeCOMReleaseCall = func(function, receiver uintptr) {
 			calls++
-			if err := reference.Close(); err != nil { t.Errorf("reentrant Close: %v", err) }
+			if err := reference.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) { t.Errorf("reentrant Close error = %v, want ErrNativeAutomationReferenceCloseInProgress", err) }
 			original(function, receiver)
 		}
 		if err := reference.Close(); err != nil { t.Fatalf("outer Close: %v", err) }
@@ -1487,6 +1487,7 @@ func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 		reference, err := AdoptNativeAutomationDispatchReference(pointer)
 		if err != nil { t.Fatal(err) }
 		original := nativeCOMReleaseCall
+		defer func() { nativeCOMReleaseCall = original }()
 		calls := 0
 		nativeCOMReleaseCall = func(function, receiver uintptr) {
 			calls++
@@ -1515,7 +1516,7 @@ func TestNativeAutomationReferenceCloseAllowsReentrantClose(t *testing.T) {
 		calls := 0
 		nativeCOMReleaseCall = func(function, receiver uintptr) {
 			calls++
-			if err := generic.Close(); err != nil { t.Errorf("reentrant Close: %v", err) }
+			if err := generic.Close(); !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) { t.Errorf("reentrant Close error = %v, want ErrNativeAutomationReferenceCloseInProgress", err) }
 			original(function, receiver)
 		}
 		if err := generic.Close(); err != nil { t.Fatalf("outer Close: %v", err) }
@@ -1552,7 +1553,14 @@ func TestNativeAutomationUnknownReferenceConcurrentCloseReleasesOnce(t *testing.
 	close(start)
 	group.Wait()
 	close(errorsFound)
-	for err := range errorsFound { t.Errorf("concurrent Close: %v", err) }
+	for err := range errorsFound {
+		if !errors.Is(err, ErrNativeAutomationReferenceCloseInProgress) {
+			t.Errorf("concurrent Close: %v", err)
+		}
+	}
+	// A concurrent caller may observe an in-flight Release. Retry after all
+	// workers have returned so the cleanup owner can observe its final result.
+	if err := reference.Close(); err != nil { t.Fatalf("Close after concurrent attempts: %v", err) }
 	if reference.Pointer() != 0 { t.Fatalf("pointer after concurrent Close=%#x, want 0", reference.Pointer()) }
 	if object.references != 1 { t.Fatalf("fixture references after concurrent Close=%d, want 1", object.references) }
 	runtime.KeepAlive(reference)
