@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — stress Automation resource ownership races
+
+- Added `TestAutomationResourceScopeConcurrentOwnAndCloseDoNotLeak`: 64 concurrent registrations race with scope closure. Each successful registration is released by the scope; each late registration is cleaned synchronously by `Own`. The total cleanup count must be exactly 64, including after repeated scope Close.
+- Added `TestAutomationResourceConcurrentCloseFailureIsRetryable`: concurrent Close callers share the active failed attempt, observe the same cleanup error, and a later Close retries successfully. The callback is not invoked concurrently or silently marked complete after failure.
+- Commit: `23be57d936953897c7dde7b6435948927a3016af`.
+- GitHub Actions run `47632550796` completed as failure, but both Go 1.23 jobs expose no steps/logs. No formatter, compiler, unit-test or race-detector result is available; do not report these tests as passing.
+- The scope implementation already serializes concurrent Close, retains failed resources for a later retry, and immediately cleans late registrations. The new tests target the concurrent registration/closure boundary rather than duplicating its existing sequential coverage.
+- Next: audit the AutomationValue ↔ COM reference boundary. Preserve the distinction between VT_UNKNOWN and VT_DISPATCH, and define explicit ownership/adoption semantics before introducing a generic COM pointer into the portable Variant object model.
+
+---
+
 ## 2026-12-06 continuation — exercise generic COM reference concurrency
 
 - Added concurrent Windows/amd64 fixture coverage for `NativeAutomationInterfaceReference.QueryInterface` racing with `Close`. A query either acquires a separately owned reference before Close or receives the closed-state error; successful child references are always closed.
