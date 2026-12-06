@@ -18,7 +18,7 @@ func TestIndexedPropertyGetByRefIndexSurvivesRecursiveErrorUnwind(t *testing.T) 
 	classModule := &ast.Module{
 		Name: "RecursiveIndexedGetByRef",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.ProcedureDeclaration{
+		Declarations: []ast.Declaration{
 			{
 				Kind: ast.PropertyGetProcedure,
 				Name: "Item",
