@@ -383,3 +383,12 @@ For UDT array parameters, matching `ElementTypeIdentity`, UDT name, and value id
 
 
 The UDT field-shape check also follows array-valued fields through their declared element defaults. This includes nested UDT identity checks and Enum annotations carried by scalar Long-backed fields. Array bounds and allocated runtime contents are not inferred from the declaration default; this check validates the declared element contract only.
+
+
+## 38. Durable outcome recovery and idempotency (design only)
+
+The current API exposes terminal Commit semantics and the `ErrHostArgumentCommitOutcomeUnknown` sentinel, but it does not yet expose durable operation IDs or a status resolver. Do not claim that unknown outcomes can currently be resolved programmatically.
+
+The next API revision is specified in [HOST_TRANSACTION_RECOVERY.md](HOST_TRANSACTION_RECOVERY.md). It requires a caller-stable OperationID, request fingerprint, durable coordinator operation record, typed Resolve result, and atomic coupling of the committed operation record with the full multi-location publication. A resolver is read-only with respect to business data and must never re-execute VBA.
+
+This is intentionally a protocol/design milestone, not a production interface or implementation. Existing adapters remain source-compatible and continue to use the current terminal Commit contract.
