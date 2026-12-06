@@ -54,8 +54,8 @@ func TestNativeAutomationReferenceReleasePanicIsRetryable(t *testing.T) {
 				}
 			}
 
-			if err := closeReference(); err == nil {
-				t.Fatal("first Close succeeded; want recovered Release panic")
+			if err := closeReference(); !errors.Is(err, panicCause) {
+				t.Fatalf("first Close error = %v, want recovered panic cause", err)
 			}
 			if got := currentPointer(); got != pointer {
 				t.Fatalf("pointer after failed Release = %#x, want %#x", got, pointer)
@@ -117,6 +117,7 @@ func TestNativeAutomationReferenceCannotRegisterWithTwoScopes(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			releases.Store(0)
 			pointer, keepAlive := newFakeNativeAutomationReferencePointer()
 			register := test.newReference(pointer)
 			var first, second AutomationResourceScope

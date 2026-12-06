@@ -48,7 +48,11 @@ func releaseNativeAutomationInterface(pointer uintptr) (err error) {
 	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("IUnknown::Release panicked: %v", recovered)
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("IUnknown::Release panicked: %w", cause)
+			} else {
+				err = fmt.Errorf("IUnknown::Release panicked: %v", recovered)
+			}
 		}
 		runtime.KeepAlive(pointer)
 	}()
