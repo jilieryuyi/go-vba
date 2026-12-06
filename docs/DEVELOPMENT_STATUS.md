@@ -13039,3 +13039,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add a three-frame regression for inner Property Get, outer Property Let, and caller error handlers.
 - [x] Assert independent error capture (754/755/756), post-recovery continuation at each level, final Err metadata, and frame/handler cleanup.
 - [ ] Execute the focused regression and full Go test suite with actual runner output; no test pass is claimed.
+
+
+## 2026-12-06 continuation — Err.Clear across nested Property accessor handlers
+
+- [x] Extend the three-frame nested Property regression with Err.Clear in both the inner Getter handler and outer Let handler.
+- [x] Assert inner Err.Clear resets public Err.Number while outer and caller handlers remain independently available for errors 755 and 756.
+- [ ] Execute focused and full Go tests with actionable runner output; no test pass is claimed.
