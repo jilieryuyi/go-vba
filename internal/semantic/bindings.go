@@ -160,7 +160,10 @@ func BindQualifiedTypeReferences(declarations []ast.Declaration, resolver *Proje
 	for _, reference := range references {
 		resolved, err := resolver.ResolveQualifiedTypeReference(reference)
 		if err != nil {
-			return fmt.Errorf("resolve qualified type %s: %w", reference.Name, err)
+			// Invalid or unavailable references are diagnosed by the normal
+			// declaration-type diagnostic pass. Binding must not turn a
+			// recoverable source diagnostic into an analysis construction error.
+			continue
 		}
 		if err := table.BindType(reference, resolved); err != nil {
 			return err
