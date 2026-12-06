@@ -36,6 +36,7 @@ type classInstance struct {
 	terminating          bool
 	terminationDone      bool
 	disposed             bool
+	disposing            bool
 	listeners            map[string]map[uint64]EventHandler
 	nextListener         uint64
 	withEventsUnsubs     map[string][]func()
@@ -2501,9 +2502,11 @@ func (o *classInstance) className() string {
 // Environment, so a later ReleaseObject call can retry cleanup without running
 // Class_Terminate a second time.
 func (o *classInstance) finishDispose() error {
-	if o == nil {
+	if o == nil || o.disposing {
 		return nil
 	}
+	o.disposing = true
+	defer func() { o.disposing = false }()
 	o.terminating = false
 	o.detachWithEvents()
 	o.listeners = nil
@@ -2540,9 +2543,11 @@ func (o *classInstance) finishDispose() error {
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
 // automatic reference-counted destruction is intentionally not implied.
 func (o *classInstance) dispose() error {
-	if o == nil || o.terminating {
+	if o == nil || o.terminating || o.disposing {
 		return nil
 	}
+	o.disposing = true
+	defer func() { o.disposing = false }()
 	if o.disposed {
 		return o.finishDispose()
 	}
