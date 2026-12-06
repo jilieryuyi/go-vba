@@ -56,3 +56,11 @@ No local `go test`, `gofmt`, or `go vet` execution was available during this ses
 - Explicit host identities no longer fall back to a same-named type's default member.
 - Regression coverage invokes the default member through both same-named interface views.
 - Commits: `283418ef`, `daffbc91`, `4461651a`.
+
+## Identity member-index key correction
+
+- Corrected the identity-keyed member index to use `InvokeKind` as its inner key, matching the lookup contract in `registeredExternalMember`.
+- The name compatibility index intentionally retains the composite registration key so same-named declarations from separate libraries can coexist.
+- Updated registration, transactional preflight, and commit paths consistently.
+- This correction is necessary for identity-qualified dispatch to find the binding after the TypeIdentity graph has selected the correct declaration.
+- Commit: `7fad6d5b`.
