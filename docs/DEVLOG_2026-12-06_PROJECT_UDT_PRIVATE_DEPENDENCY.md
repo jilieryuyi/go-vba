@@ -106,3 +106,17 @@ CI 状态：
 测试验证共享节点 `SharedRecord` 经两条路径到达时只注册一次，所有四个 UDT 的身份均指向正确的 Library Project/Module，并且左右分支字段解析到同一个共享类型身份。实现现有的 DFS `imported` 集合以 Project/Module/Type 身份作为键；本次用 Diamond 图固定这一语义，避免按路径重复导入。
 
 该提交尚未获得本地测试结果；需等待 GitHub Actions 执行确认。
+
+
+## Project Reference Resolver 的快照生命周期
+
+提交 `9c54f5e` 新增 `TestProjectReferenceResolverRequiresRebuildAfterNestedReferenceMutation`：
+
+- 先构建 Consumer -> Intermediate 的 resolver，并缓存 Intermediate 的 nested resolver。
+- 随后给 Intermediate 添加 Terminal Project Reference。
+- 验证旧 nested resolver 仍保持构建时的快照，不会在没有同步机制的情况下悄悄改变。
+- 从 Consumer 重新构建 root resolver 后，验证新的引用链可以解析 Terminal 中的 Public Enum，并保留 Terminal 的 ProjectIdentity。
+
+提交 `3e0a019` 明确了 `ProjectReferenceResolver` 的生命周期约定：它是不可变语义快照；Project References 或被引用项目的模块声明发生变化后，调用方必须从根项目重建 resolver。这样可以避免缓存内容部分刷新、Symbol 指针来源不一致等隐蔽问题。
+
+当前未取得本地 Go 测试结果；需要通过 CI 验证。
