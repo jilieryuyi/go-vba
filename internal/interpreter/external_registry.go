@@ -264,6 +264,21 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 	if c == nil || bound == nil {
 		return nil, fmt.Errorf("%w: invalid external argument binding context", ErrUnsupportedArgument)
 	}
+	// Trailing Variant values are transferred to this helper by setter paths.
+	// Retain their cleanup responsibility even if argument binding fails before
+	// the normal slot-cleanup defer can be installed.
+	var trailingOwned []runtime.Variant
+	for _, item := range trailing {
+		if value, ok := item.Value.(runtime.Variant); ok && !item.Missing {
+			trailingOwned = append(trailingOwned, value)
+		}
+	}
+	trailingConsumed := false
+	defer func() {
+		if !trailingConsumed {
+			resultErr = errors.Join(resultErr, c.closeTemporaryVariants(trailingOwned))
+		}
+	}()
 	// Bind once to obtain the source-index -> parameter-slot plan. The same
 	// slots are populated below and passed directly to the dispatch builder.
 	shape := make([]semantic.ExternalArgument, len(arguments)+len(trailing))
@@ -386,15 +401,18 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 			if retainErr != nil {
 				return nil, fmt.Errorf("retain trailing external argument %d: %w", sourceIndex-len(arguments)+1, retainErr)
 			}
-			// The trailing value is borrowed from the caller. Snapshot it for
-			// the dispatch slot, but never consume the caller's ownership here.
-			// The caller that created an owned temporary remains responsible for
-			// closing that temporary after this binding operation returns.
 			trailingValue = ownedValue
 		}
 		slots[parameterIndex].Value = trailingValue
 		slots[parameterIndex].Missing = trailing[sourceIndex-len(arguments)].Missing
 	}
+	// All trailing values have now been snapshotted into their final slots.
+	// Release the transferred input owners exactly once; the slots own clones.
+	if closeErr := c.closeTemporaryVariants(trailingOwned); closeErr != nil {
+		trailingConsumed = true
+		return nil, closeErr
+	}
+	trailingConsumed = true
 	return slots, nil
 }
 
@@ -883,9 +901,8 @@ func (c *EvaluationContext) assignRegisteredExternalSlots(
 	if err != nil {
 		return true, fmt.Errorf("retain external setter value: %w", err)
 	}
-	defer func() {
-		_ = c.closeTemporaryVariants([]runtime.Variant{ownedValue})
-	}()
+	// The trailing-argument binder takes ownership of this independent clone
+	// and releases it on both binding failure and successful slot creation.
 	slots, err := c.evaluateExternalArgumentSlotsWithTrailing(arguments, bound, []semantic.ExternalArgument{{
 		Name: valueParameter, Value: ownedValue,
 	}})
