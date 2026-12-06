@@ -137,24 +137,46 @@ func importReferencedTypesUsedByProject(context *EvaluationContext, model *proje
 				continue
 			}
 
-			if _, localErr := scopes.ResolveTypeReference(module.Name, typeReference); localErr == nil {
-				continue
-			} else if !errors.Is(localErr, semantic.ErrUnknownType) {
-				return fmt.Errorf("resolve local type %s in module %s: %w", name, module.Name, localErr)
-			}
-
-			symbol, resolveErr := analysis.References.ResolveUnqualified(name)
-			if resolveErr != nil {
-				return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, resolveErr)
+			var symbol *semantic.Symbol
+			var qualifiedTarget *project.Project
+			alias := ""
+			if len(typeReference.ProjectAliases) > 0 {
+				resolved, resolveErr := analysis.References.ResolveQualifiedTypeReference(typeReference)
+				if resolveErr != nil {
+					return fmt.Errorf("resolve qualified referenced type %s used by module %s: %w", name, module.Name, resolveErr)
+				}
+				symbol = resolved.Symbol
+				qualifiedTarget, resolveErr = analysis.References.ReferencedProjectPath(typeReference.ProjectAliases)
+				if resolveErr != nil {
+					return fmt.Errorf("resolve qualified referenced project for type %s: %w", name, resolveErr)
+				}
+				alias = strings.Join(typeReference.ProjectAliases, ".")
+			} else {
+				if _, localErr := scopes.ResolveTypeReference(module.Name, typeReference); localErr == nil {
+					continue
+				} else if !errors.Is(localErr, semantic.ErrUnknownType) {
+					return fmt.Errorf("resolve local type %s in module %s: %w", name, module.Name, localErr)
+				}
+				var resolveErr error
+				symbol, resolveErr = analysis.References.ResolveUnqualified(name)
+				if resolveErr != nil {
+					return fmt.Errorf("resolve referenced type %s used by module %s: %w", name, module.Name, resolveErr)
+				}
+				alias = aliasesByIdentity[symbol.ProjectIdentity]
 			}
 			if symbol == nil {
 				continue
+			}
+			if qualifiedTarget != nil {
+				projectsByIdentity[symbol.ProjectIdentity] = qualifiedTarget
+				if aliasesByIdentity[symbol.ProjectIdentity] == "" {
+					aliasesByIdentity[symbol.ProjectIdentity] = alias
+				}
 			}
 			dependencyKey := symbol.ProjectIdentity + "." + fmt.Sprintf("%d", symbol.Kind) + "." + key
 			if seen[dependencyKey] {
 				continue
 			}
-			alias := aliasesByIdentity[symbol.ProjectIdentity]
 			switch symbol.Kind {
 			case semantic.EnumSymbol:
 				target := projectsByIdentity[symbol.ProjectIdentity]
