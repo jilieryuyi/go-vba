@@ -4176,3 +4176,6 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 新增 TestEnvironmentDeclareRetainsRollbackCleanupAfterClonePanic，验证嵌套对象部分成功后 panic、rollback Release 失败、Environment.Close 重试。
 - 提交 d8ea6ab3、ee0b8992；开发记录 5bdcc626。
 - Actions run 47680710018 两个 job failure，steps=null 且无日志 URL；测试仍未得到可核验结果。
+
+
+CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with the Go 1.23 test job and Windows native Automation job both unassigned (`runner_id=0`, empty steps). No test process ran; this is runner allocation infrastructure failure, not a passing or failing code test result.
