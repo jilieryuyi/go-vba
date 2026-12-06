@@ -2942,6 +2942,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		var continuation *resumeContinuationError
 		if errors.As(err, &continuation) {
 			continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
+			continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
 		}
 		return err
 	case *ast.ExpressionStatement:
