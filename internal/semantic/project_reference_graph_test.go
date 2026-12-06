@@ -34,6 +34,7 @@ func TestBuildProjectReferenceGraphFindsTransitiveCycle(t *testing.T) {
 	}
 	want := ProjectReferenceCycle{
 		Projects: []string{"A", "B", "C", "A"},
+		Identities: []string{a.Identity(), b.Identity(), c.Identity(), a.Identity()},
 		Aliases: []string{"ToB", "ToC", "BackToA"},
 	}
 	if !reflect.DeepEqual(graph.Cycles[0], want) {
@@ -59,6 +60,41 @@ func TestBuildProjectReferenceGraphKeepsAcyclicDiamondAndDuplicateEdges(t *testi
 	if len(graph.Edges) != 5 { t.Fatalf("edges = %d, want 5", len(graph.Edges)) }
 	if graph.Edges[0].Alias != "L" || graph.Edges[2].Alias != "LAgain" {
 		t.Fatalf("declared edge order was not preserved: %#v", graph.Edges)
+	}
+}
+
+
+func TestBuildProjectReferenceGraphDisambiguatesSameNamedProjectsByIdentity(t *testing.T) {
+	root := graphProject(t, "Root", "{GRAPH-DUP-ROOT}")
+	first := graphProject(t, "Shared", "{GRAPH-DUP-FIRST}")
+	second := graphProject(t, "Shared", "{GRAPH-DUP-SECOND}")
+	if err := root.AddProjectReference("First", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.AddProjectReference("Second", second); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.AddProjectReference("Back", root); err != nil {
+		t.Fatal(err)
+	}
+
+	graph, err := BuildProjectReferenceGraph(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(graph.Cycles) != 1 {
+		t.Fatalf("cycles = %#v, want one cycle", graph.Cycles)
+	}
+	cycle := graph.Cycles[0]
+	if !reflect.DeepEqual(cycle.Projects, []string{"Root", "Shared", "Shared", "Root"}) {
+		t.Fatalf("display path = %#v", cycle.Projects)
+	}
+	wantIdentities := []string{root.Identity(), first.Identity(), second.Identity(), root.Identity()}
+	if !reflect.DeepEqual(cycle.Identities, wantIdentities) {
+		t.Fatalf("identity path = %#v, want %#v", cycle.Identities, wantIdentities)
+	}
+	if !reflect.DeepEqual(cycle.Aliases, []string{"First", "Second", "Back"}) {
+		t.Fatalf("alias path = %#v", cycle.Aliases)
 	}
 }
 
