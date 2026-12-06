@@ -1145,3 +1145,67 @@ func TestImportReferencedUserTypeGraphRejectsPrivateNestedDependencyAtomically(t
 		t.Fatalf("failed graph import leaked root identity %q", identity)
 	}
 }
+
+
+// Visibility is a property of the complete exported type graph, not only of
+// the immediate field type. A chain of Public UDTs must not hide a Private
+// dependency several edges below the requested root.
+func TestImportReferencedUserTypeGraphRejectsDeepPrivateDependencyAtomically(t *testing.T) {
+	library, err := project.New("DeepPrivateDependencyLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{DEEP-PRIVATE-DEPENDENCY-LIBRARY}"
+	_, err = library.AddModule(&ast.Module{
+		Name: "Types", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "PrivateLeaf"},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "PublicLeaf",
+				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "PrivateLeaf"}}},
+			},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "PublicMiddle",
+				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "PublicLeaf"}}},
+			},
+			&ast.UserTypeDeclaration{
+				Access: ast.PublicAccess, Name: "PublicRoot",
+				Fields: []*ast.VariableDeclarator{{Name: "Nested", Type: &ast.TypeReference{Name: "PublicMiddle"}}},
+			},
+		},
+	}, "Types.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("DeepPrivateDependencyConsumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer.GUID = "{DEEP-PRIVATE-DEPENDENCY-CONSUMER}"
+	if err := consumer.AddProjectReference("DeepLib", library); err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := semantic.BuildProjectReferenceResolver(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.SetProjectIdentity(consumer.Identity()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := context.ImportReferencedUserTypeGraphFromResolver(
+		resolver, "DeepLib", "Types", "PublicRoot",
+	); err == nil {
+		t.Fatal("expected deep Private dependency to reject the entire UDT graph")
+	}
+	for _, name := range []string{"PublicRoot", "PublicMiddle", "PublicLeaf", "PrivateLeaf"} {
+		if context.lookupUserType(name) != nil {
+			t.Errorf("failed graph import leaked UDT %s", name)
+		}
+		if identity := context.userTypeIdentity(name); identity != "" {
+			t.Errorf("failed graph import leaked identity for %s: %q", name, identity)
+		}
+	}
+}
