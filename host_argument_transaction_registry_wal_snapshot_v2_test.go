@@ -2,8 +2,8 @@ package govba
 
 import (
 	"errors"
-	"testing"
 	"reflect"
+	"testing"
 )
 
 func TestBuildHostArgumentTransactionRegistryWALSnapshotV2Payload(t *testing.T) {
@@ -77,9 +77,7 @@ func TestHostArgumentTransactionRegistryWALSnapshotV2CodecRoundTrip(t *testing.T
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(decoded, payload) {
-		t.Fatalf("decoded payload differs:
-%+v
-%+v", decoded, payload)
+		t.Fatalf("decoded payload differs:\n%+v\n%+v", decoded, payload)
 	}
 	encoded[len(encoded)-1] ^= 1
 	if _, err := decodeHostArgumentTransactionRegistryWALSnapshotV2(encoded); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
