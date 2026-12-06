@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"reflect"
 	"time"
 )
 
@@ -178,17 +179,40 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 	return out, nil
 }
 
+// automationOwnedReferenceIdentity identifies pointer-backed wrappers. A repeated
+// occurrence of the same wrapper is an alias to one owned reference, not a
+// second independent COM reference. Clone operations create distinct wrappers.
+type automationOwnedReferenceIdentity struct {
+	typ reflect.Type
+	ptr uintptr
+}
+
+func automationOwnedReferenceKey(reference AutomationOwnedObjectReference) (automationOwnedReferenceIdentity, bool) {
+	if reference == nil {
+		return automationOwnedReferenceIdentity{}, false
+	}
+	value := reflect.ValueOf(reference)
+	if value.Kind() != reflect.Ptr || value.IsNil() {
+		return automationOwnedReferenceIdentity{}, false
+	}
+	return automationOwnedReferenceIdentity{typ: value.Type(), ptr: value.Pointer()}, true
+}
+
 // CloseOwnedAutomationValue releases only explicitly owned native object
-// wrappers in this value. It does not close ordinary Host objects or follow
-// VT_BYREF cells, whose targets are borrowed from their caller.
+// wrappers in this value. Repeated aliases to the same pointer-backed wrapper
+// are released once. Ordinary Host objects and VT_BYREF targets are untouched.
 func CloseOwnedAutomationValue(value AutomationValue) error {
+	return closeOwnedAutomationValue(value, make(map[automationOwnedReferenceIdentity]struct{}))
+}
+
+func closeOwnedAutomationValue(value AutomationValue, seen map[automationOwnedReferenceIdentity]struct{}) error {
 	if value.VARTYPE&AutomationVTByRef != 0 {
 		return nil
 	}
 	if items, ok := value.Value.([]AutomationValue); ok {
 		var result error
-		for i := len(items)-1; i >= 0; i-- {
-			if err := CloseOwnedAutomationValue(items[i]); err != nil {
+		for i := len(items) - 1; i >= 0; i-- {
+			if err := closeOwnedAutomationValue(items[i], seen); err != nil {
 				result = errors.Join(result, fmt.Errorf("close Automation array element %d: %w", i, err))
 			}
 		}
@@ -196,6 +220,12 @@ func CloseOwnedAutomationValue(value AutomationValue) error {
 	}
 	if (value.VARTYPE == AutomationVTUnknown || value.VARTYPE == AutomationVTDispatch) && value.Value != nil {
 		if owned, ok := value.Value.(AutomationOwnedObjectReference); ok {
+			if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
+				if _, duplicate := seen[key]; duplicate {
+					return nil
+				}
+				seen[key] = struct{}{}
+			}
 			return owned.Close()
 		}
 	}
