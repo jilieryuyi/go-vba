@@ -861,18 +861,30 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					if defaultReference == nil && strings.TrimSpace(externalType.DefaultInterface) != "" {
 						defaultReference = &typelib.TypeReference{Name: externalType.DefaultInterface}
 					}
+					defaultFlagCount := 0
 					for _, implemented := range externalType.ImplementedInterfaces {
-						if implemented.Default {
-							reference := implemented.Reference
-							if defaultReference != nil && normalizeIdentifier(defaultReference.Name) != normalizeIdentifier(reference.Name) {
-								return fmt.Errorf("external type library registration: CoClass %s has conflicting default interface declarations", externalType.Name)
-							}
-							defaultReference = &reference
+						if !implemented.Default {
+							continue
 						}
+						defaultFlagCount++
+						if implemented.Source {
+							return fmt.Errorf("external type library registration: CoClass %s marks source interface %q as its default interface", externalType.Name, implemented.Reference.Name)
+						}
+						if defaultFlagCount > 1 {
+							return fmt.Errorf("external type library registration: CoClass %s declares more than one default implemented interface", externalType.Name)
+						}
+						reference := implemented.Reference
+						if defaultReference != nil && normalizeIdentifier(defaultReference.Name) != normalizeIdentifier(reference.Name) {
+							return fmt.Errorf("external type library registration: CoClass %s has conflicting default interface declarations", externalType.Name)
+						}
+						defaultReference = &reference
 					}
 					if defaultReference != nil {
 						target, err := resolveInterfaceReference(library, *defaultReference, "CoClass "+externalType.Name)
 						if err != nil { return err }
+						if target.SourceInterface {
+							return fmt.Errorf("external type library registration: CoClass %s cannot use source interface %q as its default interface", externalType.Name, target.Name)
+						}
 						baseType = target.Name
 					}
 				}
