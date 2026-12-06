@@ -45,6 +45,22 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 	// same caller variable is passed to both [out] and [in,out] formals, the
 	// shared cell must retain the input value regardless of argument order.
 	initialByRefValues := make(map[any]Variant)
+	writebackByRefIdentity := make(map[any]bool)
+	for _, argument := range call.Parameters.Arguments {
+		if !argument.ByReference || argument.Reference == nil {
+			continue
+		}
+		identity, err := dispatchReferenceIdentity(argument.Reference)
+		if err != nil {
+			return nil, fmt.Errorf("identify ByRef argument %q: %w", argument.Name, err)
+		}
+		// A shared caller variable is writable when at least one alias is
+		// output-bearing. A pure [in] alias must never suppress a sibling
+		// [out] or [in,out] parameter, regardless of argument order.
+		if !strings.EqualFold(strings.TrimSpace(argument.Direction), "in") {
+			writebackByRefIdentity[identity] = true
+		}
+	}
 	for _, argument := range call.Parameters.Arguments {
 		if !argument.ByReference || argument.Reference == nil || strings.EqualFold(strings.TrimSpace(argument.Direction), "out") {
 			continue
@@ -141,7 +157,9 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 					native, err = BuildNativeAutomationByRefArgument(descriptor, scope)
 				}
 				if err != nil { return nil, fmt.Errorf("marshal ByRef argument %d: %w", i, err) }
-				native.SetWriteback(argument.Reference.Write)
+				if writebackByRefIdentity[identity] {
+					native.SetWriteback(argument.Reference.Write)
+				}
 				nativeByCell[cell] = native
 			}
 			if native.VARTYPE() != descriptor.VARTYPE {
