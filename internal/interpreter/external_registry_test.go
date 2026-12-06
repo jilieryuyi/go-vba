@@ -4517,3 +4517,30 @@ func (host *identityMultiInterfaceCoclassHost) VBATypeName() string { return hos
 func (host *identityMultiInterfaceCoclassHost) ImplementsVBAInterfaceIdentity(identity string) bool {
 	return host.identities[identity]
 }
+
+func TestRegisterTypeLibraryCoClassFactoryRejectsFrozenProjectGraph(t *testing.T) {
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{FROZEN-COCLASS-FACTORY}", Version: "1.0", LCID: "0"},
+		Name: "FrozenCoClassFactory",
+		Types: []typelib.Type{
+			{Name: "IFrozenFactory", GUID: "{FROZEN-FACTORY-IID}", Kind: typelib.KindDispatch},
+			{Name: "FrozenWidget", GUID: "{FROZEN-FACTORY-CLSID}", Kind: typelib.KindCoClass, DefaultInterface: "IFrozenFactory"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.projectExecution.enter(runtime.ErrorFrame{Module: "Client", Procedure: "Run"}); err != nil {
+		t.Fatalf("freeze project execution graph: %v", err)
+	}
+	defer ctx.projectExecution.leave()
+	err := ctx.RegisterTypeLibraryCoClassFactory(library, "FrozenWidget", "Vendor.FrozenWidget", func(CoClassActivation) (runtime.Object, error) {
+		return &coclassFactoryTestObject{typeName: "IFrozenFactory"}, nil
+	})
+	if err != ErrProjectReferencesFrozen {
+		t.Fatalf("CoClass factory registration error = %v, want ErrProjectReferencesFrozen", err)
+	}
+	for _, alias := range []string{"frozenwidget", "{frozen-factory-clsid}", "vendor.frozenwidget"} {
+		if _, exists := ctx.objectFactories[normalizeIdentifier(alias)]; exists {
+			t.Fatalf("frozen project graph received partial CoClass factory registration for %q", alias)
+		}
+	}
+}
