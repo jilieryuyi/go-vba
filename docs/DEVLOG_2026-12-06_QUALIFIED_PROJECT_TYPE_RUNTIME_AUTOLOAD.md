@@ -45,3 +45,11 @@ Unresolved or invalid qualified references are left unbound for the existing dec
 ## Follow-up: procedure signature binding regression coverage
 
 The qualified New-Class bootstrap regression now also includes a Function whose parameter and return type both reference the owner project's Class through the same two-hop project alias path. The test asserts that the semantic binding table contains the exact owner Project Identity for the module variable, procedure-local variable, Function parameter, and Function return type. This verifies that the signature binding path is not merely implemented but exercised in the integrated project bootstrap flow.
+
+## Follow-up: project-scoped implemented-interface identity
+
+Class runtime metadata now records both the legacy project-local interface names and canonical interface identity keys (`ProjectIdentity::InterfaceName`). `classInstance.ImplementsVBATypeIdentity` checks the canonical list, so two referenced projects that each declare `ISharedContract` are not interchangeable merely because their VBA names match.
+
+A projected `classInterfaceView` now retains the static interface identity separately from the concrete object's `VBATypeIdentity`. The regression test registers same-named contracts and implementations in two distinct project identities, verifies each implementation accepts only its own contract identity, and verifies interface projection preserves both identities.
+
+This is an identity foundation, not yet full source-level cross-project `Implements` syntax support: the AST's current `Module.Implements` entries are still resolved against the registering context's local class table. Qualified interface declarations in source and end-to-end assignment through referenced interface types remain follow-up work.
