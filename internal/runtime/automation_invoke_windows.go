@@ -177,6 +177,19 @@ func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, s
 			return AutomationValue{}, fmt.Errorf("retain VT_DISPATCH result: %w", err)
 		}
 		value.Value = reference
+	case AutomationVTUnknown:
+		pointer := uintptr(binary.LittleEndian.Uint64(union))
+		if pointer == 0 {
+			value.Value = nil
+			break
+		}
+		// Keep IUnknown as an IUnknown wrapper. Never invoke an IDispatch
+		// vtable slot through this interface pointer.
+		reference, err := NewNativeAutomationUnknownReference(pointer)
+		if err != nil {
+			return AutomationValue{}, fmt.Errorf("retain VT_UNKNOWN result: %w", err)
+		}
+		value.Value = reference
 	case AutomationVTArray | AutomationVTVariant:
 		array, err := automationValueFromNativeSafeArray(uintptr(binary.LittleEndian.Uint64(union)), scope)
 		if err != nil {
