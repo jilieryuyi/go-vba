@@ -13390,3 +13390,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `TestCloneOwnedAutomationValueRetainsFailedRollbackForRetry` to prove successful cleanup is not repeated, failed cleanup remains retryable, and completed retries are idempotent.
 - Added `docs/DEVLOG_2026-12-06_RETAINED_CLONE_ROLLBACK.md`.
 - Validation remains pending actual Go runner allocation and executed steps.
+
+
+---
+
+## 2026-12-06 continuation — rejected owned ByRef values remain retryable
+
+- Fixed cleanup gaps in `AutomationOwnedReferenceCell.Write` and `AutomationOwnedReferenceTransaction.Stage`: when a newly cloned value is rejected (closed cell, foreign cell, or declared VARTYPE mismatch), a failed Release is no longer discarded.
+- Rejected owners are retained in the cell/transaction pending-cleanup list, and the primary rejection plus cleanup failure are returned together.
+- Added `internal/runtime/automation_owned_reference_rejected_cleanup_test.go` for closed-cell Write, VARTYPE-mismatched Write, and VARTYPE-mismatched Stage cleanup retries.
+- Added `docs/DEVLOG_2026-12-06_REJECTED_BYREF_CLEANUP.md`.
+- Validation pending execution on an actual Go runner.
