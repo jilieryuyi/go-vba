@@ -4,6 +4,8 @@ import (
 	"errors"
 	"math/big"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -1821,5 +1823,91 @@ func TestCloneRollbackReleasePanicIsRetainedForRetry(t *testing.T) {
 	}
 	if state.releases != 2 {
 		t.Fatalf("successful rollback reference released again: %d attempts", state.releases)
+	}
+}
+
+
+type concurrentReleaseState struct {
+	clones atomic.Int32
+	releases atomic.Int32
+}
+
+type concurrentReleaseObject struct {
+	state *concurrentReleaseState
+}
+
+func (o *concurrentReleaseObject) CloneAutomationObjectReference() (Object, error) {
+	o.state.clones.Add(1)
+	return &concurrentReleaseObject{state:o.state}, nil
+}
+
+func (o *concurrentReleaseObject) Close() error {
+	o.state.releases.Add(1)
+	return nil
+}
+
+func TestSharedContainerCleanupQueueIsConcurrentSafe(t *testing.T) {
+	state := &concurrentReleaseState{}
+	owned, err := CloneOwnedObjectReferences(ObjectValue(&concurrentReleaseObject{state:state}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup := &objectReferenceCleanupState{}
+	cleanup.retain(owned)
+
+	const workers = 32
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = cleanup.drain()
+		}()
+	}
+	wg.Wait()
+	if got := state.releases.Load(); got != 1 {
+		t.Fatalf("concurrent cleanup release count = %d, want exactly 1", got)
+	}
+	if err := cleanup.drain(); err != nil {
+		t.Fatalf("subsequent empty drain: %v", err)
+	}
+	if got := state.releases.Load(); got != 1 {
+		t.Fatalf("subsequent drain released object again: %d", got)
+	}
+}
+
+func TestPendingCloneCleanupRetryIsConcurrentSafe(t *testing.T) {
+	state := &concurrentReleaseState{}
+	owned, err := CloneOwnedObjectReferences(ObjectValue(&concurrentReleaseObject{state:state}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := &PendingObjectReferenceCleanup{values: []Variant{owned}}
+
+	const workers = 32
+	var wg sync.WaitGroup
+	errCh := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errCh <- pending.Retry()
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		if err != nil {
+			t.Errorf("concurrent cleanup retry: %v", err)
+		}
+	}
+	if got := state.releases.Load(); got != 1 {
+		t.Fatalf("concurrent retry release count = %d, want exactly 1", got)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("retry after completion: %v", err)
+	}
+	if got := state.releases.Load(); got != 1 {
+		t.Fatalf("completed cleanup was released again: %d", got)
 	}
 }
