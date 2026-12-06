@@ -4079,3 +4079,101 @@ func TestHostProcedurePreservesCommittedHostValuesWhenClosePanics(t *testing.T) 
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostProcedureMixedScalarArrayConflictPublishesNeitherStagedWrite(t *testing.T) {
+	const moduleName = "HostAtomicMixedScalarArrayConflict"
+	for _, conflictLocation := range []string{"cell-B1", "array-A1"} {
+		t.Run(conflictLocation, func(t *testing.T) {
+			evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: moduleName, Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+						{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+						{Name: "marker", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					}, nil, "ReDim Preserve values(-1 To 3): values(3) = 44: marker = marker + 1"),
+				},
+			}
+			if err := evaluation.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+
+			bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+			arrayValue, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+			if err != nil { t.Fatal(err) }
+			_ = arrayValue.SetArrayAt([]int64{0}, runtime.Long(10))
+			_ = arrayValue.SetArrayAt([]int64{1}, runtime.Long(20))
+			coordinator := &atomicHostTransactionCoordinator{
+				values: map[string]runtime.Variant{"cell-B1": runtime.Long(5)},
+				arrayValues: map[string]runtime.Variant{"array-A1": arrayValue},
+				arrayMetadata: map[string]runtime.ArrayArgumentMetadata{
+					"array-A1": {ElementDefault: runtime.Long(0), Bounds: bounds},
+				},
+			}
+			coordinator.beforeCommit = func() {
+				// Simulate an independent Host writer winning after VBA has
+				// staged both the scalar and array replacements.
+				coordinator.versions[conflictLocation]++
+				if conflictLocation == "cell-B1" {
+					coordinator.values["cell-B1"] = runtime.Long(99)
+					return
+				}
+				externalArray, buildErr := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+				if buildErr != nil { t.Fatalf("build competing array: %v", buildErr) }
+				_ = externalArray.SetArrayAt([]int64{0}, runtime.Long(77))
+				_ = externalArray.SetArrayAt([]int64{1}, runtime.Long(20))
+				coordinator.arrayValues["array-A1"] = externalArray
+				coordinator.arrayMetadata["array-A1"] = runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds}
+			}
+			arrayReference := &atomicHostArrayTransactionReference{
+				atomicHostTransactionReference: &atomicHostTransactionReference{
+					coordinator: coordinator, domain: "workbook-1",
+					location: runtime.HostArgumentTransactionLocation{Identity: "array-A1", Handle: "opaque:array-A1"},
+				},
+				metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+			}
+			scalarReference := &atomicHostTransactionReference{
+				coordinator: coordinator, domain: "workbook-1",
+				location: runtime.HostArgumentTransactionLocation{Identity: "cell-B1", Handle: "opaque:cell-B1"},
+			}
+			_, _, err = evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+				{Value: runtime.Empty(), Reference: arrayReference},
+				{Value: runtime.Empty(), Reference: scalarReference},
+			})
+			if !errors.Is(err, runtime.ErrHostArgumentTransactionConflict) {
+				t.Fatalf("invoke error = %v, want transaction conflict", err)
+			}
+			if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+				t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+					coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+			}
+
+			scalar, conversionErr := coordinator.values["cell-B1"].Int64()
+			if conversionErr != nil { t.Fatalf("read final scalar: %v", conversionErr) }
+			if conflictLocation == "cell-B1" {
+				if scalar != 99 { t.Fatalf("conflicting scalar = %d, want competing value 99", scalar) }
+			} else if scalar != 5 {
+				t.Fatalf("non-conflicting scalar = %d, want original value 5 (staged increment must not leak)", scalar)
+			}
+
+			finalArray := coordinator.arrayValues["array-A1"]
+			finalBounds, boundsErr := finalArray.ArrayBounds()
+			if boundsErr != nil { t.Fatalf("read final array bounds: %v", boundsErr) }
+			if conflictLocation == "array-A1" {
+				if !reflect.DeepEqual(finalBounds, bounds) { t.Fatalf("competing array bounds = %#v, want %#v", finalBounds, bounds) }
+				got, getErr := finalArray.ArrayAt([]int64{0})
+				if getErr != nil { t.Fatalf("read competing array element: %v", getErr) }
+				value, intErr := got.Int64()
+				if intErr != nil || value != 77 { t.Fatalf("competing array element = %d, %v; want 77", value, intErr) }
+			} else {
+				if !reflect.DeepEqual(finalBounds, bounds) { t.Fatalf("non-conflicting array bounds = %#v, want original %#v (staged ReDim must not leak)", finalBounds, bounds) }
+				got, getErr := finalArray.ArrayAt([]int64{0})
+				if getErr != nil { t.Fatalf("read original array element: %v", getErr) }
+				value, intErr := got.Int64()
+				if intErr != nil || value != 10 { t.Fatalf("non-conflicting array element = %d, %v; want original 10", value, intErr) }
+			}
+			if !reflect.DeepEqual(coordinator.arrayMetadata["array-A1"].Bounds, bounds) {
+				t.Fatalf("array metadata bounds = %#v, want original %#v", coordinator.arrayMetadata["array-A1"].Bounds, bounds)
+			}
+		})
+	}
+}
