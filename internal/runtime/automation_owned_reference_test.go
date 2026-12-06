@@ -428,3 +428,90 @@ func TestAutomationOwnedReferenceTransactionStageCommitRollbackRace(t *testing.T
 		if err := cell.Close(); err != nil { t.Fatalf("iteration %d close cell: %v", iteration, err) }
 	}
 }
+
+
+func TestAutomationOwnedReferenceCellReadCloneCanReenterCellClose(t *testing.T) {
+	var cell *AutomationOwnedReferenceCell
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		if err:=cell.Close();err!=nil {return nil,err}
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	var err error
+	cell,err=NewAutomationOwnedReferenceCell("reentrant/read",AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	done:=make(chan error,1)
+	go func(){value,_,readErr:=cell.Read();if readErr==nil {readErr=CloseOwnedAutomationValue(value)};done<-readErr}()
+	select {
+	case err:=<-done:
+		if err!=nil {t.Fatalf("Read: %v",err)}
+	case <-time.After(2*time.Second):
+		t.Fatal("Cell.Read deadlocked when Clone callback re-entered Cell.Close")
+	}
+	if source.closed!=1 {t.Fatalf("source close count=%d, want 1",source.closed)}
+}
+
+func TestAutomationOwnedReferenceTransactionReadCloneCanReenterRollback(t *testing.T) {
+	var tx *AutomationOwnedReferenceTransaction
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		if err:=tx.Rollback();err!=nil {return nil,err}
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	cell,err:=NewAutomationOwnedReferenceCell("reentrant/tx-read",AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	tx,err=BeginAutomationOwnedReferenceTransaction(cell)
+	if err!=nil {t.Fatal(err)}
+	// The transaction snapshot owns an independent clone. Make that clone's
+	// Clone callback re-enter Rollback during Transaction.Read.
+	snapshotOwner:=tx.snapshots[cell].owner
+	if err:=snapshotOwner.Close();err!=nil {t.Fatal(err)}
+	// Recreate the transaction with a source whose clone callback is armed
+	// only after Begin has completed.
+	armed:=false
+	readSource:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		if armed {
+			if err:=tx.Rollback();err!=nil {return nil,err}
+		}
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	cell2,err:=NewAutomationOwnedReferenceCell("reentrant/tx-read-2",AutomationValue{VARTYPE:AutomationVTUnknown,Value:readSource})
+	if err!=nil {t.Fatal(err)}
+	tx,err=BeginAutomationOwnedReferenceTransaction(cell2)
+	if err!=nil {t.Fatal(err)}
+	armed=true
+	done:=make(chan error,1)
+	go func(){value,readErr:=tx.Read(cell2);if readErr==nil {readErr=CloseOwnedAutomationValue(value)};done<-readErr}()
+	select {
+	case err:=<-done:
+		if err!=nil {t.Fatalf("Transaction.Read: %v",err)}
+	case <-time.After(2*time.Second):
+		t.Fatal("Transaction.Read deadlocked when Clone callback re-entered Rollback")
+	}
+}
+
+func TestBeginAutomationOwnedReferenceTransactionCloneCanReenterCellClose(t *testing.T) {
+	var cell *AutomationOwnedReferenceCell
+	armed:=false
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		if armed {
+			if err:=cell.Close();err!=nil {return nil,err}
+		}
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	var err error
+	cell,err=NewAutomationOwnedReferenceCell("reentrant/begin",AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	armed=true
+	done:=make(chan error,1)
+	go func(){
+		tx,beginErr:=BeginAutomationOwnedReferenceTransaction(cell)
+		if beginErr==nil {beginErr=tx.Rollback()}
+		done<-beginErr
+	}()
+	select {
+	case err:=<-done:
+		if err!=nil {t.Fatalf("Begin/Rollback: %v",err)}
+	case <-time.After(2*time.Second):
+		t.Fatal("Begin transaction deadlocked when Clone callback re-entered Cell.Close")
+	}
+	if source.closed!=1 {t.Fatalf("source close count=%d, want 1",source.closed)}
+}
