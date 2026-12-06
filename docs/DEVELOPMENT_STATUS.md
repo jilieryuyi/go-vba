@@ -13299,3 +13299,6 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - `0089dc2d` adds `TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing`: two consecutive transient release failures are surfaced, the second requested value is nevertheless committed, and a later assignment recovers after the pending release succeeds.
 - Earlier commits `4f73c0fb` and `b15915f8` ensure cleanup state is initialized before direct value aliases can be made; `7f9b1e0a` / `e408765d` preserve per-leaf cleanup progress in nested composites.
 - Latest workflow: 47644191319 completed/failure. Job details: Windows native Automation (Go 1.23) failure steps=unavailable; Test (Go 1.23) failure steps=unavailable. Test execution is not confirmed.
+
+
+- `884b567d` clarifies that a pending-cleanup error returned after a valid array/UDT assignment explicitly states that the replacement is already committed. This avoids callers mistaking a cleanup warning for an atomic assignment rollback.
