@@ -15,6 +15,8 @@ type AutomationOwnedValue struct {
 	cleanup *AutomationResourceScope
 	resources []*AutomationResource
 	closed bool
+	closing bool
+	pendingCleanup []*AutomationResourceScope
 }
 
 // AdoptAutomationOwnedValue takes responsibility for the owned references
@@ -70,20 +72,19 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 		return AutomationValue{}, fmt.Errorf("replace Automation owned value cleanup: %w", err)
 	}
 	owned.mu.Lock()
-	defer owned.mu.Unlock()
-	if owned.closed {
-		// The replacement was already adopted into a cleanup scope. If its
-		// immediate rejection cleanup fails, retain that scope on the closed
-		// owner so a later Close can retry the outstanding COM releases.
-		owned.cleanup = scope
-		owned.resources = resources
+	if owned.closed || owned.closing {
+		owned.mu.Unlock()
+		// A rejected replacement is cleaned outside the owner lock because
+		// its Release callback may re-enter this owner.
 		cleanupErr := scope.Close()
-		if cleanupErr == nil {
-			owned.cleanup = nil
-			owned.resources = nil
+		if cleanupErr != nil {
+			owned.mu.Lock()
+			owned.pendingCleanup = append(owned.pendingCleanup, scope)
+			owned.mu.Unlock()
 		}
 		return AutomationValue{}, errors.Join(fmt.Errorf("Automation owned value is closed"), cleanupErr)
 	}
+	defer owned.mu.Unlock()
 	previous := owned.value
 	for _, resource := range owned.resources {
 		if err := resource.Disown(); err != nil {
@@ -127,28 +128,44 @@ func (owned *AutomationOwnedValue) Close() error {
 		return nil
 	}
 	owned.mu.Lock()
-	defer owned.mu.Unlock()
-	if owned.closed {
-		if owned.cleanup == nil {
-			return nil
-		}
-		if err := owned.cleanup.Close(); err != nil {
-			return err
-		}
-		owned.cleanup = nil
-		owned.resources = nil
+	if owned.closing {
+		// A Release callback may recursively close its owner. Treat that
+		// recursive request as already in progress rather than waiting on
+		// the callback that is currently executing.
+		owned.mu.Unlock()
 		return nil
 	}
+	if owned.closed && owned.cleanup == nil && len(owned.pendingCleanup) == 0 {
+		owned.mu.Unlock()
+		return nil
+	}
+	owned.closing = true
+	owned.closed = true
+	owned.value = AutomationValue{}
+	owned.resources = nil
+	scopes := make([]*AutomationResourceScope, 0, 1+len(owned.pendingCleanup))
 	if owned.cleanup != nil {
-		if err := owned.cleanup.Close(); err != nil {
-			return err
+		scopes = append(scopes, owned.cleanup)
+		owned.cleanup = nil
+	}
+	scopes = append(scopes, owned.pendingCleanup...)
+	owned.pendingCleanup = nil
+	owned.mu.Unlock()
+
+	var result error
+	failed := make([]*AutomationResourceScope, 0)
+	for i := len(scopes)-1; i >= 0; i-- {
+		if err := scopes[i].Close(); err != nil {
+			result = errors.Join(result, err)
+			failed = append(failed, scopes[i])
 		}
 	}
-	owned.value = AutomationValue{}
-	owned.cleanup = nil
-	owned.resources = nil
-	owned.closed = true
-	return nil
+
+	owned.mu.Lock()
+	owned.pendingCleanup = append(failed, owned.pendingCleanup...)
+	owned.closing = false
+	owned.mu.Unlock()
+	return result
 }
 
 // AdoptAutomationVariantResult transfers the object references represented by
