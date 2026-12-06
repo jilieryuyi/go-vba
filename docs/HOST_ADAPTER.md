@@ -147,6 +147,16 @@ Lease 只保证遵守同一逻辑 Host location 的协作式互斥；它不自�
 - 无法满足“错误即未修改”保证的宿主引用，不应实现该可选版本化接口；应使用普通引用协议，并自行明确其 `Write` 的部分写入与补偿语义。
 
 
+## Host transaction conflict error contract
+
+事务型 Adapter 检测到快照失效或乐观并发冲突时，应返回可由 `errors.Is` 识别的 `govba.ErrHostArgumentTransactionConflict`，并可附带具体 location、版本或宿主诊断信息：
+
+```go
+return fmt.Errorf("%w: location %q", govba.ErrHostArgumentTransactionConflict, locationID)
+```
+
+该错误必须是确定性失败：本次事务不得发布任何 staged location。不要只返回包含 “conflict” 的普通字符串，也不要把确定性冲突包装为 `ErrHostArgumentCommitOutcomeUnknown`。只有无法确认 Commit 是否已发布时，才使用 outcome-unknown sentinel。调用方应通过 `errors.Is` 判断冲突类型，不应解析错误文本。
+
 ## Host Adapter 一致性验收矩阵
 
 当前仓库的 Host ByRef 协议由解释器内部接口承载，以下矩阵作为实现和回归验收标准。新增 Host Adapter 时，应为每种底层存储实现对应的测试替身，并复用这些行为断言；不能只验证“调用成功”。
