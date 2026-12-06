@@ -686,6 +686,7 @@ func (c *EvaluationContext) DeclareVariable(name string, initial runtime.Variant
 	if c == nil {
 		return ErrInvalidAssignment
 	}
+	if err := c.ensureOpen(); err != nil { return err }
 	return c.Variables.Declare(name, initial, false)
 }
 
@@ -693,6 +694,7 @@ func (c *EvaluationContext) DeclareConstant(name string, value runtime.Variant) 
 	if c == nil {
 		return ErrInvalidAssignment
 	}
+	if err := c.ensureOpen(); err != nil { return err }
 	return c.Variables.Declare(name, value, true)
 }
 
@@ -700,6 +702,7 @@ func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
 	if c == nil || c.Variables == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
+	if err := c.ensureOpen(); err != nil { return runtime.Variant{}, err }
 	if strings.HasPrefix(strings.ToLower(name), "__new_class_identity__:") {
 		payload := name[len("__new_class_identity__:"):]
 		projectIdentity, className, ok := strings.Cut(payload, "\x00")
@@ -2006,6 +2009,7 @@ func (c *EvaluationContext) ExecuteModule(moduleName string, statements []ast.St
 	if c == nil {
 		return ErrUnknownProcedure
 	}
+	if err := c.ensureOpen(); err != nil { return err }
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
