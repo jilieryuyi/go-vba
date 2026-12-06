@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 	"testing"
+	"sync"
 	"time"
 )
 
@@ -368,4 +369,60 @@ func TestAutomationOwnedReferenceTransactionCommitReleaseCanReenter(t *testing.T
 	}
 	if callbackCalls == 0 { t.Fatal("no replaced-owner Release callback ran") }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
+
+
+func TestAutomationOwnedReferenceTransactionStageCommitRollbackRace(t *testing.T) {
+	const iterations = 64
+	for iteration := 0; iteration < iterations; iteration++ {
+		cell, err := NewAutomationOwnedReferenceCell(fmt.Sprintf("com/transaction/race/%d", iteration), AutomationValue{
+			VARTYPE: AutomationVTI4, Value: int32(1),
+		})
+		if err != nil { t.Fatal(err) }
+		if _, err := AutomationOwnedByRefValue(cell, AutomationVTVariant); err != nil { t.Fatal(err) }
+		tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+		if err != nil { t.Fatal(err) }
+
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		results := make(chan error, 3)
+		wg.Add(3)
+		go func() {
+			defer wg.Done()
+			<-start
+			results <- tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			results <- tx.Commit()
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			results <- tx.Rollback()
+		}()
+		close(start)
+		wg.Wait()
+		close(results)
+		var terminalSuccesses int
+		for err := range results {
+			if err == nil { terminalSuccesses++ }
+		}
+		if terminalSuccesses != 1 {
+			t.Fatalf("iteration %d: successful Stage/Commit/Rollback operations = %d, want exactly one terminal transaction operation (Stage may also succeed)", iteration, terminalSuccesses)
+		}
+
+		value, version, err := cell.Read()
+		if err != nil { t.Fatalf("iteration %d Read: %v", iteration, err) }
+		integer, err := value.Int32()
+		if err != nil { t.Fatalf("iteration %d value conversion: %v", iteration, err) }
+		if integer != 1 && integer != 2 {
+			t.Fatalf("iteration %d value = %d, want initial 1 or committed 2", iteration, integer)
+		}
+		if version > 1 { t.Fatalf("iteration %d cell version = %d, want at most 1", iteration, version) }
+		if err := CloseOwnedAutomationValue(value); err != nil { t.Fatalf("iteration %d close read snapshot: %v", iteration, err) }
+		if err := tx.RetryCleanup(); err != nil { t.Fatalf("iteration %d retry cleanup: %v", iteration, err) }
+		if err := cell.Close(); err != nil { t.Fatalf("iteration %d close cell: %v", iteration, err) }
+	}
 }
