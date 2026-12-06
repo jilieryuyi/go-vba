@@ -39,6 +39,7 @@ type NativeAutomationByRefArgument struct {
 	initialUnknownPointer uintptr
 	dispatchSynced bool
 	syncComplete bool
+	writebackComplete bool
 	pendingDispatchValue *AutomationValue
 	pendingDispatchCellWritten bool
 	// pendingValue retains decoded non-dispatch values (including arrays
