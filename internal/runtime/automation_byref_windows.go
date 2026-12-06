@@ -35,6 +35,8 @@ type NativeAutomationByRefArgument struct {
 	variantCell bool
 	initialDispatch *NativeAutomationDispatchReference
 	initialDispatchPointer uintptr
+	initialUnknown *NativeAutomationUnknownReference
+	initialUnknownPointer uintptr
 	dispatchSynced bool
 	syncComplete bool
 	pendingDispatchValue *AutomationValue
@@ -133,6 +135,8 @@ func (argument *NativeAutomationByRefArgument) writeNative(value AutomationValue
 			acquiredPointer, err := reference.AddRefPointer()
 			if err != nil { return fmt.Errorf("acquire VT_UNKNOWN ByRef source reference: %w", err) }
 			unknownPointer = acquiredPointer
+			argument.initialUnknown = reference
+			argument.initialUnknownPointer = acquiredPointer
 		}
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8), uint64(unknownPointer))
 		return nil
@@ -217,10 +221,10 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer == 0 { return AutomationValue{VARTYPE: AutomationVTUnknown}, nil }
-		if argument.initialDispatch != nil && pointer == argument.initialDispatchPointer {
+		if argument.initialUnknown != nil && pointer == argument.initialUnknownPointer {
 			if err := releaseNativeAutomationByRefUnknownCall(pointer); err != nil { return AutomationValue{}, err }
 			binary.LittleEndian.PutUint64(bytes, 0)
-			return AutomationValue{VARTYPE: AutomationVTUnknown, Value: argument.initialDispatch}, nil
+			return AutomationValue{VARTYPE: AutomationVTUnknown, Value: argument.initialUnknown}, nil
 		}
 		reference, err := AdoptNativeAutomationUnknownReference(pointer)
 		if err != nil {
@@ -503,6 +507,7 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 // zeroAutomationByRefValue returns the neutral portable value used when a
 // pending ByRef publication is abandoned during cleanup.
 func zeroAutomationByRefValue(base AutomationVARTYPE) (AutomationValue, error) {
+	if base == AutomationVTUnknown { return AutomationValue{VARTYPE: AutomationVTUnknown}, nil }
 	value, err := zeroAutomationByRefVariant(base)
 	if err != nil { return AutomationValue{}, err }
 	return VariantToAutomationValue(value)
