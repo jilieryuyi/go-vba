@@ -28,7 +28,7 @@ func TestIndexedPropertyLetNamedResumeRetriesFailedSetterStatement(t *testing.T)
 				Body: parseStatementsForContext(
 					"index = index + 1\n" +
 						"newValue = newValue + 1\n" +
-						"If newValue = 11 Then Err.Raise 751, \"property.let.retry\", \"retry indexed Property Let\"\n" +
+						"If newValue = 10 Then Err.Raise 751, \"property.let.retry\", \"retry indexed Property Let\"\n" +
 						"stored = newValue",
 				),
 			},
