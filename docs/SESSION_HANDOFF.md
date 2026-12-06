@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — nested active-handler propagation
+
+- Added `TestOuterHandlerReceivesErrorRaisedByNestedActiveHandler` in commit `0b727a69`.
+- Scenario: a leaf raises error 784; a middle procedure's enabled handler catches it; while that handler is active, it raises a second explicit error 785. The middle handler must not catch its own active-handler failure again. The caller's enabled, inactive handler must receive the second error.
+- Assertions cover handler invocation counts, `Err.Number`, `Err.Source`, `Err.Description`, `Resume Next` continuation, and complete call/execution-frame unwinding.
+- This directly follows the VBA rule that an error raised while a procedure's handler is active is returned to the caller; propagation continues until an enabled, inactive handler is found. References: https://learn.microsoft.com/en-us/office/vba/language/reference/user-interface-help/on-error-statement and MS-VBAL §5.4.4: https://learn.microsoft.com/en-us/openspecs/microsoft_general_purpose_programming_languages/ms-vbal/47b18690-3175-44d9-9de1-31629f0aacc7.
+- Validation pending: the GitHub Actions runner has previously returned failed jobs without step details. Do not interpret this test as executed until a successful run or usable logs are available.
+
+---
+
 ## 2026-12-06 continuation — GoTo -1 handler re-entry regression
 
 - Added `TestOnErrorGoToMinusOneAllowsSameHandlerToHandleNextError` in commit `b520bb4b`.
