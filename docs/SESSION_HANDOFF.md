@@ -3889,3 +3889,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 下一步：先执行 runtime ownership 聚焦测试，再执行 interpreter LValue cleanup / indexed Property ByRef panic-unwind，最后全量测试、Race Detector、Vet。
 
 - 对应测试提交 Actions run `47678766004`：Go 1.23 与 Windows native Automation 两个 Job 显示 failure，但 Jobs API 返回 `steps: null` 且无日志 URL，不能确认测试命令是否执行；当前修复仍未验证。
+
+
+## 2026-12-07 continuation — 部分 ObjectReferenceLease 纳入事务重试
+
+- `RetainObjectReference()` 允许返回 `(non-nil lease, error)`。旧实现直接调用 lease.Close；Close 失败会丢失 lease，无法重试。
+- 现已将非空部分 lease 注册到 `objectReferenceTransaction`，统一 rollback；失败的 lease 进入 `PendingObjectReferenceCleanup`。
+- 回归测试 `TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError` 验证初次 Release 失败、pending error 可提取、Retry 成功、成功后不重复释放。
+- 提交：runtime `f2105080e096353f5e7058fa8da8fd96ad34656f`；test `1af762da619039e4e3d63fec1f06b8b88252e7d4`；devlog `db09b539e73d4d576458fafc58cbfc76f46147ea`；status `cae7abcd7c2b8cc4284c1dcfdd06e6780e89df9d`。
+- 仍未执行 gofmt / go test / race / vet；本轮 Actions 结果需进一步确认。
+- 下一步：审查 retain panic、rollback panic 与 pending cleanup 接管边界；重点确认每条失败路径都不会丢失已获取的 Lease。
