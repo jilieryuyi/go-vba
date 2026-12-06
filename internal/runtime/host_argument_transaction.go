@@ -38,7 +38,9 @@ type HostArgumentTransactionReference interface {
 // Adapters should make Identity side-effect-free and safe to call during
 // preflight. Begin must establish a consistent snapshot or fail atomically.
 // If Begin returns both a non-nil transaction and an error, the caller closes
-// that partial handle exactly once and does not call Rollback.
+// that partial handle exactly once and does not call Rollback. If Begin panics,
+// no transaction handle can be transferred; the coordinator must clean up any
+// resources acquired before panicking. The caller converts the panic to an error.
 type HostArgumentTransactionCoordinator interface {
 	Identity() string
 	Begin(context.Context, string, []HostArgumentTransactionLocation) (HostArgumentTransaction, error)
