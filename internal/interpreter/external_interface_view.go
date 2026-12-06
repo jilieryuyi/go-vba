@@ -133,14 +133,11 @@ func (c *EvaluationContext) QueryExternalInterfaceByIdentity(value runtime.Varia
 	if !ok || !provider.ImplementsVBAType(definition.Name) {
 		return runtime.Variant{}, fmt.Errorf("%w: host object %T does not implement %s", ErrInvalidInterfaceImplementation, object, definition.Name)
 	}
-	identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider)
-	if !ok || strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(definition.Name)) != identityKey {
-		actual := ""
-		if ok {
-			actual = strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(definition.Name))
+	if identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
+		if actual := strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(definition.Name)); actual != "" && actual != identityKey {
+			return runtime.Variant{}, fmt.Errorf("%w: host object %T reports interface identity %q for %s, want %q",
+				ErrInvalidInterfaceImplementation, object, actual, definition.Name, identityKey)
 		}
-		return runtime.Variant{}, fmt.Errorf("%w: host object %T reports interface identity %q for %s, want %q",
-			ErrInvalidInterfaceImplementation, object, actual, definition.Name, identityKey)
 	}
 	return runtime.ObjectValue(&externalInterfaceView{
 		instance: object, interfaceName: definition.Name, identityKey: identityKey,
