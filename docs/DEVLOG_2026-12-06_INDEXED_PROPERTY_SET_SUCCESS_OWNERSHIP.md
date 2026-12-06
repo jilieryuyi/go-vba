@@ -109,3 +109,14 @@ balance. It also reads the factory property after recovery.
 Actions run `47663532989` failed before runner allocation on Linux and Windows
 (`runner_id=0`, `steps=[]`); no Go test command ran. The new scenario therefore
 remains unverified by execution.
+
+## Normal return after nested ByRef clearing of a getter temporary
+
+Added `TestIndexedPropertySetGetterTemporaryNestedByRefNormalReturn` in
+commit `7993c132aeab7e647de1482f6867ecd5dd0347fb`. This is the normal-return
+counterpart to the nested setter error-unwind regression: the indexed setter
+forwards an object-valued Property Get temporary to a nested ByRef helper,
+which sets its parameter to Nothing and returns normally. The test checks that
+the factory's backing field still returns an object, only source and backing
+field references remain after the call, and all references balance on context
+close.
