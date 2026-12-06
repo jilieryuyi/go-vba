@@ -2805,3 +2805,116 @@ func TestHostProcedureScalarCASPanicPreservesEarlierArrayCompensation(t *testing
 		t.Fatalf("scalar value = %d, want adapter-published value 6", got)
 	}
 }
+
+
+type failOnVersionedScalarCompareCallReference struct {
+	*versionedHostArgumentReference
+	failOnCall int
+	failErr error
+}
+
+func (r *failOnVersionedScalarCompareCallReference) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	if r.compareCalls+1 == r.failOnCall {
+		r.compareCalls++
+		return "", r.failErr
+	}
+	return r.versionedHostArgumentReference.CompareAndWrite(expected, value)
+}
+
+func TestHostProcedureMixedArrayScalarRollbackContinuesAfterScalarCompensationFailure(t *testing.T) {
+	const moduleName = "HostMixedArrayScalarRollbackFailure"
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := arrayValue.SetArrayAt([]int64{0}, runtime.Long(10)); err != nil {
+		t.Fatal(err)
+	}
+	array := &versionedHostArrayTestReference{
+		identity: "mixed-rollback-array",
+		value: arrayValue,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+		version: "v1",
+	}
+	rollbackFailure := errors.New("scalar compensation conflict")
+	second := &failOnVersionedScalarCompareCallReference{
+		versionedHostArgumentReference: &versionedHostArgumentReference{value: runtime.Long(20)},
+		failOnCall: 2,
+		failErr: errors.Join(ErrHostArgumentVersionConflict, rollbackFailure),
+	}
+	thirdPanic := errors.New("third scalar published then panicked")
+	third := &panicAfterVersionedScalarWriteReference{
+		versionedHostArgumentReference: &versionedHostArgumentReference{value: runtime.Long(30)},
+		panicValue: thirdPanic,
+	}
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "third", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "values(0) = values(0) + 1: second = second + 1: third = third + 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: array},
+		{Value: runtime.Long(20), Reference: second},
+		{Value: runtime.Long(30), Reference: third},
+	})
+	if invokeErr == nil {
+		t.Fatal("expected third scalar CAS panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(invokeErr, &writeErr) || writeErr.InputIndex != 3 {
+		t.Fatalf("write error = %#v, want primary failure at third argument", writeErr)
+	}
+	if !errors.Is(invokeErr, thirdPanic) || !errors.Is(invokeErr, rollbackFailure) {
+		t.Fatalf("aggregate error lost primary panic or scalar compensation failure: %v", invokeErr)
+	}
+	if len(writeErr.RollbackErrors) != 2 {
+		t.Fatalf("rollback errors = %#v, want uncertain third scalar plus failed second scalar compensation", writeErr.RollbackErrors)
+	}
+	if got := []int{writeErr.RollbackErrors[0].InputIndex, writeErr.RollbackErrors[1].InputIndex}; !reflect.DeepEqual(got, []int{3, 2}) {
+		t.Fatalf("rollback error order = %v, want reverse commit order [3 2]", got)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("unknown third scalar and failed second scalar compensation must mark storage inconsistent")
+	}
+
+	// A failed scalar compensation must not short-circuit restoration of the
+	// earlier array. The array must use its post-commit version token.
+	if array.compareCalls != 2 || array.version != "v1-next-next" {
+		t.Fatalf("array CAS/version = %d/%q, want commit plus compensation", array.compareCalls, array.version)
+	}
+	arrayBounds, boundsErr := array.value.ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(arrayBounds, bounds) {
+		t.Fatalf("array bounds after compensation = %#v, %v; want original %#v", arrayBounds, boundsErr, bounds)
+	}
+	arrayElement, readErr := array.value.ArrayAt([]int64{0})
+	if readErr != nil {
+		t.Fatalf("read compensated array: %v", readErr)
+	}
+	if got, _ := arrayElement.Int64(); got != 10 {
+		t.Fatalf("array value after compensation = %d, want 10", got)
+	}
+	if second.compareCalls != 2 || second.writes != 1 {
+		t.Fatalf("second scalar CAS/writes = %d/%d, want successful commit and failed compensation", second.compareCalls, second.writes)
+	}
+	if got, _ := second.value.Int64(); got != 21 {
+		t.Fatalf("second scalar after failed compensation = %d, want committed value 21", got)
+	}
+	if third.compareCalls != 1 || third.writes != 1 {
+		t.Fatalf("third scalar CAS/writes = %d/%d, want one unknown publication", third.compareCalls, third.writes)
+	}
+	if got, _ := third.value.Int64(); got != 31 {
+		t.Fatalf("third scalar after unknown commit = %d, want published value 31", got)
+	}
+}
