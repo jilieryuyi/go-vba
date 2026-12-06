@@ -328,6 +328,39 @@ func projectQualifiedCallPath(expression ast.Expression) (aliases []string, modu
 	return aliases, parts[len(parts)-1], procedure.Name, true
 }
 
+// NewReferencedClassInstance constructs a class declared by a referenced
+// project. The instance is created by the owning project's EvaluationContext,
+// not by the consumer, so its fields, Static locals, lifecycle handlers, and
+// procedure execution retain the declaration project's runtime scope.
+func (c *EvaluationContext) NewReferencedClassInstance(aliases []string, className string) (runtime.Variant, error) {
+	if c == nil || len(aliases) == 0 || strings.TrimSpace(className) == "" {
+		return runtime.Variant{}, fmt.Errorf("%w: referenced Class construction requires an alias path and class name", ErrUnsupportedStatement)
+	}
+	if err := c.ensureOpen(); err != nil {
+		return runtime.Variant{}, err
+	}
+	target, err := c.resolveReferencedProjectPath(aliases)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if err := target.ensureOpen(); err != nil {
+		return runtime.Variant{}, err
+	}
+	definition := target.classes[normalizeIdentifier(className)]
+	if definition == nil || definition.module == nil {
+		return runtime.Variant{}, fmt.Errorf("%w: class %s in referenced project %s", ErrUnknownProcedure, className, target.projectIdentity)
+	}
+	if definition.options.PrivateModule {
+		return runtime.Variant{}, fmt.Errorf("%w: class %s is Option Private Module", ErrMemberNotAccessible, className)
+	}
+	if definition.projectIdentity != "" && target.projectIdentity != "" &&
+		!strings.EqualFold(definition.projectIdentity, target.projectIdentity) {
+		return runtime.Variant{}, fmt.Errorf("%w: class %s belongs to project %q, runtime context is %q",
+			ErrSemanticBindingMismatch, className, definition.projectIdentity, target.projectIdentity)
+	}
+	return target.newClassInstanceDefinition(definition)
+}
+
 // InvokeReferencedPublicProcedure routes a fully qualified project-reference
 // call through the registered alias while keeping execution in the target
 // project's own EvaluationContext.
