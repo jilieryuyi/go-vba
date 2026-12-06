@@ -1226,3 +1226,42 @@ func TestNativeIDispatchInvokeFixtureReturnsNullDispatchAsNothing(t *testing.T) 
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
 }
+
+
+func TestNativeAutomationDispatchReferenceAddRefFailureDoesNotTransferOwnership(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	originalAddRef := nativeCOMAddRefCall
+	defer func() { nativeCOMAddRefCall = originalAddRef }()
+	nativeCOMAddRefCall = func(function, receiver uintptr) uintptr {
+		if receiver != pointer {
+			t.Fatalf("AddRef receiver=%#x, want fixture %#x", receiver, pointer)
+		}
+		return 0
+	}
+	if _, err := NewNativeAutomationDispatchReference(pointer); err == nil || !strings.Contains(err.Error(), "AddRef returned zero") {
+		t.Fatalf("constructor error=%v, want AddRef returned zero", err)
+	}
+	if object.references != 1 {
+		t.Fatalf("references after failed constructor AddRef=%d, want 1", object.references)
+	}
+
+	// Model an already-owned reference for Adopt; a failed duplication must
+	// leave that reference intact and must not mutate the wrapper's pointer.
+	object.references++
+	adopted, err := AdoptNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	if _, err := adopted.AddRefPointer(); err == nil || !strings.Contains(err.Error(), "AddRef returned zero") {
+		t.Fatalf("AddRefPointer error=%v, want AddRef returned zero", err)
+	}
+	if adopted.Pointer() != pointer || object.references != 2 {
+		t.Fatalf("after failed AddRefPointer: pointer=%#x refs=%d, want pointer %#x refs=2", adopted.Pointer(), object.references, pointer)
+	}
+	if err := adopted.Close(); err != nil { t.Fatalf("close adopted reference: %v", err) }
+	if object.references != 1 {
+		t.Fatalf("references after closing original adopted ownership=%d, want 1", object.references)
+	}
+	runtime.KeepAlive(adopted)
+	runtime.KeepAlive(object)
+}
