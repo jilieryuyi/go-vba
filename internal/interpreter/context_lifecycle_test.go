@@ -334,3 +334,90 @@ func TestContextCloseUsesStableSnapshotWhenTerminationReleasesPeer(t *testing.T)
 		t.Fatalf("Class_Terminate calls = %d, want 2", terminationCalls)
 	}
 }
+
+func TestClassInstanceObjectReferencesDisposeAfterLastOwnedLease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	if err := ctx.RegisterBuiltinFunction("MarkReferenceTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ReferenceCountedClass",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("MarkReferenceTermination()")},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ReferenceCountedClass"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, _ := value.Object()
+	instance := object.(*classInstance)
+
+	first, err := runtime.CloneOwnedObjectReferences(value)
+	if err != nil { t.Fatal(err) }
+	second, err := runtime.CloneOwnedObjectReferences(value)
+	if err != nil {
+		_ = runtime.CloseOwnedObjectReferences(first)
+		t.Fatal(err)
+	}
+	if instance.references != 2 {
+		t.Fatalf("owned reference count = %d, want 2", instance.references)
+	}
+	if err := runtime.CloseOwnedObjectReferences(first); err != nil { t.Fatal(err) }
+	if instance.references != 1 || instance.disposed || terminationCalls != 0 {
+		t.Fatal("releasing one of two references disposed the shared object")
+	}
+	if err := runtime.CloseOwnedObjectReferences(second); err != nil { t.Fatal(err) }
+	if !instance.disposed || instance.references != 0 || terminationCalls != 1 {
+		t.Fatalf("last release: disposed=%v refs=%d termination calls=%d", instance.disposed, instance.references, terminationCalls)
+	}
+	if err := runtime.CloseOwnedObjectReferences(second); err != nil {
+		t.Fatalf("idempotent lease close: %v", err)
+	}
+	if terminationCalls != 1 { t.Fatalf("Class_Terminate calls = %d, want 1", terminationCalls) }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestClassInstanceReferenceLeaseRetriesFailedFinalDisposal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	if err := ctx.RegisterBuiltinFunction("MarkReferenceRetryTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ReferenceRetryClass",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("MarkReferenceRetryTermination()")},
+		},
+	}); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New ReferenceRetryClass"))
+	if err != nil { t.Fatal(err) }
+	object, _ := value.Object()
+	instance := object.(*classInstance)
+	state := &environmentOwnedObjectState{failNext: 1}
+	if err := instance.fields.Declare("owned", runtime.ObjectValue(&environmentOwnedObject{state: state}), false); err != nil { t.Fatal(err) }
+	owned, err := runtime.CloneOwnedObjectReferences(value)
+	if err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(owned); err == nil {
+		t.Fatal("expected injected final-disposal failure")
+	}
+	if instance.references != 0 || instance.disposed || terminationCalls != 1 {
+		t.Fatalf("failed disposal state: refs=%d disposed=%v terminate=%d", instance.references, instance.disposed, terminationCalls)
+	}
+	if err := runtime.CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("retry same lease: %v", err)
+	}
+	if !instance.disposed || state.releases != 1 || terminationCalls != 1 {
+		t.Fatal("lease retry did not finish disposal exactly once")
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
