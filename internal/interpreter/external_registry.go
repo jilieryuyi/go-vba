@@ -274,9 +274,9 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 		}
 	}
 	trailingConsumed := false
-	slotCleanupInstalled := false
+	trailingDetached := false
 	defer func() {
-		if !trailingConsumed && !slotCleanupInstalled {
+		if !trailingConsumed && trailingDetached {
 			resultErr = errors.Join(resultErr, c.closeTemporaryVariants(trailingOwned))
 		}
 	}()
@@ -295,7 +295,6 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnsupportedArgument, err)
 	}
-	slotCleanupInstalled = true
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			_ = c.closeTemporaryVariants(externalSlotTemporaryValues(slots))
@@ -317,6 +316,16 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 			sourceParameters[sourceIndex] = parameterIndex
 		}
 	}
+	// Detach transferred trailing inputs from the bound slots. From this
+	// point the outer defer owns those originals, while slot cleanup owns only
+	// independently cloned values installed below.
+	for sourceIndex := len(arguments); sourceIndex < len(shape); sourceIndex++ {
+		parameterIndex := sourceParameters[sourceIndex]
+		if parameterIndex >= 0 && parameterIndex < len(slots) {
+			slots[parameterIndex].Value = runtime.Empty()
+		}
+	}
+	trailingDetached = true
 	variadicOffsets := make([]int, len(slots))
 	// Evaluate in source order to preserve VBA expression side effects while
 	// writing each result directly into its final parameter slot.
