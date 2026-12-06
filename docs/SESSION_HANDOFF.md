@@ -1584,3 +1584,8 @@ Next:
 - Interface/dispatch `BaseType` now honors `BaseTypeLibrary`, resolves cross-library bases through the same helper, and stores both the readable base name and canonical base identity.
 - Added `TestRegisteredExternalMemberResolvesQualifiedCrossLibraryBaseType` to verify the identity-keyed and legacy inheritance edges.
 - Commits: `86641829`, `d3a2704d`, `459ab17e`.
+
+### CI observation for cross-library base resolution
+
+- Workflow run `47589957144` (run 9307) completed with failures in both Windows native Automation and Go test jobs.
+- GitHub returned neither step summaries nor downloadable job logs. The cause cannot be determined from available diagnostics; this batch remains unverified.
