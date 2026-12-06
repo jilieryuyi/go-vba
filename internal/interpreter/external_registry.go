@@ -556,16 +556,21 @@ func (c *EvaluationContext) projectExternalDispatchResult(value runtime.Variant,
 	}
 	if libraryIdentity != nil && libraryIdentity.Key() != bound.TypeIdentity.Library.Key() {
 		// Cross-library projection must be confirmed by the host for this
-		// particular interface. A coclass identity or a same-named interface
-		// from another library is not sufficient evidence.
-		provider, ok := object.(ExternalInterfaceTypeIdentityProvider)
-		if !ok {
+		// particular interface. Prefer exact identity membership because
+		// name-only providers cannot distinguish same-named interfaces.
+		if provider, ok := object.(ExternalInterfaceIdentityMembershipProvider); ok {
+			if !provider.ImplementsVBAInterfaceIdentity(identityKey) {
+				return value, fmt.Errorf("%w: host object %T does not implement returned interface identity %q",
+					ErrInvalidInterfaceImplementation, object, identityKey)
+				}
+		} else if provider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
+			if actual := strings.TrimSpace(provider.VBAInterfaceTypeIdentity(definition.Name)); actual != identityKey {
+				return value, fmt.Errorf("%w: host object %T reports interface identity %q for %s, want %q",
+					ErrInvalidInterfaceImplementation, object, actual, definition.Name, identityKey)
+			}
+		} else {
 			return value, fmt.Errorf("%w: host object %T does not expose the identity of returned interface %s",
 				ErrInvalidInterfaceImplementation, object, definition.Name)
-		}
-		if actual := strings.TrimSpace(provider.VBAInterfaceTypeIdentity(definition.Name)); actual != identityKey {
-			return value, fmt.Errorf("%w: host object %T reports interface identity %q for %s, want %q",
-				ErrInvalidInterfaceImplementation, object, actual, definition.Name, identityKey)
 		}
 	}
 	if identityKey != "" {
