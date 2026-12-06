@@ -40,3 +40,11 @@ GitHub Actions runner allocation has repeatedly failed before any job steps star
 - The graph validator now rejects unknown storage-kind values and validates both cycle collections.
 - This classification is intentionally conservative: unresolved array descriptors are marked unknown and excluded from layout-cycle claims rather than guessed.
 - CI has not yet run any test steps; recent workflow jobs fail before runner allocation. The new tests are added but remain unverified by Go execution.
+
+
+## Fixed-array layout regression
+
+- Added a regression case for a UDT containing a fixed array of its own type.
+- The test verifies that the field is classified as `UDTFieldStorageFixedArray` and that the edge participates in inline layout cycle detection.
+- Together with the dynamic-array and scalar-field cases, the tests now distinguish the three storage forms that are currently inferable from the AST.
+- Go execution remains unverified because the repository's latest Actions jobs have been failing before runner allocation; do not interpret the test source as a passing run.
