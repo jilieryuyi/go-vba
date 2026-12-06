@@ -199,3 +199,53 @@ func TestResumeLabelInsideGoSubPreservesReturnAddress(t *testing.T) {
 		t.Fatal("handler should be inactive after Resume <label>")
 	}
 }
+
+
+// A second fault after Resume Next must re-enter the procedure handler without
+// consuming the pending GoSub frame. The eventual Return still belongs to the
+// original GoSub target.
+func TestHandlerReentryInsideGoSubPreservesReturnAddress(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"handlerCount": true, "afterFirst": true, "afterSecond": true,
+		"afterGoSub": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Worker\n" +
+			"afterGoSub = 4\n" +
+			"GoTo Finished\n" +
+			"Worker:\n" +
+			"Err.Raise 711, \"gosub.first\", \"first failure\"\n" +
+			"afterFirst = 1\n" +
+			"Err.Raise 712, \"gosub.second\", \"second failure\"\n" +
+			"afterSecond = 2\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"handlerCount = handlerCount + 1\n" +
+			"Resume Next\n" +
+			"Finished:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("handler re-entry inside GoSub should recover both failures: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handlerCount": 2, "afterFirst": 1,
+		"afterSecond": 2, "afterGoSub": 4,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler should be inactive after the final Resume Next")
+	}
+}
