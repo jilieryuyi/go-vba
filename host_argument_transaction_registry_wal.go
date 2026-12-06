@@ -10,11 +10,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 )
 
 const (
 	hostArgumentTransactionRegistryWALVersion uint32 = 1
+	hostArgumentTransactionRegistryWALSnapshotVersion uint32 = 1
 	hostArgumentTransactionRegistryWALMaxFrame = 16 << 20
 )
 
@@ -44,6 +46,7 @@ type HostArgumentTransactionRegistryWALEntry struct {
 type HostArgumentTransactionRegistryWAL struct {
 	mu sync.Mutex
 	path string
+	snapshotPath string
 	file *os.File
 	lock *sync.Mutex
 	sequence uint64
@@ -79,7 +82,7 @@ func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransacti
 		_ = file.Close()
 		return nil, fmt.Errorf("govba: set transaction WAL permissions: %w", err)
 	}
-	wal := &HostArgumentTransactionRegistryWAL{path:absolute, file:file, lock:lock}
+	wal := &HostArgumentTransactionRegistryWAL{path:absolute, snapshotPath:absolute + ".snapshot", file:file, lock:lock}
 	if err := wal.replayAndRepairTail(); err != nil {
 		_ = file.Close()
 		return nil, err
