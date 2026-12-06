@@ -40,7 +40,7 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 		Modules:         make(map[string]*Scope),
 		Procedures:      make(map[*ast.ProcedureDeclaration]*Scope),
 		Types:           make(map[*ast.UserTypeDeclaration]*Scope),
-	\tModuleOptions:   make(map[string]ModuleOptions),
+		ModuleOptions:   make(map[string]ModuleOptions),
 	}
 	result.TypeLibraries.Parent = result.Project
 	seenExternalNames := make(map[string]bool)
@@ -112,8 +112,8 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 			continue
 		}
 		options, _ := AnalyzeModuleOptions(module.Syntax)
-	\tresult.ModuleOptions[normalizeName(module.Name)] = options
-	\tmoduleKind := ModuleSymbol
+		result.ModuleOptions[normalizeName(module.Name)] = options
+		moduleKind := ModuleSymbol
 		if module.Class != nil {
 			moduleKind = ClassSymbol
 		}
