@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -62,7 +63,7 @@ func nativeFixtureQueryInterface(this, iid, result uintptr) uintptr {
 		return nativeFixtureENoInterface
 	}
 	object := nativeFixtureObject(this)
-	object.references++
+	atomic.AddUint32(&object.references, 1)
 	*(*uintptr)(unsafe.Pointer(result)) = this
 	return nativeFixtureSOK
 }
@@ -96,12 +97,12 @@ func newNativeAutomationUnknownFixture(state *nativeAutomationDispatchFixtureSta
 func nativeFixtureAddRef(this uintptr) uintptr {
 	object := nativeFixtureObject(this)
 	object.references++
-	return uintptr(object.references)
+	return uintptr(atomic.LoadUint32(&object.references))
 }
 
 func nativeFixtureRelease(this uintptr) uintptr {
 	object := nativeFixtureObject(this)
-	if object.references > 0 { object.references-- }
+	if object.references > 0 { atomic.AddUint32(&object.references, ^uint32(0)) }
 	return uintptr(object.references)
 }
 
@@ -1868,6 +1869,98 @@ func TestNativeAutomationGenericInterfaceReferenceQueryAfterCloseFails(t *testin
 	}
 	if got := object.references; got != before { t.Fatalf("references changed after closed query: got %d, want %d", got, before) }
 	if err := dispatch.Close(); err != nil { t.Fatal(err) }
+	runtime.KeepAlive(generic)
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
+// Concurrent QueryInterface and Close must serialize on the wrapper. Each
+// successful query owns one independent reference and must be released once.
+func TestNativeAutomationGenericInterfaceReferenceConcurrentQueryAndClose(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	dispatch, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	customIID := NativeAutomationInterfaceID{
+		Data1: 0x12345678, Data2: 0x9abc, Data3: 0xdef0,
+		Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8},
+	}
+	generic, err := dispatch.QueryInterface(customIID)
+	if err != nil { t.Fatalf("initial QueryInterface: %v", err) }
+
+	const workers = 32
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			queried, queryErr := generic.QueryInterface(customIID)
+			if queryErr != nil {
+				// Close may win the race; the only acceptable failure is the
+				// wrapper's closed-state rejection.
+				if !strings.Contains(queryErr.Error(), "closed") {
+					errs <- queryErr
+				}
+				return
+			}
+			if closeErr := queried.Close(); closeErr != nil { errs <- closeErr }
+		}()
+	}
+	close(start)
+	if err := generic.Close(); err != nil { t.Fatalf("concurrent Close: %v", err) }
+	wg.Wait()
+	close(errs)
+	for err := range errs { t.Errorf("concurrent query/release: %v", err) }
+	if got := atomic.LoadUint32(&object.references); got != 2 {
+		t.Fatalf("references after generic close and concurrent queries = %d, want source+fixture = 2", got)
+	}
+	if err := dispatch.Close(); err != nil { t.Fatalf("source Close: %v", err) }
+	if got := atomic.LoadUint32(&object.references); got != 1 {
+		t.Fatalf("final references = %d, want fixture baseline 1", got)
+	}
+	runtime.KeepAlive(generic)
+	runtime.KeepAlive(dispatch)
+	runtime.KeepAlive(object)
+}
+
+// Multiple simultaneous Close calls must release the generic wrapper's one
+// owned COM reference exactly once.
+func TestNativeAutomationGenericInterfaceReferenceConcurrentCloseIsIdempotent(t *testing.T) {
+	object := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{})
+	pointer := uintptr(unsafe.Pointer(object))
+	defer nativeAutomationDispatchFixtureStates.Delete(pointer)
+	dispatch, err := NewNativeAutomationDispatchReference(pointer)
+	if err != nil { t.Fatal(err) }
+	generic, err := dispatch.QueryInterface(NativeAutomationInterfaceID{Data1: 0x12345678})
+	if err != nil { t.Fatalf("QueryInterface: %v", err) }
+
+	const workers = 32
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			if err := generic.Close(); err != nil { errs <- err }
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs { t.Errorf("concurrent Close: %v", err) }
+	if got := atomic.LoadUint32(&object.references); got != 2 {
+		t.Fatalf("references after concurrent Close = %d, want 2", got)
+	}
+	if err := dispatch.Close(); err != nil { t.Fatalf("source Close: %v", err) }
+	if got := atomic.LoadUint32(&object.references); got != 1 {
+		t.Fatalf("final references = %d, want fixture baseline 1", got)
+	}
 	runtime.KeepAlive(generic)
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
