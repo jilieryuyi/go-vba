@@ -22,6 +22,7 @@ type cacheLoad struct {
 	done    chan struct{}
 	epoch   uint64
 	version uint64
+	waiters int
 	library *Library
 	err     error
 }
@@ -38,8 +39,9 @@ func NewCachingProvider(source Provider) *CachingProvider {
 
 // LoadTypeLibrary implements Provider. Successful, structurally valid snapshots
 // are cached; errors and invalid snapshots are never cached. Concurrent cache
-// misses may perform duplicate source loads, but all returned snapshots remain
-// independent and cache publication is protected against concurrent invalidation.
+// misses for the same identity and cache generation share one source load.
+// Returned snapshots remain independent; publication is protected against
+// concurrent invalidation.
 func (p *CachingProvider) LoadTypeLibrary(ctx context.Context, identity Identity) (*Library, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("type library cache: context is nil")
@@ -66,6 +68,7 @@ func (p *CachingProvider) LoadTypeLibrary(ctx context.Context, identity Identity
 	epoch := p.epoch
 	version := p.versions[key]
 	if flight := p.flights[key]; flight != nil && flight.epoch == epoch && flight.version == version {
+		flight.waiters++
 		p.mu.Unlock()
 		select {
 		case <-ctx.Done():
