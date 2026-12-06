@@ -135,9 +135,13 @@ func TestImplementedInterfaceIdentityIsProjectScoped(t *testing.T) {
 		if err := ctx.RegisterClassModuleWithIdentity(projectIdentity, implementation); err != nil {
 			t.Fatalf("register %s implementation: %v", projectIdentity, err)
 		}
-		instance, err := ctx.NewClassInstance("SharedContractImplementation")
+		value, err := ctx.NewClassInstanceByIdentity(projectIdentity, "SharedContractImplementation")
 		if err != nil {
 			t.Fatalf("construct %s implementation: %v", projectIdentity, err)
+		}
+		instance, err := value.Object()
+		if err != nil {
+			t.Fatalf("read %s implementation object: %v", projectIdentity, err)
 		}
 		classObject, ok := instance.(*classInstance)
 		if !ok {
