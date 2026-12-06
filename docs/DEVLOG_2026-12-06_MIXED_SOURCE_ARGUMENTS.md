@@ -50,3 +50,10 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - Added `TestExternalMixedPositionalNamedByRefAliasesShareIdentityAcrossOptionalHole` in `internal/interpreter/external_registry_test.go` (commit `ffd2e245`). It passes one caller variable through a positional ByRef parameter and a later named ByRef parameter, with an omitted Optional middle slot.
 - The dispatch host asserts both references expose the same `DispatchReferenceIdentity`, writes through the first reference, reads the updated value through the second, then writes again. The test verifies the Missing slot remains in declaration order and the caller variable receives the final aliased write.
 - Workflow lookup for this commit had not returned a run at record time; no local Go test was executed. Keep this test unverified until a runner or local Go toolchain provides results.
+
+
+## Multiple Optional holes in a parsed Automation call
+
+- Added `TestExternalMultipleOptionalHolesPreserveNamedTrailingArgument` in `internal/interpreter/external_registry_test.go` (commit `f8a39019`). The parsed call `host.Combine(, , last:=NextValue())` omits two leading Optional Variant parameters and supplies the required trailing parameter by name.
+- Assertions cover three declaration-order dispatch slots, both Missing/Optional flags with no references, the named trailing Long value, and exactly-once evaluation of the supplied expression.
+- No local Go test was executed. Workflow lookup for this commit returned no run at record time; keep this regression unverified.
