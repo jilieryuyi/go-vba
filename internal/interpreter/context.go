@@ -4665,6 +4665,10 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 }
 
 func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
+	return c.executeDoWithGoSubCursor(statement, nil)
+}
+
+func (c *EvaluationContext) executeDoWithGoSubCursor(statement *ast.DoStatement, cursor *goSubFrameCursor) error {
 	if statement == nil {
 		return ErrUnsupportedStatement
 	}
@@ -4675,8 +4679,8 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 				// A precondition fault occurs before this iteration's body.
 				// Resume retries the condition; Resume Next skips the Do
 				// statement. Do not re-enter executeDo and evaluate it twice.
-				var resumePreCondition func(skipFault bool) error
-				resumePreCondition = func(skipFault bool) error {
+				var resumePreCondition func(skipFault bool, cursor *goSubFrameCursor) error
+				resumePreCondition = func(skipFault bool, cursor *goSubFrameCursor) error {
 					if skipFault {
 						return nil
 					}
@@ -4691,7 +4695,7 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 					if !retried {
 						return nil
 					}
-					return c.executeDoIteration(statement)
+					return c.executeDoIterationWithGoSubCursor(statement, cursor)
 				}
 				c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumePreCondition(skipFault, cursor) })
 				return err
@@ -4703,7 +4707,7 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 				return nil
 			}
 		}
-		if err := c.executeDoIteration(statement); err != nil {
+		if err := c.executeDoIterationWithGoSubCursor(statement, cursor); err != nil {
 			return err
 		}
 	}
@@ -4713,7 +4717,11 @@ func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
 // succeeded. Keeping this separate lets Resume retry a failed precondition
 // without evaluating it twice or replaying earlier loop work.
 func (c *EvaluationContext) executeDoIteration(statement *ast.DoStatement) error {
-	if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, true, func() error {
+	return c.executeDoIterationWithGoSubCursor(statement, nil)
+}
+
+func (c *EvaluationContext) executeDoIterationWithGoSubCursor(statement *ast.DoStatement, cursor *goSubFrameCursor) error {
+	if err := c.executeResumableLoopBody(statement.Body, ast.ExitDo, true, cursor, func(cursor *goSubFrameCursor) error {
 		if statement.PostCondition != nil {
 			matched, conditionErr := c.evaluateLoopCondition(statement.PostCondition)
 			if conditionErr != nil {
@@ -4726,7 +4734,7 @@ func (c *EvaluationContext) executeDoIteration(statement *ast.DoStatement) error
 				return nil
 			}
 		}
-		return c.executeDo(statement)
+		return c.executeDoWithGoSubCursor(statement, cursor)
 	}); err != nil {
 		return err
 	}
@@ -4738,8 +4746,8 @@ func (c *EvaluationContext) executeDoIteration(statement *ast.DoStatement) error
 			// postcondition, not restart the whole Do statement and execute
 			// the body a second time. Resume Next treats the failed
 			// postcondition as skipped and leaves the loop.
-			var resumePostCondition func(skipFault bool) error
-			resumePostCondition = func(skipFault bool) error {
+			var resumePostCondition func(skipFault bool, cursor *goSubFrameCursor) error
+			resumePostCondition = func(skipFault bool, cursor *goSubFrameCursor) error {
 				if skipFault {
 					return nil
 				}
@@ -4754,7 +4762,7 @@ func (c *EvaluationContext) executeDoIteration(statement *ast.DoStatement) error
 				if !retried {
 					return nil
 				}
-				return c.executeDo(statement)
+				return c.executeDoWithGoSubCursor(statement, cursor)
 			}
 			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumePostCondition(skipFault, cursor) })
 			return err
@@ -4782,6 +4790,10 @@ func (c *EvaluationContext) evaluateLoopCondition(expression ast.Expression) (bo
 }
 
 func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
+	return c.executeWhileWithGoSubCursor(statement, nil)
+}
+
+func (c *EvaluationContext) executeWhileWithGoSubCursor(statement *ast.WhileStatement, cursor *goSubFrameCursor) error {
 	if statement == nil || statement.Condition == nil {
 		return ErrUnsupportedStatement
 	}
@@ -4791,8 +4803,8 @@ func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 			// The condition is evaluated before the body. Resume retries only
 			// this condition; Resume Next skips the While statement instead of
 			// entering the body with a fabricated truth value.
-			var resumeCondition func(skipFault bool) error
-			resumeCondition = func(skipFault bool) error {
+			var resumeCondition func(skipFault bool, cursor *goSubFrameCursor) error
+			resumeCondition = func(skipFault bool, cursor *goSubFrameCursor) error {
 				if skipFault {
 					return nil
 				}
@@ -4806,7 +4818,7 @@ func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 				if !retried {
 					return nil
 				}
-				return c.executeWhileIteration(statement)
+				return c.executeWhileIterationWithGoSubCursor(statement, cursor)
 			}
 			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error { return resumeCondition(skipFault, cursor) })
 			return err
@@ -4814,7 +4826,7 @@ func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 		if !matched {
 			return nil
 		}
-		if err := c.executeWhileIteration(statement); err != nil {
+		if err := c.executeWhileIterationWithGoSubCursor(statement, cursor); err != nil {
 			return err
 		}
 	}
@@ -4824,8 +4836,12 @@ func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
 // Keeping condition evaluation outside this helper lets Resume retry a
 // failing condition without replaying an already completed body.
 func (c *EvaluationContext) executeWhileIteration(statement *ast.WhileStatement) error {
-	return c.executeResumableLoopBody(statement.Body, ast.ExitDo, false, func() error {
-		return c.executeWhile(statement)
+	return c.executeWhileIterationWithGoSubCursor(statement, nil)
+}
+
+func (c *EvaluationContext) executeWhileIterationWithGoSubCursor(statement *ast.WhileStatement, cursor *goSubFrameCursor) error {
+	return c.executeResumableLoopBody(statement.Body, ast.ExitDo, false, cursor, func(cursor *goSubFrameCursor) error {
+		return c.executeWhileWithGoSubCursor(statement, cursor)
 	})
 }
 
