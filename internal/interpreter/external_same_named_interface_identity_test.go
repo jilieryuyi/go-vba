@@ -139,3 +139,17 @@ func TestQuerySameNamedExternalInterfaceRequiresIdentityEvidence(t *testing.T) {
 		t.Fatal("identity query accepted a name-only host for an ambiguous interface name")
 	}
 }
+
+func TestValidateExternalObjectBaseIdentityGraphDetectsCyclesAcrossSameNamedInterfaces(t *testing.T) {
+	libraryA := typelib.Identity{GUID: "{CYCLE-LIB-A}", Version: "1.0", LCID: "0"}
+	libraryB := typelib.Identity{GUID: "{CYCLE-LIB-B}", Version: "1.0", LCID: "0"}
+	identityA := (typelib.TypeIdentity{Library: libraryA, GUID: "{CYCLE-IID-A}", Name: "IShared", Kind: typelib.KindDispatch}).Key()
+	identityB := (typelib.TypeIdentity{Library: libraryB, GUID: "{CYCLE-IID-B}", Name: "IShared", Kind: typelib.KindDispatch}).Key()
+	err := validateExternalObjectBaseIdentityGraph(nil, []pendingExternalObjectType{
+		{identityKey: identityA, baseIdentity: identityB},
+		{identityKey: identityB, baseIdentity: identityA},
+	})
+	if err == nil {
+		t.Fatal("identity graph accepted a cross-library inheritance cycle")
+	}
+}
