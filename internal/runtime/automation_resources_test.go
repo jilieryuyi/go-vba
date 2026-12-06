@@ -678,3 +678,48 @@ func TestAutomationResourceScopeRetainsLateRegistrationAfterPanic(t *testing.T) 
 		t.Fatalf("attempts=%d pending=%d, want 2 and 0", attempts, len(scope.resources))
 	}
 }
+
+
+func TestAutomationResourceTransferChainKeepsSingleCleanupOwner(t *testing.T) {
+	var source, middle, destination AutomationResourceScope
+	var cleanupCalls int
+	resource, err := source.Own(func() error {
+		cleanupCalls++
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := resource.TransferTo(&middle); err != nil {
+		t.Fatal(err)
+	}
+	// Repeating a transfer to the current owner is idempotent and must not
+	// append a duplicate cleanup registration.
+	if err := resource.TransferTo(&middle); err != nil {
+		t.Fatal(err)
+	}
+	if err := resource.TransferTo(&destination); err != nil {
+		t.Fatal(err)
+	}
+	if err := source.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := middle.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if cleanupCalls != 0 {
+		t.Fatalf("cleanup ran from a former owner: %d calls", cleanupCalls)
+	}
+	if err := destination.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if cleanupCalls != 1 {
+		t.Fatalf("destination cleanup calls = %d, want exactly 1", cleanupCalls)
+	}
+	if err := destination.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if cleanupCalls != 1 {
+		t.Fatalf("repeated destination close ran cleanup again: %d", cleanupCalls)
+	}
+}
