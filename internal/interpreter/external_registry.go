@@ -386,12 +386,10 @@ func (c *EvaluationContext) evaluateExternalArgumentSlotsWithTrailing(arguments 
 			if retainErr != nil {
 				return nil, fmt.Errorf("retain trailing external argument %d: %w", sourceIndex-len(arguments)+1, retainErr)
 			}
-			if sourceCloseErr := c.closeTemporaryVariants([]runtime.Variant{variant}); sourceCloseErr != nil {
-				return nil, errors.Join(
-					fmt.Errorf("release trailing external argument %d: %w", sourceIndex-len(arguments)+1, sourceCloseErr),
-					c.closeTemporaryVariants([]runtime.Variant{ownedValue}),
-				)
-			}
+			// The trailing value is borrowed from the caller. Snapshot it for
+			// the dispatch slot, but never consume the caller's ownership here.
+			// The caller that created an owned temporary remains responsible for
+			// closing that temporary after this binding operation returns.
 			trailingValue = ownedValue
 		}
 		slots[parameterIndex].Value = trailingValue
@@ -876,11 +874,24 @@ func (c *EvaluationContext) assignRegisteredExternalSlots(
 	value runtime.Variant,
 ) (bool, error) {
 	valueParameter, err := externalPropertyValueParameter(bound)
-	if err != nil { return true, err }
+	if err != nil {
+		return true, err
+	}
+	// writeValue may pass a borrowed Environment value. Give the trailing
+	// setter slot an independent owner before the binding helper snapshots it.
+	ownedValue, err := runtime.CloneOwnedObjectReferences(value)
+	if err != nil {
+		return true, fmt.Errorf("retain external setter value: %w", err)
+	}
+	defer func() {
+		_ = c.closeTemporaryVariants([]runtime.Variant{ownedValue})
+	}()
 	slots, err := c.evaluateExternalArgumentSlotsWithTrailing(arguments, bound, []semantic.ExternalArgument{{
-		Name: valueParameter, Value: value,
+		Name: valueParameter, Value: ownedValue,
 	}})
-	if err != nil { return true, err }
+	if err != nil {
+		return true, err
+	}
 	_, handled, err := c.invokeBoundExternalSlots(object, bound, slots)
 	return handled, err
 }
