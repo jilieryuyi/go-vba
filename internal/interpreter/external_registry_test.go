@@ -4678,7 +4678,6 @@ func TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers(t 
 				}
 				return ctx.registerExternalTypeLibraries([]*typelib.Library{second})
 			},
-			},
 		},
 	} {
 		t.Run(register.name, func(t *testing.T) {
@@ -4686,21 +4685,21 @@ func TestRegisterSameNamedInterfacesAcrossLibrariesKeepsIdentityScopedMembers(t 
 			if err := register.run(ctx); err != nil {
 				t.Fatalf("register same-named interfaces: %v", err)
 			}
-			for identity, wantDISPID := range map[string]int32{firstIdentity: 101, secondIdentity: 202} {
+			for identity, wantLibrary := range map[string]string{firstIdentity: "SharedLibraryA", secondIdentity: "SharedLibraryB"} {
 				members := ctx.externalMembersByIdentity[identity]
 				if members == nil || members[normalizeIdentifier("Ping")] == nil {
 					t.Fatalf("identity %q has no Ping binding: %#v", identity, members)
 				}
 				bound := members[normalizeIdentifier("Ping")][string(typelib.InvokeMethod)]
-				if bound == nil || bound.Member.DDISPID != wantDISPID {
-					t.Fatalf("identity %q Ping binding = %#v, want DISPID %d", identity, bound, wantDISPID)
+				if bound == nil || bound.LibraryName != wantLibrary {
+					t.Fatalf("identity %q Ping binding = %#v, want library %q", identity, bound, wantLibrary)
 				}
 			}
 			// The name-only map is deliberately first-wins; it must not be
 			// overwritten by the later same-named declaration.
 			legacy := ctx.externalMembers[normalizeIdentifier("ISharedAutomation")][normalizeIdentifier("Ping")][string(typelib.InvokeMethod)]
-			if legacy == nil || legacy.Member.DDISPID != 101 {
-				t.Fatalf("legacy name fallback = %#v, want first declaration DISPID 101", legacy)
+			if legacy == nil || legacy.LibraryName != "SharedLibraryA" {
+				t.Fatalf("legacy name fallback = %#v, want first declaration SharedLibraryA", legacy)
 			}
 		})
 	}
