@@ -12260,3 +12260,6 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Commit: `47b1363ee2ea3935c2e170e4b84b4922f3d3f291`.
 - CI workflow `.github/workflows/ci.yml` was inspected. The previous run's two jobs failed within 2–3 seconds, each reported `runner_id: 0`, empty `steps`, and no uploaded artifacts. This points to a failure before normal runner execution rather than an observed Go test failure, but the exact platform cause remains unknown.
 - A new push run (`47591367699`) was queued for this commit at status update time; its outcome must be checked separately.
+
+
+- Follow-up run `47591367699` for commit `47b1363` reproduced the same immediate failure in both jobs; the Jobs API again returned no step metadata or logs. This repeat supports an Actions/runner allocation or orchestration problem, but still does not identify its exact cause. The new test remains unverified by CI.
