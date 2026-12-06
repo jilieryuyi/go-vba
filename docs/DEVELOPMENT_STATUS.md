@@ -1,5 +1,14 @@
 
 
+## 2026-12-06 continuation — enforce ByRef parameter direction on caller writeback
+
+- Native DISPPARAMS construction now suppresses caller writeback for pure `[in]` reference identities. Any `[out]` or `[in,out]` alias enables exactly one writeback for the shared native cell.
+- The policy is computed across the full argument list before cell allocation, so `[in]` appearing before `[out]` cannot accidentally disable output publication. Pure `[in]` modifications remain confined to native scratch storage.
+- Added regressions for pure `[in]` no-writeback and mixed `[in]`/`[out]` aliases with one final writeback.
+- Audited failed-HRESULT behavior: the current Invoke path still synchronizes ByRef outputs even when Invoke returns a failing HRESULT, and reports synchronization errors alongside the COM exception. No behavior change made without targeted compatibility evidence.
+- Windows/amd64 test execution remains unverified.
+
+
 ## 2026-12-06 continuation — unify native ByRef alias identity resolution
 
 - Native dispatch marshaling now uses the same `dispatchReferenceIdentity` helper as the platform-neutral binding layer. This covers explicit stable identities and comparable reference objects without the optional identity interface.
