@@ -215,6 +215,7 @@ func (c *EvaluationContext) Close() error {
 	c.classInstances = nil
 	c.pendingFrameCleanup = nil
 	c.pendingVariantCleanup = nil
+	c.pendingCloneCleanup = nil
 	c.pendingLValueCleanup = nil
 	c.modules = make(map[string]*moduleRuntime)
 	c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
