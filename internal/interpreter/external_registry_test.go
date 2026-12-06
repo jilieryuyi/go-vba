@@ -4443,3 +4443,77 @@ func TestCoClassFactoryCannotMutateInterfaceValidationMetadata(t *testing.T) {
 		t.Fatal("activation accepted a host object after factory attempted to weaken interface validation metadata")
 	}
 }
+
+func TestCoClassFactoryResolvesCrossLibraryImplementedAndSourceInterfaces(t *testing.T) {
+	referencedIdentity := typelib.Identity{GUID: "{COCLASS-CROSS-LIB-INTERFACES}", Version: "2.0", LCID: "0"}
+	referencedLibrary := &typelib.Library{
+		Identity: referencedIdentity,
+		Name: "CrossLibraryInterfaces",
+		Types: []typelib.Type{
+			{Name: "IPrimaryExternal", GUID: "{CROSS-IID-PRIMARY}", Kind: typelib.KindDispatch},
+			{Name: "ISecondaryExternal", GUID: "{CROSS-IID-SECONDARY}", Kind: typelib.KindInterface},
+			{Name: "IEventsExternal", GUID: "{CROSS-IID-EVENTS}", Kind: typelib.KindDispatch, SourceInterface: true},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(referencedLibrary); err != nil {
+		t.Fatalf("register referenced interfaces: %v", err)
+	}
+	implementationIdentity := typelib.Identity{GUID: "{COCLASS-CROSS-LIB-IMPLEMENTATION}", Version: "1.0", LCID: "0"}
+	ref := func(name string) typelib.TypeReference {
+		return typelib.TypeReference{Name: name, Library: &referencedIdentity}
+	}
+	implementationLibrary := &typelib.Library{
+		Identity: implementationIdentity,
+		Name: "CrossLibraryImplementation",
+		References: []typelib.Identity{referencedIdentity},
+		Types: []typelib.Type{{
+			Name: "ExternalWidget", GUID: "{CROSS-CLSID}", Kind: typelib.KindCoClass,
+			DefaultInterfaceRef: func() *typelib.TypeReference { r := ref("IPrimaryExternal"); return &r }(),
+			ImplementedInterfaces: []typelib.ImplementedInterface{
+				{Reference: ref("IPrimaryExternal"), Default: true},
+				{Reference: ref("ISecondaryExternal"), Restricted: true},
+				{Reference: ref("IEventsExternal"), Source: true},
+			},
+		}},
+	}
+	identityOf := func(name, guid string, kind typelib.TypeKind) string {
+		return (typelib.TypeIdentity{Library: referencedIdentity, GUID: guid, Name: name, Kind: kind}).Key()
+	}
+	primaryID := identityOf("IPrimaryExternal", "{CROSS-IID-PRIMARY}", typelib.KindDispatch)
+	secondaryID := identityOf("ISecondaryExternal", "{CROSS-IID-SECONDARY}", typelib.KindInterface)
+	eventsID := identityOf("IEventsExternal", "{CROSS-IID-EVENTS}", typelib.KindDispatch)
+	if err := ctx.RegisterTypeLibraryCoClassFactory(implementationLibrary, "ExternalWidget", "Vendor.CrossLibraryWidget", func(activation CoClassActivation) (runtime.Object, error) {
+		if activation.DefaultInterfaceIdentity != primaryID {
+			t.Fatalf("cross-library default identity = %q, want %q", activation.DefaultInterfaceIdentity, primaryID)
+		}
+		if len(activation.ImplementedInterfaces) != 2 ||
+			activation.ImplementedInterfaces[0].Identity != primaryID ||
+			activation.ImplementedInterfaces[1].Identity != secondaryID ||
+			!activation.ImplementedInterfaces[1].Restricted {
+			t.Fatalf("cross-library implemented interfaces = %#v", activation.ImplementedInterfaces)
+		}
+		if len(activation.SourceInterfaces) != 1 || activation.SourceInterfaces[0].Identity != eventsID {
+			t.Fatalf("cross-library source interfaces = %#v", activation.SourceInterfaces)
+		}
+		return &identityMultiInterfaceCoclassHost{
+			typeName: "IPrimaryExternal",
+			identities: map[string]bool{primaryID: true, secondaryID: true},
+		}, nil
+	}); err != nil {
+		t.Fatalf("register cross-library CoClass factory: %v", err)
+	}
+	if _, err := ctx.Resolve("__new_class__:Vendor.CrossLibraryWidget"); err != nil {
+		t.Fatalf("activate cross-library CoClass: %v", err)
+	}
+}
+
+type identityMultiInterfaceCoclassHost struct {
+	typeName string
+	identities map[string]bool
+}
+
+func (host *identityMultiInterfaceCoclassHost) VBATypeName() string { return host.typeName }
+func (host *identityMultiInterfaceCoclassHost) ImplementsVBAInterfaceIdentity(identity string) bool {
+	return host.identities[identity]
+}
