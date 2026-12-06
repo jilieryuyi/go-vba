@@ -59,3 +59,19 @@ func TestPendingGoSubFramesRestoreAfterPanic(t *testing.T) {
 		t.Fatalf("outer scope was not restored after panic: %#v", ctx.resumeState.pendingGoSubFrames)
 	}
 }
+
+func TestTakePendingGoSubFramesTransfersAndClearsState(t *testing.T) {
+	state := &resumeExecutionState{pendingGoSubFrames: []goSubReturnFrame{{pc: 13}}}
+
+	first := state.takePendingGoSubFrames()
+	if len(first) != 1 || first[0].pc != 13 {
+		t.Fatalf("first transfer = %#v, want one frame at pc 13", first)
+	}
+	first[0].pc = 99
+	if len(state.pendingGoSubFrames) != 0 {
+		t.Fatalf("pending frames were not cleared: %#v", state.pendingGoSubFrames)
+	}
+	if second := state.takePendingGoSubFrames(); len(second) != 0 {
+		t.Fatalf("second transfer = %#v, want no duplicate continuation", second)
+	}
+}
