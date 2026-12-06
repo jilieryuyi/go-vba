@@ -115,7 +115,10 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 		// VT_DISPATCH decoding acquired a caller-owned AddRef. If conversion
 		// fails before that reference reaches the returned Variant, release it
 		// here; the native result VARIANT remains independently scope-owned.
-		if reference, ok := value.Value.(*NativeAutomationDispatchReference); ok {
+		switch reference := value.Value.(type) {
+		case *NativeAutomationDispatchReference:
+			_ = reference.Close()
+		case *NativeAutomationUnknownReference:
 			_ = reference.Close()
 		}
 		return Variant{}, fmt.Errorf("convert IDispatch::Invoke result: %w", err)
