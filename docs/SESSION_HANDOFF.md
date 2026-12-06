@@ -4194,3 +4194,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Scenario: first SAFEARRAY element decodes to VT_DISPATCH and acquires an interface reference; second element has an unsupported VARTYPE; rollback's first Release panics; caller-scope cleanup retries Release and clears the temporary element VARIANT once.
 - Assertions cover AddRef count, failed + successful Release attempts, one-time VariantClear for both fetched elements, and idempotent scope Close.
 - Latest inspected jobs still have runner_id=0 and no steps; inspect actual Windows CI logs once a runner is allocated; then extend rollback coverage to a failed VariantClear and nested SAFEARRAY elements containing acquired COM references.
+
+## 2026-12-07 continuation — nested SAFEARRAY partial-decode rollback
+
+- Added TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRollsBackReferences.
+- Nested failure shape: outer SAFEARRAY element 0 contains an inner SAFEARRAY(VARIANT) with a VT_DISPATCH object; outer element 1 has unsupported VARTYPE. Recursive rollback must release the inner COM reference.
+- Shared scope must clear exactly three fetched temporary VARIANTs (outer nested-array element, inner dispatch element, failing outer element), once each; repeated Close is idempotent.
+- Next: add nested failure coverage where the COM Release itself fails during recursive rollback and verify the retained retry obligation is not lost alongside temporary VARIANT cleanup.
