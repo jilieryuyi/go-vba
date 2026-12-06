@@ -12263,3 +12263,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 
 
 - Follow-up run `47591367699` for commit `47b1363` reproduced the same immediate failure in both jobs; the Jobs API again returned no step metadata or logs. This repeat supports an Actions/runner allocation or orchestration problem, but still does not identify its exact cause. The new test remains unverified by CI.
+
+
+## 2026-12-06 — Cross-library named ByRef invocation
+
+- Added `TestSameNamedExternalInterfacesPreserveNamedByRefArguments` in `internal/interpreter/external_registry_test.go`.
+- The test registers both same-named interface definitions in one EvaluationContext, then invokes `Mutate second:=counter, first:=counter` against each identity-aware host. It asserts declaration-order argument slots, source-named flags, selected library/TypeIdentity/DISPID, aliased ByRef reference identity, and caller-variable writeback after two host writes.
+- Commits: `df126ba1` (initial end-to-end test), `13de7a9e` (both libraries in one registry), `c1ce5e19` (isolated contexts per host while retaining both library registrations).
+- CI run `47591644036` again failed both jobs; Jobs API returned `logs_url:null` and `steps:null`. This is consistent with the repeated pre-runner failure signature. The new test is not verified by CI; no test-pass claim is made.
