@@ -126,3 +126,13 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `82483159` (fixture value inspection), `7b8e9971` (end-to-end mixed argument test), `3b1f861a` (correct expected SAFEARRAY lower bound to match VBA `Array()` zero-based construction).
 - CI run `47598248505` (run 9527) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; this test remains unverified.
 - Next: add the corresponding Invoke-failure case for mixed BSTR/SAFEARRAY inputs and verify the caller scope still releases every argument exactly once after a failed HRESULT. Then add targeted fault injection for array-element decode cleanup in the fixture, without allowing fixture-side verification to mask caller ownership bugs.
+
+
+## 2026-12-06 continuation — mixed argument cleanup after failed Invoke HRESULT
+
+- Added `TestNativeIDispatchInvokeFixtureFailedHRESULTRetriesMixedArgumentCleanup`. The native fixture fully validates reversed `rgvarg` ordering and the payloads of BSTR / SAFEARRAY(VARIANT) / BSTR arguments, then returns `E_FAIL`.
+- After Invoke returns the failure, the test injects a single `VariantClear` failure for the SAFEARRAY argument slot during caller-scope cleanup. It verifies cleanup continues to the following argument, the next scope Close retries the exact same SAFEARRAY slot address, and the result VARIANT plus successful BSTR slots are not redundantly cleared. A third Close is idempotent.
+- Test commit: `b5a4212f`.
+- CI run `47598349608` (run 9530) failed both Go 1.23 jobs with `steps=null` and no logs URL. No local Windows test or gofmt was run; this regression remains unverified.
+- Current native fixture coverage now exercises mixed BSTR/SAFEARRAY payloads on both successful Invoke and failed HRESULT, including COM argument reversal and retryable caller-owned cleanup.
+- Next: harden the fixture's decode-failure path so an error while decoding a SAFEARRAY argument cannot obscure or leak caller-owned argument cleanup; then add `VT_DISPATCH` / `VT_UNKNOWN` return support with explicit AddRef/Release ownership tests.
