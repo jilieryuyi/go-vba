@@ -89,3 +89,30 @@ func (reference *NativeAutomationUnknownReference) Close() error {
 
 // isNativeAutomationUnknownReference marks this wrapper for Automation round-tripping.
 func (*NativeAutomationUnknownReference) isNativeAutomationUnknownReference() {}
+
+
+// QueryInterfaceUnknown requests IID_IUnknown and returns a separately owned
+// IUnknown wrapper. The caller must Close the returned wrapper.
+func (reference *NativeAutomationUnknownReference) QueryInterfaceUnknown() (*NativeAutomationUnknownReference, error) {
+	if reference == nil { return nil, fmt.Errorf("nil IUnknown reference") }
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed || reference.pointer == 0 { return nil, fmt.Errorf("IUnknown reference is closed") }
+	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDUnknown)
+	if err != nil { return nil, err }
+	runtime.KeepAlive(reference)
+	return &NativeAutomationUnknownReference{pointer: pointer}, nil
+}
+
+// QueryInterfaceDispatch explicitly requests IID_IDispatch. It does not assume
+// that every IUnknown supports dispatch; unsupported interfaces return HRESULT.
+func (reference *NativeAutomationUnknownReference) QueryInterfaceDispatch() (*NativeAutomationDispatchReference, error) {
+	if reference == nil { return nil, fmt.Errorf("nil IUnknown reference") }
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
+	if reference.closed || reference.pointer == 0 { return nil, fmt.Errorf("IUnknown reference is closed") }
+	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDDispatch)
+	if err != nil { return nil, err }
+	runtime.KeepAlive(reference)
+	return &NativeAutomationDispatchReference{pointer: pointer}, nil
+}
