@@ -27,15 +27,33 @@ type hostArgumentTransactionRegistryFileSnapshot struct {
 // snapshot using write-sync-rename. It coordinates goroutines through one
 // instance, but intentionally does not claim cross-process or multi-instance
 // locking. Use one instance per path in a process.
+var hostArgumentTransactionFileLocks = struct {
+	sync.Mutex
+	byPath map[string]*sync.Mutex
+}{byPath: make(map[string]*sync.Mutex)}
+
+func hostArgumentTransactionFileLock(path string) *sync.Mutex {
+	hostArgumentTransactionFileLocks.Lock()
+	defer hostArgumentTransactionFileLocks.Unlock()
+	if lock := hostArgumentTransactionFileLocks.byPath[path]; lock != nil {
+		return lock
+	}
+	lock := &sync.Mutex{}
+	hostArgumentTransactionFileLocks.byPath[path] = lock
+	return lock
+}
+
 type FileHostArgumentTransactionOperationRegistry struct {
-	mu     sync.Mutex
+	lock   *sync.Mutex
 	path   string
 	memory *MemoryHostArgumentTransactionOperationRegistry
 }
 
 // OpenFileHostArgumentTransactionOperationRegistry opens or initializes a
-// single-process durable registry. The parent directory is created with
-// owner-only permissions where supported; the data file is written as 0600.
+// single-process durable registry. Multiple instances for the same canonical
+// path in this process share a lock and reload before every operation. The
+// parent directory is created with owner-only permissions where supported;
+// the data file is written as 0600.
 func OpenFileHostArgumentTransactionOperationRegistry(path string) (*FileHostArgumentTransactionOperationRegistry, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -49,9 +67,12 @@ func OpenFileHostArgumentTransactionOperationRegistry(path string) (*FileHostArg
 		return nil, fmt.Errorf("govba: create registry directory: %w", err)
 	}
 	registry := &FileHostArgumentTransactionOperationRegistry{
+		lock:   hostArgumentTransactionFileLock(absolute),
 		path:   absolute,
 		memory: NewMemoryHostArgumentTransactionOperationRegistry(),
 	}
+	registry.lock.Lock()
+	defer registry.lock.Unlock()
 	if err := registry.load(); err != nil {
 		return nil, err
 	}
@@ -208,8 +229,11 @@ func (r *FileHostArgumentTransactionOperationRegistry) replaceOperations(operati
 }
 
 func (r *FileHostArgumentTransactionOperationRegistry) Reserve(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) (HostArgumentTransactionResolution, bool, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	if err := r.load(); err != nil {
+		return HostArgumentTransactionResolution{}, false, err
+	}
 	if existing, err := r.memory.Get(domainIdentity, operationID, requestFingerprint); err == nil {
 		return existing, false, nil
 	} else if !errors.Is(err, ErrHostArgumentTransactionOperationNotFound) {
@@ -229,14 +253,20 @@ func (r *FileHostArgumentTransactionOperationRegistry) Reserve(domainIdentity st
 }
 
 func (r *FileHostArgumentTransactionOperationRegistry) Get(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) (HostArgumentTransactionResolution, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	if err := r.load(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
 	return r.memory.Get(domainIdentity, operationID, requestFingerprint)
 }
 
 func (r *FileHostArgumentTransactionOperationRegistry) CompareAndTransition(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, expected, next HostArgumentTransactionResolutionState, resultToken string) (HostArgumentTransactionResolution, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	if err := r.load(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
 	var resolution HostArgumentTransactionResolution
 	err := r.withMutation(func() error {
 		var err error
@@ -250,8 +280,11 @@ func (r *FileHostArgumentTransactionOperationRegistry) CompareAndTransition(doma
 }
 
 func (r *FileHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumentTransactionAsAborted(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, evidence HostArgumentTransactionAbortEvidence) (HostArgumentTransactionResolution, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	if err := r.load(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
 	var resolution HostArgumentTransactionResolution
 	err := r.withMutation(func() error {
 		var err error
