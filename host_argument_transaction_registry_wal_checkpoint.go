@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"reflect"
 )
 
 const hostArgumentTransactionRegistryWALSnapshotVersion uint32 = 1
@@ -35,8 +34,7 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 	defer w.mu.Unlock()
 	if w.closed { return 0, ErrHostArgumentTransactionWALClosed }
 	if w.poisoned { return 0, ErrHostArgumentTransactionWALPoisoned }
-	w.entries = nil
-	w.sequence = 0
+	if err := w.loadWALSnapshot(); err != nil { w.poisoned = true; return 0, err }
 	if err := w.replayAndRepairTail(); err != nil { w.poisoned = true; return 0, err }
 	payload, err := json.Marshal(hostArgumentTransactionRegistryWALSnapshotPayload{
 		LastSequence: w.sequence,
@@ -72,6 +70,8 @@ func writeAtomicWALSnapshot(path string, data []byte) error {
 
 // loadWALSnapshot validates and loads the checkpoint's complete history.
 func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
+	w.entries = nil
+	w.sequence = 0
 	data, err := os.ReadFile(w.path+".snapshot")
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) { return nil }
@@ -100,6 +100,3 @@ func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 	return nil
 }
 
-func walSnapshotRecordMatches(a, b HostArgumentTransactionRegistryRecord) bool {
-	return reflect.DeepEqual(a, b)
-}
