@@ -3540,3 +3540,9 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Test checks Resume Next continuation, Err metadata, frame restoration, backing field survival, getter readback after recovery, and AddRef/Release balance.
 - Actions run `47663532989` failed before runner allocation on both Linux and Windows (`runner_id=0`, `steps=[]`); no Go tests ran. The scenario is not execution-verified.
 - Next: when CI runner service is available, run focused interpreter tests; then add a parallel case where the nested helper returns normally after clearing the ByRef temporary, distinguishing normal write-back from exceptional unwind.
+
+## 2026-12-06 continuation — normal nested ByRef setter return
+
+- Added `TestIndexedPropertySetGetterTemporaryNestedByRefNormalReturn` in commit `7993c132`. This pairs with the exceptional-unwind test: nested ByRef clears the Property Get temporary and returns normally. The backing field remains object-valued; temporary references are released; final AddRef/Release counts balance.
+- CI execution remains unverified until Actions runners are allocated; previous jobs failed before any steps ran.
+- Next: check whether the two paired tests compile and run when runner service recovers; then extend coverage to nested helper mutation/replacement of the ByRef slot rather than only assigning Nothing.
