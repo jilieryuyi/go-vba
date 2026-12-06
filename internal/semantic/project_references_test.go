@@ -1491,6 +1491,31 @@ func TestProjectReferenceResolverResolvesParsedQualifiedTypeReference(t *testing
 	if err := consumer.AddProjectReference("BridgeAlias", bridge); err != nil {
 		t.Fatal(err)
 	}
+	_, err = consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Name: "AcceptCustomer", Kind: ast.SubProcedure,
+				Parameters: []*ast.Parameter{{
+					Name: "value", Passing: ast.ByVal,
+					Type: &ast.TypeReference{
+						Name: "Customer", ModuleName: "Types",
+						ProjectAliases: []string{"BridgeAlias", "OwnerAlias"},
+					},
+				}},
+			},
+		},
+	}, "Main.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatalf("analyze qualified project type declaration: %v", err)
+	}
+	if len(analysis.Diagnostics) != 0 {
+		t.Fatalf("qualified project type produced diagnostics: %#v", analysis.Diagnostics)
+	}
 	resolver, err := BuildProjectReferenceResolver(consumer)
 	if err != nil {
 		t.Fatal(err)
