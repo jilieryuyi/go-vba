@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -39,6 +40,9 @@ type classInstance struct {
 	nextListener         uint64
 	withEventsUnsubs     map[string][]func()
 	withEventsGeneration map[string]uint64
+	referenceMu          sync.Mutex
+	references           int64
+	referenceDisposing   bool
 }
 
 func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
@@ -1091,6 +1095,74 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	instance.initialized = true
 	constructed = true
 	return runtime.ObjectValue(instance), nil
+}
+
+type classInstanceReferenceLease struct {
+	instance    *classInstance
+	mu          sync.Mutex
+	decremented bool
+	closed      bool
+}
+
+// RetainObjectReference creates one independently releasable reference to
+// this VBA object. The object identity itself remains unchanged.
+func (o *classInstance) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	if o == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	o.referenceMu.Lock()
+	defer o.referenceMu.Unlock()
+	if o.disposed || o.terminating || o.referenceDisposing || o.context == nil || o.context.closing || o.context.closed {
+		return nil, ErrEvaluationContextClosed
+	}
+	o.references++
+	return &classInstanceReferenceLease{instance: o}, nil
+}
+
+func (lease *classInstanceReferenceLease) Close() error {
+	if lease == nil || lease.instance == nil {
+		return nil
+	}
+	lease.mu.Lock()
+	defer lease.mu.Unlock()
+	if lease.closed {
+		return nil
+	}
+	instance := lease.instance
+	if !lease.decremented {
+		instance.referenceMu.Lock()
+		if instance.references <= 0 {
+			instance.referenceMu.Unlock()
+			return fmt.Errorf("class instance %s reference count underflow", instance.className())
+		}
+		instance.references--
+		lease.decremented = true
+		if instance.references == 0 {
+			instance.referenceDisposing = true
+		}
+		shouldDispose := instance.referenceDisposing
+		instance.referenceMu.Unlock()
+		if !shouldDispose {
+			lease.closed = true
+			return nil
+		}
+	} else {
+		instance.referenceMu.Lock()
+		shouldDispose := instance.referenceDisposing && instance.references == 0
+		instance.referenceMu.Unlock()
+		if !shouldDispose {
+			lease.closed = true
+			return nil
+		}
+	}
+	if err := instance.dispose(); err != nil {
+		// The reference decrement is committed. Keep the lease retryable so
+		// failed Environment cleanup can retry disposal without decrementing
+		// the count a second time.
+		return err
+	}
+	lease.closed = true
+	return nil
 }
 
 func (o *classInstance) findProcedure(name string, kinds ...ast.ProcedureKind) *ast.ProcedureDeclaration {
