@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 // ExternalInterfaceTypeIdentityProvider optionally reports the canonical
@@ -22,6 +23,7 @@ type ExternalInterfaceTypeIdentityProvider interface {
 type externalInterfaceView struct {
 	instance      runtime.Object
 	interfaceName string
+	identityKey   string
 }
 
 func (v *externalInterfaceView) VBATypeName() string {
@@ -49,6 +51,9 @@ func (v *externalInterfaceView) VBATypeIdentity() string {
 	if v == nil || v.instance == nil {
 		return ""
 	}
+	if identity := strings.TrimSpace(v.identityKey); identity != "" {
+		return identity
+	}
 	if provider, ok := v.instance.(ExternalInterfaceTypeIdentityProvider); ok {
 		if identity := strings.TrimSpace(provider.VBAInterfaceTypeIdentity(v.interfaceName)); identity != "" {
 			return identity
@@ -67,6 +72,9 @@ func (v *externalInterfaceView) VBATypeIdentity() string {
 func (v *externalInterfaceView) VBAInterfaceTypeIdentity(interfaceName string) string {
 	if v == nil || v.instance == nil {
 		return ""
+	}
+	if strings.EqualFold(strings.TrimSpace(interfaceName), v.interfaceName) && strings.TrimSpace(v.identityKey) != "" {
+		return v.identityKey
 	}
 	provider, ok := v.instance.(ExternalInterfaceTypeIdentityProvider)
 	if !ok {
@@ -94,6 +102,49 @@ func (v *externalInterfaceView) InvokeDispatch(request runtime.DispatchRequest) 
 		return runtime.Variant{}, fmt.Errorf("%w: host object %T does not expose DispatchMemberInvoker", ErrUnsupportedMember, v.instance)
 	}
 	return invoker.InvokeDispatch(request)
+}
+
+// QueryExternalInterfaceByIdentity returns a typed interface view selected
+// by a canonical TypeIdentity. The host must report both name-level support
+// and the exact identity of the requested interface.
+func (c *EvaluationContext) QueryExternalInterfaceByIdentity(value runtime.Variant, identityKey string) (runtime.Variant, error) {
+	if c == nil || strings.TrimSpace(identityKey) == "" {
+		return runtime.Variant{}, ErrInvalidInterfaceImplementation
+	}
+	definition, exists := c.ExternalTypeDefinitionByIdentity(identityKey)
+	if !exists || (definition.Kind != typelib.KindInterface && definition.Kind != typelib.KindDispatch) {
+		return runtime.Variant{}, fmt.Errorf("%w: external interface identity %q is not registered", ErrInvalidInterfaceImplementation, identityKey)
+	}
+	if value.Kind() == runtime.NothingKind {
+		return runtime.Nothing(), nil
+	}
+	if value.Kind() != runtime.ObjectKind {
+		return runtime.Variant{}, fmt.Errorf("%w: interface query requires an object reference", ErrUnsupportedArgument)
+	}
+	object, err := value.Object()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	object, err = unwrapExternalInterfaceViews(object)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	provider, ok := object.(runtime.ObjectInterfaceProvider)
+	if !ok || !provider.ImplementsVBAType(definition.Name) {
+		return runtime.Variant{}, fmt.Errorf("%w: host object %T does not implement %s", ErrInvalidInterfaceImplementation, object, definition.Name)
+	}
+	identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider)
+	if !ok || strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(definition.Name)) != identityKey {
+		actual := ""
+		if ok {
+			actual = strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(definition.Name))
+		}
+		return runtime.Variant{}, fmt.Errorf("%w: host object %T reports interface identity %q for %s, want %q",
+			ErrInvalidInterfaceImplementation, object, actual, definition.Name, identityKey)
+	}
+	return runtime.ObjectValue(&externalInterfaceView{
+		instance: object, interfaceName: definition.Name, identityKey: identityKey,
+	}), nil
 }
 
 // QueryExternalInterface returns a typed interface reference over an opaque
