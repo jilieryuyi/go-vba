@@ -24,8 +24,12 @@ type ProjectReferenceEdge struct {
 // project names in traversal order and repeats the first project at the end.
 // Aliases[i] is the reference alias used to move Projects[i] to Projects[i+1].
 type ProjectReferenceCycle struct {
-	Projects []string
-	Aliases  []string
+	// Projects contains display names in traversal order and repeats the first
+	// project at the end. Names are not unique across independently loaded
+	// projects, so Identities is the authoritative parallel sequence.
+	Projects   []string
+	Identities []string
+	Aliases    []string
 }
 
 // ProjectReferenceGraph is a deterministic, loaded-project view of a root
@@ -99,8 +103,10 @@ func BuildProjectReferenceGraph(root *project.Project) (*ProjectReferenceGraph, 
 				cycle := ProjectReferenceCycle{}
 				for index := start; index < len(stack); index++ {
 					cycle.Projects = append(cycle.Projects, stack[index].Name)
+					cycle.Identities = append(cycle.Identities, stack[index].Identity())
 				}
 				cycle.Projects = append(cycle.Projects, target.Name)
+				cycle.Identities = append(cycle.Identities, target.Identity())
 				for index := start; index < len(stackEdges); index++ {
 					cycle.Aliases = append(cycle.Aliases, stackEdges[index].Alias)
 				}
