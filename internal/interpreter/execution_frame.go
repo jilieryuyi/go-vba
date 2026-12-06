@@ -25,11 +25,26 @@ type executionFrame struct {
 	resumeState       *resumeExecutionState
 }
 
+func cloneGoSubReturnFrames(frames []goSubReturnFrame) []goSubReturnFrame {
+	if len(frames) == 0 {
+		return nil
+	}
+	cloned := make([]goSubReturnFrame, len(frames))
+	for index, frame := range frames {
+		cloned[index] = goSubReturnFrame{
+			statements: append([]ast.Statement(nil), frame.statements...),
+			labels:     cloneStatementLabels(frame.labels),
+			pc:         frame.pc,
+		}
+	}
+	return cloned
+}
+
 func newExecutionFrame(statements []ast.Statement, inheritedGoSubFrames []goSubReturnFrame, resumeState *resumeExecutionState) *executionFrame {
 	return &executionFrame{
 		statements:       append([]ast.Statement(nil), statements...),
 		labels:           make(map[string]int),
-		goSubReturnStack: append([]goSubReturnFrame(nil), inheritedGoSubFrames...),
+		goSubReturnStack: cloneGoSubReturnFrames(inheritedGoSubFrames),
 		resumeState:       resumeState,
 	}
 }
