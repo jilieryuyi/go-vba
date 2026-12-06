@@ -3127,3 +3127,9 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The factory now deliberately retains the object produced by the first getter activation in `firstCreated`. After the failed setter and bare Resume retry, the test inspects both references: `factory.FirstCreated.Value` must remain 1, while `sink.Child.Value` must be 2.
 - This makes the two object instances independently observable and checks that the successful setter stores the second getter result without overwriting or confusing the first retained object. It still does not assert deterministic destruction of unreferenced temporaries or COM AddRef/Release behavior.
 - CI runner allocation has previously failed before job steps; check the latest workflow run before treating any validation as complete.
+
+
+## 2026-12-06 CI follow-up — runner allocation still unavailable
+
+- Workflow run `47629952680` for the latest documentation commit completed with both Linux and Windows jobs marked failed before runner allocation (`runner_id = 0`, no steps).
+- Earlier runs for the object-identity regression commits show the same pre-runner failure. No compiler, formatter, test, or vet output is available; these failures must not be interpreted as code/test failures or successes.
