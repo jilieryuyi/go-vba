@@ -321,7 +321,7 @@ func TestHostTransactionCoordinatorSupportsConcurrentIndependentLifecycles(t *te
 	}
 	for i := 0; i < transactionCount; i++ {
 		identity := fmt.Sprintf("cell-%02d", i)
-		coordinator.values[identity] = runtime.Long(int64(i))
+		coordinator.values[identity] = runtime.Long(int32(i))
 		coordinator.versions[identity] = 1
 	}
 
@@ -346,7 +346,7 @@ func TestHostTransactionCoordinatorSupportsConcurrentIndependentLifecycles(t *te
 				var current int64
 				current, err = value.Int64()
 				if err == nil {
-					err = tx.Stage(context.Background(), location, runtime.Long(current+increment))
+					err = tx.Stage(context.Background(), location, runtime.Long(int32(current+increment)))
 				}
 			}
 			if err == nil {
