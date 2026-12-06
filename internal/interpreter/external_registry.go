@@ -1267,30 +1267,31 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			// Name indexes are compatibility conveniences only. Preserve the
 			// first declaration; all identity-sensitive paths use the canonical
 			// identity indexes and therefore remain unambiguous.
-			if _, exists := current.externalObjectTypes[item.key]; !exists {
+			_, nameExists := current.externalObjectTypes[item.key]
+			if !nameExists {
 				current.externalObjectTypes[item.key] = item.name
 				current.externalTypeDefinitions[item.key] = *item.definition.Clone()
+				if item.baseType != "" {
+					current.externalObjectBases[item.key] = item.baseType
+				}
+				if len(item.interfaceBases) > 0 {
+					current.externalObjectInterfaces[item.key] = append([]string(nil), item.interfaceBases...)
+				}
+				if len(item.sourceInterfaces) > 0 {
+					current.externalSourceInterfaces[item.key] = append([]string(nil), item.sourceInterfaces...)
+				}
 			}
 			if item.identityKey != "" {
 				current.externalTypeDefinitionsByIdentity[item.identityKey] = *item.definition.Clone()
-			}
-			if item.baseType != "" {
-				current.externalObjectBases[item.key] = item.baseType
-			}
-			if item.baseIdentity != "" {
-				current.externalObjectBasesByIdentity[item.identityKey] = item.baseIdentity
-			}
-			if len(item.interfaceBases) > 0 {
-				current.externalObjectInterfaces[item.key] = append([]string(nil), item.interfaceBases...)
-			}
-			if len(item.interfaceBaseIdentities) > 0 {
-				current.externalObjectInterfacesByIdentity[item.identityKey] = append([]string(nil), item.interfaceBaseIdentities...)
-			}
-			if len(item.sourceInterfaces) > 0 {
-				current.externalSourceInterfaces[item.key] = append([]string(nil), item.sourceInterfaces...)
-			}
-			if len(item.sourceInterfaceIdentities) > 0 {
-				current.externalSourceInterfacesByIdentity[item.identityKey] = append([]string(nil), item.sourceInterfaceIdentities...)
+				if item.baseIdentity != "" {
+					current.externalObjectBasesByIdentity[item.identityKey] = item.baseIdentity
+				}
+				if len(item.interfaceBaseIdentities) > 0 {
+					current.externalObjectInterfacesByIdentity[item.identityKey] = append([]string(nil), item.interfaceBaseIdentities...)
+				}
+				if len(item.sourceInterfaceIdentities) > 0 {
+					current.externalSourceInterfacesByIdentity[item.identityKey] = append([]string(nil), item.sourceInterfaceIdentities...)
+				}
 			}
 		}
 		if current.externalMembers == nil {
