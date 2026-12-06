@@ -694,3 +694,92 @@ func TestIndexedPropertySetGetterTemporaryNestedByRefErrorUnwinds(t *testing.T) 
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if state.clones != state.releases { t.Fatalf("object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases) }
 }
+
+// Clearing a Property Get temporary through a nested ByRef call on the normal
+// return path must not clear the property's backing field or leak the
+// temporary argument reference.
+func TestIndexedPropertySetGetterTemporaryNestedByRefNormalReturn(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
+	factoryModule := &ast.Module{
+		Name: "IndexedByRefNormalFactory",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue")},
+			&ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set mValue = newValue")},
+		},
+	}
+	helpers := &ast.Module{
+		Name: "IndexedByRefNormalHelpers",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "ClearIndexedValue",
+				Parameters: []*ast.Parameter{{Name: "target", Type: objectType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set target = Nothing"),
+			},
+		},
+	}
+	sinkModule := &ast.Module{
+		Name: "IndexedByRefNormalSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure, Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}, {Name: "newValue", Type: objectType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("ClearIndexedValue newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{factoryModule, sinkModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+	if err := ctx.RegisterModule(helpers); err != nil {
+		t.Fatalf("register helpers: %v", err)
+	}
+	state := &environmentOwnedObjectState{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatal(err)
+	}
+	factory, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefNormalFactory"))
+	if err != nil {
+		t.Fatalf("create factory: %v", err)
+	}
+	sink, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefNormalSink"))
+	if err != nil {
+		t.Fatalf("create sink: %v", err)
+	}
+	if err := ctx.DeclareVariable("factory", factory); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sink", sink); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set factory.Value = sourceObject")); err != nil {
+		t.Fatalf("initialize factory: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set sink.Child(1) = factory.Value")); err != nil {
+		t.Fatalf("execute indexed setter with nested ByRef clear: %v", err)
+	}
+	if live := state.clones - state.releases; live != 2 {
+		t.Fatalf("live object references after normal setter return = %d (AddRef=%d Release=%d); want source + factory field only", live, state.clones, state.releases)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("factory.Value"))
+	if err != nil {
+		t.Fatalf("read factory property after nested ByRef clear: %v", err)
+	}
+	if value.Kind() != runtime.ObjectKind {
+		t.Fatalf("factory.Value kind = %s; want Object; nested ByRef clear must affect only the getter temporary", value.Kind())
+	}
+	if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+		t.Fatalf("release factory getter result: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("normal nested ByRef return left unbalanced references: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
