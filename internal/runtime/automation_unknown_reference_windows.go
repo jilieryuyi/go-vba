@@ -17,6 +17,7 @@ type NativeAutomationUnknownReference struct {
 	pointer uintptr
 	closed bool
 	closing bool
+	activeCalls int
 }
 
 // NewNativeAutomationUnknownReference acquires an owned IUnknown reference
@@ -50,11 +51,21 @@ func (reference *NativeAutomationUnknownReference) Pointer() uintptr {
 func (reference *NativeAutomationUnknownReference) AddRefPointer() (uintptr, error) {
 	if reference == nil { return 0, fmt.Errorf("nil IUnknown reference") }
 	reference.mu.Lock()
-	defer reference.mu.Unlock()
-	if reference.closed || reference.closing || reference.pointer == 0 { return 0, fmt.Errorf("IUnknown reference is closed") }
-	if err := addRefNativeAutomationInterface(reference.pointer); err != nil { return 0, err }
-	runtime.KeepAlive(reference)
-	return reference.pointer, nil
+	if reference.closed || reference.closing || reference.pointer == 0 {
+		reference.mu.Unlock()
+		return 0, fmt.Errorf("IUnknown reference is closed")
+	}
+	pointer := reference.pointer
+	reference.activeCalls++
+	reference.mu.Unlock()
+	defer func() {
+		reference.mu.Lock()
+		reference.activeCalls--
+		reference.mu.Unlock()
+		runtime.KeepAlive(reference)
+	}()
+	if err := addRefNativeAutomationInterface(pointer); err != nil { return 0, err }
+	return pointer, nil
 }
 
 // Register transfers cleanup responsibility to an Automation call scope.
@@ -86,7 +97,7 @@ func (reference *NativeAutomationUnknownReference) Close() error {
 		reference.mu.Unlock()
 		return nil
 	}
-	if reference.closing {
+	if reference.closing || reference.activeCalls > 0 {
 		reference.mu.Unlock()
 		return ErrNativeAutomationReferenceCloseInProgress
 	}
@@ -139,11 +150,21 @@ func (*NativeAutomationUnknownReference) isNativeAutomationUnknownReference() {}
 func (reference *NativeAutomationUnknownReference) QueryInterfaceUnknown() (*NativeAutomationUnknownReference, error) {
 	if reference == nil { return nil, fmt.Errorf("nil IUnknown reference") }
 	reference.mu.Lock()
-	defer reference.mu.Unlock()
-	if reference.closed || reference.closing || reference.pointer == 0 { return nil, fmt.Errorf("IUnknown reference is closed") }
-	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDUnknown)
+	if reference.closed || reference.closing || reference.pointer == 0 {
+		reference.mu.Unlock()
+		return nil, fmt.Errorf("IUnknown reference is closed")
+	}
+	pointer := reference.pointer
+	reference.activeCalls++
+	reference.mu.Unlock()
+	defer func() {
+		reference.mu.Lock()
+		reference.activeCalls--
+		reference.mu.Unlock()
+		runtime.KeepAlive(reference)
+	}()
+	result, err := queryNativeAutomationInterface(pointer, nativeCOMIIDUnknown)
 	if err != nil { return nil, err }
-	runtime.KeepAlive(reference)
 	return &NativeAutomationUnknownReference{pointer: pointer}, nil
 }
 
@@ -152,10 +173,20 @@ func (reference *NativeAutomationUnknownReference) QueryInterfaceUnknown() (*Nat
 func (reference *NativeAutomationUnknownReference) QueryInterfaceDispatch() (*NativeAutomationDispatchReference, error) {
 	if reference == nil { return nil, fmt.Errorf("nil IUnknown reference") }
 	reference.mu.Lock()
-	defer reference.mu.Unlock()
-	if reference.closed || reference.closing || reference.pointer == 0 { return nil, fmt.Errorf("IUnknown reference is closed") }
-	pointer, err := queryNativeAutomationInterface(reference.pointer, nativeCOMIIDDispatch)
+	if reference.closed || reference.closing || reference.pointer == 0 {
+		reference.mu.Unlock()
+		return nil, fmt.Errorf("IUnknown reference is closed")
+	}
+	pointer := reference.pointer
+	reference.activeCalls++
+	reference.mu.Unlock()
+	defer func() {
+		reference.mu.Lock()
+		reference.activeCalls--
+		reference.mu.Unlock()
+		runtime.KeepAlive(reference)
+	}()
+	result, err := queryNativeAutomationInterface(pointer, nativeCOMIIDDispatch)
 	if err != nil { return nil, err }
-	runtime.KeepAlive(reference)
 	return &NativeAutomationDispatchReference{pointer: pointer}, nil
 }
