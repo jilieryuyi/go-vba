@@ -14359,3 +14359,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Verifies Commit is terminal, Rollback is not attempted, and Close occurs exactly once. This guards against treating transport cancellation as proof that Host publication did not occur and blindly retrying a potentially applied operation.
 - Test commit: `b6b3bee7e72fc535c7294058fc5762fc84f20f3b`; devlog commit: `3a7d417edddf90021e255d80e821ce204606cf04`.
 - Runner-backed verification remains pending; no test pass is claimed.
+
+
+## 2026-12-07 continuation — durable Commit outcome recovery protocol
+
+- Added `docs/HOST_TRANSACTION_RECOVERY.md` (commit `adf2d23cde6998031a961b9f50df801eb632fd8e`) specifying caller-stable OperationID, request fingerprint binding, durable Prepared/CommitDecided/Committed/Aborted/Unknown states, read-only resolution, idempotent coordinator behavior, crash-point requirements, retention, and conformance cases.
+- Updated `docs/HOST_TRANSACTION_API.md` (commit `8c7f29c7f2c7c4a70420c8ac03f0c425d694d38a`) to make the boundary explicit: current GoVBA does not yet expose OperationID or a resolver. This is design-only, not an implemented recovery API.
+- Important safety rule: never rerun arbitrary VBA after an unknown Commit; VBA may already have produced non-transactional COM/file/network side effects. Recovery queries the durable coordinator record only.
+- No production Go code changed in this step. Implementation is blocked on the public API decision for caller-supplied operation identity and on defining durable semantics the adapter backend can actually guarantee.
+- No test execution is claimed; the existing Go 1.23 CI runner has not provided usable job logs.
