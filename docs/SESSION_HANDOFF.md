@@ -1,5 +1,14 @@
 
 
+## 2026-12-06 continuation — reject incompatible native types for aliased ByRef variables
+
+- Dispatch parameter construction now validates the native VARTYPE every time an aliased caller reference reuses an existing native ByRef cell.
+- A single VBA storage location cannot safely be represented by one native cell with conflicting declared Automation types. Previously, the later argument silently inherited the first cell's VARTYPE while its formal declaration could differ.
+- Added TestBuildNativeDISPPARAMSRejectsAliasedByRefTypeMismatch to cover a shared caller reference passed once as VT_I4 and once as VT_BSTR; construction must fail before Invoke rather than emit contradictory DISPPARAMS metadata.
+- The partially constructed scope remains responsible for already allocated native resources and is explicitly closed in the regression test.
+- Windows/amd64 test execution is pending actionable Actions logs.
+
+
 ## 2026-12-06 continuation — nested COM graph cleanup retry is per-reference idempotent
 
 - Added TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease. A nested object graph contains an IDispatch whose Release succeeds and an IUnknown whose Release vtable entry is temporarily unavailable.
