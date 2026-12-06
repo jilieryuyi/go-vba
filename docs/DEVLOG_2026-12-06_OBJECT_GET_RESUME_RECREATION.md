@@ -31,3 +31,8 @@ This test targets interpreter-level statement re-evaluation and object identity.
 ## CI status update
 
 The associated push workflow run `47629591621` and its retry both failed before any runner was allocated. Linux and Windows jobs expose no steps or logs (`runner_id = 0`). No formatting, Go tests, or vet commands are confirmed to have run. This is an infrastructure limitation, not a pass or a test failure.
+
+
+## Stronger object-identity assertion
+
+The factory retains the first getter result in `firstCreated`. The test then checks both `factory.FirstCreated.Value = 1` and `sink.Child.Value = 2`, so the failed attempt's object and successful retry's object are both observable. This distinguishes object identity through independent retained references. It does not claim deterministic destruction or native COM reference counting.
