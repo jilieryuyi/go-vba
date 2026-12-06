@@ -13032,3 +13032,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add a nested getter-failure regression covering both indexed Property Let and Property Set targets.
 - [x] Assert inner ByRef effects, zero outer setter dispatches, caller Resume Next continuation, Err metadata, and frame cleanup.
 - [ ] Execute focused and full Go tests with actual runner output; no pass is claimed.
+
+
+## 2026-12-06 continuation — three-frame nested Property accessor handler isolation
+
+- [x] Add a three-frame regression for inner Property Get, outer Property Let, and caller error handlers.
+- [x] Assert independent error capture (754/755/756), post-recovery continuation at each level, final Err metadata, and frame/handler cleanup.
+- [ ] Execute the focused regression and full Go test suite with actual runner output; no test pass is claimed.
