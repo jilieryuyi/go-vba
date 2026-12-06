@@ -17,6 +17,12 @@ var (
 	ole32ByRef = syscall.NewLazyDLL("ole32.dll")
 	procCoTaskMemAlloc = ole32ByRef.NewProc("CoTaskMemAlloc")
 	procCoTaskMemFree = ole32ByRef.NewProc("CoTaskMemFree")
+	freeNativeAutomationBSTRCall = func(pointer uintptr) error {
+		if err := procSysFreeString.Find(); err != nil { return err }
+		procSysFreeString.Call(pointer)
+		return nil
+	}
+	releaseNativeAutomationByRefDispatchCall = releaseNativeAutomationDispatch
 )
 
 // NativeAutomationByRefArgument owns native storage for one VT_BYREF argument.
@@ -318,26 +324,25 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 	case AutomationVTBSTR:
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
-		binary.LittleEndian.PutUint64(bytes, 0)
 		if pointer != 0 {
-			if err := procSysFreeString.Find(); err != nil { return err }
-			procSysFreeString.Call(pointer)
+			if err := freeNativeAutomationBSTRCall(pointer); err != nil { return err }
+			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	case AutomationVTDispatch:
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
-		binary.LittleEndian.PutUint64(bytes, 0)
 		if pointer != 0 {
-			if err := releaseNativeAutomationDispatch(pointer); err != nil { return err }
+			if err := releaseNativeAutomationByRefDispatchCall(pointer); err != nil { return err }
+			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	case AutomationVTArray | AutomationVTVariant:
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
-		binary.LittleEndian.PutUint64(bytes, 0)
 		if pointer != 0 {
 			if err := procSafeArrayDestroy.Find(); err != nil { return err }
-			hr, _, _ := procSafeArrayDestroy.Call(pointer)
+			hr := safeArrayDestroyCall(pointer)
 			if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy pure [out] value failed with HRESULT %#x", uint32(hr)) }
+			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	default:
 		clear(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8))
