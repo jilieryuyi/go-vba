@@ -194,3 +194,7 @@ The Windows SAFEARRAY adapter creates stack-local VARIANTARG values when inserti
 - Commits: `2419fecc` (shared primitive), `0a7c1593` (IDispatch delegation), `c93b1d2a` (IUnknown delegation + Register), `c8289e8a` (concurrency/scope tests), `c76a54fd` (independent AddRef ownership test).
 - CI run `47599294742` (run 9563), associated with the earlier portion of this batch, failed both Go 1.23 jobs. The Jobs API returned no steps, logs URL, or runner IDs; direct log retrieval returned 404 BlobNotFound. The final test commit `c76a54fd` had no workflow run visible at query time. No local Windows test or gofmt was run; this work remains unverified.
 - Next: inspect the Actions workflow trigger and Go 1.23 matrix to understand why runs expose no diagnostics; add IDispatch concurrent Invoke/Close coverage using a blocking fixture callback; then add QueryInterface support as an explicit capability that returns a correctly typed IUnknown/IDispatch wrapper rather than guessing interface type.
+
+
+- Follow-up cleanup: `NewNativeAutomationDispatchReference` now delegates its constructor AddRef to `addRefNativeAutomationInterface`, removing the remaining duplicated vtable lookup path (`62b0324c`).
+- CI recheck for `62b0324c`: run `47599459997` (run 9567) again failed both Go 1.23 jobs immediately; Jobs API returned `steps=null`, `logs_url=null`, and no runner IDs. This repeats the diagnostics gap and does not establish a source-level failure.
