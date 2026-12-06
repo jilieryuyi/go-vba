@@ -73,6 +73,7 @@ func (c *EvaluationContext) Close() error {
 		return ErrResetDuringExecution
 	}
 	c.closing = true
+	var result error
 
 	// Host leases protect external storage, so retry failed unlocks before
 	// invoking class termination or releasing any dependent object graph.
@@ -88,7 +89,6 @@ func (c *EvaluationContext) Close() error {
 	}
 	c.pendingHostLeaseCleanup = pendingHostLeases
 
-	var result error
 	// Snapshot the registry before invoking user code. Class_Terminate may
 	// explicitly release another instance, which mutates the live registry;
 	// iterating the snapshot prevents skipped entries or index invalidation.
