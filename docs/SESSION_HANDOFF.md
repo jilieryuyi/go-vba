@@ -1684,3 +1684,12 @@ Next:
 - Added `TestExternalInvalidArgumentShapesFailBeforeEvaluationOrDispatch` (commit `f2b9e3e3`) for unknown named parameters, duplicate case-insensitive names, and positional-after-named. It asserts preflight rejects each shape before `NextValue()` side effects or host dispatch.
 - Do not report these tests as passing until actually executed. The existing CI history has failures without steps/logs, so distinguish unavailable runner diagnostics from source-level test outcomes.
 - Next: add coverage for valid mixed named/positional calls with Optional defaults, then inspect and extend host argument binder parity with source procedure calls. Consider parser syntax edge cases independently from binder behavior.
+
+
+## 2026-12-06 continuation — Mixed external arguments and Optional defaults
+
+- Added TestBindExternalArgumentsSupportsPositionalThenNamedWithOptionalDefault in internal/semantic/external_binding_test.go. It covers legal positional-then-named binding, source-index mapping, named-origin metadata, and preservation of omitted Optional default metadata.
+- Added TestExternalMixedArgumentsPreserveOptionalDefaultAtDispatchBoundary in internal/interpreter/external_dispatch_test.go. It verifies the required positional value and omitted Optional/Missing slot, including the marshaled default Variant, survive request construction.
+- Commits: b7fce023 (semantic binding), 35395680 (interpreter regression), 6d787848 (test field correction).
+- These tests have not been executed locally. Existing Actions failures often occurred before runner allocation and exposed no job steps/logs; do not claim a pass or infer a source failure without usable diagnostics.
+- Next: inspect the source-expression argument planner and ensure it uses the same signature-binding result without evaluating any expressions until the complete shape is validated. Add end-to-end parsed-call coverage for positional-then-named arguments and omitted defaults. Then compare Host procedure argument binding with the shared external binder, especially duplicate names, case folding, omitted Optional slots, and ByRef alias/writeback behavior.
