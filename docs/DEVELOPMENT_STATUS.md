@@ -14328,3 +14328,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Verifies all-or-nothing publication across locations and preservation of array value/metadata as one pair.
 - Test commit: `5733931fefa145db329955ae44d165804a92e9a6`; devlog commit: `534abd1460d835bc4d1b10116dcf1031ceec211c`; Adapter matrix commit: `5ad86cd4678485fac1f8785e4d7e3c998d64540f`.
 - No production code changed. Runner-backed validation is pending.
+
+
+## 2026-12-07 — concurrent overlapping transaction coverage
+
+- Added race-safe coordinator regression for concurrent Commit calls from the same snapshot: one winner, one typed conflict, one version increment, and exactly-once Close for both handles.
+- Test commit: `f64e0949d62aa5ccf2db1c571396ba2bf9b48710`; devlog commit: `78729153dd945681f6de76bb0bc1dd76244d0cf6`; Adapter matrix commit: `fefc1a5b736bef87c38198f76bb21c810ed49a26`.
+- Test-only change; test execution remains unverified.
