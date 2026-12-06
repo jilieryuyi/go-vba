@@ -219,3 +219,62 @@ func TestClassTerminateIsNotRepeatedWhenEnvironmentCleanupRetries(t *testing.T) 
 		t.Fatal("retry did not finish class instance cleanup")
 	}
 }
+
+func TestExplicitReleaseUnregistersClassInstanceFromOwnerContext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "ExplicitReleaseTracked", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ExplicitReleaseTracked"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	if len(ctx.classInstances) != 1 {
+		t.Fatalf("registered instances = %d, want 1", len(ctx.classInstances))
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("ReleaseObject: %v", err)
+	}
+	if !instance.disposed || len(ctx.classInstances) != 0 {
+		t.Fatal("explicit ReleaseObject did not unregister the disposed instance")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after explicit release: %v", err)
+	}
+}
+
+func TestContextCloseDoesNotDisposeAnotherContextsClassInstances(t *testing.T) {
+	first := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	second := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, ctx := range []*EvaluationContext{first, second} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: "ContextIsolatedClass", Kind: ast.ClassModule}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	value, err := second.Evaluate(parseExpressionForContext("New ContextIsolatedClass"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	if err := first.Close(); err != nil {
+		t.Fatalf("close first context: %v", err)
+	}
+	if instance.disposed || len(second.classInstances) != 1 {
+		t.Fatal("closing one context disposed an instance owned by another context")
+	}
+	if err := second.ReleaseObject(value); err != nil {
+		t.Fatalf("release second context instance: %v", err)
+	}
+	if err := second.Close(); err != nil {
+		t.Fatalf("close second context: %v", err)
+	}
+}
