@@ -503,3 +503,52 @@ func TestBeginAutomationOwnedReferenceTransactionCloneCanReenterCellClose(t *tes
 	}
 	if source.closed!=1 {t.Fatalf("source close count=%d, want 1",source.closed)}
 }
+
+
+func TestAutomationOwnedByRefValueCloneCanReenterCellClose(t *testing.T) {
+	var cell *AutomationOwnedReferenceCell
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		if err:=cell.Close();err!=nil {return nil,err}
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	var err error
+	cell,err=NewAutomationOwnedReferenceCell("reentrant/byref-descriptor",AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	done:=make(chan error,1)
+	go func(){_,err:=AutomationOwnedByRefValue(cell,AutomationVTUnknown);done<-err}()
+	select {
+	case err:=<-done:
+		if err==nil {t.Fatal("descriptor creation succeeded after callback closed the cell")}
+	case <-time.After(2*time.Second):
+		t.Fatal("ByRef descriptor creation deadlocked when Clone callback re-entered Cell.Close")
+	}
+	if source.closed!=1 {t.Fatalf("source close count=%d, want 1",source.closed)}
+}
+
+func TestAutomationOwnedByRefValueRejectsCellChangedDuringClone(t *testing.T) {
+	started:=make(chan struct{})
+	release:=make(chan struct{})
+	source:=&snapshotReentrantOwnedObject{clone:func()(Object,error) {
+		close(started)
+		<-release
+		return &snapshotReentrantOwnedObject{},nil
+	}}
+	cell,err:=NewAutomationOwnedReferenceCell("reentrant/byref-version",AutomationValue{VARTYPE:AutomationVTUnknown,Value:source})
+	if err!=nil {t.Fatal(err)}
+	done:=make(chan error,1)
+	go func(){_,err:=AutomationOwnedByRefValue(cell,AutomationVTUnknown);done<-err}()
+	<-started
+	if err:=cell.Write(AutomationValue{VARTYPE:AutomationVTUnknown,Value:&automationOwnedObjectFixture{}});err!=nil {t.Fatalf("Write while validating descriptor: %v",err)}
+	close(release)
+	select {
+	case err:=<-done:
+		if err==nil {t.Fatal("descriptor creation succeeded after cell version changed")}
+	case <-time.After(2*time.Second):
+		t.Fatal("ByRef descriptor validation did not finish")
+	}
+	cell.mu.Lock()
+	declared:=cell.hasDeclaredType
+	cell.mu.Unlock()
+	if declared {t.Fatal("descriptor validation declared a type on a changed cell")}
+	if err:=cell.Close();err!=nil {t.Fatal(err)}
+}
