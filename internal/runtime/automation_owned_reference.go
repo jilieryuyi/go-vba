@@ -87,13 +87,23 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 	cell.mu.Lock()
 	if cell.closed {
 		cell.mu.Unlock()
-		_ = next.Close()
+		if closeErr := next.Close(); closeErr != nil {
+			cell.mu.Lock()
+			cell.pending = append(cell.pending, next)
+			cell.mu.Unlock()
+			return errors.Join(fmt.Errorf("owned Automation reference cell is closed"), closeErr)
+		}
 		return fmt.Errorf("owned Automation reference cell is closed")
 	}
 	if cell.hasDeclaredType && cell.declaredType != AutomationVTVariant && next.value.VARTYPE != cell.declaredType {
 		expected := cell.declaredType
 		cell.mu.Unlock()
-		_ = next.Close()
+		if closeErr := next.Close(); closeErr != nil {
+			cell.mu.Lock()
+			cell.pending = append(cell.pending, next)
+			cell.mu.Unlock()
+			return errors.Join(fmt.Errorf("owned Automation reference cell %q requires VARTYPE %#x", cell.identity, expected), closeErr)
+		}
 		return fmt.Errorf("owned Automation reference cell %q requires VARTYPE %#x", cell.identity, expected)
 	}
 	old := cell.owner
@@ -234,18 +244,27 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 	tx.mu.Lock()
 	defer tx.mu.Unlock()
 	if tx.closed {
-		_ = next.Close()
+		if closeErr := next.Close(); closeErr != nil {
+			tx.pending = append(tx.pending, next)
+			return errors.Join(fmt.Errorf("owned Automation transaction is closed"), closeErr)
+		}
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
 	if _, ok := tx.snapshots[cell]; !ok {
-		_ = next.Close()
+		if closeErr := next.Close(); closeErr != nil {
+			tx.pending = append(tx.pending, next)
+			return errors.Join(fmt.Errorf("owned Automation cell is outside this transaction"), closeErr)
+		}
 		return fmt.Errorf("owned Automation cell is outside this transaction")
 	}
 	cell.mu.Lock()
 	declaredType, hasDeclaredType := cell.declaredType, cell.hasDeclaredType
 	cell.mu.Unlock()
 	if hasDeclaredType && declaredType != AutomationVTVariant && next.value.VARTYPE != declaredType {
-		_ = next.Close()
+		if closeErr := next.Close(); closeErr != nil {
+			tx.pending = append(tx.pending, next)
+			return errors.Join(fmt.Errorf("owned Automation cell %q requires VARTYPE %#x", cell.identity, declaredType), closeErr)
+		}
 		return fmt.Errorf("owned Automation cell %q requires VARTYPE %#x", cell.identity, declaredType)
 	}
 	old := tx.staged[cell]
