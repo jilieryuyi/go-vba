@@ -256,7 +256,7 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeRetriesCOMReleaseFailure
 	runtime.KeepAlive(vtable)
 }
 
-func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseFailure(t *testing.T) {
+func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseAndVariantClearFailures(t *testing.T) {
 	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
 	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
 	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
@@ -327,6 +327,9 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseF
 	variantClearCall = func(address uintptr) uintptr {
 		clears++
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(address))
+		if clears == 1 {
+			return uintptr(uint32(0x80004005))
+		}
 		layout.vt = uint16(AutomationVTEmpty)
 		clear(layout.unionBytes())
 		return 0
@@ -346,17 +349,23 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseF
 	if clears != 0 {
 		t.Fatalf("temporary VARIANTs cleared before scope Close=%d, want 0", clears)
 	}
-	if err := scope.Close(); err != nil {
-		t.Fatalf("scope Close should retry nested COM Release and clear temporary VARIANTs: %v", err)
+	if err := scope.Close(); err == nil || !strings.Contains(err.Error(), "VariantClear") {
+		t.Fatalf("first scope Close error=%v, want retained VariantClear failure after COM Release retry", err)
 	}
 	if releases != 2 { t.Fatalf("nested COM Release attempts=%d, want 2", releases) }
 	if clears != 3 {
-		t.Fatalf("temporary VARIANT clear count=%d, want outer array element + inner dispatch element + failing outer element (3)", clears)
+		t.Fatalf("first cleanup pass VariantClear attempts=%d, want 3 including one failed attempt", clears)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("second scope Close should retry only the failed VariantClear: %v", err)
+	}
+	if releases != 2 || clears != 4 {
+		t.Fatalf("retry pass repeated completed cleanup: Release=%d VariantClear=%d, want 2 and 4", releases, clears)
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("idempotent scope Close: %v", err)
 	}
-	if addRefs != 1 || releases != 2 || clears != 3 {
+	if addRefs != 1 || releases != 2 || clears != 4 {
 		t.Fatalf("cleanup repeated: AddRef=%d Release=%d VariantClear=%d", addRefs, releases, clears)
 	}
 	runtime.KeepAlive(object)
