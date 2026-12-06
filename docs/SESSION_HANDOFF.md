@@ -3594,3 +3594,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - This is a deterministic language-level assignment failure and covers object-reference rollback adjacent to aggregate ownership. It does not yet prove aggregate-array/UDT rollback for a failure occurring mid-copy.
 - Not execution-verified; no test pass is claimed.
 - Next: extend the same failed-assignment scenario with explicit ownership counters if the fixture can expose them, and investigate a supported typed-array/UDT mismatch that can fail during assignment rather than during expression evaluation. Then run focused tests when CI allocates runners.
+
+## 2026-12-06 continuation — typed UDT assignment failure preserves destination
+
+- Added `TestTypedUDTVariableRejectsForeignIdentityWithoutMutation` in commit `2376d866`.
+- This exercises a real language-level assignment across two project identities: a typed UDT variable is initialized with a local value, then assigned a same-named UDT value originating in another project.
+- The assignment must return `ErrUDTTypeMismatch`; the test then reads the original field value and UDT declaration identity to ensure the failed assignment did not mutate either.
+- This complements the existing lower-level environment identity guard and UDT array element/bulk validation tests by covering the interpreter execution path.
+- The test is committed but not execution-verified. Do not infer success from commit creation.
+- Next: inspect assignment validation ordering for arrays and nested UDT graphs; add a language-level Property Get or variable assignment test for rejected foreign UDT arrays if a deterministic fixture is available. Then run focused UDT tests and full suite when CI runners are available.
