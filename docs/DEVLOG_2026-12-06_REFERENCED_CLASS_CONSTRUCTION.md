@@ -25,10 +25,12 @@ Added:
 
 - `TestNewReferencedClassInstanceUsesOwningProjectContext`: creates a class in a third project behind two reference aliases, verifies the returned class instance belongs to the terminal context and project identity, then invokes its public method twice to verify persistent instance state and creates a second instance to verify state isolation.
 - `TestNewReferencedClassInstanceRejectsMissingAliasAndPrivateModule`: verifies missing aliases and `Option Private Module` are rejected.
+- The runtime test now evaluates `New SecondAlias.ThirdAlias.Widget` from source.
+- `TestAnalyzeProjectSemanticsBindsTransitiveQualifiedNewClassExpression`: verifies the `NewExpression` binds to the terminal project's exposed Class symbol.
 
 ## Scope
 
-This adds an explicit runtime/Host Adapter construction API. It does not yet add source syntax such as `New Alias.ClassName`, nor does it populate an AST `NewExpression.ProjectIdentity` during semantic analysis. Source-level project-qualified class construction and binding-driven object dispatch remain follow-up work.
+The runtime API is now reachable from VBA source expressions such as `New Lib.Widget` and transitive paths such as `New FirstAlias.SecondAlias.Widget`. The parser preserves the dotted class path, the interpreter routes it through the project-reference chain, and semantic analysis records a `QualifiedMemberBinding` on the `NewExpression` pointing to the declaring Class symbol. Referenced construction also requires the class module to be explicitly exposed with `VB_Exposed = True`, in addition to rejecting `Option Private Module`.
 
 ## Validation
 
