@@ -51,7 +51,7 @@ func TestResumeRetryThatFailsAgainReentersHandlerAndRetriesSameStatement(t *test
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
 	}
-	if ctx.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("handler should be inactive after the successful second retry")
 	}
 	if len(ctx.resumeState.continuation) != 0 ||
