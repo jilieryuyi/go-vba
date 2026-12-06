@@ -118,3 +118,67 @@ func TestQualifiedObjectAssignmentChecksReferencedProjectIdentity(t *testing.T) 
 	}
 }
 
+func TestImplementedInterfaceIdentityIsProjectScoped(t *testing.T) {
+	options := semantic.ModuleOptions{Explicit: true}
+	first := NewEvaluationContext(options)
+	second := NewEvaluationContext(options)
+	register := func(ctx *EvaluationContext, projectIdentity string) *classInstance {
+		t.Helper()
+		contract := &ast.Module{Name: "ISharedContract", Kind: ast.ClassModule}
+		implementation := &ast.Module{
+			Name: "SharedContractImplementation", Kind: ast.ClassModule,
+			Implements: []string{"ISharedContract"},
+		}
+		if err := ctx.RegisterClassModuleWithIdentity(projectIdentity, contract); err != nil {
+			t.Fatalf("register %s contract: %v", projectIdentity, err)
+		}
+		if err := ctx.RegisterClassModuleWithIdentity(projectIdentity, implementation); err != nil {
+			t.Fatalf("register %s implementation: %v", projectIdentity, err)
+		}
+		instance, err := ctx.NewClassInstance("SharedContractImplementation")
+		if err != nil {
+			t.Fatalf("construct %s implementation: %v", projectIdentity, err)
+		}
+		classObject, ok := instance.(*classInstance)
+		if !ok {
+			t.Fatalf("constructed object has type %T, want *classInstance", instance)
+		}
+		return classObject
+	}
+	firstObject := register(first, "PROJECT-INTERFACE-FIRST")
+	secondObject := register(second, "PROJECT-INTERFACE-SECOND")
+	firstInterfaceIdentity := classDefinitionIdentityKey("PROJECT-INTERFACE-FIRST", "ISharedContract")
+	secondInterfaceIdentity := classDefinitionIdentityKey("PROJECT-INTERFACE-SECOND", "ISharedContract")
+
+	if !firstObject.ImplementsVBATypeIdentity(firstInterfaceIdentity) {
+		t.Fatal("first implementation does not report its own interface identity")
+	}
+	if firstObject.ImplementsVBATypeIdentity(secondInterfaceIdentity) {
+		t.Fatal("first implementation incorrectly reports same-named interface from second project")
+	}
+	if !secondObject.ImplementsVBATypeIdentity(secondInterfaceIdentity) {
+		t.Fatal("second implementation does not report its own interface identity")
+	}
+	if secondObject.ImplementsVBATypeIdentity(firstInterfaceIdentity) {
+		t.Fatal("second implementation incorrectly reports same-named interface from first project")
+	}
+
+	projected, err := interfaceViewValue(runtime.ObjectValue(firstObject), "ISharedContract")
+	if err != nil {
+		t.Fatalf("project first implementation to interface: %v", err)
+	}
+	projectedObject, err := projected.Object()
+	if err != nil {
+		t.Fatalf("read projected interface object: %v", err)
+	}
+	view, ok := projectedObject.(*classInterfaceView)
+	if !ok {
+		t.Fatalf("projected object has type %T, want *classInterfaceView", projectedObject)
+	}
+	if got := view.VBAInterfaceTypeIdentity(); got != firstInterfaceIdentity {
+		t.Fatalf("interface view identity = %q, want %q", got, firstInterfaceIdentity)
+	}
+	if got := view.VBATypeIdentity(); got != firstObject.VBATypeIdentity() {
+		t.Fatalf("interface projection changed concrete identity: got %q, want %q", got, firstObject.VBATypeIdentity())
+	}
+}
