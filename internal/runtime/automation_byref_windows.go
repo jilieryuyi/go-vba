@@ -30,6 +30,7 @@ var (
 // Scalar cells, BSTR pointer cells, and full VARIANT cells are synchronized after Invoke.
 type NativeAutomationByRefArgument struct {
 	cell AutomationReference
+	ownedCell *AutomationOwnedReferenceCell
 	base AutomationVARTYPE
 	pointer uintptr
 	variantCell bool
@@ -402,7 +403,13 @@ func (argument *NativeAutomationByRefArgument) clearVariantCell() error {
 }
 
 func (argument *NativeAutomationByRefArgument) Close() error {
-	if argument == nil || argument.pointer == 0 { return nil }
+	if argument == nil { return nil }
+	if argument.pointer == 0 {
+		if argument.ownedCell != nil {
+			return errors.Join(argument.ownedCell.Close(), argument.ownedCell.RetryCleanup())
+		}
+		return nil
+	}
 	if argument.pendingDispatchValue != nil {
 		if err := closeNativeAutomationDispatchValue(*argument.pendingDispatchValue, argument.initialDispatch); err != nil { return err }
 		if argument.pendingDispatchCellWritten {
@@ -466,6 +473,9 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 	argument.pointer = 0
 	procCoTaskMemFree.Call(pointer)
 	runtime.KeepAlive(argument)
+	if argument.ownedCell != nil {
+		if err := errors.Join(argument.ownedCell.Close(), argument.ownedCell.RetryCleanup()); err != nil { return err }
+	}
 	return nil
 }
 
