@@ -2029,3 +2029,12 @@ Next:
 - Commits: `6cf4f712`, `474132c3`, `fbbbd75d`, `9d4f99a7`, `14fdd1a5`, `e7d66650`, `f1faf201`, `6a6430d2`, `bb2015b4`, `78f947b3`.
 - CI run `47598908029` (run 9550) failed both Go 1.23 jobs with `steps=null`, `logs_url=null`, and no runner IDs. No local Windows test or gofmt was run; all new native behavior remains unverified.
 - Next: test NULL VT_UNKNOWN, AddRef failure during result decode with result VARIANT still scope-cleared, and retryable IUnknown Release. Then evaluate a shared COM interface reference abstraction without merging IUnknown and IDispatch invocation contracts.
+
+
+## 2026-12-06 continuation — NULL VT_UNKNOWN and failed decode AddRef
+
+- Added fixture support and `TestNativeIDispatchInvokeFixtureReturnsNullUnknownAsNothing`; NULL VT_UNKNOWN maps to VBA Nothing without acquiring an interface reference.
+- Added `TestNativeIDispatchInvokeUnknownAddRefFailureStillClearsResultVariant`; a forced zero AddRef during decode returns an error while the result VARIANT remains scope-owned and its original IUnknown reference is still released by VariantClear.
+- Commits: `6eb10d30`, `3a6499a7`.
+- CI run `47599020070` (run 9554) failed both Go 1.23 jobs with no steps/log URLs/runner IDs. No local Windows test or gofmt was run; keep tests unverified.
+- Next: verify retryable IUnknown Release failure, then consider a shared IUnknown lifetime primitive without giving IUnknown an Invoke capability.
