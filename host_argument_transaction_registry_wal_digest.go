@@ -126,6 +126,9 @@ func ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload hostArg
 			return fmt.Errorf("%w: invalid checkpoint prefix digest", ErrHostArgumentTransactionWALCorrupt)
 		}
 	}
+	if payload.PreviousSequence == payload.Baseline.LastSequence && payload.PreviousDigest != payload.PrefixDigest {
+		return fmt.Errorf("%w: unchanged checkpoint boundary has a changed digest", ErrHostArgumentTransactionWALCorrupt)
+	}
 	return nil
 }
 
