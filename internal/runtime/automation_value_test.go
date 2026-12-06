@@ -413,3 +413,33 @@ func TestAutomationOwnedValueCloseFailureCanBeRetried(t *testing.T) {
 	}
 }
 
+func TestAdoptAutomationVariantResultOwnsReturnedCOMWrapper(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	result := ObjectValue(object)
+	owner, err := AdoptAutomationVariantResult(result)
+	if err != nil { t.Fatal(err) }
+	if object.closed != 0 { t.Fatal("adoption closed the returned COM wrapper") }
+	snapshot, err := SnapshotAutomationVariantResult(owner)
+	if err != nil { t.Fatal(err) }
+	snapshotObject, err := snapshot.Object()
+	if err != nil { t.Fatal(err) }
+	if snapshotObject == object { t.Fatal("owned result snapshot reused the original COM wrapper") }
+	if err := CloseAutomationVariantObjects(snapshot); err != nil { t.Fatal(err) }
+	if object.closed != 0 { t.Fatal("closing snapshot released the owner's original wrapper") }
+	if err := owner.Close(); err != nil { t.Fatal(err) }
+	if object.closed != 1 { t.Fatalf("owner close count = %d, want 1", object.closed) }
+	if _, err := SnapshotAutomationVariantResult(owner); err == nil { t.Fatal("snapshot succeeded after owner Close") }
+}
+
+func TestAdoptAutomationVariantResultPreservesOrdinaryHostObjectIdentity(t *testing.T) {
+	object := &automationHostObjectFixture{}
+	owner, err := AdoptAutomationVariantResult(ObjectValue(object))
+	if err != nil { t.Fatal(err) }
+	snapshot, err := SnapshotAutomationVariantResult(owner)
+	if err != nil { t.Fatal(err) }
+	got, err := snapshot.Object()
+	if err != nil { t.Fatal(err) }
+	if got != object { t.Fatal("ordinary Host object identity changed while snapshotting") }
+	if err := owner.Close(); err != nil { t.Fatal(err) }
+}
+
