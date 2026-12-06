@@ -3504,3 +3504,78 @@ func TestNewReferencedClassInterfaceRejectsUnimplementedOrHiddenContract(t *test
 		t.Fatalf("hidden interface error = %v, want ErrMemberNotAccessible", err)
 	}
 }
+
+
+func TestInvokePublicProcedurePreservesCrossProjectByRefObjectIdentity(t *testing.T) {
+	library, err := project.New("ObjectBridgeLibrary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	library.GUID = "{OBJECT-BRIDGE-LIBRARY}"
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.SetProjectIdentity(library.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	bridge := &ast.Module{
+		Name: "ObjectBridge", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{{
+				Name: "value", Type: objectType, Passing: ast.ByRef,
+			}}, nil, "value.Increment"),
+			procedure("Clear", ast.SubProcedure, []*ast.Parameter{{
+				Name: "value", Type: objectType, Passing: ast.ByRef,
+			}}, nil, "Set value = Nothing"),
+		},
+	}
+	if err := target.RegisterModule(bridge); err != nil {
+		t.Fatalf("register bridge module: %v", err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	counter := &ast.Module{
+		Name: "CallerCounter", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Value", Type: &ast.TypeReference{Name: "Long"},
+			}}},
+			procedure("Increment", ast.SubProcedure, nil, nil, "Value = Value + 1"),
+		},
+	}
+	if err := caller.RegisterClassModule(counter); err != nil {
+		t.Fatalf("register caller class: %v", err)
+	}
+	if err := caller.Execute(parseStatementsForContext(
+		"Dim item As Object\nSet item = New CallerCounter\nitem.Value = 10",
+	)); err != nil {
+		t.Fatalf("initialize caller object: %v", err)
+	}
+	reference, err := caller.ReferenceVariable("item")
+	if err != nil {
+		t.Fatalf("reference caller object: %v", err)
+	}
+	if _, err := target.InvokePublicProcedure("ObjectBridge", "Increment", []ProjectProcedureArgument{{
+		Reference: reference,
+	}}); err != nil {
+		t.Fatalf("invoke cross-project ByRef object method: %v", err)
+	}
+	value, err := caller.Evaluate(parseExpressionForContext("item.Value"))
+	if err != nil {
+		t.Fatalf("read object after cross-project call: %v", err)
+	}
+	if got, _ := value.Int64(); got != 11 {
+		t.Fatalf("caller object Value = %d, want 11", got)
+	}
+	if _, err := target.InvokePublicProcedure("ObjectBridge", "Clear", []ProjectProcedureArgument{{
+		Reference: reference,
+	}}); err != nil {
+		t.Fatalf("rebind cross-project ByRef object: %v", err)
+	}
+	cleared, err := caller.Evaluate(parseExpressionForContext("item Is Nothing"))
+	if err != nil {
+		t.Fatalf("read caller reference after ByRef clear: %v", err)
+	}
+	if got, _ := cleared.Bool(); !got {
+		t.Fatal("caller object reference was not cleared by cross-project ByRef assignment")
+	}
+}
