@@ -17,6 +17,13 @@ type ExternalInterfaceTypeIdentityProvider interface {
 	VBAInterfaceTypeIdentity(interfaceName string) string
 }
 
+// ExternalInterfaceIdentityMembershipProvider answers membership queries by
+// canonical identity. It is required when one host implements same-named
+// interfaces from multiple Type Libraries, where a name-only query is ambiguous.
+type ExternalInterfaceIdentityMembershipProvider interface {
+	ImplementsVBAInterfaceIdentity(identityKey string) bool
+}
+
 // externalInterfaceView is a typed reference to an interface implemented by
 // an opaque host object. It changes the VBA-visible static type while keeping
 // dispatch and object identity attached to the original host instance.
@@ -133,7 +140,12 @@ func (c *EvaluationContext) QueryExternalInterfaceByIdentity(value runtime.Varia
 	if !ok || !provider.ImplementsVBAType(definition.Name) {
 		return runtime.Variant{}, fmt.Errorf("%w: host object %T does not implement %s", ErrInvalidInterfaceImplementation, object, definition.Name)
 	}
-	if identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
+	if identityProvider, ok := object.(ExternalInterfaceIdentityMembershipProvider); ok {
+		if !identityProvider.ImplementsVBAInterfaceIdentity(identityKey) {
+			return runtime.Variant{}, fmt.Errorf("%w: host object %T does not implement interface identity %q",
+				ErrInvalidInterfaceImplementation, object, identityKey)
+		}
+	} else if identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
 		if actual := strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(definition.Name)); actual != "" && actual != identityKey {
 			return runtime.Variant{}, fmt.Errorf("%w: host object %T reports interface identity %q for %s, want %q",
 				ErrInvalidInterfaceImplementation, object, actual, definition.Name, identityKey)
