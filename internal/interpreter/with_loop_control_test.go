@@ -256,3 +256,128 @@ func TestWithAroundDoUntilResumeRetriesPostConditionWithoutRepeatingBody(t *test
 		t.Fatalf("With stacks leaked after postcondition Resume: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+// TestWithAroundDoUntilResumeNextSkipsPostConditionAndLeavesScope verifies
+// Resume Next advances past a failed Do Until postcondition and unwinds With.
+func TestWithAroundDoUntilResumeNextSkipsPostConditionAndLeavesScope(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target":     runtime.ObjectValue(object),
+		"divisor":    runtime.Long(0),
+		"counter":    runtime.Long(0),
+		"errorsSeen": runtime.Long(0),
+		"after":      runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"With target\n" +
+			"  Do\n" +
+			"    counter = counter + 1\n" +
+			"    .Value = .Value + 1\n" +
+			"  Loop Until 10 / divisor > 0\n" +
+			"End With\n" +
+			"after = 7\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"errorsSeen = errorsSeen + 1\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("With around Do Until with Resume Next: %v", err)
+	}
+
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("target.Value = %v, %v; want 1", value, valueErr)
+	}
+	counter, err := ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := counter.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("counter = %v, %v; want 1", counter, valueErr)
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("after = %v, %v; want 7", after, valueErr)
+	}
+	errorsSeen, err := ctx.Resolve("errorsSeen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := errorsSeen.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("errorsSeen = %v, %v; want 1", errorsSeen, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked after Resume Next: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
+
+// TestExitDoInsideNestedWithRestoresAllReceivers verifies Exit Do unwinds
+// multiple nested With scopes before continuing after the loop.
+func TestExitDoInsideNestedWithRestoresAllReceivers(t *testing.T) {
+	inner := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outer": runtime.ObjectValue(outer),
+		"inner": runtime.ObjectValue(inner),
+		"i":     runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"Do While i < 3\n" +
+			"  i = i + 1\n" +
+			"  With outer\n" +
+			"    .Value = .Value + 1\n" +
+			"    With inner\n" +
+			"      .Value = .Value + 1\n" +
+			"      If i = 2 Then Exit Do\n" +
+			"    End With\n" +
+			"  End With\n" +
+			"Loop\n" +
+			"after = 11",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Exit Do from nested With scopes: %v", err)
+	}
+
+	for name, object := range map[string]*withTestObject{"outer": outer, "inner": inner} {
+		value, err := object.ReadMember("value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+			t.Fatalf("%s.Value = %v, %v; want 2", name, value, valueErr)
+		}
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 11 {
+		t.Fatalf("after = %v, %v; want 11", after, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("nested With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
