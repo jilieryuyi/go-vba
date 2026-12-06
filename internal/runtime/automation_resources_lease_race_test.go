@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -71,21 +70,19 @@ func TestAutomationResourceScopeBeginUseRacingCloseHasSingleOutcome(t *testing.T
 		start := make(chan struct{})
 		var release func()
 		var beginErr error
-		var wg sync.WaitGroup
-		wg.Add(2)
+		beginDone := make(chan struct{})
 		go func() {
-			defer wg.Done()
 			<-start
 			release, beginErr = scope.BeginUse()
+			close(beginDone)
 		}()
 		closeDone := make(chan error, 1)
 		go func() {
-			defer wg.Done()
 			<-start
 			closeDone <- scope.Close()
 		}()
 		close(start)
-		wg.Wait()
+		<-beginDone
 
 		if beginErr == nil {
 			if release == nil {
