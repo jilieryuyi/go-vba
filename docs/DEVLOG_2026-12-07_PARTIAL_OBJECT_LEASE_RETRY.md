@@ -21,4 +21,4 @@ Renamed and expanded the previous partial-lease test to `TestCloneOwnedObjectRef
 
 - Runtime: `f2105080e096353f5e7058fa8da8fd96ad34656f`.
 - Test: `1af762da619039e4e3d63fec1f06b8b88252e7d4`.
-- Actions for this test commit must be checked separately. No local gofmt/go test/race/vet execution is claimed.
+- Actions run `47679054815` was re-run once. Both jobs again report failure with `steps: null` and no log URLs; direct job-log retrieval returned HTTP 404 (`BlobNotFound`). This is insufficient to determine whether Go commands executed. No local gofmt/go test/race/vet execution is claimed.
