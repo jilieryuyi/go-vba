@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"encoding/binary"
 	"reflect"
 	"strings"
 	"testing"
@@ -491,5 +492,102 @@ func TestNativeSafeArrayBoundsRejectsZeroElementDimension(t *testing.T) {
 	// SAFEARRAYBOUND.cElements is required to be nonzero by [MS-OAUT].
 	if _, err := nativeSafeArrayBounds([]ArrayBound{{Lower: 0, Upper: -1}}); err == nil {
 		t.Fatal("native SAFEARRAY bounds accepted a zero-element dimension")
+	}
+}
+
+
+func TestBuildNativeAutomationSafeArrayCopiesDispatchAndUnknownReferences(t *testing.T) {
+	oldCreate, oldPut, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall
+	oldClear, oldAddRef, oldRelease := variantClearCall, nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall = oldCreate, oldPut, oldDestroy
+		variantClearCall, nativeCOMAddRefCall, nativeCOMReleaseCall = oldClear, oldAddRef, oldRelease
+	}()
+
+	dispatchVTable := [3]uintptr{1, 2, 3}
+	unknownVTable := [3]uintptr{4, 5, 6}
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&dispatchVTable[0]))}
+	unknownObject := [1]uintptr{uintptr(unsafe.Pointer(&unknownVTable[0]))}
+	dispatchPointer := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
+	dispatch, err := AdoptNativeAutomationDispatchReference(dispatchPointer)
+	if err != nil { t.Fatal(err) }
+	unknown, err := AdoptNativeAutomationUnknownReference(unknownPointer)
+	if err != nil { t.Fatal(err) }
+
+	addRefs := map[uintptr]int{}
+	releases := map[uintptr]int{}
+	nativeCOMAddRefCall = func(_ uintptr, pointer uintptr) uintptr {
+		addRefs[pointer]++
+		return uintptr(addRefs[pointer] + 1)
+	}
+	nativeCOMReleaseCall = func(_ uintptr, pointer uintptr) { releases[pointer]++ }
+
+	const arrayPointer = uintptr(0x778800)
+	safeArrayCreateCall = func(vartype, dimensions, bounds uintptr) (uintptr, error) {
+		if vartype != uintptr(AutomationVTVariant) { t.Fatalf("SAFEARRAY element VARTYPE=%#x", vartype) }
+		if dimensions != 1 { t.Fatalf("SAFEARRAY dimensions=%d want 1", dimensions) }
+		if bounds == 0 { t.Fatal("SAFEARRAY bounds pointer is NULL") }
+		return arrayPointer, nil
+	}
+	var copied []uintptr
+	safeArrayPutElementCall = func(gotArray, _ uintptr, value uintptr) uintptr {
+		if gotArray != arrayPointer { t.Fatalf("SafeArrayPutElement array=%#x", gotArray) }
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(value))
+		pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+		switch AutomationVARTYPE(layout.vt) {
+		case AutomationVTDispatch, AutomationVTUnknown:
+			if pointer == 0 { t.Fatal("object array element has NULL interface pointer") }
+			copied = append(copied, pointer)
+			// Model SafeArrayPutElement's independent copy of the interface
+			// pointer. The temporary VARIANT is cleared immediately afterward.
+			nativeCOMAddRefCall(2, pointer)
+			return 0
+		default:
+			t.Fatalf("unexpected SAFEARRAY element VARTYPE %#x", layout.vt)
+			return uintptr(uint32(0x80004005))
+		}
+	}
+	variantClearCall = func(value uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(value))
+		if layout.vt == uint16(AutomationVTDispatch) || layout.vt == uint16(AutomationVTUnknown) {
+			pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+			nativeCOMReleaseCall(3, pointer)
+		}
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != arrayPointer { t.Fatalf("SafeArrayDestroy array=%#x", got) }
+		for _, pointer := range copied { nativeCOMReleaseCall(3, pointer) }
+		return 0
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: -2, Upper: -1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTDispatch, Value: dispatch},
+			{VARTYPE: AutomationVTUnknown, Value: unknown},
+		},
+	}
+	var scope AutomationResourceScope
+	array, err := BuildNativeAutomationSafeArray(value, &scope)
+	if err != nil { t.Fatal(err) }
+	if array.Pointer() != arrayPointer { t.Fatalf("SAFEARRAY pointer=%#x", array.Pointer()) }
+	if !reflect.DeepEqual(copied, []uintptr{dispatchPointer, unknownPointer}) { t.Fatalf("copied interface pointers=%#v", copied) }
+	for _, pointer := range []uintptr{dispatchPointer, unknownPointer} {
+		if addRefs[pointer] != 2 { t.Fatalf("AddRef calls for %#x=%d want 2 (temporary + array copy)", pointer, addRefs[pointer]) }
+		if releases[pointer] != 1 { t.Fatalf("temporary VariantClear Release calls for %#x=%d want 1", pointer, releases[pointer]) }
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close: %v", err) }
+	for _, pointer := range []uintptr{dispatchPointer, unknownPointer} {
+		if releases[pointer] != 2 { t.Fatalf("Release calls after array destruction for %#x=%d want 2", pointer, releases[pointer]) }
+	}
+	if err := dispatch.Close(); err != nil { t.Fatalf("close original IDispatch: %v", err) }
+	if err := unknown.Close(); err != nil { t.Fatalf("close original IUnknown: %v", err) }
+	for _, pointer := range []uintptr{dispatchPointer, unknownPointer} {
+		if releases[pointer] != 3 { t.Fatalf("final Release calls for %#x=%d want 3", pointer, releases[pointer]) }
 	}
 }
