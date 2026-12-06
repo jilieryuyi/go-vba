@@ -45,8 +45,31 @@ func (d TypeDescriptor) Validate() error {
 	return nil
 }
 
+// cloneUDTFieldDescriptor copies mutable collection metadata. AST expression
+// pointers remain source anchors and are treated as immutable after analysis.
+func cloneUDTFieldDescriptor(field UDTFieldDescriptor) UDTFieldDescriptor {
+	if field.Array != nil {
+		array := *field.Array
+		array.Bounds = append([]ArrayDimension(nil), field.Array.Bounds...)
+		field.Array = &array
+	}
+	return field
+}
+
+// cloneTypeDescriptor prevents callers from mutating registry-owned field and
+// array-shape metadata through slices or pointers returned by lookup.
+func cloneTypeDescriptor(descriptor TypeDescriptor) TypeDescriptor {
+	if descriptor.Fields != nil {
+		fields := make([]UDTFieldDescriptor, len(descriptor.Fields))
+		for index, field := range descriptor.Fields {
+			fields[index] = cloneUDTFieldDescriptor(field)
+		}
+		descriptor.Fields = fields
+	}
+	return descriptor
+}
+
 // LookupField finds a UDT field by its case-insensitive VBA name.
-func (d TypeDescriptor) LookupField(name string) (UDTFieldDescriptor, bool) {
 	key := normalizeName(name)
 	for _, field := range d.Fields {
 		if normalizeName(field.Name) == key {
@@ -60,7 +83,7 @@ func (d TypeDescriptor) LookupField(name string) (UDTFieldDescriptor, bool) {
 func (d TypeDescriptor) FieldAt(index int) (UDTFieldDescriptor, bool) {
 	for _, field := range d.Fields {
 		if field.Index == index {
-			return field, true
+			return cloneUDTFieldDescriptor(field), true
 		}
 	}
 	return UDTFieldDescriptor{}, false
@@ -148,7 +171,7 @@ func (r *TypeRegistry) Register(descriptor TypeDescriptor) error {
 		}
 		return fmt.Errorf("%w: identity collision for %s", ErrInvalidTypeIdentity, descriptor.Resolved.Name)
 	}
-	r.byIdentity[key] = descriptor
+	r.byIdentity[key] = cloneTypeDescriptor(descriptor)
 	nameKey := normalizeName(descriptor.Resolved.Name)
 	r.byName[nameKey] = append(r.byName[nameKey], key)
 	sort.Strings(r.byName[nameKey])
@@ -161,7 +184,10 @@ func (r *TypeRegistry) Lookup(identity TypeIdentity) (TypeDescriptor, bool) {
 		return TypeDescriptor{}, false
 	}
 	descriptor, ok := r.byIdentity[identity.Key()]
-	return descriptor, ok
+	if !ok {
+		return TypeDescriptor{}, false
+	}
+	return cloneTypeDescriptor(descriptor), true
 }
 
 // LookupByName returns all matching descriptors in deterministic identity
@@ -175,7 +201,7 @@ func (r *TypeRegistry) LookupByName(name string) []TypeDescriptor {
 	result := make([]TypeDescriptor, 0, len(keys))
 	for _, key := range keys {
 		if descriptor, ok := r.byIdentity[key]; ok {
-			result = append(result, descriptor)
+			result = append(result, cloneTypeDescriptor(descriptor))
 		}
 	}
 	return result
