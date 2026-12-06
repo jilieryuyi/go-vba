@@ -42,10 +42,10 @@ type automationResourceCloseAttempt struct {
 // resource once; Disown transfers responsibility to another owner without
 // running the cleanup callback.
 type AutomationResource struct {
-	mu        sync.Mutex
-	cleanup   func() error
-	done      bool
-	closing   bool
+	mu           sync.Mutex
+	cleanup      func() error
+	done         bool
+	closing      bool
 	closeAttempt *automationResourceCloseAttempt
 	closeErr     error
 }
