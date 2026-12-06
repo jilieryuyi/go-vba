@@ -7,17 +7,6 @@ import (
 	"testing"
 )
 
-type walShortWriter struct {
-	maxWrite int
-}
-
-func (w walShortWriter) Write(data []byte) (int, error) {
-	if len(data) > w.maxWrite {
-		data = data[:w.maxWrite]
-	}
-	return len(data), nil
-}
-
 type walZeroWriter struct{}
 
 func (walZeroWriter) Write([]byte) (int, error) { return 0, nil }
