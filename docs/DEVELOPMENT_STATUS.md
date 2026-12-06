@@ -14172,3 +14172,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - API lifetime precondition: callers must not close the supplied scope concurrently with Invoke; the scope owns pointers used by the in-flight COM call. A future scope lease mechanism may enforce this instead of relying only on caller discipline.
 - EXCEPINFO cleanup errors on error paths are either joined into the returned Invoke error or retained by the scope-owned cleanup callback for the caller's eventual scope.Close.
 - Windows/amd64 test execution is still pending an allocated Actions runner.
+
+
+## 2026-12-07 continuation — atomic prerequisite validation during OwnAfter
+
+- AutomationResourceScope.OwnAfter now locks prerequisite resources in stable pointer order before locking the scope, matching the resource-to-scope order used by ownership transfer/disown paths.
+- Registration now rejects prerequisites that are no longer owned by the scope, are absent from its registry, or are already done/closing/disowned. Rejection is atomic and never runs the dependent cleanup callback.
+- Added TestAutomationResourceScopeOwnAfterRejectsPrerequisiteDuringDirectClose, using channels to hold a direct prerequisite cleanup in progress while registration is attempted.
+- Commits: implementation 0f60884435d6ad370b11a0fe0ce32f83dce869fe; regression 7574585e947aac150a222936de6edba88a63c494; devlog 202ee84c9b0ee81aa2d72e5fd5b526b74d650f40.
+- Verification has not been executed locally. Do not claim gofmt, full tests, race, or vet passed; CI must expose actual runner steps and logs.
+- Next: deterministic Disown/Transfer versus OwnAfter race coverage, then three-level dependency failure/retry and WaitForClose pass-identity tests.
