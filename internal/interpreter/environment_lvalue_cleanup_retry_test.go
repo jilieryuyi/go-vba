@@ -12,6 +12,8 @@ type lvalueCleanupRetryState struct {
 	failNext int
 	clones   int
 	releases int
+	label    string
+	attempts *[]string
 }
 
 type lvalueCleanupRetryObject struct {
@@ -29,6 +31,9 @@ func (o *lvalueCleanupRetryObject) CloneAutomationObjectReference() (runtime.Obj
 func (o *lvalueCleanupRetryObject) Close() error {
 	if o.closed {
 		return nil
+	}
+	if o.state.attempts != nil {
+		*o.state.attempts = append(*o.state.attempts, o.state.label)
 	}
 	if o.state.failNext > 0 {
 		o.state.failNext--
@@ -86,4 +91,65 @@ func TestEnvironmentCloseDoesNotOverwriteUnvisitedLValueSnapshots(t *testing.T) 
 	if len(owner.lvalueCleanup) != 0 {
 		t.Fatalf("pending l-value snapshots after successful retry = %d, want 0", len(owner.lvalueCleanup))
 	}
+}
+
+
+// Failed snapshots must retain their relative acquisition order. Since Close
+// always releases in reverse acquisition order, a later retry must preserve
+// that same reverse order rather than reversing the failed subset twice.
+func TestEnvironmentClosePreservesReverseOrderAcrossMultipleLValueRetries(t *testing.T) {
+	var attempts []string
+	first := &lvalueCleanupRetryState{label: "first", attempts: &attempts}
+	second := &lvalueCleanupRetryState{label: "second", attempts: &attempts, failNext: 1}
+	third := &lvalueCleanupRetryState{label: "third", attempts: &attempts, failNext: 1}
+
+	owner := NewEnvironment()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.Variables = owner
+	_, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: first}),
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: second}),
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: third}),
+	})
+	if err != nil {
+		t.Fatalf("retain l-value snapshots: %v", err)
+	}
+
+	if err := owner.Close(); err == nil {
+		t.Fatal("first Close should report transient failures")
+	}
+	wantFirst := []string{"third", "second", "first"}
+	if !equalLValueCleanupAttempts(attempts, wantFirst) {
+		t.Fatalf("first Close release attempts = %v, want %v", attempts, wantFirst)
+	}
+	if len(owner.lvalueCleanup) != 2 {
+		t.Fatalf("pending snapshots after first Close = %d, want 2", len(owner.lvalueCleanup))
+	}
+
+	attempts = nil
+	if err := owner.Close(); err != nil {
+		t.Fatalf("second Close should release retained snapshots: %v", err)
+	}
+	wantRetry := []string{"third", "second"}
+	if !equalLValueCleanupAttempts(attempts, wantRetry) {
+		t.Fatalf("retry release attempts = %v, want %v", attempts, wantRetry)
+	}
+	if len(owner.lvalueCleanup) != 0 {
+		t.Fatalf("pending snapshots after retry = %d, want 0", len(owner.lvalueCleanup))
+	}
+	if first.releases != 1 || second.releases != 1 || third.releases != 1 {
+		t.Fatalf("successful Release counts = first:%d second:%d third:%d, want 1 each", first.releases, second.releases, third.releases)
+	}
+}
+
+func equalLValueCleanupAttempts(got, want []string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
 }
