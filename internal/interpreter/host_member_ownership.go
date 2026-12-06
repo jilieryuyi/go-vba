@@ -30,24 +30,37 @@ func (c *EvaluationContext) invokeHostMemberCall(
 	arguments []runtime.Variant,
 	invoke func() (runtime.Variant, error),
 ) (result runtime.Variant, resultErr error) {
+	argumentsClosed := false
 	defer func() {
-		resultErr = errors.Join(resultErr, c.closeTemporaryVariants(arguments))
+		// This path is principally for a Host callback panic. Preserve the
+		// original panic while retaining failed cleanup for EvaluationContext.Close.
+		if !argumentsClosed {
+			resultErr = errors.Join(resultErr, c.closeTemporaryVariants(arguments))
+		}
 	}()
 
 	raw, invokeErr := invoke()
 	if invokeErr != nil {
-		return runtime.Variant{}, errors.Join(invokeErr, c.closeTemporaryVariants([]runtime.Variant{raw}))
+		rawCloseErr := c.closeTemporaryVariants([]runtime.Variant{raw})
+		argumentCloseErr := c.closeTemporaryVariants(arguments)
+		argumentsClosed = true
+		return runtime.Variant{}, errors.Join(invokeErr, rawCloseErr, argumentCloseErr)
 	}
+
 	retained, cloneErr := runtime.CloneOwnedObjectReferences(raw)
 	rawCloseErr := c.closeTemporaryVariants([]runtime.Variant{raw})
+	argumentCloseErr := c.closeTemporaryVariants(arguments)
+	argumentsClosed = true
 	if cloneErr != nil {
 		return runtime.Variant{}, errors.Join(
 			fmt.Errorf("retain Host member result: %w", cloneErr),
 			rawCloseErr,
+			argumentCloseErr,
 		)
 	}
-	if rawCloseErr != nil {
-		return runtime.Variant{}, errors.Join(rawCloseErr, c.closeTemporaryVariants([]runtime.Variant{retained}))
+	if rawCloseErr != nil || argumentCloseErr != nil {
+		retainedCloseErr := c.closeTemporaryVariants([]runtime.Variant{retained})
+		return runtime.Variant{}, errors.Join(rawCloseErr, argumentCloseErr, retainedCloseErr)
 	}
 	return retained, nil
 }
