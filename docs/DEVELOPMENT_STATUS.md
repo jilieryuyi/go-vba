@@ -6,6 +6,7 @@
 - Added tests for member reads/writes, nested receiver restoration, implicit method calls, stack cleanup after errors, Resume Next inside With, repeated faults during resumed With continuations, With nested inside For Each, and writable UDT With receivers including Resume Next.
 - UDT With receivers now retain their original variable storage cell. Leading-dot UDT field writes go through the existing UDT field-cell machinery, and subsequent reads resolve against the live cell rather than the initial receiver snapshot. Non-addressable UDT expressions remain readable but cannot be used as writable With storage. With receiver preservation across every possible loop-continuation shape still requires broader test coverage.
 - Indexed UDT array fields are now addressable through implicit With members: `.Items(index)` resolves to the existing UDT field cell and array-element proxy, while reads use the live UDT storage value. Regression coverage checks write-through and immediate read-after-write.
+- `With target.Items(index)` now retains the indexed UDT array element's stable storage cell. Nested implicit paths such as `.Leaf.Value` resolve from that active cell, allowing writes to propagate through the array element and its nested UDT fields. A regression covers read-after-write and final array storage.
 - GitHub Actions continues to fail before allocating a runner (runner_id=0, no steps); the tests are committed but not yet executed.
 
 ---
