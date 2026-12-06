@@ -80,33 +80,37 @@ func (s *AutomationResourceScope) OwnAfter(cleanup func() error, after ...*Autom
 	}
 	resource := &AutomationResource{cleanup: cleanup, owner: s, after: append([]*AutomationResource(nil), after...)}
 	s.mu.Lock()
-	if !s.closed || (s.closing && s.activeUses > 0) {
-		for i, dependency := range resource.after {
-			if dependency == nil {
+	for i, dependency := range resource.after {
+		if dependency == nil {
+			s.mu.Unlock()
+			return nil, errors.New("nil Automation resource dependency")
+		}
+		for j := 0; j < i; j++ {
+			if resource.after[j] == dependency {
 				s.mu.Unlock()
-				return nil, errors.New("nil Automation resource dependency")
-			}
-			for j := 0; j < i; j++ {
-				if resource.after[j] == dependency {
-					s.mu.Unlock()
-					return nil, errors.New("duplicate Automation resource dependency")
-				}
-			}
-			found := false
-			for _, registered := range s.resources {
-				if registered == dependency {
-					found = true
-					break
-				}
-			}
-			if !found {
-				s.mu.Unlock()
-				return nil, errors.New("Automation resource dependency must belong to the same scope")
+				return nil, errors.New("duplicate Automation resource dependency")
 			}
 		}
+		found := false
+		for _, registered := range s.resources {
+			if registered == dependency {
+				found = true
+				break
+			}
+		}
+		if !found {
+			s.mu.Unlock()
+			return nil, errors.New("Automation resource dependency must belong to the same scope")
+		}
+	}
+	if !s.closed || (s.closing && s.activeUses > 0) {
 		s.resources = append(s.resources, resource)
 		s.mu.Unlock()
 		return resource, nil
+	}
+	if len(resource.after) > 0 {
+		s.mu.Unlock()
+		return nil, errors.New("cannot register dependency-ordered resource after scope close")
 	}
 	s.mu.Unlock()
 	err := resource.Close()
