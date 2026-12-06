@@ -13061,3 +13061,10 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Add an outer Property Set that fails once and is retried by caller bare Resume.
 - [x] Assert the successful setter receives the second getter result, alongside getter/setter counts, Err metadata, continuation, and frame cleanup.
 - [ ] Execute the focused regression, `gofmt`, full `go test ./...`, and `go vet ./...` with actual runner output; no test pass is claimed.
+
+
+## 2026-12-06 CI availability note — runner allocation unavailable
+
+- The push workflow for `109936d90331f10609d249ec46d20676c084a746` created run `47629591621`, but both Linux and Windows jobs failed before runner allocation (`runner_id = 0`, no steps, no downloadable logs).
+- Retried failed jobs; attempt 2 ended the same way. This is not a test assertion failure and provides no test result.
+- [ ] Restore/obtain an Actions runner and execute formatting, focused regressions, `go test ./...`, and `go vet ./...`. Until then, all recently added Resume/object-identity tests remain pending validation.
