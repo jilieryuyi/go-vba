@@ -1994,6 +1994,26 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 		if err != nil {
 			return nil, true, err
 		}
+		// Default-property proxies have the same persistent index lifetime as
+		// named Property Get proxies. Keep independent snapshots until Close.
+		valueIndices := make([]int, 0, len(supplied))
+		indexValues := make([]runtime.Variant, 0, len(supplied))
+		for i, argument := range supplied {
+			if argument.Missing {
+				continue
+			}
+			if value, ok := argument.Value.(runtime.Variant); ok {
+				valueIndices = append(valueIndices, i)
+				indexValues = append(indexValues, value)
+			}
+		}
+		ownedIndices, retainErr := c.retainLValueVariantSnapshots(indexValues)
+		if retainErr != nil {
+			return nil, true, retainErr
+		}
+		for i, index := range valueIndices {
+			supplied[index].Value = ownedIndices[i]
+		}
 	}
 	read := func() (runtime.Variant, error) {
 		if getBound == nil {
