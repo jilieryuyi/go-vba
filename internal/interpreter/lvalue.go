@@ -355,6 +355,23 @@ func (c *EvaluationContext) resolveUDTFieldParent(expression ast.Expression) (*v
 		}
 		return cell, nil
 	case *ast.MemberExpression:
+		if node.Receiver == nil {
+			if len(c.withCellStack) == 0 {
+				return nil, ErrNotUDTFieldTarget
+			}
+			parent := c.withCellStack[len(c.withCellStack)-1]
+			if parent == nil {
+				return nil, ErrNotUDTFieldTarget
+			}
+			value, valueErr := parent.currentValue()
+			if valueErr != nil {
+				return nil, valueErr
+			}
+			if value.Kind() != runtime.UserDefinedKind {
+				return nil, ErrNotUDTFieldTarget
+			}
+			return c.udtFieldCell(parent, node.Name)
+		}
 		parent, err := c.resolveUDTFieldParent(node.Receiver)
 		if err != nil {
 			return nil, err
