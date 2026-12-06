@@ -4249,3 +4249,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Source review of InvokeNativeAutomationDispatch confirms runtime.KeepAlive coverage for parameters, result, EXCEPINFO, argumentError, IID, dispatch, and scope immediately after the synchronous COM syscall; ByRef write-back and EXCEPINFO completion precede result decoding.
 - Note: this is a synchronous call contract. Callers must not concurrently close the call scope while InvokeNativeAutomationDispatch is still executing; the scope is the lifetime owner for call arguments and result storage.
 - Next: make this lifecycle precondition explicit in API docs and add a guard/test if feasible. Also audit EXCEPINFO cleanup's explicit fast-path clear versus registered scope cleanup to ensure all cleanup errors remain observable/retryable rather than silently discarded.
+
+## 2026-12-07 continuation — buffer concurrency and Invoke call lifetime
+
+- TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose blocks VariantClear during direct buffer.Clear and overlaps scope.Close. The buffer mutex prevents duplicate native clearing; the test asserts exactly one VariantClear and idempotent later Close.
+- InvokeNativeAutomationDispatch is synchronous and keeps all syscall arguments and their owners alive through SyscallN. ByRef synchronization and EXCEPINFO completion occur before result decoding.
+- Callers must not concurrently close the supplied AutomationResourceScope while InvokeNativeAutomationDispatch is executing. The scope owns the argument/result storage referenced by COM. Consider a scope-use lease in a later hardening pass if internal enforcement is required.
+- EXCEPINFO cleanup is registered with the scope before entering COM. Error-path cleanup failures are returned where possible and remain retryable through the registered callback.
+- Next: add a scope-use lease (BeginUse/EndUse or equivalent) so Close waits for in-flight Invoke calls, then test close-vs-invoke with a blocking Invoke seam. Also audit SysFreeString error reporting assumptions and ensure the caller-facing contract is explicit.
