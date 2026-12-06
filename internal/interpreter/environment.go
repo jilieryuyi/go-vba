@@ -22,6 +22,7 @@ var (
 type Environment struct {
 	values map[string]*variable
 	parent *Environment
+	closed bool
 }
 
 type variable struct {
@@ -49,6 +50,9 @@ type variable struct {
 	readValue                     func() (runtime.Variant, error)
 	writeValue                    func(runtime.Variant, ast.AssignmentKind) error
 	referenceIdentity              any
+	ownerEnvironment               *Environment
+	ownsObjectReferences            bool
+	pendingObjectCleanup            []runtime.Variant
 }
 
 func (v *variable) currentValue() (runtime.Variant, error) {
@@ -159,8 +163,33 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	if v.writeValue != nil {
 		return v.writeValue(value.Clone(), kind)
 	}
-	v.value = value.Clone()
-	return nil
+	next, err := runtime.CloneOwnedObjectReferences(value)
+	if err != nil { return fmt.Errorf("retain object references for variable %s: %w", v.name, err) }
+	previous := v.value
+	hadPrevious := v.ownsObjectReferences
+	v.value = next
+	v.ownsObjectReferences = true
+	if hadPrevious {
+		if err := runtime.CloseOwnedObjectReferences(previous); err != nil {
+			v.pendingObjectCleanup = append(v.pendingObjectCleanup, previous)
+			return fmt.Errorf("release previous object value for variable %s (replacement is committed): %w", v.name, err)
+		}
+	}
+	return v.retryObjectCleanup()
+}
+
+func (v *variable) retryObjectCleanup() error {
+	if v == nil || len(v.pendingObjectCleanup) == 0 { return nil }
+	remaining := make([]runtime.Variant, 0, len(v.pendingObjectCleanup))
+	var result error
+	for _, pending := range v.pendingObjectCleanup {
+		if err := runtime.CloseOwnedObjectReferences(pending); err != nil {
+			remaining = append(remaining, pending)
+			result = errors.Join(result, err)
+		}
+	}
+	v.pendingObjectCleanup = remaining
+	return result
 }
 
 // validateObjectTypeIdentity prevents a same-named Class from another
@@ -328,7 +357,7 @@ func (e *Environment) IsDeclaredVariant(name string) (bool, error) {
 }
 
 func (e *Environment) declare(name string, initial runtime.Variant, constant bool, kind runtime.Kind, typed bool) error {
-	if e == nil || normalizeIdentifier(name) == "" {
+	if e == nil || e.closed || normalizeIdentifier(name) == "" {
 		return ErrInvalidAssignment
 	}
 	key := normalizeIdentifier(name)
@@ -343,12 +372,16 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 		}
 		value = converted
 	}
+	ownedValue, err := runtime.CloneOwnedObjectReferences(value)
+	if err != nil { return fmt.Errorf("retain initial object references for variable %s: %w", name, err) }
 	e.values[key] = &variable{
-		name:            name,
-		value:           value,
-		constant:        constant,
-		declaredKind:    kind,
+		name: name,
+		value: ownedValue,
+		constant: constant,
+		declaredKind: kind,
 		hasDeclaredKind: typed,
+		ownerEnvironment: e,
+		ownsObjectReferences: true,
 	}
 	return nil
 }
@@ -370,7 +403,7 @@ func (e *Environment) findVariable(name string) (*variable, error) {
 }
 
 func (e *Environment) BindReference(name string, target *variable) error {
-	if e == nil || target == nil || normalizeIdentifier(name) == "" {
+	if e == nil || e.closed || target == nil || normalizeIdentifier(name) == "" {
 		return ErrInvalidAssignment
 	}
 	key := normalizeIdentifier(name)
@@ -409,6 +442,49 @@ func (e *Environment) Assign(name string, value runtime.Variant, kind ast.Assign
 	return item.assignValue(value, kind)
 }
 
+
+// GetOwned returns an independently owned copy of a variable's COM object
+// references. The caller must release it with runtime.CloseOwnedObjectReferences.
+// Get remains a borrowed read whose object references are valid while the
+// declaring Environment retains the variable.
+func (e *Environment) GetOwned(name string) (runtime.Variant, error) {
+	value, err := e.Get(name)
+	if err != nil { return runtime.Variant{}, err }
+	owned, err := runtime.CloneOwnedObjectReferences(value)
+	if err != nil { return runtime.Variant{}, fmt.Errorf("snapshot owned variable %s: %w", name, err) }
+	return owned, nil
+}
+
+// Close releases COM references owned by variables declared in this scope.
+// Bound ByRef aliases are not owners; the declaring scope remains responsible
+// for their storage. Failed releases remain attached for a later Close retry.
+func (e *Environment) Close() error {
+	if e == nil { return nil }
+	if e.closed {
+		// A previous Close may have retained failed Release operations.
+	} else {
+		e.closed = true
+	}
+	var result error
+	seen := make(map[*variable]struct{}, len(e.values))
+	for _, cell := range e.values {
+		if cell == nil || cell.ownerEnvironment != e { continue }
+		if _, exists := seen[cell]; exists { continue }
+		seen[cell] = struct{}{}
+		if cell.ownsObjectReferences {
+			if err := runtime.CloseOwnedObjectReferences(cell.value); err != nil {
+				result = errors.Join(result, fmt.Errorf("release variable %s: %w", cell.name, err))
+			} else {
+				cell.value = runtime.Empty()
+				cell.ownsObjectReferences = false
+			}
+		}
+		if err := cell.retryObjectCleanup(); err != nil {
+			result = errors.Join(result, fmt.Errorf("retry variable %s cleanup: %w", cell.name, err))
+		}
+	}
+	return result
+}
 
 // normalizeFixedLengthString applies VBA fixed-width String storage semantics.
 // The declared width is measured in UTF-16 code units, not UTF-8 bytes or runes.
