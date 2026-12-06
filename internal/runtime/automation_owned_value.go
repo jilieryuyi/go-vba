@@ -72,7 +72,16 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 	owned.mu.Lock()
 	defer owned.mu.Unlock()
 	if owned.closed {
+		// The replacement was already adopted into a cleanup scope. If its
+		// immediate rejection cleanup fails, retain that scope on the closed
+		// owner so a later Close can retry the outstanding COM releases.
+		owned.cleanup = scope
+		owned.resources = resources
 		cleanupErr := scope.Close()
+		if cleanupErr == nil {
+			owned.cleanup = nil
+			owned.resources = nil
+		}
 		return AutomationValue{}, errors.Join(fmt.Errorf("Automation owned value is closed"), cleanupErr)
 	}
 	previous := owned.value
@@ -120,6 +129,14 @@ func (owned *AutomationOwnedValue) Close() error {
 	owned.mu.Lock()
 	defer owned.mu.Unlock()
 	if owned.closed {
+		if owned.cleanup == nil {
+			return nil
+		}
+		if err := owned.cleanup.Close(); err != nil {
+			return err
+		}
+		owned.cleanup = nil
+		owned.resources = nil
 		return nil
 	}
 	if owned.cleanup != nil {
