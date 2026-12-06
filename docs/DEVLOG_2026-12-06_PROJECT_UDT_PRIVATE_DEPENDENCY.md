@@ -93,3 +93,16 @@ CI 状态：
 - 验证第二次导入不替换已有 AST 声明、不改变类型和身份注册数量，且两个 UDT 的 Project/Module 身份保持不变。
 
 该测试用于区分“不同 Project 的同名类型冲突”与“同一 Project 的多个别名指向同一类型身份”两种情况。提交后未发现 Actions run；本地测试结果不可用，仍待 CI 验证。
+
+
+## Diamond 依赖图的 UDT 去重
+
+提交 `c9bdb88` 新增 `TestReferencedUDTGraphImportDeduplicatesDiamondDependency`，构造：
+
+`RootRecord -> LeftRecord -> SharedRecord`
+
+`RootRecord -> RightRecord -> SharedRecord`
+
+测试验证共享节点 `SharedRecord` 经两条路径到达时只注册一次，所有四个 UDT 的身份均指向正确的 Library Project/Module，并且左右分支字段解析到同一个共享类型身份。实现现有的 DFS `imported` 集合以 Project/Module/Type 身份作为键；本次用 Diamond 图固定这一语义，避免按路径重复导入。
+
+该提交尚未获得本地测试结果；需等待 GitHub Actions 执行确认。
