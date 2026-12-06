@@ -4927,6 +4927,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 	// program counter, and GoSub return stack. Nested Execute calls therefore
 	// cannot accidentally reinterpret a caller's continuation state.
 	frame := newExecutionFrame(statements, c.pendingGoSubFrames)
+	frame.resumeState = &c.resumeState
 	c.pendingGoSubFrames = nil
 	c.executeDepth++
 	defer func() { c.executeDepth-- }()
@@ -5005,18 +5006,18 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 					return fmt.Errorf("resume label not found: %s", resume.label)
 				}
 			}
-			continuation := c.resumeState.continuation
-			retryContinuation := c.resumeState.retryContinuation
-			savedGoSubFrames := append([]goSubReturnFrame(nil), c.resumeState.goSubFrames...)
-			c.resumeState.continuation = nil
-			c.resumeState.retryContinuation = nil
-			c.resumeState.goSubFrames = nil
-			loopContinuation := c.resumeState.loopContinuation
-			c.resumeState.loopContinuation = nil
-			savedWithStack := c.resumeState.withStack
-			savedWithCellStack := c.resumeState.withCellStack
-			c.resumeState.withStack = nil
-			c.resumeState.withCellStack = nil
+			continuation := frame.resumeState.continuation
+			retryContinuation := frame.resumeState.retryContinuation
+			savedGoSubFrames := append([]goSubReturnFrame(nil), frame.resumeState.goSubFrames...)
+			frame.resumeState.continuation = nil
+			frame.resumeState.retryContinuation = nil
+			frame.resumeState.goSubFrames = nil
+			loopContinuation := frame.resumeState.loopContinuation
+			frame.resumeState.loopContinuation = nil
+			savedWithStack := frame.resumeState.withStack
+			savedWithCellStack := frame.resumeState.withCellStack
+			frame.resumeState.withStack = nil
+			frame.resumeState.withCellStack = nil
 			resumeFailed := false
 			if resume.label != "" {
 				frame.goSubReturnStack = append([]goSubReturnFrame(nil), savedGoSubFrames...)
@@ -5037,18 +5038,18 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 					// continuation through this procedure's normal On Error path.
 					err = continuationErr
 					resumeFailed = true
-					if c.resumeState.index >= 0 && c.resumeState.index < len(frame.statements) {
-						statement = frame.statements[c.resumeState.index]
+					if frame.resumeState.index >= 0 && frame.resumeState.index < len(frame.statements) {
+						statement = frame.statements[frame.resumeState.index]
 					}
 				} else {
-					frame.pc = c.resumeState.index + 1
+					frame.pc = frame.resumeState.index + 1
 				}
 			} else if resume.next {
 				frame.goSubReturnStack = append([]goSubReturnFrame(nil), savedGoSubFrames...)
 				if len(continuation) > 0 {
-					c.resumeState.withStack = savedWithStack
-					c.resumeState.withCellStack = savedWithCellStack
-					insertAt := c.resumeState.index + 1
+					frame.resumeState.withStack = savedWithStack
+					frame.resumeState.withCellStack = savedWithCellStack
+					insertAt := frame.resumeState.index + 1
 					block := &ast.BlockStatement{Statements: continuation}
 					frame.statements = append(frame.statements[:insertAt], append([]ast.Statement{block}, frame.statements[insertAt:]...)...)
 					for label, index := range frame.labels {
@@ -5057,18 +5058,18 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 						}
 					}
 				}
-				frame.pc = c.resumeState.index + 1
+				frame.pc = frame.resumeState.index + 1
 			} else if len(retryContinuation) > 0 {
 				frame.goSubReturnStack = append([]goSubReturnFrame(nil), savedGoSubFrames...)
-				c.resumeState.withStack = savedWithStack
-				c.resumeState.withCellStack = savedWithCellStack
-				insertAt := c.resumeState.index
+				frame.resumeState.withStack = savedWithStack
+				frame.resumeState.withCellStack = savedWithCellStack
+				insertAt := frame.resumeState.index
 				block := &ast.BlockStatement{Statements: retryContinuation}
 				frame.statements = append(frame.statements[:insertAt], append([]ast.Statement{block}, frame.statements[insertAt+1:]...)...)
 				frame.pc = insertAt
 			} else {
 				frame.goSubReturnStack = append([]goSubReturnFrame(nil), savedGoSubFrames...)
-				frame.pc = c.resumeState.index
+				frame.pc = frame.resumeState.index
 			}
 			if !resumeFailed {
 				if c.errState != nil {
@@ -5130,13 +5131,13 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 			}
 			if nestedContinuation != nil {
 				frame.goSubReturnStack = append([]goSubReturnFrame(nil), nestedContinuation.goSubFrames...)
-				c.resumeState.goSubFrames = append([]goSubReturnFrame(nil), nestedContinuation.goSubFrames...)
-				c.resumeState.continuation = nestedContinuation.remaining
-				c.resumeState.retryContinuation = nestedContinuation.retry
-				c.resumeState.withStack = append([]runtime.Variant(nil), nestedContinuation.withStack...)
-				c.resumeState.withCellStack = append([]*variable(nil), nestedContinuation.withCellStack...)
+				frame.resumeState.goSubFrames = append([]goSubReturnFrame(nil), nestedContinuation.goSubFrames...)
+				frame.resumeState.continuation = nestedContinuation.remaining
+				frame.resumeState.retryContinuation = nestedContinuation.retry
+				frame.resumeState.withStack = append([]runtime.Variant(nil), nestedContinuation.withStack...)
+				frame.resumeState.withCellStack = append([]*variable(nil), nestedContinuation.withCellStack...)
 			}
-			c.resumeState.index, c.handlerActive = frame.pc, true
+			frame.resumeState.index, c.handlerActive = frame.pc, true
 			frame.pc = target
 			continue
 		}
