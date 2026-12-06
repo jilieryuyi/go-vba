@@ -23,3 +23,11 @@ The regression is committed in `44fd170e`. It has not been executed locally. The
 1. Verify the new regression on an allocated Go 1.23 runner.
 2. Add the complementary nested-call case where both caller and callee execute their own nested GoSub/Return pairs.
 3. Audit GoSub/Return interaction with errors raised in nested blocks and with Resume/Resume Next continuation replay.
+
+
+## Follow-up coverage
+
+- Added `TestNestedGoSubStacksAreIsolatedAcrossProcedureCalls` in commit `6c1a09a8`.
+- The caller and callee each execute a GoSub/Return pair. The test asserts that the callee returns to its own continuation first, then the caller returns to the statement after its own GoSub.
+- This complements the error-3 case: one test checks isolation under an invalid child Return; the other checks normal nested unwinding.
+- Validation remains pending because the repository's Actions runs currently fail before exposing job steps or logs (`steps=null`, `logs_url=null`). No local Go execution was performed in this session.
