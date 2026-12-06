@@ -70,3 +70,41 @@ func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(
 		t.Fatalf("VariantClear repeated after success: calls=%d, want 3", clearCalls)
 	}
 }
+
+
+func TestBuildNativeAutomationSafeArrayClosedScopeDoesNotRetryFailedDestroyImmediately(t *testing.T) {
+	originalDestroy := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = originalDestroy }()
+
+	var scope AutomationResourceScope
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+
+	destroyCalls := 0
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		if pointer == 0 { t.Fatal("SafeArrayDestroy received NULL") }
+		destroyCalls++
+		if destroyCalls == 1 { return uintptr(uint32(0x80004005)) }
+		return originalDestroy(pointer)
+	}
+
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{VARTYPE: AutomationVTI4, Value: int32(7)}},
+	}
+	if _, err := BuildNativeAutomationSafeArray(value, &scope); err == nil || !strings.Contains(err.Error(), "late resource cleanup failed") {
+		t.Fatalf("BuildNativeAutomationSafeArray error=%v, want late cleanup failure", err)
+	}
+	if destroyCalls != 1 {
+		t.Fatalf("SafeArrayDestroy calls during build=%d, want exactly 1 attempt", destroyCalls)
+	}
+
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close retry: %v", err) }
+	if destroyCalls != 2 {
+		t.Fatalf("SafeArrayDestroy calls after scope retry=%d, want 2", destroyCalls)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close after successful retry: %v", err) }
+	if destroyCalls != 2 {
+		t.Fatalf("SafeArrayDestroy repeated after success: calls=%d, want 2", destroyCalls)
+	}
+}
