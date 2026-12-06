@@ -302,6 +302,7 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 	var cell *AutomationOwnedReferenceCell
 	var callbackCalls int
 	initial := &reentrantOwnedReferenceObject{
+		failFirst: true,
 		onClose: func() error {
 			callbackCalls++
 			if _, err := tx.Read(cell); err == nil {
@@ -324,11 +325,13 @@ func TestAutomationOwnedReferenceTransactionRollbackReleaseCanReenter(t *testing
 	go func() { done <- tx.Rollback() }()
 	select {
 	case err := <-done:
-		if err != nil { t.Fatalf("Rollback: %v", err) }
+		if err == nil { t.Fatal("Rollback should retain the injected transient Release failure") }
 	case <-time.After(2 * time.Second):
 		t.Fatal("Rollback deadlocked when Release callback re-entered transaction")
 	}
-	if callbackCalls == 0 { t.Fatal("no transaction-owned Release callback ran") }
+	if callbackCalls != 1 { t.Fatalf("Release callback calls after Rollback = %d, want 1", callbackCalls) }
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if callbackCalls != 2 { t.Fatalf("Release callback calls after retry = %d, want 2", callbackCalls) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
 
