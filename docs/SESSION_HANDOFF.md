@@ -4416,3 +4416,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `9c4cfd3f8ff76d0ddb1b0b9d804ba25385e1ac62`.
 - Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_SNAPSHOT_ISOLATION.md` (commit `34cb0a3acb560b00a9c4f12b6bdeff355aea6317`).
 - Regression coverage only; no production code changed. Test execution remains unverified until CI runs actual steps.
+
+
+## 2026-12-07 continuation — Host transaction write-skew prevention
+
+- Added `TestHostTransactionReadSetValidationPreventsWriteSkew`: two transactions read the same two-location snapshot and stage disjoint writes that would jointly violate an invariant.
+- The test requires full declared read/write-set validation: after the first commit changes one read location, the second commit must return the typed transaction-conflict sentinel, leaving the invariant intact.
+- Test commit: `01912bc81b6c1566f17f06b60a1262ca09abe889`.
+- Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_WRITE_SKEW.md` (commit `5852ced2e264565fc254e2f237ad757c0bbc9aeb`).
+- Test-fixture/conformance coverage only; no production code changed. Verification remains pending.
