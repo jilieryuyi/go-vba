@@ -206,7 +206,12 @@ func variantToAutomationValue(value Variant, depth int) (AutomationValue, error)
 		out.VARTYPE, out.Value = AutomationVTBSTR, v
 	case ObjectKind:
 		v, _ := value.Object()
-		out.VARTYPE, out.Value = AutomationVTDispatch, v
+		switch v.(type) {
+		case *NativeAutomationUnknownReference:
+			out.VARTYPE, out.Value = AutomationVTUnknown, v
+		default:
+			out.VARTYPE, out.Value = AutomationVTDispatch, v
+		}
 	case NothingKind:
 		out.VARTYPE = AutomationVTDispatch
 	case ArrayKind:
@@ -298,7 +303,7 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 		return Date(value.Value.(time.Time)), nil
 	case AutomationVTBSTR:
 		return String(value.Value.(string)), nil
-	case AutomationVTDispatch:
+	case AutomationVTDispatch, AutomationVTUnknown:
 		if value.Value == nil { return Nothing(), nil }
 		return ObjectValue(value.Value.(Object)), nil
 	default:
