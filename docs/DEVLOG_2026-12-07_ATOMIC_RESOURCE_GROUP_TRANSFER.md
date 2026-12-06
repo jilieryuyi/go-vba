@@ -59,3 +59,11 @@ The recent GitHub Actions runs report both Linux and Windows jobs as failed. The
 - Added `ErrAutomationResourceOwnershipUnavailable` so callers and tests can classify rejected handoffs with `errors.Is`.
 - Added regression coverage proving `Replace` and `Take` do not partially disown a live sibling when another resource is already discharged.
 - Added a duplicate-pointer test with a timeout to guard against self-deadlock while acquiring resource locks.
+
+## ByRef transaction commit-result semantics
+
+- Audited `AutomationOwnedReferenceTransaction`: Commit publishes all staged cell owners only after every cell version validates; superseded values and private snapshots are then released outside the transaction/cell locks.
+- Identified an API ambiguity: a cleanup failure after publication made `Commit` return an ordinary error, which callers could mistake for an uncommitted transaction even though writes were already visible.
+- Added `AutomationOwnedReferenceCommitCleanupError`, which explicitly means the transaction committed and only post-commit cleanup failed. The underlying cleanup error remains available through `errors.Unwrap` / `errors.As`.
+- Added a regression test that reads the committed value after a cleanup error and retries the retained old-value cleanup.
+- This preserves the existing transactional rule: version conflicts publish nothing; post-publication cleanup failures never imply rollback.
