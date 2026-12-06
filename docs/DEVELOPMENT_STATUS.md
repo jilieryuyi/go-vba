@@ -1,5 +1,13 @@
 
 
+## 2026-12-06 continuation — multi-reference ByRef partial-progress recovery
+
+- Added a two-parameter regression for independent ByRef references where the first caller writeback succeeds and the second fails once.
+- `SyncByReferences` reports the failure but preserves the first completed reference. Retrying the call skips that reference and retries only the failed second reference.
+- Assertions cover intermediate caller values, final values, and exact write-attempt counts. This establishes per-reference idempotent recovery, not an all-or-nothing transaction across arbitrary external writers.
+- Windows/amd64 test execution remains unverified; current Actions runs have not exposed usable job logs.
+
+
 ## 2026-12-06 continuation — ByRef Sync completion latch
 
 - `NativeAutomationByRefArgument.Sync` now records full publication completion and becomes idempotent after a successful cell write plus original-storage writeback.
