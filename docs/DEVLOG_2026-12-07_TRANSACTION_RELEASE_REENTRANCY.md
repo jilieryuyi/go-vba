@@ -13,6 +13,7 @@ The owned ByRef transaction called staged/snapshot `AutomationOwnedValue.Close` 
 - Refactored conflict and `Rollback` paths to detach private owners under `tx.mu` and release them outside the lock.
 - Refactored `RetryCleanup` to detach pending owners before callbacks and merge failures back without overwriting cleanup queued by reentrant callbacks.
 - Added regressions for reentrant transaction reads during Rollback and Commit Release callbacks, including a transient Release failure followed by a successful retry.
+- Added a 64-iteration concurrent Stage/Commit/Rollback race regression. Exactly one terminal operation must win, and the cell must remain readable with either its original or committed value.
 
 ## Validation
 
