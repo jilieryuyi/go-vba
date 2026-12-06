@@ -4567,3 +4567,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `TestCloneOwnedAutomationValueRetainsInvalidCloneCleanupForRetry`, checking first cleanup attempt, retry success, and idempotent subsequent retry.
 - Commits: `13d50fb7` (implementation), `68053dc1` (regression test).
 - CI runner allocation remains unavailable in recent runs; tests are not yet verified by Actions.
+
+
+## 2026-12-07 continuation — aggregate nested clone rollback scopes
+
+- Fixed a second-order cleanup-loss case: an invalid nested clone could retain its own failed Close, while an earlier successfully cloned leaf could also fail during the enclosing array's rollback. Previously the outer AutomationCloneError.RetryCleanup retried only the outer leaf and left the nested cleanup scope reachable only through the wrapped cause.
+- The outer clone operation now detects a nested AutomationCloneError with pending cleanup and adopts its retry callback into the enclosing cleanup scope. Registration preserves reverse acquisition/rollback order: the nested failure is retried before earlier acquired leaves.
+- Added TestCloneOwnedAutomationValueAggregatesNestedAndOuterRollbackFailures, asserting both independent failures survive, one top-level retry cleans both, and another retry is idempotent.
+- Commits: 289b75f6 (implementation), 282fd787 (regression test).
+- GitHub Actions execution remains unverified where runners fail allocation before any job steps begin.
