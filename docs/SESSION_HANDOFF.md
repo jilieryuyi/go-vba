@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — Err.Erl source-line tracking
+
+- Added read-only `Err.Erl`; execution records the source line of the failing statement.
+- `Err.Clear` clears Erl. Synthetic/source-less errors report 0.
+- `resumeContinuationError` carries the original nested failing line through outer execution loops so nested faults retain their real line.
+- Added `err_object_test.go` coverage for line 3, `Err.Clear`, and source-less errors.
+- Commits: `47c4545`, `3572944`, `381436f`, `d5213cb`, `35586c7`; devlog: `docs/DEVLOG_2026-12-06_ERR_ERL.md`.
+- CI verification is pending; do not claim tests pass until a runner actually executes them.
+
+---
+
 ## 2026-12-06 continuation — expanded built-in VBA error catalog
 
 - Expanded `runtime.VBAErrorCatalog` with 18 Microsoft-documented trappable error definitions missing from the existing common subset.
