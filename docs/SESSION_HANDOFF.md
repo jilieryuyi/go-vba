@@ -1,3 +1,15 @@
+## 2026-12-06 continuation — explicit Automation value owner and transfer operations
+
+- Added `internal/runtime/automation_owned_value.go` with a synchronized owner for an AutomationValue tree.
+- `AdoptAutomationOwnedValue` takes over an already-owned value without AddRef; `NewAutomationOwnedValue` creates an independent owner by cloning owned COM wrappers; `Snapshot` returns an independently owned clone; `Replace` transfers the old value back to the caller and adopts the replacement; `Take` transfers the current value out without Release; `Close` releases owned references and retains the value after a failed cleanup so a later Close can retry.
+- This creates a concrete Adopt / Clone / Transfer / Close lifecycle without changing ordinary VBA Variant aliasing semantics. It deliberately does not yet change AutomationReferenceCell's snapshot/writeback behavior; that needs a separate transactional ownership design to prevent rollback leaks and double releases.
+- Added portable tests for independent snapshots, Take transfer, Replace ownership hand-back, and retryable Close failures.
+- Commits: `e975a659` (owner API), `d547c4cf` (lifecycle tests).
+- CI workflow run lookup for the test commit did not return a run; no test result is verified. Continue to treat Windows native COM behavior and Go test status as unverified until actionable runner logs are available.
+- Next: use this owner at native VARIANT result boundaries (adopt returned COM pointers exactly once), then design ownership-aware ByRef transaction commit/rollback and SAFEARRAY element replacement. Keep all Office document semantics in the user's separate Office kernel.
+
+---
+
 ## 2026-12-06 continuation — explicit owned COM references in AutomationValue
 
 - Added the platform-neutral `AutomationOwnedObjectReference` contract and explicit `CloneOwnedAutomationValue` / `CloseOwnedAutomationValue` operations.
