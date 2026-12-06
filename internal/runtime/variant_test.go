@@ -1571,3 +1571,36 @@ func TestSetFieldRetainFailureLeavesPreviousObjectUntouched(t *testing.T) {
 		t.Fatalf("old object releases after final close = %d, want 1", state.releases)
 	}
 }
+
+
+func TestSetFieldReportsCommittedReplacementWhenOldReleaseFails(t *testing.T) {
+	state := &ownedVariantObjectState{}
+	releaseErr := errors.New("old field object release failed")
+	record := UserDefinedValue("Record", map[string]Variant{
+		"Payload": ObjectValue(&closeFailOwnedObject{state: state, closeErr: releaseErr}),
+	})
+	owned, err := CloneOwnedObjectReferences(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := owned.SetField("Payload", ObjectValue(&ownedVariantObject{state: state})); !errors.Is(err, releaseErr) {
+		t.Fatalf("SetField error = %v, want old-value release error %v", err, releaseErr)
+	}
+	stored, err := owned.Field("Payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := stored.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := object.(*ownedVariantObject); !ok {
+		t.Fatalf("replacement field object has type %T, want new owned object", object)
+	}
+	if err := CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatal(err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("old and replacement object releases = %d, want 2", state.releases)
+	}
+}
