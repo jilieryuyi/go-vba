@@ -1915,6 +1915,20 @@ func TestHostProcedureRejectsCommitWhenHostLocationChangesAfterSnapshot(t *testi
 	if err == nil || !strings.Contains(err.Error(), "transaction conflict") {
 		t.Fatalf("invoke error = %v, want transaction conflict", err)
 	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("invoke error type = %T, want *HostArgumentTransactionError", err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitFailed || !outcome.CommitAttempted ||
+		outcome.CommitSucceeded || outcome.CommitOutcomeUnknown || outcome.CommitError == nil ||
+		!strings.Contains(outcome.CommitError.Error(), "transaction conflict") {
+		t.Fatalf("conflict outcome = %#v, want definite CommitFailed conflict", outcome)
+	}
+	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil ||
+		!outcome.CloseAttempted || !outcome.CloseSucceeded || outcome.CloseError != nil {
+		t.Fatalf("conflict cleanup outcome = %#v, want no rollback after Commit attempt and successful Close", outcome)
+	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
 		t.Fatalf("unconflicted Host value = %d, want unchanged 10 (no partial commit)", got)
 	}
