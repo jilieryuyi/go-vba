@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"sync/atomic"
 	"testing"
 )
@@ -435,5 +436,87 @@ func TestAutomationResourceTransferResourcesToRejectsActiveSourceUse(t *testing.
 	}
 	if err := target.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+
+func TestAutomationResourceTransferResourcesToReturnsTypedErrors(t *testing.T) {
+	var source, target AutomationResourceScope
+	root, err := source.Own(func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	dependent, err := source.OwnAfter(func() error { return nil }, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := source.TransferResourcesTo(&target, root); !errors.Is(err, ErrAutomationResourceTransferGroupIncomplete) {
+		t.Fatalf("partial group error = %v, want ErrAutomationResourceTransferGroupIncomplete", err)
+	}
+	release, err := source.BeginUse()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := source.TransferResourcesTo(&target, root, dependent); !errors.Is(err, ErrAutomationResourceScopeInUse) {
+		t.Fatalf("active-use error = %v, want ErrAutomationResourceScopeInUse", err)
+	}
+	release()
+	if err := source.TransferResourcesTo(&target); !errors.Is(err, ErrAutomationResourceInvalidTransferGroup) {
+		t.Fatalf("empty-group error = %v, want ErrAutomationResourceInvalidTransferGroup", err)
+	}
+	if err := source.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutomationResourceTransferResourcesToRacingTargetCloseHasSingleOwner(t *testing.T) {
+	for i := 0; i < 128; i++ {
+		var source, target AutomationResourceScope
+		var cleanupCalls atomic.Int32
+		root, err := source.Own(func() error {
+			cleanupCalls.Add(1)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dependent, err := source.OwnAfter(func() error {
+			cleanupCalls.Add(1)
+			return nil
+		}, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		var transferErr, closeErr error
+		done := make(chan struct{}, 2)
+		go func() {
+			<-start
+			transferErr = source.TransferResourcesTo(&target, root, dependent)
+			done <- struct{}{}
+		}()
+		go func() {
+			<-start
+			closeErr = target.Close()
+			done <- struct{}{}
+		}()
+		close(start)
+		<-done
+		<-done
+		if closeErr != nil {
+			t.Fatalf("iteration %d target Close: %v", i, closeErr)
+		}
+		if transferErr == nil {
+			if err := target.Close(); err != nil {
+				t.Fatalf("iteration %d target retry Close: %v", i, err)
+			}
+		} else {
+			if err := source.Close(); err != nil {
+				t.Fatalf("iteration %d source Close: %v", i, err)
+			}
+		}
+		if got := cleanupCalls.Load(); got != 2 {
+			t.Fatalf("iteration %d cleanup calls = %d, want 2", i, got)
+		}
 	}
 }
