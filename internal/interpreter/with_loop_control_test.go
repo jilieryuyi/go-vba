@@ -203,3 +203,56 @@ func TestWithInsideDoWhileRepeatedResumeNextFaultsPreservesLoopAndReceiver(t *te
 		t.Fatalf("With stacks leaked after Resume Next: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+// TestWithAroundDoUntilResumeRetriesPostConditionWithoutRepeatingBody
+// verifies that a postcondition retry retains the enclosing With receiver.
+func TestWithAroundDoUntilResumeRetriesPostConditionWithoutRepeatingBody(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target":  runtime.ObjectValue(object),
+		"divisor": runtime.Long(0),
+		"counter": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"With target\n" +
+			"  Do\n" +
+			"    counter = counter + 1\n" +
+			"    .Value = .Value + 1\n" +
+			"  Loop Until 10 / divisor > 0\n" +
+			"End With\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"divisor = 1\n" +
+			"Resume\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("With around Do Until with Resume: %v", err)
+	}
+
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("target.Value = %v, %v; want 1", value, valueErr)
+	}
+	counter, err := ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := counter.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("counter = %v, %v; want 1 (Resume must retry only the postcondition)", counter, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked after postcondition Resume: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
