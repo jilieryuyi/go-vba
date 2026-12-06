@@ -304,7 +304,6 @@ func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declarat
 				if descriptor.ResolutionError == "" {
 					descriptor.ResolutionError = arrayErr.Error()
 				}
-				descriptor.TypeResolved = false
 			} else {
 				descriptor.Array = &arrayType
 				descriptor.Type = arrayType.Element
