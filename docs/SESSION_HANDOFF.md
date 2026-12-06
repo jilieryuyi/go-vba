@@ -1,3 +1,11 @@
+## 2026-12-06 — Native Invoke preserves joined ByRef writeback error identity
+
+- Strengthened the Windows/amd64 native IDispatch regression so it checks `errors.Is(invokeErr, errNativeFixtureCallerByRefWriteback)` in addition to retaining the failing HRESULT and the caller writeback message.
+- This verifies that the native Invoke error aggregation preserves the original caller-side error identity, not only its text.
+- Commit: `17c30246`; devlog documentation commit: `3590c57f`.
+- CI: the preceding run `47594429203` failed both Go 1.23 jobs with `runner_id=0`, `steps=null`, and no downloadable logs. No workflow run had appeared for the new test commit when recorded. No local Windows test was run; this regression is unverified.
+- Next: inspect native VARIANT output conversion and cleanup when `Sync()` fails before caller writeback. Add ownership-focused BSTR, SAFEARRAY, and IDispatch regressions; do not infer complete cleanup from a single IDispatch refcount assertion.
+
 ## 2026-12-06 — Shared Type Library reference resolution
 
 - Added `resolveRegisteredTypeReference` as a shared identity-aware resolver and migrated CoClass interface resolution to it.
