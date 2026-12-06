@@ -26,3 +26,5 @@ This separation is intentional: the next integration step must preserve the exis
 ## Validation status
 
 GitHub Actions jobs still do not provide runner step records, so no actual Go test, race, vet, or formatting result is available. The changes are committed but remain unverified by CI.
+
+A further boundary invariant is enforced: when the previous checkpoint sequence equals the current baseline high-watermark, the previous and current prefix digests must be identical. A regression test rejects a payload that changes the digest without advancing the checkpoint.
