@@ -1,0 +1,140 @@
+# Host Transaction Recovery and Idempotency Protocol
+
+Status: protocol design for the next API revision. **Not implemented; not a current GoVBA API guarantee.**
+
+## 1. Why a second Commit call is not recovery
+
+The current transaction contract deliberately treats Commit as a terminal attempt. A returned definitive error means no publication; `ErrHostArgumentCommitOutcomeUnknown` or a Commit panic means publication may have occurred. Reusing the same transaction handle, calling Rollback after Commit, or blindly invoking the VBA procedure again is unsafe.
+
+A recovery protocol must answer a different question:
+
+> What happened to this exact logical invocation at the Host's durable publication boundary?
+
+It must not re-execute VBA to discover the answer.
+
+## 2. Stable operation identity
+
+Introduce a caller-supplied `OperationID` for the outermost Host ByRef invocation. It must be generated before the first attempt and reused unchanged for every retry/reconciliation attempt belonging to the same logical user operation.
+
+Requirements:
+
+- Non-empty, high-entropy, globally unique within the adapter's documented retention scope.
+- Stable across process restarts and transport retries.
+- Never generated inside the coordinator's `Begin` method; doing so would create a new identity on every retry.
+- Bound to the coordinator identity and transaction domain.
+- Associated with a canonical request fingerprint. The fingerprint covers the sorted unique location identities, operation kind/schema version, and adapter-defined request metadata. It must not hash mutable opaque pointer addresses.
+- Reuse of an OperationID with a different fingerprint is a hard idempotency-key-reuse error; it must never silently attach to another transaction.
+
+The initial API should require explicit operation identity for callers who opt into recoverable commits. Existing transactions remain unchanged and retain their current semantics.
+
+## 3. Durable coordinator record
+
+Before accepting staged writes, the adapter must durably register the operation identity and fingerprint. A coordinator record has one of these states:
+
+| State | Meaning | Recovery interpretation |
+|---|---|---|
+| Prepared | Identity/fingerprint reserved; no publication | Not committed; transaction may be resumed or safely abandoned according to adapter policy |
+| CommitDecided | Durable decision to publish exists | Must complete publication or report pending; never start a second logical operation |
+| Committed | All locations published atomically | Return the original committed result |
+| Aborted | Definitive no-publication decision | Safe to report not committed |
+| Unknown | Adapter cannot prove any of the above | Caller must continue reconciliation; no automatic re-execution |
+
+The adapter's storage engine must atomically couple the Commit decision, all location writes, and the durable Committed record. If the backend cannot do that, it cannot advertise durable outcome recovery. Writing a status record before or after an unrelated multi-location update is insufficient because a crash between the two creates a false answer.
+
+## 4. Resolve, do not retry
+
+The proposed coordinator capability is conceptually:
+
+```go
+type HostArgumentTransactionRecovery interface {
+    ResolveHostArgumentTransaction(
+        ctx context.Context,
+        domainIdentity string,
+        operationID string,
+        requestFingerprint string,
+    ) (HostArgumentTransactionResolution, error)
+}
+```
+
+The result is a typed state, not a bool:
+
+```go
+type HostArgumentTransactionResolution struct {
+    State       HostArgumentTransactionResolutionState
+    OperationID string
+    Fingerprint string
+    ResultToken string // opaque, optional, adapter-owned
+}
+```
+
+Resolution must be read-only with respect to business data. It may advance internal recovery of an already durable CommitDecided operation, but it must never re-run VBA or apply a second independent write set.
+
+The resolver must validate the fingerprint. A mismatch returns a dedicated error and no state from the conflicting request.
+
+## 5. Idempotent Begin and Commit
+
+A recovery-capable Begin receives the same OperationID and fingerprint:
+
+- First Begin reserves the ID and returns a transaction bound to it.
+- Repeated Begin for the same ID/fingerprint attaches to or reports the existing operation; it does not allocate a second logical operation.
+- Repeated Begin with a different fingerprint fails.
+- Commit for an already Committed operation returns the original committed result.
+- Commit for an Aborted operation remains aborted.
+- Commit for CommitDecided may finish the existing publication decision, but must not create a second one.
+- A terminal transaction object is still terminal. Idempotency is implemented by the coordinator's durable operation registry, not by reusing a closed transaction handle.
+
+The adapter must document whether concurrent callers using the same OperationID block, receive Pending, or receive a retryable in-progress response. They must never both publish.
+
+## 6. Crash-point matrix
+
+A conforming adapter must inject a crash/fault at each boundary and prove that Resolve returns a truthful state after restart:
+
+1. Before operation registration.
+2. After Prepared is durable, before any staged data is accepted.
+3. After staging, before CommitDecided.
+4. After CommitDecided, before publishing any location.
+5. During the atomic publication boundary.
+6. After publication, before the Committed record becomes visible (these must be one atomic backend transaction).
+7. After Committed is durable, before the client receives the response.
+8. During Close after successful Commit.
+
+Expected rules:
+
+- Before CommitDecided, recovery may prove Aborted/not committed.
+- After CommitDecided, recovery must complete or report Pending/Unknown; it cannot report Aborted merely because the response was lost.
+- The all-location publication and Committed record must share one atomic durability boundary.
+- Close failure never changes Committed to Aborted.
+- If the backend cannot atomically couple data and operation record, Resolve must report Unknown rather than manufacture certainty.
+
+## 7. Retention and key reuse
+
+Operation records must be retained longer than the maximum supported client retry/reconciliation window. Expiring a record while a client may still retry reopens duplicate-publication risk.
+
+After expiry, the adapter must not silently treat an old OperationID as new unless it can prove the caller's retry window has ended. Safer options are permanent compact tombstones or a documented bounded idempotency window with explicit expired-key errors.
+
+## 8. VBA execution boundary
+
+A crucial constraint: the interpreter cannot safely rerun the VBA procedure after an unknown Commit. VBA may have invoked external COM methods, written files, sent messages, or changed non-transactional state before Commit. Even if Host storage is idempotent, those effects may not be.
+
+Therefore:
+
+- OperationID identifies one execution attempt's Host transaction, not permission to re-execute arbitrary VBA.
+- Recovery after unknown Commit is a coordinator status query only.
+- A new VBA execution requires a new user/business operation decision and a new OperationID.
+- If a future API offers automatic procedure replay, it must require a separately declared replay-safe procedure contract and must account for every external side effect. It is out of scope here.
+
+## 9. Required conformance tests before implementation is enabled
+
+- Same OperationID + same fingerprint resolves to one logical operation.
+- Same OperationID + different fingerprint is rejected.
+- Concurrent duplicate Begin cannot create two publication candidates.
+- Commit response lost after durable publication resolves to Committed.
+- CommitDecided recovery finishes the same operation exactly once.
+- Pre-decision crash resolves to Aborted/not committed.
+- Close failure after Committed continues to resolve Committed.
+- Operation record and all Host locations are atomic across crash injection.
+- Expired/unknown IDs never silently become fresh operations inside the supported retry window.
+- Resolve never invokes VBA, Stage, or a second business write.
+- Resolution errors preserve transport cancellation separately from the durable state result.
+
+Until these tests pass against a durable adapter implementation, the current `ErrHostArgumentCommitOutcomeUnknown` remains an instruction to reconcile manually; it is not automatically recoverable by GoVBA.
