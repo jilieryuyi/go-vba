@@ -415,9 +415,8 @@ func (e *Environment) BindReference(name string, target *variable) error {
 }
 
 func (e *Environment) Get(name string) (runtime.Variant, error) {
-	if e == nil {
-		return runtime.Variant{}, ErrUnknownVariable
-	}
+	if e == nil { return runtime.Variant{}, ErrUnknownVariable }
+	if e.closed { return runtime.Variant{}, ErrEnvironmentClosed }
 	item, ok := e.values[normalizeIdentifier(name)]
 	if !ok {
 		if e.parent != nil {
@@ -429,9 +428,8 @@ func (e *Environment) Get(name string) (runtime.Variant, error) {
 }
 
 func (e *Environment) Assign(name string, value runtime.Variant, kind ast.AssignmentKind) error {
-	if e == nil {
-		return ErrUnknownVariable
-	}
+	if e == nil { return ErrUnknownVariable }
+	if e.closed { return ErrEnvironmentClosed }
 	item, ok := e.values[normalizeIdentifier(name)]
 	if !ok {
 		if e.parent != nil {
