@@ -4257,3 +4257,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Callers must not concurrently close the supplied AutomationResourceScope while InvokeNativeAutomationDispatch is executing. The scope owns the argument/result storage referenced by COM. Consider a scope-use lease in a later hardening pass if internal enforcement is required.
 - EXCEPINFO cleanup is registered with the scope before entering COM. Error-path cleanup failures are returned where possible and remain retryable through the registered callback.
 - Next: add a scope-use lease (BeginUse/EndUse or equivalent) so Close waits for in-flight Invoke calls, then test close-vs-invoke with a blocking Invoke seam. Also audit SysFreeString error reporting assumptions and ensure the caller-facing contract is explicit.
+
+
+## 2026-12-07 continuation — atomic prerequisite validation during OwnAfter
+
+- AutomationResourceScope.OwnAfter now locks prerequisite resources in stable pointer order before locking the scope, matching the resource-to-scope order used by ownership transfer/disown paths.
+- Registration now rejects prerequisites that are no longer owned by the scope, are absent from its registry, or are already done/closing/disowned. Rejection is atomic and never runs the dependent cleanup callback.
+- Added TestAutomationResourceScopeOwnAfterRejectsPrerequisiteDuringDirectClose, using channels to hold a direct prerequisite cleanup in progress while registration is attempted.
+- Commits: implementation 0f60884435d6ad370b11a0fe0ce32f83dce869fe; regression 7574585e947aac150a222936de6edba88a63c494; devlog 202ee84c9b0ee81aa2d72e5fd5b526b74d650f40.
+- Verification has not been executed locally. Do not claim gofmt, full tests, race, or vet passed; CI must expose actual runner steps and logs.
+- Next: deterministic Disown/Transfer versus OwnAfter race coverage, then three-level dependency failure/retry and WaitForClose pass-identity tests.
