@@ -120,7 +120,7 @@ func TestEvaluationContextCloseTerminatesTrackedClassInstancesOnce(t *testing.T)
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "Class_Terminate",
-				Body: parseStatementsForContext("MarkTermination"),
+				Body: parseStatementsForContext("MarkTermination()"),
 			},
 		},
 	}
@@ -173,7 +173,7 @@ func TestClassTerminateIsNotRepeatedWhenEnvironmentCleanupRetries(t *testing.T) 
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
 				Name: "item", Type: &ast.TypeReference{Name: "Object"},
 			}}},
-			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("MarkTermination")},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("MarkTermination()")},
 		},
 	}); err != nil {
 		t.Fatal(err)
