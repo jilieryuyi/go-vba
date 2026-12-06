@@ -1,3 +1,11 @@
+## 2026-12-06 — Procedure exit from active error handler with nested GoSub
+
+- [x] Add source-level regression for Exit Sub from an active procedure error handler while a GoSub return address and For Each continuation are suspended.
+- [x] Assert GoSub tail, loop tail, next enumerator item, and post-loop code are skipped; caller error policy and execution frames are restored.
+- [ ] Execute the focused interpreter test and full Go 1.23 test/vet suites on a functioning CI runner.
+
+---
+
 ## 2026-12-06 — With execution and recovery context
 
 - [x] Execute With blocks with a scoped receiver stack.
