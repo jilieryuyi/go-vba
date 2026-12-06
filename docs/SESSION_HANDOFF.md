@@ -1909,3 +1909,11 @@ Next:
 - Commits: b94e04b1 (implementation), b41b2d7b (regression), plus the dedicated devlog.
 - No local Windows Go test was run. CI status for the latest commit: [{"id":47596699603,"status":"completed","conclusion":"failure","run_number":9481}]. Treat as unverified until a usable Windows runner completes the test suite.
 - Next: add SAFEARRAY insertion-path retry coverage through the enclosing resource scope, then audit other stack-local native VARIANT creation/clear paths for durable cleanup ownership.
+
+
+## 2026-12-06 continuation — SAFEARRAY insertion cleanup regression
+
+- Added an integration test using a real one-element SAFEARRAY(VARIANT), injecting one failed clear of the temporary insertion VARIANT and verifying AutomationResourceScope retries cleanup before SafeArrayDestroy.
+- Test commit: 747dbe6a; details appended to docs/DEVLOG_2026-12-06_TEMP_VARIANT_CLEANUP_OWNERSHIP.md.
+- CI workflow state for this test commit: [{"id":47596738292,"status":"queued","conclusion":null,"run_number":9484}]. The prior run 47596699603 failed both Go 1.23 jobs with steps=null and logs_url=null; no test execution is established. Do not mark these Windows regressions verified.
+- Next: audit remaining native VARIANT creation/clear sites, particularly native Invoke result decoding and ByRef result conversion, and give each temporary native allocation a retry-capable owner.
