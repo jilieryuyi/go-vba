@@ -55,6 +55,17 @@ type resumeSignal struct {
 	label string
 }
 
+// resumeExecutionState groups the procedure-local recovery cursor and its
+// deferred nested/loop work. Keeping these values together makes procedure
+// entry/exit an atomic save-and-restore operation instead of a collection of
+// independently maintained fields.
+type resumeExecutionState struct {
+	index             int
+	continuation      []ast.Statement
+	retryContinuation []ast.Statement
+	loopContinuation  func(skipFault bool) error
+}
+
 // resumeContinuationError carries statements that follow a fault inside a
 // nested block. The procedure-level handler lives in an outer Execute loop,
 // so Resume Next must restore the nested tail before advancing that loop.
@@ -110,10 +121,7 @@ type EvaluationContext struct {
 	resumeNext               bool
 	errorLabel               string
 	handlerActive            bool
-	resumeIndex              int
-	resumeContinuation       []ast.Statement
-	resumeRetryContinuation  []ast.Statement
-	resumeLoopContinuation   func(skipFault bool) error
+	resumeState              resumeExecutionState
 	executeDepth             int
 	procedures               map[string]*ast.ProcedureDeclaration
 	procedureModules         map[string]*moduleRuntime
@@ -2714,10 +2722,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	previousModule := c.currentModule
 	previousStaticLocals, previousProcedureStatic := c.currentStaticLocals, c.currentProcedureStatic
 	previousResumeNext, previousErrorLabel := c.resumeNext, c.errorLabel
-	previousHandlerActive, previousResumeIndex := c.handlerActive, c.resumeIndex
-	previousResumeContinuation := c.resumeContinuation
-	previousResumeRetryContinuation := c.resumeRetryContinuation
-	previousResumeLoopContinuation := c.resumeLoopContinuation
+	previousHandlerActive, previousResumeState := c.handlerActive, c.resumeState
 	previousDepth := c.executeDepth
 	frameModule := ""
 	if moduleState != nil && moduleState.module != nil {
@@ -2743,10 +2748,8 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	if moduleState != nil {
 		c.Options = moduleState.options
 	}
-	c.resumeNext, c.errorLabel, c.handlerActive, c.resumeIndex = false, "", false, 0
-	c.resumeContinuation = nil
-	c.resumeRetryContinuation = nil
-	c.resumeLoopContinuation = nil
+	c.resumeNext, c.errorLabel, c.handlerActive = false, "", false
+	c.resumeState = resumeExecutionState{}
 	c.executeDepth = 0
 	c.callDepth++
 	// Keep the execution frame transactional. VBA runtime errors are returned
@@ -2769,10 +2772,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			c.currentModule = previousModule
 			c.currentStaticLocals, c.currentProcedureStatic = previousStaticLocals, previousProcedureStatic
 			c.resumeNext, c.errorLabel = previousResumeNext, previousErrorLabel
-			c.handlerActive, c.resumeIndex = previousHandlerActive, previousResumeIndex
-			c.resumeContinuation = previousResumeContinuation
-			c.resumeRetryContinuation = previousResumeRetryContinuation
-			c.resumeLoopContinuation = previousResumeLoopContinuation
+			c.handlerActive, c.resumeState = previousHandlerActive, previousResumeState
 			c.executeDepth = previousDepth
 		}()
 		return c.Execute(procedure.Body)
@@ -3232,8 +3232,8 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		if c.errState != nil {
 			c.errState.clear()
 		}
-		c.resumeContinuation = nil
-		c.resumeRetryContinuation = nil
+		c.resumeState.continuation = nil
+		c.resumeState.retryContinuation = nil
 		switch node.Mode {
 		case ast.OnErrorResumeNext:
 			c.resumeNext, c.errorLabel, c.handlerActive = true, "", false
@@ -4421,16 +4421,16 @@ func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault boo
 	if continuation == nil {
 		return
 	}
-	previous := c.resumeLoopContinuation
-	c.resumeLoopContinuation = func(skipFault bool) error {
+	previous := c.resumeState.loopContinuation
+	c.resumeState.loopContinuation = func(skipFault bool) error {
 		if previous != nil {
 			if err := previous(skipFault); err != nil {
 				// An inner continuation may have re-armed itself after a
 				// repeated fault. Preserve the suspended outer continuation
 				// behind that newly registered inner continuation.
-				rearmed := c.resumeLoopContinuation
+				rearmed := c.resumeState.loopContinuation
 				if rearmed != nil {
-					c.resumeLoopContinuation = rearmed
+					c.resumeState.loopContinuation = rearmed
 					c.pushLoopContinuation(continuation)
 				}
 				return err
@@ -4823,12 +4823,12 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 					return fmt.Errorf("resume label not found: %s", resume.label)
 				}
 			}
-			continuation := c.resumeContinuation
-			retryContinuation := c.resumeRetryContinuation
-			c.resumeContinuation = nil
-			c.resumeRetryContinuation = nil
-			loopContinuation := c.resumeLoopContinuation
-			c.resumeLoopContinuation = nil
+			continuation := c.resumeState.continuation
+			retryContinuation := c.resumeState.retryContinuation
+			c.resumeState.continuation = nil
+			c.resumeState.retryContinuation = nil
+			loopContinuation := c.resumeState.loopContinuation
+			c.resumeState.loopContinuation = nil
 			resumeFailed := false
 			if resume.label != "" {
 				pc = resumeLabelTarget
@@ -4839,15 +4839,15 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 					// continuation through this procedure's normal On Error path.
 					err = continuationErr
 					resumeFailed = true
-					if c.resumeIndex >= 0 && c.resumeIndex < len(statements) {
-						statement = statements[c.resumeIndex]
+					if c.resumeState.index >= 0 && c.resumeState.index < len(statements) {
+						statement = statements[c.resumeState.index]
 					}
 				} else {
-					pc = c.resumeIndex + 1
+					pc = c.resumeState.index + 1
 				}
 			} else if resume.next {
 				if len(continuation) > 0 {
-					insertAt := c.resumeIndex + 1
+					insertAt := c.resumeState.index + 1
 					block := &ast.BlockStatement{Statements: continuation}
 					statements = append(statements[:insertAt], append([]ast.Statement{block}, statements[insertAt:]...)...)
 					for label, index := range labels {
@@ -4856,14 +4856,14 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 						}
 					}
 				}
-				pc = c.resumeIndex + 1
+				pc = c.resumeState.index + 1
 			} else if len(retryContinuation) > 0 {
-				insertAt := c.resumeIndex
+				insertAt := c.resumeState.index
 				block := &ast.BlockStatement{Statements: retryContinuation}
 				statements = append(statements[:insertAt], append([]ast.Statement{block}, statements[insertAt+1:]...)...)
 				pc = insertAt
 			} else {
-				pc = c.resumeIndex
+				pc = c.resumeState.index
 			}
 			if !resumeFailed {
 				if c.errState != nil {
@@ -4907,10 +4907,10 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 				return fmt.Errorf("error handler label not found: %s (original error: %w)", c.errorLabel, err)
 			}
 			if nestedContinuation != nil {
-				c.resumeContinuation = nestedContinuation.remaining
-				c.resumeRetryContinuation = nestedContinuation.retry
+				c.resumeState.continuation = nestedContinuation.remaining
+				c.resumeState.retryContinuation = nestedContinuation.retry
 			}
-			c.resumeIndex, c.handlerActive = pc, true
+			c.resumeState.index, c.handlerActive = pc, true
 			pc = target
 			continue
 		}
