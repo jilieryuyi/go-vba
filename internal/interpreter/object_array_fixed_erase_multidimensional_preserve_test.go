@@ -70,16 +70,16 @@ ReDim Preserve values(0 To 1, 0 To 0)
 	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
 		t.Fatalf("execute multidimensional ReDim Preserve: %v", err)
 	}
-	for _, indices := range [][]int64{{0, 0}, {1, 0}} {
-		value, err := ctx.Evaluate(parseExpressionForContext(indexExpressionForTest("values", indices...)))
+	for _, expression := range []string{"values(0, 0)", "values(1, 0)"} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
 		if err != nil {
-			t.Fatalf("read preserved element %v: %v", indices, err)
+			t.Fatalf("read preserved element %s: %v", expression, err)
 		}
 		if _, err := value.Object(); err != nil {
-			t.Fatalf("preserved element %v lost its object: %v", indices, err)
+			t.Fatalf("preserved element %s lost its object: %v", expression, err)
 		}
 		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
-			t.Fatalf("close preserved element snapshot %v: %v", indices, err)
+			t.Fatalf("close preserved element snapshot %s: %v", expression, err)
 		}
 	}
 	if err := ctx.Execute(parseStatementsForContext("Erase values")); err != nil {
