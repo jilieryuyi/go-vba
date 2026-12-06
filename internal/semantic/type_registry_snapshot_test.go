@@ -103,3 +103,55 @@ func TestTypeRegistryReRegistrationChecksDescriptorContent(t *testing.T) {
 		t.Fatalf("conflicting registration changed stored descriptor: %+v", got)
 	}
 }
+
+func TestTypeRegistryRejectsSemanticFieldShapeChanges(t *testing.T) {
+	variant := ResolvedType{Name: "Variant", Kind: VariantType}
+	resolved := ResolvedType{
+		Name: "Record", Kind: UserDefinedType,
+		ProjectIdentity: "project-shape", ModuleName: "Types",
+	}
+	base := TypeDescriptor{
+		Resolved: resolved,
+		Fields: []UDTFieldDescriptor{{
+			Name: "Items", Index: 0, Type: variant, TypeResolved: true,
+			StorageKind: UDTFieldStorageFixedArray,
+			Array: &ArrayTypeDescriptor{
+				Element: variant, Rank: 1,
+				Bounds: []ArrayDimension{{Lower: 0, Upper: 3}},
+			},
+		}},
+	}
+	mutations := map[string]func(*TypeDescriptor){
+		"field type": func(d *TypeDescriptor) {
+			d.Fields[0].Type = ResolvedType{Name: "String", Kind: IntrinsicType}
+			d.Fields[0].Array.Element = d.Fields[0].Type
+		},
+		"array bounds": func(d *TypeDescriptor) {
+			d.Fields[0].Array.Bounds[0].Upper++
+		},
+		"storage kind": func(d *TypeDescriptor) {
+			d.Fields[0].StorageKind = UDTFieldStorageDynamicArray
+			d.Fields[0].Array.Dynamic = true
+		},
+	}
+	for name, mutate := range mutations {
+		t.Run(name, func(t *testing.T) {
+			registry := NewTypeRegistry()
+			if err := registry.Register(base); err != nil {
+				t.Fatalf("Register(base) error = %v", err)
+			}
+			conflict := cloneTypeDescriptor(base)
+			mutate(&conflict)
+			if err := registry.Register(conflict); err == nil {
+				t.Fatal("Register() accepted changed semantic field metadata")
+			}
+			stored, ok := registry.Lookup(resolved.Identity())
+			if !ok {
+				t.Fatal("registered descriptor disappeared after conflict")
+			}
+			if stored.Fields[0].Array.Bounds[0].Upper != 3 {
+				t.Fatalf("conflicting descriptor mutated registry state: %+v", stored.Fields[0])
+			}
+		})
+	}
+}
