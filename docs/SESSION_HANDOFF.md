@@ -2989,3 +2989,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - No Go test runner output is available from this session; these additions remain unverified until CI produces actionable logs or tests run locally.
 - Binding planner inspection confirms source calls use a shared structural slot planner, and explicit ByRef argument binding preserves a resolved storage cell; parenthesized ByRef expressions become isolated temporaries. No runtime implementation change was justified by this inspection.
 - Next: add side-effect preflight tests for indexed Property Let/Set with unknown, duplicate, and invalid named index arguments; verify no index/value expressions execute before structural binding errors are reported.
+
+---
+
+## 2026-12-06 continuation — invalid named indexed setter arguments are preflighted
+
+- Added `TestPropertyLetUnknownNamedIndexDoesNotEvaluateAnyIndexExpression` and `TestPropertySetUnknownNamedIndexDoesNotEvaluateIndexOrValueExpressions` in commit `84777606`.
+- Both tests supply a side-effecting positional index expression followed by an unknown named index. Property Set also supplies a side-effecting object-valued final assignment expression.
+- Expected behavior: the shared argument planner returns `ErrNamedArgumentNotFound` before any index or assignment-value expression runs; the sequence counter remains zero.
+- Devlog updated in commit `1ef63401`.
+- No local Go tests were run. CI must provide usable runner steps/logs before this batch can be called verified.
+- Next: cover duplicate named arguments and positional-after-named syntax through Property Let/Set integration, then test that invalid ByRef argument types are rejected before setter body execution and without caller writeback.
