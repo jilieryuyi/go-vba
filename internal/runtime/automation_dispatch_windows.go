@@ -283,6 +283,7 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			return fmt.Errorf("retry ByRef transaction cleanup: %w", err)
 		}
 		value.pendingByRefTransaction = nil
+		value.ownedByRefTransaction = nil
 	}
 	seen := make(map[*NativeAutomationByRefArgument]struct{}, len(value.byReferences))
 	arguments := make([]*NativeAutomationByRefArgument, 0, len(value.byReferences))
@@ -326,11 +327,17 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 	if len(staged) > 0 {
 		cells := make([]*AutomationOwnedReferenceCell, 0, len(staged))
 		for cell := range staged { cells = append(cells, cell) }
-		tx, err := BeginAutomationOwnedReferenceTransaction(cells...)
-		if err != nil { return fmt.Errorf("begin ByRef result transaction: %w", err) }
+		tx := value.ownedByRefTransaction
+		var err error
+		if tx == nil {
+			tx, err = BeginAutomationOwnedReferenceTransaction(cells...)
+			if err != nil { return fmt.Errorf("begin ByRef result transaction: %w", err) }
+			value.ownedByRefTransaction = tx
+		}
 		if err := tx.StageBatch(staged); err != nil {
 			var cleanupErr *AutomationOwnedReferenceStageCleanupError
 			if errors.As(err, &cleanupErr) { value.pendingByRefTransaction = tx }
+			value.ownedByRefTransaction = nil
 			return errors.Join(fmt.Errorf("stage ByRef result batch: %w", err), tx.Rollback())
 		}
 		if err := tx.Commit(); err != nil {
@@ -348,6 +355,7 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			}
 			return fmt.Errorf("commit ByRef result batch: %w", err)
 		}
+		value.ownedByRefTransaction = nil
 		for _, reference := range arguments {
 			if reference.ownedCell == nil { continue }
 			if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
@@ -379,14 +387,21 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 	if len(ordinary) > 0 {
 		cells := make([]*AutomationReferenceCell, 0, len(ordinary))
 		for cell := range ordinary { cells = append(cells, cell) }
-		tx, err := BeginAutomationReferenceTransaction(cells...)
-		if err != nil { return fmt.Errorf("begin ordinary ByRef result transaction: %w", err) }
+		tx := value.ordinaryByRefTransaction
+		var err error
+		if tx == nil {
+			tx, err = BeginAutomationReferenceTransaction(cells...)
+			if err != nil { return fmt.Errorf("begin ordinary ByRef result transaction: %w", err) }
+			value.ordinaryByRefTransaction = tx
+		}
 		if err := tx.StageBatch(ordinary); err != nil {
+			value.ordinaryByRefTransaction = nil
 			return errors.Join(fmt.Errorf("stage ordinary ByRef result batch: %w", err), tx.Rollback())
 		}
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("commit ordinary ByRef result batch: %w", err)
 		}
+		value.ordinaryByRefTransaction = nil
 		for _, reference := range ordinaryReferences {
 			if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
 		}
