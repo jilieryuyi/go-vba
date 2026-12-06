@@ -524,3 +524,38 @@ func TestArrayElementReplacementTransfersClassObjectLeases(t *testing.T) {
 	if newInstance.references != 0 || !newInstance.disposed { t.Fatal("array close did not release replacement element lease") }
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+func TestReDimPreserveRetainsClassObjectReferencesIndependently(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "ReDimLeaseClass", Kind: ast.ClassModule}); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New ReDimLeaseClass"))
+	if err != nil { t.Fatal(err) }
+	object, _ := value.Object()
+	instance := object.(*classInstance)
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, value)
+	if err != nil { t.Fatal(err) }
+	ownedSource, err := runtime.CloneOwnedObjectReferences(source)
+	if err != nil { t.Fatal(err) }
+	if instance.references != 2 { t.Fatalf("source references = %d, want 2 (default and element)", instance.references) }
+
+	grown, err := ownedSource.ReDim([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, true)
+	if err != nil { t.Fatal(err) }
+	if instance.references != 4 { t.Fatalf("after ReDim Preserve growth references = %d, want 4", instance.references) }
+	if err := runtime.CloseOwnedObjectReferences(ownedSource); err != nil { t.Fatal(err) }
+	if instance.references != 2 || instance.disposed {
+		t.Fatalf("closing source array affected preserved result: refs=%d disposed=%v", instance.references, instance.disposed)
+	}
+
+	shrunk, err := grown.ReDim([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, true)
+	if err != nil { t.Fatal(err) }
+	if instance.references != 2 { t.Fatalf("after ReDim Preserve shrink references = %d, want 2", instance.references) }
+	if err := runtime.CloseOwnedObjectReferences(grown); err != nil { t.Fatal(err) }
+	if instance.references != 2 || instance.disposed {
+		t.Fatalf("closing grown array affected shrunk result: refs=%d disposed=%v", instance.references, instance.disposed)
+	}
+	if err := runtime.CloseOwnedObjectReferences(shrunk); err != nil { t.Fatal(err) }
+	if instance.references != 0 || !instance.disposed {
+		t.Fatalf("closing final preserved array: refs=%d disposed=%v", instance.references, instance.disposed)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
