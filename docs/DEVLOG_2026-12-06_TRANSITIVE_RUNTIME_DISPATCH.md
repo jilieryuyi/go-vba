@@ -34,6 +34,7 @@ Updated `evaluateCallAt` in `internal/interpreter/context.go`:
 - Checks module visibility and procedure Public/Global access in the terminal project.
 - Reuses the existing procedure argument planner and binder.
 - Executes the procedure in the terminal context while preserving caller-owned ByRef cells and the shared project execution coordinator.
+- Bootstrapped contexts retain their `ProjectAnalysis.Bindings`; when a qualified call has a semantic binding, runtime dispatch verifies both the terminal project identity and the exact procedure declaration pointer before execution.
 
 ## Regression coverage
 
@@ -41,10 +42,11 @@ Added tests to `internal/interpreter/project_execution_test.go`:
 
 - `TestSourceLevelTransitiveProjectQualifiedCallPreservesByRefAndProjectScope`: verifies a four-part source call through two reference aliases, ByRef write-through to the caller, terminal project module state, and shared execution coordination.
 - `TestResolveReferencedProjectPathRejectsRuntimeReferenceCycle`: verifies runtime alias traversal rejects a repeated context.
+- `TestBootstrappedTransitiveProjectCallUsesSemanticBindingAndTerminalContext`: bootstraps three project models, verifies the transitive AST binding targets the terminal declaration, and executes the source-level call against the terminal runtime context.
 
 ## Scope
 
-This implements runtime procedure dispatch for standard-module public procedures reached through direct or transitive project references. It does not yet implement project-qualified class factory creation, class-instance member dispatch across projects, or a complete interpreter-wide consumption of the semantic BindingTable. The latter remains necessary to avoid relying on source-shape recognition at runtime.
+This implements runtime procedure dispatch for standard-module public procedures reached through direct or transitive project references, and validates the AST binding when one is available. The interpreter still uses source-shape recognition to locate the qualified call; broader binding-table-driven dispatch, project-qualified class factory creation, and class-instance member dispatch across projects remain future work.
 
 ## Validation
 
