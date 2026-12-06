@@ -189,18 +189,22 @@ func TestImplementedInterfaceIdentityIsProjectScoped(t *testing.T) {
 
 func TestRegisterClassModuleWithProjectQualifiedImplements(t *testing.T) {
 	library := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	bridge := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	consumer := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := library.RegisterClassModuleWithIdentity("LIBRARY-PROJECT", &ast.Module{
 		Name: "IReader", Kind: ast.ClassModule,
 	}); err != nil {
 		t.Fatalf("register referenced interface: %v", err)
 	}
-	if err := consumer.RegisterProjectReference("LibraryAlias", library); err != nil {
-		t.Fatalf("register project reference: %v", err)
+	if err := bridge.RegisterProjectReference("OwnerAlias", library); err != nil {
+		t.Fatalf("register bridge project reference: %v", err)
+	}
+	if err := consumer.RegisterProjectReference("BridgeAlias", bridge); err != nil {
+		t.Fatalf("register consumer project reference: %v", err)
 	}
 	implementation := &ast.Module{
 		Name: "ReaderAdapter", Kind: ast.ClassModule,
-		Implements: []string{"LibraryAlias.IReader"},
+		Implements: []string{"BridgeAlias.OwnerAlias.IReader"},
 	}
 	if err := consumer.RegisterClassModuleWithIdentity("CONSUMER-PROJECT", implementation); err != nil {
 		t.Fatalf("register class with qualified Implements: %v", err)
