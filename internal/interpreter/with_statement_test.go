@@ -30,6 +30,17 @@ func (o *withTestObject) SetMember(name string, value runtime.Variant) error {
 	return nil
 }
 
+func (o *withTestObject) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Touch") || len(arguments) != 1 {
+		return runtime.Variant{}, ErrUnknownProcedure
+	}
+	value, err := arguments[0].Int64()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Long(value + 1), nil
+}
+
 func TestWithExecutesImplicitMemberReadsAndAssignments(t *testing.T) {
 	object := &withTestObject{values: map[string]runtime.Variant{
 		"value": runtime.Long(10),
@@ -182,5 +193,31 @@ func TestWithResumeNextRestoresReceiverForRemainingBody(t *testing.T) {
 	}
 	if len(ctx.withStack) != 0 {
 		t.Fatalf("With receiver stack leaked %d entries after Resume Next", len(ctx.withStack))
+	}
+}
+
+func TestWithInvokesImplicitMemberMethods(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("target", runtime.ObjectValue(object)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"With target\n" +
+			"  result = .Touch(41)\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("invoke implicit With member: %v", err)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := result.Int64(); valueErr != nil || got != 42 {
+		t.Fatalf("result = %v, %v; want 42", result, valueErr)
 	}
 }
