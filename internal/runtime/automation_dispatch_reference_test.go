@@ -235,3 +235,98 @@ func TestAutomationDispatchReferenceSetReportsCompensationFailure(t *testing.T) 
 		t.Fatalf("completed compensation repeated: writes=%d, want 3", first.writes)
 	}
 }
+
+
+type orderedAutomationDispatchReference struct {
+	identity string
+	name string
+	value *Variant
+	writes int
+	failAt map[int]bool
+	order *[]string
+}
+
+func (r *orderedAutomationDispatchReference) Read() (Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *orderedAutomationDispatchReference) Write(value Variant) error {
+	r.writes++
+	*r.order = append(*r.order, r.name)
+	if r.failAt[r.writes] {
+		return errors.New("write rejected")
+	}
+	*r.value = value.Clone()
+	return nil
+}
+
+func (r *orderedAutomationDispatchReference) DispatchReferenceIdentity() any {
+	return r.identity
+}
+
+func TestAutomationDispatchReferenceSetRetriesMultipleCompensationsInReverseOrder(t *testing.T) {
+	firstValue, secondValue, thirdValue := Long(1), Long(2), Long(3)
+	var order []string
+	first := &orderedAutomationDispatchReference{
+		identity: "ordered-first", name: "first", value: &firstValue,
+		failAt: map[int]bool{2: true}, order: &order,
+	}
+	second := &orderedAutomationDispatchReference{
+		identity: "ordered-second", name: "second", value: &secondValue,
+		failAt: map[int]bool{2: true}, order: &order,
+	}
+	third := &orderedAutomationDispatchReference{
+		identity: "ordered-third", name: "third", value: &thirdValue,
+		failAt: map[int]bool{1: true}, order: &order,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+			{Name: "third", ByReference: true, Reference: third},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(100 + binding.ArgumentIndex)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("WriteBack unexpectedly succeeded after third reference rejected its write")
+	}
+	if got, want := strings.Join(order, ","), "first,second,third,second,first"; got != want {
+		t.Fatalf("write/compensation order = %q, want %q", got, want)
+	}
+	if got, _ := firstValue.Int64(); got != 101 {
+		t.Fatalf("first value after failed compensation = %d, want 101", got)
+	}
+	if got, _ := secondValue.Int64(); got != 102 {
+		t.Fatalf("second value after failed compensation = %d, want 102", got)
+	}
+	if got, _ := thirdValue.Int64(); got != 3 {
+		t.Fatalf("third value after rejected forward write = %d, want 3", got)
+	}
+
+	if err := set.RetryCompensation(); err != nil {
+		t.Fatalf("retry multiple compensations: %v", err)
+	}
+	if got, want := strings.Join(order, ","), "first,second,third,second,first,second,first"; got != want {
+		t.Fatalf("retry order = %q, want %q", got, want)
+	}
+	if got, _ := firstValue.Int64(); got != 1 {
+		t.Fatalf("first value after retry = %d, want 1", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("second value after retry = %d, want 2", got)
+	}
+	if err := set.RetryCompensation(); err != nil {
+		t.Fatalf("completed compensation retry: %v", err)
+	}
+	if got, want := strings.Join(order, ","), "first,second,third,second,first,second,first"; got != want {
+		t.Fatalf("idempotent retry changed write order to %q, want %q", got, want)
+	}
+}
