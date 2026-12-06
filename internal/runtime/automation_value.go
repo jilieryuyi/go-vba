@@ -152,6 +152,7 @@ func (value AutomationValue) validateDepth(depth int) error {
 		if err != nil {
 			return fmt.Errorf("VT_BYREF reference read: %w", err)
 		}
+		defer CloseOwnedAutomationValue(current)
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 			return fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
 		}
@@ -313,6 +314,16 @@ func variantToAutomationValue(value Variant, depth int) (AutomationValue, error)
 		return AutomationValue{}, err
 	}
 	return out, nil
+}
+
+
+// CloseAutomationVariantObjects releases native COM wrappers contained in a
+// Variant returned from AutomationValueToVariant. Ordinary Host objects are
+// unaffected. Callers that decode VT_BYREF object values own this cleanup.
+func CloseAutomationVariantObjects(value Variant) error {
+	automation, err := VariantToAutomationValue(value)
+	if err != nil { return err }
+	return CloseOwnedAutomationValue(automation)
 }
 
 // AutomationValueToVariant converts a validated portable Automation payload
