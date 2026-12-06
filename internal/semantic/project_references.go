@@ -408,9 +408,9 @@ func (r *ProjectReferenceResolver) ReferencedProjectPath(aliases []string) (*pro
 		if index == len(aliases)-1 {
 			return target, nil
 		}
-		next := current.nestedResolvers[identity]
-		if next == nil {
-			return nil, fmt.Errorf("%w: project metadata unavailable for %s", ErrUnknownProjectReference, alias)
+		next, err := current.ReferencedResolver(alias)
+		if err != nil {
+			return nil, fmt.Errorf("reference path %s: %w", strings.Join(aliases[:index+1], "."), err)
 		}
 		current = next
 	}
