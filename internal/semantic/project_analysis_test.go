@@ -413,6 +413,18 @@ func TestAnalyzeProjectSemanticsResolvesNestedReferencedUDTFieldTypes(t *testing
 		field.Type.ModuleName != "CoreTypes" {
 		t.Fatalf("nested field lost transitive source type identity: %#v", field)
 	}
+	coreDescriptor, ok := analysis.Scopes.LookupType(field.Type.Identity())
+	if !ok {
+		t.Fatal("transitive Core descriptor is missing from consumer registry")
+	}
+	if coreDescriptor.Symbol != field.Type.Symbol || coreDescriptor.Resolved.ProjectIdentity != base.Identity() {
+		t.Fatalf("transitive Core descriptor lost source identity: %#v", coreDescriptor)
+	}
+	if len(coreDescriptor.Fields) != 1 || coreDescriptor.Fields[0].Name != "Value" ||
+		!coreDescriptor.Fields[0].TypeResolved || coreDescriptor.Fields[0].Type.Kind != IntrinsicType {
+		t.Fatalf("transitive Core field metadata is incomplete: %#v", coreDescriptor.Fields)
+	}
+
 	if _, err := analysis.Scopes.ResolveTypeReference("Main", &ast.TypeReference{Name: "Core"}); !errors.Is(err, ErrUnknownType) {
 		t.Fatalf("transitive dependency leaked into consumer unqualified namespace: %v", err)
 	}
