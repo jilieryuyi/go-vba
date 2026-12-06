@@ -112,8 +112,8 @@ func (v *externalInterfaceView) InvokeDispatch(request runtime.DispatchRequest) 
 }
 
 // QueryExternalInterfaceByIdentity returns a typed interface view selected
-// by a canonical TypeIdentity. The host must report both name-level support
-// and the exact identity of the requested interface.
+// by a canonical TypeIdentity. When the name is ambiguous, the host must
+// expose exact identity membership rather than relying on a name-only claim.
 func (c *EvaluationContext) QueryExternalInterfaceByIdentity(value runtime.Variant, identityKey string) (runtime.Variant, error) {
 	if c == nil || strings.TrimSpace(identityKey) == "" {
 		return runtime.Variant{}, ErrInvalidInterfaceImplementation
@@ -140,16 +140,33 @@ func (c *EvaluationContext) QueryExternalInterfaceByIdentity(value runtime.Varia
 	if !ok || !provider.ImplementsVBAType(definition.Name) {
 		return runtime.Variant{}, fmt.Errorf("%w: host object %T does not implement %s", ErrInvalidInterfaceImplementation, object, definition.Name)
 	}
+	duplicateName := false
+	for candidateIdentity, candidate := range c.externalTypeDefinitionsByIdentity {
+		if candidateIdentity != identityKey &&
+			strings.EqualFold(strings.TrimSpace(candidate.Name), strings.TrimSpace(definition.Name)) &&
+			(candidate.Kind == typelib.KindInterface || candidate.Kind == typelib.KindDispatch) {
+			duplicateName = true
+			break
+		}
+	}
 	if identityProvider, ok := object.(ExternalInterfaceIdentityMembershipProvider); ok {
 		if !identityProvider.ImplementsVBAInterfaceIdentity(identityKey) {
 			return runtime.Variant{}, fmt.Errorf("%w: host object %T does not implement interface identity %q",
 				ErrInvalidInterfaceImplementation, object, identityKey)
 		}
 	} else if identityProvider, ok := object.(ExternalInterfaceTypeIdentityProvider); ok {
-		if actual := strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(definition.Name)); actual != "" && actual != identityKey {
+		actual := strings.TrimSpace(identityProvider.VBAInterfaceTypeIdentity(definition.Name))
+		if actual != "" && actual != identityKey {
 			return runtime.Variant{}, fmt.Errorf("%w: host object %T reports interface identity %q for %s, want %q",
 				ErrInvalidInterfaceImplementation, object, actual, definition.Name, identityKey)
 		}
+		if duplicateName && actual == "" {
+			return runtime.Variant{}, fmt.Errorf("%w: host object %T does not disambiguate same-named interface %s",
+				ErrInvalidInterfaceImplementation, object, definition.Name)
+		}
+	} else if duplicateName {
+		return runtime.Variant{}, fmt.Errorf("%w: host object %T cannot disambiguate same-named interface %s by identity",
+			ErrInvalidInterfaceImplementation, object, definition.Name)
 	}
 	return runtime.ObjectValue(&externalInterfaceView{
 		instance: object, interfaceName: definition.Name, identityKey: identityKey,
