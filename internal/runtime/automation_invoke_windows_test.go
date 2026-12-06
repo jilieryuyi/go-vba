@@ -427,3 +427,47 @@ func TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope(t *testing.T) 
 		t.Fatalf("Release repeated after success: %d", releases)
 	}
 }
+
+
+func TestOwnNativeInvokeResultClosedScopeDoesNotRetryFailedClearInline(t *testing.T) {
+	originalClear := variantClearCall
+	defer func() { variantClearCall = originalClear }()
+	native, err := AllocNativeAutomationBSTR(NewAutomationBSTR("late-invoke-result"))
+	if err != nil { t.Fatal(err) }
+	pointer, err := native.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	result := &NativeAutomationVariantArg{initialized: true}
+	result.layout.vt = uint16(AutomationVTBSTR)
+	binary.LittleEndian.PutUint64(result.layout.unionBytes(), uint64(pointer))
+
+	var scope AutomationResourceScope
+	if err := scope.Close(); err != nil { t.Fatalf("close empty scope: %v", err) }
+	calls := 0
+	variantClearCall = func(address uintptr) uintptr {
+		calls++
+		if address != result.Pointer() {
+			t.Fatalf("VariantClear address=%#x, want %#x", address, result.Pointer())
+		}
+		if calls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		return originalClear(address)
+	}
+	if err := ownNativeInvokeResult(&scope, result); err == nil {
+		t.Fatal("late registration unexpectedly succeeded")
+	}
+	if calls != 1 {
+		t.Fatalf("late registration made %d VariantClear calls, want exactly 1", calls)
+	}
+	if !result.initialized {
+		t.Fatal("failed late cleanup discarded result ownership")
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope retry: %v", err)
+	}
+	if calls != 2 || result.initialized {
+		t.Fatalf("after retry calls=%d initialized=%v, want 2 and false", calls, result.initialized)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("idempotent close: %v", err) }
+	if calls != 2 { t.Fatalf("VariantClear repeated after success: %d", calls) }
+}
