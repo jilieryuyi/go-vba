@@ -1,3 +1,12 @@
+## 2026-12-06 — Qualified cross-library Automation return interface projection
+
+- `projectExternalDispatchResult` now resolves declared return interfaces by canonical `TypeIdentity`, using an explicit `ReturnTypeLibrary` when present and the declaring member's library for unqualified return types.
+- Cross-library projection requires the returned host object to implement `ExternalInterfaceTypeIdentityProvider` and report the exact expected interface identity. Same-named interfaces from another library are rejected rather than silently projected.
+- Added `TestExternalDispatchProjectsQualifiedReturnInterfaceByTypeIdentity`: a root-library member returns an interface from a referenced library; the test dispatches a method through the projected interface and verifies a mismatched identity is rejected.
+- Commits: implementation `c93fcc66`, regression `4fe1cf60`, devlog `c4314427`.
+- CI lookup for the regression commit returned no workflow run. No local Go tests, gofmt, or vet were executed; verification remains pending.
+- Next: add same-named interface definitions in separate referenced libraries to one CoClass and complete identity-only registration/preflight for duplicate names; then migrate default-member and object-type discovery away from ambiguous name-only indexes.
+
 CI run `47581969984` for commit `d8e77d4f` completed with both Go 1.23 jobs marked failed; both expose `steps=null` and `logs_url=null`. The test execution outcome is unverified, not a confirmed source failure.
 
 ## 2026-12-06 — Nested UDT field chain with multidimensional explicit AST aliases
