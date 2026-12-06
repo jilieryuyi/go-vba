@@ -11,8 +11,6 @@ import (
 	"path/filepath"
 )
 
-const hostArgumentTransactionRegistryWALSnapshotVersion uint32 = 1
-
 type hostArgumentTransactionRegistryWALSnapshotPayload struct {
 	LastSequence uint64
 	Entries      []HostArgumentTransactionRegistryWALEntry
