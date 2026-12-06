@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — Cell / Transaction Snapshot callback 锁隔离
+
+- 抽出 `AutomationOwnedValue.beginSnapshot` / `snapshotPinned`：调用方可在保护 owner 生命周期的锁区内登记快照 pin，随后在锁外执行 Clone/AddRef callback。
+- `AutomationOwnedReferenceCell.Read` 现在只在 cell 锁内登记 pin 和读取版本，释放 cell.mu 后才克隆。
+- `AutomationOwnedReferenceTransaction.Read` 只在 tx.mu 内确定快照/暂存 owner 并登记 pin，释放 tx.mu 后才克隆。
+- `BeginAutomationOwnedReferenceTransaction` 先在 commitMu + 排序后的 cell locks 下捕获一致版本并 pin 所有源 owner；释放全部锁后才逐个 Clone/AddRef，再建立事务快照。失败时释放尚未消费的 pins 和已建立的快照 owners。
+- 新增回归测试：Cell.Read 的 Clone callback 重入 Cell.Close；Transaction.Read 的 Clone callback 重入 Rollback；BeginTransaction 的 Clone callback 重入 Cell.Close。
+- 本轮提交：`90cda2b2`（内部 Snapshot pin API）、`35a47ad7`（Cell/Transaction Read 锁外克隆）、`bfcc77bc`（BeginTransaction 锁外克隆）、`b94e8d2d` / `f7f37ef3`（重入测试及 fixture 修正）。
+- GitHub Actions run `47683309084` 的 Go 1.23 与 Windows native Automation jobs 均失败；Jobs API 没有提供 steps/logs，无法确认根因。本地 gofmt / go test / race / vet 尚未执行。
+- 下一步：继续检查 Write/Commit/Stage/Close 的锁顺序和 owner 快照 pin 交错；同时获取可执行验证环境，先定位 CI 失败再扩大改动。
+
+---
 ## 2026-12-07 continuation — OwnedValue Snapshot 生命周期 pinning
 
 - `AutomationOwnedValue.Snapshot` 不再持有 `owned.mu` 调用 `CloneOwnedAutomationValue`，避免 COM Clone/AddRef callback 重入时死锁。
