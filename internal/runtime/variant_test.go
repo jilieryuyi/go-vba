@@ -2050,3 +2050,84 @@ func TestSharedVariantContainerRejectsConcurrentMutation(t *testing.T) {
 		t.Fatalf("stored value = %d, %v; want Long(1)", got, err)
 	}
 }
+
+
+type retryOrderState struct {
+	attempts []int
+	failures map[int]int
+}
+
+type retryOrderObject struct {
+	state *retryOrderState
+	id int
+}
+
+func (o *retryOrderObject) CloneAutomationObjectReference() (Object, error) {
+	return &retryOrderObject{state: o.state, id: o.id}, nil
+}
+
+func (o *retryOrderObject) Close() error {
+	o.state.attempts = append(o.state.attempts, o.id)
+	if o.state.failures[o.id] > 0 {
+		o.state.failures[o.id]--
+		return errors.New("transient ordered rollback Release failure")
+	}
+	return nil
+}
+
+func TestPendingCloneCleanupRetryPreservesReverseAcquisitionOrder(t *testing.T) {
+	state := &retryOrderState{
+		failures: map[int]int{1: 2, 2: 2},
+	}
+	retainErr := errors.New("later AddRef failed")
+	array := Array([]Variant{
+		ObjectValue(&retryOrderObject{state: state, id: 1}),
+		ObjectValue(&retryOrderObject{state: state, id: 2}),
+		ObjectValue(&failingCloneOwnedObject{state: &ownedVariantObjectState{}, err: retainErr}),
+	})
+
+	_, err := CloneOwnedObjectReferences(array)
+	if !errors.Is(err, retainErr) {
+		t.Fatalf("clone error = %v, want %v", err, retainErr)
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) {
+		t.Fatalf("clone error %v does not expose pending rollback cleanup", err)
+	}
+	want := []int{2, 1}
+	if !equalRetryOrder(state.attempts, want) {
+		t.Fatalf("initial rollback Release order = %v, want %v", state.attempts, want)
+	}
+
+	for attempt := 1; attempt <= 2; attempt++ {
+		state.attempts = nil
+		retryErr := pending.Retry()
+		if attempt == 1 && retryErr == nil {
+			t.Fatal("first retry should retain both transient Release failures")
+		}
+		if attempt == 2 && retryErr != nil {
+			t.Fatalf("second retry should complete cleanup: %v", retryErr)
+		}
+		if !equalRetryOrder(state.attempts, want) {
+			t.Fatalf("retry %d Release order = %v, want %v", attempt, state.attempts, want)
+		}
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("retry after completion: %v", err)
+	}
+	if len(state.attempts) != 0 {
+		t.Fatalf("completed cleanup made additional Release attempts: %v", state.attempts)
+	}
+}
+
+func equalRetryOrder(got, want []int) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
