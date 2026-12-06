@@ -35,11 +35,6 @@ func NewHostArgumentTransactionOperationRequest(
 		Locations: append([]HostArgumentLocation(nil), fingerprintInput.Locations...),
 		Metadata: append([]byte(nil), fingerprintInput.Metadata...),
 	}
-	if err := ValidateHostArgumentTransactionRecoveryRequest(
-		request.DomainIdentity, request.OperationID, zeroSHA256Fingerprint,
-	); err != nil && err != ErrInvalidHostArgumentTransactionFingerprint {
-		return HostArgumentTransactionOperationRequest{}, err
-	}
 	fingerprint, err := ComputeHostArgumentTransactionFingerprint(fingerprintInput)
 	if err != nil { return HostArgumentTransactionOperationRequest{}, err }
 	request.Fingerprint = fingerprint
@@ -49,7 +44,6 @@ func NewHostArgumentTransactionOperationRequest(
 	return request, nil
 }
 
-const zeroSHA256Fingerprint = "0000000000000000000000000000000000000000000000000000000000000000"
 
 // Validate checks that the request still has a valid stable identity and
 // fingerprint before it is passed to a registry or recovery adapter.
