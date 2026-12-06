@@ -119,13 +119,13 @@ func TestExitDoInsideWithRestoresReceiverAndStopsLoop(t *testing.T) {
 	}
 
 	program := parseStatementsForContext(
-		"Do While i < 3\\n" +
-			"  i = i + 1\\n" +
-			"  With target\\n" +
-			"    .Value = .Value + 1\\n" +
-			"    If i = 2 Then Exit Do\\n" +
-			"  End With\\n" +
-			"Loop\\n" +
+		"Do While i < 3\n" +
+			"  i = i + 1\n" +
+			"  With target\n" +
+			"    .Value = .Value + 1\n" +
+			"    If i = 2 Then Exit Do\n" +
+			"  End With\n" +
+			"Loop\n" +
 			"after = 9",
 	)
 	if err := ctx.Execute(program); err != nil {
@@ -167,18 +167,18 @@ func TestWithInsideDoWhileRepeatedResumeNextFaultsPreservesLoopAndReceiver(t *te
 	}
 
 	program := parseStatementsForContext(
-		"On Error GoTo Handler\\n" +
-			"Do While i < 2\\n" +
-			"  i = i + 1\\n" +
-			"  With target\\n" +
-			"    missingDoWhileWithVariable = i\\n" +
-			"    .Value = .Value + i\\n" +
-			"  End With\\n" +
-			"Loop\\n" +
-			"GoTo Done\\n" +
-			"Handler:\\n" +
-			"errorsSeen = errorsSeen + 1\\n" +
-			"Resume Next\\n" +
+		"On Error GoTo Handler\n" +
+			"Do While i < 2\n" +
+			"  i = i + 1\n" +
+			"  With target\n" +
+			"    missingDoWhileWithVariable = i\n" +
+			"    .Value = .Value + i\n" +
+			"  End With\n" +
+			"Loop\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"errorsSeen = errorsSeen + 1\n" +
+			"Resume Next\n" +
 			"Done:",
 	)
 	if err := ctx.Execute(program); err != nil {
