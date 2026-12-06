@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — enforce documented VBA On Error grammar
+
+- Removed support for `On Error GoTo -1` from the VBA parser. Microsoft Office VBA documents only `On Error GoTo line`, `On Error Resume Next`, and `On Error GoTo 0`; `GoTo -1` is a Visual Basic .NET construct and must not be treated as a VBA reset mode.
+- Removed the corresponding AST mode and interpreter branch. The parser now emits a syntax diagnostic for `On Error GoTo -1`.
+- Replaced the prior parser acceptance tests with `TestParseOnErrorGoToMinusOneIsRejected` and removed the runtime test that exercised this non-VBA syntax.
+- Commits: parser `f7466f8b`, AST `75d691c4`, interpreter `530258e6`, parser regression `78caa47e`, runtime test cleanup `08f6c893`.
+- Confirmed the Err-clearing semantics from the preceding correction remain intact: every `On Error` statement clears public Err properties as specified by Microsoft Learn.
+- Validation remains pending; Actions jobs have been failing without steps/logs. Do not report tests as passing.
+
+---
+
 ## 2026-12-06 correction — retain VBA's automatic Err clearing semantics
 
 - The preceding experiment that removed `Err.Clear` behavior from `On Error` was incorrect and has been reverted. Microsoft VBA documentation explicitly states that the Err object's properties are automatically cleared by any `On Error` statement, any `Resume` form, and `Exit Sub/Function/Property` in an error handler.
