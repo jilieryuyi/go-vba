@@ -3484,3 +3484,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Added `docs/DEVLOG_2026-12-06_PROPERTY_GET_BYVAL_BYREF_ERROR.md`.
 - Actions run `47662526073` ended before runner allocation; Linux and Windows jobs both report `runner_id=0` and `steps=[]`. No Go tests ran.
 - Next: cover indexed assignment consuming an object-valued Property Get result, including setter failure/unwind. Run focused/full/race/vet when CI runner allocation works.
+
+
+## 2026-12-06 continuation — indexed Property Set getter-result ownership
+
+- Added `TestIndexedPropertySetFailureReleasesPropertyGetObjectTemporary` in commit `f9877c82`.
+- The test passes `factory.Value` as the object value to an indexed Property Set. The setter raises before retaining it.
+- Assertions cover caller Resume Next, Err metadata, restored procedure frame, release of the Getter result and setter ByVal parameter, preservation of source/property-field owners, and balanced AddRef/Release after context teardown.
+- Added `docs/DEVLOG_2026-12-06_INDEXED_PROPERTY_SET_GETTER_OWNERSHIP.md`.
+- Actions run `47662684034` ended before runner allocation; Linux and Windows jobs report `runner_id=0` and `steps=[]`. No Go tests ran.
+- Next: cover successful indexed Property Set retention of a getter result, then Property Let/Set dispatch distinctions and failed binding cleanup. Run focused/full/race/vet when runner allocation works.
