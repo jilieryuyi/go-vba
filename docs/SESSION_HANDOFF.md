@@ -1,3 +1,16 @@
+## 2026-12-06 continuation — loop cursor ownership refined, validation blocked
+
+- Latest code commit: `f4773a3b` (loop executors initialize scoped cursors); preceding implementation commits include `f782cf85` (For/For Each pass the callback cursor through iteration replay) and `83f6fc90` (clear loop-owned frames on resumed loop exit).
+- Each loop executor owns a cursor for its own body stream. For / For Each iteration callbacks now accept the current cursor explicitly; after replay they pass that same updated cursor into the next iteration/item. This avoids the stale-captured-cursor bug where a successful Return in a resumed worker was invisible to the next iteration.
+- For Each retains the original enumerator closure across Resume. It does not re-evaluate the collection or restart enumeration.
+- Resumed Exit For / Exit Do clears the cursor belonging to the abandoned loop-body stream. Ordinary `Execute` still creates a fresh empty cursor; do not reintroduce context-wide pending-frame or active-cursor state.
+- Existing regression coverage includes `TestResumeNextInsideGoSubNestedInForPreservesBothContinuations`, `TestResumeNextInsideGoSubNestedInForEachPreservesEnumerator`, `TestResumeNextInsideGoSubNestedInDoWhilePreservesBothContinuations`, and nested GoSub Exit For / Exit Do cases.
+- Latest CI run `47620513812` for `f4773a3b`: both Go 1.23 and Windows Automation jobs failed immediately and returned `steps=null` / `logs_url=null`. No usable test diagnostics exist. No local test run was possible in this execution environment; do not claim test success.
+- Next: restore actionable CI logs or another runner, run focused tests and full test/vet suites, then add repeated Resume-fault coverage for For Each and verify cursor cleanup on replay errors and panic unwinding.
+- Architecture constraint remains: GoVBA implements the VBA language runtime; Office integration is a later Host Adapter to the user's existing Go Office kernel.
+
+---
+
 ## 2026-12-06 continuation — GoSub cursor refactor landed, validation pending
 
 - The ambient `pendingGoSubFrames` handoff has been removed. `resumeExecutionState` no longer stores pending frames, and `gosub_continuation_scope.go` has been deleted.
