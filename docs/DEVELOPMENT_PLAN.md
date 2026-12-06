@@ -4425,3 +4425,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commit: `e510d8ef`.
 - GitHub Actions run `47614458707` reports Failure for both Go 1.23 jobs; the Jobs API again exposes neither step details nor logs. The test has not been independently executed here.
 - The remaining implementation risk is the temporary context-level `pendingGoSubFrames` handoff used while replaying loop continuations. Review whether it can be consumed by an unexpected nested Execute before the intended continuation starts; a future refactor should make the handoff explicit in the continuation invocation rather than ambient context state.
+
+
+## 2026-12-07 — ByRef 代理在后续实参副作用后的值刷新
+
+- [x] 新增数组元素 ByRef 回归：后续实参修改同一元素后，被调用过程必须读取当前值。
+- [x] 新增 UDT 标量字段 ByRef 回归：后续实参修改同一字段后，被调用过程必须读取当前值。
+- [ ] 在可用 CI Runner 上执行新增用例、已有 ByRef 刷新回归、全量测试、Race Detector 与 Vet；记录真实日志。
+- [ ] 根据执行结果决定是否扩展嵌套 UDT 标量字段和混合 ByVal/ByRef 场景；不得无证据扩大 Host/外部属性代理的重读范围。
+
+实现与测试提交：`a83fde62`；开发记录：`6cfa117d`。
