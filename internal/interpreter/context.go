@@ -2074,7 +2074,21 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				}
 			}
 			if receiver.Kind() == runtime.UserDefinedKind {
-				field, fieldErr := receiver.Field(member.Name)
+				var field runtime.Variant
+				var fieldErr error
+				if member.Receiver == nil && len(c.withCellStack) > 0 {
+					if cell := c.withCellStack[len(c.withCellStack)-1]; cell != nil {
+						current, currentErr := cell.currentValue()
+						if currentErr != nil {
+							return runtime.Variant{}, currentErr
+						}
+						field, fieldErr = current.Field(member.Name)
+					} else {
+						field, fieldErr = receiver.Field(member.Name)
+					}
+				} else {
+					field, fieldErr = receiver.Field(member.Name)
+				}
 				if fieldErr != nil {
 					return runtime.Variant{}, fmt.Errorf("UDT array %s: %w", member.Name, fieldErr)
 				}
