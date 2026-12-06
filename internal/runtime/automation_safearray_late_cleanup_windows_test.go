@@ -35,7 +35,7 @@ func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(
 		if clearCalls == 2 {
 			return uintptr(uint32(0x80004005))
 		}
-		return 0
+		return originalClear(pointer)
 	}
 
 	value := AutomationValue{
@@ -43,7 +43,7 @@ func TestBuildNativeAutomationSafeArrayClosedScopeRetriesLateVariantCleanupOnce(
 		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
 		Value: []AutomationValue{
 			{VARTYPE: AutomationVTI4, Value: int32(10)},
-			{VARTYPE: AutomationVTI4, Value: int32(20)},
+			{VARTYPE: AutomationVTBSTR, Value: "late registration BSTR"},
 		},
 	}
 	_, err := BuildNativeAutomationSafeArray(value, &scope)
