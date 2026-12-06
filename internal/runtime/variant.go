@@ -1270,6 +1270,12 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (
 		}); ok {
 			clone, cloneErr := owned.CloneAutomationObjectReference()
 			if cloneErr != nil {
+				if clone != nil {
+					// A clone returned together with an error is a partially acquired
+					// owned reference. Register it before returning so rollback can
+					// release it and preserve a failed Release for later retry.
+					tx.track(Variant{kind: ObjectKind, object: clone, objectOwned: true, objectClose: &objectReferenceCloseState{}})
+				}
 				return Variant{}, fmt.Errorf("clone owned VBA object reference: %w", cloneErr)
 			}
 			return tx.track(Variant{kind: ObjectKind, object: clone, objectOwned: true, objectClose: &objectReferenceCloseState{}}), nil
