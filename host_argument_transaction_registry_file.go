@@ -100,13 +100,18 @@ func (r *FileHostArgumentTransactionOperationRegistry) load() error {
 }
 
 func (r *FileHostArgumentTransactionOperationRegistry) persistLocked() error {
+	_, err := r.persistLockedWithCommitPoint()
+	return err
+}
+
+func (r *FileHostArgumentTransactionOperationRegistry) persistLockedWithCommitPoint() (bool, error) {
 	r.memory.mu.RLock()
 	records := make([]HostArgumentTransactionRegistryRecord, 0, len(r.memory.operations))
 	for key, operation := range r.memory.operations {
 		record, err := NewHostArgumentTransactionRegistryRecord(key.domainIdentity, operation.resolution)
 		if err != nil {
 			r.memory.mu.RUnlock()
-			return err
+			return false, err
 		}
 		records = append(records, record)
 	}
@@ -122,54 +127,54 @@ func (r *FileHostArgumentTransactionOperationRegistry) persistLocked() error {
 		Records: records,
 	})
 	if err != nil {
-		return fmt.Errorf("govba: encode transaction registry snapshot: %w", err)
+		return false, fmt.Errorf("govba: encode transaction registry snapshot: %w", err)
 	}
 	return writeHostArgumentTransactionRegistrySnapshot(r.path, data)
 }
 
-func writeHostArgumentTransactionRegistrySnapshot(path string, data []byte) error {
+func writeHostArgumentTransactionRegistrySnapshot(path string, data []byte) (bool, error) {
 	dir := filepath.Dir(path)
 	temp, err := os.CreateTemp(dir, ".govba-registry-*.tmp")
 	if err != nil {
-		return fmt.Errorf("govba: create registry temp file: %w", err)
+		return false, fmt.Errorf("govba: create registry temp file: %w", err)
 	}
 	tempName := temp.Name()
 	defer os.Remove(tempName)
 	if err := temp.Chmod(0600); err != nil {
 		_ = temp.Close()
-		return fmt.Errorf("govba: set registry file permissions: %w", err)
+		return false, fmt.Errorf("govba: set registry file permissions: %w", err)
 	}
 	if _, err := temp.Write(data); err != nil {
 		_ = temp.Close()
-		return fmt.Errorf("govba: write registry snapshot: %w", err)
+		return false, fmt.Errorf("govba: write registry snapshot: %w", err)
 	}
 	if err := temp.Sync(); err != nil {
 		_ = temp.Close()
-		return fmt.Errorf("govba: sync registry snapshot: %w", err)
+		return false, fmt.Errorf("govba: sync registry snapshot: %w", err)
 	}
 	if err := temp.Close(); err != nil {
-		return fmt.Errorf("govba: close registry snapshot: %w", err)
+		return false, fmt.Errorf("govba: close registry snapshot: %w", err)
 	}
 	if err := os.Rename(tempName, path); err != nil {
-		return fmt.Errorf("govba: atomically replace registry snapshot: %w", err)
+		return false, fmt.Errorf("govba: atomically replace registry snapshot: %w", err)
 	}
 	// Windows does not support opening/syncing directories through the same
 	// portable API. The file itself is synced before rename on every platform.
 	if runtime.GOOS != "windows" {
 		directory, err := os.Open(dir)
 		if err != nil {
-			return fmt.Errorf("govba: open registry directory for sync: %w", err)
+			return true, fmt.Errorf("govba: open registry directory for sync: %w", err)
 		}
 		syncErr := directory.Sync()
 		closeErr := directory.Close()
 		if syncErr != nil {
-			return fmt.Errorf("govba: sync registry directory: %w", syncErr)
+			return true, fmt.Errorf("govba: sync registry directory: %w", syncErr)
 		}
 		if closeErr != nil {
-			return fmt.Errorf("govba: close registry directory: %w", closeErr)
+			return true, fmt.Errorf("govba: close registry directory: %w", closeErr)
 		}
 	}
-	return nil
+	return true, nil
 }
 
 func (r *FileHostArgumentTransactionOperationRegistry) withMutation(mutate func() error) error {
@@ -177,8 +182,10 @@ func (r *FileHostArgumentTransactionOperationRegistry) withMutation(mutate func(
 	if err := mutate(); err != nil {
 		return err
 	}
-	if err := r.persistLocked(); err != nil {
-		r.replaceOperations(before)
+	if renamed, err := r.persistLockedWithCommitPoint(); err != nil {
+		if !renamed {
+			r.replaceOperations(before)
+		}
 		return err
 	}
 	return nil
