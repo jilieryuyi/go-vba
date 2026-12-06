@@ -3272,6 +3272,7 @@ func TestNewReferencedClassInstanceUsesOwningProjectContext(t *testing.T) {
 	classModule := &ast.Module{
 		Name: "Widget",
 		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "Counter", Type: &ast.TypeReference{Name: "Long"}}}},
 			&ast.ProcedureDeclaration{
