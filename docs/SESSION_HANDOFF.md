@@ -3924,3 +3924,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 提交：24df957a、4eee39af、885e5273、694d89c7、4e60a53f、7612155c、3faf71fa；开发记录 6a83bdbc。
 - Actions run 47679909296 两个 jobs failure，但 steps=null、无日志 URL、无 artifacts；无法确认 Go 命令是否运行，尚无有效测试结论。
 - 下一步：继续查找其余 CloneOwnedObjectReferences 调用点，并核对 Environment 与 EvaluationContext 资源释放顺序及 Host Adapter panic/reentrancy 行为。
+
+
+### 追加审计结果
+
+- 补齐 Environment.GetOwned 的 pending clone cleanup 接管；新增测试覆盖失败 snapshot rollback 后由 Environment.Close 重试。
+- Host member 参数与过程返回值统一调用 EvaluationContext.cloneOwnedObjectReferences，复用其 panic 保护及 pending cleanup 接管逻辑。
+- Context 测试直接经过该 helper；测试文件为 internal/interpreter/environment_pending_clone_cleanup_test.go。
+- 追加提交：15979e59、45536df5、ba4e8a3a、07c46926、7636a399。
+- 最新 Actions run 47680382517 两个 job 均 failure，steps=null、无日志 URL；无法判断 Go 测试是否实际执行。
