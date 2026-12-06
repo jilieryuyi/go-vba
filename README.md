@@ -80,6 +80,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Project references](docs/PROJECT_REFERENCES.md) | Loaded project references, export visibility, and cross-project resolution contract |
 | [Transitive project procedure dispatch devlog](docs/DEVLOG_2026-12-06_TRANSITIVE_PROJECT_PROCEDURE_DISPATCH.md) | Explicit multi-hop runtime invocation through loaded project-reference aliases |
 | [Qualified project type frontend devlog](docs/DEVLOG_2026-12-06_QUALIFIED_PROJECT_TYPE_FRONTEND.md) | Dotted project-qualified type parsing and reference-aware semantic resolution |
+| [Qualified project type runtime autoload devlog](docs/DEVLOG_2026-12-06_QUALIFIED_PROJECT_TYPE_RUNTIME_AUTOLOAD.md) | Multi-hop project-qualified type dependency discovery and runtime UDT import |
 | [Type Library runtime binding](docs/TYPELIB_RUNTIME_BINDING.md) | External Automation member binding, invocation dispatch, and adapter acceptance contract |
 | [Compatibility](docs/COMPATIBILITY.md) | Compatibility levels, evidence, and test policy |
 | [Roadmap](docs/ROADMAP.md) | Milestones and staged delivery |
