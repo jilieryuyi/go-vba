@@ -14483,3 +14483,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 
 - Follow-up：`HostArgumentTransactionOperationRequest.Begin` 现在拒绝缺少 `AbortEvidenceAuthority` 或 `AbortEvidenceReference` 的 Aborted resolution，防止 coordinator 绕过 registry 的证据要求直接返回未经审计的终态。新增缺失/部分/完整证据测试。提交：校验 `c4e7e36d`；测试 `f0b8132c`；开发记录 `5d9d354e`。
+
+
+## 2026-12-07 continuation — versioned durable registry record contract
+
+- 新增 `host_argument_transaction_registry_persistence.go`：版本化 `HostArgumentTransactionRegistryRecord`、构造/校验函数、标准库 JSON 编解码。解码严格拒绝未知字段、尾随 JSON、畸形内容和不支持的版本。
+- 记录校验覆盖状态与元数据一致性：CommitDecided/Committed 必须带提交决定标记；Aborted 必须带完整审计证据且不能有提交决定；Prepared/Unknown 不得携带矛盾的终态数据。
+- 审查时发现普通 CAS 仍允许 `Prepared -> Aborted` 绕过证据路径；已同步移除该转换，所有 Aborted 结果都必须走 evidence resolver。
+- 新增 round-trip、非法记录、版本/JSON 解码和直接中止绕过测试。
+- 提交：记录协议 `599e03d8`；状态机修复 `6eac1f6b`；测试 `2c1b91a1`；开发记录 `917b5ddf`。
+- 该提交提供的是存储中立的记录格式与验证契约，不是 SQLite/文件数据库实现；原子 CAS、WAL 与持久化仍由后续 Adapter 实现。
+- 尚未执行本地 gofmt / go test / race / vet；以真实 CI Runner 执行结果为准。
