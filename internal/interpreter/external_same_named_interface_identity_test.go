@@ -20,6 +20,15 @@ func (*sameNamedInterfaceHost) ImplementsVBAType(name string) bool {
 func (host *sameNamedInterfaceHost) VBAInterfaceTypeIdentity(name string) string {
 	return host.identities[strings.ToLower(strings.TrimSpace(name))]
 }
+func (*sameNamedInterfaceHost) ImplementsVBAInterfaceIdentity(identity string) bool {
+	return identity == (typelib.TypeIdentity{
+		Library: typelib.Identity{GUID: "{SHARED-LIB-A}", Version: "1.0", LCID: "0"},
+		GUID: "{SHARED-IID-A}", Name: "IShared", Kind: typelib.KindDispatch,
+	}).Key() || identity == (typelib.TypeIdentity{
+		Library: typelib.Identity{GUID: "{SHARED-LIB-B}", Version: "1.0", LCID: "0"},
+		GUID: "{SHARED-IID-B}", Name: "IShared", Kind: typelib.KindDispatch,
+	}).Key()
+}
 func (*sameNamedInterfaceHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
 	switch request.TypeIdentity {
 	case (typelib.TypeIdentity{
