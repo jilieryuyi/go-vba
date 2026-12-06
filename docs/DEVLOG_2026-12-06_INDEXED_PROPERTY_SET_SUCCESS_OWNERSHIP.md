@@ -36,3 +36,19 @@ completed. Their final outcomes must be checked before claiming validation.
 
 Office-specific document behavior remains outside this runtime work and will
 be connected later through the Host Adapter to the existing Go Office kernel.
+
+## Indexed Property Set replacement ownership
+
+Date: 2026-12-06
+
+Added `TestIndexedPropertySetReplacementReleasesDisplacedObject` in commit
+`f5d4ec53920e37188876d62e1ec878e3fb0eff2b`. The test first stores one host
+object in the factory and indexed sink, then changes the factory to a second
+object and assigns that second getter result into the indexed property. It
+asserts the displaced object is left with only its source-variable reference,
+while the replacement has independent source, factory, and sink references.
+Both objects must have balanced AddRef/Release counts after context teardown.
+
+Actions run `47663006876` failed before runner allocation on both Linux and
+Windows: both jobs report `runner_id=0` and `steps=[]`. No Go tests executed;
+validation remains pending.
