@@ -25,8 +25,25 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 		}
 		return cell, nil
 	case *ast.MemberExpression:
-		if node == nil || node.Receiver == nil {
+		if node == nil {
 			return nil, ErrInvalidAssignment
+		}
+		if node.Receiver == nil {
+			if len(c.withStack) == 0 {
+				return nil, ErrInvalidAssignment
+			}
+			receiver := c.withStack[len(c.withStack)-1]
+			if receiver.Kind() == runtime.UserDefinedKind {
+				return c.udtFieldCell(receiver, node.Name)
+			}
+			object, err := receiver.Object()
+			if err != nil {
+				return nil, err
+			}
+			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, node.Name, nil); handled {
+				return cell, cellErr
+			}
+			return hostMemberCell(object, node.Name)
 		}
 		if moduleIdentifier, ok := node.Receiver.(*ast.IdentifierExpression); ok {
 			if module := c.modules[normalizeIdentifier(moduleIdentifier.Name)]; module != nil {
