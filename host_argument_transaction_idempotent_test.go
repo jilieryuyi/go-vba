@@ -210,3 +210,22 @@ func (idempotentBeginPanicCoordinator) Begin(context.Context, string, []HostArgu
 func (idempotentBeginPanicCoordinator) BeginHostArgumentTransaction(context.Context, string, []HostArgumentLocation, HostArgumentTransactionOperationID, string) (HostArgumentTransactionBeginResult, error) {
 	panic("begin panic")
 }
+
+
+func TestHostArgumentTransactionOperationRequestBeginRejectsInconsistentCommitDecision(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{
+			Resolution: HostArgumentTransactionResolution{
+				State: HostArgumentTransactionResolutionCommitted,
+				OperationID: request.OperationID,
+				Fingerprint: request.Fingerprint,
+				// A committed result without a recorded commit decision is contradictory.
+			},
+		},
+	}
+	if _, err := request.Begin(context.Background(), coordinator); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("inconsistent committed resolution error = %v", err)
+	}
+}
