@@ -1,3 +1,16 @@
+## 2026-12-07 continuation — OwnedValue / ResourceScope 递归 Release 安全
+
+- `AutomationOwnedValue.Close` 不再持有 owner.mu 执行 `AutomationResourceScope.Close`；关闭时先标记 closed/closing 并 detach cleanup scopes，锁外执行 Release，失败 scope 重新挂入待清理队列。
+- `AutomationOwnedValue.Replace` 对 closed/closing owner 的拒绝清理也移出 owner.mu；失败的 scope 保留在 `pendingCleanup`，供后续 Close 重试。
+- 对同一个 owner 的递归 Close 采用非阻塞幂等语义，避免 Release callback 等待当前正在执行的自身回调。
+- `AutomationResourceScope.Close` 与 `AutomationResource.Close` 遇到 active cleanup 时不再等待，避免 callback 递归调用同一 scope/resource 导致自等待死锁。
+- 新增测试：OwnedValue Release callback 重入 Snapshot/Close；首次 Release 失败后递归 Close + 外部重试；Resource 和 Scope 的 cleanup callback 递归 Close。
+- 并发 Close 测试同步调整为验证不阻塞、不重复执行；失败 cleanup 仍由显式后续 Close 重试。
+- 本轮提交：OwnedValue `1512075e`；OwnedValue 回归 `e5920bb4`；Resource/Scope 重入修复 `17d2436b`；资源回归 `0e91d65d`。
+- 尚未执行 gofmt / go test / go test -race / go vet / Windows Automation；不宣称测试通过。
+- 下一步：审查 scope closing 期间 late Own、Disown 与失败回滚交错；再运行完整验证并处理 CI 失败根因。
+
+---
 ## 2026-12-07 continuation — Automation reference transaction 并发竞争回归
 
 - 新增 `TestAutomationOwnedReferenceTransactionStageCommitRollbackRace`：64 轮并发执行 Stage、Commit、Rollback，要求 Commit/Rollback 恰有一个成功，最终 cell 保持可读且值只能是原值或已提交值。
