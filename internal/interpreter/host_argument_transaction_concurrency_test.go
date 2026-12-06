@@ -600,3 +600,67 @@ func TestHostTransactionSnapshotPreventsReadSkewAcrossLocations(t *testing.T) {
 		t.Fatalf("successful commits/closes = %d/%d, want 0/1", coordinator.commitCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionConcurrentOverlappingCommitsHaveSingleWinner(t *testing.T) {
+	const identity = "sheet1!A1"
+	location := runtime.HostArgumentTransactionLocation{Identity: identity, Handle: "opaque:" + identity}
+	coordinator := &concurrentContractCoordinator{
+		values: map[string]runtime.Variant{identity: runtime.Long(1)},
+		versions: map[string]uint64{identity: 1},
+	}
+	begin := func() *concurrentContractTransaction {
+		raw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{location})
+		if err != nil { t.Fatalf("Begin: %v", err) }
+		tx, ok := raw.(*concurrentContractTransaction)
+		if !ok { t.Fatalf("transaction type = %T, want *concurrentContractTransaction", raw) }
+		return tx
+	}
+	first, second := begin(), begin()
+	if err := first.Stage(context.Background(), location, runtime.Long(11)); err != nil { t.Fatalf("first Stage: %v", err) }
+	if err := second.Stage(context.Background(), location, runtime.Long(22)); err != nil { t.Fatalf("second Stage: %v", err) }
+
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	var workers sync.WaitGroup
+	for _, tx := range []*concurrentContractTransaction{first, second} {
+		workers.Add(1)
+		go func(tx *concurrentContractTransaction) {
+			defer workers.Done()
+			<-start
+			results <- tx.Commit(context.Background())
+		}(tx)
+	}
+	close(start)
+	workers.Wait()
+	close(results)
+
+	successes, conflicts := 0, 0
+	for err := range results {
+		switch {
+		case err == nil:
+			successes++
+		case errors.Is(err, runtime.ErrHostArgumentTransactionConflict):
+			conflicts++
+		default:
+			t.Fatalf("unexpected Commit error: %v", err)
+		}
+	}
+	if successes != 1 || conflicts != 1 {
+		t.Fatalf("successful commits/conflicts = %d/%d, want exactly 1/1", successes, conflicts)
+	}
+	if err := first.Close(); err != nil { t.Fatalf("first Close: %v", err) }
+	if err := second.Close(); err != nil { t.Fatalf("second Close: %v", err) }
+
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	got, err := coordinator.values[identity].Int64()
+	if err != nil { t.Fatalf("read committed value: %v", err) }
+	if got != 11 && got != 22 { t.Fatalf("committed value = %d, want one complete winner (11 or 22)", got) }
+	if coordinator.versions[identity] != 2 {
+		t.Fatalf("committed version = %d, want exactly 2", coordinator.versions[identity])
+	}
+	if coordinator.beginCalls != 2 || coordinator.commitCalls != 1 || coordinator.closeCalls != 2 {
+		t.Fatalf("Begin/Commit/Close calls = %d/%d/%d, want 2/1/2", coordinator.beginCalls, coordinator.commitCalls, coordinator.closeCalls)
+	}
+}
