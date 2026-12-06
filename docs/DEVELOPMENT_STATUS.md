@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — strengthen VBA object identity keys
+
+- `runtime.ObjectIs` previously reduced pointer-backed Host objects to `uintptr`. This discarded the dynamic pointer type and could equate distinct typed references if their addresses coincided.
+- Commit `c624fb56` changes the identity key to `(reflect.Type, pointer)` and uses the same composite key for detecting cycles in transparent identity-provider chains.
+- Go does not guarantee unique addresses for distinct zero-sized allocations. Since those pointers cannot reliably model VBA object identity, zero-sized Host objects now return `ErrNotComparable` rather than risk a false-positive `Is` result.
+- Commit `250cc705` adds regression coverage for zero-sized object rejection and distinct pointer types. Existing nested identity, cycle, panic-containment and alias tests remain relevant.
+- CI execution must be checked from actual workflow job steps/logs; no local test execution is available in this workflow.
+
+---
+
 ## 2026-12-06 continuation — contain host object identity callback panics
 
 - `runtime.ObjectIs` follows optional `VBAObjectIdentity()` callbacks to resolve transparent host/interface views. Previously, a panic in that adapter callback escaped the runtime comparison path.
