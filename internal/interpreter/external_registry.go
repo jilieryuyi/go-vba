@@ -100,7 +100,7 @@ func (c *EvaluationContext) RegisterExternalMemberBinding(symbol *semantic.Symbo
 			identityInvocations = make(map[string]*semantic.BoundExternalMember)
 			identityMembers[memberKey] = identityInvocations
 		}
-		identityInvocations[invokeKey] = bound
+		identityInvocations[string(bound.Member.InvokeKind)] = bound
 	}
 	return nil
 }
@@ -1220,7 +1220,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		for _, item := range pending {
 			if item.identityKey != "" && current.externalMembersByIdentity[item.identityKey] != nil &&
 				current.externalMembersByIdentity[item.identityKey][item.memberKey] != nil &&
-				current.externalMembersByIdentity[item.identityKey][item.memberKey][item.invokeKey] != nil {
+				current.externalMembersByIdentity[item.identityKey][item.memberKey][string(item.bound.Member.InvokeKind)] != nil {
 				return fmt.Errorf("external type library registration: %s.%s (%s) already registered for type identity %q",
 					item.bound.TypeName, item.bound.Member.Name, item.bound.Member.InvokeKind, item.identityKey)
 			}
@@ -1328,7 +1328,7 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 					identityInvocations = make(map[string]*semantic.BoundExternalMember)
 					identityMembers[item.memberKey] = identityInvocations
 				}
-				identityInvocations[item.invokeKey] = item.bound
+				identityInvocations[string(item.bound.Member.InvokeKind)] = item.bound
 			}
 		}
 		if current.externalEnums == nil {
