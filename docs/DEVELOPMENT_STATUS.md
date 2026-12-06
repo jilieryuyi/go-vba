@@ -14109,3 +14109,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The regression verifies recursive rollback releases the COM reference acquired in the inner array, while all three fetched temporary VARIANTs (outer nested-array element, inner dispatch element, and failing outer element) remain owned by the shared scope and are cleared once on Close.
 - Repeated Close must not repeat COM Release or VariantClear.
 - Windows/amd64 test addition; no execution claim until Actions provides an actual runner and test-step logs.
+
+## 2026-12-07 continuation — nested SAFEARRAY Release retry
+
+- Strengthened the nested SAFEARRAY partial-decode regression: the inner VT_DISPATCH reference's first COM Release now panics intentionally during recursive rollback.
+- The failed Release obligation must be retained by the shared AutomationResourceScope; scope.Close retries Release successfully before clearing the three temporary VARIANTs.
+- Assertions require one AddRef, two Release attempts, exactly three VariantClear calls, and no repeated cleanup after a second Close.
+- Windows/amd64 test change; CI runner allocation remains unresolved, so execution is not yet verified.
