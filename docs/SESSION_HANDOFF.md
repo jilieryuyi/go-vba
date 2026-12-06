@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — recursive ByRef and parenthesized temporary isolation
+
+- Added `TestRecursiveMixedByRefAndParenthesizedByRefTemporaryStayIsolatedOnError` in commit `bd2e7d38`.
+- The call mixes a true ByRef caller alias with a parenthesized actual bound to a ByRef formal (forced temporary). Recursive forwarding preserves the first alias while taking a fresh value snapshot for the second at each activation.
+- The deepest activation raises an unhandled error; the caller's Resume Next receives it. Assertions cover caller value 3, deepest temporary value 30, caller continuation, Err metadata, and restored procedure/Resume state.
+- Added `docs/DEVLOG_2026-12-06_RECURSIVE_MIXED_BYREF_TEMPORARY.md` in commit `ab774570`.
+- Validation pending: no local Go test was executed. CI status must be judged only after a runner allocates and reports test steps.
+
+---
+
 ## 2026-12-06 continuation — recursive duplicate ByRef aliases during error unwind
 
 - Added `TestRecursiveDuplicateByRefAliasesRemainSharedAcrossErrorUnwind` in commit `3e28d30e`.
