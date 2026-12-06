@@ -72,7 +72,8 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 	owned.mu.Lock()
 	defer owned.mu.Unlock()
 	if owned.closed {
-		return AutomationValue{}, fmt.Errorf("Automation owned value is closed")
+		cleanupErr := scope.Close()
+		return AutomationValue{}, errors.Join(fmt.Errorf("Automation owned value is closed"), cleanupErr)
 	}
 	previous := owned.value
 	for _, resource := range owned.resources {
