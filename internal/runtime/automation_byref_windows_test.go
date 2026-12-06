@@ -965,3 +965,84 @@ func TestNativeAutomationByRefVariantMarshalsMixedCOMArray(t *testing.T) {
 		if releases[pointer] != 3 { t.Fatalf("final Release calls for %#x=%d want 3", pointer, releases[pointer]) }
 	}
 }
+
+
+func TestNativeAutomationByRefVariantArrayReplacementIsTransactional(t *testing.T) {
+	oldCreate, oldPut, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall
+	oldClear := variantClearCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall = oldCreate, oldPut, oldDestroy
+		variantClearCall = oldClear
+	}()
+
+	const oldArray = uintptr(0x781000)
+	const replacementArray = uintptr(0x782000)
+	createCalls := 0
+	failCreate := false
+	safeArrayCreateCall = func(_, _, _ uintptr) (uintptr, error) {
+		createCalls++
+		if failCreate { return 0, fmt.Errorf("injected SafeArrayCreate failure") }
+		if createCalls == 1 { return oldArray, nil }
+		return replacementArray, nil
+	}
+	safeArrayPutElementCall = func(_, _, _ uintptr) uintptr { return 0 }
+	destroyed := map[uintptr]int{}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		destroyed[pointer]++
+		return 0
+	}
+	clearCalls := 0
+	variantClearCall = func(pointer uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		if layout.vt == uint16(AutomationVTEmpty) { return 0 }
+		if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
+			t.Fatalf("VariantClear VARTYPE=%#x", layout.vt)
+		}
+		arrayPointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+		clearCalls++
+		if clearCalls == 1 {
+			// Simulate VariantClear failing without changing the old VARIANT.
+			return uintptr(uint32(0x80004005))
+		}
+		if hr := safeArrayDestroyCall(arrayPointer); int32(uint32(hr)) < 0 { return hr }
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+
+	initial := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{{VARTYPE: AutomationVTEmpty}},
+	}
+	cell, err := NewAutomationReferenceCell("byref-variant-array-transaction", initial)
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatalf("build initial ByRef VARIANT: %v", err) }
+	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	if got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes())); got != oldArray {
+		t.Fatalf("initial array pointer=%#x want %#x", got, oldArray)
+	}
+
+	failCreate = true
+	if err := argument.writeNative(initial); err == nil { t.Fatal("replacement construction unexpectedly succeeded") }
+	if got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes())); got != oldArray || layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
+		t.Fatalf("failed construction changed old VARIANT: vt=%#x pointer=%#x", layout.vt, got)
+	}
+
+	failCreate = false
+	if err := argument.writeNative(initial); err == nil { t.Fatal("replacement unexpectedly succeeded while old VariantClear fails") }
+	if got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes())); got != oldArray || layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
+		t.Fatalf("failed clear changed old VARIANT: vt=%#x pointer=%#x", layout.vt, got)
+	}
+	if destroyed[replacementArray] != 0 { t.Fatal("replacement was destroyed eagerly instead of remaining scope-owned") }
+
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close retry: %v", err) }
+	if argument.Pointer() != 0 { t.Fatal("ByRef VARIANT storage remains allocated") }
+	if destroyed[replacementArray] != 1 { t.Fatalf("orphan replacement destroy count=%d want 1", destroyed[replacementArray]) }
+	if destroyed[oldArray] != 1 { t.Fatalf("original array destroy count=%d want 1", destroyed[oldArray]) }
+	if clearCalls != 2 { t.Fatalf("VariantClear calls=%d want 2", clearCalls) }
+}
