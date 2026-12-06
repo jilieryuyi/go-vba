@@ -2153,3 +2153,12 @@ Next:
 - Verification: Windows/amd64 tests are not executed in this environment. CI must be checked after the latest test commit; prior GitHub job metadata was non-diagnostic (no steps/log URLs).
 - Next: continue the resource ownership audit for VARIANT ByRef and SAFEARRAY element conversion; ensure every failed native cleanup has one durable retry owner and no eager duplicate cleanup path.
 - CI for test commit 06462260: workflow run 47601571535 (run 9622) reports both Go 1.23 jobs as failure, but each job again has `steps=null` and `logs_url=null`. The failure is non-diagnostic; no test pass is claimed.
+
+## 2026-12-06 continuation — decoded COM reference graph cleanup
+
+- Audited `automationValueFromNativeVariantWithScope` and `automationValueFromNativeSafeArray`. Decoding VT_DISPATCH / VT_UNKNOWN acquires independent AddRef-owned wrappers. When a later SAFEARRAY element failed to decode, earlier decoded object wrappers were not released; likewise, a failed final value validation or conversion could strand references nested inside a Variant array.
+- Added `closeAutomationValueReferences`, which walks nested Automation SAFEARRAY values in reverse order and closes decoded `NativeAutomationDispatchReference` / `NativeAutomationUnknownReference` wrappers.
+- Native VARIANT decode now releases the acquired object wrapper if final validation fails. SAFEARRAY decode now releases all previously decoded elements if a later element fails, and releases the complete decoded graph if final validation fails. Invoke result conversion failure now releases the complete nested graph instead of only checking a top-level object.
+- Added `TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown`, verifying nested dispatch/unknown references are released in reverse traversal order and cleanup is idempotent.
+- Commits: implementation `20c9cd86`; regression test `6dc5fb67`; removed an invalid test fixture that implied Release could report errors although the current Release seam is void (`6d5deef2`).
+- Verification: Windows/amd64 tests not run locally. CI status must be checked after the regression-test commit; no claim of test success.
