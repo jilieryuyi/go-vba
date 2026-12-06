@@ -80,6 +80,7 @@ type Variant struct {
 	decimal      *big.Rat
 	object       Object
 	objectLease  ObjectReferenceLease
+	objectOwned  bool
 	array        []Variant
 	arrayBounds  []ArrayBound
 	arrayDefault *Variant
@@ -270,7 +271,13 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 			return err
 		}
 	}
-	v.array[offset] = value.Clone()
+	next, err := CloneOwnedObjectReferences(value)
+	if err != nil { return fmt.Errorf("retain assigned array element: %w", err) }
+	previous := v.array[offset]
+	v.array[offset] = next
+	if variantHasOwnedObjectReferences(previous) {
+		if err := CloseOwnedObjectReferences(previous); err != nil { return fmt.Errorf("release replaced array element (replacement is committed): %w", err) }
+	}
 	return nil
 }
 
@@ -866,14 +873,14 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 		if owner, ok := object.(ObjectReferenceOwner); ok {
 			lease, retainErr := owner.RetainObjectReference()
 			if retainErr != nil { return Variant{}, fmt.Errorf("retain object reference: %w", retainErr) }
-			return Variant{kind: ObjectKind, object: object, objectLease: lease}, nil
+			return Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true}, nil
 		}
 		if owned, ok := object.(interface {
 			CloneAutomationObjectReference() (Object, error)
 		}); ok {
 			clone, err := owned.CloneAutomationObjectReference()
 			if err != nil { return Variant{}, fmt.Errorf("clone owned VBA object reference: %w", err) }
-			return ObjectValue(clone), nil
+			return Variant{kind: ObjectKind, object: clone, objectOwned: true}, nil
 		}
 		return value.Clone(), nil
 	case ArrayKind:
@@ -923,6 +930,18 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 	}
 }
 
+func variantHasOwnedObjectReferences(value Variant) bool {
+	switch value.Kind() {
+	case ObjectKind: return value.objectOwned || value.objectLease != nil
+	case ArrayKind:
+		for _, element := range value.array { if variantHasOwnedObjectReferences(element) { return true } }
+		return value.arrayDefault != nil && variantHasOwnedObjectReferences(*value.arrayDefault)
+	case UserDefinedKind:
+		for _, field := range value.fields { if variantHasOwnedObjectReferences(field) { return true } }
+	}
+	return false
+}
+
 // CloseOwnedObjectReferences releases native COM wrappers contained in a
 // Variant tree. It is a no-op for ordinary Host objects and scalar values.
 func CloseOwnedObjectReferences(value Variant) error {
@@ -932,6 +951,7 @@ func CloseOwnedObjectReferences(value Variant) error {
 		object, err := value.Object()
 		if err != nil { return err }
 		if value.objectLease != nil { return value.objectLease.Close() }
+		if value.objectOwned { if owned, ok := object.(interface{ Close() error }); ok { return owned.Close() } }
 		if owned, ok := object.(interface{ Close() error }); ok {
 			return owned.Close()
 		}
@@ -962,6 +982,7 @@ func CloseOwnedObjectReferences(value Variant) error {
 func (v Variant) Clone() Variant {
 	out := v
 	out.objectLease = nil
+	out.objectOwned = false
 	if v.decimal != nil {
 		out.decimal = new(big.Rat).Set(v.decimal)
 	}
