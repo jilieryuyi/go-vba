@@ -43,7 +43,7 @@ func (r *TypeRegistry) Register(descriptor TypeDescriptor) error {
 	if key == "" {
 		return fmt.Errorf("%w: empty canonical key", ErrInvalidTypeIdentity)
 	}
-	if descriptor.Identity.Key() != "" && descriptor.Identity.Key() != key {
+	if descriptor.Identity != (TypeIdentity{}) && descriptor.Identity.Key() != key {
 		return fmt.Errorf("%w: descriptor and resolved identities disagree", ErrInvalidTypeIdentity)
 	}
 	descriptor.Identity = identity
@@ -143,4 +143,23 @@ func buildTypeRegistry(scopes *ProjectScopes) (*TypeRegistry, error) {
 		}
 	}
 	return registry, nil
+}
+
+
+// LookupType resolves a project type by its exact canonical identity.
+func (p *ProjectScopes) LookupType(identity TypeIdentity) (TypeDescriptor, bool) {
+	if p == nil || p.TypeRegistry == nil {
+		return TypeDescriptor{}, false
+	}
+	return p.TypeRegistry.Lookup(identity)
+}
+
+// LookupTypesByName returns every indexed declaration with this name. A
+// caller requiring a unique result must check that exactly one descriptor
+// was returned and apply normal VBA visibility rules separately.
+func (p *ProjectScopes) LookupTypesByName(name string) []TypeDescriptor {
+	if p == nil || p.TypeRegistry == nil {
+		return nil
+	}
+	return p.TypeRegistry.LookupByName(name)
 }
