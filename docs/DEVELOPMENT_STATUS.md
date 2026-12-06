@@ -14517,3 +14517,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 新增两个实例交替 Reserve/Get/CAS 的回归测试，验证早先打开的实例能够观察其他实例刚提交的状态。
 - 提交：实现 `4a08d6ca`；测试 `1653b292`；协议边界文档 `a9fb8c33`。
 - 未执行完整 go test/race/vet；需要实际 CI Runner 验证。
+
+
+## 2026-12-07 continuation — snapshot persistence fault boundary
+
+- 将文件快照写入函数作为 Registry 的内部可注入依赖，生产默认仍使用标准库 write-sync-rename 实现；不增加公开 API 或第三方依赖。
+- 新增提交点故障回归：底层 Rename 已成功后模拟目录 Sync 错误，操作向调用者返回错误，但内存状态必须保留新状态；重新打开文件也必须读到相同的 CommitDecided 记录。
+- 修正文件 Registry 类型注释，准确描述同进程同路径实例共享锁、跨进程锁尚未提供的边界。
+- 提交：持久化边界 `0e30a311`；提交点故障测试 `dea1b05c`。
+- 本轮未执行完整仓库 go test/race/vet；GitHub Actions 需确认 Runner 实际分配后才能认定验证结果。
