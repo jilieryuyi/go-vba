@@ -175,6 +175,11 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 				if closer, canClose := clone.(interface{ Close() error }); canClose {
 					if closeErr := closer.Close(); closeErr != nil {
 						contractErr = errors.Join(contractErr, fmt.Errorf("release invalid cloned COM reference: %w", closeErr))
+						var cleanup AutomationResourceScope
+						if _, ownErr := cleanup.Own(closer.Close); ownErr != nil {
+							contractErr = errors.Join(contractErr, fmt.Errorf("retain invalid cloned COM reference for retry: %w", ownErr))
+						}
+						return AutomationValue{}, &AutomationCloneError{Cause: contractErr, Cleanup: &cleanup}
 					}
 				}
 				return AutomationValue{}, contractErr
