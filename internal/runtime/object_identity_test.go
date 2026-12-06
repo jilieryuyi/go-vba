@@ -9,6 +9,37 @@ type identityTestObject struct {
 	value int
 }
 
+type zeroSizeIdentityObject struct{}
+
+func TestObjectIsRejectsZeroSizedHostObjects(t *testing.T) {
+	left := ObjectValue(&zeroSizeIdentityObject{})
+	right := ObjectValue(&zeroSizeIdentityObject{})
+
+	_, err := ObjectIs(left, right)
+	if !errors.Is(err, ErrNotComparable) {
+		t.Fatalf("ObjectIs error = %v, want ErrNotComparable for zero-sized object identity", err)
+	}
+}
+
+func TestObjectIsDistinguishesDifferentPointerTypes(t *testing.T) {
+	type firstObject struct{ value byte }
+	type secondObject struct{ value byte }
+
+	first := ObjectValue(&firstObject{value: 1})
+	second := ObjectValue(&secondObject{value: 1})
+	got, err := ObjectIs(first, second)
+	if err != nil {
+		t.Fatalf("ObjectIs returned error: %v", err)
+	}
+	equal, err := got.Bool()
+	if err != nil {
+		t.Fatalf("read Boolean result: %v", err)
+	}
+	if equal {
+		t.Fatal("different Go pointer types must not share VBA object identity")
+	}
+}
+
 func TestObjectIsIdentity(t *testing.T) {
 	first := &identityTestObject{value: 1}
 	alias := first
