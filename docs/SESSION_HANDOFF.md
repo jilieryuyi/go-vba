@@ -3085,3 +3085,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Assertions verify all three handlers capture only their own error numbers, the getter result is consumed, both accessor continuations execute, the caller continues after handling the third error, final Err metadata is 756, and procedure/handler state is restored.
 - This is a regression for nested property-accessor error-handler isolation; it does not yet establish all VBA Err object lifetime semantics (for example, whether Err is per-project, per-thread, or per activation).
 - Validation pending: no Go test execution or actionable CI log was obtained in this workflow. Do not claim the test passes.
+
+
+## 2026-12-06 continuation — Err.Clear across nested Property accessor handlers
+
+- Extended `TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames` in commits `37703029` and `cad12aac`.
+- The inner Property Get captures error 754, executes `Err.Clear`, and resumes. The outer Property Let then observes `Err.Number = 0`, continues, and independently handles its own error 755. Its handler also executes `Err.Clear` and resumes; a subsequent error 756 must still reach the caller's preconfigured handler.
+- Assertions retain the three distinct handler captures (754/755/756), explicitly check that the inner clear reset the public Err.Number before the outer error, and preserve the existing final Err metadata/frame cleanup checks.
+- This is focused coverage that clearing shared Err metadata does not disable independently configured handlers in enclosing activations. It does not establish every VBA Err/Error() lifetime detail.
+- Validation pending: no local Go test execution or actionable CI runner output is available; do not claim a pass.
