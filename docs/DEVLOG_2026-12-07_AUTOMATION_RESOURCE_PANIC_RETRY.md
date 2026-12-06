@@ -24,3 +24,6 @@ Implementation and regression tests are committed. GitHub Actions status must be
 ## Scope
 
 This change hardens the platform-neutral Automation cleanup primitive used for COM interface references, VARIANT-owned objects, SAFEARRAY resources, and temporary call resources. It does not claim that a panicking native Release succeeded; it records a retryable failure.
+## Follow-up edge cases
+
+Extended coverage for non-error panic payloads and resources registered after their scope has already closed. A late registration whose immediate cleanup panics must remain reachable in the closed scope's pending list; a later `Close` retries only that failed cleanup. This also verifies that the panic wrapper is not limited to `error` panic values.
