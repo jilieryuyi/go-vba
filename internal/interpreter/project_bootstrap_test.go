@@ -1012,6 +1012,12 @@ func TestProjectBootstrapDiscoversQualifiedNewClassDependencies(t *testing.T) {
 	if got, want := binding.Resolved.Name, "Widget"; got != want {
 		t.Fatalf("qualified Class semantic type name = %q, want %q", got, want)
 	}
+	if got, want := binding.Resolved.Kind, semantic.ClassInstanceType; got != want {
+		t.Fatalf("qualified Class semantic type kind = %v, want %v", got, want)
+	}
+	if got, want := binding.Resolved.ModuleName, "Widget"; got != want {
+		t.Fatalf("qualified Class semantic module = %q, want %q", got, want)
+	}
 	localBinding, ok := analysis.Bindings.LookupType(localQualifiedWidgetType)
 	if !ok {
 		t.Fatal("qualified local Class declaration has no semantic type binding")
