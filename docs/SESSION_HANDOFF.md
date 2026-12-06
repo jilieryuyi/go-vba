@@ -3875,3 +3875,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 提交：runtime `b32ff3d98f544a3b769c86b1ac0bb08a1013673e`；test `51f6d718c38cb0c25283663303a474b87c800526`；devlog `bc1d603280f6b8470ed441bdf3a907e98092b99e`；status `21c6ec8b3ff35b5015e5ac2cf53508fbd31db0bf`。
 - 尚未执行 gofmt / go test / race / vet；不要宣称已通过。
 - 下一步：真实 Go Runner 执行两个 LValue 清理回归、indexed Property ByRef panic-unwind 回归，再跑全量测试、Race Detector 和 Vet。
+
+- 对应 Actions run `47678378274`：Go 1.23 与 Windows native Automation Job 均显示 failure，但 Jobs API 没有 steps 或日志 URL；无法确认是否执行测试。仍不得将其归类为代码测试失败或通过。
