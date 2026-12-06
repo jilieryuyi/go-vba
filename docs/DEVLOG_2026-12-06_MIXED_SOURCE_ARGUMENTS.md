@@ -94,3 +94,11 @@ Push workflow run `47593129670` (run 9375) completed with failure for both Go 1.
 - The test asserts `SyncByReferences` reports the first failure but still attempts and completes the second writeback. This locks in the implementation's aggregate-error/continue-through-all-arguments behavior rather than silently stopping at the first failed caller assignment.
 - Existing fixture coverage also confirms failed HRESULT calls still synchronize ByRef outputs before returning the COM exception; this is deliberate because a server can populate output storage before returning failure.
 - This is a Windows/amd64-specific test. No local Windows Go test was executed; CI result must be checked before treating it as verified.
+
+
+## Failed Invoke preserves both HRESULT and caller ByRef writeback errors
+
+- Added Windows/amd64 integration test `TestNativeIDispatchInvokeFixtureJoinsHRESULTAndByRefWritebackErrors` in `internal/runtime/automation_dispatch_fixture_windows_test.go` (commit `5b3d4688`). The in-process IDispatch fixture replaces a BSTR ByRef output and returns `E_FAIL`; the caller's reference deliberately rejects writeback.
+- The test requires the returned error to retain both the COM HRESULT (`0x80004005`) and the independent caller writeback error, verifies the caller writer was attempted exactly once, and checks the fixture IDispatch reference count returns to its baseline after scope and wrapper cleanup.
+- This confirms the `errors.Join` path in `InvokeNativeAutomationDispatch` does not hide either failure. It does not claim that failed caller writeback can be rolled back; the reference implementation controls that policy.
+- No local Windows Go test was executed. CI is the remaining verification source.
