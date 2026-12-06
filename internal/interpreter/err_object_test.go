@@ -1198,3 +1198,56 @@ func TestErrErlTracksNumericLabelAfterGoTo(t *testing.T) {
 		t.Fatalf("Err.Erl after GoTo numeric label = %d, want 100", got)
 	}
 }
+
+
+func TestResumeCanTargetNumericLineLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("resumedValue", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"100 Err.Raise 719, \"resume.numeric\", \"jump to recovery line\"\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Resume 200\n" +
+			"200 resumedValue = 42\n" +
+			"GoTo Done\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute Resume numeric label: %v", err)
+	}
+	value, err := ctx.Resolve("resumedValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("resumedValue = %d, want 42", got)
+	}
+}
+
+func TestOnErrorGoToCanTargetNumericLineLabel(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("handled", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo 900\n" +
+			"100 Err.Raise 720, \"handler.numeric\", \"numeric handler\"\n" +
+			"GoTo Done\n" +
+			"900 handled = Err.Number\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute On Error GoTo numeric label: %v", err)
+	}
+	value, err := ctx.Resolve("handled")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 720 {
+		t.Fatalf("handled = %d, want 720", got)
+	}
+}
