@@ -1,0 +1,25 @@
+# Automation reference transaction Release reentrancy
+
+Date: 2026-12-07
+
+## Problem
+
+The owned ByRef transaction called staged/snapshot `AutomationOwnedValue.Close` while holding its transaction mutex in `Stage`, `Commit`, `Rollback`, and `RetryCleanup`. A COM Release callback that re-entered `Read` or another transaction operation could deadlock. Cleanup failure handling also needed to retain obligations queued by a callback while an earlier pending list was being retried.
+
+## Change
+
+- Refactored `Stage` so rejected and replaced staged owners are closed after releasing `tx.mu`; failed closes are re-registered in `tx.pending`.
+- Refactored `Commit` to publish staged owners while holding the normal commit/cell locks, detach private snapshots, release all locks, and only then close replaced owners and snapshots.
+- Refactored conflict and `Rollback` paths to detach private owners under `tx.mu` and release them outside the lock.
+- Refactored `RetryCleanup` to detach pending owners before callbacks and merge failures back without overwriting cleanup queued by reentrant callbacks.
+- Added regressions for reentrant transaction reads during Rollback and Commit Release callbacks, including a transient Release failure followed by a successful retry.
+
+## Validation
+
+- Runtime and regression changes committed to `main`.
+- Not execution-verified. GitHub Actions currently reports failed jobs with no step summaries or downloadable job logs; no Go test, race, vet, or Windows Automation pass is claimed.
+
+## Follow-up
+
+- Review `AutomationOwnedValue.Close` and `AutomationResourceScope.Close` for callbacks that re-enter the same owner/scope directly; cell/transaction lock release does not by itself make same-owner recursive Close safe.
+- Add transaction stress coverage for concurrent Stage/Commit/Rollback and pending cleanup retry.
