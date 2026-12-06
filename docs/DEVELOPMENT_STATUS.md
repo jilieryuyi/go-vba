@@ -14125,3 +14125,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added TestAutomationValueFromNativeSafeArrayRequiresScopeBeforeReadingElements to prove nil scope causes zero SafeArrayGetElement calls.
 - Added TestAutomationValueFromNativeSafeArrayRetriesTemporaryVariantClearFailure to prove a failed HRESULT leaves the cleanup obligation retryable, successful retry runs once, and later Close is idempotent.
 - Windows/amd64 execution remains unverified while Actions jobs are unassigned; no test pass is claimed.
+
+## 2026-12-07 continuation — simultaneous nested COM Release and VariantClear failures
+
+- Strengthened the nested SAFEARRAY rollback regression to inject two independent cleanup failures in the same unwind: the first COM Release panics, and the first temporary VariantClear returns E_FAIL.
+- First scope.Close must retry COM Release successfully and attempt all three temporary VARIANT clears, reporting the one VariantClear failure without losing its retry owner.
+- Second scope.Close retries only the failed VariantClear; it must not repeat the successful COM Release or the two successful clears.
+- Third scope.Close is idempotent. Expected totals: AddRef=1, Release attempts=2, VariantClear attempts=4 (three first-pass attempts plus one retry).
+- Existing TransferToVariant serialization tests cover active Element reads racing with transfer; ownership transfer must wait for the read and scope.Close must not destroy the transferred SAFEARRAY.
+- Windows/amd64 execution remains pending an allocated Actions runner; no pass is claimed.
