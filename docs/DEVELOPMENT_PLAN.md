@@ -4154,3 +4154,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Reviewed `EvaluationContext.Execute` and the loop executors in `internal/interpreter/context.go`. Each Execute invocation currently owns a local GoSub return-address stack, while Resume recovery can re-execute nested statement tails in a new Execute invocation. This makes the interaction between a pending GoSub Return and a fault-handler round trip a separate lifecycle problem; the existing tests should not be treated as proof that this case is correct.
 - No runtime change was made in this pass: moving the stack to shared context state without preserving label-frame identity and return continuations could cause cross-procedure or cross-block Return leakage. The next implementation step is to model GoSub frames with an owning execution frame and a resumable return continuation, then test nested loop and handler re-entry cases.
 - CI for the preceding For Each test commit reported failure, but the GitHub Jobs endpoint returned no steps or logs. The actual failing stage remains unknown; do not mark the regression matrix as passing.
+
+
+## GoSub return-frame loss across nested Resume recovery (confirmed by control-flow inspection)
+
+- A concrete gap is now identified in the current design: `Execute` owns `goSubReturnStack` as a local `[]int`. When a nested loop-body `Execute` returns `resumeContinuationError`, that local stack is not included in the error payload.
+- The loop recovery closure later replays the saved statement tail through a fresh `Execute(continuation)`. A `Return` in that replay therefore has no matching GoSub return address, even though it belongs to a GoSub started by the suspended body frame.
+- This is stronger than a general lifecycle concern: the For Each regression added in commit `af7f03d0` exercises precisely this sequence (fault in GoSub target, Resume Next, then worker tail and Return). It must be executed before being considered valid; the current Actions endpoint still provides no step logs.
+- Do not paper over this by making the integer stack global. Its entries are PCs relative to a particular statement slice and label table, so sharing it across Execute calls would create invalid return targets and possible cross-block leakage.
+- Required design: represent a GoSub return as an owning execution-frame continuation (the remaining statement stream plus label/loop context needed to resume), and carry that frame through `resumeContinuationError` and loop continuation replay. Add nested GoSub and repeated-handler tests before migrating the execution loop.
+- No runtime implementation change in this pass; the next code change should address this return-frame model as a cohesive refactor, not an unsafe local patch.
