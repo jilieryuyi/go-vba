@@ -14153,3 +14153,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Expected VariantClear array order: [slot 1, slot 0, slot 1 retry]. Expected destroy order: [slot 0, slot 1].
 - Existing SAFEARRAY construction regression already covers SafeArrayPutElement failure combined with temporary element VariantClear failure: the temporary clear is retried before the partially populated SAFEARRAY is destroyed.
 - Windows/amd64 tests remain unexecuted pending an allocated Actions runner; no pass is claimed.
+
+## 2026-12-07 continuation — concurrent VARIANT buffer clear and scope close
+
+- Added TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose.
+- The test blocks the first native VariantClear callback while a direct buffer.Clear is active, then starts scope.Close concurrently.
+- NativeAutomationVariantArgBuffer.Clear's mutex serializes the scope-owned callback behind the active clear. Once the first clear succeeds, the scope callback observes the buffer as already cleared and performs no second VariantClear.
+- Repeated scope.Close also remains a no-op. This is a deterministic synchronization regression, not a timing-only stress test.
+- Reviewed InvokeNativeAutomationDispatch: parameters, result, EXCEPINFO, argument-error storage, IID storage, dispatch, and scope are kept alive through the synchronous SyscallN; ByRef synchronization and EXCEPINFO completion occur before result decoding.
+- Windows/amd64 test execution remains unverified because Actions has not allocated runners.
