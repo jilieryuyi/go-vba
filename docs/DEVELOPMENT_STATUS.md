@@ -14037,3 +14037,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 新增 active scope 重复 finish 测试，确保 Rollback / Close 各执行一次；新增 nil context rollback 测试。
 - 提交：运行时 760aeb5a；状态/幂等测试 94f10e4e、测试命名修正 f0e03923；开发记录 e036885f517d05acc30e1482346ca63d8e35ffe1。
 - 本轮尚无真实 Go 测试执行结果；后续需在 Runner 可用时执行 gofmt、go test ./...、go test -race ./...、go vet ./...。
+
+
+## 2026-12-07 continuation — Structured Host transaction outcomes
+
+- 集成测试现在通过 errors.As 检查 HostArgumentTransactionError.Outcome，而不只检查错误文本和 errors.Is。
+- 覆盖普通 Commit 失败（commit-failed、原始 CommitError、未 Rollback、Close 失败独立记录）、Commit panic/模糊结果（commit-outcome-unknown、保留未知结果 sentinel、未 Rollback、Close 失败独立记录）、Commit 成功但 Close 失败（仍保持 committed/CommitSucceeded，且记录 CloseError）。
+- 明确验证发布结果与资源清理结果相互独立：Close 失败不能反向改写已成功 Commit 的状态。
+- 测试提交：634c689d、af210e46、929c0edd；开发记录：d96f6df54b0926906a67ed863df4dfeced9f9a2e。
+- 本轮未获得本地 Go 执行结果，CI 结果待检查；不得将提交视为测试通过。
