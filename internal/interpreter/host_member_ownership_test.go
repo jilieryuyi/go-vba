@@ -188,3 +188,64 @@ func TestRegisteredExternalDispatchRetainsAliasedArgumentResult(t *testing.T) {
 		t.Fatalf("final releases = %d, want 3", state.releases)
 	}
 }
+
+type panicReleaseState struct {
+	clones int
+	releases int
+	panicNext bool
+}
+
+type panicReleaseObject struct {
+	state *panicReleaseState
+	closed bool
+}
+
+func (o *panicReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	o.state.clones++
+	return &panicReleaseObject{state: o.state}, nil
+}
+
+func (o *panicReleaseObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	if o.state.panicNext {
+		o.state.panicNext = false
+		panic("simulated COM Release panic")
+	}
+	o.closed = true
+	o.state.releases++
+	return nil
+}
+
+func TestHostMemberCallPreservesInvocationPanicWhenReleaseAlsoPanics(t *testing.T) {
+	state := &panicReleaseState{panicNext: true}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	argument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&panicReleaseObject{state: state}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = ctx.invokeHostMemberCall([]runtime.Variant{argument}, func() (runtime.Variant, error) {
+			panic("original Host invocation panic")
+		})
+	}()
+	if recovered != "original Host invocation panic" {
+		t.Fatalf("panic value = %#v, want original Host invocation panic", recovered)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending temporary cleanup entries = %d, want 1", len(ctx.pendingVariantCleanup))
+	}
+	if state.releases != 0 {
+		t.Fatalf("successful Releases before retry = %d, want 0", state.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close retry: %v", err)
+	}
+	if state.releases != 1 {
+		t.Fatalf("final Release count = %d, want 1", state.releases)
+	}
+}
