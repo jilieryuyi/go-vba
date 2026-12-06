@@ -3798,3 +3798,12 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The parent-replacement regression now passes the same nested l-value twice as ByRef. A later argument replaces the intermediate UDT; the callee increments through the first alias (7 to 8), then adds 6 through the second alias. Both result and caller storage must be 14.
 - This tests alias identity and parent-path refresh together. It remains an implementation-model regression until verified against native Microsoft VBA.
 - Test has not run because Actions jobs still fail before runner allocation.
+
+
+## 2026-12-07 continuation — Three-level nested UDT ByRef alias forwarding
+
+- Test commit: `2235be7180c732f31f3b27b2410e834e572c3334`.
+- Added `internal/interpreter/byref_three_level_nested_udt_alias_forwarding_test.go`: pass the same `source.Payload.Value` as two ByRef arguments, forward both aliases through first- and second-level procedures, then mutate through each alias in the third-level procedure. Caller storage must end at 11.
+- Test-only change; no runtime modification. It combines nested UDT field proxies, duplicate alias identity, and multi-frame forwarding.
+- Devlog commit: `6ed547be620f1cb00bfa064377d0f8235223ea76`.
+- Validation is pending a real Actions runner. Next, execute this with three-level object/interface forwarding and recursive duplicate-alias error-unwind suites.
