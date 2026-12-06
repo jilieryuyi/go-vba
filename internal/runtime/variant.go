@@ -1036,10 +1036,11 @@ func (p *PendingObjectReferenceCleanup) Retry() error {
 	if p == nil {
 		return nil
 	}
-	remaining := p.values[:0]
+	original := p.values
+	remaining := make([]Variant, 0, len(original))
 	var result error
-	for i := len(p.values) - 1; i >= 0; i-- {
-		value := p.values[i]
+	for i := len(original) - 1; i >= 0; i-- {
+		value := original[i]
 		if err := closeOwnedObjectReferencesForRollback(value); err != nil {
 			remaining = append(remaining, value)
 			result = errors.Join(result, fmt.Errorf("retry acquired object reference cleanup: %w", err))
