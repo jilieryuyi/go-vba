@@ -65,8 +65,6 @@ func OpenWALHostArgumentTransactionOperationRegistry(path string) (*WALHostArgum
 func (r *WALHostArgumentTransactionOperationRegistry) Close() error {
 	r.lock.Lock()
 	defer r.lock.Unlock()
-	r.lock.Lock()
-	defer r.lock.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.wal.Close()
