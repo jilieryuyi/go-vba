@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 
@@ -8,7 +9,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/source"
 )
 
-var ErrNilUDTDependencyProject = fmt.Errorf("UDT dependency graph project is nil")
+var ErrNilUDTDependencyProject = errors.New("UDT dependency graph project is nil")
 
 type UDTDependencyNode struct {
 	ProjectIdentity string
