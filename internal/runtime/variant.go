@@ -878,15 +878,13 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 			return UnallocatedArrayWithDefault(clonedDefault), nil
 		}
 		out, err := ArrayWithBounds(bounds, clonedDefault)
-		_ = CloseOwnedObjectReferences(clonedDefault)
-		if err != nil { return Variant{}, err }
+		if err != nil { _ = CloseOwnedObjectReferences(clonedDefault); return Variant{}, err }
 		elements, err := value.Elements()
 		if err != nil { _ = CloseOwnedObjectReferences(out); return Variant{}, err }
 		for i, element := range elements {
 			cloned, cloneErr := CloneOwnedObjectReferences(element)
 			if cloneErr != nil {
 				_ = CloseOwnedObjectReferences(out)
-				for j := i+1; j < len(elements); j++ { _ = CloseOwnedObjectReferences(elements[j]) }
 				return Variant{}, fmt.Errorf("clone array element %d: %w", i, cloneErr)
 			}
 			if setErr := out.SetElement(i, cloned); setErr != nil {
@@ -894,7 +892,6 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 				_ = CloseOwnedObjectReferences(out)
 				return Variant{}, fmt.Errorf("store cloned array element %d: %w", i, setErr)
 			}
-			_ = CloseOwnedObjectReferences(cloned)
 		}
 		return out, nil
 	case UserDefinedKind:
@@ -912,7 +909,6 @@ func CloneOwnedObjectReferences(value Variant) (Variant, error) {
 		typeName, _ := value.UserDefinedTypeName()
 		identity, _ := value.UserDefinedTypeIdentity()
 		out := UserDefinedValueWithIdentity(typeName, identity, clonedFields)
-		for _, field := range clonedFields { _ = CloseOwnedObjectReferences(field) }
 		return out, nil
 	default:
 		return value.Clone(), nil
