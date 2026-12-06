@@ -4353,3 +4353,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation: `b281416f`; tests: `08638fb8`, `15d663de`.
 - Devlog: `docs/DEVLOG_2026-12-07_NESTED_SAFEARRAY_VARIANT.md` (commit `d8f853811e5e0086cf7e4fcd01358bcabd6ab89f`).
 - Windows/amd64 execution remains pending; no test pass is claimed.
+
+
+## 2026-12-07 continuation — recursive SAFEARRAY decoding coverage
+
+- Added a Windows/amd64 regression test that decodes a native outer SAFEARRAY whose VARIANT element contains a second SAFEARRAY. It verifies nested bounds (including a negative lower bound), VARTYPE and scalar value, and both temporary VARIANT cleanup callbacks.
+- Decoder implementation was already recursive; this commit establishes a focused regression contract at the native boundary.
+- Test commits: `d5494415`, `85e02918`; devlog commit: `c7d9f999a8a9acac5f1c5c885e26cac2a40ca448`.
+- Windows/amd64 execution remains pending; no test pass is claimed.
