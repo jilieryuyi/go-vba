@@ -27,6 +27,7 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 					"On Error GoTo GetterFailed\n" +
 						"Err.Raise 754, \"inner.get\", \"inner getter failure\"\n" +
 						"Value = 17\n" +
+						"GoTo GetterDone\n" +
 						"GetterFailed:\n" +
 						"innerError = Err.Number\n" +
 						"Resume Next\n" +
@@ -53,9 +54,11 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 						"afterInner = afterInner + 1\n" +
 						"Err.Raise 755, \"outer.let\", \"outer setter failure\"\n" +
 						"afterOuter = afterOuter + 1\n" +
+						"GoTo SetterDone\n" +
 						"SetterFailed:\n" +
 						"outerError = Err.Number\n" +
 						"Resume Next\n" +
+						"SetterDone:\n" +
 						"Err.Raise 756, \"outer.after.handler\", \"failure after setter handler\"",
 				),
 			},
