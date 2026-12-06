@@ -2968,7 +2968,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		// a resumed tail preserve their own remaining statements while unwinding.
 		var err error
 		err = c.withWithContext(savedWithStack, savedWithCellStack, func() error {
-			blockErr := c.Execute(node.Statements)
+			blockErr := c.executeNested(node.Statements)
 			var continuation *resumeContinuationError
 			if errors.As(blockErr, &continuation) {
 				continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
