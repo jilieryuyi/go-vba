@@ -314,3 +314,14 @@ func TestErrorCatalogIncludesCoreTrappableErrors(t *testing.T) {
 		}
 	}
 }
+
+
+func TestErrorCatalogIncludesReturnWithoutGoSub(t *testing.T) {
+	definition, ok := ErrorDefinitionFor(3)
+	if !ok {
+		t.Fatal("ErrorDefinitionFor(3) not found")
+	}
+	if definition.Name != "ReturnWithoutGoSub" || definition.Description != "Return without GoSub" {
+		t.Fatalf("ErrorDefinitionFor(3) = %#v, want ReturnWithoutGoSub", definition)
+	}
+}
