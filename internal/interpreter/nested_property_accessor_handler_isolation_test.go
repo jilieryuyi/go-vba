@@ -29,7 +29,8 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 						"Value = 17\n" +
 						"GetterFailed:\n" +
 						"innerError = Err.Number\n" +
-						"Resume Next",
+						"Resume Next\n" +
+					"GetterDone:",
 				),
 			},
 		},
