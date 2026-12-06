@@ -1,0 +1,51 @@
+# 2026-12-06 Transitive Project Reference Runtime Dispatch
+
+## Objective
+
+Extend source-level VBA project-reference procedure calls from one alias hop to an arbitrary finite alias chain, while keeping every project in its own EvaluationContext.
+
+Supported call forms:
+
+```vb
+Lib.Api.Answer()
+SecondAlias.ThirdAlias.MathModule.Add(10, 20)
+```
+
+## Implementation
+
+### Runtime path resolution
+
+Added `EvaluationContext.resolveReferencedProjectPath` in `internal/interpreter/project_execution.go`.
+
+- Resolves aliases in source order.
+- Follows the registered runtime project graph one context at a time.
+- Rejects missing aliases.
+- Detects repeated EvaluationContext nodes and reports `semantic.ErrCyclicProjectReference`.
+- Returns the terminal context without merging module state or variables.
+
+Added `projectQualifiedCallPath` to recognize only identifier-rooted project/module/procedure paths. It returns the ordered alias chain, terminal module name, and procedure name. Arbitrary object/member chains remain on the existing object dispatch path.
+
+### Interpreter integration
+
+Updated `evaluateCallAt` in `internal/interpreter/context.go`:
+
+- Recognizes direct and transitive project-qualified calls.
+- Resolves the terminal runtime project context.
+- Checks module visibility and procedure Public/Global access in the terminal project.
+- Reuses the existing procedure argument planner and binder.
+- Executes the procedure in the terminal context while preserving caller-owned ByRef cells and the shared project execution coordinator.
+
+## Regression coverage
+
+Added tests to `internal/interpreter/project_execution_test.go`:
+
+- `TestSourceLevelTransitiveProjectQualifiedCallPreservesByRefAndProjectScope`: verifies a four-part source call through two reference aliases, ByRef write-through to the caller, terminal project module state, and shared execution coordination.
+- `TestResolveReferencedProjectPathRejectsRuntimeReferenceCycle`: verifies runtime alias traversal rejects a repeated context.
+
+## Scope
+
+This implements runtime procedure dispatch for standard-module public procedures reached through direct or transitive project references. It does not yet implement project-qualified class factory creation, class-instance member dispatch across projects, or a complete interpreter-wide consumption of the semantic BindingTable. The latter remains necessary to avoid relying on source-shape recognition at runtime.
+
+## Validation
+
+GitHub Actions is triggered by the commits. A passing run is required before this change is considered verified; no local Go test execution is available through the GitHub file API alone.
