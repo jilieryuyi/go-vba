@@ -152,8 +152,8 @@ func TestAutomationOwnedByRefDescriptorUsesOwnedCellAndPreservesObjectOwnership(
 	if err := descriptor.Validate(); err != nil { t.Fatal(err) }
 	decoded, err := AutomationValueToVariant(descriptor)
 	if err != nil { t.Fatal(err) }
-	decodedObject, ok := decoded.Object()
-	if !ok { t.Fatal("ByRef object did not decode to a VBA object Variant") }
+	decodedObject, objectErr := decoded.Object()
+	if objectErr != nil { t.Fatalf("ByRef object did not decode to a VBA object Variant: %v", objectErr) }
 	if decodedObject == object { t.Fatal("ByRef decode did not return an independently owned wrapper") }
 	if err := CloseAutomationVariantObjects(decoded); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
