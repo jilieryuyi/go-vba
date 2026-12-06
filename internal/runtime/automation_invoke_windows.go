@@ -165,6 +165,10 @@ func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, s
 	case AutomationVTEmpty, AutomationVTNull:
 	case AutomationVTError, AutomationVTI4:
 		value.Value = int32(binary.LittleEndian.Uint32(union[:4]))
+	case AutomationVTDecimal:
+		decimal, err := readNativeAutomationDecimal(uintptr(unsafe.Pointer(layout)))
+		if err != nil { return AutomationValue{}, err }
+		value.Value = decimal
 	case AutomationVTBool:
 		raw := int16(binary.LittleEndian.Uint16(union[:2]))
 		value.Value = raw != 0

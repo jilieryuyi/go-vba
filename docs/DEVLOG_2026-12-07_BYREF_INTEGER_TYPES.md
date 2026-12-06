@@ -23,3 +23,7 @@ Added native VT_ERROR ByRef support. SCODE values are marshalled through their e
 ## VT_DECIMAL ByRef
 
 Added the 16-byte OLE DECIMAL ByRef cell layout (reserved/scale/sign/Hi32/Lo64), including exact rational conversion with the DECIMAL 96-bit magnitude and scale limits. The cell allocation is 16 bytes, distinct from the 24-byte VARIANT allocation. Windows regression tests cover the maximum 96-bit negative magnitude, layout bytes, round-trip decoding and rejection beyond 28 decimal places.
+
+## VT_DECIMAL VARIANT overlay
+
+Extended native VARIANTARG marshalling and decoding for VT_DECIMAL. DECIMAL overlays the first 16 bytes of VARIANT (including the VT_DECIMAL reserved word); it is not stored in the ordinary 8-byte union at offset 8. Regression coverage asserts the overlay header, sign/scale and numeric round trip.

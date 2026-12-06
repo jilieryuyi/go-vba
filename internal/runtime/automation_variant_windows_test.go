@@ -5,6 +5,7 @@ package runtime
 import (
 	"encoding/binary"
 	"math"
+	"math/big"
 	"reflect"
 	"testing"
 	"time"
@@ -551,4 +552,17 @@ func TestBuildNativeAutomationVariantArgBufferClosedScopeReleasesMarshalledCOMRe
 	}
 	if err := reference.Close(); err != nil { t.Fatalf("close source reference: %v", err) }
 	if releases != 2 { t.Fatalf("total Release=%d want 2", releases) }
+}
+
+func TestNativeAutomationVariantDecimalUsesOverlayLayout(t *testing.T) {
+	input:=AutomationValue{VARTYPE:AutomationVTDecimal,Value:"-1234567890123456789012345678.9012"}
+	var layout nativeVARIANTARGLayout
+	if err:=populateNativeAutomationVariantArg(input,&layout); err!=nil { t.Fatalf("populate VT_DECIMAL: %v",err) }
+	if layout.vt!=uint16(AutomationVTDecimal) { t.Fatalf("VARIANT vt=%#x",layout.vt) }
+	bytes:=unsafe.Slice((*byte)(unsafe.Pointer(&layout)),16)
+	if binary.LittleEndian.Uint16(bytes[:2])!=uint16(AutomationVTDecimal) || bytes[2]!=4 || bytes[3]!=0x80 { t.Fatalf("DECIMAL overlay header=%x",bytes[:4]) }
+	got,err:=automationValueFromNativeVariantWithScope(&layout,nil); if err!=nil { t.Fatalf("decode VT_DECIMAL: %v",err) }
+	want:=new(big.Rat); want.SetString(input.Value)
+	actual:=new(big.Rat); actual.SetString(got.Value.(string))
+	if got.VARTYPE!=AutomationVTDecimal || actual.Cmp(want)!=0 { t.Fatalf("decoded=%#v want %s",got,want.RatString()) }
 }
