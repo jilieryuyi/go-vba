@@ -257,3 +257,8 @@ func (reference *NativeAutomationInterfaceReference) QueryInterfaceDispatch() (*
 	return &NativeAutomationDispatchReference{pointer: pointer}, nil
 }
 
+// isNativeAutomationUnknownReference marks arbitrary COM interface pointers
+// for VARIANT transport as VT_UNKNOWN. A custom IID is not implicitly an
+// IDispatch pointer; callers must explicitly QueryInterfaceDispatch before
+// invoking dispatch members.
+func (*NativeAutomationInterfaceReference) isNativeAutomationUnknownReference() {}
