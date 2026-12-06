@@ -244,3 +244,31 @@ func TestAutomationResourceScopeKeepsFailedResourcesWhileReleasingOthers(t *test
 		t.Fatalf("cleanup order after retry = %v", order)
 	}
 }
+
+
+func TestAutomationResourceScopeRetainsFailedLateRegistrationForRetry(t *testing.T) {
+	wantErr := errors.New("late cleanup transient failure")
+	attempts := 0
+	var scope AutomationResourceScope
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.Own(func() error {
+		attempts++
+		if attempts == 1 {
+			return wantErr
+		}
+		return nil
+	}); !errors.Is(err, wantErr) {
+		t.Fatalf("late Own error = %v, want transient cleanup failure", err)
+	}
+	if attempts != 1 {
+		t.Fatalf("late cleanup attempts = %d, want 1", attempts)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope retry after late registration: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("late cleanup attempts after retry = %d, want 2", attempts)
+	}
+}
