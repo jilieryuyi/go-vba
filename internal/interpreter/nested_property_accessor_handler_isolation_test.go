@@ -30,6 +30,7 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 						"GoTo GetterDone\n" +
 						"GetterFailed:\n" +
 						"innerError = Err.Number\n" +
+						"Err.Clear\n" +
 						"Resume Next\n" +
 					"GetterDone:",
 				),
@@ -51,12 +52,14 @@ func TestNestedPropertyAccessorHandlersRemainIsolatedAcrossThreeFrames(t *testin
 				Body: parseStatementsForContext(
 					"On Error GoTo SetterFailed\n" +
 						"observed = inner.Value\n" +
+						"clearedInnerNumber = Err.Number\n" +
 						"afterInner = afterInner + 1\n" +
 						"Err.Raise 755, \"outer.let\", \"outer setter failure\"\n" +
 						"afterOuter = afterOuter + 1\n" +
 						"GoTo SetterDone\n" +
 						"SetterFailed:\n" +
 						"outerError = Err.Number\n" +
+						"Err.Clear\n" +
 						"Resume Next\n" +
 						"SetterDone:\n" +
 						"Err.Raise 756, \"outer.after.handler\", \"failure after setter handler\"",
