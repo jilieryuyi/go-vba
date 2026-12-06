@@ -3901,3 +3901,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 下一步：审查 retain panic、rollback panic 与 pending cleanup 接管边界；重点确认每条失败路径都不会丢失已获取的 Lease。
 
 - 对应 Actions run `47679054815` 已重跑，两个 Job 仍 failure、`steps: null`、无 logs URL；直接拉取 Job logs 返回 404 `BlobNotFound`。这不构成 Go 测试已执行的证据，仍待可用 Runner。
+
+
+## 2026-12-07 continuation — Clone 返回部分 Object 时纳入回滚
+
+- CloneAutomationObjectReference() 可以返回非空 Object 和 error；旧代码忽略非空 Object，可能丢失部分 native wrapper。
+- 已在返回错误前把非空 Object 登记到 objectReferenceTransaction；统一 rollback 负责 Release，失败的对象留在 PendingObjectReferenceCleanup 供 Retry。
+- 新增 TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError：首次 Release 失败、pending cleanup 可提取、Retry 成功、成功后无重复 Release。
+- 提交：runtime 887e312af57df700fbeb3bedcdef19ff5dd9b6a0；test 976d752ddc5fa027d865218c1cbe345b4afa9d7e；devlog 70acf7c582f4e7dbb2390b521c2cfe740fd9deeb。
+- 未执行 gofmt / go test / race / vet；本轮未验证。
+- 下一步：检查 PendingObjectReferenceCleanup.Retry 的并发与错误合并语义，尤其是 Retry 运行期间新待清理项是否会被覆盖。
