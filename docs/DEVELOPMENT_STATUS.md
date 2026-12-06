@@ -13075,3 +13075,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Retain the first object returned by the Property Get in an explicit factory field.
 - [x] Assert the retained first object still has marker 1 while the object stored by the successful retry has marker 2.
 - [ ] Execute focused and full CI validation when a runner is available; no test pass is claimed.
+
+
+## 2026-12-06 CI follow-up — runner allocation still unavailable
+
+- Workflow run `47629952680` for the latest documentation commit completed with both Linux and Windows jobs marked failed before runner allocation (`runner_id = 0`, no steps).
+- Earlier runs for the object-identity regression commits show the same pre-runner failure. No compiler, formatter, test, or vet output is available; these failures must not be interpreted as code/test failures or successes.
