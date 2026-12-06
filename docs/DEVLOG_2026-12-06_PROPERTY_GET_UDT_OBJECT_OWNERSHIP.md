@@ -106,3 +106,11 @@ Commit `fdf04ace` adds a regression proving aggregate ownership rollback release
 - `7f9b1e0a` makes recursive cleanup update successful object leaves in place. Failed leaves retain their ownership metadata and remain eligible for retry; already released siblings are not released again.
 - `e408765d` adds a nested Array → UDT → Array regression test proving the retry only repeats the failed release.
 - Latest workflow for this test commit: 47643841466 completed/failure. Execution is not yet verified.
+
+
+## Follow-up: container cleanup-state alias correctness
+
+- `4f73c0fb` eagerly initializes the shared cleanup-state pointer at all Array/UDT construction and clone boundaries. This ensures direct value copies made before a cleanup failure still share the eventual pending-release queue.
+- `b15915f8` adds a regression test that creates such an alias before mutation and verifies it can perform the later cleanup retry.
+- Combined with `7f9b1e0a` / `e408765d`, cleanup retries now preserve partial progress through nested composites and avoid re-closing successful siblings.
+- Latest workflow: 47644007196 completed/failure. Execution unverified because job step details are unavailable.
