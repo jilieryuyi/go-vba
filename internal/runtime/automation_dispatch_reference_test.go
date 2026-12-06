@@ -330,3 +330,72 @@ func TestAutomationDispatchReferenceSetRetriesMultipleCompensationsInReverseOrde
 		t.Fatalf("idempotent retry changed write order to %q, want %q", got, want)
 	}
 }
+
+
+type lifecycleAutomationDispatchReference struct {
+	*automationDispatchReferenceStub
+	valid bool
+}
+
+func (r *lifecycleAutomationDispatchReference) ValidateDispatchReference() error {
+	if !r.valid {
+		return errors.New("reference scope has expired")
+	}
+	return nil
+}
+
+func TestAutomationDispatchReferenceSetDoesNotRetryExpiredReference(t *testing.T) {
+	firstValue, secondValue := Long(1), Long(2)
+	first := &lifecycleAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{
+			identity: "lifecycle-first", value: &firstValue, failWriteAt: 2,
+		},
+		valid: true,
+	}
+	second := &automationDispatchReferenceStub{
+		identity: "lifecycle-second", value: &secondValue, failWrite: true,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(100 + binding.ArgumentIndex)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("WriteBack unexpectedly succeeded")
+	}
+	if first.writes != 2 {
+		t.Fatalf("initial write/compensation attempts = %d, want 2", first.writes)
+	}
+
+	first.valid = false
+	if err := set.RetryCompensation(); err == nil || !strings.Contains(err.Error(), "reference is no longer valid") {
+		t.Fatalf("RetryCompensation error = %v, want expired-reference diagnostic", err)
+	}
+	if first.writes != 2 {
+		t.Fatalf("expired reference was invoked during retry: writes=%d, want 2", first.writes)
+	}
+	if got, _ := firstValue.Int64(); got != 100 {
+		t.Fatalf("expired reference storage unexpectedly changed to %d, want 100", got)
+	}
+
+	first.valid = true
+	if err := set.RetryCompensation(); err != nil {
+		t.Fatalf("retry after reference becomes valid: %v", err)
+	}
+	if first.writes != 3 {
+		t.Fatalf("valid retry writes = %d, want 3", first.writes)
+	}
+	if got, _ := firstValue.Int64(); got != 1 {
+		t.Fatalf("restored value = %d, want 1", got)
+	}
+}
