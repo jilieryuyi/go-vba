@@ -4676,7 +4676,7 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 }
 
 func (c *EvaluationContext) executeDo(statement *ast.DoStatement) error {
-	return c.executeDoWithGoSubCursor(statement, nil)
+	return c.executeDoWithGoSubCursor(statement, &goSubFrameCursor{})
 }
 
 func (c *EvaluationContext) executeDoWithGoSubCursor(statement *ast.DoStatement, cursor *goSubFrameCursor) error {
@@ -4728,7 +4728,7 @@ func (c *EvaluationContext) executeDoWithGoSubCursor(statement *ast.DoStatement,
 // succeeded. Keeping this separate lets Resume retry a failed precondition
 // without evaluating it twice or replaying earlier loop work.
 func (c *EvaluationContext) executeDoIteration(statement *ast.DoStatement) error {
-	return c.executeDoIterationWithGoSubCursor(statement, nil)
+	return c.executeDoIterationWithGoSubCursor(statement, &goSubFrameCursor{})
 }
 
 func (c *EvaluationContext) executeDoIterationWithGoSubCursor(statement *ast.DoStatement, cursor *goSubFrameCursor) error {
@@ -4801,7 +4801,7 @@ func (c *EvaluationContext) evaluateLoopCondition(expression ast.Expression) (bo
 }
 
 func (c *EvaluationContext) executeWhile(statement *ast.WhileStatement) error {
-	return c.executeWhileWithGoSubCursor(statement, nil)
+	return c.executeWhileWithGoSubCursor(statement, &goSubFrameCursor{})
 }
 
 func (c *EvaluationContext) executeWhileWithGoSubCursor(statement *ast.WhileStatement, cursor *goSubFrameCursor) error {
@@ -4847,7 +4847,7 @@ func (c *EvaluationContext) executeWhileWithGoSubCursor(statement *ast.WhileStat
 // Keeping condition evaluation outside this helper lets Resume retry a
 // failing condition without replaying an already completed body.
 func (c *EvaluationContext) executeWhileIteration(statement *ast.WhileStatement) error {
-	return c.executeWhileIterationWithGoSubCursor(statement, nil)
+	return c.executeWhileIterationWithGoSubCursor(statement, &goSubFrameCursor{})
 }
 
 func (c *EvaluationContext) executeWhileIterationWithGoSubCursor(statement *ast.WhileStatement, cursor *goSubFrameCursor) error {
@@ -4993,9 +4993,9 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 	}
 
 	for frame.pc = 0; frame.pc < len(frame.statements); {
-		// Keep the scoped cursor synchronized with this frame before entering
-		// a structural child block, then import any Return/GoSub changes made
-		// by that child before handling its control-flow signal.
+		// Keep the scoped cursor synchronized with this frame before dispatching
+		// a statement, then import any Return/GoSub changes made by an explicit
+		// continuation execution before handling its control-flow signal.
 		cursor.frames = append([]goSubReturnFrame(nil), frame.goSubReturnStack...)
 		statement := frame.statements[frame.pc]
 		err := c.ExecuteStatement(statement)
