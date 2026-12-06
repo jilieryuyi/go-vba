@@ -1,5 +1,13 @@
 
 
+## 2026-12-07 continuation — Host transaction Begin panic ownership
+
+- Clarified the public `HostArgumentTransactionCoordinator.Begin` contract: when Begin returns a non-nil partial transaction with an error, GoVBA closes that handle once and does not Rollback; when Begin panics, no handle can be transferred, so the adapter itself must clean up every resource acquired before panicking. GoVBA converts the panic into an invocation error.
+- Added `TestBeginHostArgumentTransactionPanicRequiresAdapterOwnedCleanup`. The regression simulates resource allocation followed by a Begin panic and asserts that the runtime does not invent a transaction handle or call Rollback/Close on an inaccessible handle.
+- Commits: test `ead58297f7221b7498a69b3d0b2912e8935900af`; public contract `c14b29f80169abd098269610f689612f6af0bc01`; internal runtime contract `f2eea0108f1b1cf1f76c40020193d83428fdc6c3`.
+- Validation remains pending an assigned CI runner; no local Go test result is claimed.
+
+
 CI follow-up: Actions run `47687530664` for main head `8e4f0c9d` completed with both Linux Go 1.23 tests and Windows native Automation jobs unassigned (`runner_id=0`, empty steps). No test command ran; this is an infrastructure allocation failure, not a code test result.
 ## 2026-12-07 continuation — block Context.Close during Host ByRef callbacks
 
