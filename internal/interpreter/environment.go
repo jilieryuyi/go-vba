@@ -51,6 +51,7 @@ type variable struct {
 	writeValue                    func(runtime.Variant, ast.AssignmentKind) error
 	referenceIdentity              any
 	ownerEnvironment               *Environment
+	temporary                      bool
 	ownsObjectReferences            bool
 	pendingObjectCleanup            []runtime.Variant
 }
