@@ -349,6 +349,7 @@ func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T
 			"record.Name = \"before\"\n" +
 			"With record\n" +
 			"  .Count = .Count + 3\n" +
+			"  observed = .Count\n" +
 			"  .Name = \"after\"\n" +
 			"End With",
 	)); err != nil {
@@ -369,6 +370,13 @@ func TestWithUDTImplicitFieldAssignmentWritesBackToOriginalVariable(t *testing.T
 	}
 	if got, _ := name.Text(); got != "after" {
 		t.Fatalf("record.Name = %q, want after", got)
+	}
+	observed, err := ctx.Evaluate(parseExpressionForContext("observed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := observed.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("observed = %v, %v; want 7", observed, valueErr)
 	}
 	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
 		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
