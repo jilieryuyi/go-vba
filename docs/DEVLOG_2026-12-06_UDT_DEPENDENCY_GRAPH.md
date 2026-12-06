@@ -59,3 +59,11 @@ GitHub Actions runner allocation has repeatedly failed before any job steps star
 - Added tests for project-qualified UDT identity, case-normalized intrinsic identity, and rejection of incomplete project identities.
 - This is semantic metadata only; it does not create runtime values or bind an Office object.
 - CI status must be checked separately; no local Go test execution has been performed in this change.
+
+
+## Shared identity integration
+
+- `UDTDependencyNode.Identity()` now produces the same canonical `TypeIdentity` used by `ResolvedType`.
+- UDT graph indexing and cycle traversal therefore share the project/module/type identity format with the semantic type system instead of maintaining a separate key encoding.
+- Added a regression assertion that the UDT node identity key and graph index key are identical.
+- The identity descriptor remains metadata-only; it does not introduce Office-specific runtime dependencies.
