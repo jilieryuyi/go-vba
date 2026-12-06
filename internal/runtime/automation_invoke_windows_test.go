@@ -387,3 +387,43 @@ func TestCloseAutomationValueReferencesReleasesNestedDispatchAndUnknown(t *testi
 	}
 }
 
+
+
+func TestCleanupDecodedAutomationValueRetainsFailedReleaseInScope(t *testing.T) {
+	vtable := [3]uintptr{1, 2, 0}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	reference := &NativeAutomationDispatchReference{pointer: pointer}
+	value := AutomationValue{VARTYPE: AutomationVTDispatch, Value: reference}
+	var scope AutomationResourceScope
+
+	if err := cleanupDecodedAutomationValue(value, &scope); err == nil {
+		t.Fatal("cleanup succeeded with missing IUnknown::Release entry")
+	}
+	if reference.Pointer() != pointer {
+		t.Fatalf("failed Release discarded pointer: got %#x want %#x", reference.Pointer(), pointer)
+	}
+
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	releases := 0
+	nativeCOMReleaseCall = func(function, got uintptr) {
+		if function != 3 || got != pointer {
+			t.Fatalf("Release(function=%#x, pointer=%#x), want (3, %#x)", function, got, pointer)
+		}
+		releases++
+	}
+	vtable[2] = 3
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope retry failed: %v", err)
+	}
+	if reference.Pointer() != 0 || releases != 1 {
+		t.Fatalf("after retry pointer=%#x releases=%d, want NULL and 1 release", reference.Pointer(), releases)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope close: %v", err)
+	}
+	if releases != 1 {
+		t.Fatalf("Release repeated after success: %d", releases)
+	}
+}
