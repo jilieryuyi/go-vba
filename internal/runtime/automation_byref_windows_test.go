@@ -1046,3 +1046,45 @@ func TestNativeAutomationByRefVariantArrayReplacementIsTransactional(t *testing.
 	if destroyed[oldArray] != 1 { t.Fatalf("original array destroy count=%d want 1", destroyed[oldArray]) }
 	if clearCalls != 2 { t.Fatalf("VariantClear calls=%d want 2", clearCalls) }
 }
+
+
+func TestNativeAutomationByRefSyncIsIdempotentAfterSuccessfulWriteback(t *testing.T) {
+	reference := &nativeFailingDispatchByRefTestReference{value: Long(5)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "value", Value: Long(5), ByReference: true,
+			Reference: reference, AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout := &native.arguments.layouts[0]
+	pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+	if pointer == 0 {
+		t.Fatal("ByRef VARIANT pointer is NULL")
+	}
+	if err := populateNativeAutomationVariantArg(
+		AutomationValue{VARTYPE: AutomationVTI4, Value: int32(55)},
+		(*nativeVARIANTARGLayout)(unsafe.Pointer(pointer)),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := native.SyncByReferences(); err != nil {
+		t.Fatalf("first SyncByReferences: %v", err)
+	}
+	if err := native.SyncByReferences(); err != nil {
+		t.Fatalf("second SyncByReferences: %v", err)
+	}
+	if got, err := reference.value.Int64(); err != nil || got != 55 {
+		t.Fatalf("caller value = %d, err=%v; want 55", got, err)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("caller write attempts = %d, want exactly 1", reference.writes)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close ByRef scope: %v", err)
+	}
+}
