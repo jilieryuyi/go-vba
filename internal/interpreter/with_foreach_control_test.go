@@ -341,3 +341,77 @@ func TestNestedWithForEachResumeRetryReentersHandlerWithoutLosingEnumerator(t *t
 		t.Errorf("successful retry retained stale Resume state: %+v", ctx.resumeState)
 	}
 }
+
+
+func TestExitDoInsideForEachAndNestedWithUnwindsBothLoopsAndReceivers(t *testing.T) {
+	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	inner := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"outerObject": runtime.ObjectValue(outer),
+		"innerObject": runtime.ObjectValue(inner),
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Long(0),
+		"bodyCount": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"Do While True\n" +
+			"  For Each item In items\n" +
+			"    bodyCount = bodyCount + 1\n" +
+			"    With outerObject\n" +
+			"      .Value = .Value + item\n" +
+			"      With innerObject\n" +
+			"        .Value = .Value + item\n" +
+			"        If item = 2 Then Exit Do\n" +
+			"      End With\n" +
+			"    End With\n" +
+			"  Next item\n" +
+			"Loop\n" +
+			"after = 23",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Exit Do inside For Each and nested With: %v", err)
+	}
+
+	for name, object := range map[string]*withTestObject{"outer": outer, "inner": inner} {
+		value, err := object.ReadMember("value")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != 3 {
+			t.Errorf("%s.Value = %v, %v; want 3", name, value, valueErr)
+		}
+	}
+	bodyCount, err := ctx.Resolve("bodyCount")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := bodyCount.Int64(); valueErr != nil || got != 2 {
+		t.Errorf("bodyCount = %v, %v; want 2", bodyCount, valueErr)
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 23 {
+		t.Errorf("after = %v, %v; want 23", after, valueErr)
+	}
+	if collection.calls != 1 {
+		t.Errorf("VBAForEach calls = %d, want 1", collection.calls)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Errorf("With stacks leaked after Exit Do: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+	if ctx.resumeLoopContinuation != nil {
+		t.Fatal("Exit Do retained a stale loop continuation")
+	}
+}
