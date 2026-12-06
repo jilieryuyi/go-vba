@@ -1,3 +1,12 @@
+
+
+## Native IDispatch output cleanup when caller ByRef writeback fails
+
+- Added `TestNativeIDispatchInvokeFixtureReleasesDispatchOutputWhenCallerWritebackFails` (commit `d5566b11`). A real native `IDispatch::Invoke` fixture replaces an `IDispatch**` value; the caller's ByRef writer then rejects publication with a stable sentinel error.
+- The regression checks `errors.Is` preserves the caller error and, critically, checks COM reference counts: the newly adopted output reference must be released on the failed writeback path, while the original caller-owned reference, source wrapper, and fixture references remain balanced through scope cleanup.
+- This directly covers the previously identified ownership gap in test coverage. It does not establish BSTR/SAFEARRAY cleanup behavior, which remains the next audit target.
+- No local Windows Go test was run. Workflow lookup for this commit returned no run; keep the regression unverified.
+- Next: add failure-path ownership tests for SAFEARRAY and BSTR output cells, then audit VARIANT output conversion for partial ownership if decoding fails midway.
 ## 2026-12-06 — Native Invoke preserves joined ByRef writeback error identity
 
 - Strengthened the Windows/amd64 native IDispatch regression so it checks `errors.Is(invokeErr, errNativeFixtureCallerByRefWriteback)` in addition to retaining the failing HRESULT and the caller writeback message.
