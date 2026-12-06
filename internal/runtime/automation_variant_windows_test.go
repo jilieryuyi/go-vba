@@ -5,6 +5,7 @@ package runtime
 import (
 	"encoding/binary"
 	"math"
+	"reflect"
 	"testing"
 	"time"
 	"unsafe"
@@ -148,5 +149,49 @@ func TestAutomationTimeToOLEDateAcceptsPreEpoch(t *testing.T) {
 	}
 	if !decoded.Equal(value) {
 		t.Fatalf("round-trip date = %s, want %s", decoded, value)
+	}
+}
+
+
+func TestNativeAutomationVariantArgBufferRetriesOnlyFailedClear(t *testing.T) {
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	buffer := &NativeAutomationVariantArgBuffer{
+		layouts:            make([]nativeVARIANTARGLayout, 3),
+		elementInitialized: []bool{true, true, true},
+		initialized:        true,
+	}
+	var calls []uintptr
+	failedOnce := false
+	base := uintptr(unsafe.Pointer(&buffer.layouts[0]))
+	variantClearCall = func(pointer uintptr) uintptr {
+		calls = append(calls, pointer-base)
+		if pointer-base == NativeAutomationVariantArgSize() && !failedOnce {
+			failedOnce = true
+			return uintptr(uint32(0x80004005))
+		}
+		return 0
+	}
+	if err := buffer.Clear(); err == nil {
+		t.Fatal("first Clear succeeded despite injected middle-element failure")
+	}
+	if buffer.initialized != true {
+		t.Fatal("buffer marked fully cleared after partial failure")
+	}
+	if want := []bool{false, true, false}; !reflect.DeepEqual(buffer.elementInitialized, want) {
+		t.Fatalf("initialized elements after first pass = %v, want %v", buffer.elementInitialized, want)
+	}
+	if err := buffer.Clear(); err != nil {
+		t.Fatalf("retry Clear: %v", err)
+	}
+	if buffer.initialized {
+		t.Fatal("buffer remains initialized after successful retry")
+	}
+	wantCalls := []uintptr{0, NativeAutomationVariantArgSize(), 2 * NativeAutomationVariantArgSize(), NativeAutomationVariantArgSize()}
+	if !reflect.DeepEqual(calls, wantCalls) {
+		t.Fatalf("VariantClear offsets = %v, want %v", calls, wantCalls)
+	}
+	if err := buffer.Clear(); err != nil || !reflect.DeepEqual(calls, wantCalls) {
+		t.Fatalf("Clear after success: err=%v calls=%v", err, calls)
 	}
 }
