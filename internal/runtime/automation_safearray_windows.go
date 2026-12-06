@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"runtime"
 	"syscall"
+	"sync"
 	"unsafe"
 )
 
@@ -48,9 +49,60 @@ type nativeSAFEARRAYBOUND struct {
 // NativeAutomationSafeArray owns a SAFEARRAY(VARIANT). The portable value
 // model uses row-major element order; COM bounds are translated at the edge.
 type NativeAutomationSafeArray struct {
-	pointer  uintptr
-	closed   bool
-	resource *AutomationResource
+	pointer       uintptr
+	closed        bool
+	resource      *AutomationResource
+	cleanupMu     sync.Mutex
+	pendingScopes []*AutomationResourceScope
+}
+
+func clearTemporaryNativeVariant(value *nativeVARIANTARGLayout, label string) error {
+	if value == nil {
+		return nil
+	}
+	hr := variantClearCall(uintptr(unsafe.Pointer(value)))
+	runtime.KeepAlive(value)
+	if int32(uint32(hr)) < 0 {
+		return fmt.Errorf("VariantClear %s failed with HRESULT %#x", label, uint32(hr))
+	}
+	return nil
+}
+
+func (array *NativeAutomationSafeArray) retainVariantCleanup(scope *AutomationResourceScope) {
+	if array == nil || scope == nil {
+		return
+	}
+	array.cleanupMu.Lock()
+	array.pendingScopes = append(array.pendingScopes, scope)
+	array.cleanupMu.Unlock()
+}
+
+func (array *NativeAutomationSafeArray) retryVariantCleanups() error {
+	if array == nil {
+		return nil
+	}
+	array.cleanupMu.Lock()
+	pending := array.pendingScopes
+	array.pendingScopes = nil
+	array.cleanupMu.Unlock()
+
+	var result error
+	var failed []*AutomationResourceScope
+	for i := len(pending) - 1; i >= 0; i-- {
+		if err := pending[i].Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("temporary VARIANT cleanup %d: %w", i, err))
+			failed = append(failed, pending[i])
+		}
+	}
+	for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
+		failed[left], failed[right] = failed[right], failed[left]
+	}
+	if len(failed) != 0 {
+		array.cleanupMu.Lock()
+		array.pendingScopes = append(failed, array.pendingScopes...)
+		array.cleanupMu.Unlock()
+	}
+	return result
 }
 
 // nativeSafeArrayBounds converts portable bounds to the reversed
@@ -122,17 +174,20 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 		if err := populateNativeAutomationVariantArg(item, &native); err != nil {
 			return nil, fmt.Errorf("marshal SAFEARRAY element %d: %w", flatIndex, err)
 		}
+		temporary, ownErr := scope.Own(func() error {
+			return clearTemporaryNativeVariant(&native, fmt.Sprintf("temporary SAFEARRAY element %d", flatIndex))
+		})
+		if ownErr != nil {
+			return nil, errors.Join(ownErr, clearTemporaryNativeVariant(&native, fmt.Sprintf("temporary SAFEARRAY element %d", flatIndex)))
+		}
 		hr, _, _ := procSafeArrayPutElement.Call(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
-		clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&native)))
 		runtime.KeepAlive(indices)
 		runtime.KeepAlive(&native)
-		var putErr, clearErr error
+		var putErr error
 		if int32(uint32(hr)) < 0 {
 			putErr = fmt.Errorf("SafeArrayPutElement element %d failed with HRESULT %#x", flatIndex, uint32(hr))
 		}
-		if int32(uint32(clearHR)) < 0 {
-			clearErr = fmt.Errorf("VariantClear temporary SAFEARRAY element %d failed with HRESULT %#x", flatIndex, uint32(clearHR))
-		}
+		clearErr := temporary.Close()
 		if putErr != nil || clearErr != nil {
 			return nil, errors.Join(putErr, clearErr)
 		}
@@ -257,10 +312,16 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 		return AutomationValue{}, fmt.Errorf("SafeArrayGetElement failed with HRESULT %#x", uint32(hr))
 	}
 	value, decodeErr := automationValueFromNativeVariant(&native)
-	clearHR, _, _ := procVariantClear.Call(uintptr(unsafe.Pointer(&native)))
-	var clearErr error
-	if int32(uint32(clearHR)) < 0 {
-		clearErr = fmt.Errorf("VariantClear SAFEARRAY element failed with HRESULT %#x", uint32(clearHR))
+	temporaryScope := &AutomationResourceScope{}
+	resource, ownErr := temporaryScope.Own(func() error {
+		return clearTemporaryNativeVariant(&native, "SAFEARRAY element")
+	})
+	if ownErr != nil {
+		return AutomationValue{}, errors.Join(decodeErr, ownErr, clearTemporaryNativeVariant(&native, "SAFEARRAY element"))
+	}
+	clearErr := resource.Close()
+	if clearErr != nil {
+		array.retainVariantCleanup(temporaryScope)
 	}
 	if decodeErr != nil || clearErr != nil {
 		return AutomationValue{}, errors.Join(decodeErr, clearErr)
@@ -270,16 +331,20 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 
 // Close destroys the owned SAFEARRAY exactly once.
 func (array *NativeAutomationSafeArray) Close() error {
-	if array == nil || array.closed || array.pointer == 0 {
+	if array == nil {
 		return nil
+	}
+	result := array.retryVariantCleanups()
+	if array.closed || array.pointer == 0 {
+		return result
 	}
 	hr := safeArrayDestroyCall(array.pointer)
 	if int32(uint32(hr)) < 0 {
-		return fmt.Errorf("SafeArrayDestroy failed with HRESULT %#x", uint32(hr))
+		return errors.Join(result, fmt.Errorf("SafeArrayDestroy failed with HRESULT %#x", uint32(hr)))
 	}
 	array.pointer = 0
 	array.closed = true
-	return nil
+	return result
 }
 
 // NativeSAFEARRAYBoundSize reports the Windows SAFEARRAYBOUND ABI size.
