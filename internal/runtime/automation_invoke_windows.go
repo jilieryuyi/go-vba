@@ -36,6 +36,11 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	if scope == nil {
 		return Variant{}, fmt.Errorf("nil Automation resource scope")
 	}
+	releaseScope, err := scope.BeginUse()
+	if err != nil {
+		return Variant{}, fmt.Errorf("begin Automation scope use: %w", err)
+	}
+	defer releaseScope()
 	parameters, err := BuildNativeAutomationDispatchParameters(call, scope)
 	if err != nil {
 		return Variant{}, err
