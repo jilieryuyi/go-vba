@@ -1953,11 +1953,22 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
 	}
-	moduleState.staticLocals = make(map[string]*Environment)
-	return nil
+	var cleanupErr error
+	for key, environment := range moduleState.staticLocals {
+		if environment == nil {
+			delete(moduleState.staticLocals, key)
+			continue
+		}
+		if err := environment.Close(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
+			continue
+		}
+		delete(moduleState.staticLocals, key)
+	}
+	return cleanupErr
 }
 
-// ResetAllModuleStaticLocals discards procedure Static storage for every
+// ResetAllModuleStaticLocals releases procedure Static storage for every
 // registered standard module. Class-instance Static storage and module-level
 // variables are intentionally outside this operation.
 func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
@@ -1967,10 +1978,21 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 	if c.executeDepth > 0 || c.callDepth > 0 {
 		return ErrResetDuringExecution
 	}
+	var cleanupErr error
 	for _, moduleState := range c.modules {
-		moduleState.staticLocals = make(map[string]*Environment)
+		for key, environment := range moduleState.staticLocals {
+			if environment == nil {
+				delete(moduleState.staticLocals, key)
+				continue
+			}
+			if err := environment.Close(); err != nil {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
+				continue
+			}
+			delete(moduleState.staticLocals, key)
+		}
 	}
-	return nil
+	return cleanupErr
 }
 
 // ExecuteModule executes a statement list in the registered module's variable
