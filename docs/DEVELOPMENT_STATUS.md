@@ -14101,3 +14101,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The test asserts the failed Release remains owned by the caller's AutomationResourceScope, scope.Close retries it successfully, and both fetched temporary SAFEARRAY-element VARIANTs are each cleared exactly once.
 - Repeated scope closure must not repeat either Release or VariantClear.
 - Windows/amd64 regression coverage only. Recent workflow jobs still report runner_id=0 and no steps, so no test execution is claimed.
+
+## 2026-12-07 continuation — nested SAFEARRAY partial-decode rollback
+
+- Added TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRollsBackReferences.
+- The fixture decodes an outer SAFEARRAY whose first element is an inner SAFEARRAY(VARIANT) containing a VT_DISPATCH reference; the outer array's next element then fails with an unsupported VARTYPE.
+- The regression verifies recursive rollback releases the COM reference acquired in the inner array, while all three fetched temporary VARIANTs (outer nested-array element, inner dispatch element, and failing outer element) remain owned by the shared scope and are cleared once on Close.
+- Repeated Close must not repeat COM Release or VariantClear.
+- Windows/amd64 test addition; no execution claim until Actions provides an actual runner and test-step logs.
