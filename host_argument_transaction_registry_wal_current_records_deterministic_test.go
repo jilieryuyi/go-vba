@@ -26,9 +26,7 @@ func TestHostArgumentTransactionRegistryWALCurrentRecordsAreDeterministic(t *tes
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(first, second) {
-		t.Fatalf("current records changed order across reads:
-%+v
-%+v", first, second)
+		t.Fatalf("current records changed order across reads: %v", first)
 	}
 	for i := 1; i < len(first); i++ {
 		if first[i-1].DomainIdentity > first[i].DomainIdentity ||
