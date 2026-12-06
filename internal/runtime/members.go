@@ -105,6 +105,11 @@ type ArgumentReferenceIdentity interface {
 //
 // The interpreter acquires leases before array metadata sampling and retains
 // them through Host Read, VBA execution, Write, and compensating rollback.
+// The release function is invoked before the public invocation method returns,
+// including error and panic paths. This is an invocation-scoped stability
+// guarantee, not permission to retain the ArgumentReference or lease beyond
+// that call. An adapter that needs longer-lived storage must manage that
+// lifetime independently and must not rely on this lease after return.
 // Distinct locations are acquired in deterministic identity order to avoid
 // lock-order deadlocks. References without this extension retain legacy
 // behavior and receive no additional concurrency guarantee. A lease protects
