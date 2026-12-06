@@ -1,3 +1,16 @@
+## 2026-12-06 continuation — explicit ownership handoff for Invoke results
+
+- Added `AdoptAutomationVariantResult` to transfer object references represented by a VBA Variant into an `AutomationOwnedValue`. This provides a clear owner for COM references returned by the native Invoke path without changing the existing Variant API.
+- Added `SnapshotAutomationVariantResult` to create an independent Variant snapshot from an owner. Any native wrappers in that returned Variant belong to the caller and must be released with `CloseAutomationVariantObjects`.
+- Added Windows-only `InvokeNativeAutomationDispatchOwned`: it calls the existing synchronous Invoke implementation and immediately adopts the result. If adoption fails, it attempts to release the decoded COM object graph and returns both errors.
+- Added portable tests for COM-wrapper adoption, independent snapshots, owner cleanup, and ordinary Host object identity preservation.
+- Commits: `6aa3a734` (owned Variant result API), `cdd3bd7d` and `7adfc2c6` (tests/fix), `468c468b` (Windows owned Invoke entry point).
+- CI run `47634097914` completed with failure in both general Go and Windows native Automation jobs. The job step endpoint returned empty lists and log downloads returned BlobNotFound; there is no compiler/test output to diagnose. No test pass is claimed.
+- Important remaining gap: `BuildNativeAutomationDispatchParameters` and `NativeAutomationByRefArgument` still build their internal native ByRef staging cells as legacy `*AutomationReferenceCell`. Although `AutomationValue.Reference` now accepts the common `AutomationReference` interface and owned cells can form VT_BYREF descriptors, those owned cells are not yet wired into the Windows Invoke argument builder. Do not claim native COM ByRef writeback is ownership-aware until this integration is implemented.
+- Next: generalize native ByRef staging to use the reference contract end-to-end, preserving alias identity and caller writeback. Then add native `VT_UNKNOWN*` support alongside `VT_DISPATCH*`, because the current native ByRef storage handles dispatch pointers but not unknown-interface pointer cells. Add fixture tests for both interface kinds and for cleanup/retry on writeback failures.
+
+---
+
 ## 2026-12-06 follow-up — connect owned cells to VT_BYREF descriptors
 
 - Generalized `AutomationValue.Reference` to the `AutomationReference` interface so both legacy and ownership-aware cells can back a native `VT_BYREF` descriptor.
