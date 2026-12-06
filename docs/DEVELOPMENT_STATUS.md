@@ -13574,3 +13574,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 对应代码提交 Actions run `47675113965`：Linux 与 Windows 两个 Job 均以 `runner_id=0`、`steps=[]` 结束，未分配 Runner，未执行 gofmt、Go tests、race 或 vet。该状态属于 CI 启动基础设施未验证，不能判定测试通过，也不能判定代码测试失败。
 - 当前计划登记任务完成率：`1171/1880 = 62.29%`。该比例仅表示 DEVELOPMENT_PLAN 中登记任务的勾选率，不代表 VBA 兼容率或产品完成度。
 - 下一步：在 Runner 可用时优先执行新增两个测试与已有 ByRef 刷新回归，再执行 `go test ./...`、`go test -race ./...`、`go vet ./...`；若验证通过，再扩展嵌套 UDT 标量字段及混合参数模式覆盖。
+
+
+---
+
+## 2026-12-07 continuation — 嵌套 UDT 标量字段 ByRef 刷新
+
+- 新增 `internal/interpreter/byref_nested_udt_scalar_refresh_order_test.go`，验证 ByRef 代理链 `source.Payload.Value` 在后续 ByVal 实参调用函数修改叶字段后，仍能读取最新值并将写入反映到根 UDT 存储。
+- 测试断言：后续实参将叶字段设为 7 并返回 6；被调过程通过 ByRef 增加 6；函数返回值及调用方最终字段值均应为 13。
+- 本轮只增加测试，没有改动运行时。提交：`8e9ea1f75d777182171af947c46359f9bf8f8c3a`。
+- 新增测试尚未执行。此前 Actions Jobs 反复显示 `runner_id=0`、`steps=[]`，尚无真实编译/测试结果。
+- 开发记录：`8008af7b04eabc3ef6821b29d99d3e5e6149c206`。
