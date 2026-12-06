@@ -32,6 +32,7 @@ type classInstance struct {
 	class                *classDefinition
 	fields               *Environment
 	staticLocals         map[string]*Environment
+	pendingArgumentCells []*variable
 	initialized          bool
 	terminating          bool
 	terminationDone      bool
@@ -1627,7 +1628,7 @@ func (o *classInstance) hostMemberArgumentWithReference(parameter *ast.Parameter
 	case ast.ByVal:
 		return procedureArgument{value: value.Clone()}, nil
 	case ast.ByRef:
-		cell := &variable{name: parameter.Name, value: value.Clone()}
+		cell := &variable{name: parameter.Name, value: value.Clone(), temporary: reference == nil}
 		if reference != nil {
 			current, readErr := reference.Read()
 			if readErr != nil {
@@ -2408,7 +2409,10 @@ func bindOptionalClassProcedureArgument(caller *EvaluationContext, instance *cla
 	return bindOptionalProcedureArgument(caller, parameter)
 }
 
-func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, arguments []procedureArgument) (runtime.Variant, error) {
+func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, arguments []procedureArgument) (result runtime.Variant, resultErr error) {
+	defer func() {
+		resultErr = errors.Join(resultErr, o.cleanupTemporaryArgumentCells(arguments))
+	}()
 	ctx := o.context
 	previousVariables, previousProcedures := ctx.Variables, ctx.procedures
 	previousOptions := ctx.Options
@@ -2505,6 +2509,85 @@ func (o *classInstance) className() string {
 	return o.class.module.Name
 }
 
+// cleanupTemporaryArgumentCells releases storage created solely to bind
+// host-supplied ByRef arguments. If a VBA setter assigned an object to such a
+// cell, the cell became an owner even though it is not part of an Environment.
+// Failed releases remain attached to the instance for a later cleanup retry.
+func (o *classInstance) cleanupTemporaryArgumentCells(arguments []procedureArgument) error {
+	if o == nil {
+		return nil
+	}
+	var result error
+	seen := make(map[*variable]struct{})
+	for _, argument := range arguments {
+		cell := argument.cell
+		if cell == nil || !cell.temporary {
+			continue
+		}
+		if _, exists := seen[cell]; exists {
+			continue
+		}
+		seen[cell] = struct{}{}
+		var cellErr error
+		if cell.ownsObjectReferences {
+			if err := runtime.CloseOwnedObjectReferences(cell.value); err != nil {
+				cellErr = errors.Join(cellErr, fmt.Errorf("release temporary argument %s: %w", cell.name, err))
+			} else {
+				cell.value = runtime.Empty()
+				cell.ownsObjectReferences = false
+			}
+		}
+		if err := cell.retryObjectCleanup(); err != nil {
+			cellErr = errors.Join(cellErr, fmt.Errorf("retry temporary argument %s cleanup: %w", cell.name, err))
+		}
+		if cellErr != nil {
+			result = errors.Join(result, cellErr)
+			pending := false
+			for _, existing := range o.pendingArgumentCells {
+				if existing == cell {
+					pending = true
+					break
+				}
+			}
+			if !pending {
+				o.pendingArgumentCells = append(o.pendingArgumentCells, cell)
+			}
+		}
+	}
+	return result
+}
+
+func (o *classInstance) retryTemporaryArgumentCleanup() error {
+	if o == nil || len(o.pendingArgumentCells) == 0 {
+		return nil
+	}
+	remaining := make([]*variable, 0, len(o.pendingArgumentCells))
+	var result error
+	for _, cell := range o.pendingArgumentCells {
+		if cell == nil {
+			continue
+		}
+		var cellErr error
+		if cell.ownsObjectReferences {
+			if err := runtime.CloseOwnedObjectReferences(cell.value); err != nil {
+				cellErr = errors.Join(cellErr, err)
+			} else {
+				cell.value = runtime.Empty()
+				cell.ownsObjectReferences = false
+			}
+		}
+		if err := cell.retryObjectCleanup(); err != nil {
+			cellErr = errors.Join(cellErr, err)
+		}
+		if cellErr != nil {
+			remaining = append(remaining, cell)
+			result = errors.Join(result, fmt.Errorf("retry temporary argument %s cleanup: %w", cell.name, cellErr))
+		}
+	}
+	o.pendingArgumentCells = remaining
+	return result
+}
+
 // finishDispose detaches event relationships and releases every environment
 // owned by the instance. Failed COM releases remain attached to their
 // Environment, so a later ReleaseObject call can retry cleanup without running
@@ -2523,6 +2606,9 @@ func (o *classInstance) finishDispose() error {
 	o.listeners = nil
 
 	var cleanupErr error
+	if err := o.retryTemporaryArgumentCleanup(); err != nil {
+		cleanupErr = errors.Join(cleanupErr, err)
+	}
 	if o.fields != nil {
 		if err := o.fields.Close(); err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("release fields of %s: %w", o.class.module.Name, err))
@@ -2544,7 +2630,7 @@ func (o *classInstance) finishDispose() error {
 	if len(o.staticLocals) == 0 {
 		o.staticLocals = nil
 	}
-	o.disposed = o.fields == nil && len(o.staticLocals) == 0
+	o.disposed = o.fields == nil && len(o.staticLocals) == 0 && len(o.pendingArgumentCells) == 0
 	if o.disposed && o.context != nil {
 		o.context.unregisterClassInstance(o)
 	}
