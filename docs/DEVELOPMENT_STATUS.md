@@ -13662,3 +13662,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Fake Automation reference now tracks Clone IDs; transient Release failure is targeted at the last acquired reference at the panic boundary and its identity is asserted after unwind.
 - This relies on current clone-order assumptions and remains unexecuted; audit ordering or introduce a dedicated test seam before treating identity as definitive.
 - Commit: `f8b44da9420cc48029ac8142766bad99cd9ec748`; devlog: `d02ad6f570868e6b77e34c5faeab799a4125593e`.
+
+
+---
+
+## 2026-12-07 continuation — LValue cleanup retry ordering
+
+- 修复 `Environment.Close` 在反向遍历 `lvalueCleanup` 时复用原切片作为失败缓冲区的问题。原实现可能覆盖尚未处理的快照，导致跳过一个对象并在同一次 Close 中重复重试另一个对象。
+- 改为独立分配待重试切片，保持逆序释放；本轮失败项只保留到下一次 Close。
+- 新增 `TestEnvironmentCloseDoesNotOverwriteUnvisitedLValueSnapshots`，验证两个对象快照中后释放项瞬时失败时，前一项仍正常释放，失败项被保留且只在第二次 Close 重试。
+- 提交：运行时修复 `878345b3`；回归测试 `495f433e`；开发记录 `bab1d8df`。
+- 尚未执行 gofmt / go test / race / vet；不能将提交视为测试通过。
+- 下一步：在真实 Go Runner 上执行该测试、Environment cleanup、indexed Property ByRef 和 panic unwind 回归，再执行全量测试、Race Detector 与 Vet。
