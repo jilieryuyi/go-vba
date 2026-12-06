@@ -1,5 +1,14 @@
 
 
+## 2026-12-06 continuation — serialize SAFEARRAY destruction
+
+- Added a dedicated `closeMu` to `NativeAutomationSafeArray`. `Close` now serializes the full temporary-cleanup retry and `SafeArrayDestroy` attempt, preventing concurrent explicit and scope-driven cleanup from destroying the same native pointer twice.
+- `TransferToVariant` shares the same lock, so ownership transfer cannot race a close attempt.
+- Added `TestNativeAutomationSafeArrayConcurrentCloseDestroysOnce`, which blocks the first injected destroy call while a second Close runs and asserts exactly one native destruction.
+- Source/test commits are recorded by the GitHub update operations for this continuation. The test is Windows/amd64 build-tagged and has not been executed locally; recent Actions failures with missing job steps/logs remain inconclusive.
+- Next: extend the same synchronization contract to SAFEARRAY operations that read or copy elements while Close/TransferToVariant is in flight, then run the Windows native Automation suite on a runner with usable logs.
+
+
 ## 2026-12-06 continuation — retry-safe VARIANT cleanup
 
 - Fixed a partial-cleanup retry bug in `NativeAutomationVariantArgBuffer.Clear`: it now tracks initialization/ownership per slot, marks each slot cleared only after a successful `VariantClear`, and retries only slots whose clear call failed. This prevents a later retry from clearing already-released BSTR/SAFEARRAY/COM payloads a second time.
