@@ -158,14 +158,21 @@ func TestAutomationValueFromNativeSafeArrayPartialDecodeFailureKeepsSourceOwnedB
 		return 0
 	}
 
-	if _, err := automationValueFromNativeSafeArray(sourcePointer, nil); err == nil || !strings.Contains(err.Error(), "not yet supported") {
+	var scope AutomationResourceScope
+	if _, err := automationValueFromNativeSafeArray(sourcePointer, &scope); err == nil || !strings.Contains(err.Error(), "not yet supported") {
 		t.Fatalf("decode error=%v, want unsupported element VARTYPE", err)
 	}
 	if getCalls != 2 {
 		t.Fatalf("SafeArrayGetElement calls=%d, want 2", getCalls)
 	}
+	if clearCalls != 0 {
+		t.Fatalf("temporary VariantClear calls before scope Close=%d, want 0", clearCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close temporary element VARIANTs: %v", err)
+	}
 	if clearCalls != 2 {
-		t.Fatalf("temporary VariantClear calls=%d, want 2", clearCalls)
+		t.Fatalf("temporary VariantClear calls after scope Close=%d, want 2", clearCalls)
 	}
 	if destroyCalls != 0 {
 		t.Fatalf("source SAFEARRAY destroyed %d times during partial decode; outer result VARIANT remains owner", destroyCalls)
@@ -354,4 +361,37 @@ func TestAutomationValueFromNativeSafeArrayNestedPartialDecodeRetriesCOMReleaseF
 	}
 	runtime.KeepAlive(object)
 	runtime.KeepAlive(vtable)
+}
+
+func TestAutomationValueFromNativeSafeArrayRequiresScopeBeforeReadingElements(t *testing.T) {
+	oldDim, oldLower, oldUpper, oldGet := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall, safeArrayGetElementCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall = oldDim, oldLower
+		safeArrayGetUBoundCall, safeArrayGetElementCall = oldUpper, oldGet
+	}()
+	const pointer = uintptr(0x997700)
+	safeArrayGetDimCall = func(got uintptr) (uintptr, uintptr) {
+		if got != pointer { t.Errorf("SafeArrayGetDim pointer=%#x, want %#x", got, pointer) }
+		return 1, 0
+	}
+	safeArrayGetLBoundCall = func(_, _, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_, _, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	getCalls := 0
+	safeArrayGetElementCall = func(_, _, _ uintptr) uintptr {
+		getCalls++
+		return 0
+	}
+	_, err := automationValueFromNativeSafeArray(pointer, nil)
+	if err == nil || !strings.Contains(err.Error(), "requires an Automation resource scope") {
+		t.Fatalf("nil-scope decode error=%v, want explicit scope requirement", err)
+	}
+	if getCalls != 0 {
+		t.Fatalf("SafeArrayGetElement calls=%d, want 0 when no durable cleanup owner exists", getCalls)
+	}
 }
