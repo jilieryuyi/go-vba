@@ -61,3 +61,11 @@ Actions run `47679909296` reports Linux Go 1.23 and Windows native Automation jo
 - Added the missing GetOwned failure capture and regression described above.
 - Latest code correction: `bd5ef6f85ad614a8dc40b6aeea2055c9dfe6a9ff`.
 - Latest Actions run `47680522487`: both jobs report failure, with `steps: null` and no logs. The execution point remains unknown.
+
+
+## Panic-path ownership preservation
+
+- Environment clone boundaries now use the existing `cloneOwnedObjectReferencesSafely` wrapper before adopting a returned pending handle. This is important because runtime clone rollback may itself fail while unwinding a panic; runtime then panics with the rollback error (including its pending cleanup handle) joined to the original panic. The safe boundary converts that panic into an error so Environment can retain the handle.
+- Added `TestEnvironmentDeclareRetainsRollbackCleanupAfterClonePanic`: the first nested object clone succeeds, a later clone hook panics, rollback Release fails, and Environment.Close retries the retained cleanup.
+- Commits: panic-safe Environment clone boundary `d8ea6ab3b97018baad09e5f50c22068a9d881098`; panic-path regression `ee0b8992d743ab8a546882bf420b764736ea19bf`.
+- Actions run `47680710018`: Linux and Windows jobs show failure, but both have `steps: null` and no log URLs. No test execution conclusion is possible.
