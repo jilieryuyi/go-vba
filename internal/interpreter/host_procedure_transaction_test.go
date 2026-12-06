@@ -4224,3 +4224,65 @@ func TestHostProcedureDoesNotRollbackWhenCommitReturnsContextCanceled(t *testing
 		t.Fatalf("Host value = %d, want unchanged value 10 after definite Commit failure", got)
 	}
 }
+
+
+func TestHostProcedurePreservesCanceledAndUnknownCommitOutcomeTogether(t *testing.T) {
+	const moduleName = "HostTransactionCanceledUnknownOutcome"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	adapterErr := errors.Join(
+		context.Canceled,
+		fmt.Errorf("%w: transport closed after dispatch", runtime.ErrHostArgumentCommitOutcomeUnknown),
+	)
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1":runtime.Long(40)},
+		commitErr: adapterErr,
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque:cell-A1"},
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		moduleName,
+		"Increment",
+		[]HostCallArgument{{Value:runtime.Empty(), Reference:reference}},
+	)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("invoke error = %v, want context.Canceled preserved", err)
+	}
+	if !errors.Is(err, runtime.ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("invoke error = %v, want unknown Commit outcome preserved", err)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("invoke error type = %T, want *HostArgumentTransactionError", err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitOutcomeUnknown ||
+		!outcome.CommitAttempted || outcome.CommitSucceeded || !outcome.CommitOutcomeUnknown {
+		t.Fatalf("transaction outcome = %#v, want terminal unknown publication state", outcome)
+	}
+	if outcome.RollbackAttempted || outcome.RollbackSucceeded ||
+		!outcome.CloseAttempted || !outcome.CloseSucceeded {
+		t.Fatalf("cleanup outcome = %#v, want no Rollback and successful Close", outcome)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
