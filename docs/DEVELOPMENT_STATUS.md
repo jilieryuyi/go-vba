@@ -13610,3 +13610,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 该测试组合验证嵌套 UDT 字段代理、重复别名身份和多层过程帧转发。仅新增测试，没有改运行时。
 - 提交：`2235be7180c732f31f3b27b2410e834e572c3334`；开发记录：`6ed547be620f1cb00bfa064377d0f8235223ea76`。
 - 尚未执行测试：GitHub Actions Runner 分配问题未解决。
+
+
+---
+
+## 2026-12-07 continuation — ByRef 借用激活帧与 LValue 快照生命周期
+
+- 检查确认 ByRef 参数通过 `BindReference` 借用原始 cell；Environment.Close 只释放本环境拥有的 cell。索引成员 LValue 参数快照归解析实参时的 Variables 环境所有，callee 不应提前释放。
+- 新增 `TestBorrowedActivationDoesNotReleaseCallerLValueSnapshots`，覆盖 borrower Close 不释放 caller 快照、owner Close 逆序清理、失败项保留并仅重试失败项。
+- 测试提交：`d2e7342d842c4a822e58075d07377030af0b6207`；修正为借用真实 caller-owned cell：`faa182625c7d03e6be74ac81f1ec75a594ca96b3`。
+- 本轮没有运行时改动。测试尚未实际执行，等待 Actions Runner。
+- 开发记录：`2c1229708834843051eb390b3270be2f01046b53`。
