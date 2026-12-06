@@ -699,10 +699,13 @@ func (c *EvaluationContext) DeclareConstant(name string, value runtime.Variant) 
 }
 
 func (c *EvaluationContext) Resolve(name string) (runtime.Variant, error) {
-	if c == nil || c.Variables == nil {
+	if c == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
 	if err := c.ensureOpen(); err != nil { return runtime.Variant{}, err }
+	if c.Variables == nil {
+		return runtime.Variant{}, ErrUnknownVariable
+	}
 	if strings.HasPrefix(strings.ToLower(name), "__new_class_identity__:") {
 		payload := name[len("__new_class_identity__:"):]
 		projectIdentity, className, ok := strings.Cut(payload, "\x00")
