@@ -3052,6 +3052,9 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 		"outerHandlerCount": runtime.Long(0),
 		"callerContinued": runtime.Long(0),
 		"calleeAttempts": runtime.Long(0),
+		"capturedNumber": runtime.Long(0),
+		"capturedSource": runtime.String(""),
+		"capturedDescription": runtime.String(""),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
 			t.Fatal(err)
@@ -3080,6 +3083,9 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 			"callerContinued = 1\nGoTo Done\n" +
 			"OuterHandler:\n" +
 			"outerHandlerCount = outerHandlerCount + 1\n" +
+			"capturedNumber = Err.Number\n" +
+			"capturedSource = Err.Source\n" +
+			"capturedDescription = Err.Description\n" +
 			"Resume\n" +
 			"Done:\ncallerContinued = 42",
 	)
@@ -3098,6 +3104,25 @@ func TestCallerResumeRetriesCallAfterNestedHandlerRaisesError(t *testing.T) {
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
+	}
+	for name, want := range map[string]string{
+		"capturedSource": "Child.Handler.Source",
+		"capturedDescription": "first handler attempt fails",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("capturedNumber"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 787 {
+		t.Errorf("capturedNumber = %v, %v; want 787", value, valueErr)
 	}
 	if ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "" {
 		t.Fatalf("caller error-handler state leaked after retry: %+v", ctx.resumeState)
