@@ -1561,7 +1561,7 @@ func fixedStringLength(reference *ast.TypeReference) (int, bool, error) {
 // declaredClassDefinition resolves a Class declaration without falling back
 // from an explicitly qualified project path to a same-named local class.
 func (c *EvaluationContext) declaredClassDefinition(reference *ast.TypeReference) *classDefinition {
-	if c == nil || reference == nil || reference.IsVariant {
+	if c == nil || reference == nil || reference.IsVariant || strings.TrimSpace(reference.ModuleName) != "" {
 		return nil
 	}
 	if len(reference.ProjectAliases) > 0 {
