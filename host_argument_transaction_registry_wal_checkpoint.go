@@ -15,13 +15,13 @@ const hostArgumentTransactionRegistryWALSnapshotVersion uint32 = 1
 
 type hostArgumentTransactionRegistryWALSnapshotPayload struct {
 	LastSequence uint64
-	Entries []HostArgumentTransactionRegistryWALEntry
+	Entries      []HostArgumentTransactionRegistryWALEntry
 }
 
 type hostArgumentTransactionRegistryWALSnapshotEnvelope struct {
-	Version uint32
+	Version  uint32
 	Checksum uint32
-	Payload json.RawMessage
+	Payload  json.RawMessage
 }
 
 // Checkpoint publishes a checksummed snapshot before truncating the journal.
@@ -32,39 +32,91 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 	defer w.lock.Unlock()
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.closed { return 0, ErrHostArgumentTransactionWALClosed }
-	if w.poisoned { return 0, ErrHostArgumentTransactionWALPoisoned }
-	if err := w.loadWALSnapshot(); err != nil { w.poisoned = true; return 0, err }
-	if err := w.replayAndRepairTail(); err != nil { w.poisoned = true; return 0, err }
+
+	if w.closed {
+		return 0, ErrHostArgumentTransactionWALClosed
+	}
+	if w.poisoned {
+		return 0, ErrHostArgumentTransactionWALPoisoned
+	}
+	if err := w.loadWALSnapshot(); err != nil {
+		w.poisoned = true
+		return 0, err
+	}
+	if err := w.replayAndRepairTail(); err != nil {
+		w.poisoned = true
+		return 0, err
+	}
+
 	payload, err := json.Marshal(hostArgumentTransactionRegistryWALSnapshotPayload{
 		LastSequence: w.sequence,
-		Entries: append([]HostArgumentTransactionRegistryWALEntry(nil), w.entries...),
+		Entries:      append([]HostArgumentTransactionRegistryWALEntry(nil), w.entries...),
 	})
-	if err != nil { return 0, fmt.Errorf("govba: encode WAL snapshot: %w", err) }
+	if err != nil {
+		return 0, fmt.Errorf("govba: encode WAL snapshot: %w", err)
+	}
 	envelope, err := json.Marshal(hostArgumentTransactionRegistryWALSnapshotEnvelope{
-		Version: hostArgumentTransactionRegistryWALSnapshotVersion,
+		Version:  hostArgumentTransactionRegistryWALSnapshotVersion,
 		Checksum: crc32.ChecksumIEEE(payload),
-		Payload: payload,
+		Payload:  payload,
 	})
-	if err != nil { return 0, fmt.Errorf("govba: encode WAL snapshot envelope: %w", err) }
-	if err := writeAtomicWALSnapshot(w.path+".snapshot", envelope); err != nil { return 0, err }
-	if err := w.file.Truncate(0); err != nil { w.poisoned = true; return 0, fmt.Errorf("govba: truncate checkpointed WAL: %w", err) }
-	if _, err := w.file.Seek(0, io.SeekStart); err != nil { w.poisoned = true; return 0, err }
-	if err := w.file.Sync(); err != nil { w.poisoned = true; return 0, fmt.Errorf("govba: sync checkpointed WAL: %w", err) }
-	if _, err := w.file.Seek(0, io.SeekEnd); err != nil { w.poisoned = true; return 0, err }
+	if err != nil {
+		return 0, fmt.Errorf("govba: encode WAL snapshot envelope: %w", err)
+	}
+	if err := writeAtomicWALSnapshot(w.path+".snapshot", envelope); err != nil {
+		return 0, err
+	}
+	if err := w.file.Truncate(0); err != nil {
+		w.poisoned = true
+		return 0, fmt.Errorf("govba: truncate checkpointed WAL: %w", err)
+	}
+	if _, err := w.file.Seek(0, io.SeekStart); err != nil {
+		w.poisoned = true
+		return 0, err
+	}
+	if err := w.file.Sync(); err != nil {
+		w.poisoned = true
+		return 0, fmt.Errorf("govba: sync checkpointed WAL: %w", err)
+	}
+	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
+		w.poisoned = true
+		return 0, err
+	}
 	return w.sequence, nil
 }
 
 func writeAtomicWALSnapshot(path string, data []byte) error {
 	file, err := os.CreateTemp(filepath.Dir(path), ".wal-snapshot-*.tmp")
-	if err != nil { return fmt.Errorf("govba: create WAL snapshot temp: %w", err) }
+	if err != nil {
+		return fmt.Errorf("govba: create WAL snapshot temp: %w", err)
+	}
 	tempPath := file.Name()
-	cleanup := func() { _ = os.Remove(tempPath) }
-	if err := file.Chmod(0600); err != nil { _ = file.Close(); cleanup(); return err }
-	if err := writeAll(file, data); err != nil { _ = file.Close(); cleanup(); return err }
-	if err := file.Sync(); err != nil { _ = file.Close(); cleanup(); return err }
-	if err := file.Close(); err != nil { cleanup(); return err }
-	if err := os.Rename(tempPath, path); err != nil { cleanup(); return fmt.Errorf("govba: publish WAL snapshot: %w", err) }
+	cleanup := func() {
+		_ = os.Remove(tempPath)
+	}
+	if err := file.Chmod(0600); err != nil {
+		_ = file.Close()
+		cleanup()
+		return err
+	}
+	if err := writeAll(file, data); err != nil {
+		_ = file.Close()
+		cleanup()
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		cleanup()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		cleanup()
+		return err
+	}
+	if err := os.Rename(tempPath, path); err != nil {
+		cleanup()
+		return fmt.Errorf("govba: publish WAL snapshot: %w", err)
+	}
 	return nil
 }
 
@@ -72,31 +124,46 @@ func writeAtomicWALSnapshot(path string, data []byte) error {
 func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 	w.entries = nil
 	w.sequence = 0
-	data, err := os.ReadFile(w.path+".snapshot")
+
+	data, err := os.ReadFile(w.path + ".snapshot")
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) { return nil }
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return fmt.Errorf("govba: read WAL snapshot: %w", err)
 	}
 	var envelope hostArgumentTransactionRegistryWALSnapshotEnvelope
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&envelope); err != nil { return fmt.Errorf("%w: decode WAL snapshot: %v", ErrHostArgumentTransactionWALCorrupt, err) }
+	if err := decoder.Decode(&envelope); err != nil {
+		return fmt.Errorf("%w: decode WAL snapshot: %v", ErrHostArgumentTransactionWALCorrupt, err)
+	}
 	if envelope.Version != hostArgumentTransactionRegistryWALSnapshotVersion ||
 		crc32.ChecksumIEEE(envelope.Payload) != envelope.Checksum {
 		return fmt.Errorf("%w: invalid WAL snapshot version or checksum", ErrHostArgumentTransactionWALCorrupt)
 	}
+
 	var payload hostArgumentTransactionRegistryWALSnapshotPayload
 	payloadDecoder := json.NewDecoder(bytes.NewReader(envelope.Payload))
 	payloadDecoder.DisallowUnknownFields()
-	if err := payloadDecoder.Decode(&payload); err != nil { return fmt.Errorf("%w: decode WAL snapshot payload: %v", ErrHostArgumentTransactionWALCorrupt, err) }
-	if uint64(len(payload.Entries)) != payload.LastSequence { return fmt.Errorf("%w: snapshot sequence/count mismatch", ErrHostArgumentTransactionWALCorrupt) }
-	for i, entry := range payload.Entries {
-		if entry.Sequence != uint64(i+1) { return fmt.Errorf("%w: non-contiguous snapshot sequence", ErrHostArgumentTransactionWALCorrupt) }
-		if err := ValidateHostArgumentTransactionRegistryRecord(entry.Record); err != nil { return fmt.Errorf("%w: invalid snapshot record: %v", ErrHostArgumentTransactionWALCorrupt, err) }
+	if err := payloadDecoder.Decode(&payload); err != nil {
+		return fmt.Errorf("%w: decode WAL snapshot payload: %v", ErrHostArgumentTransactionWALCorrupt, err)
 	}
-	if err := ValidateHostArgumentTransactionRegistryWALEntries(payload.Entries); err != nil { return fmt.Errorf("%w: invalid snapshot history: %v", ErrHostArgumentTransactionWALCorrupt, err) }
+	if uint64(len(payload.Entries)) != payload.LastSequence {
+		return fmt.Errorf("%w: snapshot sequence/count mismatch", ErrHostArgumentTransactionWALCorrupt)
+	}
+	for i, entry := range payload.Entries {
+		if entry.Sequence != uint64(i+1) {
+			return fmt.Errorf("%w: non-contiguous snapshot sequence", ErrHostArgumentTransactionWALCorrupt)
+		}
+		if err := ValidateHostArgumentTransactionRegistryRecord(entry.Record); err != nil {
+			return fmt.Errorf("%w: invalid snapshot record: %v", ErrHostArgumentTransactionWALCorrupt, err)
+		}
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALEntries(payload.Entries); err != nil {
+		return fmt.Errorf("%w: invalid snapshot history: %v", ErrHostArgumentTransactionWALCorrupt, err)
+	}
 	w.entries = append([]HostArgumentTransactionRegistryWALEntry(nil), payload.Entries...)
 	w.sequence = payload.LastSequence
 	return nil
 }
-
