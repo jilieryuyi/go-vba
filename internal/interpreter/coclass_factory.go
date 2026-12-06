@@ -35,6 +35,16 @@ type CoClassActivation struct {
 	SourceInterfaces        []CoClassInterfaceIdentity
 }
 
+// clone returns an activation snapshot whose slices do not alias the
+// registry's validation metadata. Host factories are external code and may
+// retain or mutate the snapshot they receive.
+func (activation CoClassActivation) clone() CoClassActivation {
+	clone := activation
+	clone.ImplementedInterfaces = append([]CoClassInterfaceIdentity(nil), activation.ImplementedInterfaces...)
+	clone.SourceInterfaces = append([]CoClassInterfaceIdentity(nil), activation.SourceInterfaces...)
+	return clone
+}
+
 // RegisterTypeLibraryCoClassFactory registers a validated CoClass under its
 // VBA type name, CLSID, and optional ProgID. New expressions can use the type
 // name or CLSID; CreateObject-style adapters can resolve a ProgID using the
@@ -204,7 +214,7 @@ func (c *EvaluationContext) RegisterTypeLibraryCoClassFactory(
 	}
 
 	boundFactory := func() (runtime.Object, error) {
-		object, err := factory(activation)
+		object, err := factory(activation.clone())
 		if err != nil || object == nil {
 			return object, err
 		}
