@@ -13700,3 +13700,15 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 提交：runtime `2bdf0995`；测试 `118676a8`；开发记录 `c6cc7155`。
 - 尚未执行 gofmt / go test / race / vet；本轮结果仍待真实 Runner 验证。
 - 下一步：执行 runtime ownership、interpreter LValue cleanup、indexed Property ByRef panic-unwind 测试，再跑全量测试、Race Detector 和 Vet。
+
+
+---
+
+## 2026-12-07 continuation — Retain 返回部分 Lease 时的回滚重试
+
+- 发现 `ObjectReferenceOwner.RetainObjectReference` 同时返回非空 Lease 和 error 时，旧实现立即 Close；若 Close 失败，Lease 脱离事务，无法通过 `PendingObjectReferenceCleanup` 重试。
+- 修复：把非空部分 Lease 纳入当前 `objectReferenceTransaction`，交由统一 rollback 释放；rollback 失败时随 pending cleanup 暴露，后续可 Retry。
+- 新增/扩展 `TestCloneOwnedObjectReferencesRetriesLeaseReturnedWithRetainError`，覆盖初次 Release 失败、errors.As 提取 pending、后续 Retry 成功、成功后不重复 Release。
+- 提交：runtime `f2105080`；测试 `1af762da`；devlog `db09b539`。
+- 尚未执行 gofmt / go test / race / vet；待检查本轮 Actions 执行证据。
+- 下一步：继续审查所有权事务的 panic 路径和 pending cleanup 的接管边界，确保部分 AddRef、panic、Release 错误均不会丢失 Lease。
