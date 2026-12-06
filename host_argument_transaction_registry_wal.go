@@ -104,6 +104,19 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 	if w.poisoned {
 		return 0, ErrHostArgumentTransactionWALPoisoned
 	}
+	// Another WAL instance for this path may have appended since this
+	// instance was opened. Refresh sequence and append position while holding
+	// the shared process-local path lock.
+	w.entries = nil
+	w.sequence = 0
+	if err := w.replayAndRepairTail(); err != nil {
+		w.poisoned = true
+		return 0, err
+	}
+	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
+		w.poisoned = true
+		return 0, fmt.Errorf("govba: seek transaction WAL end: %w", err)
+	}
 	event := hostArgumentTransactionRegistryWALEvent{
 		Version: hostArgumentTransactionRegistryWALVersion,
 		Sequence: w.sequence + 1,
