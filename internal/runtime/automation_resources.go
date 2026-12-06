@@ -17,9 +17,16 @@ type AutomationResourceScope struct {
 	closed    bool
 	closing   bool
 	closeDone chan struct{}
+	closeAttempt *automationResourceScopeCloseAttempt
 	closeErr  error
 	activeUses int
 	useCond *sync.Cond
+}
+
+// automationResourceScopeCloseAttempt records one immutable close-pass result.
+type automationResourceScopeCloseAttempt struct {
+	done chan struct{}
+	err error
 }
 
 // AutomationResource represents one cleanup obligation. Close releases the
@@ -94,7 +101,7 @@ func (s *AutomationResourceScope) BeginUse() (func(), error) {
 // remain owned by the scope and are retried by a later Close call. Cleanup
 // errors are combined and do not prevent later resources from being released.
 // A recursive/concurrent call made while a close pass is active returns nil;
-// the active pass remains responsible for recording its cleanup result.
+// use WaitForClose when an external caller must observe that pass result.
 func (s *AutomationResourceScope) Close() error {
 	if s == nil {
 		return nil
@@ -115,6 +122,8 @@ func (s *AutomationResourceScope) Close() error {
 	s.closing = true
 	s.closeDone = make(chan struct{})
 	done := s.closeDone
+	attempt := &automationResourceScopeCloseAttempt{done: done}
+	s.closeAttempt = attempt
 	if s.useCond == nil {
 		s.useCond = sync.NewCond(&s.mu)
 	}
@@ -146,10 +155,33 @@ func (s *AutomationResourceScope) Close() error {
 	}
 	s.resources = append(pending, late...)
 	s.closeErr = result
+	attempt.err = result
 	s.closing = false
 	close(done)
 	s.mu.Unlock()
 	return result
+}
+
+
+// WaitForClose waits for the currently active Close pass and returns that
+// pass's cleanup result. If no pass is active, it returns the most recently
+// completed result (or nil if the scope has not been closed). It is intended
+// for external observers; cleanup callbacks must use Close, not WaitForClose,
+// because waiting from a callback would wait on the callback itself.
+func (s *AutomationResourceScope) WaitForClose() error {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	attempt := s.closeAttempt
+	if s.closing && attempt != nil {
+		s.mu.Unlock()
+		<-attempt.done
+		return attempt.err
+	}
+	err := s.closeErr
+	s.mu.Unlock()
+	return err
 }
 
 // runAutomationResourceCleanup turns a panicking native cleanup callback
