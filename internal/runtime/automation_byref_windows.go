@@ -35,6 +35,8 @@ type NativeAutomationByRefArgument struct {
 	initialDispatch *NativeAutomationDispatchReference
 	initialDispatchPointer uintptr
 	dispatchSynced bool
+	pendingDispatchValue *AutomationValue
+	pendingDispatchCellWritten bool
 	scope *AutomationResourceScope
 	writeback func(Variant) error
 }
@@ -227,24 +229,42 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 // Sync copies the native value back into the shared reference cell.
 func (argument *NativeAutomationByRefArgument) Sync() error {
 	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
-	if argument.base == AutomationVTDispatch && argument.dispatchSynced { return nil }
+
+	// A successful readNative for VT_DISPATCH transfers the callee's owned
+	// interface pointer out of the native cell. Keep that reference in Go
+	// until both the shared cell and any original-storage writeback succeed.
+	// Otherwise a failed cell/writeback operation would make a later Sync
+	// reread NULL and silently lose the interface value.
+	if argument.base == AutomationVTDispatch {
+		if argument.dispatchSynced { return nil }
+		if argument.pendingDispatchValue == nil {
+			value, err := argument.readNative()
+			if err != nil { return err }
+			argument.pendingDispatchValue = &value
+		}
+		value := *argument.pendingDispatchValue
+		if !argument.pendingDispatchCellWritten {
+			if err := argument.cell.Write(value); err != nil { return err }
+			argument.pendingDispatchCellWritten = true
+		}
+		if argument.writeback != nil {
+			converted, err := AutomationValueToVariant(value)
+			if err == nil { err = argument.writeback(converted) }
+			if err != nil { return err }
+		}
+		argument.pendingDispatchValue = nil
+		argument.pendingDispatchCellWritten = false
+		argument.dispatchSynced = true
+		return nil
+	}
+
 	value, err := argument.readNative()
 	if err != nil { return err }
-	if argument.base == AutomationVTDispatch { argument.dispatchSynced = true }
-	if err := argument.cell.Write(value); err != nil {
-		closeErr := closeNativeAutomationDispatchValue(value, argument.initialDispatch)
-		return errors.Join(err, closeErr)
-	}
+	if err := argument.cell.Write(value); err != nil { return err }
 	if argument.writeback != nil {
 		converted, err := AutomationValueToVariant(value)
 		if err == nil { err = argument.writeback(converted) }
-		if err != nil {
-			closeErr := closeNativeAutomationDispatchValue(value, argument.initialDispatch)
-			if value.VARTYPE == AutomationVTDispatch {
-				_ = argument.cell.Write(AutomationValue{VARTYPE:AutomationVTDispatch})
-			}
-			return errors.Join(err, closeErr)
-		}
+		if err != nil { return err }
 	}
 	return nil
 }
@@ -284,6 +304,14 @@ func (argument *NativeAutomationByRefArgument) clearVariantCell() error {
 
 func (argument *NativeAutomationByRefArgument) Close() error {
 	if argument == nil || argument.pointer == 0 { return nil }
+	if argument.pendingDispatchValue != nil {
+		if err := closeNativeAutomationDispatchValue(*argument.pendingDispatchValue, argument.initialDispatch); err != nil { return err }
+		if argument.pendingDispatchCellWritten {
+			if err := argument.cell.Write(AutomationValue{VARTYPE: AutomationVTDispatch}); err != nil { return err }
+		}
+		argument.pendingDispatchValue = nil
+		argument.pendingDispatchCellWritten = false
+	}
 	if err := procCoTaskMemFree.Find(); err != nil { return err }
 	if argument.base == (AutomationVTArray|AutomationVTVariant) {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
