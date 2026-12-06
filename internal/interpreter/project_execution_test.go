@@ -3404,3 +3404,103 @@ func TestNewReferencedClassInstanceRejectsMissingAliasAndPrivateModule(t *testin
 		t.Fatalf("unexposed class error = %v, want ErrMemberNotAccessible", err)
 	}
 }
+
+
+func TestNewReferencedClassInterfaceDispatchesInDeclaringProject(t *testing.T) {
+	ownerProject, err := project.New("ReferencedInterfaceOwner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerProject.GUID = "{REFERENCED-INTERFACE-OWNER}"
+	owner := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := owner.SetProjectIdentity(ownerProject.Identity()); err != nil {
+		t.Fatal(err)
+	}
+	exposed := []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}}
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IReader", Kind: ast.ClassModule,
+		Attributes: exposed,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
+		}},
+	}
+	if err := owner.RegisterClassModule(contract); err != nil {
+		t.Fatalf("register interface contract: %v", err)
+	}
+	implementation := &ast.Module{
+		Name: "Reader", Kind: ast.ClassModule,
+		Attributes: exposed,
+		Implements: []string{"IReader"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_IReader_Read",
+			ReturnType: longType,
+			Parameters: []*ast.Parameter{{Name: "offset", Type: longType, Passing: ast.ByVal}},
+			Body: parseStatementsForContext("_IReader_Read = offset + 40"),
+		}},
+	}
+	if err := owner.RegisterClassModule(implementation); err != nil {
+		t.Fatalf("register implementation: %v", err)
+	}
+
+	bridge := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := bridge.RegisterProjectReference("OwnerAlias", owner); err != nil {
+		t.Fatal(err)
+	}
+	consumer := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := consumer.RegisterProjectReference("BridgeAlias", bridge); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := consumer.NewReferencedClassInterface(
+		[]string{"BridgeAlias", "OwnerAlias"}, "Reader", "IReader",
+	)
+	if err != nil {
+		t.Fatalf("create referenced interface view: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, ok := object.(*classInterfaceView)
+	if !ok {
+		t.Fatalf("referenced interface value = %T, want *classInterfaceView", object)
+	}
+	if view.instance.context != owner {
+		t.Fatal("interface view lost the declaring project's execution context")
+	}
+	if view.VBATypeIdentity() != classDefinitionIdentityKey(ownerProject.Identity(), "Reader") {
+		t.Fatalf("interface view type identity = %q", view.VBATypeIdentity())
+	}
+	result, err := view.InvokeMember("Read", []runtime.Variant{runtime.IntegerValue(2)})
+	if err != nil {
+		t.Fatalf("invoke referenced interface member: %v", err)
+	}
+	if got, _ := result.Int64(); got != 42 {
+		t.Fatalf("IReader.Read(2) = %d, want 42", got)
+	}
+}
+
+func TestNewReferencedClassInterfaceRejectsUnimplementedOrHiddenContract(t *testing.T) {
+	owner := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := owner.RegisterClassModule(&ast.Module{
+		Name: "IHidden", Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.RegisterClassModule(&ast.Module{
+		Name: "Plain", Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := caller.NewReferencedClassInterface([]string{"Lib"}, "Plain", "IHidden"); !errors.Is(err, ErrMemberNotAccessible) {
+		t.Fatalf("hidden interface error = %v, want ErrMemberNotAccessible", err)
+	}
+}
