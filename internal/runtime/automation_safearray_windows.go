@@ -172,7 +172,7 @@ func readNativeSafeArrayBounds(pointer uintptr) ([]ArrayBound, error) {
 	if pointer == 0 {
 		return nil, fmt.Errorf("nil SAFEARRAY pointer")
 	}
-	dims, _, _ := safeArrayGetDimCall(pointer)
+	dims, _ := safeArrayGetDimCall(pointer)
 	if dims == 0 {
 		return nil, fmt.Errorf("SafeArrayGetDim returned zero")
 	}
