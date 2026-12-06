@@ -978,7 +978,7 @@ func TestNativeIDispatchInvokeFixtureReleasesSafeArrayWhenCallerWritebackFails(t
 
 // An unsupported result VARTYPE must still be cleared by the Invoke scope.
 // VT_DISPATCH currently fails conversion, but its AddRef must not leak.
-func TestNativeIDispatchInvokeFixtureClearsUnsupportedDispatchResult(t *testing.T) {
+func TestNativeIDispatchInvokeFixtureReturnsOwnedDispatchReference(t *testing.T) {
 	resultObject := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}})
 	resultPointer := uintptr(unsafe.Pointer(resultObject))
 	defer nativeAutomationDispatchFixtureStates.Delete(resultPointer)
@@ -995,32 +995,46 @@ func TestNativeIDispatchInvokeFixtureClearsUnsupportedDispatchResult(t *testing.
 	if err != nil { t.Fatal(err) }
 
 	var scope AutomationResourceScope
-	_, invokeErr := serverReference.Invoke(AutomationInvokeCall{
+	got, invokeErr := serverReference.Invoke(AutomationInvokeCall{
 		DISPID:77, Flags:1,
 		Parameters:AutomationDispatchParameters{Arguments:[]DispatchArgument{}},
 	}, &scope)
-	if invokeErr == nil || !strings.Contains(invokeErr.Error(), "not yet supported") {
-		t.Fatalf("Invoke error = %v, want unsupported VT_DISPATCH result", invokeErr)
+	if invokeErr != nil {
+		t.Fatalf("Invoke VT_DISPATCH result: %v", invokeErr)
+	}
+	object, err := got.Object()
+	if err != nil { t.Fatalf("returned Variant.Object: %v", err) }
+	returnedReference, ok := object.(*NativeAutomationDispatchReference)
+	if !ok { t.Fatalf("returned object type = %T, want *NativeAutomationDispatchReference", object) }
+	if returnedReference.Pointer() != resultPointer {
+		t.Fatalf("returned IDispatch pointer=%#x, want %#x", returnedReference.Pointer(), resultPointer)
 	}
 	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
-	if resultObject.references != 3 {
-		t.Fatalf("result references before scope close = %d, want 3 (fixture, wrapper, VARIANT result)", resultObject.references)
+	if resultObject.references != 4 {
+		t.Fatalf("result references before scope close = %d, want 4 (fixture, original wrapper, result VARIANT, returned wrapper)", resultObject.references)
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("close result scope: %v", err) }
+	if resultObject.references != 3 {
+		t.Fatalf("result references after scope close = %d, want 3 (fixture, original wrapper, returned wrapper)", resultObject.references)
+	}
+	if returnedReference.Pointer() == 0 {
+		t.Fatal("returned IDispatch reference became invalid when Invoke scope closed")
+	}
+	if err := returnedReference.Close(); err != nil { t.Fatalf("close returned IDispatch: %v", err) }
 	if resultObject.references != 2 {
-		t.Fatalf("result references after scope close = %d, want 2 (fixture, wrapper)", resultObject.references)
+		t.Fatalf("result references after returned wrapper close = %d, want 2", resultObject.references)
 	}
 	if err := serverReference.Close(); err != nil { t.Fatal(err) }
 	if err := resultReference.Close(); err != nil { t.Fatal(err) }
 	if resultObject.references != 1 || serverObject.references != 1 {
 		t.Fatalf("final references = result:%d server:%d, want 1 each", resultObject.references, serverObject.references)
 	}
+	runtime.KeepAlive(returnedReference)
 	runtime.KeepAlive(serverReference)
 	runtime.KeepAlive(resultReference)
 	runtime.KeepAlive(serverObject)
 	runtime.KeepAlive(resultObject)
 }
-
 
 func TestNativeIDispatchInvokeClearsMalformedSafeArrayResultAfterElementDecodeFailure(t *testing.T) {
 	resultObject := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}})
