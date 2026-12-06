@@ -458,3 +458,89 @@ func TestHostTransactionSnapshotRemainsStableAcrossExternalWrite(t *testing.T) {
 		t.Fatalf("Close calls = %d, want 1", coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionReadSetValidationPreventsWriteSkew(t *testing.T) {
+	const (
+		leftID = "sheet1!A1"
+		rightID = "sheet1!B1"
+	)
+	coordinator := &concurrentContractCoordinator{
+		values: map[string]runtime.Variant{
+			leftID: runtime.Long(1),
+			rightID: runtime.Long(1),
+		},
+		versions: map[string]uint64{
+			leftID: 1,
+			rightID: 1,
+		},
+	}
+	left := runtime.HostArgumentTransactionLocation{Identity: leftID, Handle: "opaque:" + leftID}
+	right := runtime.HostArgumentTransactionLocation{Identity: rightID, Handle: "opaque:" + rightID}
+
+	// Both transactions read the same two-location snapshot. Each stages a
+	// write to a different location, reproducing the classic write-skew shape:
+	// if both commits succeed, the invariant (A1 != 0 || B1 != 0) is violated.
+	begin := func() *concurrentContractTransaction {
+		raw, err := coordinator.Begin(context.Background(), "workbook-1", []runtime.HostArgumentTransactionLocation{left, right})
+		if err != nil {
+			t.Fatalf("Begin: %v", err)
+		}
+		return raw.(*concurrentContractTransaction)
+	}
+	first, second := begin(), begin()
+	for name, tx := range map[string]*concurrentContractTransaction{"first": first, "second": second} {
+		for _, location := range []runtime.HostArgumentTransactionLocation{left, right} {
+			value, err := tx.Read(context.Background(), location)
+			if err != nil {
+				t.Fatalf("%s Read %s: %v", name, location.Identity, err)
+			}
+			got, err := value.Int64()
+			if err != nil || got != 1 {
+				t.Fatalf("%s snapshot %s = %d, err %v; want 1", name, location.Identity, got, err)
+			}
+		}
+	}
+	if err := first.Stage(context.Background(), left, runtime.Long(0)); err != nil {
+		t.Fatalf("first Stage: %v", err)
+	}
+	if err := second.Stage(context.Background(), right, runtime.Long(0)); err != nil {
+		t.Fatalf("second Stage: %v", err)
+	}
+
+	if err := first.Commit(context.Background()); err != nil {
+		t.Fatalf("first Commit: %v", err)
+	}
+	if err := second.Commit(context.Background()); !errors.Is(err, runtime.ErrHostArgumentTransactionConflict) {
+		t.Fatalf("second Commit error = %v, want read-set conflict", err)
+	}
+	if err := first.Close(); err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if err := second.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	leftValue, err := coordinator.values[leftID].Int64()
+	if err != nil {
+		t.Fatalf("read final A1: %v", err)
+	}
+	rightValue, err := coordinator.values[rightID].Int64()
+	if err != nil {
+		t.Fatalf("read final B1: %v", err)
+	}
+	if leftValue == 0 && rightValue == 0 {
+		t.Fatalf("write skew violated invariant: both locations became zero")
+	}
+	if leftValue != 0 || rightValue != 1 {
+		t.Fatalf("final values A1/B1 = %d/%d, want one atomic winner (0/1)", leftValue, rightValue)
+	}
+	if coordinator.versions[leftID] != 2 || coordinator.versions[rightID] != 1 {
+		t.Fatalf("final versions = A1:%d B1:%d, want A1:2 B1:1", coordinator.versions[leftID], coordinator.versions[rightID])
+	}
+	if coordinator.commitCalls != 1 || coordinator.closeCalls != 2 {
+		t.Fatalf("successful commits/closes = %d/%d, want 1/2", coordinator.commitCalls, coordinator.closeCalls)
+	}
+}
