@@ -1668,3 +1668,11 @@ Next:
 - This deliberately verifies that the host adapter receives the default metadata while the omitted argument remains Missing; it does not incorrectly substitute the default at the interpreter boundary.
 - Workflow lookup had not returned a run and no local test execution was performed. Keep this test marked unverified until Go 1.23 execution.
 - Next: exercise explicit Missing for a non-trailing Optional parameter and verify later positional arguments retain declaration-order slots; then test named arguments mixed with omitted optionals.
+
+
+## 2026-12-06 continuation — Optional argument holes
+
+- Added `TestExternalOptionalArgumentHolesPreserveFollowingArguments` (commit `a306186e`). It exercises an omitted first Optional `[in]` argument followed by `second=12`, once using a positional empty slot (`host.Combine(, 12)`) and once using a named argument (`host.Combine second:=12`).
+- The dispatch boundary is expected to retain both declaration-order slots, preserve Missing on the first, and preserve the supplied value and Named metadata on the second.
+- No local Go test execution was performed. Check CI, but distinguish runner/orchestration failures with no step logs from actual test results.
+- Next: broaden to mixed Optional/default/named calls and test argument-binding diagnostics for duplicate, unknown, and positional-after-named arguments.
