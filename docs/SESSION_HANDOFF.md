@@ -4377,3 +4377,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `84ee1a10`; devlog: `docs/DEVLOG_2026-12-07_NESTED_MIXED_COM_ROLLBACK.md` (commit `ae1dfd232482fee1bcb66e1e52a6755a50bd7354`).
 - This is regression coverage only; no production-code change. Windows/amd64 execution remains pending, and no test pass is claimed.
 
+
+
+## 2026-12-07 continuation — Host transaction nil Begin handle conformance
+
+- Added adapter regression coverage for three malformed coordinator outcomes: nil transaction without an error, nil transaction with an original Begin error, and a typed-nil transaction stored in the interface.
+- The tests lock down the boundary contract: nil handles are never exposed as usable transactions; a supplied Begin error remains discoverable with `errors.Is`; typed nil is rejected as `ErrInvalidHostArgumentTransaction`.
+- This is regression coverage of the existing `publicHostArgumentTransactionCoordinatorAdapter.Begin` guard, not a production-code change.
+- Test commits: `083566f857d64c02bb2a949673db86fd8f0a496b`, `186e07511fafe0c7e1ad2035453a5f594e6afd55`.
+- Devlog: `docs/DEVLOG_2026-12-07_HOST_TRANSACTION_NIL_BEGIN_HANDLE.md` (commit `3eff64107ca6c1f0eb5db739ca6847699c62f862`).
+- Verification is pending. No test pass is claimed until runner-backed formatting, Linux tests, race detector, vet, and Windows native Automation results are available.
