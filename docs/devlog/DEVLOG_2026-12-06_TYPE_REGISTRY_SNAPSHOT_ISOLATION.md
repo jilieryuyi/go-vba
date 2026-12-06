@@ -94,3 +94,17 @@ go test -race ./...
 补充提交：
 - `058911b` 整理 ProjectAnalysis 结果结构体格式。
 - `dc68e04` 扩展测试，验证普通变量声明的跨 Project 类型绑定。
+
+## 引用类型歧义的遮蔽语义
+
+进一步发现，引用项目内部若有多个同名公开类型，导入 Scope 之前会丢弃整个歧义组。类型解析随后继续向 Consumer 项目 Scope 回退，可能错误地选中 Consumer 自己的同名类型。现在导入 Scope 保留最高优先级引用项目的完整符号组，类型解析通过 `LookupAll` 识别歧义并返回 `ErrAmbiguousType`，不再回退到较低优先级作用域。
+
+新增 `TestAnalyzeProjectSemanticsPreservesAmbiguousImportedTypeOverLocalFallback`：引用库在两个模块分别声明公开 `Shared`，Consumer 自身也声明 `Shared`；从 Consumer 的 Main 模块解析必须得到歧义错误，不能静默绑定到 Consumer 的本地声明。
+
+另修复 `project_scopes.go` 中三处字面量转义制表符，恢复正常 Go 源码缩进。
+
+补充提交：
+- `d375705` 修复 ProjectScopes 源码中的转义制表符。
+- `0db5855` 保留引用导入中的完整同名符号组。
+- `b35c087` 类型解析遇到导入歧义时停止回退。
+- `12d0093` 增加跨 Project 类型歧义回归测试。
