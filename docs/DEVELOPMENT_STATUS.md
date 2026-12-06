@@ -1,3 +1,11 @@
+## 2026-12-06 continuation — On Error -1 compatibility note refinement
+
+- Follow-up formatting commit: `9000bb48`; compatibility note refined in `547b9c52`.
+- The note now distinguishes the Office VBA reference, the MS-VBAL grammar/runtime text, and VB.NET documentation. `On Error GoTo -1` remains an explicit differential-compatibility item; its policy behavior must be checked against real Office VBA rather than inferred from VB.NET.
+- GitHub Actions run `47630503927` again failed before exposing any job steps (`steps: []` on both Linux and Windows jobs). The new regression tests therefore remain unverified by CI.
+
+---
+
 ## 2026-12-06 continuation — distinguish On Error GoTo -1 and GoTo 0
 
 - Added `TestOnErrorGoToMinusOneClearsActiveErrorButPreservesHandlerPolicy` and `TestOnErrorGoToZeroDisablesHandlerPolicy` in commits `e931f1fd` and `c4925bb2`.
