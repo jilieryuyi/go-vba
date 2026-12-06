@@ -4002,3 +4002,9 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Extend same-name cross-library interface coverage beyond resolver selection into invokeRegisteredExternalMember.
 - [x] Assert the host receives the selected Type Library name and that interface's own DISPID, and that the returned Variant comes from the selected library dispatch.
 - [ ] Inspect the Go 1.23 CI failure. The run failed both jobs, but GitHub returned no step details and the job-log download endpoint returned BlobNotFound; determine whether the runner/workflow is failing before tests execute.
+
+
+## 2026-12-06 — Qualified dispatch metadata assertions
+
+- [x] Assert the identity-selected external invocation preserves canonical TypeIdentity, TypeName, MemberName, and InvokeKind in the outgoing DispatchRequest.
+- [ ] Restore actionable CI diagnostics: the prior failed jobs had runner_id=0, empty steps, and no artifacts, indicating failure before normal runner execution; confirm this with a fresh run before attributing failures to source code.
