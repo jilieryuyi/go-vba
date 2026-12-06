@@ -5552,3 +5552,62 @@ func TestExternalMixedByValSnapshotIsolatedFromRepeatedByRefAliases(t *testing.T
 		t.Fatalf("caller variable after aliased ByRef writes = %d, want 42", got)
 	}
 }
+
+
+type writeThenFailDispatchHost struct {
+	writeErr error
+}
+
+func (*writeThenFailDispatchHost) VBATypeName() string { return "IWriteThenFailWidget" }
+
+func (h *writeThenFailDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if len(request.Arguments) != 1 || request.Arguments[0].Reference == nil {
+		return runtime.Variant{}, errors.New("expected one ByRef argument")
+	}
+	if err := request.Arguments[0].Reference.Write(runtime.Long(99)); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Variant{}, h.writeErr
+}
+
+func TestExternalByRefWriteRemainsVisibleWhenHostReturnsError(t *testing.T) {
+	hostFailure := errors.New("host failed after mutating caller storage")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-BYREF-WRITE-THEN-FAIL}", Version: "1.0", LCID: "0"},
+		Name: "ExternalByRefWriteThenFail",
+		Types: []typelib.Type{{
+			Name: "IWriteThenFailWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Update", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{{
+					Name: "value", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true,
+				}},
+			}},
+		}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	host := &writeThenFailDispatchHost{writeErr: hostFailure}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("value", runtime.Long(5)); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.Execute(parseStatementsForContext("host.Update value"))
+	if err == nil {
+		t.Fatal("expected host invocation error after successful ByRef write")
+	}
+	if !errors.Is(err, hostFailure) && !strings.Contains(err.Error(), hostFailure.Error()) {
+		t.Fatalf("execution error = %v, want wrapped host error %q", err, hostFailure)
+	}
+	value, resolveErr := ctx.Resolve("value")
+	if resolveErr != nil {
+		t.Fatal(resolveErr)
+	}
+	if got, _ := value.Int64(); got != 99 {
+		t.Fatalf("caller variable after host error = %d, want successful immediate ByRef write 99", got)
+	}
+}
