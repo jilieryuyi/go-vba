@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — VT_BYREF owned snapshot 清理错误传播
+
+- 修复 `AutomationValue.Validate`：当 VT_BYREF 引用实现 owned snapshot 契约时，Read 返回的独立快照必须释放；原实现 defer 调用 CloseOwnedAutomationValue 却丢弃 Release 错误。现在校验错误与快照释放错误通过 `errors.Join` 一并返回，VARTYPE 不匹配分支同样执行清理。
+- 修复 `AutomationValueToVariant`：owned ByRef Read 产生的快照在 base VARTYPE 检查、递归 Validate 或转换失败时均释放；转换成功则将快照中的对象引用所有权交给返回 Variant，由调用方使用 `CloseAutomationVariantObjects` 释放。
+- 新增 `TestAutomationValueValidatePropagatesOwnedByRefSnapshotReleaseFailure`，验证 ByRef 校验不吞掉快照 Release 错误。
+- 新增 `TestAutomationValueToVariantClosesOwnedByRefSnapshotOnTypeMismatch`，验证类型不匹配时独立快照释放一次。
+- 代码提交：Validate `8a25a1df`；Validate 测试 `121d87bb`；转换清理 `82d8de08`；转换测试 `1c82ab58`。
+- 尚未运行 gofmt / go test / race / vet；需要后续在 Go 环境中验证新增代码。
+
+---
 ## 2026-12-07 continuation — 多个并发 Snapshot 的延迟释放验证
 
 - 新增 `TestAutomationOwnedValueCloseWaitsForAllConcurrentSnapshots`：两个 Clone/AddRef 回调同时阻塞时调用 owner.Close，验证源 COM 引用在两个快照均完成前不释放；最后一个 Snapshot 完成后源对象恰好释放一次，并分别关闭两个独立快照。
