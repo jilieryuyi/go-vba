@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — recursive duplicate ByRef aliases during error unwind
+
+- Added `TestRecursiveDuplicateByRefAliasesRemainSharedAcrossErrorUnwind` in commit `3e28d30e`.
+- The caller passes one storage cell to two ByRef formals in a three-level recursive call. Every activation mutates through both aliases; the deepest activation raises an unhandled error and the caller's Resume Next receives it.
+- Assertions cover shared alias visibility, all six writes (final value 33), caller continuation, preserved Err metadata, and restored procedure state.
+- Added `docs/DEVLOG_2026-12-06_RECURSIVE_DUPLICATE_BYREF_ALIAS_ERROR_UNWIND.md` in commit `252fe2a2`.
+- Validation pending: no local Go test was executed. Runner allocation and test steps must be visible before claiming CI success.
+
+---
+
 ## 2026-12-06 continuation — recursive ByRef writes survive forwarded errors
 
 - Added `TestRecursiveByRefMutationsSurviveForwardedErrorAndCallerResumeNext` in commits `03ca44ca` and `0d789e10`.
