@@ -12279,3 +12279,11 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - The test executes both `host.Fill()` and `host.Fill result` against a registered external member. It checks that omission is marshaled as Missing without a ByRef reference, while a supplied Optional [out] parameter is marshaled as an output slot with caller storage and the host's write of 42 reaches the VBA variable.
 - Commit: `b3f1b45b` (`test(interpreter): cover optional out dispatch writeback end to end`).
 - Workflow lookup for this commit has not yet returned a run. No local test execution was available in this workflow; treat the new test as unverified until Go 1.23 CI or a local run completes.
+
+
+## 2026-12-06 — Optional [in] default end-to-end test
+
+- Added `TestOptionalInDefaultExternalParameterEndToEnd` in `internal/interpreter/external_registry_test.go`.
+- The test registers an external `Echo` method with an Optional `[in] Long` parameter whose default is 7, executes `host.Echo()`, and asserts the outgoing slot remains `Missing` while preserving Optional/HasDefault metadata and the converted default value. This confirms the adapter receives enough information to apply Automation optional/default semantics rather than the interpreter silently substituting the default.
+- Commit: `24f63608` (`test(interpreter): cover omitted optional input default end to end`).
+- Workflow lookup had not yet returned a run, and no local Go test execution was performed. The test remains unverified pending Go 1.23 execution.
