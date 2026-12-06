@@ -3,7 +3,7 @@
 - Added With statement execution with a receiver stack; nested With blocks shadow and restore the previous receiver.
 - Leading-dot member reads, Let/Set assignments, and implicit member method calls now dispatch through the active receiver.
 - Resume continuation state now carries the active With receiver values; synthetic continuation blocks restore them while replaying the nested tail. Repeated faults in a resumed block reattach the current With stack.
-- Added tests for member reads/writes, nested receiver restoration, implicit method calls, stack cleanup after errors, and Resume Next inside With.
+- Added tests for member reads/writes, nested receiver restoration, implicit method calls, stack cleanup after errors, Resume Next inside With, and repeated faults during resumed With continuations.
 - Current limitation: implicit With assignment to UDT fields is explicitly rejected; UDT storage-cell identity needs a separate design. With receiver preservation across every possible loop-continuation shape still requires broader test coverage.
 - GitHub Actions continues to fail before allocating a runner (runner_id=0, no steps); the tests are committed but not yet executed.
 
