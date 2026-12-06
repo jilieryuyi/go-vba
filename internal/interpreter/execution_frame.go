@@ -25,14 +25,14 @@ type executionFrame struct {
 	resumeState       *resumeExecutionState
 }
 
-func cloneGoSubReturnFrames(frames []goSubReturnFrame) []goSubReturnFrame {
+// cloneStatementSlice isolates the mutable slice backing array while keeping\n// AST nodes shared. Parsed AST nodes are treated as immutable during execution.\nfunc cloneStatementSlice(statements []ast.Statement) []ast.Statement {\n\tif len(statements) == 0 {\n\t\treturn nil\n\t}\n\tcloned := make([]ast.Statement, len(statements))\n\tcopy(cloned, statements)\n\treturn cloned\n}\n\nfunc cloneGoSubReturnFrames(frames []goSubReturnFrame) []goSubReturnFrame {
 	if len(frames) == 0 {
 		return nil
 	}
 	cloned := make([]goSubReturnFrame, len(frames))
 	for index, frame := range frames {
 		cloned[index] = goSubReturnFrame{
-			statements: append([]ast.Statement(nil), frame.statements...),
+			statements: cloneStatementSlice(frame.statements),
 			labels:     cloneStatementLabels(frame.labels),
 			pc:         frame.pc,
 		}
@@ -42,7 +42,7 @@ func cloneGoSubReturnFrames(frames []goSubReturnFrame) []goSubReturnFrame {
 
 func newExecutionFrame(statements []ast.Statement, inheritedGoSubFrames []goSubReturnFrame, resumeState *resumeExecutionState) *executionFrame {
 	return &executionFrame{
-		statements:       append([]ast.Statement(nil), statements...),
+		statements:       cloneStatementSlice(statements),
 		labels:           make(map[string]int),
 		goSubReturnStack: cloneGoSubReturnFrames(inheritedGoSubFrames),
 		resumeState:       resumeState,
