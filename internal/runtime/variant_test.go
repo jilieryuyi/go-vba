@@ -1438,9 +1438,9 @@ func TestCloneOwnedObjectReferencesRollsBackArrayDefaultWhenElementFails(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := array.SetArrayAt([]int64{0}, ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})); err != nil {
-		t.Fatal(err)
-	}
+	// Inject a failing native wrapper directly into storage: public assignment
+	// correctly rejects it before the aggregate clone operation is reached.
+	array.array[0] = ObjectValue(&failingCloneOwnedObject{state: state, err: retainErr})
 
 	_, err = CloneOwnedObjectReferences(array)
 	if !errors.Is(err, retainErr) {
