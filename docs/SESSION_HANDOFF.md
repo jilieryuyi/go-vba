@@ -1,3 +1,13 @@
+## 2026-12-06 continuation — ByRef panic unwind and repeated activation retry
+
+- Added nested array-element ByRef mutation followed by Host panic; asserts the completed write remains in caller storage and all procedure state unwinds.
+- Extended activation cleanup retry to two consecutive Release failures and verified the test expects a later Context.Close to finish cleanup.
+- Commits: `75cd5f98`, `ceb0daf4`, `b5f8a629`; devlog `docs/DEVLOG_2026-12-06_BYREF_PANIC_UNWIND_RETRY.md`.
+- Not execution-verified (Actions runner allocation failures).
+- Next: extend panic coverage to UDT fields and Host indexed-property l-values, with failed Release during unwind.
+
+---
+
 ## 2026-12-06 continuation — ByRef unwind review and array forwarding
 
 - Reviewed panic unwind and cleanup retry ordering. Retained procedure frames are retried before l-value snapshots and parent environments; ByRef remains a borrowed alias.
