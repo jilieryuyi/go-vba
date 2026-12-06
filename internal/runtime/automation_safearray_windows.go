@@ -18,8 +18,23 @@ var (
 	procSafeArrayGetDim     = oleaut32Variant.NewProc("SafeArrayGetDim")
 	procSafeArrayGetLBound  = oleaut32Variant.NewProc("SafeArrayGetLBound")
 	procSafeArrayGetUBound  = oleaut32Variant.NewProc("SafeArrayGetUBound")
-	safeArrayDestroyCall    = func(pointer uintptr) uintptr {
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
 		hr, _, _ := procSafeArrayDestroy.Call(pointer)
+		return hr
+	}
+	safeArrayGetDimCall = func(pointer uintptr) (uintptr, uintptr) {
+		return procSafeArrayGetDim.Call(pointer)
+	}
+	safeArrayGetLBoundCall = func(pointer uintptr, dimension uintptr, lower uintptr) uintptr {
+		hr, _, _ := procSafeArrayGetLBound.Call(pointer, dimension, lower)
+		return hr
+	}
+	safeArrayGetUBoundCall = func(pointer uintptr, dimension uintptr, upper uintptr) uintptr {
+		hr, _, _ := procSafeArrayGetUBound.Call(pointer, dimension, upper)
+		return hr
+	}
+	safeArrayGetElementCall = func(pointer uintptr, indices uintptr, value uintptr) uintptr {
+		hr, _, _ := procSafeArrayGetElement.Call(pointer, indices, value)
 		return hr
 	}
 )
@@ -151,27 +166,49 @@ func (array *NativeAutomationSafeArray) Pointer() uintptr {
 	return array.pointer
 }
 
+// readNativeSafeArrayBounds returns bounds in the portable model's dimension
+// order. SAFEARRAY APIs number dimensions from the rightmost dimension.
+func readNativeSafeArrayBounds(pointer uintptr) ([]ArrayBound, error) {
+	if pointer == 0 {
+		return nil, fmt.Errorf("nil SAFEARRAY pointer")
+	}
+	dims, _, _ := safeArrayGetDimCall(pointer)
+	if dims == 0 {
+		return nil, fmt.Errorf("SafeArrayGetDim returned zero")
+	}
+	bounds := make([]ArrayBound, int(dims))
+	for dimension := uint32(1); dimension <= uint32(dims); dimension++ {
+		var lower, upper int32
+		hr1 := safeArrayGetLBoundCall(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&lower)))
+		if int32(uint32(hr1)) < 0 {
+			return nil, fmt.Errorf("SafeArrayGetLBound dimension %d failed with HRESULT %#x", dimension, uint32(hr1))
+		}
+		hr2 := safeArrayGetUBoundCall(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&upper)))
+		if int32(uint32(hr2)) < 0 {
+			return nil, fmt.Errorf("SafeArrayGetUBound dimension %d failed with HRESULT %#x", dimension, uint32(hr2))
+		}
+		if upper < lower {
+			return nil, fmt.Errorf("SAFEARRAY dimension %d has invalid bounds %d..%d", dimension, lower, upper)
+		}
+		bounds[len(bounds)-int(dimension)] = ArrayBound{Lower: int64(lower), Upper: int64(upper)}
+	}
+	return bounds, nil
+}
+
 // Len returns the total number of elements represented by the SAFEARRAY.
+// It returns zero when the native descriptor cannot be read or its size
+// cannot be represented by the current Go architecture.
 func (array *NativeAutomationSafeArray) Len() int {
 	if array == nil || array.pointer == 0 || array.closed {
 		return 0
 	}
-	dims, _, _ := procSafeArrayGetDim.Call(array.pointer)
-	if dims == 0 {
+	bounds, err := readNativeSafeArrayBounds(array.pointer)
+	if err != nil {
 		return 0
 	}
-	total := uint64(1)
-	for dimension := uint32(1); dimension <= uint32(dims); dimension++ {
-		var lower, upper int32
-		hr1, _, _ := procSafeArrayGetLBound.Call(array.pointer, uintptr(dimension), uintptr(unsafe.Pointer(&lower)))
-		hr2, _, _ := procSafeArrayGetUBound.Call(array.pointer, uintptr(dimension), uintptr(unsafe.Pointer(&upper)))
-		if int32(uint32(hr1)) < 0 || int32(uint32(hr2)) < 0 || upper < lower {
-			return 0
-		}
-		total *= uint64(int64(upper)-int64(lower)+1)
-		if total > uint64(^uint(0)>>1) {
-			return 0
-		}
+	total, err := arrayElementCount(bounds)
+	if err != nil || total > int64(^uint(0)>>1) {
+		return 0
 	}
 	return int(total)
 }
@@ -181,26 +218,24 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 	if array == nil || array.closed || array.pointer == 0 {
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
-	if flatIndex < 0 || flatIndex >= array.Len() {
-		return AutomationValue{}, fmt.Errorf("SAFEARRAY element index %d is out of range", flatIndex)
+	bounds, err := readNativeSafeArrayBounds(array.pointer)
+	if err != nil {
+		return AutomationValue{}, err
 	}
-	// Recover COM index order from the SAFEARRAY's lower/upper bounds.
-	dims, _, _ := procSafeArrayGetDim.Call(array.pointer)
-	bounds := make([]ArrayBound, int(dims))
-	for dimension := uint32(1); dimension <= uint32(dims); dimension++ {
-		var lower, upper int32
-		hr1, _, _ := procSafeArrayGetLBound.Call(array.pointer, uintptr(dimension), uintptr(unsafe.Pointer(&lower)))
-		hr2, _, _ := procSafeArrayGetUBound.Call(array.pointer, uintptr(dimension), uintptr(unsafe.Pointer(&upper)))
-		if int32(uint32(hr1)) < 0 || int32(uint32(hr2)) < 0 {
-			return AutomationValue{}, fmt.Errorf("read SAFEARRAY bounds failed")
-		}
-		bounds[len(bounds)-int(dimension)] = ArrayBound{Lower:int64(lower),Upper:int64(upper)}
+	total, err := arrayElementCount(bounds)
+	if err != nil {
+		return AutomationValue{}, fmt.Errorf("invalid SAFEARRAY bounds: %w", err)
+	}
+	if flatIndex < 0 || int64(flatIndex) >= total {
+		return AutomationValue{}, fmt.Errorf("SAFEARRAY element index %d is out of range", flatIndex)
 	}
 	indices := safeArrayIndices(flatIndex, bounds)
 	var native nativeVARIANTARGLayout
-	hr, _, _ := procSafeArrayGetElement.Call(array.pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
+	hr := safeArrayGetElementCall(array.pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
 	runtime.KeepAlive(indices)
 	if int32(uint32(hr)) < 0 {
+		// SafeArrayGetElement did not produce an owned VARIANT on failure;
+		// do not call VariantClear on this uninitialized output buffer.
 		return AutomationValue{}, fmt.Errorf("SafeArrayGetElement failed with HRESULT %#x", uint32(hr))
 	}
 	value, decodeErr := automationValueFromNativeVariant(&native)
@@ -209,9 +244,6 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 	if int32(uint32(clearHR)) < 0 {
 		clearErr = fmt.Errorf("VariantClear SAFEARRAY element failed with HRESULT %#x", uint32(clearHR))
 	}
-	// Decoding and releasing the temporary VARIANT are independent obligations.
-	// Preserve both failures so callers can diagnose malformed elements without
-	// losing evidence that native cleanup also failed.
 	if decodeErr != nil || clearErr != nil {
 		return AutomationValue{}, errors.Join(decodeErr, clearErr)
 	}
