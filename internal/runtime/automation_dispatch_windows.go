@@ -252,7 +252,7 @@ func zeroAutomationByRefVariant(base AutomationVARTYPE) (Variant, error) {
 		return UnallocatedArrayWithDefault(Empty()), nil
 	case AutomationVTBSTR:
 		return String(""), nil
-	case AutomationVTDispatch:
+	case AutomationVTDispatch, AutomationVTUnknown:
 		return Nothing(), nil
 	case AutomationVTI2:
 		return Integer(0), nil
