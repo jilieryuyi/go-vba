@@ -443,6 +443,9 @@ func (r *AutomationResource) TransferTo(target *AutomationResourceScope) error {
 		if source.closed || source.closing {
 			return errors.New("source Automation resource scope is closing or already closed")
 		}
+		if automationResourceHasDependencyLinksLocked(source, r) {
+			return errors.New("Automation resource with dependency links cannot be transferred independently")
+		}
 		found := false
 		for i, candidate := range source.resources {
 			if candidate == r {
@@ -474,13 +477,45 @@ func (r *AutomationResource) Disown() error {
 		r.mu.Unlock()
 		return errors.New("Automation resource is already closed, closing, or transferred")
 	}
+	owner := r.owner
+	if len(r.after) > 0 {
+		r.mu.Unlock()
+		return errors.New("Automation resource with dependencies cannot be disowned independently")
+	}
+	if owner != nil {
+		owner.mu.Lock()
+		hasLinks := automationResourceHasDependencyLinksLocked(owner, r)
+		owner.mu.Unlock()
+		if hasLinks {
+			r.mu.Unlock()
+			return errors.New("Automation resource with dependency links cannot be disowned independently")
+		}
+	}
 	r.done = true
 	r.cleanup = nil
-	owner := r.owner
 	r.owner = nil
 	r.mu.Unlock()
 	detachAutomationResource(owner, r)
 	return nil
+}
+
+// automationResourceHasDependencyLinksLocked reports whether resource has
+// prerequisites or is a prerequisite of another resource in the scope.
+func automationResourceHasDependencyLinksLocked(scope *AutomationResourceScope, resource *AutomationResource) bool {
+	if len(resource.after) > 0 {
+		return true
+	}
+	for _, candidate := range scope.resources {
+		if candidate == resource {
+			continue
+		}
+		for _, dependency := range candidate.after {
+			if dependency == resource {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // detachAutomationResource removes a completed or disowned resource from an
