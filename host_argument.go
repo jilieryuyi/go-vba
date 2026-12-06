@@ -17,6 +17,10 @@ import (
 // Host procedure invocation.
 var ErrHostArgumentInvocationReentrant = interpreter.ErrHostArgumentInvocationReentrant
 
+// ErrEvaluationContextCloseReentrant reports a recursive Close call made
+// from a resource-cleanup callback while the same context is already closing.
+var ErrEvaluationContextCloseReentrant = interpreter.ErrEvaluationContextCloseReentrant
+
 // HostArgumentReference exposes a host-owned value to a VBA ByRef parameter.
 // Read and Write must address the same logical storage location.
 type HostArgumentReference interface {
