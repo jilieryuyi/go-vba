@@ -153,6 +153,7 @@ type EvaluationContext struct {
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
 	resumeState              resumeExecutionState
+	activeGoSubCursor        *goSubFrameCursor
 	executeDepth             int
 	procedures               map[string]*ast.ProcedureDeclaration
 	procedureModules         map[string]*moduleRuntime
@@ -847,7 +848,7 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
 		receiverCell, _ = c.resolveLValue(statement.Receiver)
 	}
 	err = c.withWithContext([]runtime.Variant{receiver.Clone()}, []*variable{receiverCell}, func() error {
-		bodyErr := c.Execute(statement.Body)
+		bodyErr := c.executeNested(statement.Body)
 		var continuation *resumeContinuationError
 		if errors.As(bodyErr, &continuation) {
 			continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
@@ -3289,22 +3290,22 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 				return err
 			}
 			if matched {
-				return c.Execute(branch.Body)
+				return c.executeNested(branch.Body)
 			}
 		}
-		return c.Execute(node.ElseBody)
+		return c.executeNested(node.ElseBody)
 	case *ast.SelectStatement:
 		return c.executeSelect(node)
 	case *ast.WithStatement:
 		return c.executeWith(node)
 	case *ast.ForStatement:
-		return c.executeFor(node)
+		return c.executeForWithGoSubCursor(node, c.activeGoSubCursor)
 	case *ast.DoStatement:
-		return c.executeDo(node)
+		return c.executeDoWithGoSubCursor(node, c.activeGoSubCursor)
 	case *ast.WhileStatement:
-		return c.executeWhile(node)
+		return c.executeWhileWithGoSubCursor(node, c.activeGoSubCursor)
 	case *ast.ForEachStatement:
-		return c.executeForEach(node)
+		return c.executeForEachWithGoSubCursor(node, c.activeGoSubCursor)
 	case *ast.RaiseEventStatement:
 		return c.executeRaiseEvent(node)
 	case *ast.ReDimStatement:
@@ -4330,6 +4331,10 @@ func (c *EvaluationContext) executeCloseFile(statement *ast.CloseFileStatement) 
 }
 
 func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
+	return c.executeForWithGoSubCursor(statement, c.activeGoSubCursor)
+}
+
+func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatement, cursor *goSubFrameCursor) error {
 	if statement == nil || statement.From == nil || statement.To == nil {
 		return ErrUnsupportedStatement
 	}
@@ -4418,7 +4423,7 @@ func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 				return nil
 			}
 
-			bodyErr := c.Execute(statement.Body)
+			bodyErr := c.executeNested(statement.Body)
 			if bodyErr != nil {
 				var signal *controlFlowSignal
 				if errors.As(bodyErr, &signal) && signal.target == ast.ExitFor {
@@ -4459,6 +4464,10 @@ func (c *EvaluationContext) executeFor(statement *ast.ForStatement) error {
 }
 
 func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) error {
+	return c.executeForEachWithGoSubCursor(statement, c.activeGoSubCursor)
+}
+
+func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEachStatement, cursor *goSubFrameCursor) error {
 	if statement == nil || statement.Collection == nil || strings.TrimSpace(statement.Variable) == "" {
 		return ErrUnsupportedStatement
 	}
@@ -4519,7 +4528,7 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 			if assignErr := c.assignForEachValue(statement.Variable, element); assignErr != nil {
 				return assignErr
 			}
-			bodyErr := c.Execute(statement.Body)
+			bodyErr := c.executeNested(statement.Body)
 			if bodyErr == nil {
 				continue
 			}
@@ -4555,7 +4564,7 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 }
 
 func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, error) {
-	if err := c.Execute(body); err != nil {
+	if err := c.executeNested(body); err != nil {
 		var signal *controlFlowSignal
 		if errors.As(err, &signal) && signal.target == ast.ExitFor {
 			return true, nil
@@ -4876,11 +4885,11 @@ func (c *EvaluationContext) executeSelect(statement *ast.SelectStatement) error 
 				return matchErr
 			}
 			if matched {
-				return c.Execute(clause.Body)
+				return c.executeNested(clause.Body)
 			}
 		}
 	}
-	return c.Execute(elseBody)
+	return c.executeNested(elseBody)
 }
 
 func (c *EvaluationContext) matchCaseTest(selector runtime.Variant, test *ast.CaseTestExpression, mode runtime.CompareMode) (bool, error) {
@@ -4961,23 +4970,30 @@ func caseComparisonOperator(kind token.Kind) (runtime.ComparisonOperator, error)
 }
 
 func (c *EvaluationContext) Execute(statements []ast.Statement) error {
-	return c.executeWithGoSubFrames(statements, nil)
+	return c.executeWithGoSubFrames(statements, &goSubFrameCursor{})
+}
+
+// executeNested runs a structural child block in a separate statement frame
+// while explicitly carrying the current execution's GoSub return stack.
+// Public Execute calls remain isolated and always start with an empty cursor.
+func (c *EvaluationContext) executeNested(statements []ast.Statement) error {
+	return c.executeWithGoSubFrames(statements, c.activeGoSubCursor)
 }
 
 // executeWithGoSubFrames starts an isolated statement execution and explicitly
 // seeds only that execution frame with a suspended GoSub return stack. Ordinary
 // nested Execute calls never consume another continuation's return addresses.
 func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, cursor *goSubFrameCursor) error {
-	var inheritedGoSubFrames []goSubReturnFrame
-	if cursor != nil {
-		inheritedGoSubFrames = cursor.frames
+	if cursor == nil {
+		cursor = &goSubFrameCursor{}
 	}
-	frame := newExecutionFrame(statements, inheritedGoSubFrames, &c.resumeState)
+	previousCursor := c.activeGoSubCursor
+	c.activeGoSubCursor = cursor
+	frame := newExecutionFrame(statements, cursor.frames, &c.resumeState)
 	c.executeDepth++
 	defer func() {
-		if cursor != nil {
-			cursor.frames = append([]goSubReturnFrame(nil), frame.goSubReturnStack...)
-		}
+		cursor.frames = append([]goSubReturnFrame(nil), frame.goSubReturnStack...)
+		c.activeGoSubCursor = previousCursor
 		c.executeDepth--
 	}()
 	if err := frame.indexLabels(); err != nil {
