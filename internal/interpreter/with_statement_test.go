@@ -221,3 +221,49 @@ func TestWithInvokesImplicitMemberMethods(t *testing.T) {
 		t.Fatalf("result = %v, %v; want 42", result, valueErr)
 	}
 }
+
+func TestWithRepeatedResumeNextFaultRetainsReceiverStack(t *testing.T) {
+	object := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(1)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"target": runtime.ObjectValue(object),
+		"errorsSeen": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"With target\n" +
+			"  missingWithFirstFault = 1\n" +
+			"  missingWithSecondFault = 2\n" +
+			"  .Value = .Value + 9\n" +
+			"End With\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"errorsSeen = errorsSeen + 1\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("repeated Resume Next faults inside With: %v", err)
+	}
+	value, err := object.ReadMember("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 10 {
+		t.Fatalf("target.Value = %v, %v; want 10", value, valueErr)
+	}
+	errorsSeen, err := ctx.Resolve("errorsSeen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := errorsSeen.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("errorsSeen = %v, %v; want 2", errorsSeen, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With receiver stack leaked %d entries after repeated Resume Next", len(ctx.withStack))
+	}
+}
