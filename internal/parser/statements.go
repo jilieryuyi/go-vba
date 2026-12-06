@@ -164,6 +164,10 @@ func (p *Parser) parseStatement() ast.Statement {
 			return p.parseResumeStatement()
 		case "goto":
 			return p.parseGoToStatement()
+		case "gosub":
+			return p.parseGoSubStatement()
+		case "return":
+			return p.parseReturnStatement()
 		case "raiseevent":
 			return p.parseRaiseEventStatement()
 		case "redim":
@@ -1007,6 +1011,25 @@ func (p *Parser) parseResumeStatement() ast.Statement {
 		Mode:     mode,
 		Label:    label,
 	}
+}
+
+func (p *Parser) parseGoSubStatement() ast.Statement {
+	start := p.advance()
+	label := p.peek()
+	if label.Kind != token.Identifier && label.Kind != token.IntegerLiteral {
+		p.errorAt(label, diagPAR108, "expected label after GoSub")
+		return nil
+	}
+	p.advance()
+	return &ast.GoSubStatement{
+		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: label.Span.End}},
+		Label: label.Lexeme,
+	}
+}
+
+func (p *Parser) parseReturnStatement() ast.Statement {
+	start := p.advance()
+	return &ast.ReturnStatement{NodeBase: ast.NodeBase{Span: start.Span}}
 }
 
 func (p *Parser) parseGoToStatement() ast.Statement {
