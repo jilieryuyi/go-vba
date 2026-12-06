@@ -175,7 +175,7 @@ func (fixture *automationOwnedObjectFixture) CloneAutomationObjectReference() (O
 		return nil, fmt.Errorf("fixture clone failure")
 	}
 	fixture.clones++
-	return &automationOwnedObjectFixture{}, nil
+	return &automationOwnedObjectFixture{failClose: fixture.failClose}, nil
 }
 
 func (fixture *automationOwnedObjectFixture) Close() error {
