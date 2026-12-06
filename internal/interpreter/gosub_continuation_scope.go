@@ -8,10 +8,10 @@ func (c *EvaluationContext) withPendingGoSubFrames(frames []goSubReturnFrame, ru
 	if c == nil || run == nil {
 		return ErrUnsupportedStatement
 	}
-	previous := c.pendingGoSubFrames
-	c.pendingGoSubFrames = append([]goSubReturnFrame(nil), frames...)
+	previous := c.resumeState.pendingGoSubFrames
+	c.resumeState.pendingGoSubFrames = append([]goSubReturnFrame(nil), frames...)
 	defer func() {
-		c.pendingGoSubFrames = previous
+		c.resumeState.pendingGoSubFrames = previous
 	}()
 	return run()
 }
