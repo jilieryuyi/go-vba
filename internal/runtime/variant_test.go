@@ -1721,3 +1721,32 @@ func TestDirectContainerCopySharesCleanupStateCreatedAtConstruction(t *testing.T
 		t.Fatalf("release attempts through pre-existing alias = %d, want 2", state.closes)
 	}
 }
+
+
+func TestArrayAssignmentProgressesWhilePendingCleanupKeepsFailing(t *testing.T) {
+	state := &retryCloseState{failuresRemaining:2}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:0}}, Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, ObjectValue(&retryCloseOwnedObject{state:state})); err != nil { t.Fatal(err) }
+	if err := array.SetElement(0, Nothing()); err == nil {
+		t.Fatal("first release attempt should fail")
+	}
+	// A second transient cleanup failure is reported, but must not prevent
+	// the requested replacement from being committed.
+	if err := array.SetElement(0, Long(42)); err == nil {
+		t.Fatal("second cleanup failure should remain observable")
+	}
+	value, err := array.Element(0)
+	if err != nil { t.Fatal(err) }
+	got, err := value.Int64()
+	if err != nil || got != 42 {
+		t.Fatalf("replacement value = %d, %v; want committed Long(42)", got, err)
+	}
+	// A later operation retries the pending release and can proceed normally.
+	if err := array.SetElement(0, Nothing()); err != nil {
+		t.Fatalf("assignment did not recover after cleanup retry: %v", err)
+	}
+	if state.closes != 3 {
+		t.Fatalf("release attempts = %d, want 3", state.closes)
+	}
+}
