@@ -3987,4 +3987,4 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - [x] Allow distinct same-named interface declarations from different Type Libraries to register in one atomic batch and in separate batches.
 - [x] Preserve every identity-scoped member binding while keeping the legacy name-only index deterministic and first-wins.
 - [x] Add regressions for same-batch and sequential registration, checking each identity resolves to its own library binding and the legacy fallback is not overwritten.
-- [ ] Run focused interpreter tests, full Go 1.23 tests, race tests, and vet on a functioning runner; current Actions status has no run/status records for the latest test commit.
+- [ ] Run focused interpreter tests, full Go 1.23 tests, race tests, and vet on a functioning runner; Actions Run 47590718662 failed in both jobs without step details or logs; verification remains blocked by unavailable runner diagnostics.
