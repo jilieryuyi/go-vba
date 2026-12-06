@@ -229,10 +229,15 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer == 0 { return AutomationValue{VARTYPE: AutomationVTUnknown}, nil }
-		if argument.initialUnknown != nil && pointer == argument.initialUnknownPointer {
-			if err := releaseNativeAutomationByRefUnknownCall(pointer); err != nil { return AutomationValue{}, err }
+		if argument.initialUnknownPointer != 0 && pointer == argument.initialUnknownPointer {
+			reference, err := AdoptNativeAutomationUnknownReference(pointer)
+			if err != nil {
+				if releaseErr := releaseNativeAutomationByRefUnknownCall(pointer); releaseErr != nil { return AutomationValue{}, errors.Join(err, releaseErr) }
+				binary.LittleEndian.PutUint64(bytes, 0)
+				return AutomationValue{}, err
+			}
 			binary.LittleEndian.PutUint64(bytes, 0)
-			return AutomationValue{VARTYPE: AutomationVTUnknown, Value: argument.initialUnknown}, nil
+			return AutomationValue{VARTYPE: AutomationVTUnknown, Value: reference}, nil
 		}
 		reference, err := AdoptNativeAutomationUnknownReference(pointer)
 		if err != nil {
@@ -249,10 +254,15 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer == 0 { return AutomationValue{VARTYPE:AutomationVTDispatch}, nil }
-		if argument.initialDispatch != nil && pointer == argument.initialDispatchPointer {
-			if err := releaseNativeAutomationDispatch(pointer); err != nil { return AutomationValue{}, err }
+		if argument.initialDispatchPointer != 0 && pointer == argument.initialDispatchPointer {
+			reference, err := AdoptNativeAutomationDispatchReference(pointer)
+			if err != nil {
+				if releaseErr := releaseNativeAutomationByRefDispatchCall(pointer); releaseErr != nil { return AutomationValue{}, errors.Join(err, releaseErr) }
+				binary.LittleEndian.PutUint64(bytes, 0)
+				return AutomationValue{}, err
+			}
 			binary.LittleEndian.PutUint64(bytes, 0)
-			return AutomationValue{VARTYPE:AutomationVTDispatch, Value:argument.initialDispatch}, nil
+			return AutomationValue{VARTYPE:AutomationVTDispatch, Value:reference}, nil
 		}
 		reference, err := AdoptNativeAutomationDispatchReference(pointer)
 		if err != nil {
