@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -159,11 +160,26 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		staged.readValue = nil
 		staged.writeValue = nil
 		staged.value = current.Clone()
-		if err := staged.assignValue(resized, ast.LetAssignment); err != nil {
-			return fmt.Errorf("ReDim %s: %w", targetName, err)
+		if assignErr := staged.assignValue(resized, ast.LetAssignment); assignErr != nil {
+			cleanupErr := errors.Join(
+				runtime.CloseOwnedObjectReferences(resized),
+				runtime.CloseOwnedObjectReferences(staged.value),
+			)
+			return fmt.Errorf("ReDim %s: %w", targetName, errors.Join(assignErr, cleanupErr))
+		}
+		// The staging cell and ReDim result each own independent references.
+		// The pending transaction stores a borrowed snapshot; release both
+		// temporary owners before moving on to the next target.
+		pendingValue := staged.value.Clone()
+		cleanupErr := errors.Join(
+			runtime.CloseOwnedObjectReferences(resized),
+			runtime.CloseOwnedObjectReferences(staged.value),
+		)
+		if cleanupErr != nil {
+			return fmt.Errorf("ReDim %s: release staged array references: %w", targetName, cleanupErr)
 		}
 		pending = append(pending, pendingResize{
-			cell: cell, name: targetName, previous: current, resized: staged.value.Clone(), rank: len(bounds),
+			cell: cell, name: targetName, previous: current, resized: pendingValue, rank: len(bounds),
 		})
 	}
 
