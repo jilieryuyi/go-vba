@@ -288,6 +288,13 @@ func (array *NativeAutomationSafeArray) Len() int {
 
 // Element copies one VARIANT element using row-major coordinates.
 func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue, error) {
+	return array.ElementWithScope(flatIndex, nil)
+}
+
+// ElementWithScope copies one VARIANT element and registers its temporary
+// native cleanup with scope. When scope is nil, cleanup is attempted locally
+// and retained by the SAFEARRAY if it fails.
+func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *AutomationResourceScope) (AutomationValue, error) {
 	if array == nil || array.closed || array.pointer == 0 {
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
@@ -311,22 +318,27 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 		// do not call VariantClear on this uninitialized output buffer.
 		return AutomationValue{}, fmt.Errorf("SafeArrayGetElement failed with HRESULT %#x", uint32(hr))
 	}
-	value, decodeErr := automationValueFromNativeVariant(&native)
-	temporaryScope := &AutomationResourceScope{}
-	resource, ownErr := temporaryScope.Own(func() error {
+
+	cleanupScope := scope
+	localScope := false
+	if cleanupScope == nil {
+		cleanupScope = &AutomationResourceScope{}
+		localScope = true
+	}
+	if _, ownErr := cleanupScope.Own(func() error {
 		return clearTemporaryNativeVariant(&native, "SAFEARRAY element")
-	})
-	if ownErr != nil {
-		return AutomationValue{}, errors.Join(decodeErr, ownErr, clearTemporaryNativeVariant(&native, "SAFEARRAY element"))
+	}); ownErr != nil {
+		return AutomationValue{}, errors.Join(ownErr, clearTemporaryNativeVariant(&native, "SAFEARRAY element"))
 	}
-	clearErr := resource.Close()
-	if clearErr != nil {
-		array.retainVariantCleanup(temporaryScope)
+	value, decodeErr := automationValueFromNativeVariantWithScope(&native, cleanupScope)
+	if localScope {
+		clearErr := cleanupScope.Close()
+		if clearErr != nil {
+			array.retainVariantCleanup(cleanupScope)
+		}
+		return value, errors.Join(decodeErr, clearErr)
 	}
-	if decodeErr != nil || clearErr != nil {
-		return AutomationValue{}, errors.Join(decodeErr, clearErr)
-	}
-	return value, nil
+	return value, decodeErr
 }
 
 // Close destroys the owned SAFEARRAY exactly once.
