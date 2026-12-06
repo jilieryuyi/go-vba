@@ -40,4 +40,4 @@ The interpreter's declared-Class lookup now prefers this semantic result. It loc
 
 The qualified New-Class bootstrap regression now declares both a module-level and a procedure-local variable with a two-hop project-qualified Class type, asserts both semantic bindings point to the owner project's identity, and executes New assignments. This closes the semantic-to-runtime identity handoff for these qualified Class declarations.
 
-The binding pass is intentionally scoped to explicit project-qualified type references. It is not yet a complete type checker for every VBA expression, inferred variable, or unqualified imported type.
+Unresolved or invalid qualified references are left unbound for the existing declaration-type diagnostic pass; they do not turn semantic analysis into an early construction error. The binding pass is intentionally scoped to explicit project-qualified type references. It is not yet a complete type checker for every VBA expression, inferred variable, or unqualified imported type.
