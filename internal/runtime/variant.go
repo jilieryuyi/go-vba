@@ -116,12 +116,11 @@ func (state *objectReferenceCleanupState) drain() error {
 	var result error
 	for i := len(state.pending)-1; i >= 0; i-- {
 		value := state.pending[i]
-		if err := CloseOwnedObjectReferences(value); err != nil {
+		if err := closeOwnedObjectReferencesInPlace(&value); err != nil {
 			remaining = append(remaining, value)
 			result = errors.Join(result, err)
 		}
 	}
-	// Preserve original acquisition order for the next retry.
 	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
 		remaining[left], remaining[right] = remaining[right], remaining[left]
 	}
@@ -1096,6 +1095,16 @@ func variantHasOwnedObjectReferences(value Variant) bool {
 // CloseOwnedObjectReferences releases native COM wrappers contained in a
 // Variant tree. It is a no-op for ordinary Host objects and scalar values.
 func CloseOwnedObjectReferences(value Variant) error {
+	return closeOwnedObjectReferencesInPlace(&value)
+}
+
+// closeOwnedObjectReferencesInPlace clears each successfully released leaf
+// from the supplied tree. Failed leaves retain their ownership metadata so a
+// deferred cleanup retry never releases already-closed siblings twice.
+func closeOwnedObjectReferencesInPlace(value *Variant) error {
+	if value == nil {
+		return nil
+	}
 	var result error
 	if value.cleanup != nil {
 		result = errors.Join(result, value.cleanup.drain())
@@ -1103,33 +1112,42 @@ func CloseOwnedObjectReferences(value Variant) error {
 	switch value.Kind() {
 	case ObjectKind:
 		object, err := value.Object()
-		if err != nil { return err }
+		if err != nil {
+			return errors.Join(result, err)
+		}
 		if value.objectLease != nil {
-			return value.objectLease.Close()
+			if err := value.objectLease.Close(); err != nil {
+				return errors.Join(result, err)
+			}
+			value.objectLease = nil
+			value.objectOwned = false
+			return result
 		}
 		if value.objectOwned {
 			if owned, ok := object.(interface{ Close() error }); ok {
-				return owned.Close()
+				if err := owned.Close(); err != nil {
+					return errors.Join(result, err)
+				}
 			}
+			value.objectOwned = false
 		}
 	case ArrayKind:
-		// Traverse storage directly: Elements/ArrayElementDefault return
-		// borrowed clones, which intentionally do not carry ownership leases.
 		for i := len(value.array)-1; i >= 0; i-- {
-			if closeErr := CloseOwnedObjectReferences(value.array[i]); closeErr != nil {
-				result = errors.Join(result, fmt.Errorf("close array element %d: %w", i, closeErr))
+			if err := closeOwnedObjectReferencesInPlace(&value.array[i]); err != nil {
+				result = errors.Join(result, fmt.Errorf("close array element %d: %w", i, err))
 			}
 		}
 		if value.arrayDefault != nil {
-			if closeErr := CloseOwnedObjectReferences(*value.arrayDefault); closeErr != nil {
-				result = errors.Join(result, fmt.Errorf("close array default: %w", closeErr))
+			if err := closeOwnedObjectReferencesInPlace(value.arrayDefault); err != nil {
+				result = errors.Join(result, fmt.Errorf("close array default: %w", err))
 			}
 		}
 	case UserDefinedKind:
 		for name, field := range value.fields {
-			if closeErr := CloseOwnedObjectReferences(field); closeErr != nil {
-				result = errors.Join(result, fmt.Errorf("close UDT field %s: %w", name, closeErr))
+			if err := closeOwnedObjectReferencesInPlace(&field); err != nil {
+				result = errors.Join(result, fmt.Errorf("close UDT field %s: %w", name, err))
 			}
+			value.fields[name] = field
 		}
 	}
 	return result
