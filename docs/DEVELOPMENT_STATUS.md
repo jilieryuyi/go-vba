@@ -14342,3 +14342,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added explicit conformance checks that Read/Stage/Commit/Rollback are rejected after successful Commit, Rollback, conflict, and Close; duplicate Close is rejected.
 - Test commits: `1f43707253b3951217fa95b94ce7ef616973cdb8`, `94f2bf05e7eefe13bfc0ce6de33b01957f77d92e`; devlog commit: `90c97080ded6fa57b892f828bd2b20fb584c0451`.
 - Test-only change; runner-backed checks are pending.
+
+
+## 2026-12-07 continuation — Commit returns context.Canceled
+
+- Added `TestHostProcedureDoesNotRollbackWhenCommitReturnsContextCanceled`.
+- The adapter reports `context.Canceled` from Commit while the invocation context remains live. The regression asserts Commit is terminal: Begin/Commit/Close each run once, Rollback is never called, the definite failed commit leaves Host storage unchanged, and `errors.Is(err, context.Canceled)` remains true.
+- Test commit: `fac5681baf5f43176276ded0cc55316005c76ac0`; devlog: `docs/DEVLOG_2026-12-07_CANCELED_COMMIT_TERMINAL.md` (commit `404ee0d1bdac965e8774e3154e1221ca8c2a5e75`).
+- Verification is pending an actually assigned runner. Do not report this test as executed or passing until job steps/logs are available.
