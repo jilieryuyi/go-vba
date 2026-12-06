@@ -35,10 +35,10 @@ func ComputeHostArgumentTransactionFingerprint(input HostArgumentTransactionFing
 	domain := strings.TrimSpace(input.DomainIdentity)
 	kind := strings.TrimSpace(input.OperationKind)
 	if coordinator == "" || domain == "" || kind == "" {
-		return "", fmt.Errorf("%w: coordinator, domain, and operation kind are required", ErrInvalidHostArgumentTransaction)
+		return "", fmt.Errorf("%w: coordinator, domain, and operation kind are required", ErrInvalidHostArgumentLocation)
 	}
 	if len(input.Locations) == 0 {
-		return "", fmt.Errorf("%w: at least one transaction location is required", ErrInvalidHostArgumentTransaction)
+		return "", fmt.Errorf("%w: at least one transaction location is required", ErrInvalidHostArgumentLocation)
 	}
 
 	identities := make([]string, 0, len(input.Locations))
@@ -46,7 +46,7 @@ func ComputeHostArgumentTransactionFingerprint(input HostArgumentTransactionFing
 	for _, location := range input.Locations {
 		identity := strings.TrimSpace(location.Identity())
 		if identity == "" || isNilInterface(location.Handle()) {
-			return "", fmt.Errorf("%w: every location requires an identity and opaque handle", ErrInvalidHostArgumentTransaction)
+			return "", fmt.Errorf("%w: every location requires an identity and opaque handle", ErrInvalidHostArgumentLocation)
 		}
 		if _, exists := seen[identity]; exists {
 			continue
