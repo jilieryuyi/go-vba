@@ -32,6 +32,12 @@ type automationResourceScopeCloseAttempt struct {
 // encountered a resource whose independent cleanup attempt is still active.
 var ErrAutomationResourceCleanupInProgress = errors.New("Automation resource cleanup is still in progress")
 
+// automationResourceCloseAttempt records one immutable resource cleanup result.
+type automationResourceCloseAttempt struct {
+	done chan struct{}
+	err  error
+}
+
 // AutomationResource represents one cleanup obligation. Close releases the
 // resource once; Disown transfers responsibility to another owner without
 // running the cleanup callback.
@@ -40,8 +46,8 @@ type AutomationResource struct {
 	cleanup   func() error
 	done      bool
 	closing   bool
-	closeDone chan struct{}
-	closeErr  error
+	closeAttempt *automationResourceCloseAttempt
+	closeErr     error
 }
 
 // Own registers a cleanup callback. A nil callback is rejected. If the scope
@@ -228,8 +234,8 @@ func (r *AutomationResource) Close() error {
 		return nil
 	}
 	r.closing = true
-	r.closeDone = make(chan struct{})
-	done := r.closeDone
+	attempt := &automationResourceCloseAttempt{done: make(chan struct{})}
+	r.closeAttempt = attempt
 	cleanup := r.cleanup
 	r.mu.Unlock()
 
@@ -237,12 +243,33 @@ func (r *AutomationResource) Close() error {
 
 	r.mu.Lock()
 	r.closeErr = err
+	attempt.err = err
 	if err == nil {
 		r.done = true
 		r.cleanup = nil
 	}
 	r.closing = false
-	close(done)
+	close(attempt.done)
+	r.mu.Unlock()
+	return err
+}
+
+// WaitForClose waits for the active cleanup attempt, if any, and returns that
+// attempt's immutable result. When no attempt is active, it returns the most
+// recently completed result. It is safe for external observers; cleanup
+// callbacks must not call it on the resource they are currently releasing.
+func (r *AutomationResource) WaitForClose() error {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	attempt := r.closeAttempt
+	if r.closing && attempt != nil {
+		r.mu.Unlock()
+		<-attempt.done
+		return attempt.err
+	}
+	err := r.closeErr
 	r.mu.Unlock()
 	return err
 }
