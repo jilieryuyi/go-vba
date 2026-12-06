@@ -12007,3 +12007,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added a regression registering same-named members on IAlpha and IBeta and confirming an IAlpha view resolves IAlpha's binding.
 - Commits: `b3f161b8`, `ddc8a547`; devlog: `docs/devlog/DEVLOG_2026-12-06_PROJECTED_INTERFACE_TYPE_IDENTITY.md`.
 - Verification pending: no local Go test/gofmt/vet result is confirmed.
+
+
+## 2026-12-06 — External interface inheritance dispatch
+
+- Added a multi-edge implemented-interface graph to external object metadata and breadth-first inherited-member lookup. Direct declarations take precedence and interface declaration order is preserved.
+- Added per-declaring-interface TypeIdentity matching for inherited members; projected interface views forward identity queries to the underlying host.
+- Added regression coverage for a derived dispatch interface implementing two base interfaces and resolving members declared on each.
+- Current limitation: registration rejects explicitly cross-library implemented-interface edges rather than resolving them by ambiguous type names; cross-library graph support remains follow-up work.
+- Commits: `acfb3b88`, `c221c328`, `1349cb01`, `eca695b5`, `8a41421a`; devlog: `docs/devlog/DEVLOG_2026-12-06_INTERFACE_INHERITANCE_DISPATCH.md`.
+- Verification pending: no local Go test/gofmt/vet result or completed CI execution is confirmed.
