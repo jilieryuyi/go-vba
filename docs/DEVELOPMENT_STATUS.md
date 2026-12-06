@@ -13334,3 +13334,14 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Added `docs/DEVLOG_2026-12-06_ENVIRONMENT_PARTIAL_CLEANUP.md` in commit `fbdff726`.
 - CI runs `47645813669` (test commit) and `47645828888` (documentation commit) both completed as failures with `runner_id=0` and `steps=[]` for Linux and Windows. No runner was allocated and no formatting, compilation, or Go test step is evidenced. This is an infrastructure/runner-startup result, not a test failure or pass.
 - Validation remains pending. Once a runner is available, run the focused regression, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+
+
+---
+
+## 2026-12-06 continuation — deterministic UDT object-reference teardown
+
+- Source review found that `closeOwnedObjectReferencesInPlace` released UDT fields by ranging over a Go map. This made COM/host Release callback order nondeterministic even though array and Environment cleanup have explicit ordering.
+- Commit `86231bb3` sorts UDT field names and releases them in descending lexical order, writing each partially cleaned field back so failed releases remain retryable.
+- Commit `53ff05d7` adds `TestCloseOwnedObjectReferencesUsesDeterministicReverseUDTFieldOrder`, covering three independently owned object references nested in a UDT.
+- Added `docs/DEVLOG_2026-12-06_DETERMINISTIC_UDT_CLEANUP.md`.
+- Validation is pending: no Go runner execution is confirmed for these commits. Run gofmt, the focused runtime regression, the complete test suite, race detector, and go vet before treating the change as verified.
