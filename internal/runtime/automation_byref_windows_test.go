@@ -497,3 +497,44 @@ func TestNativeAutomationByRefDispatchSyncRetriesWritebackWithoutLosingReference
 	if err := reference.Close(); err != nil { t.Fatal(err) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationByRefCloseDisposesPendingDispatchAfterWritebackFailure(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-dispatch-pending-close", AutomationValue{VARTYPE: AutomationVTDispatch})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDispatch)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	releases := 0
+	nativeCOMReleaseCall = func(uintptr, uintptr) { releases++ }
+	argument.SetWriteback(func(Variant) error { return fmt.Errorf("injected caller writeback failure") })
+	if err := argument.Sync(); err == nil {
+		t.Fatal("Sync succeeded despite injected caller writeback failure")
+	}
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	reference, ok := value.Value.(*NativeAutomationDispatchReference)
+	if !ok { t.Fatalf("cell dispatch value has type %T", value.Value) }
+	if reference.Pointer() != pointer { t.Fatalf("pending dispatch pointer = %#x, want %#x", reference.Pointer(), pointer) }
+
+	if err := argument.Close(); err != nil { t.Fatalf("Close with pending dispatch: %v", err) }
+	if reference.Pointer() != 0 { t.Fatalf("pending dispatch pointer after Close = %#x, want NULL", reference.Pointer()) }
+	value, _, err = cell.Read()
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE != AutomationVTDispatch || value.Value != nil {
+		t.Fatalf("cell after pending dispatch cleanup = %#v, want NULL VT_DISPATCH", value)
+	}
+	if releases != 1 { t.Fatalf("IUnknown::Release calls = %d, want 1", releases) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
