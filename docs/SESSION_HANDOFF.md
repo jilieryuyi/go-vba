@@ -1,3 +1,12 @@
+## 2026-12-06 continuation — named Resume restores nested GoSub return frames
+
+- Added `TestResumeLabelRestoresNestedGoSubReturnFrames` in commit `7e3f7571`; the test covers a two-level GoSub call chain whose inner target raises an error and whose procedure handler executes `Resume Recovery`.
+- The recovery label executes one `Return` to the inner GoSub continuation, then the outer `Return` to the original call site. Assertions verify each return frame is consumed exactly once, the failed inner tail is not executed, outer and caller continuations run, and all handler/call/execute/Resume state is cleared.
+- Added `docs/DEVLOG_2026-12-06_RESUME_LABEL_NESTED_GOSUB.md` in commit `04b01c95`.
+- Validation is pending: no local Go test run was performed, and recent Actions jobs have failed without step details. Do not claim this regression or the suite passed until usable CI output is available.
+
+---
+
 ## 2026-12-06 continuation — caller Resume retries a nested call after callee-handler failure
 
 - Added `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError`; implementation/test commits: `25efd353`, `6b9ff3a5`, `eb8f9cd0`.
