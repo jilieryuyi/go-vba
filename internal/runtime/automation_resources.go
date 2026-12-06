@@ -3,6 +3,8 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"reflect"
+	"sort"
 	"sync"
 )
 
@@ -95,17 +97,37 @@ func (s *AutomationResourceScope) OwnAfter(cleanup func() error, after ...*Autom
 		return nil, errors.New("nil Automation resource cleanup")
 	}
 	resource := &AutomationResource{cleanup: cleanup, owner: s, after: append([]*AutomationResource(nil), after...)}
-	s.mu.Lock()
-	for i, dependency := range resource.after {
+	// Lock prerequisites before the scope, matching the resource -> scope
+	// order used by TransferTo. This makes registration atomic with respect
+	// to direct prerequisite Close/Disown/Transfer operations.
+	dependencies := append([]*AutomationResource(nil), resource.after...)
+	for i, dependency := range dependencies {
 		if dependency == nil {
-			s.mu.Unlock()
 			return nil, errors.New("nil Automation resource dependency")
 		}
 		for j := 0; j < i; j++ {
-			if resource.after[j] == dependency {
-				s.mu.Unlock()
+			if dependencies[j] == dependency {
 				return nil, errors.New("duplicate Automation resource dependency")
 			}
+		}
+	}
+	sort.Slice(dependencies, func(i, j int) bool {
+		return reflect.ValueOf(dependencies[i]).Pointer() < reflect.ValueOf(dependencies[j]).Pointer()
+	})
+	for _, dependency := range dependencies {
+		dependency.mu.Lock()
+	}
+	unlockDependencies := func() {
+		for i := len(dependencies) - 1; i >= 0; i-- {
+			dependencies[i].mu.Unlock()
+		}
+	}
+	s.mu.Lock()
+	for _, dependency := range resource.after {
+		if dependency.owner != s || dependency.done || dependency.closing || dependency.cleanup == nil {
+			s.mu.Unlock()
+			unlockDependencies()
+			return nil, errors.New("Automation resource dependency is no longer active in this scope")
 		}
 		found := false
 		for _, registered := range s.resources {
@@ -116,19 +138,23 @@ func (s *AutomationResourceScope) OwnAfter(cleanup func() error, after ...*Autom
 		}
 		if !found {
 			s.mu.Unlock()
+			unlockDependencies()
 			return nil, errors.New("Automation resource dependency must belong to the same scope")
 		}
 	}
 	if !s.closed || (s.closing && s.activeUses > 0) {
 		s.resources = append(s.resources, resource)
 		s.mu.Unlock()
+		unlockDependencies()
 		return resource, nil
 	}
 	if len(resource.after) > 0 {
 		s.mu.Unlock()
+		unlockDependencies()
 		return nil, errors.New("cannot register dependency-ordered resource after scope close")
 	}
 	s.mu.Unlock()
+	unlockDependencies()
 	err := resource.Close()
 	if err != nil {
 		s.mu.Lock()
