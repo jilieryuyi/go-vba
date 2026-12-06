@@ -7,9 +7,19 @@ package ast
 import "github.com/jilieryuyi/go-vba/internal/source"
 
 type Node interface{ GetSpan() source.Span }
-type NodeBase struct{ Span source.Span }
+type NodeBase struct {
+	Span    source.Span
+	ErlLine int32
+}
 
 func (n NodeBase) GetSpan() source.Span { return n.Span }
+func (n NodeBase) GetErlLine() int32 { return n.ErlLine }
+func (n *NodeBase) SetErlLine(line int32) { n.ErlLine = line }
+
+type ErlLineNode interface {
+	GetErlLine() int32
+	SetErlLine(int32)
+}
 
 type Declaration interface {
 	Node
