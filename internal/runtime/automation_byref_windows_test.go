@@ -1180,3 +1180,48 @@ func TestNativeAutomationVariantByRefDecimalRoundTrip(t *testing.T) {
 	if got.VARTYPE!=AutomationVTDecimal || got.Value!="-79228162514264337593543950335" { t.Fatalf("nested Decimal round trip=%#v",got) }
 	if err:=scope.Close(); err!=nil { t.Fatalf("scope Close: %v",err) }
 }
+
+
+func TestNativeAutomationByRefCloseRetriesDispatchRelease(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-close-dispatch", AutomationValue{VARTYPE: AutomationVTDispatch})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDispatch)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	var invalidObject [2]uintptr
+	pointer := uintptr(unsafe.Pointer(&invalidObject[0]))
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	original := releaseNativeAutomationByRefDispatchCall
+	defer func() { releaseNativeAutomationByRefDispatchCall = original }()
+	releases := 0
+	releaseNativeAutomationByRefDispatchCall = func(got uintptr) error {
+		if got != pointer { t.Fatalf("Release pointer = %#x, want %#x", got, pointer) }
+		releases++
+		if releases == 1 { return fmt.Errorf("injected dispatch Release failure") }
+		return nil
+	}
+
+	if err := scope.Close(); err == nil {
+		t.Fatal("scope Close succeeded despite injected IDispatch Release failure")
+	}
+	if argument.Pointer() == 0 {
+		t.Fatal("native ByRef cell was freed after failed IDispatch Release")
+	}
+	if got := uintptr(binary.LittleEndian.Uint64(storage)); got != pointer {
+		t.Fatalf("dispatch pointer after failed Release = %#x, want retained %#x", got, pointer)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close retry: %v", err)
+	}
+	if argument.Pointer() != 0 {
+		t.Fatal("native ByRef cell remains allocated after successful Release retry")
+	}
+	if releases != 2 {
+		t.Fatalf("IDispatch Release calls = %d, want 2", releases)
+	}
+}
