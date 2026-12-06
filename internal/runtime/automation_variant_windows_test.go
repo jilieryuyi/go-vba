@@ -228,3 +228,71 @@ func TestNativeAutomationVariantArgClearCanRetryFailure(t *testing.T) {
 		t.Fatalf("Clear after success: err=%v calls=%d", err, calls)
 	}
 }
+
+
+func TestNativeAutomationVariantArgBufferPartialBuildRetriesTransferredSafeArray(t *testing.T) {
+	originalClear := variantClearCall
+	defer func() { variantClearCall = originalClear }()
+	arrayValue := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTI4, Value: int32(41)},
+			{VARTYPE: AutomationVTBSTR, Value: "array-owned BSTR"},
+		},
+		Bounds: []ArrayBound{{Lower: -2, Upper: -1}},
+	}
+	values := []AutomationValue{
+		arrayValue,
+		{VARTYPE: AutomationVTBSTR, Value: "scalar BSTR"},
+		{VARTYPE: AutomationVTDispatch, Value: nil}, // deliberately unsupported after both earlier slots were built
+	}
+	var scope AutomationResourceScope
+	var arraySlot uintptr
+	var bufferBase uintptr
+	var offsets []uintptr
+	failedArrayClear := false
+	variantClearCall = func(pointer uintptr) uintptr {
+		if bufferBase == 0 {
+			bufferBase = pointer
+		}
+		offset := pointer - bufferBase
+		offsets = append(offsets, offset)
+		if offset == 0 {
+			arraySlot = pointer
+			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+			if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
+				t.Fatalf("first slot VARTYPE = %#x, want SAFEARRAY(VARIANT)", layout.vt)
+			}
+			if binary.LittleEndian.Uint64(layout.unionBytes()) == 0 {
+				t.Fatal("first slot lost transferred SAFEARRAY pointer before partial-build cleanup")
+			}
+			if !failedArrayClear {
+				failedArrayClear = true
+				return uintptr(uint32(0x80004005))
+			}
+		}
+		return originalClear(pointer)
+	}
+	if _, err := BuildNativeAutomationVariantArgBuffer(values, &scope); err == nil {
+		t.Fatal("unsupported trailing dispatch argument unexpectedly marshalled")
+	}
+	if !failedArrayClear || arraySlot == 0 {
+		t.Fatal("partial build did not attempt cleanup of the transferred SAFEARRAY slot")
+	}
+	// The failed immediate cleanup must remain registered with the caller's
+	// scope; closing it retries the same array-bearing VARIANTARG.
+	if err := scope.Close(); err != nil {
+		t.Fatalf("resource-scope retry after partial argument build: %v", err)
+	}
+	if len(offsets) != 4 {
+		t.Fatalf("VariantClear calls=%d offsets=%v, want 4 calls (empty, scalar BSTR, array failure, array retry)", len(offsets), offsets)
+	}
+	if offsets[0] != 2*NativeAutomationVariantArgSize() ||
+		offsets[1] != NativeAutomationVariantArgSize() ||
+		offsets[2] != 0 || offsets[3] != 0 {
+		t.Fatalf("VariantClear offsets=%v, want reverse-order [2*stride, stride, 0, 0]", offsets)
+	}
+	if err := scope.Close(); err != nil || len(offsets) != 4 {
+		t.Fatalf("scope Close after successful retry: err=%v offsets=%v", err, offsets)
+	}
+}
