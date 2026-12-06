@@ -437,3 +437,48 @@ func TestWithUDTResumeNextWritesBackThroughOriginalStorageCell(t *testing.T) {
 		t.Fatalf("With stacks leaked after Resume: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+func TestWithUDTImplicitArrayFieldElementReadWriteUsesLiveStorage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "WithUDTArrayField",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{
+				Name: "ArrayRecord",
+				Fields: []*ast.VariableDeclarator{
+					{Name: "Items", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+				},
+			},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "record", Type: &ast.TypeReference{Name: "ArrayRecord"}},
+				{Name: "observed", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	source := "ReDim record.Items(0 To 1)\n" +
+		"With record\n" +
+		"  .Items(0) = 7\n" +
+		"  observed = .Items(0)\n" +
+		"End With"
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(source)); err != nil {
+		t.Fatalf("execute indexed With UDT field: %v", err)
+	}
+	for expression, want := range map[string]int64{
+		"record.Items(0)": 7,
+		"observed":        7,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", expression, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Fatalf("%s = %v, %v; want %d", expression, value, valueErr, want)
+		}
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
