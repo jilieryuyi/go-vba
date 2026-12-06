@@ -24,3 +24,7 @@ No local Go test execution was available. Treat the new tests as unverified unti
 ## Next
 
 Add named-first mixed binding with reordered parameter positions, optional index omission/placeholder cases, and duplicate ByRef aliases mapped through named and positional slots. Then execute focused and full interpreter tests.
+
+## CI follow-up
+
+The test commit triggered workflow run `47626401331` (run 10234). Both Go 1.23 jobs concluded `failure`, but the Jobs API returned `steps=null` and `logs_url=null`. There is no actionable compiler or test output; the new tests remain unverified.
