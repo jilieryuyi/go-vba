@@ -156,12 +156,21 @@ func (r *publicHostArrayIdentityAdapter) ArrayStorageIdentity() string {
 	return r.identity.ArrayStorageIdentity()
 }
 
+func readPublicVersionedHostArraySnapshot(reference VersionedHostArrayArgumentReference) (value Value, metadata HostArrayArgumentMetadata, version string, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = &HostArgumentCapabilityPanicError{Capability: "versioned array snapshot", Value: recovered}
+		}
+	}()
+	return reference.ReadArrayWithMetadataAndVersion()
+}
+
 type publicHostVersionedArrayAdapter struct {
 	*publicHostArrayArgumentAdapter
 	versioned VersionedHostArrayArgumentReference
 }
 func (r *publicHostVersionedArrayAdapter) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
-	value, metadata, version, err := r.versioned.ReadArrayWithMetadataAndVersion()
+	value, metadata, version, err := readPublicVersionedHostArraySnapshot(r.versioned)
 	if err != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
 	}
@@ -190,7 +199,7 @@ type publicHostVersionedArrayIdentityAdapter struct {
 	versioned VersionedHostArrayArgumentReference
 }
 func (r *publicHostVersionedArrayIdentityAdapter) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
-	value, metadata, version, err := r.versioned.ReadArrayWithMetadataAndVersion()
+	value, metadata, version, err := readPublicVersionedHostArraySnapshot(r.versioned)
 	if err != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
 	}
