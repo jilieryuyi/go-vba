@@ -147,3 +147,55 @@ func TestResumeNextInsideGoSubPreservesReturnAddress(t *testing.T) {
 		}
 	}
 }
+
+
+// Resume <label> from an error handler must transfer to the requested label
+// without discarding the active GoSub continuation. Return at the recovery
+// label must still return to the statement following GoSub.
+func TestResumeLabelInsideGoSubPreservesReturnAddress(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name := range map[string]bool{
+		"handlerReached": true, "recovered": true,
+		"afterGoSub": true, "errNumber": true,
+	} {
+		if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"GoSub Worker\n" +
+			"afterGoSub = 3\n" +
+			"GoTo Finished\n" +
+			"Worker:\n" +
+			"Err.Raise 702, \"gosub.resume\", \"failure in worker\"\n" +
+			"recovered = 1\n" +
+			"Return\n" +
+			"Handler:\n" +
+			"handlerReached = 1\n" +
+			"Resume Recovery\n" +
+			"Recovery:\n" +
+			"recovered = 2\n" +
+			"Return\n" +
+			"Finished:\n" +
+			"errNumber = Err.Number",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume <label> inside GoSub should recover and preserve Return address: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"handlerReached": 1, "recovered": 2,
+		"afterGoSub": 3, "errNumber": 702,
+	} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if ctx.handlerActive {
+		t.Fatal("handler should be inactive after Resume <label>")
+	}
+}
