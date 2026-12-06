@@ -328,7 +328,9 @@ func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *A
 	if _, ownErr := cleanupScope.Own(func() error {
 		return clearTemporaryNativeVariant(&native, "SAFEARRAY element")
 	}); ownErr != nil {
-		return AutomationValue{}, errors.Join(ownErr, clearTemporaryNativeVariant(&native, "SAFEARRAY element"))
+		// Own attempts cleanup immediately when the scope is already closed.
+		// Do not clear the same VARIANT a second time here.
+		return AutomationValue{}, ownErr
 	}
 	value, decodeErr := automationValueFromNativeVariantWithScope(&native, cleanupScope)
 	if localScope {
