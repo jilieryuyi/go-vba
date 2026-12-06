@@ -694,6 +694,10 @@ func TestNativeAutomationVariantByRefCloseReleasesPendingNestedDispatch(t *testi
 	nativeCOMReleaseCall = func(uintptr, uintptr) { releases++ }
 	argument.SetWriteback(func(Variant) error { return fmt.Errorf("injected writeback failure") })
 	if err := argument.Sync(); err == nil { t.Fatal("Sync succeeded despite injected writeback failure") }
+	// The synthetic pointer is not a real COM object. The VARIANT itself
+	// owns the original pointer, separately from the decoded AddRef wrapper.
+	clear(layout.unionBytes())
+	layout.vt = uint16(AutomationVTEmpty)
 	if err := argument.Close(); err != nil { t.Fatalf("Close pending VARIANT: %v", err) }
 	value, _, err := cell.Read()
 	if err != nil { t.Fatal(err) }
