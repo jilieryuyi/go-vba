@@ -88,6 +88,18 @@ func (c *EvaluationContext) Close() error {
 	}
 	c.pendingVariantCleanup = pendingVariants
 
+	// Persistent ByRef and indexed Property Get proxies own their evaluated
+	// index graphs until context teardown. Keep failed releases attached so a
+	// later Close can retry them without losing the only owner.
+	pendingLValues := c.pendingLValueCleanup[:0]
+	for _, value := range c.pendingLValueCleanup {
+		if err := closeOwnedObjectReferencesSafely(value); err != nil {
+			pendingLValues = append(pendingLValues, value)
+			result = errors.Join(result, fmt.Errorf("retry persistent l-value cleanup: %w", err))
+		}
+	}
+	c.pendingLValueCleanup = pendingLValues
+
 	// Procedure activations normally close during invocation unwind. If a
 	// host Release failed while a Go panic was propagating, the activation is
 	// retained here so context teardown can retry it before closing parents.
@@ -187,6 +199,7 @@ func (c *EvaluationContext) Close() error {
 	c.classInstances = nil
 	c.pendingFrameCleanup = nil
 	c.pendingVariantCleanup = nil
+	c.pendingLValueCleanup = nil
 	c.modules = make(map[string]*moduleRuntime)
 	c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
 	c.openFiles = make(map[int]*vbaOpenFile)
