@@ -1072,7 +1072,7 @@ func TestNestedVariantCloneRollsBackEarlierReferencesWhenLaterAddRefPanics(t *te
 	})
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 
-	_, err := cloneOwnedObjectReferencesSafely(value)
+	_, err := ctx.cloneOwnedObjectReferences(value)
 	if err == nil || !strings.Contains(err.Error(), "COM object AddRef panicked") {
 		t.Fatalf("nested clone error = %v, want AddRef panic boundary error", err)
 	}
@@ -1087,5 +1087,38 @@ func TestNestedVariantCloneRollsBackEarlierReferencesWhenLaterAddRefPanics(t *te
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
+
+
+func TestContextCloseRetriesReleasePanicDuringNestedCloneRollback(t *testing.T) {
+	firstState := &panicReleaseState{panicNext:true}
+	panicState := &panicCloneOwnershipState{}
+	value := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(&panicReleaseObject{state:firstState}),
+		runtime.UserDefinedValue("NestedPayload", map[string]runtime.Variant{
+			"Reference": runtime.ObjectValue(&panicCloneOwnershipObject{state:panicState}),
+		}),
+	})
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	_, err := ctx.cloneOwnedObjectReferences(value)
+	if err == nil || !strings.Contains(err.Error(), "COM object AddRef panicked") {
+		t.Fatalf("nested clone error = %v, want AddRef panic boundary error", err)
+	}
+	if firstState.clones != 1 || firstState.releases != 0 {
+		t.Fatalf("initial reference clone/release = %d/%d, want 1/0 after Release panic", firstState.clones, firstState.releases)
+	}
+	if len(ctx.pendingCloneCleanup) != 1 {
+		t.Fatalf("pending clone cleanup handles = %d, want 1", len(ctx.pendingCloneCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close did not retry rollback cleanup: %v", err)
+	}
+	if firstState.releases != 1 {
+		t.Fatalf("final Release count = %d, want 1", firstState.releases)
+	}
+	if len(ctx.pendingCloneCleanup) != 0 {
+		t.Fatalf("pending clone cleanup handles after Close = %d, want 0", len(ctx.pendingCloneCleanup))
 	}
 }
