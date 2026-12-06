@@ -1,3 +1,16 @@
+## 2026-12-06 — loop-owned GoSub cursor and iterator replay
+
+- Tightened cursor ownership after auditing the first explicit-handoff implementation: each For / For Each / Do / While executor now starts with its own cursor rather than borrowing an unrelated parent execution frame's stack.
+- For and For Each body execution uses `executeWithGoSubFrames`. Their iteration drivers now accept the current cursor as an argument; after a Resume replay, the callback passes the updated cursor to the next iteration/item instead of falling back to the initial captured cursor.
+- The For Each enumerator remains the same closure across Resume; it is not recreated, so a retry does not restart enumeration.
+- Resumed Exit For / Exit Do paths clear the cursor owned by the abandoned loop-body stream. Procedure exits continue to clear all frames owned by the exiting execution frame.
+- Ordinary `Execute` starts with an empty cursor. No `pendingGoSubFrames`, `withPendingGoSubFrames`, `takePendingGoSubFrames`, or context-wide active cursor remains.
+- Existing integration regressions exercise Resume Next in GoSub targets nested in For, For Each, and Do While, plus nested GoSub loop exits. The explicit cursor unit regressions remain in `gosub_continuation_scope_test.go`.
+- Latest CI run for commit `f4773a3b`: run `47620513812`; Go 1.23 and Windows native Automation both failed immediately. Jobs `145990319900` and `145990320094` returned `steps=null` and `logs_url=null`; no test or compiler diagnostics were available. Treat the code as committed but unverified.
+- Next: obtain usable Actions diagnostics; run focused GoSub/Resume/loop tests, full `go test ./...`, `go vet ./...`, and Windows Automation; add/verify repeated Resume faults in For Each and cursor cleanup on replay error and panic.
+
+---
+
 ## 2026-12-06 — explicit GoSub continuation cursor implemented
 
 - Replaced `resumeExecutionState.pendingGoSubFrames`, `takePendingGoSubFrames`, and `withPendingGoSubFrames` with an explicit mutable `goSubFrameCursor`. Removed `internal/interpreter/gosub_continuation_scope.go`.
