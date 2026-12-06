@@ -262,3 +262,30 @@ func TestAutomationOwnedReferenceCellRetryReleaseCallbackCanReenterCell(t *testi
 	if err := cell.RetryCleanup(); err != nil { t.Fatal(err) }
 	if object.closeCalls != 2 { t.Fatal("successful Release was repeated") }
 }
+
+
+func TestAutomationOwnedReferenceCellRetryPreservesCleanupQueuedByReentrantCallback(t *testing.T) {
+	var cell *AutomationOwnedReferenceCell
+	var nestedWriteErr error
+	rejected := &reentrantOwnedReferenceObject{failFirst: true}
+	original := &reentrantOwnedReferenceObject{
+		onClose: func() error {
+			// Queue a second failed cleanup while the first RetryCleanup is
+			// executing its external Release callback.
+			nestedWriteErr = cell.Write(AutomationValue{VARTYPE: AutomationVTUnknown, Value: rejected})
+			return nil
+		},
+	}
+	var err error
+	cell, err = NewAutomationOwnedReferenceCell("com/reentrant/queue", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: original,
+	})
+	if err != nil { t.Fatal(err) }
+
+	if err := cell.Close(); err != nil { t.Fatalf("Close: %v", err) }
+	if nestedWriteErr == nil { t.Fatal("reentrant Write to closed cell unexpectedly succeeded") }
+	if len(cell.pending) != 1 { t.Fatalf("pending cleanup after reentrant Write = %d, want 1", len(cell.pending)) }
+	if err := cell.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if len(cell.pending) != 0 { t.Fatalf("pending cleanup after retry = %d, want 0", len(cell.pending)) }
+	if rejected.closeCalls != 2 { t.Fatalf("rejected value Release attempts = %d, want 2", rejected.closeCalls) }
+}
