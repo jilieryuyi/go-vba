@@ -3384,6 +3384,11 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 		case ast.OnErrorDisable:
 			c.resumeState.resumeNext, c.resumeState.errorLabel, c.resumeState.handlerActive = false, "", false
 			return nil
+		case ast.OnErrorReset:
+			// Clear the active error condition without changing the policy
+			// already configured for this procedure activation.
+			c.resumeState.handlerActive = false
+			return nil
 		case ast.OnErrorGoToLabel:
 			if strings.TrimSpace(node.Label) == "" {
 				return fmt.Errorf("%w: empty error-handler label", ErrUnsupportedStatement)
