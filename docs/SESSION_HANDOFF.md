@@ -1,3 +1,14 @@
+## 2026-12-06 continuation — ByRef proxy ownership audit
+
+- Audited cell-backed array/UDT proxies, class/module storage proxies, and Host/external proxies with retained indexed argument snapshots.
+- Extended indexed-property ByRef forwarding to three procedure layers.
+- No runtime transfer semantics changed; ordinary ByRef remains a borrowed alias to caller storage.
+- Commits: `b7e5127b`, `e6d994ef`; devlog `docs/DEVLOG_2026-12-06_BYREF_PROXY_OWNERSHIP_AUDIT.md`.
+- Not execution-verified (CI runner allocation failure).
+- Next: review retained-frame cleanup retry during panic/error unwind and add UDT/array proxy multi-depth lifetime tests.
+
+---
+
 ## 2026-12-06 continuation — ByRef alias activation boundary
 
 - ByRef aliases borrow the caller's cell; closing a nested callee must not release the caller's indexed Host l-value snapshot. Added a regression test for this forwarding boundary.
