@@ -121,7 +121,14 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 		if err != nil {
 			return nil, fmt.Errorf("encode DISPPARAMS argument %d: %w", i, err)
 		}
+		if argument.ByReference && argument.AutomationType == AutomationVTUnknown && variant.Kind() == NothingKind {
+			encoded.VARTYPE = AutomationVTUnknown
+		}
 		if argument.ByReference {
+			baseType := argument.AutomationType
+			if baseType == AutomationVTEmpty {
+				if encoded.VARTYPE == AutomationVTEmpty { baseType = AutomationVTVariant } else { baseType = encoded.VARTYPE }
+			}
 			var cell AutomationReference
 			identity, identityErr := dispatchReferenceIdentity(argument.Reference)
 			if identityErr != nil {
@@ -130,7 +137,7 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			cell = aliases[identity]
 			if cell == nil {
 				cellIdentity := fmt.Sprintf("dispatch:%T:%v", identity, identity)
-				if _, owned := argument.Reference.(*AutomationOwnedReferenceCell); owned {
+				if baseType == AutomationVTDispatch || baseType == AutomationVTUnknown || automationValueHasOwnedObjectReference(encoded) {
 					cell, err = NewAutomationOwnedReferenceCell(cellIdentity, encoded)
 				} else {
 					cell, err = NewAutomationReferenceCell(cellIdentity, encoded)
@@ -141,10 +148,6 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			if cell == nil {
 				cell, err = NewAutomationReferenceCell(fmt.Sprintf("dispatch-arg:%d", i), encoded)
 				if err != nil { return nil, err }
-			}
-			baseType := argument.AutomationType
-			if baseType == AutomationVTEmpty {
-				if encoded.VARTYPE == AutomationVTEmpty { baseType = AutomationVTVariant } else { baseType = encoded.VARTYPE }
 			}
 			var descriptor AutomationValue
 			if ownedCell, ok := cell.(*AutomationOwnedReferenceCell); ok {
