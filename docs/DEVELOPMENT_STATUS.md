@@ -14480,3 +14480,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 新增回归测试：无证据转换被拒绝且记录不变；空证据被拒绝；带 Host WAL 审计引用的恢复成功并保留证据。
 - 提交：API `24613ca6`；状态机 `72cec29d`；测试 `9ac19ee7`；开发记录 `fcf1ec60`。
 - 尚未执行 gofmt / go test / race / vet；需以实际 Runner steps/logs 为准。
+
+
+- Follow-up：`HostArgumentTransactionOperationRequest.Begin` 现在拒绝缺少 `AbortEvidenceAuthority` 或 `AbortEvidenceReference` 的 Aborted resolution，防止 coordinator 绕过 registry 的证据要求直接返回未经审计的终态。新增缺失/部分/完整证据测试。提交：校验 `c4e7e36d`；测试 `f0b8132c`；开发记录 `5d9d354e`。
