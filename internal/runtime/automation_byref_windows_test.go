@@ -860,3 +860,108 @@ func TestNativeAutomationByRefVariantMarshalsInitialSafeArray(t *testing.T) {
 	if err := scope.Close(); err != nil { t.Fatalf("close ByRef VARIANT array: %v", err) }
 	if argument.Pointer() != 0 { t.Fatal("ByRef storage remains allocated after scope close") }
 }
+
+
+func TestNativeAutomationByRefVariantMarshalsMixedCOMArray(t *testing.T) {
+	oldCreate, oldPut, oldDestroy := safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall
+	oldClear, oldAddRef, oldRelease := variantClearCall, nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayCreateCall, safeArrayPutElementCall, safeArrayDestroyCall = oldCreate, oldPut, oldDestroy
+		variantClearCall, nativeCOMAddRefCall, nativeCOMReleaseCall = oldClear, oldAddRef, oldRelease
+	}()
+
+	dispatchVTable := [3]uintptr{1, 2, 3}
+	unknownVTable := [3]uintptr{4, 5, 6}
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&dispatchVTable[0]))}
+	unknownObject := [1]uintptr{uintptr(unsafe.Pointer(&unknownVTable[0]))}
+	dispatchPointer := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	unknownPointer := uintptr(unsafe.Pointer(&unknownObject[0]))
+	dispatch, err := AdoptNativeAutomationDispatchReference(dispatchPointer)
+	if err != nil { t.Fatal(err) }
+	unknown, err := AdoptNativeAutomationUnknownReference(unknownPointer)
+	if err != nil { t.Fatal(err) }
+
+	addRefs, releases := map[uintptr]int{}, map[uintptr]int{}
+	nativeCOMAddRefCall = func(_ uintptr, pointer uintptr) uintptr {
+		addRefs[pointer]++
+		return uintptr(addRefs[pointer] + 1)
+	}
+	nativeCOMReleaseCall = func(_ uintptr, pointer uintptr) { releases[pointer]++ }
+
+	const arrayPointer = uintptr(0x779900)
+	safeArrayCreateCall = func(vartype, dimensions, bounds uintptr) (uintptr, error) {
+		if vartype != uintptr(AutomationVTVariant) || dimensions != 1 || bounds == 0 {
+			t.Fatalf("SafeArrayCreate arguments: vartype=%#x dimensions=%d bounds=%#x", vartype, dimensions, bounds)
+		}
+		return arrayPointer, nil
+	}
+	var copied []uintptr
+	safeArrayPutElementCall = func(gotArray, _ uintptr, value uintptr) uintptr {
+		if gotArray != arrayPointer { t.Fatalf("SafeArrayPutElement array=%#x", gotArray) }
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(value))
+		pointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+		if layout.vt != uint16(AutomationVTDispatch) && layout.vt != uint16(AutomationVTUnknown) {
+			t.Fatalf("unexpected element VARTYPE %#x", layout.vt)
+		}
+		copied = append(copied, pointer)
+		nativeCOMAddRefCall(2, pointer) // SAFEARRAY takes its own element reference.
+		return 0
+	}
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != arrayPointer { t.Fatalf("SafeArrayDestroy pointer=%#x", got) }
+		for _, pointer := range copied { nativeCOMReleaseCall(3, pointer) }
+		return 0
+	}
+	variantClearCall = func(pointer uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		if layout.vt == uint16(AutomationVTArray|AutomationVTVariant) {
+			array := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+			if array != arrayPointer { t.Fatalf("VariantClear array pointer=%#x", array) }
+			if hr := safeArrayDestroyCall(array); int32(uint32(hr)) < 0 { return hr }
+		}
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
+
+	initial := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: -4, Upper: -3}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTDispatch, Value: dispatch},
+			{VARTYPE: AutomationVTUnknown, Value: unknown},
+		},
+	}
+	cell, err := NewAutomationReferenceCell("byref-variant-mixed-com-array", initial)
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatalf("build ByRef VARIANT with mixed COM array: %v", err) }
+
+	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.Pointer()))
+	if layout.vt != uint16(AutomationVTArray|AutomationVTVariant) {
+		t.Fatalf("ByRef VARIANT VARTYPE=%#x", layout.vt)
+	}
+	if got := uintptr(binary.LittleEndian.Uint64(layout.unionBytes())); got != arrayPointer {
+		t.Fatalf("ByRef VARIANT SAFEARRAY pointer=%#x want %#x", got, arrayPointer)
+	}
+	if len(copied) != 2 || copied[0] != dispatchPointer || copied[1] != unknownPointer {
+		t.Fatalf("copied interface pointers=%#v", copied)
+	}
+	for _, pointer := range []uintptr{dispatchPointer, unknownPointer} {
+		if addRefs[pointer] != 2 { t.Fatalf("AddRef calls for %#x=%d want 2", pointer, addRefs[pointer]) }
+		if releases[pointer] != 1 { t.Fatalf("temporary VARIANT Release calls for %#x=%d want 1", pointer, releases[pointer]) }
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("close ByRef VARIANT scope: %v", err) }
+	if argument.Pointer() != 0 { t.Fatal("ByRef VARIANT storage remains allocated") }
+	for _, pointer := range []uintptr{dispatchPointer, unknownPointer} {
+		if releases[pointer] != 2 { t.Fatalf("Release calls after VariantClear for %#x=%d want 2", pointer, releases[pointer]) }
+	}
+	if err := dispatch.Close(); err != nil { t.Fatalf("close original IDispatch: %v", err) }
+	if err := unknown.Close(); err != nil { t.Fatalf("close original IUnknown: %v", err) }
+	for _, pointer := range []uintptr{dispatchPointer, unknownPointer} {
+		if releases[pointer] != 3 { t.Fatalf("final Release calls for %#x=%d want 3", pointer, releases[pointer]) }
+	}
+}
