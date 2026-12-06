@@ -12027,3 +12027,13 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - Remaining constraint: external object graph storage is still keyed by normalized VBA type name and rejects duplicate object names across libraries; full same-name cross-library support requires TypeIdentity-keyed runtime graph migration.
 - Commits: `7f967e23`, `4e37e923`; devlog: `docs/devlog/DEVLOG_2026-12-06_CROSS_LIBRARY_INTERFACE_INHERITANCE.md`.
 - Verification pending: no local Go test/gofmt/vet result or completed CI run is confirmed.
+
+
+## 2026-12-06 — CoClass interface flag classification
+
+- CoClass registration now selects the default interface from qualified `DefaultInterfaceRef`, the legacy name, or `ImplementedInterfaces.Default`; conflicting declarations are rejected.
+- `ImplementedInterfaces.Source` and qualified/legacy source-interface metadata populate event-interface metadata only, and source interfaces are excluded from ordinary member inheritance.
+- Other non-source implemented interfaces remain available for inherited member lookup; qualified default/source references require a declared and registered Type Library reference.
+- Added regressions for default/secondary/source flag separation and qualified default/source references.
+- Commits: `dcbfe40f`, `12280003`, `08ed3b84`; devlog: `docs/devlog/DEVLOG_2026-12-06_COCLASS_INTERFACE_FLAGS.md`.
+- Verification pending: no local Go test/gofmt/vet result or completed CI run is confirmed.
