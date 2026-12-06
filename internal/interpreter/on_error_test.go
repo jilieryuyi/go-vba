@@ -224,6 +224,15 @@ func TestResumeContinuationDoesNotMutateCallerASTBackingArray(t *testing.T) {
 	if backing[len(parsed)] != sentinel {
 		t.Fatal("caller AST backing-array sentinel was overwritten")
 	}
+	for name, want := range map[string]int64{"innerAfter": 11, "middleAfter": 22, "outerAfter": 33} {
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Errorf("%s = %d, want %d after Resume Next", name, got, want)
+		}
+	}
 }
 
 func TestOnErrorResumeNextContinuesInsideNestedBlocks(t *testing.T) {
