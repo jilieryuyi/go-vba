@@ -1,3 +1,14 @@
+## 2026-12-06 — Identity-aware CoClass activation
+
+- Extended `CoClassActivation` with canonical CoClass identity, default-interface identity, and ordered metadata for all ordinary implemented interfaces and source interfaces.
+- Added `CoClassInterfaceIdentity` to preserve names, canonical identity keys, default/source flags, restricted status, and default-vtable metadata for host adapters.
+- CoClass factory registration resolves qualified default/implemented/source interface references. Cross-library references require the target Type Library to have been registered in the context first.
+- Activation validates the default interface with exact identity membership when the host exposes it; name-only evidence is rejected when the default interface name collides across registered libraries.
+- Tests cover activation identity metadata, secondary/source interfaces, exact-vs-name-only evidence, and a qualified cross-library default interface.
+- Commits: `e92dcd3c`, `ed048b67`, `7dbee888`, `4bf0ffd9`, `9af49bd1`; devlog `0a08ff2a`.
+- CI run `47588674667` (run 9272) ended in failure for both Linux and Windows jobs. GitHub returned no step summaries and no downloadable job logs, so the failure cause is unknown. Do not treat this batch as verified.
+- Next: add a first-class CoClass identity resolver for factory registration, unify CoClass metadata with the registry's identity graph, and cover cross-library additional/source interfaces plus ambiguity in inherited member selection.
+
 ## 2026-12-06 — CoClass multi-interface identities and ambiguity-safe type lookup
 
 - Added public identity APIs for CoClass metadata: `ExternalDefaultInterfaceIdentity` and `ExternalImplementedInterfaceIdentities`. The latter returns default interface first, then additional non-source interfaces in declaration order; source interfaces remain separately available.
