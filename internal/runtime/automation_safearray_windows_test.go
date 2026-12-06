@@ -381,3 +381,72 @@ func TestNativeAutomationSafeArrayElementWithClosedScopeDoesNotDoubleClear(t *te
 		t.Fatalf("VariantClear calls=%d, want exactly one immediate cleanup", clearCalls)
 	}
 }
+
+
+func TestNativeAutomationSafeArrayPutFailureDefersDestroyUntilTemporaryVariantRetry(t *testing.T) {
+	originalPut, originalClear, originalDestroy := safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall = originalPut, originalClear, originalDestroy
+	}()
+	putCalls, clearCalls, destroyCalls := 0, 0, 0
+	var events []string
+	safeArrayPutElementCall = func(array, indices, value uintptr) uintptr {
+		putCalls++
+		if putCalls == 2 {
+			events = append(events, "put-failed")
+			return uintptr(uint32(0x80004005))
+		}
+		return originalPut(array, indices, value)
+	}
+	variantClearCall = func(pointer uintptr) uintptr {
+		clearCalls++
+		if clearCalls == 2 {
+			events = append(events, "temporary-clear-failed")
+			return uintptr(uint32(0x80004005))
+		}
+		if clearCalls == 3 {
+			events = append(events, "temporary-clear-retried")
+		}
+		return originalClear(pointer)
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		destroyCalls++
+		if clearCalls < 3 {
+			t.Fatalf("SafeArrayDestroy ran after only %d temporary VariantClear calls", clearCalls)
+		}
+		events = append(events, "array-destroyed")
+		return originalDestroy(pointer)
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: -1, Upper: 0}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTBSTR, Value: "inserted before failure"},
+			{VARTYPE: AutomationVTBSTR, Value: "put fails; temporary clear fails"},
+		},
+	}
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationSafeArray(value, &scope); err == nil ||
+		!strings.Contains(err.Error(), "SafeArrayPutElement element 1") ||
+		!strings.Contains(err.Error(), "VariantClear temporary SAFEARRAY element 1") {
+		t.Fatalf("BuildNativeAutomationSafeArray error=%v, want insertion and temporary cleanup failures", err)
+	}
+	if putCalls != 2 || clearCalls != 2 || destroyCalls != 0 {
+		t.Fatalf("before scope retry: put=%d clear=%d destroy=%d, want 2, 2, 0", putCalls, clearCalls, destroyCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close should retry temporary VARIANT before destroying SAFEARRAY: %v", err)
+	}
+	if putCalls != 2 || clearCalls != 3 || destroyCalls != 1 {
+		t.Fatalf("after scope retry: put=%d clear=%d destroy=%d, want 2, 3, 1", putCalls, clearCalls, destroyCalls)
+	}
+	if got, want := events, []string{"put-failed", "temporary-clear-failed", "temporary-clear-retried", "array-destroyed"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("cleanup event order=%v, want %v", got, want)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close after successful cleanup: %v", err)
+	}
+	if clearCalls != 3 || destroyCalls != 1 {
+		t.Fatalf("cleanup repeated after success: clear=%d destroy=%d", clearCalls, destroyCalls)
+	}
+}
