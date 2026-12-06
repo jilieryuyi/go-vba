@@ -1,0 +1,258 @@
+package govba
+
+import (
+	"fmt"
+	"strings"
+	"sync"
+)
+
+// WALHostArgumentTransactionOperationRegistry is a durable operation registry
+// backed by an append-only HostArgumentTransactionRegistryWAL. Every successful
+// mutation is appended and synced before it becomes visible in this instance.
+// The registry refreshes from the journal before each operation so multiple
+// instances in the same process observe one another's completed transitions.
+//
+// The WAL itself uses process-local path coordination. This type does not
+// provide cross-process locking or atomic coupling with external Host writes.
+type WALHostArgumentTransactionOperationRegistry struct {
+	mu sync.Mutex
+	wal *HostArgumentTransactionRegistryWAL
+	operations map[hostArgumentTransactionRegistryKey]HostArgumentTransactionResolution
+}
+
+// OpenWALHostArgumentTransactionOperationRegistry opens and replays a durable
+// registry journal. An invalid or corrupt history causes construction to fail.
+func OpenWALHostArgumentTransactionOperationRegistry(path string) (*WALHostArgumentTransactionOperationRegistry, error) {
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		return nil, err
+	}
+	registry := &WALHostArgumentTransactionOperationRegistry{
+		wal: wal,
+		operations: make(map[hostArgumentTransactionRegistryKey]HostArgumentTransactionResolution),
+	}
+	if err := registry.refreshLocked(); err != nil {
+		_ = wal.Close()
+		return nil, err
+	}
+	return registry, nil
+}
+
+// Close closes the underlying journal. It is safe to call more than once.
+func (r *WALHostArgumentTransactionOperationRegistry) Close() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.wal.Close()
+}
+
+// Reserve atomically binds an operation ID to its first request fingerprint.
+// The Prepared event is synced before the reservation is returned.
+func (r *WALHostArgumentTransactionOperationRegistry) Reserve(
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+) (HostArgumentTransactionResolution, bool, error) {
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+		return HostArgumentTransactionResolution{}, false, err
+	}
+	domainIdentity = strings.TrimSpace(domainIdentity)
+	key := hostArgumentTransactionRegistryKey{domainIdentity: domainIdentity, operationID: operationID}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.refreshLocked(); err != nil {
+		return HostArgumentTransactionResolution{}, false, err
+	}
+	if existing, ok := r.operations[key]; ok {
+		if existing.Fingerprint != requestFingerprint {
+			return HostArgumentTransactionResolution{}, false, ErrHostArgumentTransactionFingerprintMismatch
+		}
+		return existing, false, nil
+	}
+	resolution := HostArgumentTransactionResolution{
+		State: HostArgumentTransactionResolutionPrepared,
+		OperationID: operationID,
+		Fingerprint: requestFingerprint,
+	}
+	record, err := NewHostArgumentTransactionRegistryRecord(domainIdentity, resolution)
+	if err != nil {
+		return HostArgumentTransactionResolution{}, false, err
+	}
+	if _, err := r.wal.Append(record); err != nil {
+		return HostArgumentTransactionResolution{}, false, err
+	}
+	r.operations[key] = resolution
+	return resolution, true, nil
+}
+
+// Get returns the latest journal-backed point-in-time operation state.
+func (r *WALHostArgumentTransactionOperationRegistry) Get(
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+) (HostArgumentTransactionResolution, error) {
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	key := hostArgumentTransactionRegistryKey{
+		domainIdentity: strings.TrimSpace(domainIdentity),
+		operationID: operationID,
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.refreshLocked(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	existing, ok := r.operations[key]
+	if !ok {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound
+	}
+	if existing.Fingerprint != requestFingerprint {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
+	}
+	return existing, nil
+}
+
+// CompareAndTransition appends a validated state transition before publishing
+// it to readers. Generic transitions cannot resolve Unknown as Aborted because
+// that transition requires auditable external evidence.
+func (r *WALHostArgumentTransactionOperationRegistry) CompareAndTransition(
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+	expected HostArgumentTransactionResolutionState,
+	next HostArgumentTransactionResolutionState,
+	resultToken string,
+) (HostArgumentTransactionResolution, error) {
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	if !validHostArgumentTransactionTransition(expected, next) ||
+		next == HostArgumentTransactionResolutionAborted ||
+		(resultToken != "" && next != HostArgumentTransactionResolutionCommitted) {
+		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: %q -> %q", ErrInvalidHostArgumentTransactionState, expected, next)
+	}
+	key := hostArgumentTransactionRegistryKey{
+		domainIdentity: strings.TrimSpace(domainIdentity),
+		operationID: operationID,
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.refreshLocked(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	current, ok := r.operations[key]
+	if !ok {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound
+	}
+	if current.Fingerprint != requestFingerprint {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
+	}
+	if current.State != expected {
+		return current, ErrHostArgumentTransactionStateConflict
+	}
+	if current.State == HostArgumentTransactionResolutionCommitDecided {
+		current.CommitDecisionRecorded = true
+	}
+	if next == HostArgumentTransactionResolutionCommitDecided ||
+		next == HostArgumentTransactionResolutionCommitted {
+		current.CommitDecisionRecorded = true
+	}
+	if next == HostArgumentTransactionResolutionAborted && current.CommitDecisionRecorded {
+		return current, fmt.Errorf("%w: operation has an irreversible commit decision", ErrInvalidHostArgumentTransactionState)
+	}
+	if current.State != next {
+		current.State = next
+	}
+	if resultToken != "" {
+		if current.ResultToken != "" && current.ResultToken != resultToken {
+			return current, ErrHostArgumentTransactionStateConflict
+		}
+		current.ResultToken = resultToken
+	}
+	record, err := NewHostArgumentTransactionRegistryRecord(key.domainIdentity, current)
+	if err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	if _, err := r.wal.Append(record); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	r.operations[key] = current
+	return current, nil
+}
+
+// ResolveUnknownHostArgumentTransactionAsAborted records authoritative abort
+// evidence in the same WAL event as the terminal transition.
+func (r *WALHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumentTransactionAsAborted(
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+	evidence HostArgumentTransactionAbortEvidence,
+) (HostArgumentTransactionResolution, error) {
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	evidence.Authority = strings.TrimSpace(evidence.Authority)
+	evidence.Reference = strings.TrimSpace(evidence.Reference)
+	if evidence.Authority == "" || evidence.Reference == "" {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionAbortEvidenceRequired
+	}
+	key := hostArgumentTransactionRegistryKey{
+		domainIdentity: strings.TrimSpace(domainIdentity),
+		operationID: operationID,
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.refreshLocked(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	current, ok := r.operations[key]
+	if !ok {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound
+	}
+	if current.Fingerprint != requestFingerprint {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
+	}
+	if current.State != HostArgumentTransactionResolutionUnknown {
+		return current, ErrHostArgumentTransactionStateConflict
+	}
+	if current.CommitDecisionRecorded {
+		return current, fmt.Errorf("%w: operation has an irreversible commit decision", ErrInvalidHostArgumentTransactionState)
+	}
+	if current.AbortEvidenceAuthority != "" || current.AbortEvidenceReference != "" {
+		return current, ErrHostArgumentTransactionStateConflict
+	}
+	current.State = HostArgumentTransactionResolutionAborted
+	current.AbortEvidenceAuthority = evidence.Authority
+	current.AbortEvidenceReference = evidence.Reference
+	record, err := NewHostArgumentTransactionRegistryRecord(key.domainIdentity, current)
+	if err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	if _, err := r.wal.Append(record); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	r.operations[key] = current
+	return current, nil
+}
+
+func (r *WALHostArgumentTransactionOperationRegistry) refreshLocked() error {
+	entries, err := r.wal.Entries()
+	if err != nil {
+		return err
+	}
+	operations := make(map[hostArgumentTransactionRegistryKey]HostArgumentTransactionResolution)
+	for _, entry := range entries {
+		record := entry.Record
+		key := hostArgumentTransactionRegistryKey{
+			domainIdentity: record.DomainIdentity,
+			operationID: record.Resolution.OperationID,
+		}
+		operations[key] = record.Resolution
+	}
+	r.operations = operations
+	return nil
+}
+
+var _ HostArgumentTransactionOperationRegistry = (*WALHostArgumentTransactionOperationRegistry)(nil)
+var _ HostArgumentTransactionUnknownAbortResolver = (*WALHostArgumentTransactionOperationRegistry)(nil)
