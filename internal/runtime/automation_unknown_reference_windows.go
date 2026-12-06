@@ -165,7 +165,7 @@ func (reference *NativeAutomationUnknownReference) QueryInterfaceUnknown() (*Nat
 	}()
 	result, err := queryNativeAutomationInterface(pointer, nativeCOMIIDUnknown)
 	if err != nil { return nil, err }
-	return &NativeAutomationUnknownReference{pointer: pointer}, nil
+	return &NativeAutomationUnknownReference{pointer: result}, nil
 }
 
 // QueryInterfaceDispatch explicitly requests IID_IDispatch. It does not assume
@@ -188,5 +188,5 @@ func (reference *NativeAutomationUnknownReference) QueryInterfaceDispatch() (*Na
 	}()
 	result, err := queryNativeAutomationInterface(pointer, nativeCOMIIDDispatch)
 	if err != nil { return nil, err }
-	return &NativeAutomationDispatchReference{pointer: pointer}, nil
+	return &NativeAutomationDispatchReference{pointer: result}, nil
 }
