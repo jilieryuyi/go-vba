@@ -33,6 +33,7 @@ type nativeAutomationDispatchFixtureState struct {
 	invoked     bool
 	err         error
 	invokeResult uintptr
+	resultDispatch *NativeAutomationDispatchReference
 }
 
 var nativeAutomationDispatchFixtureStates sync.Map
@@ -107,6 +108,13 @@ func nativeFixtureInvoke(this, dispid, iid, lcid, flags, parameters, result, exc
 				state.err = fmt.Errorf("fixture rgvarg[%d] VARTYPE = %#x, want %#x", index, argument.vt, expected)
 				return nativeFixtureEFail
 			}
+		}
+		if state.resultDispatch != nil {
+			pointer, err := state.resultDispatch.AddRefPointer()
+			if err != nil { state.err = fmt.Errorf("fixture AddRef result IDispatch: %w", err); return nativeFixtureEFail }
+			layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(result))
+			layout.vt = uint16(AutomationVTDispatch)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(pointer))
 		}
 		return nativeFixtureSOK
 	}
@@ -854,4 +862,50 @@ func TestNativeIDispatchInvokeFixtureReleasesSafeArrayWhenCallerWritebackFails(t
 	if object.references != 1 { t.Fatalf("fixture references = %d, want 1", object.references) }
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(object)
+}
+
+
+// An unsupported result VARTYPE must still be cleared by the Invoke scope.
+// VT_DISPATCH currently fails conversion, but its AddRef must not leak.
+func TestNativeIDispatchInvokeFixtureClearsUnsupportedDispatchResult(t *testing.T) {
+	resultObject := newNativeAutomationDispatchFixture(&nativeAutomationDispatchFixtureState{expectedArguments: []AutomationVARTYPE{}})
+	resultPointer := uintptr(unsafe.Pointer(resultObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(resultPointer)
+	resultReference, err := NewNativeAutomationDispatchReference(resultPointer)
+	if err != nil { t.Fatal(err) }
+	state := &nativeAutomationDispatchFixtureState{
+		expectedArguments: []AutomationVARTYPE{},
+		resultDispatch: resultReference,
+	}
+	serverObject := newNativeAutomationDispatchFixture(state)
+	serverPointer := uintptr(unsafe.Pointer(serverObject))
+	defer nativeAutomationDispatchFixtureStates.Delete(serverPointer)
+	serverReference, err := NewNativeAutomationDispatchReference(serverPointer)
+	if err != nil { t.Fatal(err) }
+
+	var scope AutomationResourceScope
+	_, invokeErr := serverReference.Invoke(AutomationInvokeCall{
+		DISPID:77, Flags:1,
+		Parameters:AutomationDispatchParameters{Arguments:[]DispatchArgument{}},
+	}, &scope)
+	if invokeErr == nil || !strings.Contains(invokeErr.Error(), "not yet supported") {
+		t.Fatalf("Invoke error = %v, want unsupported VT_DISPATCH result", invokeErr)
+	}
+	if !state.invoked || state.err != nil { t.Fatalf("fixture state: invoked=%v err=%v", state.invoked, state.err) }
+	if resultObject.references != 3 {
+		t.Fatalf("result references before scope close = %d, want 3 (fixture, wrapper, VARIANT result)", resultObject.references)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("close result scope: %v", err) }
+	if resultObject.references != 2 {
+		t.Fatalf("result references after scope close = %d, want 2 (fixture, wrapper)", resultObject.references)
+	}
+	if err := serverReference.Close(); err != nil { t.Fatal(err) }
+	if err := resultReference.Close(); err != nil { t.Fatal(err) }
+	if resultObject.references != 1 || serverObject.references != 1 {
+		t.Fatalf("final references = result:%d server:%d, want 1 each", resultObject.references, serverObject.references)
+	}
+	runtime.KeepAlive(serverReference)
+	runtime.KeepAlive(resultReference)
+	runtime.KeepAlive(serverObject)
+	runtime.KeepAlive(resultObject)
 }
