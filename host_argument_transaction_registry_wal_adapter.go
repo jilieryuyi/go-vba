@@ -2,6 +2,7 @@ package govba
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -14,7 +15,24 @@ import (
 //
 // The WAL itself uses process-local path coordination. This type does not
 // provide cross-process locking or atomic coupling with external Host writes.
+var hostArgumentTransactionWALRegistryLocks = struct {
+	sync.Mutex
+	byPath map[string]*sync.Mutex
+}{byPath: make(map[string]*sync.Mutex)}
+
+func hostArgumentTransactionWALRegistryLock(path string) *sync.Mutex {
+	hostArgumentTransactionWALRegistryLocks.Lock()
+	defer hostArgumentTransactionWALRegistryLocks.Unlock()
+	if lock := hostArgumentTransactionWALRegistryLocks.byPath[path]; lock != nil {
+		return lock
+	}
+	lock := &sync.Mutex{}
+	hostArgumentTransactionWALRegistryLocks.byPath[path] = lock
+	return lock
+}
+
 type WALHostArgumentTransactionOperationRegistry struct {
+	lock *sync.Mutex
 	mu sync.Mutex
 	wal *HostArgumentTransactionRegistryWAL
 	operations map[hostArgumentTransactionRegistryKey]HostArgumentTransactionResolution
@@ -23,12 +41,17 @@ type WALHostArgumentTransactionOperationRegistry struct {
 // OpenWALHostArgumentTransactionOperationRegistry opens and replays a durable
 // registry journal. An invalid or corrupt history causes construction to fail.
 func OpenWALHostArgumentTransactionOperationRegistry(path string) (*WALHostArgumentTransactionOperationRegistry, error) {
-	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("govba: resolve WAL registry path: %w", err)
+	}
+	wal, err := OpenHostArgumentTransactionRegistryWAL(absolute)
 	if err != nil {
 		return nil, err
 	}
 	registry := &WALHostArgumentTransactionOperationRegistry{
 		wal: wal,
+		lock: hostArgumentTransactionWALRegistryLock(absolute),
 		operations: make(map[hostArgumentTransactionRegistryKey]HostArgumentTransactionResolution),
 	}
 	if err := registry.refreshLocked(); err != nil {
@@ -40,6 +63,8 @@ func OpenWALHostArgumentTransactionOperationRegistry(path string) (*WALHostArgum
 
 // Close closes the underlying journal. It is safe to call more than once.
 func (r *WALHostArgumentTransactionOperationRegistry) Close() error {
+	r.lock.Lock()
+	defer r.lock.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.wal.Close()
