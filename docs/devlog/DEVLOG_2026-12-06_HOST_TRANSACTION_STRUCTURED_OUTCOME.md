@@ -35,8 +35,11 @@ Added `internal/interpreter/host_procedure_transaction_outcome_test.go`:
 
 - unknown Commit outcome with successful Close;
 - primary execution error combined with Rollback and Close failures;
-- successful Rollback combined with failed Close.
+- successful Rollback combined with failed Close;
+- partial Begin failure with a returned transaction handle and failed Close, verifying that the partial handle is closed exactly once without Commit or Rollback.
+
+The tests compare against the exported typed state constants rather than string literals.
 
 ## Verification
 
-Changes are committed to `main`. CI has repeatedly reported immediate failures before runner allocation: the latest inspected jobs have `runner_id=0`, empty `runner_name`, zero steps, and complete within about two seconds. Their log downloads return `BlobNotFound`. This points to a GitHub Actions scheduling/service-side failure rather than a Go test failure, but the source changes remain unverified because no job reached a runner. No local Go execution was available in this session, so the new tests are not yet claimed as passing.
+Changes are committed to `main`. CI has repeatedly reported immediate failures before runner allocation: the latest inspected jobs have `runner_id=0`, empty `runner_name`, zero steps, and complete within about two seconds. Their log downloads return `BlobNotFound`. This points to a GitHub Actions scheduling/service-side failure rather than a Go test failure, but the source changes remain unverified because no job reached a runner. No local Go execution was available in this session, so the new tests are not yet claimed as passing. The partial-Begin regression test was added in a follow-up commit.
