@@ -1983,3 +1983,12 @@ Next:
 - CI run `47597998671` (run 9522) failed both Go 1.23 jobs with no steps/log URLs. No local Windows test or gofmt was run; test remains unverified.
 - The ownership suite now covers partial argument-buffer construction after SAFEARRAY transfer, insertion failure with pending temporary VARIANT cleanup, delayed SAFEARRAY destruction, and multiple independent rgvarg cleanup failures.
 - Next: exercise mixed BSTR/SAFEARRAY arguments end-to-end through the native IDispatch fixture, checking DISPPARAMS order and cleanup on both Invoke success and failure.
+
+
+## 2026-12-06 continuation — mixed BSTR/SAFEARRAY native Invoke arguments
+
+- Extended the native IDispatch fixture to decode and compare complete expected argument values, including SAFEARRAY(VARIANT) contents, instead of checking only VARTYPEs.
+- Added `TestNativeIDispatchInvokeFixtureReceivesMixedBSTRAndSafeArrayArguments`. The caller passes BSTR, SAFEARRAY(VARIANT) with BSTR/I4/BOOL elements, and another BSTR; the fixture verifies reverse COM `rgvarg` order, array lower bound, and each payload.
+- Commits: `82483159`, `7b8e9971`, `3b1f861a`.
+- CI run `47598248505` (run 9527) failed both Go 1.23 jobs with no steps/log URLs. No local Windows test or gofmt was run; keep this test unverified.
+- Next: test failed HRESULT cleanup for mixed BSTR/SAFEARRAY inputs and verify every caller-owned argument is released exactly once.
