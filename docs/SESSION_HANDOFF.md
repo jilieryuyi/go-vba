@@ -2107,3 +2107,12 @@ Next:
 - Commits: 031d3dac (VARIANT fix), 0d32c28c (VARIANT regression), 2b5fb0c0 (ByRef audit fix).
 - CI: run 47600518298 (run 9599) for the VARIANT regression and run 47600594125 (run 9600) for the ByRef fix both report failure in both Go 1.23 jobs. The jobs API returned steps=null/logs_url=null; direct log retrieval returned BlobNotFound. These runs provide no evidence that tests executed and do not establish a source failure. No local Windows/amd64 test or gofmt was run; both changes remain unverified.
 - Next: continue auditing every late-registration path and add focused tests where failure can be injected deterministically. Then restore actionable Windows CI before claiming native compatibility or test success.
+
+## 2026-12-06 continuation — preserve native ByRef output ownership on cleanup failure
+
+- Found a retry-safety bug in NativeAutomationByRefArgument.InitializeOutput: for BSTR*, IDispatch**, and SAFEARRAY(VARIANT)** it zeroed the caller-visible pointer cell before the release operation had succeeded. If SysFreeString lookup, IUnknown::Release, or SafeArrayDestroy failed, the cleanup callback returned an error but the pointer had already been discarded; AutomationResourceScope could retry only an empty cell, leaking the original resource.
+- Changed the order to release first and clear the pointer cell only after successful cleanup. SAFEARRAY destruction now uses the existing safeArrayDestroyCall seam. Added narrow BSTR-free and dispatch-release seams for deterministic failure injection.
+- Added Windows/amd64 regression tests for all three pointer-bearing [out] types. Each test injects one cleanup failure, asserts the original pointer remains in the native cell, retries initialization, and verifies the cell becomes NULL only after success.
+- Commits: 40b5cc81 (fix), c1bc49f1 (regression tests).
+- Verification: no local Windows/amd64 execution was available at commit time. Do not claim gofmt, compilation, or tests passed until the Windows runner executes these tests. CI status must be checked against the test commit before treating this as verified.
+- Next: audit Close and Sync for the same clear/transfer pointer before fallible release pattern, especially VARIANT cell cleanup, BSTR replacement, SAFEARRAY replacement, and IDispatch ownership handoff. Preserve the user's project boundary: VBA runtime first; Office integration remains a later adapter to the existing Go Office kernel.
