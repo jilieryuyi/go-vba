@@ -3031,3 +3031,5 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Assertions cover continuation after the failed assignment, preserved ByRef writes, `Err.Number/Description/Source`, and procedure-frame restoration.
 - Devlog updated; CI status pending.
 - Next: inspect nested setter-to-procedure error propagation and verify `On Error GoTo` handler transfer (not only Resume Next), including whether the handler resumes at the correct statement boundary.
+
+- CI for commit `6f9863ff`: workflow `47627823487` (run 10274), both Go 1.23 jobs failed; job summaries had no steps/log URL, and direct log retrieval returned GitHub BlobNotFound (404). Treat tests as unverified pending a usable runner log.
