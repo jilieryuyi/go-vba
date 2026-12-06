@@ -54,3 +54,47 @@ func releaseNativeAutomationInterface(pointer uintptr) error {
 	runtime.KeepAlive(pointer)
 	return nil
 }
+
+
+type nativeCOMGUID struct {
+	Data1 uint32
+	Data2 uint16
+	Data3 uint16
+	Data4 [8]byte
+}
+
+var nativeCOMIIDUnknown = nativeCOMGUID{Data1: 0x00000000, Data2: 0x0000, Data3: 0x0000, Data4: [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
+var nativeCOMIIDDispatch = nativeCOMGUID{Data1: 0x00020400, Data2: 0x0000, Data3: 0x0000, Data4: [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
+
+var nativeCOMQueryInterfaceCall = func(function, pointer, iid, result uintptr) uintptr {
+	hr, _, _ := syscall.SyscallN(function, pointer, iid, result)
+	return hr
+}
+
+func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr, error) {
+	if pointer == 0 {
+		return 0, fmt.Errorf("COM interface pointer is NULL")
+	}
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	if vtable == 0 {
+		return 0, fmt.Errorf("COM interface vtable pointer is NULL")
+	}
+	query := *(*uintptr)(unsafe.Pointer(vtable))
+	if query == 0 {
+		return 0, fmt.Errorf("IUnknown::QueryInterface vtable entry is NULL")
+	}
+	var result uintptr
+	hr := nativeCOMQueryInterfaceCall(query, pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result)))
+	runtime.KeepAlive(iid)
+	runtime.KeepAlive(pointer)
+	if int32(uint32(hr)) < 0 {
+		if result != 0 {
+			_ = releaseNativeAutomationInterface(result)
+		}
+		return 0, fmt.Errorf("IUnknown::QueryInterface failed: HRESULT %#x", uint32(hr))
+	}
+	if result == 0 {
+		return 0, fmt.Errorf("IUnknown::QueryInterface succeeded with NULL interface")
+	}
+	return result, nil
+}
