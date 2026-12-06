@@ -1,3 +1,13 @@
+## 2026-12-06 — direct loop-exit cleanup and repeated For Each GoSub retry
+
+- [x] Clear the loop-owned GoSub cursor on direct Exit For from both For and For Each body execution, matching the resumed-exit path.
+- [x] Clear the loop-owned GoSub cursor on direct Exit Do from the resumable Do body path.
+- [x] Add a repeated Resume regression inside a For Each GoSub target; assert one enumerator creation, exact-once item visits, successful GoSub Return, and no leaked procedure/handler frames.
+- [x] Add direct Exit For / Exit Do cursor-cleanup regressions for For, For Each, and Do.
+- [ ] Run focused tests, `gofmt`, full `go test ./...`, `go vet ./...`, and Windows Automation on a runner that actually starts jobs and exposes step logs.
+
+---
+
 ## 2026-12-06 — loop-owned GoSub cursor and iterator replay
 
 - [x] Give each For / For Each / Do / While executor an explicit cursor owned by its loop-body execution stream.
