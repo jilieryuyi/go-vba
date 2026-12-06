@@ -3913,3 +3913,14 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - 下一步：检查 PendingObjectReferenceCleanup.Retry 的并发与错误合并语义，尤其是 Retry 运行期间新待清理项是否会被覆盖。
 
 - 对应 Actions run `47679330910`：Linux 与 Windows 两个 Job 均 failure，但 steps 为 null、无日志 URL、无 artifacts；无法确认 Go 命令是否执行，本轮修复仍待真实 Runner 验证。
+
+
+## 2026-12-07 continuation — Pending Clone Cleanup 所有权交接
+
+- 关键缺陷：runtime 返回 PendingObjectReferenceCleanup 后，若调用点只把 error 返回而不保存句柄，失败的部分 COM 引用无法在后续 teardown 中重试。
+- Environment.Declare、Environment.GetOwned 将失败 clone 的 pending 句柄保存在 Environment；变量赋值失败将句柄保存在变量 cell，由 retryObjectCleanup 与 Environment.Close 重试。
+- Host member 参数克隆、过程返回值克隆失败时，通过 EvaluationContext.retainPendingCloneCleanup 交给 Context.Close 管理。
+- 新增 internal/interpreter/environment_pending_clone_cleanup_test.go，覆盖声明、赋值、Context.Close 三条路径。
+- 提交：24df957a、4eee39af、885e5273、694d89c7、4e60a53f、7612155c、3faf71fa；开发记录 6a83bdbc。
+- Actions run 47679909296 两个 jobs failure，但 steps=null、无日志 URL、无 artifacts；无法确认 Go 命令是否运行，尚无有效测试结论。
+- 下一步：继续查找其余 CloneOwnedObjectReferences 调用点，并核对 Environment 与 EvaluationContext 资源释放顺序及 Host Adapter panic/reentrancy 行为。
