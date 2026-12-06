@@ -70,6 +70,7 @@ type ObjectInterfaceProvider interface {
 // Variant is a tagged VBA value. Its fields are private so constructors and
 // accessors preserve the relationship between Kind and payload.
 type Variant struct {
+	cleanup      *objectReferenceCleanupState
 	kind         Kind
 	boolean      bool
 	signed       int64
@@ -90,6 +91,49 @@ type Variant struct {
 	enumName     string
 	enumIdentity string
 	errCode      int32
+}
+
+// objectReferenceCleanupState keeps ownership of replaced values whose
+// release failed. It is shared by direct copies of an owning container, while
+// Variant.Clone deliberately drops the state because Clone returns a borrowed
+// value rather than another owner.
+type objectReferenceCleanupState struct {
+	pending []Variant
+}
+
+func (state *objectReferenceCleanupState) retain(value Variant) {
+	if state == nil || !variantHasOwnedObjectReferences(value) {
+		return
+	}
+	state.pending = append(state.pending, value)
+}
+
+func (state *objectReferenceCleanupState) drain() error {
+	if state == nil || len(state.pending) == 0 {
+		return nil
+	}
+	remaining := make([]Variant, 0, len(state.pending))
+	var result error
+	for i := len(state.pending)-1; i >= 0; i-- {
+		value := state.pending[i]
+		if err := CloseOwnedObjectReferences(value); err != nil {
+			remaining = append(remaining, value)
+			result = errors.Join(result, err)
+		}
+	}
+	// Preserve original acquisition order for the next retry.
+	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
+		remaining[left], remaining[right] = remaining[right], remaining[left]
+	}
+	state.pending = remaining
+	return result
+}
+
+func (v *Variant) cleanupState() *objectReferenceCleanupState {
+	if v.cleanup == nil {
+		v.cleanup = &objectReferenceCleanupState{}
+	}
+	return v.cleanup
 }
 
 // Empty returns the default, uninitialized Variant value.
@@ -271,12 +315,19 @@ func (v *Variant) SetArrayAt(indices []int64, value Variant) error {
 			return err
 		}
 	}
+	if err := v.cleanupState().drain(); err != nil {
+		return fmt.Errorf("retry pending array object cleanup: %w", err)
+	}
 	next, err := CloneOwnedObjectReferences(value)
 	if err != nil { return fmt.Errorf("retain assigned array element: %w", err) }
 	previous := v.array[offset]
 	v.array[offset] = next
 	if variantHasOwnedObjectReferences(previous) {
-		if err := CloseOwnedObjectReferences(previous); err != nil { return fmt.Errorf("release replaced array element (replacement is committed): %w", err) }
+		state := v.cleanupState()
+		state.retain(previous)
+		if err := state.drain(); err != nil {
+			return fmt.Errorf("release replaced array element (replacement is committed and cleanup is pending): %w", err)
+		}
 	}
 	return nil
 }
@@ -745,6 +796,9 @@ func (v *Variant) SetField(name string, value Variant) error {
 			if err != nil {
 				return err
 			}
+			if err := v.cleanupState().drain(); err != nil {
+				return fmt.Errorf("retry pending UDT object cleanup: %w", err)
+			}
 			next, err := CloneOwnedObjectReferences(coerced)
 			if err != nil {
 				return fmt.Errorf("retain assigned UDT field %s: %w", fieldName, err)
@@ -752,8 +806,10 @@ func (v *Variant) SetField(name string, value Variant) error {
 			previous := v.fields[fieldName]
 			v.fields[fieldName] = next
 			if variantHasOwnedObjectReferences(previous) {
-				if err := CloseOwnedObjectReferences(previous); err != nil {
-					return fmt.Errorf("release replaced UDT field %s (replacement is committed): %w", fieldName, err)
+				state := v.cleanupState()
+				state.retain(previous)
+				if err := state.drain(); err != nil {
+					return fmt.Errorf("release replaced UDT field %s (replacement is committed and cleanup is pending): %w", fieldName, err)
 				}
 			}
 			return nil
@@ -1041,6 +1097,9 @@ func variantHasOwnedObjectReferences(value Variant) bool {
 // Variant tree. It is a no-op for ordinary Host objects and scalar values.
 func CloseOwnedObjectReferences(value Variant) error {
 	var result error
+	if value.cleanup != nil {
+		result = errors.Join(result, value.cleanup.drain())
+	}
 	switch value.Kind() {
 	case ObjectKind:
 		object, err := value.Object()
@@ -1079,6 +1138,7 @@ func CloseOwnedObjectReferences(value Variant) error {
 // Clone copies mutable language-owned payloads. Host objects retain identity.
 func (v Variant) Clone() Variant {
 	out := v
+	out.cleanup = nil
 	out.objectLease = nil
 	out.objectOwned = false
 	if v.decimal != nil {
