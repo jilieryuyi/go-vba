@@ -50,7 +50,7 @@ type HostArgumentTransactionRecovery interface {
     ResolveHostArgumentTransaction(
         ctx context.Context,
         domainIdentity string,
-        operationID string,
+        operationID HostArgumentTransactionOperationID,
         requestFingerprint string,
     ) (HostArgumentTransactionResolution, error)
 }
@@ -169,3 +169,24 @@ GoVBA now defines these public root-package types in `host_argument_transaction_
 These types do not change the existing `HostArgumentTransactionCoordinator` interface. Existing adapters remain source-compatible and may opt in by implementing the optional recovery interface. GoVBA does not yet wire this capability into `Session.InvokePublicProcedureWithHostArguments`, does not persist operation records, and does not implement idempotent Begin/Commit. Those require a separate explicit invocation API and a durable adapter registry.
 
 The validation helper checks fingerprint syntax, not whether the adapter has bound that fingerprint to the supplied operation ID. That binding is the resolver's mandatory responsibility; mismatch must return `ErrHostArgumentTransactionFingerprintMismatch` and no conflicting transaction state.
+
+
+## 12. Operation registry API and process-local reference implementation
+
+The public API now includes `HostArgumentTransactionOperationRegistry`:
+
+- `Reserve(domain, operationID, fingerprint)` atomically creates a Prepared record or returns the existing record for the same binding. Its `created` result is true for exactly one concurrent caller.
+- Reusing the same domain/ID with a different fingerprint returns `ErrHostArgumentTransactionFingerprintMismatch` and does not reveal the existing record.
+- `Get` returns a point-in-time record only for the exact ID/fingerprint binding.
+- `CompareAndTransition` performs a state compare-and-swap. Concurrent callers using the same expected state cannot both advance it; stale callers receive `ErrHostArgumentTransactionStateConflict`.
+
+The allowed state graph is deliberately restrictive:
+
+- Prepared -> CommitDecided, Aborted, or Unknown.
+- CommitDecided -> Committed or Unknown.
+- Unknown -> Committed or Aborted, but only after the adapter has obtained proof from its authoritative storage boundary.
+- Committed and Aborted are terminal. Repeating the same state is idempotent.
+
+`MemoryHostArgumentTransactionOperationRegistry` is provided as a mutex-protected process-local implementation and test reference. It loses all records on process exit. It does not provide crash recovery, durable idempotency, exactly-once publication, or atomicity between records and Host data. Production adapters must provide a durable implementation whose storage transaction couples state changes with Host publication; they must not use the memory implementation to claim recovery guarantees.
+
+The registry is a primitive, not yet connected to the existing invocation pipeline. It does not create Host transactions, stage data, commit writes, or rerun VBA.
