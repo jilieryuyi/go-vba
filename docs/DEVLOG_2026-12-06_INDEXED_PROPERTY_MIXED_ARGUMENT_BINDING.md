@@ -105,3 +105,7 @@ The test commit `84777606` triggered workflow run `47627341662` (run 10259). Bot
 ## Duplicate names and positional-after-named setter calls
 
 Commit `f1621722` adds `TestIndexedPropertySetterInvalidArgumentOrderingDoesNotEvaluateExpressions`. It exercises four invalid indexed setter shapes: duplicate named indices and positional-after-named indices for both Property Let and Property Set. Every supplied index expression increments a shared counter; Property Set's final object expression increments it too. The test expects the shared planner's wrong-number-of-arguments error and verifies that the counter remains zero for every case.
+
+## CI status for indexed setter ordering batch
+
+Test commit `f1621722` triggered workflow run `47627500176` (run 10264). Both Go 1.23 jobs concluded failure, but the Jobs API again returned `steps: null` and no per-job log URLs. The failure is therefore not diagnosable from available CI metadata; the new tests remain unverified.
