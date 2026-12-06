@@ -1525,6 +1525,51 @@ func (c *EvaluationContext) ExternalSourceInterfaceIdentities(coClassIdentity st
 	return append([]string(nil), c.externalSourceInterfacesByIdentity[strings.TrimSpace(coClassIdentity)]...)
 }
 
+// ExternalDefaultInterfaceIdentity returns the canonical identity of a
+// CoClass's default non-source interface. The empty string is returned when
+// the identity is unknown or the type is not a CoClass.
+func (c *EvaluationContext) ExternalDefaultInterfaceIdentity(coClassIdentity string) string {
+	if c == nil || strings.TrimSpace(coClassIdentity) == "" {
+		return ""
+	}
+	identity := strings.TrimSpace(coClassIdentity)
+	definition, exists := c.externalTypeDefinitionsByIdentity[identity]
+	if !exists || definition.Kind != typelib.KindCoClass {
+		return ""
+	}
+	return c.externalObjectBasesByIdentity[identity]
+}
+
+// ExternalImplementedInterfaceIdentities returns the canonical identities of
+// a CoClass's non-source interfaces. The default interface is always first,
+// followed by additional implemented interfaces in Type Library declaration
+// order. Source interfaces are available separately through
+// ExternalSourceInterfaceIdentities.
+func (c *EvaluationContext) ExternalImplementedInterfaceIdentities(coClassIdentity string) []string {
+	if c == nil || strings.TrimSpace(coClassIdentity) == "" {
+		return nil
+	}
+	identity := strings.TrimSpace(coClassIdentity)
+	definition, exists := c.externalTypeDefinitionsByIdentity[identity]
+	if !exists || definition.Kind != typelib.KindCoClass {
+		return nil
+	}
+	result := make([]string, 0, 1+len(c.externalObjectInterfacesByIdentity[identity]))
+	seen := make(map[string]bool)
+	if defaultIdentity := c.externalObjectBasesByIdentity[identity]; defaultIdentity != "" {
+		result = append(result, defaultIdentity)
+		seen[defaultIdentity] = true
+	}
+	for _, implementedIdentity := range c.externalObjectInterfacesByIdentity[identity] {
+		if implementedIdentity == "" || seen[implementedIdentity] {
+			continue
+		}
+		seen[implementedIdentity] = true
+		result = append(result, implementedIdentity)
+	}
+	return result
+}
+
 // ExternalTypeDefinitionByIdentity returns a defensive snapshot selected
 // by the canonical typelib.TypeIdentity.Key(). Unlike the legacy name-based
 // accessor, this method is safe when callers need to distinguish declarations
