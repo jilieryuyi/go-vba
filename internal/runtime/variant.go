@@ -184,11 +184,19 @@ func (state *objectReferenceCleanupState) retain(value Variant) {
 }
 
 func (state *objectReferenceCleanupState) drain() error {
+	return state.drainPending(false)
+}
+
+func (state *objectReferenceCleanupState) drainForClose() error {
+	return state.drainPending(true)
+}
+
+func (state *objectReferenceCleanupState) drainPending(allowClosing bool) error {
 	if state == nil {
 		return nil
 	}
 	state.mu.Lock()
-	if state.draining {
+	if state.draining || (state.closing && !allowClosing) {
 		state.mu.Unlock()
 		return ErrObjectReferenceReleaseInProgress
 	}
@@ -1305,7 +1313,7 @@ func closeOwnedObjectReferencesInPlaceBody(value *Variant) error {
 	}
 	var result error
 	if value.cleanup != nil {
-		result = errors.Join(result, value.cleanup.drain())
+		result = errors.Join(result, value.cleanup.drainForClose())
 	}
 	switch value.Kind() {
 	case ObjectKind:
