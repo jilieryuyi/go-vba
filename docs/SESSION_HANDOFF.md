@@ -3342,3 +3342,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Commits: `a841a8fc` (runtime fix), `bd15d719` (regression tests).
 - Validation is pending. Do not claim `go test ./...` or Windows COM tests passed until CI exposes actual runner steps and logs.
 - Next: wire the same ownership discipline into procedure activation teardown and function/property return-value handoff; then audit EvaluationContext/module reset and disposal. Preserve borrowed ByRef aliases and never close a returned COM object before ownership has transferred to the caller.
+
+## 2026-12-06 continuation — procedure activation ownership
+
+- `invokeProcedureDeclaration` now closes its activation Environment on every return path, including argument-binding failures and VBA runtime errors. Cleanup errors are joined with the procedure result error instead of being discarded.
+- The Environment owner check means ByRef aliases remain borrowed: the activation does not release caller-owned cells.
+- Function and Property Get results now pass through `runtime.CloneOwnedObjectReferences` before activation cleanup. This creates a distinct owner for returned COM references, including references nested in Variant/array values. Interface projection is applied before the ownership clone.
+- Added regression coverage for object-returning Function ownership transfer and ByRef object borrowing.
+- Commits: `928c263e` (activation cleanup + return handoff), `ccdcae94` (tests), `b05076c2` (correct ownership accounting assertions).
+- GitHub Actions run `47635956215` completed as failure, but the connector returned no job steps/logs (log endpoint reported BlobNotFound). Therefore no test result is claimed. Re-run `gofmt` and `go test ./...` locally or in a functioning CI runner.
+- Follow-up: inspect all call paths that consume returned Variants and ensure the receiving storage adopts/clones ownership exactly once; audit `EvaluationContext` shutdown/reset and module variable environments. In particular, callers of `Evaluate` that retain COM-containing results need an explicit release/ownership contract.
