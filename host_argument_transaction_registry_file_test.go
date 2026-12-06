@@ -4,15 +4,17 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"testing"
 	"sync"
 	"sync/atomic"
+	"testing"
 )
 
 func TestFileHostArgumentTransactionRegistryPersistsAndRecovers(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "registry.json")
 	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	id := newRegistryTestID(t, "file-backed-op")
 	prepared, created, err := registry.Reserve(" workbook ", id, registryTestFingerprint)
 	if err != nil || !created || prepared.State != HostArgumentTransactionResolutionPrepared {
@@ -20,12 +22,18 @@ func TestFileHostArgumentTransactionRegistryPersistsAndRecovers(t *testing.T) {
 	}
 	decided, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
-	if err != nil || !decided.CommitDecisionRecorded { t.Fatalf("CommitDecided = (%+v, %v)", decided, err) }
+	if err != nil || !decided.CommitDecisionRecorded {
+		t.Fatalf("CommitDecided = (%+v, %v)", decided, err)
+	}
 
 	reopened, err := OpenFileHostArgumentTransactionOperationRegistry(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := reopened.Get("workbook", id, registryTestFingerprint)
-	if err != nil || got != decided { t.Fatalf("recovered = (%+v, %v), want %+v", got, err, decided) }
+	if err != nil || got != decided {
+		t.Fatalf("recovered = (%+v, %v), want %+v", got, err, decided)
+	}
 	if _, created, err := reopened.Reserve("workbook", id, registryTestFingerprint); err != nil || created {
 		t.Fatalf("duplicate Reserve created=%v err=%v", created, err)
 	}
@@ -34,18 +42,30 @@ func TestFileHostArgumentTransactionRegistryPersistsAndRecovers(t *testing.T) {
 func TestFileHostArgumentTransactionRegistryPersistsAbortEvidenceAtomically(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.json")
 	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	id := newRegistryTestID(t, "file-abort-evidence")
-	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
-		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil { t.Fatal(err) }
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil {
+		t.Fatal(err)
+	}
 	aborted, err := registry.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint,
 		HostArgumentTransactionAbortEvidence{Authority: "host-wal", Reference: "durable-entry-91"})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	reopened, err := OpenFileHostArgumentTransactionOperationRegistry(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := reopened.Get("workbook", id, registryTestFingerprint)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got != aborted || got.State != HostArgumentTransactionResolutionAborted ||
 		got.AbortEvidenceAuthority != "host-wal" || got.AbortEvidenceReference != "durable-entry-91" {
 		t.Fatalf("recovered abort = %+v, want evidence-backed %+v", got, aborted)
@@ -53,7 +73,10 @@ func TestFileHostArgumentTransactionRegistryPersistsAbortEvidenceAtomically(t *t
 }
 
 func TestFileHostArgumentTransactionRegistryRejectsCorruptAndUnsupportedSnapshots(t *testing.T) {
-	cases := []struct { name, content string; want error }{
+	cases := []struct {
+		name, content string
+		want          error
+	}{
 		{name: "malformed", content: `{"version":`, want: ErrHostArgumentTransactionRecordCorrupt},
 		{name: "unsupported version", content: `{"version":77,"records":[]}`, want: ErrHostArgumentTransactionRegistryFileVersion},
 		{name: "unknown field", content: `{"version":1,"records":[],"extra":true}`, want: ErrHostArgumentTransactionRecordCorrupt},
@@ -62,7 +85,9 @@ func TestFileHostArgumentTransactionRegistryRejectsCorruptAndUnsupportedSnapshot
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "registry.json")
-			if err := os.WriteFile(path, []byte(tc.content), 0600); err != nil { t.Fatal(err) }
+			if err := os.WriteFile(path, []byte(tc.content), 0600); err != nil {
+				t.Fatal(err)
+			}
 			if _, err := OpenFileHostArgumentTransactionOperationRegistry(path); !errors.Is(err, tc.want) {
 				t.Fatalf("open error = %v, want %v", err, tc.want)
 			}
@@ -75,10 +100,14 @@ func TestFileHostArgumentTransactionRegistryRejectsDuplicateKeys(t *testing.T) {
 	record, err := NewHostArgumentTransactionRegistryRecord("workbook", HostArgumentTransactionResolution{
 		State: HostArgumentTransactionResolutionPrepared, OperationID: id, Fingerprint: registryTestFingerprint,
 	})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	data := []byte(`{"version":1,"records":[` + string(mustMarshalRegistryRecord(t, record)) + `,` + string(mustMarshalRegistryRecord(t, record)) + `]}`)
 	path := filepath.Join(t.TempDir(), "registry.json")
-	if err := os.WriteFile(path, data, 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := OpenFileHostArgumentTransactionOperationRegistry(path); !errors.Is(err, ErrHostArgumentTransactionRecordCorrupt) {
 		t.Fatalf("duplicate-key open error = %v", err)
 	}
@@ -87,11 +116,17 @@ func TestFileHostArgumentTransactionRegistryRejectsDuplicateKeys(t *testing.T) {
 func TestFileHostArgumentTransactionRegistryFingerprintConflictSurvivesRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.json")
 	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	id := newRegistryTestID(t, "file-fingerprint-conflict")
-	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
 	reopened, err := OpenFileHostArgumentTransactionOperationRegistry(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	other := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
 	if _, _, err := reopened.Reserve("workbook", id, other); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
 		t.Fatalf("reused operation ID error = %v", err)
@@ -101,20 +136,25 @@ func TestFileHostArgumentTransactionRegistryFingerprintConflictSurvivesRestart(t
 func mustMarshalRegistryRecord(t *testing.T, record HostArgumentTransactionRegistryRecord) []byte {
 	t.Helper()
 	data, err := MarshalHostArgumentTransactionRegistryRecord(record)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	return data
 }
-
 
 func TestFileHostArgumentTransactionRegistryRollsBackBeforeRenameCommitPoint(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.json")
 	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	id := newRegistryTestID(t, "failed-persist-rollback")
-	// Replacing the target with a directory makes the final rename fail after
-	// the temporary snapshot has been fully written and synced.
-	if err := os.Remove(path); err != nil { t.Fatal(err) }
-	if err := os.Mkdir(path, 0700); err != nil { t.Fatal(err) }
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err == nil {
 		t.Fatal("Reserve unexpectedly succeeded while target path is a directory")
 	}
@@ -125,7 +165,9 @@ func TestFileHostArgumentTransactionRegistryRollsBackBeforeRenameCommitPoint(t *
 
 func TestFileHostArgumentTransactionRegistryConcurrentReserve(t *testing.T) {
 	registry, err := OpenFileHostArgumentTransactionOperationRegistry(filepath.Join(t.TempDir(), "registry.json"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	id := newRegistryTestID(t, "file-concurrent-reserve")
 	const workers = 24
 	var wg sync.WaitGroup
@@ -136,13 +178,24 @@ func TestFileHostArgumentTransactionRegistryConcurrentReserve(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			record, isCreated, err := registry.Reserve("workbook", id, registryTestFingerprint)
-			if err != nil { errs <- err; return }
-			if record.State != HostArgumentTransactionResolutionPrepared { errs <- errors.New("unexpected registry state") }
-			if isCreated { created.Add(1) }
+			if err != nil {
+				errs <- err
+				return
+			}
+			if record.State != HostArgumentTransactionResolutionPrepared {
+				errs <- errors.New("unexpected registry state")
+			}
+			if isCreated {
+				created.Add(1)
+			}
 		}()
 	}
 	wg.Wait()
 	close(errs)
-	for err := range errs { t.Error(err) }
-	if got := created.Load(); got != 1 { t.Fatalf("creator count = %d, want 1", got) }
+	for err := range errs {
+		t.Error(err)
+	}
+	if got := created.Load(); got != 1 {
+		t.Fatalf("creator count = %d, want 1", got)
+	}
 }
