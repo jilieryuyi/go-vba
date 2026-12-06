@@ -39,3 +39,10 @@ Commit `a08247d7` expands the regression to verify object references inside a ne
 ## Follow-up: partial retain rollback
 
 Commit `6ec1b60a` adds a deterministic array test in which the first element is retained successfully and the second element fails. It asserts error identity via `errors.Is` and exactly one rollback release. Existing runtime code already attempts this rollback; the change closes a test-coverage gap. Execution remains unverified.
+
+
+## Follow-up: retain and rollback failures remain observable
+
+- Runtime fix `b8d5a000` joins array setup/element retain failures with rollback cleanup failures; UDT field rollback now collects contextual close errors for all prior fields.
+- Regression `b93fc105` makes both the second retain and the first clone's rollback release fail, then asserts both sentinel errors survive through `errors.Is` and that release is attempted once.
+- Validation has not yet been run in a Go environment.
