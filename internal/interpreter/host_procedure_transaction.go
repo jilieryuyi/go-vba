@@ -287,6 +287,7 @@ func (s *hostArgumentTransactionScope) commit() (err error) {
 		if recovered := recover(); recovered != nil {
 			// A panic may happen after the adapter's publication point. The
 			// outcome is unknown, so do not issue another terminal operation.
+			s.state = hostArgumentTransactionCommitOutcomeUnknown
 			err = hostTransactionPanicError("Commit", recovered, true)
 		}
 	}()
