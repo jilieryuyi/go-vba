@@ -16,7 +16,6 @@ type AutomationResourceScope struct {
 	resources []*AutomationResource
 	closed    bool
 	closing   bool
-	closeDone chan struct{}
 	closeAttempt *automationResourceScopeCloseAttempt
 	closeErr  error
 	activeUses int
@@ -120,9 +119,7 @@ func (s *AutomationResourceScope) Close() error {
 	}
 	s.closed = true
 	s.closing = true
-	s.closeDone = make(chan struct{})
-	done := s.closeDone
-	attempt := &automationResourceScopeCloseAttempt{done: done}
+	attempt := &automationResourceScopeCloseAttempt{done: make(chan struct{})}
 	s.closeAttempt = attempt
 	if s.useCond == nil {
 		s.useCond = sync.NewCond(&s.mu)
@@ -157,7 +154,7 @@ func (s *AutomationResourceScope) Close() error {
 	s.closeErr = result
 	attempt.err = result
 	s.closing = false
-	close(done)
+	close(attempt.done)
 	s.mu.Unlock()
 	return result
 }
