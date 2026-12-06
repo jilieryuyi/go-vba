@@ -133,8 +133,14 @@ func ObjectValue(v Object) Variant {
 		return Nothing()
 	}
 	value := reflect.ValueOf(v)
-	if value.Kind() == reflect.Ptr && value.IsNil() {
-		return Nothing()
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		// An interface containing a typed nil is not itself nil. Treat every
+		// nil-able object representation as VBA Nothing so it cannot leak a
+		// non-nil Object Variant that panics when the host invokes its methods.
+		if value.IsNil() {
+			return Nothing()
+		}
 	}
 	return Variant{kind: ObjectKind, object: v}
 }
