@@ -3933,3 +3933,8 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - Context 测试直接经过该 helper；测试文件为 internal/interpreter/environment_pending_clone_cleanup_test.go。
 - 追加提交：15979e59、45536df5、ba4e8a3a、07c46926、7636a399。
 - 最新 Actions run 47680382517 两个 job 均 failure，steps=null、无日志 URL；无法判断 Go 测试是否实际执行。
+
+
+- 实现细节更正：EvaluationContext 不再新增独立 retainPendingCloneCleanup 方法；Host 参数与过程返回值统一走已有 cloneOwnedObjectReferences helper，该 helper 负责安全捕获 Clone panic 并接管 pending cleanup，避免重复登记。
+- GetOwned 的 pending 接管已补齐并有专门测试；最新修正 bd5ef6f8，devlog c6300cab。
+- 最新 Actions run 47680522487：两个 Job failure，但 steps=null、无日志 URL，无法判断 Go 命令是否实际执行。
