@@ -491,3 +491,36 @@ func TestEnvironmentReplacementRetainsSameClassObjectBeforeReleasingOldSlot(t *t
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+func TestArrayElementReplacementTransfersClassObjectLeases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"ArrayOldClass", "ArrayNewClass"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil { t.Fatal(err) }
+	}
+	oldValue, err := ctx.Evaluate(parseExpressionForContext("New ArrayOldClass"))
+	if err != nil { t.Fatal(err) }
+	newValue, err := ctx.Evaluate(parseExpressionForContext("New ArrayNewClass"))
+	if err != nil { t.Fatal(err) }
+	oldObject, _ := oldValue.Object()
+	newObject, _ := newValue.Object()
+	oldInstance := oldObject.(*classInstance)
+	newInstance := newObject.(*classInstance)
+
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, oldValue)
+	if err != nil { t.Fatal(err) }
+	ownedArray, err := runtime.CloneOwnedObjectReferences(array)
+	if err != nil { t.Fatal(err) }
+	if oldInstance.references != 2 { t.Fatalf("old object references before replacement = %d, want 2 (element and default)", oldInstance.references) }
+
+	if err := ownedArray.SetArrayAt([]int64{0}, newValue); err != nil { t.Fatal(err) }
+	if oldInstance.references != 1 || oldInstance.disposed {
+		t.Fatalf("old object after element replacement: refs=%d disposed=%v", oldInstance.references, oldInstance.disposed)
+	}
+	if newInstance.references != 1 || newInstance.disposed {
+		t.Fatalf("new object after element replacement: refs=%d disposed=%v", newInstance.references, newInstance.disposed)
+	}
+	if err := runtime.CloseOwnedObjectReferences(ownedArray); err != nil { t.Fatal(err) }
+	if oldInstance.references != 0 || !oldInstance.disposed { t.Fatal("array close did not release old array default lease") }
+	if newInstance.references != 0 || !newInstance.disposed { t.Fatal("array close did not release replacement element lease") }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
