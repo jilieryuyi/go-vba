@@ -15,3 +15,11 @@ This closes the bootstrap/autoload gap for explicitly qualified project type dec
 ## Validation
 
 GitHub Actions run `47659065292` for commit `56849f36b735e224f1d2d730292a4d4aa1e73b2b` completed with failure for both Go 1.23 jobs, but GitHub returned no job steps or logs (`steps: null`). The path walker was also corrected to lazily construct nested resolver snapshots before resolving the terminal project. This does not establish whether compilation or tests executed. No local test pass is claimed.
+
+## Follow-up: discover classes used only by New expressions
+
+A bootstrap gap was found while tracing source-level object construction: dependency discovery previously collected declared type references, but did not collect `New` expressions from executable statements. As a result, a class used only as `New BridgeAlias.OwnerAlias.Widget` could be semantically resolvable yet absent from the runtime class dependency graph.
+
+The interpreter now walks expression trees in expression statements, assignments, and Randomize seeds, converts dotted `New` class paths into project-qualified type references, and feeds them through the same reference-aware dependency loader. A regression test builds a consumer → bridge → owner project graph, uses the foreign class only in a `Set ... = New ...` statement, bootstraps without manually supplied runtime contexts, executes the statement, and checks that the instance and method dispatch retain the owner project's identity/context.
+
+This closes discovery and bootstrap for the New-only class dependency case. It does not claim full typed assignment compatibility or cross-project interface-variable declaration support.
