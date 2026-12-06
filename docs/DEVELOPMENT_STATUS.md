@@ -13596,3 +13596,6 @@ Clarification on ByRef layering: the interpreter/runtime already contains substa
 - 该用例检验代理链是否通过父级 cell 访问当前根存储；这是当前实现模型的回归假设，仍需 Microsoft VBA / Office 自动化实测确认兼容语义。
 - 本轮仅新增测试，没有改动运行时。测试提交：`8c1dab3304e13cc0fed3b4055f3b8e6d685a3e4d`；开发记录：`22814a4682e15bd24c76ab7835cb2ff805dab617`。
 - 尚未执行验证；当前 CI Runner 分配问题仍未解决。
+
+
+- 父字段替换测试已扩展为重复 ByRef 别名：两个参数绑定同一个 `source.Payload.Value`，后续实参替换 `source.Payload`，第一个别名加 1、第二个别名再加 6，最终断言 14。提交：`b3a56538c194b5d5838ab58615cedc55658074d8`。仍未执行验证。
