@@ -5019,7 +5019,7 @@ func (c *EvaluationContext) Execute(statements []ast.Statement) error {
 		}
 		err = MapExecutionError(err)
 		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.projectExecution.snapshot())
-		c.recordRuntimeError(err)
+		c.recordRuntimeErrorAt(err, statement.GetSpan().Start.Line)
 		if c.resumeNext {
 			pc++
 			continue
