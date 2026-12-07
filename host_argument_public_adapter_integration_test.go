@@ -165,3 +165,34 @@ End Sub`); err != nil { t.Fatal(err) }
 	}
 }
 
+
+type legacyOnlyPublicCoordinator struct{ store *publicAliasStore }
+
+func (*legacyOnlyPublicCoordinator) Identity() string { return "legacy-only-coordinator" }
+func (c *legacyOnlyPublicCoordinator) Begin(_ context.Context, _ string, _ []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
+	c.store.beginCount++
+	return &publicAliasTransaction{store: c.store, staged: c.store.value.Clone()}, nil
+}
+
+func TestRecoverableInvocationRejectsLegacyCoordinatorWithoutFallback(t *testing.T) {
+	store := &publicAliasStore{value: govba.Long(3)}
+	coordinator := &legacyOnlyPublicCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("sheet1!C2", "opaque-C2")
+	if err != nil { t.Fatal(err) }
+	session := govba.NewSession()
+	if err := session.RegisterModule("LegacyOnly", `Public Sub Increment(ByRef value As Long)
+    value = value + 1
+End Sub`); err != nil { t.Fatal(err) }
+	reference := &publicAliasReference{coordinator: coordinator, location: location}
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsOperationContext(
+		context.Background(), "legacy-op-1", "LegacyOnly", "Increment",
+		[]govba.HostProcedureArgument{{Reference: reference, Value: govba.Empty()}},
+	)
+	if !errors.Is(err, govba.ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("recoverable invocation error = %v, want unsupported recoverable coordinator", err)
+	}
+	if store.beginCount != 0 {
+		t.Fatalf("legacy Begin fallback calls = %d, want 0", store.beginCount)
+	}
+}
+
