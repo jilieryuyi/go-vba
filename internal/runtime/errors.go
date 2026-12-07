@@ -389,14 +389,14 @@ func ErrorSummary(err error) string {
 // ArgumentIndex is the raw rgvarg index (right-to-left COM argument order);
 // it is intentionally not rewritten into VBA's formal parameter order.
 type AutomationExceptionInfo struct {
-	WCode           uint16
-	SCODE           int32
-	InvokeHRESULT   int32
-	Description     string
-	Source          string
-	HelpFile        string
-	HelpContext     int32
-	ArgumentIndex   uint32
+	WCode            uint16
+	SCODE            int32
+	InvokeHRESULT    int32
+	Description      string
+	Source           string
+	HelpFile         string
+	HelpContext      int32
+	ArgumentIndex    uint32
 	HasArgumentIndex bool
 }
 
