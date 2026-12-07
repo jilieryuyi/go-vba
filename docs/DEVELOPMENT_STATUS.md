@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — Automation reference lifetime validation
+
+- Added lifecycle checks before ByRef snapshot reads, before each forward write-back, and before initial compensation writes. Expired references are not invoked; failed/blocked compensation remains pending for the existing retry mechanism.
+- Clarified identity capability contracts: identities must be comparable, stable during one dispatch/event operation, and unique per physical storage location within that operation. Recycled native handles/IDs require a generation token. Identity grouping remains operation-scoped.
+- Added tests for expiration before initial snapshot and expiration after binding but before WriteBack.
+- Commits: lifecycle guard `38b9180a`; tests `ff0f0a53`; identity contract `a47edeb3`; devlog `1a365743`; README index `1cf65cec`.
+- No local gofmt, Go tests, race tests, vet, or Windows Automation tests were executed.
+- Next: run CI diagnostics and audit the interpreter's Automation event path for equivalent lifecycle validation at snapshot, write-back, and compensation boundaries.
+
+---
+
 ## 2026-12-07 follow-up — failed-target compensation ordering
 
 - Updated the multi-reference compensation-order regression to include the failing target's restoration attempt before earlier targets, and to verify retries preserve the remaining reverse-order sequence.
