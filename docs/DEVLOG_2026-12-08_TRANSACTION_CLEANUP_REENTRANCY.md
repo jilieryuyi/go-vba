@@ -28,3 +28,17 @@ Not executed. No gofmt, focused tests, full suite, race detector, vet, or Window
 - Add a retry-failure variant for the reentrantly queued owner and verify stable acquisition ordering with both owner and clone-scope cleanup.
 - Audit concurrent Commit/Rollback terminal-state arbitration and transaction cleanup queues for duplicate ownership.
 - Obtain actionable Linux and Windows CI logs before treating any test as verified.
+
+
+## Retry failure and terminal-state arbitration follow-up
+
+Extended `internal/runtime/automation_owned_reference_transaction_cleanup_test.go`:
+
+- Added `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`. A Release callback re-enters Stage after Commit; the rejected candidate is queued, its first Release fails, and a second RetryCleanup succeeds. The test expects exactly two Release attempts for that candidate.
+- Extended `TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup` to race Rollback against the blocked Commit Release callback. Because Commit has already published and set the terminal state before invoking external cleanup, Rollback must promptly reject rather than reverse the committed outcome.
+
+Commits:
+- `868d5ce0` — failed-then-successful Release retry regression.
+- `4493c53f` — concurrent Rollback rejection assertion.
+
+Verification remains pending; no gofmt, focused tests, race, vet, or Windows execution is claimed.
