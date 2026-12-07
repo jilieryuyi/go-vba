@@ -14865,3 +14865,7 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: `2e4d13df` (runtime), `5a54ecfd` (regression tests), `f962d865` (comment formatting).
 - The earlier historical note that listed `continuation_lifecycle_test.go` as present is superseded by the duplicate-test correction above; that redundant file is deleted.
 - Validation is pending CI. No local Go test pass is claimed.
+
+
+- Follow-up formatting-only commit: `0732e4b7`.
+- CI run `47749849438` (run 12731, for the regression-test commit) completed with failure. GitHub's job-log endpoint returned `BlobNotFound`; step summaries are unavailable, so the failure remains undiagnosed and the new tests are not verified as passing.
