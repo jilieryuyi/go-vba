@@ -90,45 +90,30 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 	member, ok := source.members[strings.ToLower(strings.TrimSpace(eventName))]
 	if !ok { return nil, fmt.Errorf("unknown outgoing event %q", eventName) }
 
-	var point *NativeAutomationConnectionPoint
-	var sink *NativeAutomationEventSink
-	var subscription *NativeAutomationEventSubscription
-	err := source.apartment.Do(func() error {
-		var err error
-		point, err = source.apartment.FindConnectionPoint(source.source, source.outgoingIID)
-		if err != nil { return err }
-		sink, err = NewNativeAutomationEventSinkWithMetadata(source.outgoingIID, func(call NativeAutomationEventCall) error {
-			return dispatchNativeAutomationEvent(member, call, handler)
-		}, []NativeAutomationEventMember{member})
-		if err != nil {
-			if closeErr := point.Close(); closeErr != nil {
-				return &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, closeErr), Apartment: source.apartment, Point: point}
-			}
-			return err
-		}
-		subscription, err = source.apartment.AdviseEventSink(point, sink)
-		if err != nil {
-			if subscription != nil {
-				cleanupErr := source.apartment.Do(func() error {
-					if cause := subscription.Unadvise(); cause != nil { return cause }
-					if point != nil { if cause := point.Close(); cause != nil { return cause } }
-					if sink != nil { return sink.Close() }
-					return nil
-				})
-				if cleanupErr != nil {
-					return &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, cleanupErr), Apartment: source.apartment, Subscription: subscription, Point: point, Sink: sink}
-				}
-				return err
-			}
-			cleanupErr := errors.Join(point.Close(), sink.Close())
-			if cleanupErr != nil {
-				return &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, cleanupErr), Apartment: source.apartment, Point: point, Sink: sink}
-			}
-			return err
-		}
-		return nil
-	})
+	// STA helpers own their own Do calls. Do not wrap them in another Do:
+	// the STA queue is synchronous and nested Do would wait on itself.
+	point, err := source.apartment.FindConnectionPoint(source.source, source.outgoingIID)
 	if err != nil { return nil, err }
+	sink, err := NewNativeAutomationEventSinkWithMetadata(source.outgoingIID, func(call NativeAutomationEventCall) error {
+		return dispatchNativeAutomationEvent(member, call, handler)
+	}, []NativeAutomationEventMember{member})
+	if err != nil {
+		if closeErr := source.apartment.CloseConnectionPoint(point); closeErr != nil {
+			return nil, &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, closeErr), Apartment: source.apartment, Point: point}
+		}
+		return nil, err
+	}
+	subscription, err := source.apartment.AdviseEventSink(point, sink)
+	if err != nil {
+		cleanupErr := error(nil)
+		if subscription != nil { cleanupErr = source.apartment.UnadviseEventSubscription(subscription) }
+		if cleanupErr == nil { cleanupErr = source.apartment.CloseConnectionPoint(point) }
+		if cleanupErr == nil { cleanupErr = source.apartment.Do(func() error { return sink.Close() }) }
+		if cleanupErr != nil {
+			return nil, &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, cleanupErr), Apartment: source.apartment, Subscription: subscription, Point: point, Sink: sink}
+		}
+		return nil, err
+	}
 
 	var mu sync.Mutex
 	closed := false
@@ -136,12 +121,15 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 		mu.Lock()
 		defer mu.Unlock()
 		if closed { return }
-		cleanupErr := source.apartment.Do(func() error {
-			if err := source.apartment.UnadviseEventSubscription(subscription); err != nil { return err }
-			if err := source.apartment.CloseConnectionPoint(point); err != nil { return err }
-			return sink.Close()
-		})
-		if cleanupErr != nil { panic(fmt.Errorf("unsubscribe COM event %s: %w", member.Name, cleanupErr)) }
+		if err := source.apartment.UnadviseEventSubscription(subscription); err != nil {
+			panic(fmt.Errorf("unsubscribe COM event %s: %w", member.Name, err))
+		}
+		if err := source.apartment.CloseConnectionPoint(point); err != nil {
+			panic(fmt.Errorf("close COM event connection point %s: %w", member.Name, err))
+		}
+		if err := source.apartment.Do(func() error { return sink.Close() }); err != nil {
+			panic(fmt.Errorf("close COM event sink %s: %w", member.Name, err))
+		}
 		closed = true
 	}, nil
 }
