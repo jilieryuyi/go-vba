@@ -273,7 +273,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			var unsubscribe func()
 			if hasAutomationEvents {
 				unsubscribe, err = automationSource.SubscribeAutomationEvent(eventName, func(arguments []runtime.AutomationEventArgument) error {
-					return invokeHostEventCallback(func() error {
+					callbackErr := invokeHostEventCallback(func() error {
 						if !o.beginWithEventsCallback(key, generation) {
 							return nil
 						}
@@ -311,10 +311,14 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 						}
 						return writeBackAutomationEventArguments(fieldName, eventName, handler.Parameters, arguments, updated)
 					})
+					if callbackErr != nil && o.context != nil {
+						o.context.recordRuntimeError(callbackErr)
+					}
+					return callbackErr
 				})
 			} else {
 				unsubscribe, err = source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
-					return invokeHostEventCallback(func() error {
+					callbackErr := invokeHostEventCallback(func() error {
 						if !o.beginWithEventsCallback(key, generation) {
 							return nil
 						}
@@ -325,6 +329,10 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 						_, invokeErr := o.invoke(handler, arguments)
 						return invokeErr
 					})
+					if callbackErr != nil && o.context != nil {
+						o.context.recordRuntimeError(callbackErr)
+					}
+					return callbackErr
 				})
 			}
 			if err != nil {
