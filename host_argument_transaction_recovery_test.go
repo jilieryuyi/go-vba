@@ -59,7 +59,7 @@ func TestValidateHostArgumentTransactionRecoveryText(t *testing.T) {
 		{name: "valid opaque value", value: "audit-system:txn-42", max: 64},
 		{name: "empty", value: " ", max: 64, wantErr: true},
 		{name: "leading whitespace", value: " audit", max: 64, wantErr: true},
-		{name: "embedded newline", value: "audit\\nforged", max: 64, wantErr: true},
+		{name: "embedded newline", value: "audit\nforged", max: 64, wantErr: true},
 		{name: "over limit", value: strings.Repeat("x", 65), max: 64, wantErr: true},
 	}
 	for _, tc := range cases {
