@@ -180,6 +180,17 @@ func (o *classInstance) validateExternalWithEventsHandler(fieldName, eventName s
 			return fmt.Errorf("WithEvents handler %s.%s parameter %d (%s) has type %s; source interface %s declares %s",
 				fieldName, eventName, i+1, actual.Name, actual.Type.Name, sourceName, expected.Type)
 		}
+		// COM [out]/[in,out] parameters require writable storage. A source
+		// parameter explicitly marked ByReference also requires a VBA ByRef
+		// declaration. [in] parameters without ByReference metadata may still
+		// be received by a VBA ByRef handler through a temporary cell.
+		requiresByRef := expected.ByReference ||
+			expected.Direction == typelib.DirectionOut ||
+			expected.Direction == typelib.DirectionInOut
+		if requiresByRef && actual.Passing != ast.ByRef {
+			return fmt.Errorf("WithEvents handler %s.%s parameter %d (%s) must be ByRef; source interface %s declares a writable Automation parameter",
+				fieldName, eventName, i+1, actual.Name, sourceName)
+		}
 	}
 	return nil
 }
