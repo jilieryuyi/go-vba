@@ -15988,3 +15988,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - It checks status reports two pending resources after the first pass and complete cleanup after retry.
 - Test commit: `093d01b54f71e74ed6a0d75bdf051b50f0437907`.
 - Validation is pending; no local test execution is claimed.
+
+## CI observation — independent resource-scope panic aggregation
+
+- Code/test run `47911472361` reports both Go 1.23 jobs failed with `runner_id=0` and zero steps.
+- There is no compiler output or test log; the new regression remains unverified, not failed at source level.
+- Documentation run `47911559967` was queued when inspected.
