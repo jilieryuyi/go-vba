@@ -15885,3 +15885,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Assert exactly-once release and deterministic active → reentrant → source cleanup order.
 - [ ] Execute gofmt, focused tests, full suite, race, vet, and Windows/amd64 native tests on an actual runner.
 - Commits: `b99ef4ac`, `7de4faaf`; devlog: [Concurrent and reentrant cleanup](DEVLOG_2026-12-08_CONCURRENT_REENTRANT_CELL_CLEANUP.md).
+
+- CI follow-up: workflows for `7de4faaf` and `35737a99` ended in failure; both Linux and Windows jobs exposed no step summaries or downloadable logs (404 BlobNotFound). No source command execution can be confirmed. Treat as infrastructure/diagnostic gap, not a test result.
