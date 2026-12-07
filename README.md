@@ -71,6 +71,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Reentrant owner cleanup retry](docs/DEVLOG_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md) | Retain and retry owners registered reentrantly after Close when multiple Release attempts fail |
 | [Reentrant cleanup error aggregation](docs/DEVLOG_2026-12-08_REENTRANT_CLEANUP_ERROR_AGGREGATION.md) | Preserve active and reentrant Release failures in one cleanup result and verify retry identity |
 | [Mixed IUnknown/IDispatch commit cleanup](docs/DEVLOG_2026-12-08_MIXED_DISPATCH_UNKNOWN_COMMIT_CLEANUP.md) | Verify independent Release failures, committed publication, and retry across VT_UNKNOWN and VT_DISPATCH cells |
+| [Dispatch ByRef borrowed-object cleanup](docs/DEVLOG_2026-12-08_DISPATCH_BYREF_BORROWED_OBJECT_CLEANUP.md) | Prevent preparation rollback from releasing caller-owned VT_DISPATCH objects exposed through borrowed snapshots |
 | [Reentrant cleanup status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md) | Regression coverage, verification status, and remaining validation |
 | [Reentrant cleanup plan addendum](docs/DEVELOPMENT_PLAN_ADDENDUM_REENTRANT_OWNER_FAILURE_RETRY.md) | P10-RC-04 scope and acceptance criteria |
 | [Native TypeLib acquisition](docs/DEVLOG_2026-12-07_NATIVE_TYPELIB_ACQUISITION.md) | Load registered OLE Automation type libraries and manage ITypeLib/ITypeInfo references |
