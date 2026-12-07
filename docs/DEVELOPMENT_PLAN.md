@@ -4615,3 +4615,12 @@ Acceptance: a successful append performs transition validation in O(1) expected 
 - [ ] Run focused and full Go 1.23 Linux/Windows validation, including race and vet, on an allocated runner.
 
 Acceptance: a cache hit performs no snapshot reload or WAL frame replay; any observed journal/snapshot generation change forces a complete validated refresh before state is used. The cache must never allow a stale sequence, operation state, or current-record projection to authorize an append.
+
+
+## 2026-12-07 continuation — compact-baseline parity and append benchmarks
+
+- [ ] Add parity coverage proving compact-baseline tail validation accepts/rejects the same candidate transitions as full-history replay across supported transaction state paths.
+- [ ] Add WAL append benchmarks with pre-existing histories of 100, 1,000, and 10,000 records to measure history-size sensitivity after indexed validation and generation caching.
+- [ ] Run focused baseline/WAL tests and benchmarks, full Go 1.23 test suite, race detector, and vet on an allocated Linux and Windows runner.
+
+Acceptance: parity tests cover Prepared → CommitDecided → Committed and Prepared → Unknown → Aborted, and compare both validators for every structurally valid candidate state at each prefix. Benchmarks must report history size and avoid including seed-history construction in the timed region.
