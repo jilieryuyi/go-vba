@@ -14,13 +14,13 @@ Not verified. Actions run 47774351000 failed both Go 1.23 and Windows native Aut
 ## Latest interpreter coverage
 
 - Added `internal/interpreter/foreach_assignment_resume_test.go` (commits 070fa722 and fb5fc7cc).
-- Covers failed ByRef-style control-variable writeback with `Resume` retry, `Resume Next` element skip, and repeated `Resume` retry of the same yielded element.
+- Covers failed ByRef-style control-variable writeback with `Resume` retry, `Resume Next` element skip, repeated `Resume` retry of the same yielded element, and nested inner/outer For Each recovery without enumerator restart.
 - Devlog: `docs/DEVLOG_2026-12-07_FOREACH_BYREF_ASSIGNMENT_RECOVERY.md`.
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
 
-1. Extend nested For Each assignment recovery across two active enumerators, proving the inner retry does not advance or restart the outer enumerator.
-2. Exercise assignment writeback failure combined with nested body continuation and GoSub frames.
-3. Continue exact Resume retry semantics for statement-level failures, then broaden Err object compatibility.
+1. Exercise assignment writeback failure combined with nested body continuation and GoSub frames.
+2. Continue exact Resume retry semantics for statement-level failures, including nested Property Get/Let and GoSub boundaries.
+3. Broaden Err object compatibility and procedure-local error state behavior.
 4. Keep Office-specific object models behind the existing Host Adapter boundary; do not rebuild the existing Go Office kernel.
