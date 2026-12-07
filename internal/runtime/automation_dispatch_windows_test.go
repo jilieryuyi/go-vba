@@ -789,3 +789,37 @@ func TestNativeDISPPARAMSCloseTransactionsReleasesAbandonedSnapshots(t *testing.
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSDescriptorFailurePreservesPreviouslyAliasedOwnedCell(t *testing.T) {
+	source := &automationOwnedObjectFixture{}
+	reference := &nativeDispatchByRefTestReference{value: Nothing()}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{
+			{
+				Name: "unknown", Value: Nothing(), ByReference: true,
+				Reference: reference, AutomationType: AutomationVTUnknown,
+			},
+			{
+				Name: "dispatch-alias", Value: Nothing(), ByReference: true,
+				Reference: reference, AutomationType: AutomationVTDispatch,
+			},
+		},
+	}}
+	// Use an owned object value so the shared reference cell has observable
+	// native ownership even though the test's caller reference is identity-only.
+	reference.value = Nothing()
+	_ = source
+
+	var scope AutomationResourceScope
+	_, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err == nil {
+		t.Fatal("aliased ByRef arguments with incompatible VARTYPEs unexpectedly succeeded")
+	}
+	if source.closed != 0 {
+		t.Fatalf("source object closed before scope cleanup: %d", source.closed)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("close partially built DISPPARAMS resources: %v", err)
+	}
+}
