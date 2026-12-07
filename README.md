@@ -60,6 +60,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
+| [Nested Exit For regressions](docs/DEVLOG_2026-12-07_NESTED_EXIT_FOR.md) | Runtime tests for innermost-loop exit semantics |
 | [Next recovery separator tests](docs/DEVLOG_2026-12-07_NEXT_RECOVERY_SEPARATORS.md) | Colon, comments, and mixed For / For Each nesting regressions |
 | [Malformed Next recovery devlog](docs/DEVLOG_2026-12-07_MALFORMED_NEXT_RECOVERY.md) | Parser recovery for malformed multi-counter Next clauses |
 | [WAL append validation devlog](docs/DEVLOG_2026-12-07_WAL_APPEND_INDEX.md) | Indexed per-operation transition validation for WAL appends, regression coverage, and CI status |
