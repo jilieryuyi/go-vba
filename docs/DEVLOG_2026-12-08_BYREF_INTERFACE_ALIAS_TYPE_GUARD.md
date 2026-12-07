@@ -24,9 +24,15 @@ Added `TestBuildNativeDISPPARAMSInterfaceAliasBalancesNonNullObjectReferences` f
 
 - Non-NULL reference accounting test commit: `fdb37a1961e1afc84c90c4a671a6861b615d49af`.
 
+## Writeback retry coverage
+
+Added `TestBuildNativeDISPPARAMSNonNullInterfaceAliasRetriesWritebackWithoutExtraAddRef` for both VT_UNKNOWN and VT_DISPATCH. The first caller writeback is deliberately failed and retried. The test requires the second attempt to reuse the already-published result without another AddRef, then checks that staging and caller ownership each release exactly once.
+
+- Writeback retry test commit: `8bb83e62e1735bd0dc449ba4b015a0329a2531a9`.
+
 ## Verification
 
-A GitHub Actions run was created for the new test commit (`47892618459`), but both jobs reported `failure`. The job records expose no step details or log URLs, so the failure cause cannot be diagnosed from the available run metadata. Therefore neither the Go test job nor the Windows native Automation job is considered verified; do not interpret this as a confirmed test assertion failure.
+The observed GitHub Actions jobs fail before any runner starts: both jobs have `runner_id=0`, no assigned runner name, empty step lists, and a run duration of roughly two seconds. This points to a workflow/runner provisioning failure rather than a test assertion, but the available metadata does not identify the infrastructure cause. No Go command or Windows test step is shown as executed. Treat all newly added tests as unverified until a runner actually starts and produces test logs.
 
 ## Follow-up
 
