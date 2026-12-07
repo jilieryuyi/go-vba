@@ -133,6 +133,19 @@ func TestPlanProcedureArgumentPositionsValidatesOptionalAndArrayRules(t *testing
 			paramArray: -1,
 		},
 		{
+			name: "missing optional typed parameter with default is accepted",
+			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("7"), Type: &ast.TypeReference{Name: "Long"}}},
+			arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}},
+			paramArray: -1,
+		},
+		{
+			name: "missing optional typed parameter without default is rejected",
+			parameters: []*ast.Parameter{{Name: "value", Passing: ast.ByVal, Optional: true, Type: &ast.TypeReference{Name: "Long"}}},
+			arguments: []*ast.Argument{{Value: &ast.MissingExpression{}}},
+			wantErr: runtime.ErrArgumentNotOptional,
+			paramArray: -1,
+		},
+		{
 			name: "byval declared array is rejected before evaluation",
 			parameters: []*ast.Parameter{{Name: "values", Passing: ast.ByVal, Dimensions: []*ast.ArrayBound{{}}}},
 			arguments: []*ast.Argument{{Value: parseExpressionForContext("1")}},
