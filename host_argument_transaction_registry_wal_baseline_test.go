@@ -2,6 +2,7 @@ package govba
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 )
@@ -99,5 +100,97 @@ func TestValidateHostArgumentTransactionRegistryWALTailRequiresContiguousSequenc
 	})
 	if !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
 		t.Fatalf("non-contiguous tail error = %v", err)
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALBaselineTailMatchesFullHistoryValidation(t *testing.T) {
+	chains := [][]HostArgumentTransactionResolutionState{
+		{
+			HostArgumentTransactionResolutionPrepared,
+			HostArgumentTransactionResolutionCommitDecided,
+			HostArgumentTransactionResolutionCommitted,
+		},
+		{
+			HostArgumentTransactionResolutionPrepared,
+			HostArgumentTransactionResolutionUnknown,
+			HostArgumentTransactionResolutionAborted,
+		},
+	}
+	for chainIndex, chain := range chains {
+		t.Run(fmt.Sprintf("chain-%d", chainIndex), func(t *testing.T) {
+			operationID := HostArgumentTransactionOperationID(fmt.Sprintf("baseline-parity-%d", chainIndex))
+			prepared := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, operationID)
+			history := []HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: prepared}}
+			for index := 1; index < len(chain); index++ {
+				next := history[len(history)-1].Record.Resolution
+				next.State = chain[index]
+				switch next.State {
+				case HostArgumentTransactionResolutionCommitDecided:
+					next.CommitDecisionRecorded = true
+				case HostArgumentTransactionResolutionCommitted:
+					next.CommitDecisionRecorded = true
+					next.ResultToken = "baseline-parity-result"
+				case HostArgumentTransactionResolutionAborted:
+					next.CommitDecisionRecorded = false
+					next.AbortEvidenceAuthority = "adapter-audit"
+					next.AbortEvidenceReference = "baseline-parity-abort"
+				}
+				record, err := NewHostArgumentTransactionRegistryRecord(prepared.DomainIdentity, next)
+				if err != nil {
+					t.Fatalf("construct %s record: %v", next.State, err)
+				}
+				history = append(history, HostArgumentTransactionRegistryWALEntry{Sequence: uint64(len(history) + 1), Record: record})
+			}
+
+			for prefixLength := 1; prefixLength <= len(history); prefixLength++ {
+				prefix := append([]HostArgumentTransactionRegistryWALEntry(nil), history[:prefixLength]...)
+				baseline, err := BuildHostArgumentTransactionRegistryWALBaseline(prefix)
+				if err != nil {
+					t.Fatalf("build baseline at prefix %d: %v", prefixLength, err)
+				}
+				last := prefix[len(prefix)-1].Record
+				candidates := []HostArgumentTransactionResolution{
+					last.Resolution,
+				}
+				for _, state := range []HostArgumentTransactionResolutionState{
+					HostArgumentTransactionResolutionPrepared,
+					HostArgumentTransactionResolutionCommitDecided,
+					HostArgumentTransactionResolutionCommitted,
+					HostArgumentTransactionResolutionAborted,
+					HostArgumentTransactionResolutionUnknown,
+				} {
+					candidate := last.Resolution
+					candidate.State = state
+					candidate.ResultToken = ""
+					candidate.AbortEvidenceAuthority = ""
+					candidate.AbortEvidenceReference = ""
+					candidate.CommitDecisionRecorded = state == HostArgumentTransactionResolutionCommitDecided || state == HostArgumentTransactionResolutionCommitted
+					if state == HostArgumentTransactionResolutionCommitted {
+						candidate.ResultToken = "baseline-parity-result"
+					}
+					if state == HostArgumentTransactionResolutionAborted {
+						candidate.AbortEvidenceAuthority = "adapter-audit"
+						candidate.AbortEvidenceReference = "baseline-parity-abort"
+					}
+					candidates = append(candidates, candidate)
+				}
+				for candidateIndex, resolution := range candidates {
+					record, err := NewHostArgumentTransactionRegistryRecord(prepared.DomainIdentity, resolution)
+					if err != nil {
+						continue // Structurally invalid candidates are outside the transition validator's input domain.
+					}
+					tail := []HostArgumentTransactionRegistryWALEntry{{
+						Sequence: uint64(prefixLength + 1),
+						Record: record,
+					}}
+					full := append(append([]HostArgumentTransactionRegistryWALEntry(nil), prefix...), tail...)
+					fullErr := ValidateHostArgumentTransactionRegistryWALEntries(full)
+					tailErr := ValidateHostArgumentTransactionRegistryWALTail(baseline, tail)
+					if (fullErr == nil) != (tailErr == nil) {
+						t.Fatalf("validator disagreement prefix=%d candidate=%d state=%s: full=%v tail=%v", prefixLength, candidateIndex, resolution.State, fullErr, tailErr)
+					}
+				}
+			}
+		})
 	}
 }
