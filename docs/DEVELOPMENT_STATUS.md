@@ -15419,3 +15419,8 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added interpreter regression proving Select Case selector evaluation occurs once and test expressions stop immediately at the first match, including later clauses.
 - Commits: parser fix `adbe44c633428440d83ba3eaa2ff6413d782eeab`; parser tests `cb8697d34f74b1e8b60ce98e37c9b0be95cfbc43`; interpreter test `994818555ccebb9e279fdefde6744a6e794d6c82`; plan `52dbbc1764312bc2571b201ad3cc757e02406e86`; devlog `fb5cb846ce77754084d063631c3b8d98e3679ee1`.
 - Actual Go test execution remains unverified; do not infer success from source commits.
+
+## 项目进度快照（2026-12-07 Select Case 批次）
+
+- `docs/DEVELOPMENT_PLAN.md` 当前勾选 **1344 / 2176** 项，清单完成率 **61.76%**。本次新增一项 Select Case 列表恢复任务。该比例不代表 VBA/Office 兼容率。
+- 最新 README 提交 `9b289554cd85886b1949b822082596e36741ddac` 对应 Actions run `47852433801`：Go 1.23 与 Windows native Automation 两个 Job 均失败，且 steps/logs 为空。无法据此判断源码错误或 Runner 故障；没有可用的测试通过证据。
