@@ -14569,3 +14569,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: runtime ownership 22e2689d; invocation integration c0bac36c; lifecycle tests 415e4821, partial Begin retry 950e4a24, redundant state removal c68222fb / af4c3affe; panic regression e268c01a; adapter contract 0378a972; devlog 2d478186; plan 7d0ab01d; README index c79715d6.
 - CI run 47726170412 for test commit e268c01a completed with both Go 1.23 and Windows native Automation jobs failed; both still have steps: null. No test process evidence or logs are available. No local Go commands were executed; formatting, compile, tests, race, and vet remain unverified.
 - Current task checklist: 1208 checked / 1970 total = 61.32%. This measures registered plan items only, not VBA compatibility or release readiness.
+
+## 2026-12-07 continuation — durable Commit Outcome Unknown resolution boundary
+
+- Explicit recovery API now validates every adapter resolution against the requested OperationID and canonical fingerprint before returning it.
+- Enforced state invariants: Prepared cannot claim a commit decision; CommitDecided and Committed must preserve the decision bit; Aborted requires authoritative evidence and cannot follow a recorded commit decision; Unknown may retain either decision-bit value and is never inferred to mean Aborted.
+- Recovery now checks cancellation before entering adapter code and converts adapter resolver panics into errors while preserving panic causes.
+- Added tests for valid and contradictory resolutions, mismatched operation/fingerprint, canceled context, and resolver panic. The same state validator is shared with idempotent Begin response validation.
+- Commits: validator d6f47a9a; Resolve boundary 8573b2ea; shared Begin validation ca8d56cf; tests bc352dc1; identity validation 9c04c6b3; compatibility sentinel d1fca1c3; devlog 0e8e5f59; plan 78c335dc; README index 9fc1e8f9.
+- CI run 47726899032 for test commit d1fca1c3 reports Go 1.23 and Windows native Automation jobs failed; both expose steps:null and logs_url:null. No local Go commands were run. Formatting, compilation, tests, race, and vet remain unverified.
+- Current task checklist: 1211 checked / 1974 total = 61.35%. This is registered task completion only, not VBA compatibility or release readiness.
