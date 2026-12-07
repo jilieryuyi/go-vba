@@ -4667,3 +4667,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestWALCheckpointDirectorySyncFailureDoesNotTruncateJournal`: inject directory-sync failure after rename, assert WAL remains nonempty, then reopen the snapshot/WAL overlap and verify the original record is recovered exactly once.
 - Commits: `ff41d0d0` (injectable stages), `cdee3b83` (cleanup hardening), `029f6e8a` (fault-boundary tests).
 - Workflow lookup for `029f6e8a` returned no run. No local full checkout or Go test execution is available; gofmt/compile/test/race/vet remain unverified. The helper now has explicit failure boundaries, but platform-specific directory durability still depends on the existing Unix implementation and documented non-Unix no-op fallback.
+
+
+## 2026-12-07 continuation — compact snapshot same-boundary metadata integrity
+
+- Tightened `ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload`: when `PreviousSequence == Baseline.LastSequence`, the checkpoint represents an empty extension. In addition to requiring identical prefix digests, it now requires `PreviousBaseline` to be structurally identical to `Baseline`. Previously two independently valid but different baselines could claim the same sequence and digest boundary.
+- Added `TestValidateHostArgumentTransactionRegistryWALSnapshotV2RejectsChangedBaselineAtSameBoundary`, which substitutes a different but valid operation record in `PreviousBaseline` and expects `ErrHostArgumentTransactionWALCorrupt`.
+- Commits: `08d1a810` (same-boundary metadata validation), `b27df270` (regression test).
+- This is a structural consistency check, not cryptographic authentication: the snapshot checksum and prefix digest detect accidental corruption and overlap inconsistency, not a malicious party able to rewrite the snapshot and recompute checksums.
+- No local full checkout is available; compile, gofmt, unit tests, race, and vet remain unverified.
