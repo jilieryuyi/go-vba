@@ -292,31 +292,42 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 	}
 	defer cell.cleanupMu.Unlock()
 
-	cell.mu.Lock()
-	pending := cell.pending
-	scopes := cell.pendingCleanup
-	cell.pending = nil
-	cell.pendingCleanup = nil
-	cell.mu.Unlock()
+	var result error
+	var failed []*AutomationOwnedValue
+	var failedScopes []*AutomationResourceScope
+	for {
+		cell.mu.Lock()
+		pending := cell.pending
+		scopes := cell.pendingCleanup
+		cell.pending = nil
+		cell.pendingCleanup = nil
+		cell.mu.Unlock()
 
-	failed, err := closeOwnedValueList(pending)
-	failedScopes := make([]*AutomationResourceScope, 0, len(scopes))
-	for i := len(scopes) - 1; i >= 0; i-- {
-		if closeErr := scopes[i].Close(); closeErr != nil {
-			err = errors.Join(err, closeErr)
-			failedScopes = append(failedScopes, scopes[i])
+		batchFailed, batchErr := closeOwnedValueList(pending)
+		result = errors.Join(result, batchErr)
+		failed = append(failed, batchFailed...)
+		for i := len(scopes) - 1; i >= 0; i-- {
+			if closeErr := scopes[i].Close(); closeErr != nil {
+				result = errors.Join(result, closeErr)
+				failedScopes = append(failedScopes, scopes[i])
+			}
 		}
+		// Failed work is retained for a later explicit retry. Continue only
+		// with newly queued obligations, such as the cell owner detached by
+		// a Close call re-entered from an external Release callback.
+		cell.mu.Lock()
+		hasNewWork := len(cell.pending) != 0 || len(cell.pendingCleanup) != 0
+		if !hasNewWork {
+			for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
+				failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
+			}
+			cell.pending = append(failed, cell.pending...)
+			cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
+			cell.mu.Unlock()
+			return result
+		}
+		cell.mu.Unlock()
 	}
-	for left, right := 0, len(failedScopes)-1; left < right; left, right = left+1, right-1 {
-		failedScopes[left], failedScopes[right] = failedScopes[right], failedScopes[left]
-	}
-	cell.mu.Lock()
-	// Preserve older failed obligations ahead of cleanup work queued while
-	// callbacks were running. A later Retry therefore retains acquisition order.
-	cell.pending = append(failed, cell.pending...)
-	cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
-	cell.mu.Unlock()
-	return err
 }
 
 func closeOwnedValueList(values []*AutomationOwnedValue) ([]*AutomationOwnedValue, error) {
