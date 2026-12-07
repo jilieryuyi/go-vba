@@ -14807,3 +14807,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This specifically verifies the recursive Variant clone boundary for UDT → Array storage in suspended With state. It does not claim COM AddRef/Release ownership transfer; Host references remain governed by their owning Environment/frame.
 - Commit: `a73df35b`.
 - Validation: GitHub Actions run `47747881282` completed with failure; job logs are not currently retrievable. No local Go toolchain/test execution was available, so test pass status is unverified.
+
+
+## 2026-12-07 — nested continuation snapshot contract
+
+- Added `(*resumeContinuationError).clone()` as the single snapshot boundary for nested execution recovery payloads.
+- The method copies remaining/retry statement slices, GoSub return frames (including label maps), With receiver Variant value storage, and With cell pointer slices while preserving the wrapped cause and line metadata.
+- Added `TestResumeContinuationErrorCloneOwnsRecoverySnapshots`, covering source mutation of statement slices, GoSub frame maps/PC, and a nested UDT → Array With receiver.
+- Host object identity remains borrowed; this change does not claim AddRef/Release ownership transfer.
+- Commits: `ae042cef` (implementation), `1bad5e35` (regression test).
+- CI/local Go test status must be checked independently; no test pass is claimed here.
