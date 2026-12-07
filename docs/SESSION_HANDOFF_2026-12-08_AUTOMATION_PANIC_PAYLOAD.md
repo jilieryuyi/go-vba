@@ -44,3 +44,10 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 
 - Audit all cleanup wrappers and direct native callback boundaries for the same recover(nil) pitfall.
 - Run focused tests, full suite, race detector, vet, and Windows Automation checks once Actions can allocate runners.
+
+## Follow-up — DispatchReference callback panic preservation
+
+- Added DispatchReferenceCallbackPanicError, retaining operation name and original panic payload.
+- Identity and lifecycle callbacks now use an explicit completion flag, so panic(nil) cannot be mistaken for a normal return even under legacy panicnil behavior.
+- Added nil-identity-panic regression coverage.
+- Commits: 3403672397df0f3e0ab7cdb943fe78890617253d, 9a9123b760cf94d2d24341fd521757938a74ca73.
