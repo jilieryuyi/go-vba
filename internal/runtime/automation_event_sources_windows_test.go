@@ -77,3 +77,33 @@ func TestNativeAutomationEventSourcesRejectsMultipleDefaultInterfaces(t *testing
 		t.Fatal("expected ambiguous multiple-default event subscription to fail")
 	}
 }
+
+func TestNativeAutomationEventSourcesRejectsDuplicateInterfaceNamesCaseInsensitively(t *testing.T) {
+	_, err := NewNativeAutomationEventSources(new(NativeAutomationSTA), new(NativeAutomationDispatchReference), []NativeAutomationEventInterfaceMetadata{
+		{Identity: typelib.TypeIdentity{Name: "IWidgetEvents"}, IID: NativeAutomationInterfaceID{Data1: 1}, Members: []NativeAutomationEventMember{{Name: "Opened", DISPID: 1}}},
+		{Identity: typelib.TypeIdentity{Name: "iwidgetevents"}, IID: NativeAutomationInterfaceID{Data1: 2}, Members: []NativeAutomationEventMember{{Name: "Closed", DISPID: 2}}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "duplicate outgoing event interface") {
+		t.Fatalf("duplicate case-insensitive interface name error = %v", err)
+	}
+}
+
+func TestNativeAutomationEventSourcesRejectsDuplicateInterfaceIIDs(t *testing.T) {
+	_, err := NewNativeAutomationEventSources(new(NativeAutomationSTA), new(NativeAutomationDispatchReference), []NativeAutomationEventInterfaceMetadata{
+		{Identity: typelib.TypeIdentity{Name: "IFirstEvents"}, IID: NativeAutomationInterfaceID{Data1: 7}, Members: []NativeAutomationEventMember{{Name: "Opened", DISPID: 1}}},
+		{Identity: typelib.TypeIdentity{Name: "ISecondEvents"}, IID: NativeAutomationInterfaceID{Data1: 7}, Members: []NativeAutomationEventMember{{Name: "Closed", DISPID: 2}}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "share IID") {
+		t.Fatalf("duplicate IID error = %v", err)
+	}
+}
+
+func TestNativeAutomationEventSourcesRejectsBlankInterfaceName(t *testing.T) {
+	_, err := NewNativeAutomationEventSources(new(NativeAutomationSTA), new(NativeAutomationDispatchReference), []NativeAutomationEventInterfaceMetadata{
+		{Identity: typelib.TypeIdentity{Name: "  "}, IID: NativeAutomationInterfaceID{Data1: 1}, Members: []NativeAutomationEventMember{{Name: "Opened", DISPID: 1}}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "empty name") {
+		t.Fatalf("blank interface name error = %v", err)
+	}
+}
+
