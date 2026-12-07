@@ -392,6 +392,43 @@ func (owned *AutomationOwnedValue) retainSnapshotCleanup(snapshot AutomationValu
 	return closeErr
 }
 
+// AutomationAdoptionError reports a failed Variant adoption and retains
+// any native references whose rollback Release also failed.
+type AutomationAdoptionError struct {
+	Cause   error
+	Cleanup *AutomationResourceScope
+}
+
+func (err *AutomationAdoptionError) Error() string {
+	if err == nil {
+		return "<nil>"
+	}
+	if err.Cleanup != nil {
+		return fmt.Sprintf("%v (adoption rollback cleanup remains pending)", err.Cause)
+	}
+	return err.Cause.Error()
+}
+
+func (err *AutomationAdoptionError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	return err.Cause
+}
+
+// RetryCleanup retries native Release operations left pending by failed adoption.
+func (err *AutomationAdoptionError) RetryCleanup() error {
+	if err == nil || err.Cleanup == nil {
+		return nil
+	}
+	closeErr := err.Cleanup.Close()
+	waitErr := err.Cleanup.WaitForClose()
+	if waitErr != nil {
+		return waitErr
+	}
+	return closeErr
+}
+
 // AdoptAutomationVariantResult transfers the object references represented by
 // a returned VBA Variant into an explicit Automation owner. The caller must
 // keep the owner alive for as long as the result is used and Close it when done.
@@ -402,8 +439,20 @@ func AdoptAutomationVariantResult(value Variant) (*AutomationOwnedValue, error) 
 	}
 	owner, err := AdoptAutomationOwnedValue(automation)
 	if err != nil {
-		cleanupErr := CloseOwnedAutomationValue(automation)
-		return nil, errors.Join(fmt.Errorf("adopt Automation Variant result: %w", err), cleanupErr)
+		cause := fmt.Errorf("adopt Automation Variant result: %w", err)
+		scope, _, scopeErr := automationValueCleanupScope(automation)
+		if scopeErr != nil {
+			return nil, errors.Join(cause, scopeErr)
+		}
+		cleanupErr := scope.Close()
+		var cleanup *AutomationResourceScope
+		if cleanupErr != nil {
+			cleanup = scope
+		}
+		return nil, &AutomationAdoptionError{
+			Cause: errors.Join(cause, cleanupErr),
+			Cleanup: cleanup,
+		}
 	}
 	return owner, nil
 }
