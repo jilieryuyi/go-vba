@@ -14,11 +14,15 @@ type AutomationReference interface {
 	Write(AutomationValue) error
 }
 
-// AutomationReferenceCell is a stable, platform-neutral storage cell for a
-// COM VT_BYREF argument. Multiple parameter descriptors that refer to the
-// same native location must share this cell (and therefore its identity).
-// The native adapter remains responsible for keeping the cell synchronized
-// with the borrowed COM pointer for the duration of Invoke.
+// AutomationReferenceCell is a stable, non-owning, platform-neutral storage
+// cell for a COM VT_BYREF argument. Multiple parameter descriptors that refer
+// to the same native location must share this cell (and therefore its identity).
+// Its snapshots recursively copy AutomationValue containers and array bounds,
+// but retain ordinary VT_UNKNOWN/VT_DISPATCH object payloads by identity. Those
+// object references remain borrowed: this cell does not AddRef, clone, or Close
+// them. Use AutomationOwnedReferenceCell when the cell must own native references.
+// The native adapter remains responsible for synchronizing borrowed COM storage
+// for the duration of Invoke.
 type AutomationReferenceCell struct {
 	mu       sync.RWMutex
 	identity string
@@ -28,8 +32,10 @@ type AutomationReferenceCell struct {
 	hasDeclaredType bool
 }
 
-// NewAutomationReferenceCell creates a reference cell with an owned snapshot.
-// The initial value must be a non-ByRef Automation value.
+// NewAutomationReferenceCell creates a non-owning structural snapshot of the
+// initial value. Nested array containers and bounds are copied, while ordinary
+// COM object payloads remain borrowed and retain their original identity. The
+// initial value must be a non-ByRef Automation value.
 func NewAutomationReferenceCell(identity string, initial AutomationValue) (*AutomationReferenceCell, error) {
 	identity = strings.TrimSpace(identity)
 	if identity == "" {
@@ -52,7 +58,9 @@ func (c *AutomationReferenceCell) Identity() string {
 	return c.identity
 }
 
-// Read returns an owned snapshot and its monotonically increasing version.
+// Read returns a structural snapshot and its monotonically increasing version.
+// The caller owns the copied Go containers, but any ordinary COM object payload
+// inside the snapshot is still borrowed and must not be released by the caller.
 func (c *AutomationReferenceCell) Read() (AutomationValue, uint64, error) {
 	if c == nil {
 		return AutomationValue{}, 0, fmt.Errorf("Automation reference cell is nil")
@@ -346,6 +354,9 @@ func (tx *AutomationReferenceTransaction) Status() AutomationByRefTransactionSta
 	return AutomationByRefTransactionStatus{Outcome: state, CleanupComplete: state != AutomationByRefTransactionActive}
 }
 
+// cloneAutomationValue copies the AutomationValue tree structure, not COM
+// object ownership. Object payloads and VT_BYREF reference cells are retained
+// by identity; ownership-aware deep copies use CloneOwnedAutomationValue.
 func cloneAutomationValue(value AutomationValue) AutomationValue {
 	out := AutomationValue{
 		VARTYPE: value.VARTYPE,
