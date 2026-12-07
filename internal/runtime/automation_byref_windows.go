@@ -50,8 +50,32 @@ type NativeAutomationByRefArgument struct {
 	writeback func(Variant) error
 }
 
+func validateNativeAutomationByRefDescriptor(value AutomationValue, scope *AutomationResourceScope) error {
+	if scope == nil {
+		return fmt.Errorf("nil Automation resource scope")
+	}
+	if value.VARTYPE&AutomationVTByRef == 0 || value.Reference == nil {
+		return fmt.Errorf("native ByRef builder requires a VT_BYREF reference descriptor")
+	}
+	if value.Value != nil || len(value.Bounds) != 0 {
+		return fmt.Errorf("native ByRef descriptor must store its payload only in the reference cell")
+	}
+	base := value.VARTYPE &^ AutomationVTByRef
+	if err := validateAutomationByRefBaseType(base); err != nil {
+		return err
+	}
+	if base != AutomationVTVariant && base != AutomationVTDecimal && base != AutomationVTBSTR &&
+		base != AutomationVTDispatch && base != AutomationVTUnknown &&
+		base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
+		return fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
+	}
+	return nil
+}
+
 func BuildNativeAutomationByRefArgument(value AutomationValue, scope *AutomationResourceScope) (*NativeAutomationByRefArgument, error) {
-	if value.Reference == nil { return nil, fmt.Errorf("native ByRef builder requires a reference cell") }
+	if err := validateNativeAutomationByRefDescriptor(value, scope); err != nil {
+		return nil, err
+	}
 	initial, _, err := value.Reference.Read()
 	if err != nil { return nil, err }
 	result, buildErr := buildNativeAutomationByRefArgument(value, scope, &initial)
@@ -76,14 +100,10 @@ func BuildNativeAutomationByRefArgumentUninitialized(value AutomationValue, scop
 }
 
 func buildNativeAutomationByRefArgument(value AutomationValue, scope *AutomationResourceScope, initial *AutomationValue) (*NativeAutomationByRefArgument, error) {
-	if scope == nil { return nil, fmt.Errorf("nil Automation resource scope") }
-	if value.VARTYPE&AutomationVTByRef == 0 || value.Reference == nil {
-		return nil, fmt.Errorf("native ByRef builder requires a VT_BYREF reference descriptor")
+	if err := validateNativeAutomationByRefDescriptor(value, scope); err != nil {
+		return nil, err
 	}
 	base := value.VARTYPE &^ AutomationVTByRef
-	if base != AutomationVTVariant && base != AutomationVTDecimal && base != AutomationVTBSTR && base != AutomationVTDispatch && base != AutomationVTUnknown && base != (AutomationVTArray|AutomationVTVariant) && !nativeAutomationByRefScalarSupported(base) {
-		return nil, fmt.Errorf("native VT_BYREF VARTYPE %#x is not supported", base)
-	}
 	if initial != nil {
 		if err := initial.Validate(); err != nil { return nil, err }
 		if base != AutomationVTVariant && initial.VARTYPE != base {
