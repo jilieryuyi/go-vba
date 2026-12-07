@@ -248,6 +248,24 @@ func (sink *NativeAutomationEventSink) Pointer() uintptr {
 	return sink.pointer
 }
 
+// AddRefPointer pins the native sink across an apartment handoff or Advise call.
+// The caller must balance the returned pointer with ReleasePointer.
+func (sink *NativeAutomationEventSink) AddRefPointer() (uintptr, error) {
+	if sink == nil { return 0, errors.New("nil COM event sink") }
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if sink.closed || sink.pointer == 0 { return 0, errors.New("COM event sink is closed") }
+	if nativeEventAddRef(sink.pointer) == 0 { return 0, errors.New("COM event sink AddRef failed") }
+	return sink.pointer, nil
+}
+
+// ReleasePointer releases a temporary reference returned by AddRefPointer.
+func (sink *NativeAutomationEventSink) ReleasePointer(pointer uintptr) {
+	if pointer == 0 { return }
+	nativeEventRelease(pointer)
+	runtime.KeepAlive(sink)
+}
+
 // Close releases the sink's initial COM reference. An active connection point
 // subscription holds its own AddRef until Unadvise succeeds.
 func (sink *NativeAutomationEventSink) Close() error {
