@@ -5148,3 +5148,13 @@ Acceptance: a panic from a provider must not bypass rollback of references alrea
 - [ ] Run focused Automation clone tests, full Go suite, race detector, vet, and Windows native Automation on a functioning runner.
 
 Acceptance: a Release panic during rollback is represented as a cleanup error, does not escape or interrupt rollback of remaining references, and remains retryable without losing the original clone failure.
+
+
+## 2026-12-08 continuation — Invalid clone Release panic and multiple rollback obligations
+
+- [x] Route invalid cloned-object `Close` through the common cleanup panic boundary and retain the cleanup obligation when Release panics.
+- [x] Cover an invalid clone result whose first Release panics, followed by successful retry and idempotent completion.
+- [x] Cover two independently acquired references whose rollback Release callbacks both panic; verify every callback is attempted in reverse acquisition order and both obligations retry independently.
+- [ ] Run focused clone tests, full Go suite, race detector, vet, and Windows native Automation on functioning runners.
+
+Acceptance: no provider-supplied Release callback in the clone traversal's invalid-result and rollback paths may escape the panic boundary; all failed obligations remain independently retryable.
