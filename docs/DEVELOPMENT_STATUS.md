@@ -1,3 +1,12 @@
+## For Each recovery follow-up — assignment semantics
+
+- Source review added the missing `assignForEachValue` implementation: object elements use `SetAssignment`; scalar/Variant elements use `LetAssignment`, through the standard variable assignment path.
+- Corrected the recovery test's handler-state assertion to use the actual procedure-scoped field.
+- Commits: runtime continuation `4bc3f3a8`; assignment semantics `f15853c9`; regression tests `e700e9ba` and assertion correction `2a438c9b`.
+- Latest Actions run `47740258501` still failed before steps/logs were available for Linux and Windows. No test result is established.
+
+---
+
 ## CI follow-up — For Each recovery jobs did not start
 
 - Actions run `47739698260` for the latest main push failed on both Go 1.23 Linux and Windows jobs with `steps: null` and `logs_url: null`. Re-running failed jobs (attempt 2) produced the same result.
