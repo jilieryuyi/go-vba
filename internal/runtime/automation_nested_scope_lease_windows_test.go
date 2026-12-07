@@ -5,6 +5,7 @@ package runtime
 import (
 	"encoding/binary"
 	"testing"
+	"time"
 )
 
 // Nested decode work must reuse an already-held scope lease. Once Close has
@@ -34,14 +35,27 @@ func TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose(t *testing.T)
 
 	closeResult := make(chan error, 1)
 	go func() { closeResult <- scope.Close() }()
-	if err := <-closeResult; err == nil {
-		t.Fatal("Close completed while an outer scope lease was active")
-	}
 
-	// A new top-level lease is no longer admitted after Close starts.
-	if releaseUnexpected, err := scope.BeginUse(); err == nil {
-		releaseUnexpected()
-		t.Fatal("BeginUse unexpectedly admitted a new user after Close started")
+	// Close waits for active users. Wait until it has entered the closing
+	// state by probing BeginUse; release any probe lease acquired before the
+	// transition so the test itself cannot delay Close.
+	deadline := time.After(time.Second)
+	closing := false
+	for !closing {
+		select {
+		case err := <-closeResult:
+			t.Fatalf("Close completed while an outer scope lease was active: %v", err)
+		case <-deadline:
+			t.Fatal("Close did not enter its closing state")
+		default:
+		}
+		releaseProbe, probeErr := scope.BeginUse()
+		if probeErr != nil {
+			closing = true
+			break
+		}
+		releaseProbe()
+		time.Sleep(time.Millisecond)
 	}
 
 	// The internal nested path is safe because the caller's outer lease still
