@@ -1,6 +1,9 @@
 package runtime
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestAutomationCloneErrorFormatsNilCause(t *testing.T) {
 	tests := []struct {
