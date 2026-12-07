@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — typed-nil Automation DispatchReference guard
+
+- Added `isNilAutomationDispatchReference` to detect nil interfaces and typed-nil values across nil-capable Go kinds before invoking any adapter identity/read/write method.
+- `automationEventReferenceKeyFor` rejects typed-nil DispatchReference values before calling the optional stable-identity capability. Event staging does not manufacture a writable staged alias for a nonexistent host location.
+- Event write-back now returns a contextual error naming the WithEvents field, event, and ByRef parameter when a typed-nil reference is supplied.
+- Added regression tests `TestAutomationEventReferenceKeyRejectsTypedNilDispatchReference` and `TestAutomationEventWriteBackReportsTypedNilDispatchReference`.
+- Commits: runtime guard `eb6e8e69`; regression tests `2554f7bc`; devlog `fa83367f`; README index `40534822`.
+- Verification remains pending. No gofmt, Go tests, race tests, vet, or Windows Automation run is claimed.
+- Next: audit typed-nil handling at other Host/Automation interface boundaries and exercise event write-back rollback when an adapter's Write fails partway through a multi-location update.
+
+---
+
 ## 2026-12-07 continuation — typed-nil Automation event identities
 
 - Hardened `automationEventReferenceKeyFor`: a stable identity stored in an interface is now rejected when its dynamic value is nil (including typed-nil pointers and unsafe pointers). The code falls back to the comparable reference handle rather than merging unrelated host locations.
