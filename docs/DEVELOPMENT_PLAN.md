@@ -1,3 +1,10 @@
+## 2026-12-07 — RetryCleanupStatus concurrency semantics
+
+- [x] Verify a concurrent status retry does not block behind an active external Release callback.
+- [x] Verify the concurrent caller reports `complete=false` while the active pass owns cleanup execution.
+- [x] Verify the active pass reports complete after successful drain.
+- [ ] Add deterministic reentrant-enqueue status coverage and execute the focused/full/race/vet suites on actual Linux and Windows runners.
+
 ## 2026-12-07 — Commit cleanup callback re-entry
 
 - [x] Add source-level coverage for a superseded cell owner's Release callback re-entering `Stage` after Commit transitions the transaction to terminal state.
