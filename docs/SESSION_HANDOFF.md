@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — transaction RetryCleanup reentrancy and concurrency
+
+- Added `TestAutomationOwnedReferenceRetryCleanupReleaseCanReenterTransaction`: a retained staged owner retries Release, whose callback re-enters transaction RetryCleanup; the nested retry must not deadlock or duplicate the in-flight release.
+- Added `TestAutomationOwnedReferenceConcurrentRetryCleanupDoesNotDoubleRelease`: pause a Release callback after the pending owner is detached, invoke a second RetryCleanup concurrently, and verify the second call returns without waiting for external Release or invoking it again.
+- Both tests use a declared ByRef type to force candidate cleanup retention, then verify pending obligations are drained and transaction/cell teardown succeeds.
+- Test commit: `5debb73c08080743ec98fd8b505a6a2c2cb3e8db`.
+- No test or CI result is claimed yet. The key behavior under test is that transaction RetryCleanup detaches its pending slice under tx.mu, releases outside the lock, and merges failed obligations back without overwriting reentrant additions.
+- Next: check Actions runner allocation for this commit; if runner execution remains unavailable, keep the code unverified and continue review of panic/error paths in cleanup callbacks rather than adding a mutex that would deadlock reentrant Release.
+
+---
+
 ## 2026-12-07 continuation — Commit/Rollback single-winner semantics
 
 - Added `TestAutomationOwnedReferenceCommitAndRollbackHaveSingleWinner`: concurrently invoke Commit and Rollback after staging a replacement, assert exactly one succeeds, and verify cell value/version match the winner.
