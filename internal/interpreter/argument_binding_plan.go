@@ -127,7 +127,7 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 		if input.Missing && (!parameter.Optional || !isVariantParameter(parameter) || input.HasReference) {
 			return nil, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
-		if parameter.Passing == ast.ByVal && len(parameter.Dimensions) > 0 {
+		if parameter.Passing == ast.ByVal && (parameter.IsArray || len(parameter.Dimensions) > 0) {
 			return nil, fmt.Errorf("%w: VBA array parameter %s cannot be passed ByVal; use a Variant parameter for value isolation", ErrUnsupportedArgument, parameter.Name)
 		}
 		assigned[position] = true
