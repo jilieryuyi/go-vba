@@ -30,8 +30,30 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 	var propertyValue *DispatchArgument
 	seenParameters := make(map[string]string, len(request.Arguments))
 	seenNamedDISPIDs := make(map[int32]string, len(request.Arguments))
+	lcidCount, retvalCount := 0, 0
 
 	for _, argument := range request.Arguments {
+		if argument.IsLCID && argument.IsRetval {
+			return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: one argument slot cannot be both LCID and retval")
+		}
+		if argument.IsLCID || argument.IsRetval {
+			if argument.Named || argument.ByReference || argument.Reference != nil ||
+				argument.IsParamArray || len(argument.Variadic) != 0 {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: LCID and retval slots are metadata-only and cannot be named, ByRef, or variadic")
+			}
+			if argument.IsLCID {
+				lcidCount++
+				if lcidCount > 1 {
+					return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: multiple LCID slots")
+				}
+			}
+			if argument.IsRetval {
+				retvalCount++
+				if retvalCount > 1 {
+					return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: multiple retval slots")
+				}
+			}
+		}
 		if argument.IsPropertyValue && (argument.IsLCID || argument.IsRetval) {
 			return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property value slot cannot also be an LCID or retval slot")
 		}
