@@ -1,3 +1,11 @@
+## Latest CI observation — 2026-12-08 SAFEARRAY retry fix
+
+- Latest code/docs head `188b7609ec42ce698852aa57b968648668c1775a` triggered Actions run `47883440716`.
+- Both jobs again ended in failure with `runner_id: 0`, empty `runner_name`, and no steps (`started_at` and `completed_at` are only two seconds apart). This is consistent with runner assignment failure, not an executed Go test result.
+- SAFEARRAY panic tests and deferred-cleanup concurrency regression are committed; neither has been executed in a CI runner yet.
+
+---
+
 ## 2026-12-08 continuation — SAFEARRAY deferred cleanup retry serialization
 
 - Fixed a real race in `NativeAutomationSafeArray.retryVariantCleanups`: previously a second caller could see an empty detached queue and return nil while another goroutine was still closing pending temporary VARIANT scopes. Late scopes retained during a retry could also be left queued after the active pass reported success.
