@@ -236,7 +236,7 @@ func consumeNativeAutomationMarshaledInterface(lease *NativeAutomationMarshaledI
 		if result != 0 { err = errors.Join(err, releaseNativeAutomationInterface(result)) }
 		return 0, err
 	}
-	if result == 0 { return 0, errors.New("CoGetInterfaceAndReleaseStream succeeded with NULL IDispatch") }
+	if result == 0 { return 0, errors.New("CoGetInterfaceAndReleaseStream succeeded with NULL COM interface") }
 	return result, nil
 }
 
