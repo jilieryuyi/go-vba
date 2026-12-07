@@ -1,3 +1,11 @@
+## 2026-12-07 — Recoverable transaction identity snapshot
+
+- [x] Reuse descriptor-preflight CoordinatorID for operation fingerprint generation.
+- [x] Add regression test that fails if Coordinator.Identity is invoked more than once.
+- [x] Verify recoverable BeginOperation path is selected without legacy Begin fallback.
+- [ ] Execute interpreter tests and race detector on an allocated runner.
+- Commits: `186605a6aedceb7936970277c20cae234606d73b`, `a73eac1d8c1797d45793d6f6a9aee289b772ff2c`.
+
 ## 2026-12-07 — Source-cell cleanup after rollback retry
 
 - [x] Assert the source owner retains an independent Release failure after transaction snapshot cleanup.
