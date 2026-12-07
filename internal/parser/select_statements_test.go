@@ -45,13 +45,17 @@ func TestParseSelectCaseRange(t *testing.T) {
 }
 
 func TestParseSelectCaseIsComparison(t *testing.T) {
-	statements, count := parseSelectSource(t, "Select Case score\nCase Is >= 60\n    result = \"pass\"\nEnd Select")
+	input := "Select Case score\nCase Is >= 60\n    result = \"pass\"\nEnd Select"
+	statements, count := parseSelectSource(t, input)
 	if count != 0 || len(statements) != 1 {
 		t.Fatalf("statements=%#v diagnostics=%d", statements, count)
 	}
 	test := statements[0].(*ast.SelectStatement).Cases[0].Tests[0].(*ast.CaseTestExpression)
 	if test.Kind != ast.CaseComparison || test.Operator.Lexeme != ">=" || test.Value == nil {
 		t.Fatalf("unexpected comparison test: %#v", test)
+	}
+	if test.GetSpan().Start != len("Select Case score\nCase ") {
+		t.Fatalf("comparison span starts at %d, want Is keyword offset %d", test.GetSpan().Start, len("Select Case score\nCase "))
 	}
 }
 
