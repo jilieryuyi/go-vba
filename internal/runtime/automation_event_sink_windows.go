@@ -405,7 +405,28 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 			}
 		}
 		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), uint64(replacement))
-	case AutomationVTArray | AutomationVTVariant:	case AutomationVTBool:
+	case AutomationVTArray | AutomationVTVariant:
+		if encoded.VARTYPE != (AutomationVTArray | AutomationVTVariant) {
+			return fmt.Errorf("event ByRef target requires SAFEARRAY(VARIANT), got VARTYPE %#x", encoded.VARTYPE)
+		}
+		scope := &AutomationResourceScope{}
+		array, err := BuildNativeAutomationSafeArray(encoded, scope)
+		if err != nil { return err }
+		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		if current != 0 {
+			if err := procSafeArrayDestroy.Find(); err != nil {
+				return errors.Join(err, scope.Close())
+			}
+			hr := safeArrayDestroyCall(current)
+			if int32(uint32(hr)) < 0 {
+				return errors.Join(fmt.Errorf("SafeArrayDestroy event ByRef target failed with HRESULT %#x", uint32(hr)), scope.Close())
+			}
+		}
+		transferred, err := array.TransferToVariant()
+		if err != nil { return errors.Join(err, scope.Close()) }
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), uint64(transferred))
+		if err := scope.Close(); err != nil { return err }
+	case AutomationVTBool:
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)
 		clear(bytes)
 		if encoded.Value.(bool) { binary.LittleEndian.PutUint16(bytes, 0xffff) }
