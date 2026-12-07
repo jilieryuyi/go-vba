@@ -283,3 +283,17 @@ Scope boundary: this batch remains in the VBA runtime and its generic Host/Autom
 - GitHub Actions run [47921823883](https://github.com/jilieryuyi/go-vba/actions/runs/47921823883) for commit `5ada2f9813b94fd7bf7dc825808dbf2ebec09d25` completed with conclusion `failure`.
 - Both reported jobs (`Windows native Automation (Go 1.23)` and `Test (Go 1.23)`) were marked failed. The job log endpoint returned 404 and the step summaries were empty, so the failure cause cannot currently be attributed to this test or to the runner.
 - Treat this commit as **CI not verified** until a rerun with accessible logs or an independent Go test run identifies the cause. Do not interpret the failure as a confirmed code regression, and do not mark the test as passing.
+
+
+## Follow-up regression coverage — allocated Array default ownership
+
+- [x] Added an allocated three-element Array whose declared element default and all three stored elements refer to the same Host object identity.
+- [x] Verified the default and each element acquire four distinct ownership leases, rather than collapsing by object identity.
+- [x] Verified release order is the reverse of acquisition (elements from high to low, then declared default), and repeated close is idempotent.
+- [ ] Execute focused and full Go test/race/vet suites in a Go-enabled environment; no execution result is available yet.
+
+## CI rerun observation
+
+- The rerun of Actions run [47921823883](https://github.com/jilieryuyi/go-vba/actions/runs/47921823883) also completed with `failure` (attempt 2); both jobs were marked failed.
+- The job-log endpoint again returned 404 and step summaries were empty. The failure cause remains unknown; do not attribute it to the newly added tests without diagnostic output.
+- A fresh test run after the Array-default regression was added is still required.
