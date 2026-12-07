@@ -355,6 +355,9 @@ func nativeEventGetIDsOfNames(this, iid, names, count, lcid, dispids uintptr) ui
 	defer nativeEventRelease(this)
 	namePointers := unsafe.Slice((*uintptr)(unsafe.Pointer(names)), int(count))
 	ids := unsafe.Slice((*int32)(unsafe.Pointer(dispids)), int(count))
+	// IDispatch requires unknown names to be reported as DISPID_UNKNOWN,
+	// rather than leaving caller-provided output memory untouched.
+	for index := range ids { ids[index] = -1 }
 	for index, namePointer := range namePointers {
 		if namePointer == 0 { return nativeCOMDispEUnknownName }
 		units := make([]uint16, 0, 32)
