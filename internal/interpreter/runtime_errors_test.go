@@ -363,3 +363,69 @@ func TestMapExecutionErrorExplicitHostNumberOverridesAutomationHRESULT(t *testin
 		t.Fatal("explicit host mapping discarded original HRESULT")
 	}
 }
+
+
+func TestMapExecutionErrorPreservesAutomationExceptionInfo(t *testing.T) {
+	tests := []struct {
+		name        string
+		info        runtime.AutomationExceptionInfo
+		wantNumber  int
+		wantHRESULT int32
+	}{
+		{
+			name: "EXCEPINFO SCODE overrides Invoke HRESULT",
+			info: runtime.AutomationExceptionInfo{
+				SCODE: int32(-2147352571), InvokeHRESULT: int32(-2147352567),
+				Description: "Invalid property value", Source: "Example.Range.Value",
+				HelpFile: "example.chm", HelpContext: 73,
+				ArgumentIndex: 2, HasArgumentIndex: true,
+			},
+			wantNumber: 13, wantHRESULT: int32(-2147352571),
+		},
+		{
+			name: "EXCEPINFO wCode is authoritative",
+			info: runtime.AutomationExceptionInfo{
+				WCode: 17, SCODE: int32(-2147352571), InvokeHRESULT: int32(-2147352567),
+				Description: "Provider-specific failure", Source: "Example.Provider",
+				ArgumentIndex: 1, HasArgumentIndex: true,
+			},
+			wantNumber: 17, wantHRESULT: int32(-2147352571),
+		},
+		{
+			name: "Invoke HRESULT fallback",
+			info: runtime.AutomationExceptionInfo{
+				InvokeHRESULT: int32(-2147352567),
+				Description: "Dispatch exception", Source: "Example.Dispatch",
+			},
+			wantNumber: 440, wantHRESULT: int32(-2147352567),
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			mapped := MapExecutionError(runtime.NewAutomationExceptionHostError(test.info))
+			if mapped == nil {
+				t.Fatal("MapExecutionError returned nil")
+			}
+			if mapped.Number != test.wantNumber {
+				t.Fatalf("VBA error number = %d, want %d", mapped.Number, test.wantNumber)
+			}
+			if mapped.Description != test.info.Description || mapped.Source != test.info.Source ||
+				mapped.HelpFile != test.info.HelpFile || mapped.HelpContext != int(test.info.HelpContext) {
+				t.Fatalf("EXCEPINFO metadata was not preserved: %#v", mapped)
+			}
+
+			var exception *runtime.AutomationExceptionError
+			if !errors.As(mapped, &exception) {
+				t.Fatal("mapped error chain does not expose AutomationExceptionError")
+			}
+			if exception.HRESULT() != test.wantHRESULT {
+				t.Fatalf("preserved HRESULT = %#x, want %#x", uint32(exception.HRESULT()), uint32(test.wantHRESULT))
+			}
+			if exception.Info.ArgumentIndex != test.info.ArgumentIndex ||
+				exception.Info.HasArgumentIndex != test.info.HasArgumentIndex {
+				t.Fatalf("puArgErr metadata changed: %#v", exception.Info)
+			}
+		})
+	}
+}
