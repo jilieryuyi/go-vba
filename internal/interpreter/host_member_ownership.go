@@ -12,16 +12,16 @@ import (
 // external code just like Invoke/Let/Set hooks: a panic must not bypass the
 // caller's cleanup path for snapshots already acquired in the same operation.
 func cloneOwnedObjectReferencesSafely(value runtime.Variant) (clone runtime.Variant, err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("COM object AddRef panicked: %w", cause)
-			} else {
-				err = fmt.Errorf("COM object AddRef panicked: %v", recovered)
-			}
+		if !completed {
+			panicErr := interpreterCallbackPanic("COM object AddRef callback panicked", recover())
+			err = fmt.Errorf("COM object AddRef panicked: %w", panicErr)
 		}
 	}()
-	return runtime.CloneOwnedObjectReferences(value)
+	clone, err = runtime.CloneOwnedObjectReferences(value)
+	completed = true
+	return clone, err
 }
 
 func (c *EvaluationContext) cloneOwnedObjectReferences(value runtime.Variant) (runtime.Variant, error) {
@@ -40,16 +40,16 @@ func (c *EvaluationContext) cloneOwnedObjectReferences(value runtime.Variant) (r
 // argument order. Failed releases remain attached to the EvaluationContext so
 // Close can retry them even when the caller is unwinding a Go panic.
 func closeOwnedObjectReferencesSafely(value runtime.Variant) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("COM object Release panicked: %w", cause)
-			} else {
-				err = fmt.Errorf("COM object Release panicked: %v", recovered)
-			}
+		if !completed {
+			panicErr := interpreterCallbackPanic("COM object Release callback panicked", recover())
+			err = fmt.Errorf("COM object Release panicked: %w", panicErr)
 		}
 	}()
-	return runtime.CloseOwnedObjectReferences(value)
+	err = runtime.CloseOwnedObjectReferences(value)
+	completed = true
+	return err
 }
 
 func (c *EvaluationContext) closeTemporaryVariants(values []runtime.Variant) error {
