@@ -242,6 +242,35 @@ func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.
 	if got := updated.String.String(); got != "variant-after" { t.Fatalf("caller VARIANT BSTR=%q want=variant-after", got) }
 }
 
+func TestNativeAutomationEventSinkByRefVariantCanChangePayloadType(t *testing.T) {
+	var caller nativeVARIANTARGLayout
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before"}, &caller); err != nil { t.Fatal(err) }
+	defer func() {
+		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
+		}
+	}()
+
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		if len(call.Arguments) != 1 { t.Fatalf("argument count=%d want=1", len(call.Arguments)) }
+		return call.Arguments[0].Reference.Write(Long(1234))
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	var argument nativeVARIANTARGLayout
+	argument.vt = uint16(AutomationVTVariant | AutomationVTByRef)
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&caller))))
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&argument)), ArgCount: 1}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventInvoke(sink.Pointer(), 15, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
+	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x", hr) }
+	if AutomationVARTYPE(caller.vt) != AutomationVTI4 { t.Fatalf("caller VARTYPE=%#x want VT_I4", caller.vt) }
+	if got := int32(binary.LittleEndian.Uint32(caller.unionBytes()[:4])); got != 1234 {
+		t.Fatalf("caller VARIANT LONG=%d want=1234", got)
+	}
+}
+
 func TestNativeAutomationEventSinkByRefBSTRReadsAndWritesBack(t *testing.T) {
 	initial, err := AllocNativeAutomationBSTR(NewAutomationBSTR("be\x00fore"))
 	if err != nil { t.Fatal(err) }
