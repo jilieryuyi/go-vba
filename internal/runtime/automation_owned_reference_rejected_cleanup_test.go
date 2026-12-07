@@ -998,3 +998,65 @@ func TestAutomationOwnedReferenceRetryCleanupStatusReportsConcurrentPass(t *test
 	if err := tx.Rollback(); err != nil { t.Fatalf("Rollback: %v", err) }
 	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-status-reentrant", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	var nestedCalls int
+	nestedScope := &AutomationResourceScope{}
+	nestedResource, err := nestedScope.Own(func() error {
+		nestedCalls++
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	nestedOwner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(3)},
+		cleanup: nestedScope,
+		resources: []*AutomationResource{nestedResource},
+	}
+
+	var outerCalls int
+	outerScope := &AutomationResourceScope{}
+	outerResource, err := outerScope.Own(func() error {
+		outerCalls++
+		if outerCalls == 1 {
+			// The active retry owns cleanupMu. This nested batch must be
+			// queued, not run concurrently or lost.
+			return tx.closeOwners([]*AutomationOwnedValue{nestedOwner})
+		}
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	outerOwner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)},
+		cleanup: outerScope,
+		resources: []*AutomationResource{outerResource},
+	}
+	tx.pending = append(tx.pending, outerOwner)
+
+	complete, err := tx.RetryCleanupStatus()
+	if err != nil { t.Fatalf("first RetryCleanupStatus: %v", err) }
+	if complete { t.Fatal("first RetryCleanupStatus reported complete despite reentrant cleanup work") }
+	if len(tx.pending) != 1 || tx.pending[0] != nestedOwner {
+		t.Fatalf("pending after reentrant cleanup = %#v, want nested owner", tx.pending)
+	}
+	if !outerResource.isDone() { t.Fatal("outer resource was not discharged") }
+	if nestedResource.isDone() { t.Fatal("reentrant resource was cleaned during the active pass") }
+
+	complete, err = tx.RetryCleanupStatus()
+	if err != nil { t.Fatalf("second RetryCleanupStatus: %v", err) }
+	if !complete { t.Fatal("second RetryCleanupStatus did not report complete after draining reentrant work") }
+	if len(tx.pending) != 0 { t.Fatalf("pending after second pass = %d, want 0", len(tx.pending)) }
+	if !nestedResource.isDone() { t.Fatal("reentrant resource was not discharged") }
+	if outerCalls != 1 || nestedCalls != 1 {
+		t.Fatalf("Release calls outer=%d nested=%d, want 1 each", outerCalls, nestedCalls)
+	}
+	if err := tx.Rollback(); err != nil { t.Fatalf("Rollback: %v", err) }
+	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
+}
