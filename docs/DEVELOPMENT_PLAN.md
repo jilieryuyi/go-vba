@@ -4658,3 +4658,17 @@ Acceptance: a v2 snapshot plus a non-empty pre-truncation WAL is accepted only a
 - [ ] Add an explicit compact-history API boundary and prevent `Entries()` from returning partial history after compaction.
 
 Acceptance: repeated compaction can advance baseline state and digest using only the prior compact baseline plus validated WAL tail; no discarded history is reconstructed or falsely represented as complete.
+
+
+## 2026-12-07 continuation — Snapshot v2 lifecycle integration
+
+- [x] Add prior compact baseline to Snapshot v2 metadata so repeated pre-truncation WAL tails can be transition-validated.
+- [x] Dispatch v1/v2 snapshot loading while preserving v1 complete-history behavior.
+- [x] Replay v2 from empty WAL, full sequence-one overlap, previous-baseline overlap, or a post-baseline tail.
+- [x] Add explicit `CompactCheckpoint()` and keep `Checkpoint()` history-preserving.
+- [x] Make `Entries()` return a dedicated history-unavailable sentinel after compaction; retain `CurrentRecords()` and append behavior.
+- [x] Add first/repeated compact checkpoint, reopen, and repeated-checkpoint pre-truncation crash-window tests.
+- [ ] Exercise the complete crash/fault matrix (publish failure, directory-sync failure, partial truncate, WAL-sync failure) on Linux and Windows.
+- [ ] Obtain actual Go test execution on supported CI runners; runner allocation failures do not count as test passes.
+
+Acceptance: v1 snapshots and `Entries()` semantics remain unchanged before compaction; v2 state is compact and appendable; no v1 checkpoint can misrepresent a compact tail as full history; pre-truncation overlap is verified before it is accepted.
