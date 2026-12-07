@@ -2113,3 +2113,64 @@ func TestOnErrorResumeNextMapsHostAutomationFailureIntoErrObject(t *testing.T) {
 	assertText("capturedHelpFile", "office-help.chm")
 	assertLong("capturedHelpContext", 1305)
 }
+
+
+func TestHostAutomationErrorHandlerErrClearRetainsLastErrorDescription(t *testing.T) {
+	host := &failingAutomationHostObject{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"obj": runtime.ObjectValue(host),
+		"ignored": runtime.Empty(),
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"numberAfterClear": runtime.Long(-1),
+		"lastErrorAfterClear": runtime.String(""),
+		"continued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	source := "On Error GoTo Handler\n" +
+		"ignored = obj.Fail()\n" +
+		"GoTo Done\n" +
+		"Handler:\n" +
+		"capturedNumber = Err.Number\n" +
+		"capturedDescription = Err.Description\n" +
+		"Err.Clear\n" +
+		"numberAfterClear = Err.Number\n" +
+		"lastErrorAfterClear = Error()\n" +
+		"Resume Next\n" +
+		"Done:\n" +
+		"continued = 42"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("Execute host Automation error handler: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"capturedNumber": 13,
+		"numberAfterClear": 0,
+		"continued": 42,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		got, valueErr := value.Int64()
+		if valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v), want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"capturedDescription": "Type mismatch",
+		"lastErrorAfterClear": "Type mismatch",
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		got, valueErr := value.Text()
+		if valueErr != nil || got != want {
+			t.Errorf("%s = %q (%v), want %q", name, got, valueErr, want)
+		}
+	}
+}
