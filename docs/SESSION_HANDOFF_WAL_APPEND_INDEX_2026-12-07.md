@@ -35,3 +35,12 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 - Commits: `8a9f538d`, `3ec08042`, `9e608aa3`, `9329deb1`, `4f1512e4`.
 - Latest Actions run `47720116055` failed before any steps on both Linux and Windows (`runner_id=0`, `steps=[]`). Tests and benchmarks remain unverified.
 - Next: get a functioning runner, then address v2 checkpoint/recovery integration. Do not compact or truncate history as part of v2 until baseline-tail validation, digest chaining, crash overlap, and rollback behavior are tested end-to-end.
+
+
+## Latest continuation — checkpoint publication durability and Snapshot v2 contract
+
+- Unix snapshot publication now syncs the containing directory after rename and before Checkpoint truncates the WAL. Non-Unix builds use an explicit portable fallback; this is not a claim of Windows directory-entry durability.
+- The Snapshot v2 integration contract is recorded in `docs/WAL_SNAPSHOT_V2_INTEGRATION.md`. Important compatibility constraint: current `Entries()` returns complete history, so compaction must be explicit and must never silently return a partial history.
+- Commits: `e4dfc757`, `9066a7f8`, `e6c4f126`, `3dbe1a8a`, `e14e7342`.
+- No tests are claimed as passing. Run Go 1.23 Linux and Windows tests, checkpoint fault tests, race detector, and vet on allocated runners.
+- Next: add fault injection for directory-sync failure; then implement the explicit compact-checkpoint API and recovery dispatch while retaining v1 read compatibility and exact crash-overlap verification.
