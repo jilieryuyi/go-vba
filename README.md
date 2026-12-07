@@ -75,6 +75,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Host lease LIFO retry and Close reentrancy devlog](docs/DEVLOG_2026-12-07_HOST_LEASE_CLOSE_REENTRANCY.md) | Preserve multi-lease LIFO cleanup and reject recursive context teardown |
 | [Host invocation Close guard devlog](docs/DEVLOG_2026-12-07_HOST_INVOCATION_CLOSE_GUARD.md) | Prevent context teardown from inside Host ByRef callbacks |
 | [Host transaction Begin panic devlog](docs/DEVLOG_2026-12-07_HOST_TRANSACTION_BEGIN_PANIC.md) | Define adapter cleanup ownership when Begin panics |
+| [Rejected transaction cleanup context ownership](docs/DEVLOG_2026-12-07_TRANSACTION_CLEANUP_CONTEXT_OWNERSHIP.md) | Transfer rejected idempotent Begin cleanup obligations into EvaluationContext teardown |
 | [With loop-control devlog](docs/DEVLOG_2026-12-06_WITH_LOOP_CONTROL.md) | New Resume Next / Exit For regression coverage and verification limits |
 | [Parenthesized Property Get ByRef devlog](docs/DEVLOG_2026-12-06_PROPERTY_GET_PARENTHESIZED_BYREF_TEMPORARY.md) | Indexed Property Get argument-temporary isolation across recursive error unwind |
 | [Indexed Property Let/Set devlog](docs/DEVLOG_2026-12-06_INDEXED_SETTER_PARENTHESIZED_BYREF_ERROR.md) | Parenthesized ByRef index temporary isolation across recursive setter errors |
