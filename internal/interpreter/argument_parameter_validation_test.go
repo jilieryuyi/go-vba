@@ -250,3 +250,23 @@ func TestValidateProcedureParametersKeepsByRefArraysAndParamArrayValid(t *testin
 		}
 	}
 }
+
+
+func TestRegisterModuleRejectsByValArrayProcedureSignature(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		&ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure,
+			Name: "InvalidArrayParameter",
+			Parameters: []*ast.Parameter{{
+				Name: "values",
+				Type: &ast.TypeReference{Name: "Long"},
+				Passing: ast.ByVal,
+				IsArray: true,
+			}},
+		},
+	}}
+	if err := ctx.RegisterModule(module); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("RegisterModule error = %v, want ErrUnsupportedArgument", err)
+	}
+}
