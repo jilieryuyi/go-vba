@@ -5241,3 +5241,11 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Add a regression test proving an intervening host-side update is preserved and produces no writeback.
 - [ ] Add host-level serialization or compare-and-write support where race-free publication is required; revision preflight alone cannot make multiple external locations atomically commit.
 - [ ] Run portable and Windows Automation tests on an allocated CI runner.
+
+
+## 2026-12-08 continuation — Atomic ByRef value/revision snapshot
+
+- [x] Add an optional Host Adapter capability that returns a caller value and its revision in one atomic snapshot operation.
+- [x] Prefer the atomic snapshot capability during dispatch binding; retain the separate Read plus Version fallback for existing adapters.
+- [x] Add regression coverage proving the binder captures the initial value and revision with one snapshot callback.
+- [ ] Run portable runtime tests and Windows Automation tests on an allocated runner.
