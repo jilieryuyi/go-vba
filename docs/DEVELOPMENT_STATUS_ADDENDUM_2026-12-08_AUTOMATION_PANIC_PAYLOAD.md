@@ -178,3 +178,6 @@ Regression commits: 512237a9c61076be75763f0df6ff3237660c0be9, 24a1487ae4cd624cab
 Documentation commit: c034880ac20b5d15a318e2442c2f129a302770da.
 
 Validation follow-up commits: `9dc0d94af7390494b9e3f5d6ecbbd5bf356de2ba`, `fc3c0e22e445bdb5e402994371e2bc6cebc26a23`.
+
+- [x] Hardened Automation and DispatchReference panic error formatting against hostile Stringer/error payloads that panic while being formatted.
+- [x] Added regression tests for panic(nil) in Write and secondary panic during diagnostic formatting.
