@@ -4816,3 +4816,11 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [x] Preserve Host lease, For Each enumerator, and rejected transaction obligations registered while teardown callbacks execute.
 - [x] Keep the context sealed and retryable when a new cleanup obligation appears during Close.
 - [ ] Run focused lifecycle tests, full Go test suite, race detector, vet, and Windows Automation validation on runners that execute actual steps.
+
+
+## 2026-12-07 continuation — all teardown retry queues
+
+- [x] Apply detached-batch processing to pending clone rollback, temporary Variant, procedure frame, and l-value cleanup queues.
+- [x] Include all seven retry queues in the final "new obligations remain" guard.
+- [ ] Add focused callback-reentrancy tests for retained Variant/frame cleanup where a Host Release callback can register another obligation.
+- [ ] Run interpreter lifecycle tests, full Go tests, race detector, vet, and Windows Automation validation on runners with executed steps.
