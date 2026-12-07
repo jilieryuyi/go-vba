@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — COM interface ByRef alias type guard
+
+- [x] Add both-order regression for one caller storage location aliased as VT_UNKNOWN and VT_DISPATCH.
+- [x] Require the builder to reject incompatible native interface pointer types.
+- [ ] Add positive same-type VT_UNKNOWN / VT_DISPATCH alias ownership and writeback tests.
+- [ ] Execute focused and full Windows/amd64 tests; no test pass is claimed.
+- Test commit: `86c79505`; devlog: `docs/DEVLOG_2026-12-08_BYREF_INTERFACE_ALIAS_TYPE_GUARD.md`.
+
+---
+
 ## 2026-12-08 continuation — pending IUnknown Release retry
 
 - [x] Add regression for pending VT_UNKNOWN wrapper Release failure during ByRef Close.
