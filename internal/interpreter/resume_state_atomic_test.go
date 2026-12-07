@@ -90,3 +90,55 @@ func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
 		t.Fatal("successful Resume label retained saved With receivers")
 	}
 }
+
+
+func TestResumeExecutionStateTakeRecoveryTransfersOneShotPayloadAtomically(t *testing.T) {
+	statement := ast.Statement(&ast.LabelStatement{Name: "Pending"})
+	cell := &variable{}
+	loopCalled := false
+	state := resumeExecutionState{
+		resumeNext:        true,
+		errorLabel:        "Handler",
+		handlerActive:     true,
+		index:             9,
+		continuation:      []ast.Statement{statement},
+		retryContinuation: []ast.Statement{statement},
+		loopContinuation: func(bool, *goSubFrameCursor) error {
+			loopCalled = true
+			return nil
+		},
+		goSubFrames: []goSubReturnFrame{{
+			statements: []ast.Statement{statement},
+			labels:     map[string]int{"worker": 0},
+			pc:         1,
+		}},
+		withStack:     []runtime.Variant{runtime.Long(42)},
+		withCellStack: []*variable{cell},
+	}
+
+	recovery := state.takeRecovery()
+	if len(recovery.continuation) != 1 || len(recovery.retryContinuation) != 1 ||
+		recovery.loopContinuation == nil || len(recovery.goSubFrames) != 1 ||
+		len(recovery.withStack) != 1 || len(recovery.withCellStack) != 1 {
+		t.Fatalf("recovery snapshot lost pending state: %+v", recovery)
+	}
+	if recovery.index != 9 || recovery.goSubFrames[0].labels["worker"] != 0 ||
+		recovery.goSubFrames[0].pc != 1 || recovery.withCellStack[0] != cell {
+		t.Fatalf("recovery snapshot lost cursor metadata: %+v", recovery)
+	}
+	if len(state.continuation) != 0 || len(state.retryContinuation) != 0 ||
+		state.loopContinuation != nil || len(state.goSubFrames) != 0 ||
+		len(state.withStack) != 0 || len(state.withCellStack) != 0 {
+		t.Fatalf("source retained one-shot recovery payload: %+v", state)
+	}
+	if !state.resumeNext || state.errorLabel != "Handler" ||
+		!state.handlerActive || state.index != 9 {
+		t.Fatalf("taking recovery changed procedure policy: %+v", state)
+	}
+	if err := recovery.loopContinuation(false, &goSubFrameCursor{}); err != nil {
+		t.Fatalf("invoke transferred loop continuation: %v", err)
+	}
+	if !loopCalled {
+		t.Fatal("transferred loop continuation was not preserved")
+	}
+}
