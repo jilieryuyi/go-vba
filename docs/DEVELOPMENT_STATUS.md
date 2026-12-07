@@ -14670,3 +14670,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Final contract tightening: public HostArgumentOperationCoordinator now embeds HostArgumentTransactionRecovery, so a recoverable Begin capability cannot be advertised without restart-time Resolve. Public integration fixture implements both. Commits: 28376e9f, 3060095c, 3bb6150e, e4444171.
 - CI run 47728431070 for public adapter integration update 3060095c again reports both Go 1.23 and Windows jobs failed with steps:null and logs unavailable. No successful compile/test evidence.
+
+- Follow-up review fixed a continuation edge: after a successful `Resume` retry of a yielded element's control-variable assignment, execution now proceeds to the remaining enumerator items instead of ending the saved continuation. Commit `ca7d05d7`.
