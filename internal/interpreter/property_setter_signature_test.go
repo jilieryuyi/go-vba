@@ -88,6 +88,39 @@ func TestValidatePropertySetterSignature(t *testing.T) {
 			wantError: true,
 		},
 		{
+			name: "ByVal array value parameter",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{
+					{Name: "newValue", Type: longType, Passing: ast.ByVal, IsArray: true},
+				},
+			},
+			wantError: true,
+		},
+		{
+			name: "empty value parameter name",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{
+					{Name: " ", Type: longType, Passing: ast.ByVal},
+				},
+			},
+			wantError: true,
+		},
+		{
+			name: "default expression on required value parameter",
+			procedure: &ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{
+					{Name: "newValue", Type: longType, Passing: ast.ByVal, Default: parseExpressionForContext("1")},
+				},
+			},
+			wantError: true,
+		},
+		{
 			name: "wrong procedure kind",
 			procedure: &ast.ProcedureDeclaration{
 				Kind: ast.FunctionProcedure,
