@@ -15847,3 +15847,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `object_set_assignment_test.go`: replacement with Release retry, self-assignment retain-before-release ordering, and scalar-source rejection with the original target unchanged.
 - Implementation commit: `8c171a69`; test commit: `6178439d`.
 - Test execution remains unverified; no allocated runner result is available.
+
+
+## 2026-12-08 continuation — Typed object-variable assignment
+
+- Added `ValidateObjectAssignment` using the existing `ObjectTypeProvider` and `ObjectInterfaceProvider` host contracts. `Nothing` is accepted for every declared object type; class names are matched case-insensitively; an object may also satisfy the target through its implemented-interface callback.
+- Added `SetObjectReferenceAs(source, expectedType)` and made `SetObjectReference` delegate to it for untyped object variables. Type validation happens before Retain, publication, or Release, so an incompatible assignment leaves the destination and reference counts unchanged.
+- Host type/interface callbacks are panic-isolated and converted to VBA type-mismatch errors.
+- Added tests for class matching, interface matching, Nothing, incompatible assignment without mutation, and a panicking type callback.
+- Commits: validation `ef24f26b`, Set integration `bbde6e28`, tests `b914abff`.
+- CI execution must be checked after the documentation commit; no local Go toolchain was available in this workflow.
