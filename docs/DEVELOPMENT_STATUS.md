@@ -15953,3 +15953,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The exact callback sequence remains `clone-scope, candidate-owner, clone-scope`, proving candidate cleanup is not skipped and only the failed clone scope is retried.
 - Test commit: `8671306790423db917470ddd38d7bcb314af646d`; plan commit: `d95b3abb541ce66d06a0c012fe2367ed270ee34e`.
 - Validation remains pending. No local test execution is claimed; previous Actions runs failed without step records or downloadable logs.
+
+
+## Validation update — StageBatch clone rollback panic payload assertions
+
+- Test commit: `8671306790423db917470ddd38d7bcb314af646d`.
+- Actions run `47910646958`: both Go 1.23 jobs completed as failure with `runner_id=0` and no steps. No source-level test result is available.
+- Documentation run `47910738998` also failed before runner allocation. Do not interpret either run as a source test failure or a pass.
+- Current registered plan checklist: 1,405 completed / 2,256 total = 62.28%. This is the completion ratio of current Markdown tasks only, not a VBA compatibility percentage or release-readiness estimate.
