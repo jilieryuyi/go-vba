@@ -273,3 +273,45 @@ func TestAsNewObjectReferencesSurviveIndependentObjectAndVariantCopies(t *testin
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+func TestAsNewObjectStoredInArrayOutlivesItsDeclaringField(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerAsNewArgumentFixture(t, ctx)
+	newAsNewParentForArgumentTest(t, ctx)
+
+	if err := ctx.Execute(parseStatementsForContext(
+		"Dim items() As AsNewProcedureChild\n"+
+			"ReDim items(0 To 0)\n"+
+			"Set items(0) = parent.Child",
+	)); err != nil {
+		t.Fatalf("store As New child in object array: %v", err)
+	}
+	stored, err := ctx.Evaluate(parseExpressionForContext("items(0)"))
+	if err != nil {
+		t.Fatalf("read stored array element: %v", err)
+	}
+	storedObject, err := stored.Object()
+	if err != nil {
+		t.Fatalf("read stored object: %v", err)
+	}
+	child := storedObject.(*classInstance)
+	if err := runtime.CloseOwnedObjectReferences(stored); err != nil {
+		t.Fatalf("release element snapshot: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set parent.Child = Nothing")); err != nil {
+		t.Fatalf("clear original As New field: %v", err)
+	}
+	if child.isDisposed() {
+		t.Fatal("clearing the As New field disposed an object still owned by the array")
+	}
+	if err := ctx.Execute(parseStatementsForContext("Erase items")); err != nil {
+		t.Fatalf("Erase object array: %v", err)
+	}
+	if !child.isDisposed() {
+		t.Fatal("erasing the array did not release its final As New object reference")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
