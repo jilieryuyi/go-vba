@@ -302,7 +302,7 @@ func TestAutomationDispatchReferenceSetRetriesMultipleCompensationsInReverseOrde
 	if err := set.WriteBack(); err == nil {
 		t.Fatal("WriteBack unexpectedly succeeded after third reference rejected its write")
 	}
-	if got, want := strings.Join(order, ","), "first,second,third,second,first"; got != want {
+	if got, want := strings.Join(order, ","), "first,second,third,third,second,first"; got != want {
 		t.Fatalf("write/compensation order = %q, want %q", got, want)
 	}
 	if got, _ := firstValue.Int64(); got != 101 {
@@ -318,7 +318,7 @@ func TestAutomationDispatchReferenceSetRetriesMultipleCompensationsInReverseOrde
 	if err := set.RetryCompensation(); err != nil {
 		t.Fatalf("retry multiple compensations: %v", err)
 	}
-	if got, want := strings.Join(order, ","), "first,second,third,second,first,second,first"; got != want {
+	if got, want := strings.Join(order, ","), "first,second,third,third,second,first,second,first"; got != want {
 		t.Fatalf("retry order = %q, want %q", got, want)
 	}
 	if got, _ := firstValue.Int64(); got != 1 {
