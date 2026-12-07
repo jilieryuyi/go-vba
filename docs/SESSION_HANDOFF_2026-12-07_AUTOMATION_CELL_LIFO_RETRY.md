@@ -41,6 +41,8 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 
 - Fixed `retryContextCleanup` to preserve an `error` panic payload as a wrapped cause instead of flattening it to text (commit `de68953f`). Added `context_transaction_cleanup_panic_test.go` (commit `22eac78b`) to assert `errors.Is` can identify the adapter panic cause, the failed cleanup obligation remains queued, and a later `Close` retries it successfully.
 
+- Hardened `EvaluationContext.Close` so a panic from one instance's `Class_Terminate` is captured as a cleanup error, does not prevent later instances from being disposed, and retains the failed instance for a subsequent Close retry. `invokeContextCleanup` now preserves `error` panic payloads with `%w` (commit `e2893def`). Added `context_class_terminate_panic_test.go` (commits `6f5dd094`, `40b68495`) to verify `errors.Is` on the original panic cause, continuation to a later instance, and no repeated successful termination during retry.
+
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
