@@ -44,6 +44,8 @@ func TestHostArgumentTransactionRegistryRecordRejectsInvalidInvariants(t *testin
 		{name: "committed without marker", mutate: func(r *HostArgumentTransactionResolution) { r.State = HostArgumentTransactionResolutionCommitted }},
 		{name: "aborted without evidence", mutate: func(r *HostArgumentTransactionResolution) { r.State = HostArgumentTransactionResolutionAborted }},
 		{name: "aborted with partial evidence", mutate: func(r *HostArgumentTransactionResolution) { r.State = HostArgumentTransactionResolutionAborted; r.AbortEvidenceAuthority = "host-wal" }},
+		{name: "aborted with control character evidence", mutate: func(r *HostArgumentTransactionResolution) { r.State = HostArgumentTransactionResolutionAborted; r.AbortEvidenceAuthority = "host" + string(rune(10)) + "forged"; r.AbortEvidenceReference = "record-1" }},
+		{name: "aborted with oversized evidence", mutate: func(r *HostArgumentTransactionResolution) { r.State = HostArgumentTransactionResolutionAborted; r.AbortEvidenceAuthority = "host"; r.AbortEvidenceReference = strings.Repeat("r", maxHostArgumentTransactionAbortReferenceBytes+1) }},
 		{name: "unknown with result token", mutate: func(r *HostArgumentTransactionResolution) { r.State = HostArgumentTransactionResolutionUnknown; r.ResultToken = "not-terminal" }},
 		{name: "unknown with partial evidence", mutate: func(r *HostArgumentTransactionResolution) { r.State = HostArgumentTransactionResolutionUnknown; r.AbortEvidenceReference = "record-1" }},
 	}
