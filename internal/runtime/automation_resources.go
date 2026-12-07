@@ -30,6 +30,10 @@ type automationResourceScopeCloseAttempt struct {
 	err  error
 }
 
+// ErrAutomationResourceCleanupPanicked indicates that a cleanup callback panicked.
+// The panic payload is retained as a wrapped cause when it implements error.
+var ErrAutomationResourceCleanupPanicked = errors.New("Automation resource cleanup panicked")
+
 // ErrAutomationResourceCleanupInProgress indicates that a scope close pass
 // encountered a resource whose independent cleanup attempt is still active.
 var ErrAutomationResourceCleanupInProgress = errors.New("Automation resource cleanup is still in progress")
@@ -370,9 +374,9 @@ func runAutomationResourceCleanup(cleanup func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("Automation resource cleanup panicked: %w", cause)
+				err = errors.Join(ErrAutomationResourceCleanupPanicked, cause)
 			} else {
-				err = fmt.Errorf("Automation resource cleanup panicked: %v", recovered)
+				err = fmt.Errorf("%w: %v", ErrAutomationResourceCleanupPanicked, recovered)
 			}
 		}
 	}()
