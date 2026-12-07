@@ -43,6 +43,9 @@ type NativeAutomationEventArgument struct {
 	VARTYPE AutomationVARTYPE
 	Scalar [16]byte
 	String AutomationBSTR
+	Value Variant
+	ByReference bool
+	Reference DispatchReference
 }
 
 type NativeAutomationEventCall struct {
@@ -145,6 +148,108 @@ func nativeEventGetIDsOfNames(this, iid, names, count, lcid, dispids uintptr) ui
 	return nativeCOMENotImpl
 }
 
+type nativeAutomationEventByRefReference struct {
+	pointer uintptr
+	base AutomationVARTYPE
+	active atomic.Bool
+	identity uint64
+}
+
+var nativeAutomationEventReferenceSequence atomic.Uint64
+
+func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
+	if pointer == 0 { return nil, errors.New("NULL VT_BYREF target") }
+	switch base {
+	case AutomationVTBool, AutomationVTI4:
+	default:
+		return nil, fmt.Errorf("event VT_BYREF base VARTYPE %#x is not yet supported", base)
+	}
+	reference := &nativeAutomationEventByRefReference{pointer:pointer, base:base, identity:nativeAutomationEventReferenceSequence.Add(1)}
+	reference.active.Store(true)
+	return reference, nil
+}
+
+func (reference *nativeAutomationEventByRefReference) validate() error {
+	if reference == nil || !reference.active.Load() { return errors.New("COM event ByRef reference is outside its Invoke callback lifetime") }
+	return nil
+}
+
+func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
+	if err := reference.validate(); err != nil { return Variant{}, err }
+	var value AutomationValue
+	switch reference.base {
+	case AutomationVTBool:
+		value = AutomationValue{VARTYPE:AutomationVTBool, Value:binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)),2)) != 0}
+	case AutomationVTI4:
+		value = AutomationValue{VARTYPE:AutomationVTI4, Value:int32(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)),4)))}
+	default:
+		return Variant{}, fmt.Errorf("unsupported event ByRef VARTYPE %#x", reference.base)
+	}
+	return AutomationValueToVariant(value)
+}
+
+func (reference *nativeAutomationEventByRefReference) Write(value Variant) error {
+	if err := reference.validate(); err != nil { return err }
+	encoded, err := VariantToAutomationValue(value)
+	if err != nil { return err }
+	if encoded.VARTYPE != reference.base {
+		return fmt.Errorf("event ByRef target requires VARTYPE %#x, got %#x", reference.base, encoded.VARTYPE)
+	}
+	bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)
+	clear(bytes)
+	switch reference.base {
+	case AutomationVTBool:
+		if encoded.Value.(bool) { binary.LittleEndian.PutUint16(bytes, 0xffff) }
+	case AutomationVTI4:
+		binary.LittleEndian.PutUint32(bytes, uint32(encoded.Value.(int32)))
+	default:
+		return fmt.Errorf("unsupported event ByRef VARTYPE %#x", reference.base)
+	}
+	return nil
+}
+
+func (reference *nativeAutomationEventByRefReference) DispatchReferenceIdentity() any {
+	if reference == nil { return nil }
+	return [2]uint64{reference.identity, uint64(reference.pointer)}
+}
+
+func (reference *nativeAutomationEventByRefReference) AutomationEventReferenceIdentity() any {
+	return reference.DispatchReferenceIdentity()
+}
+
+func (reference *nativeAutomationEventByRefReference) close() {
+	if reference != nil { reference.active.Store(false); reference.pointer = 0 }
+}
+
+func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEventArgument, *nativeAutomationEventByRefReference, error) {
+	var result NativeAutomationEventArgument
+	if pointer == 0 { return result, nil, errors.New("NULL event VARIANTARG") }
+	bytes := unsafe.Slice((*byte)(unsafe.Pointer(pointer)),24)
+	vt := AutomationVARTYPE(binary.LittleEndian.Uint16(bytes[:2]))
+	base := vt &^ AutomationVTByRef
+	if vt&AutomationVTByRef == 0 { return result, nil, errors.New("event argument is not VT_BYREF") }
+	target := uintptr(binary.LittleEndian.Uint64(bytes[8:16]))
+	reference, err := newNativeAutomationEventByRefReference(target,base)
+	if err != nil { return result,nil,err }
+	value, err := reference.Read()
+	if err != nil { reference.close(); return result,nil,err }
+	result.VARTYPE = vt
+	result.Value = value
+	result.ByReference = true
+	result.Reference = reference
+	return result,reference,nil
+}
+
+func automationEventArgumentPayload(argument NativeAutomationEventArgument) any {
+	switch argument.VARTYPE {
+	case AutomationVTEmpty, AutomationVTNull: return nil
+	case AutomationVTBool: return binary.LittleEndian.Uint16(argument.Scalar[:2]) != 0
+	case AutomationVTI4: return int32(binary.LittleEndian.Uint32(argument.Scalar[:4]))
+	case AutomationVTBSTR: return argument.String
+	default: return nil
+	}
+}
+
 func copyNativeAutomationEventArgument(pointer uintptr) (NativeAutomationEventArgument, error) {
 	var result NativeAutomationEventArgument
 	if pointer == 0 { return result, errors.New("NULL event VARIANTARG") }
@@ -193,10 +298,25 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 		layout := (*nativeEventDISPPARAMS)(unsafe.Pointer(params))
 		if layout.ArgCount > 1<<20 { return nativeCOMEFail }
 		call.Arguments = make([]NativeAutomationEventArgument, int(layout.ArgCount))
+		references := make([]*nativeAutomationEventByRefReference, 0)
+		defer func() { for _, reference := range references { reference.close() } }()
 		for i := uint32(0); i < layout.ArgCount; i++ {
 			// COM stores rgvarg in reverse formal-parameter order.
 			offset := uintptr(layout.ArgCount-1-i) * unsafe.Sizeof(nativeVARIANTARGLayout{})
-			argument, err := copyNativeAutomationEventArgument(layout.Args+offset)
+			var argument NativeAutomationEventArgument
+			var err error
+			raw := layout.Args+offset
+			vt := AutomationVARTYPE(*(*uint16)(unsafe.Pointer(raw)))
+			if vt&AutomationVTByRef != 0 {
+				var reference *nativeAutomationEventByRefReference
+				argument, reference, err = copyNativeAutomationEventByRefArgument(raw)
+				if reference != nil { references = append(references,reference) }
+			} else {
+				argument, err = copyNativeAutomationEventArgument(raw)
+				if err == nil {
+					argument.Value, err = AutomationValueToVariant(AutomationValue{VARTYPE:argument.VARTYPE,Value:automationEventArgumentPayload(argument)})
+				}
+			}
 			if err != nil { return nativeCOMDispETypeMismatch }
 			call.Arguments[i] = argument
 		}
