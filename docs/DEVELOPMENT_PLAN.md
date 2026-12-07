@@ -5317,3 +5317,11 @@ Acceptance: independent cleanup failures are aggregated without short-circuiting
 - [x] Reject Missing sentinels for Property Put / Property PutRef assigned values.
 - [x] Preserve correctly represented optional Missing arguments and positional holes.
 - [ ] Validate the focused dispatch test suite and full platform matrix on allocated CI runners.
+
+## 2026-12-08 continuation — reserved dispatch metadata slots
+
+- [x] Reject a slot marked as both LCID and retval.
+- [x] Reject duplicate LCID and duplicate retval metadata slots.
+- [x] Reject named, ByRef, reference-bearing, ParamArray, or variadic metadata slots.
+- [x] Preserve one valid LCID slot and one valid retval slot as non-marshaled metadata.
+- [ ] Run focused dispatch tests, full Go suite, race detector, vet, and Windows Automation suite on allocated CI runners.
