@@ -8,14 +8,15 @@ Snapshot v2 stores a compact latest-record baseline, a global sequence high-wate
 
 ## Required API boundary
 
-Compact checkpointing must therefore be explicit and opt-in:
+Compact checkpointing is now explicit and opt-in through `CompactCheckpoint()`. The full-history `Checkpoint()` remains v1-only and returns `ErrHostArgumentTransactionWALHistoryUnavailable` after history has been compacted.
 
 - Keep `Checkpoint()` as the history-preserving v1 operation until a separately versioned compatibility decision is made.
-- Add a distinct compact-checkpoint operation rather than changing the meaning of `Checkpoint()` silently.
+- `CompactCheckpoint()` publishes v2 and truncates only after snapshot publication/directory sync; it can be repeated using the prior baseline plus the retained WAL tail.
+- `Checkpoint()` refuses to serialize a partial tail as if it were a complete v1 history.
 - Expose the compact baseline/high-watermark and the retained WAL tail through explicit APIs.
-- If full history has been compacted, `Entries()` must return a dedicated sentinel error (not a partial slice that looks complete). Callers can then choose the compact-state/tail APIs.
+- If full history has been compacted, `Entries()` returns `ErrHostArgumentTransactionWALHistoryUnavailable` (not a partial slice that looks complete). `CurrentRecords()` continues to expose the compact projection.
 - `CurrentRecords()` must continue to work from the compact baseline plus validated tail.
-- Existing v1 snapshots remain readable. Snapshot v2 decoding must be strict and version-dispatched.
+- Existing v1 snapshots remain readable. Snapshot v2 decoding is strict and version-dispatched. The payload carries the previous baseline as well as its sequence/digest boundary so repeated compact-checkpoint crash recovery can validate the old WAL tail.
 
 ## Recovery and crash ordering
 
@@ -27,7 +28,7 @@ The compact checkpoint protocol must follow this order:
 4. Atomically rename the temporary file to the snapshot path.
 5. Sync the containing directory on platforms that support directory fsync.
 6. Only then truncate the WAL and sync the WAL file.
-7. On reopen, accept either the pre-truncate WAL (verify the overlap against the snapshot digest/boundary) or the empty/post-truncate WAL. Never infer that a partially matching prefix is safe to discard.
+7. On reopen, accept an empty/post-truncate WAL, the original sequence-one WAL prefix, or the previous compact-baseline tail. The v2 payload retains the previous baseline so a pre-truncation tail can be transition-validated, digest-checked, and reduced back to the exact published baseline. Reject incomplete overlaps.
 
 A failure before snapshot publication must leave the WAL untouched. A failure after publication but before durable WAL truncation must be recoverable from snapshot + overlapping WAL. A failure during/after truncation must reopen from the published snapshot and validated tail.
 
@@ -50,3 +51,12 @@ Before enabling compact checkpointing by default, add tests for:
 - append and CurrentRecords after reopen from compact baseline plus tail.
 
 No WAL truncation may occur until these cases pass on Linux and Windows. Windows directory-entry durability needs a native implementation if stronger guarantees than the portable Go API can provide.
+
+
+## Implemented integration slice (2026-12-07)
+
+- `loadWALSnapshot()` dispatches v1 and v2 envelopes. V1 restores complete history; v2 restores the compact baseline and marks history enumeration unavailable.
+- `replayAndRepairTail()` delegates v2 recovery to `replayCompactSnapshotTail()`, which validates the original full overlap or the previous-baseline tail, checks the digest and rebuilt baseline, and then validates any post-baseline append tail.
+- `CompactCheckpoint()` is opt-in. `Entries()` returns the history-unavailable sentinel after compaction, while `CurrentRecords()` and append remain usable.
+- `Checkpoint()` explicitly refuses to create a v1 snapshot from an incomplete v2 tail.
+- Automated tests were added for first/repeated compaction, reopen, history API semantics, and crash after publishing a repeated compact snapshot but before truncating its prior tail. These tests have not yet executed successfully in CI.
