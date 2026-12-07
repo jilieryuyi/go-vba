@@ -1,0 +1,121 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"context"
+	"encoding/hex"
+	"fmt"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/typelib"
+)
+
+// NativeAutomationEventInterfaceMetadata is the resolved event contract for
+// one CoClass source interface. It can be passed directly to
+// NewNativeAutomationEventSource once a COM object and STA are available.
+type NativeAutomationEventInterfaceMetadata struct {
+	Identity typelib.TypeIdentity
+	IID NativeAutomationInterfaceID
+	Members []NativeAutomationEventMember
+}
+
+// ResolveNativeAutomationEventInterfaces resolves every source interface
+// declared by a CoClass and converts its inherited Automation methods into
+// native event-sink metadata. The provider supplies referenced type libraries;
+// this function performs no COM activation or registry access itself.
+func ResolveNativeAutomationEventInterfaces(ctx context.Context, library *typelib.Library, provider typelib.Provider, coclassName string) ([]NativeAutomationEventInterfaceMetadata, error) {
+	if ctx == nil { return nil, fmt.Errorf("resolve COM event interfaces: context is nil") }
+	if library == nil { return nil, fmt.Errorf("resolve COM event interfaces: type library is nil") }
+	if provider == nil { return nil, fmt.Errorf("resolve COM event interfaces: type library provider is nil") }
+	resolved, err := library.ResolveCoClassInterfacesWithProvider(ctx, provider, coclassName)
+	if err != nil { return nil, err }
+	if len(resolved.Sources) == 0 { return nil, fmt.Errorf("CoClass %q declares no source interfaces", coclassName) }
+
+	result := make([]NativeAutomationEventInterfaceMetadata, 0, len(resolved.Sources))
+	seen := make(map[string]struct{}, len(resolved.Sources))
+	for _, identity := range resolved.Sources {
+		if err := ctx.Err(); err != nil { return nil, err }
+		key := identity.Key()
+		if _, exists := seen[key]; exists { continue }
+		seen[key] = struct{}{}
+		iid, err := parseNativeAutomationEventIID(identity.GUID)
+		if err != nil { return nil, fmt.Errorf("source interface %q: %w", identity.Name, err) }
+		members, err := library.ResolveInterfaceMembersWithProvider(ctx, provider, typelib.TypeReference{
+			Name: identity.Name, Library: &identity.Library,
+		})
+		if err != nil { return nil, fmt.Errorf("resolve source interface %q members: %w", identity.Name, err) }
+		events := make([]NativeAutomationEventMember, 0, len(members))
+		for _, declaration := range members {
+			if err := ctx.Err(); err != nil { return nil, err }
+			member := declaration.Member
+			if member.Kind != typelib.MemberMethod || member.InvokeKind == typelib.InvokePropertyGet ||
+				member.InvokeKind == typelib.InvokePropertyPut || member.InvokeKind == typelib.InvokePropertyPutRef {
+				continue
+			}
+			if member.Hidden || member.Restricted || member.FunctionFlags&typelib.FuncFlagHidden != 0 ||
+				member.FunctionFlags&typelib.FuncFlagRestricted != 0 { continue }
+			if !member.HasDISPID { return nil, fmt.Errorf("source event %q.%q has no DISPID", identity.Name, member.Name) }
+			event := NativeAutomationEventMember{Name: member.Name, DISPID: member.DISPID}
+			for index, parameter := range member.Parameters {
+				direction := parameter.Direction
+				if direction == "" {
+					switch {
+					case parameter.ParamFlags&typelib.ParamFlagIn != 0 && parameter.ParamFlags&typelib.ParamFlagOut != 0: direction = typelib.DirectionInOut
+					case parameter.ParamFlags&typelib.ParamFlagOut != 0: direction = typelib.DirectionOut
+					default: direction = typelib.DirectionIn
+					}
+				}
+				optional := parameter.Optional || parameter.ParamFlags&typelib.ParamFlagOptional != 0
+				hasDefault := parameter.HasDefault || parameter.ParamFlags&typelib.ParamFlagHasDefault != 0
+				var defaultValue Variant
+				if hasDefault {
+					defaultValue, err = nativeAutomationEventDefault(parameter.Default)
+					if err != nil { return nil, fmt.Errorf("source event %q parameter %q default: %w", member.Name, parameter.Name, err) }
+				}
+				event.Parameters = append(event.Parameters, NativeAutomationEventParameter{
+					Name: parameter.Name, DISPID: int32(index), Direction: string(direction),
+					Optional: optional, ParameterType: parameter.Type,
+					HasDefault: hasDefault, Default: defaultValue,
+				})
+			}
+			events = append(events, event)
+		}
+		if len(events) == 0 { return nil, fmt.Errorf("source interface %q has no dispatchable event methods", identity.Name) }
+		result = append(result, NativeAutomationEventInterfaceMetadata{Identity: identity, IID: iid, Members: events})
+	}
+	return result, nil
+}
+
+func parseNativeAutomationEventIID(value string) (NativeAutomationInterfaceID, error) {
+	var result NativeAutomationInterfaceID
+	text := strings.TrimSpace(value)
+	text = strings.TrimPrefix(strings.TrimSuffix(text, "}"), "{")
+	text = strings.ReplaceAll(text, "-", "")
+	if len(text) != 32 { return result, fmt.Errorf("invalid interface GUID %q", value) }
+	decoded, err := hex.DecodeString(text)
+	if err != nil { return result, fmt.Errorf("invalid interface GUID %q: %w", value, err) }
+	for i := 0; i < 4; i++ { result.Data1 = (result.Data1 << 8) | uint32(decoded[i]) }
+	result.Data2 = uint16(decoded[4])<<8 | uint16(decoded[5])
+	result.Data3 = uint16(decoded[6])<<8 | uint16(decoded[7])
+	copy(result.Data4[:], decoded[8:])
+	return result, nil
+}
+
+func nativeAutomationEventDefault(value any) (Variant, error) {
+	switch item := value.(type) {
+	case nil: return Empty(), nil
+	case bool: return Boolean(item), nil
+	case int: return Long(int32(item)), nil
+	case int8: return Integer(int16(item)), nil
+	case int16: return Integer(item), nil
+	case int32: return Long(item), nil
+	case int64: return LongLong(item), nil
+	case uint8: return Byte(item), nil
+	case float32: return Double(float64(item)), nil
+	case float64: return Double(item), nil
+	case string: return String(item), nil
+	case Variant: return item.Clone(), nil
+	default: return Variant{}, fmt.Errorf("unsupported default value type %T", value)
+	}
+}
