@@ -54,3 +54,33 @@ func TestEvaluationContextCloseContinuesBatchAfterCleanupPanic(t *testing.T) {
 			len(ctx.pendingTransactionCleanup), ctx.closed, ctx.closing)
 	}
 }
+
+
+func TestEvaluationContextCloseRetainsLegacyPanicNilCleanupCallback(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	calls := 0
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		calls++
+		if calls == 1 {
+			panic(nil)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("retain cleanup: %v", err)
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close must report panic(nil) even when recover returns nil")
+	}
+	if calls != 1 || len(ctx.pendingTransactionCleanup) != 1 || ctx.closed {
+		t.Fatalf("after panic(nil): calls=%d pending=%d closed=%v, want 1/1/false",
+			calls, len(ctx.pendingTransactionCleanup), ctx.closed)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if calls != 2 || len(ctx.pendingTransactionCleanup) != 0 || !ctx.closed {
+		t.Fatalf("after retry: calls=%d pending=%d closed=%v, want 2/0/true",
+			calls, len(ctx.pendingTransactionCleanup), ctx.closed)
+	}
+}
