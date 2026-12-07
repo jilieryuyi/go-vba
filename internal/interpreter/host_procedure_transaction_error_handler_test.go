@@ -82,3 +82,53 @@ func TestHostTransactionRollsBackWhenCalleeErrorPropagatesToCaller(t *testing.T)
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostCommitFailureIsNotSwallowedByCalleeResumeNext(t *testing.T) {
+	commitFailure := errors.New("Host publication rejected after VBA returned")
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostCommitFailureOutsideVBAHandler",
+		"On Error Resume Next\nvalue = value + 1\nmissingInCallee = 42",
+	)
+	coordinator.commitErr = commitFailure
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostCommitFailureOutsideVBAHandler",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("invocation succeeded although Host Commit failed after VBA returned")
+	}
+	if !errors.Is(err, commitFailure) {
+		t.Fatalf("invocation error %v does not preserve Host Commit failure", err)
+	}
+	if errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("callee's handled VBA error leaked into invocation result: %v", err)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("invocation error type = %T, want *HostArgumentTransactionError: %v", err, err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitFailed ||
+		!outcome.CommitAttempted || outcome.CommitSucceeded || outcome.CommitOutcomeUnknown ||
+		!errors.Is(outcome.CommitError, commitFailure) {
+		t.Fatalf("Commit outcome = %#v, want definite Commit failure", outcome)
+	}
+	if outcome.RollbackAttempted {
+		t.Fatalf("definite Commit failure after dispatch must not be rolled back automatically: %#v", outcome)
+	}
+	if !outcome.CloseAttempted || !outcome.CloseSucceeded {
+		t.Fatalf("Close outcome = %#v, want successful Close", outcome)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Fatalf("Host value = %d, want unchanged value 10 after rejected Commit", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
