@@ -16114,3 +16114,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - It verifies `errors.Is` can identify both causes from the aggregated close error, teardown continues across siblings in reverse element order, retry touches only the two failed elements, and a subsequent close is idempotent.
 - Test commit: `9dd42a54301dde8250bd832cb565196efafb0045`.
 - The workflow-run lookup returned no runs for this commit at query time. No local Go test or gofmt execution is claimed; validation remains pending.
+
+## 2026-12-08 continuation — Close/Mutation exclusion
+
+- Added `internal/runtime/object_reference_close_mutation_concurrency_test.go`.
+- `TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing` blocks an owned Array element's Release callback, attempts a concurrent assignment, and requires `ErrObjectReferenceReleaseInProgress`; it then unblocks and joins the close operation.
+- `TestSetFieldRejectsMutationWhileOwnedUDTIsClosing` applies the same lifecycle check to a UDT field.
+- Test commit: `5e3adafd7b180afbfeb30e5abfa80cc18956362b`.
+- GitHub Actions run `47924405831` was queued when queried; no conclusion is available yet. No local Go test or race-detector execution is claimed.
