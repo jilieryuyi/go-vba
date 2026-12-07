@@ -4,6 +4,9 @@ package runtime
 
 import (
     "errors"
+    "os"
+    "os/exec"
+    "strings"
     "sync"
     "testing"
     "time"
@@ -202,4 +205,44 @@ func TestNativeAutomationMTAWithDispatchReferenceReleasesAfterCallbackError(t *t
 	)
 	if !errors.Is(err, callbackErr) { t.Fatalf("WithDispatchReference error = %v, want callback error", err) }
 	if releaseCount != 1 { t.Fatalf("Release count = %d, want 1", releaseCount) }
+}
+
+func TestNativeAutomationCallbackPreservesPanicNil(t *testing.T) {
+	const helperEnv = "GOVBA_NATIVE_CALLBACK_PANICNIL_HELPER"
+	if os.Getenv(helperEnv) == "1" {
+		cause := errors.New("callback panic cause")
+		err := runNativeAutomationCallback("test native callback", func() error {
+			panic(nil)
+		})
+		var panicErr *NativeAutomationCallbackPanicError
+		if !errors.As(err, &panicErr) {
+			t.Fatalf("callback error %T does not expose NativeAutomationCallbackPanicError: %v", err, err)
+		}
+		if panicErr.Value != nil {
+			t.Fatalf("panicnil payload = %#v, want nil", panicErr.Value)
+		}
+		if panicErr.Operation != "test native callback" {
+			t.Fatalf("operation = %q", panicErr.Operation)
+		}
+		_ = cause
+		return
+	}
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestNativeAutomationCallbackPreservesPanicNil$")
+	env := os.Environ()
+	found := false
+	for i, entry := range env {
+		if strings.HasPrefix(entry, "GODEBUG=") {
+			env[i] = "GODEBUG=panicnil=1"
+			found = true
+			break
+		}
+	}
+	if !found {
+		env = append(env, "GODEBUG=panicnil=1")
+	}
+	cmd.Env = append(env, helperEnv+"=1")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("panicnil compatibility subprocess failed: %v\n%s", err, output)
+	}
 }
