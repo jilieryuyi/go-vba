@@ -6,6 +6,7 @@
 - Hardened marshal failure cleanup: failed temporary AddRef or stream Release obligations are routed through retryable `AutomationResourceScope` cleanup errors; added a regression test proving a dispatch-specific unmarshal rejects a custom IID without consuming the lease.
 - Follow-up commits: IID retention `01568290`; generic interface transport `b24188f4`; dispatch IID validation `84fe3eb2`; custom IID test `c522d6d3`; documentation `4585e686`.
 - No local Windows Go tests or successful CI run are available. Formatting, focused tests, full tests, race tests, and vet remain mandatory before treating this native path as verified.
+- CI follow-up: push run `47802704088` completed with both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. GitHub returned no step metadata or downloadable job logs, so the failure cause is unknown; do not infer that this continuation introduced either failure.
 - Next: validate failed-marshal cleanup and lease misuse under concurrency, then implement an apartment-owned connection-point subscription lease with source-STA Advise/Unadvise.
 
 ---
