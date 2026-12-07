@@ -155,9 +155,14 @@ func TestSelectCaseElseRejectsTrailingTestList(t *testing.T) {
 		t.Fatalf("statements=%#v diagnostics=%+v, want recovered Select and diagnostic", statements, diagnostics)
 	}
 	foundCode := false
+	commaOffset := len("Select Case score\nCase Else")
 	for _, diagnostic := range diagnostics {
-		if diagnostic.Code == "PAR147" {
-			foundCode = true
+		if diagnostic.Code != "PAR147" {
+			continue
+		}
+		foundCode = true
+		if !diagnostic.IsValid() || diagnostic.Span.Start.Offset != commaOffset {
+			t.Errorf("PAR147 span = %+v, want valid span at comma offset %d", diagnostic.Span, commaOffset)
 		}
 	}
 	if !foundCode {
@@ -166,6 +171,9 @@ func TestSelectCaseElseRejectsTrailingTestList(t *testing.T) {
 	selectStmt, ok := statements[0].(*ast.SelectStatement)
 	if !ok || len(selectStmt.Cases) != 1 || !selectStmt.Cases[0].IsElse {
 		t.Fatalf("unexpected recovered Select AST: %#v", statements[0])
+	}
+	if len(selectStmt.Cases[0].Body) != 1 {
+		t.Fatalf("Case Else body = %#v, want following statement preserved after header recovery", selectStmt.Cases[0].Body)
 	}
 }
 
