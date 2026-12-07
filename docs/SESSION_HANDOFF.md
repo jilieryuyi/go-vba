@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — StageBatch terminal-state consistency
+
+- Source review found that `StageBatch` returned nil for an empty map before checking `tx.closed`. Thus an empty batch was accepted after both Commit and Rollback, unlike all non-empty operations on a terminal transaction.
+- Moved the empty-batch fast path behind a transaction-state check. Empty maps remain no-op successes only while the transaction is active; closed transactions return the normal terminal-state error without cloning or allocating resources.
+- Added table-driven regression coverage for nil and explicit empty maps after both Rollback and Commit; verifies the underlying cell value remains unchanged and closes cleanly.
+- Commits: implementation `f1908511`; tests `7a78ed14`; status `0345c30c`.
+- CI execution is not yet established for these commits. Do not claim gofmt, compilation, tests, race, or vet passed until a runner executes the Go steps.
+- Next: continue auditing transaction terminal operations and cleanup reentrancy; prioritize observable state-machine inconsistencies and end-to-end ownership regressions over adding duplicate happy-path tests.
+
+---
+
 ## CI follow-up — latest For Each changes
 
 - Latest run `47741064727` failed both Linux and Windows jobs before steps/logs (`steps: null`, `logs_url: null`). No compilation or tests executed. For Each `Nothing` assignment and enumerator recovery remain unverified pending a functioning runner.
