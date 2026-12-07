@@ -1522,3 +1522,48 @@ func TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog(t *testing.T) {
 		})
 	}
 }
+
+
+func TestErrObjectReceivesAutomationExceptionMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	errInfo := runtime.AutomationExceptionInfo{
+		SCODE: int32(-2147352571), // DISP_E_TYPEMISMATCH
+		InvokeHRESULT: int32(-2147352567), // DISP_E_EXCEPTION
+		Description: "The host rejected the property value",
+		Source: "Example.Range.Value",
+		HelpFile: "example.chm",
+		HelpContext: 73,
+		ArgumentIndex: 2,
+		HasArgumentIndex: true,
+	}
+	ctx.recordRuntimeError(runtime.NewAutomationExceptionHostError(errInfo))
+
+	for member, want := range map[string]string{
+		"Number": "13",
+		"Description": errInfo.Description,
+		"Source": errInfo.Source,
+		"HelpFile": errInfo.HelpFile,
+		"HelpContext": "73",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("Err." + member))
+		if err != nil {
+			t.Fatalf("evaluate Err.%s: %v", member, err)
+		}
+		var got string
+		if member == "Number" || member == "HelpContext" {
+			n, numberErr := value.Int64()
+			if numberErr != nil {
+				t.Fatalf("Err.%s conversion: %v", member, numberErr)
+			}
+			got = fmt.Sprint(n)
+		} else {
+			got, err = value.Text()
+			if err != nil {
+				t.Fatalf("Err.%s conversion: %v", member, err)
+			}
+		}
+		if got != want {
+			t.Errorf("Err.%s = %q, want %q", member, got, want)
+		}
+	}
+}
