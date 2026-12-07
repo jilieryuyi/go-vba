@@ -16227,3 +16227,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/interpreter/property_optional_default_test.go`, `internal/interpreter/property_setter_binding_atomicity_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_NAMED_OPTIONAL_PROPERTY_SETTERS.md`.
 - Verification remains pending runner execution.
+
+## 2026-12-08 continuation — Named Optional Property Get arguments
+
+- [x] Property Get named omission applies the declaration default without shifting later named arguments.
+- [x] Remaining named argument expressions are evaluated exactly once.
+- [x] Reordered named Property Get arguments bind by name while preserving source evaluation order.
+- [ ] Execute targeted interpreter tests and full Go/Windows Automation CI on an available runner.
+- Tests: `internal/interpreter/property_optional_default_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_NAMED_OPTIONAL_PROPERTY_GET.md`.
+- Verification remains pending runner execution.
