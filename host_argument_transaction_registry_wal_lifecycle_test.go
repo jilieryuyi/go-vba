@@ -110,7 +110,14 @@ func TestHostArgumentTransactionRegistryWALFailedRefreshCannotReusePartialState(
 	if err := os.Chtimes(path, originalModTime, originalModTime); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := wal.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+	refresh := func() error {
+		wal.lock.Lock()
+		defer wal.lock.Unlock()
+		wal.mu.Lock()
+		defer wal.mu.Unlock()
+		return wal.refreshFromDiskIfChanged()
+	}
+	if err := refresh(); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
 		t.Fatalf("refresh with corrupt later frame error = %v, want WAL corruption", err)
 	}
 
@@ -123,11 +130,10 @@ func TestHostArgumentTransactionRegistryWALFailedRefreshCannotReusePartialState(
 	if err := os.Chtimes(path, originalModTime, originalModTime); err != nil {
 		t.Fatal(err)
 	}
-	entries, err := wal.Entries()
-	if err != nil {
-		t.Fatalf("read after restoring prior disk generation: %v", err)
+	if err := refresh(); err != nil {
+		t.Fatalf("refresh after restoring prior disk generation: %v", err)
 	}
-	if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != first {
-		t.Fatalf("entries after failed refresh = %+v, want only original sequence 1", entries)
+	if len(wal.entries) != 1 || wal.entries[0].Sequence != 1 || wal.entries[0].Record != first {
+		t.Fatalf("entries after failed refresh = %+v, want only original sequence 1", wal.entries)
 	}
 }
