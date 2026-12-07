@@ -109,3 +109,13 @@ Latest Actions run 47873090300 failed before runner allocation (runner_id=0, ste
 - [ ] Run gofmt and Windows native tests when a runner is available.
 
 Commits: 67918928bb65b8d50b328085496a686847977e88, bf2549b67fc286e9fc849d8a4e769ae80dfd377f, f1777259ac7c63cb99e47ced8c8f92866c7ffbb8.
+
+## Follow-up — COM event ByRef replacement panic safety
+
+- [x] Event ByRef interface replacement now contains panic from releasing the previous IDispatch/IUnknown pointer. If release fails, the caller slot remains unchanged and the newly AddRef'd replacement is disposed through the existing retry-aware cleanup path.
+- [x] Event ByRef SAFEARRAY replacement contains panic from destroying the previous array. On failure, the new array's temporary resource scope is closed and the caller pointer is not overwritten.
+- [x] Event ByRef VARIANT replacement contains panic from clearing the previous VARIANT. The caller VARIANT remains unchanged and the staged replacement is cleared on failure.
+- [x] Added a regression proving VariantClear panic leaves the caller VARIANT unchanged, cleans the staged replacement, and permits a successful retry.
+- [ ] Execute Windows native tests and gofmt when a runner is available.
+
+Commits: 71a02725672b0c769571226c43adce62d5aa8ccf, 284518e158be12e14e82c3d0da9d0f8dea478d82.
