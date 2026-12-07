@@ -283,7 +283,13 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 // (for example, to inspect its closed state) without deadlocking the owner.
 func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 	if cell == nil { return nil }
-	cell.cleanupMu.Lock()
+	// Release callbacks are external code and may re-enter this cell.
+	// Do not wait on an active cleanup pass: its detached batch will merge
+	// any newly registered obligations back into pending before it returns.
+	// A later explicit RetryCleanup call can drain that work.
+	if !cell.cleanupMu.TryLock() {
+		return nil
+	}
 	defer cell.cleanupMu.Unlock()
 
 	cell.mu.Lock()
