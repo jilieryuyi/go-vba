@@ -300,3 +300,9 @@ This is a Windows/amd64 COM sink unit-test change. No Windows Actions run has ye
 Aligned `nativeEventAddRef` with the saturated-reference handling already used by `nativeEventQueryInterface`. It now rejects both zero-reference (dead) states and `math.MaxUint32` states rather than incrementing through wraparound. Added `TestNativeAutomationEventSinkAddRefRejectsReferenceCountOverflow`, which forces the boundary condition, verifies AddRef returns zero without wrapping, restores the owner reference, and confirms normal Close removes the sink from the registry.
 
 The earlier workflow run (run 13678) had both jobs fail before any runner was assigned (`runner_id: 0`, empty `steps` arrays). Failed-job rerun was requested; result is being checked separately. The new commits trigger a fresh workflow run. Windows execution is not yet claimed as passing.
+
+### Native event sink in-flight callback lifetime — 2026-12-07
+
+Added nativeEventAcquireState, which atomically looks up a registered event sink and increments its COM reference count under the registry lock. IDispatch::Invoke and GetIDsOfNames now hold this temporary reference for the full duration of their native entry-point work and release it on every return path. This prevents a concurrent final Release/owner Close from unregistering and freeing the native COM allocation while a callback is still executing.
+
+Added TestNativeAutomationEventSinkInvokePinsSinkUntilHandlerReturns. The test blocks inside the event handler, closes the owning Go sink concurrently, verifies the temporary callback reference keeps the sink registered, then unblocks the handler and verifies the final temporary release removes the sink. Windows execution remains subject to the current Actions runner-allocation issue; no passing test result is claimed.
