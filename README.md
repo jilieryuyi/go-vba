@@ -102,7 +102,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Nested mixed COM rollback](docs/DEVLOG_2026-12-07_NESTED_MIXED_COM_ROLLBACK.md) | Nested SAFEARRAY with mixed IDispatch/IUnknown cleanup and independent Release retries |
 | [Architecture](docs/ARCHITECTURE.md) | Component boundaries and runtime design |
 | [Host Adapter API](docs/HOST_ADAPTER.md) | Public Go embedding API, Variant values, and host object invocation |
-| [Host Array versioning](docs/HOST_ARRAY_VERSIONING.md) | Versioned array snapshots, conditional writes, rollback, and compatibility contract |
+| [Idempotent Begin cancellation devlog](docs/DEVLOG_2026-12-07_IDEMPOTENT_BEGIN_CANCELLATION.md) | Avoid adapter transaction entry when an idempotent Begin request is already canceled |\n| [Host Array versioning](docs/HOST_ARRAY_VERSIONING.md) | Versioned array snapshots, conditional writes, rollback, and compatibility contract |
 | [Project references](docs/PROJECT_REFERENCES.md) | Loaded project references, export visibility, and cross-project resolution contract |
 | [Transitive project procedure dispatch devlog](docs/DEVLOG_2026-12-06_TRANSITIVE_PROJECT_PROCEDURE_DISPATCH.md) | Explicit multi-hop runtime invocation through loaded project-reference aliases |
 | [Qualified project type frontend devlog](docs/DEVLOG_2026-12-06_QUALIFIED_PROJECT_TYPE_FRONTEND.md) | Dotted project-qualified type parsing and reference-aware semantic resolution |
