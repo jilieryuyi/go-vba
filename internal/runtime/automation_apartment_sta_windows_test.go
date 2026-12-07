@@ -135,3 +135,36 @@ func TestNativeAutomationSTAWithDispatchReferenceAcquiresUsesAndReleasesOnApartm
 	}
 	if releaseCount != 1 { t.Fatalf("Release count = %d, want 1", releaseCount) }
 }
+
+func TestNativeAutomationSTAWithResourceScopePreservesTypedPanicAndClosesScope(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer apartment.Close()
+
+	cleanupCalled := false
+	callbackPanic := errors.New("STA scoped callback panic")
+	err = apartment.WithResourceScope(func(scope *AutomationResourceScope) error {
+		if _, ownErr := scope.Own(func() error {
+			cleanupCalled = true
+			return nil
+		}); ownErr != nil {
+			return ownErr
+		}
+		panic(callbackPanic)
+	})
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("WithResourceScope error %T does not preserve callback panic: %v", err, err)
+	}
+	if !errors.Is(err, callbackPanic) {
+		t.Fatalf("WithResourceScope error %v does not unwrap callback panic", err)
+	}
+	if !cleanupCalled {
+		t.Fatal("resource scope cleanup did not run after callback panic")
+	}
+	if err := apartment.Do(func() error { return nil }); err != nil {
+		t.Fatalf("STA executor did not continue after scoped panic: %v", err)
+	}
+}
