@@ -45,3 +45,13 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Production commit: `5fca88ce5303a615f561e9b602e73bcef5d2d4e3`.
 - Important correction: earlier notes referred to commit `486d508c` as the iterative implementation, but that commit did not modify the authoritative walker. `5fca88ce` is the actual production change.
 - No local Go execution; compile, gofmt, focused/full tests, race, vet, and Windows Automation remain unverified.
+
+## Follow-up — transactional nested VT_BYREF conversion
+
+- `AutomationValueToVariant` now creates one temporary `AutomationResourceScope` for the entire conversion tree.
+- Every independently-owned `VT_BYREF` snapshot is registered immediately after its reference cell is read. If a later nested array element fails conversion, the transaction closes all earlier snapshots in reverse acquisition order.
+- On full success, the snapshot resources are atomically disowned from the temporary scope and ownership transfers to the returned Variant; callers continue to release them through `CloseAutomationVariantObjects`.
+- Cleanup callbacks use `closeAutomationReferenceSnapshot`, preserving the reference cell's retry queue if native Release fails.
+- Added `TestAutomationValueToVariantRollsBackEarlierNestedByRefSnapshotsOnLaterFailure` and `TestAutomationValueToVariantTransfersNestedByRefSnapshotsOnSuccess`.
+- Commits: implementation `b0edba4cc280dd9d56dec0b50b70e190c54361fd`; tests `8ad28f3793b90e7ea4fb8c7b1ce16d16dc1b8a57`.
+- No local Go execution; compile, gofmt, focused/full tests, race, vet, and Windows Automation remain unverified.
