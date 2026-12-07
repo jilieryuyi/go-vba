@@ -42,3 +42,8 @@ Added `TestRecursiveFunctionSeparatesActivationLocalsFromStaticLocals` in `proce
 ## Class-instance Static-local isolation
 
 Added `TestClassInstanceStaticLocalsAreIsolatedPerInstance` in `class_runtime_test.go`. Two instances of the same class invoke methods with Static locals, including a recursive method. The test verifies that each instance owns separate persistent storage, recursive calls on one instance share that instance's Static value, different methods do not collide, and call/coordinator depth is restored after all invocations.
+
+
+## Class-instance Static-local disposal retry
+
+Added `TestClassTerminateRunsOnceWhenStaticLocalReleaseMustBeRetried` in `class_instance_cleanup_test.go`. Unlike the existing field-cleanup retry case, this test creates a real method-level `Static held As Object`, assigns an Automation-style host object to it, and injects a Release failure during instance disposal. It verifies the failed Static environment remains reachable for retry, `Class_Terminate` runs exactly once, the retry completes disposal, and the caller's independent object reference is released separately.
