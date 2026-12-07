@@ -43,3 +43,9 @@ Commits: 6aa04ab3b6f248e45ef6d6a90b58028f7aee019b, c2a16ddfa65c275fc7986f0684d3f
 - [ ] Execute runtime tests and race tests; recent Actions jobs still fail before runner allocation.
 
 Commits: 3403672397df0f3e0ab7cdb943fe78890617253d, 9a9123b760cf94d2d24341fd521757938a74ca73.
+
+## CI retry observation — 2026-12-08
+
+- Latest push run 47870002778 initially failed with runner_id=0 and no steps for both Linux and Windows jobs.
+- Failed jobs were re-run (attempt 2); the retry is currently queued. No test result is available yet.
+- Do not mark the runtime validation checklist complete until the retry allocates runners and publishes actual step logs.
