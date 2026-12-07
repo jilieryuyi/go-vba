@@ -59,6 +59,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | Document | Purpose |
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
+| [Host Commit failure outside VBA handler](docs/DEVLOG_2026-12-08_HOST_COMMIT_FAILURE_OUTSIDE_VBA_HANDLER.md) | Keep post-procedure Host Commit errors visible |
 | [Host Rollback + Close panic aggregation](docs/DEVLOG_2026-12-08_HOST_ROLLBACK_CLOSE_PANIC_AGGREGATION_E2E.md) | Preserve VBA and adapter cleanup failures at invocation boundary |
 | [Host Stage panic / rollback](docs/DEVLOG_2026-12-08_HOST_STAGE_PANIC_ROLLBACK_E2E.md) | End-to-end Host ByRef Stage panic and safe rollback |
 | [Host Commit panic / unknown outcome](docs/DEVLOG_2026-12-08_HOST_COMMIT_PANIC_UNKNOWN_OUTCOME_E2E.md) | End-to-end Host ByRef invocation and uncertain publication semantics |
