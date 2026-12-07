@@ -4768,3 +4768,7 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 
 - Follow-up boundary review: the depth guard now checks depth only for container delimiters, not scalar leaf tokens. This makes the documented limit mean exactly 256 nested object/array containers; a scalar value immediately inside the deepest allowed container remains valid. Commit `a668e6a8`.
+
+
+- Platform review of the path-replacement regression: renaming an open file is not supported by Windows' usual file-sharing semantics, so the test now skips on Windows while remaining active on Unix-like systems. Commit `c71f43d5`.
+- Attempted to retrieve the failed Go 1.23 workflow job logs for run `47732915464`; GitHub returned BlobNotFound for the temporary log artifact. The run's job metadata still reports failure but provides no step details. No local Go toolchain is available in this session, so formatting/compile/test/race/vet remain unverified.
