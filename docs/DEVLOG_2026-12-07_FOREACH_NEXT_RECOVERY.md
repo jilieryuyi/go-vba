@@ -46,3 +46,7 @@ No local Go commands were run. No push workflow run or combined status was retur
 - Latest Actions run `47740258501` again failed before steps/logs were available on both Linux and Windows jobs. No code-level test result is available.
 
 - Follow-up continuation correction: when `Resume` successfully retries assignment of a previously yielded element, the continuation now advances through the rest of the enumerator. Without this, the loop could stop after the recovered element. Commit: `ca7d05d7101a89dfd206bd303fe100b16956c3e7`.
+
+## Latest CI observation
+
+- Workflow run `47740476046` for the latest documentation commit completed with both Linux and Windows jobs failed before any steps/logs (`steps: null`, `logs_url: null`). No compiler/test execution evidence is available.
