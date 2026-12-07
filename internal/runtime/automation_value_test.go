@@ -1034,3 +1034,54 @@ func TestAutomationValueToVariantTransfersNestedByRefSnapshotsOnSuccess(t *testi
 		t.Fatalf("source object Release calls = %d, want 1", object.closed)
 	}
 }
+
+
+func TestAutomationValueToVariantRetainsNestedByRefRollbackFailure(t *testing.T) {
+	object := &automationOwnedObjectFixture{failClose: true}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/nested-byref-rollback-retry",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell},
+			{VARTYPE: AutomationVTDecimal, Value: strings.Repeat("9", 100)},
+		},
+	}
+	if _, err := AutomationValueToVariant(value); err == nil {
+		t.Fatal("expected later array element Decimal conversion to fail")
+	}
+	if object.lastClone == nil || object.lastClone.closed != 1 {
+		t.Fatalf("nested snapshot Release attempts = %v, want one failed attempt", object.lastClone)
+	}
+	if object.closed != 0 {
+		t.Fatal("rollback failure released the source reference-cell object")
+	}
+
+	object.lastClone.failClose = false
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("retry nested snapshot rollback: %v", err)
+	}
+	if object.lastClone.closed != 2 {
+		t.Fatalf("nested snapshot Release attempts after retry = %d, want 2", object.lastClone.closed)
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("idempotent nested snapshot retry: %v", err)
+	}
+	if object.lastClone.closed != 2 {
+		t.Fatal("successful nested snapshot Release was repeated")
+	}
+
+	object.failClose = false
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
