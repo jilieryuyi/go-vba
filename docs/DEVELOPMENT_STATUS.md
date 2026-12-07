@@ -1,3 +1,10 @@
+## 2026-12-07 continuation — Cell cleanup reentrant deadlock fix
+
+- Changed `AutomationOwnedReferenceCell.RetryCleanup` from blocking `cleanupMu.Lock` to non-blocking `TryLock`. This prevents a Release callback from deadlocking when it re-enters cleanup on the same cell; the in-flight pass remains responsible for preserving queued obligations.
+- Added a bounded regression test for same-cell Release callback re-entry.
+- Commits: `b643b30befda88b5f750d755eb5cc869c102088c`, `64720656882bc484ac490851f05ac2604c3b0f6f`.
+- No Actions run was returned for the regression commit; execution is unverified.
+
 ## 2026-12-07 continuation — reentrant cleanup status regression
 
 - Added deterministic coverage proving `RetryCleanupStatus` reports incomplete when an external Release callback queues another cleanup batch reentrantly, then reports complete after a subsequent pass.
