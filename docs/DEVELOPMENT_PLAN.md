@@ -1,3 +1,10 @@
+## 2026-12-07 — Detached owner Release failure
+
+- [x] Add Read/Write concurrent final-pin Release failure test; verify detached owner remains reachable and explicit retry succeeds.
+- [x] Correct missing fmt import identified after failed CI attempt.
+- [ ] Re-run Go and Windows CI after import correction and inspect actual test output.
+- [ ] Add Read/Close final-pin Release failure coverage and verify close teardown retry behavior.
+
 ## 2026-12-07 — Concurrent Cell.Read snapshot handoff
 
 - [x] Add channel-controlled test for Read pinned snapshot concurrent with Write; assert original snapshot remains valid and replacement/version is published.
