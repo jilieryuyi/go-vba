@@ -2714,6 +2714,16 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			// a retryable cleanup error, preventing it from replacing the primary
 			// procedure panic currently unwinding.
 			c.pendingFrameCleanup = append(c.pendingFrameCleanup, frame)
+			// A Function/Property Get result has already been cloned out of the
+			// activation by the time this defer runs. If frame teardown fails,
+			// the invocation returns an error and its caller cannot safely use
+			// that result. Release the detached result here rather than leaking
+			// its independent object-reference graph.
+			if cleanupErr := closeOwnedObjectReferencesSafely(result); cleanupErr != nil {
+				c.pendingVariantCleanup = append(c.pendingVariantCleanup, result)
+				resultErr = errors.Join(resultErr, fmt.Errorf("release unusable %s result after activation cleanup failure: %w", procedure.Name, cleanupErr))
+			}
+			result = runtime.Variant{}
 			resultErr = errors.Join(resultErr, closeErr)
 		}
 	}()
