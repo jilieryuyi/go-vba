@@ -117,3 +117,13 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Tightened the partial-prefix rule: before discarding a truncated initial prefix, recovery validates its complete transition sequence from genesis; before discarding a truncated prior-baseline tail, it validates every surviving transition against `PreviousBaseline`. A recognized start boundary alone is not sufficient.
 - Latest Actions run `47722599942` again failed before executing steps (`runner_id=0`, empty steps on both Linux and Windows). No Go test has run successfully in this validation window.
 - Follow-up hardening commit: `bc0a4ddb`.
+
+
+
+## Multi-instance compact checkpoint coverage
+
+- Corrected initial sequence-one partial-overlap recovery to validate all surviving events as a legal genesis-based history before discarding the missing suffix.
+- Added multi-instance lifecycle coverage: a stale open handle appends after another instance compacts, refreshes its v2 snapshot boundary, and observes a subsequent compact checkpoint.
+- Added concurrent compact-checkpoint coverage across two handles to verify path-lock serialization and final projection consistency.
+- Commits: `b29fd1f7` (partial-overlap transition validation), `6de19cbd` (multi-instance and concurrent compact tests).
+- Latest Actions run `47722874599` failed before runner allocation (`runner_id=0`, empty steps for Linux and Windows). No tests executed in CI.
