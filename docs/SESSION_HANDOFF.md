@@ -4803,3 +4803,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Follow-up review found ordinary `Checkpoint` ignored `rememberDiskState` errors after publishing the snapshot and truncating/syncing the WAL. It now poisons the live handle and returns a wrapped error instead of reporting checkpoint success with an unknown cached disk fingerprint.
 - Commits: deep-equality test portability correction `b2876fc3`; checkpoint disk-state error propagation `3a03ec2a`.
 - Compact checkpoint already propagated this error and poisoned the handle; no change was needed there.
+
+
+## 2026-12-07 continuation — poison WAL after append disk-state capture failure
+
+- Follow-up audit found Append still discarded rememberDiskState errors after writing and syncing a frame. The durable record could be present while the handle retained an unknown cached file fingerprint, allowing a later refresh to make incorrect assumptions.
+- Append now returns a wrapped disk-state recording error and poisons the live handle when post-sync fingerprint capture fails. The frame may already be durable, so callers must reopen and inspect recovery rather than retrying on the same handle.
+- Added an injectable disk-state capture seam and a regression test proving: the first append reports the injected error, subsequent appends are rejected as poisoned, and reopening recovers exactly the durable record.
+- Validation remains pending: no local Go toolchain is available; do not claim formatting, compilation, unit, race, or vet success until CI exposes executed steps.
