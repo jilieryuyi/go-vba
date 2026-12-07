@@ -149,6 +149,15 @@ func TestSelectCaseElseRejectsTrailingTestList(t *testing.T) {
 	if len(statements) != 1 || diagnostics == 0 {
 		t.Fatalf("statements=%#v diagnostics=%d, want recovered Select and diagnostic", statements, diagnostics)
 	}
+	foundCode := false
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR147" {
+			foundCode = true
+		}
+	}
+	if !foundCode {
+		t.Fatalf("diagnostics=%+v, want dedicated PAR147 diagnostic", diagnostics)
+	}
 	selectStmt, ok := statements[0].(*ast.SelectStatement)
 	if !ok || len(selectStmt.Cases) != 1 || !selectStmt.Cases[0].IsElse {
 		t.Fatalf("unexpected recovered Select AST: %#v", statements[0])
