@@ -200,3 +200,42 @@ func TestParseMixedForEachAndForWithMultiCounterNext(t *testing.T) {
 		t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
 	}
 }
+
+func TestParseThreeNestedForLoopsWithSingleNextClause(t *testing.T) {
+	source := "For a = 1 To 2\n    For b = 1 To 3\n        For c = 1 To 4\n            value = a + b + c\n        Next c, b, a\nafter = True"
+	stmts := parseStatements(t, source)
+	if len(stmts) != 2 {
+		t.Fatalf("got %d top-level statements, want nested loop and following assignment", len(stmts))
+	}
+	outer, ok := stmts[0].(*ast.ForStatement)
+	if !ok || outer.Variable != "a" || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer loop: %#v", stmts[0])
+	}
+	middle, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok || middle.Variable != "b" || len(middle.Body) != 1 {
+		t.Fatalf("unexpected middle loop: %#v", outer.Body[0])
+	}
+	inner, ok := middle.Body[0].(*ast.ForStatement)
+	if !ok || inner.Variable != "c" || len(inner.Body) != 1 {
+		t.Fatalf("unexpected inner loop: %#v", middle.Body[0])
+	}
+	if _, ok := stmts[1].(*ast.AssignmentStatement); !ok {
+		t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
+	}
+}
+
+func TestMultiCounterNextAllowsUnspecifiedCounterNames(t *testing.T) {
+	source := "For a = 1 To 2\n    For b = 1 To 3\n        value = a + b\n    Next\nafter = True"
+	stmts := parseStatements(t, source)
+	if len(stmts) != 2 {
+		t.Fatalf("got %d top-level statements, want nested loop and following assignment", len(stmts))
+	}
+	outer, ok := stmts[0].(*ast.ForStatement)
+	if !ok || outer.Variable != "a" || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer loop: %#v", stmts[0])
+	}
+	inner, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok || inner.Variable != "b" {
+		t.Fatalf("unexpected inner loop: %#v", outer.Body[0])
+	}
+}
