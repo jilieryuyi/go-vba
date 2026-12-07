@@ -901,6 +901,7 @@ func NewNativeAutomationEventSinkForInterface(outgoingIID NativeAutomationInterf
 // for a caller-supplied outgoing dispinterface name table. Names are matched
 // case-insensitively; callers supply member and parameter names with their DISPIDs.
 func NewNativeAutomationEventSinkWithNameIDs(outgoingIID NativeAutomationInterfaceID, handler NativeAutomationEventHandler, nameIDs map[string]int32) (*NativeAutomationEventSink, error) {
+	if outgoingIID == (NativeAutomationInterfaceID{}) { return nil, errors.New("outgoing event IID must be a non-zero custom interface IID") }
 	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nameIDs)
 }
 
