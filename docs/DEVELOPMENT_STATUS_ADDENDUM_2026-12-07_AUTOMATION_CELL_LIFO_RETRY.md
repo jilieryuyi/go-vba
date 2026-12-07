@@ -1,3 +1,10 @@
+## 2026-12-07 — Reentrant Close during active-owner cleanup retry
+
+- [x] Add regression for a rollback Release callback that re-enters cell.Close during cell.RetryCleanup.
+- [x] Assert no deadlock, exactly-once rollback/source Release, and idempotent subsequent retry.
+- [ ] Verify Go tests, race detector, vet, and Windows Automation on an allocated runner.
+- Commit: `c4eb43a0`.
+
 ## 2026-12-07 — Active cell owner snapshot rollback retry
 
 - [x] Extend cell-level RetryCleanup to drain pending nested-clone rollback scopes retained by the still-active owner.
