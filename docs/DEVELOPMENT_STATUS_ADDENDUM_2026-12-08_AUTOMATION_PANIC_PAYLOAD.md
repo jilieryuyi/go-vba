@@ -24,3 +24,13 @@ The push workflow for the production commit (run 47868134279) failed before runn
 - [ ] Execute focused and full Go tests; CI has continued to fail before runner allocation (runner_id=0, no steps), so this batch remains unverified.
 
 Commits: 597fb99e6ae8229698d5275d596cfae846075c76, 4acd7a062d7e6728286f263d96f6c9f87b2c1e19, 1fe7b64d15906af13a974c68efd0da2c50bf51e4, 68c653a3c58ceecc863ca531165c10f851755f44.
+
+## Follow-up — cleanup callback panic(nil) preservation
+
+- [x] Added AutomationResourceCleanupPanicError to preserve arbitrary native cleanup panic payloads.
+- [x] Preserve errors.Is classification for ErrAutomationResourceCleanupPanicked and error-valued panic causes.
+- [x] Replaced recover-result checking with an explicit completion flag in runAutomationResourceCleanup.
+- [x] Added regression coverage for structured non-error payloads and a subprocess using GODEBUG=panicnil=1.
+- [ ] Execute focused/full tests and race tests. Latest CI attempts have failed before runner allocation; validation is still pending.
+
+Commits: 6aa04ab3b6f248e45ef6d6a90b58028f7aee019b, c2a16ddfa65c275fc7986f0684d3f32909311ef8.
