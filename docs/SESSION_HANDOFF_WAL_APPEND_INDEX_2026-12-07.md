@@ -97,3 +97,11 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 
 
 - Latest test commit `7c8ede4a` adds initial full-overlap and post-baseline tail-replay coverage. Actions run `47722204826` again failed before steps (`runner_id=0`, empty steps for both platforms); keep the compact checkpoint gate closed.
+
+
+## Latest handoff — partial WAL truncation crash windows
+
+- `replayCompactSnapshotTail()` now accepts a shorter contiguous old-WAL prefix at sequence one or at the previous compact baseline boundary. This handles partial truncation after durable snapshot publication; full overlaps remain digest-verified and malformed complete frames remain fatal.
+- Tests added for initial and repeated partial truncation, snapshot publish failure, partial truncate failure, and WAL Sync failure after truncation.
+- Commits: `c1a3e35d`, `958051fd`, `f6b5edbf`, `e908ffe7`, `9e3c1798`.
+- Production compact gate remains closed until supported-platform test execution passes. The latest Actions run must be checked; do not infer test success from commits.
