@@ -376,3 +376,77 @@ func TestFailedClassInitializeReleasesMethodStaticLocals(t *testing.T) {
 		t.Fatalf("final releases = %d, want Static local plus caller reference", state.releases)
 	}
 }
+
+
+// A failed constructor whose rollback also encounters a transient COM
+// Release failure must remain registered so EvaluationContext.Close can retry
+// the exact Static environment. The failed instance must never run
+// Class_Terminate because Class_Initialize did not complete.
+func TestFailedClassInitializeCleanupFailureIsRetriedByContextClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "FailedInitializeStaticRetry",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mTerminateCount", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "KeepObject",
+				Parameters: []*ast.Parameter{{Name: "item", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Static held As Object\nSet held = item"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("KeepObject sourceObject\nmissingVariable = 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("mTerminateCount = mTerminateCount + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+
+	state := &environmentOwnedObjectState{failNext: 1}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	_, constructionErr := ctx.Evaluate(parseExpressionForContext("New FailedInitializeStaticRetry"))
+	if constructionErr == nil {
+		t.Fatal("expected Class_Initialize failure")
+	}
+	if len(ctx.classInstances) != 1 {
+		t.Fatalf("registered instances after failed rollback = %d, want 1 retryable instance", len(ctx.classInstances))
+	}
+	instance := ctx.classInstances[0]
+	if instance.disposed || instance.staticLocals == nil {
+		t.Fatal("failed rollback discarded the instance or its Static cleanup obligation")
+	}
+	if instance.initialized || instance.terminationDone {
+		t.Fatal("partially initialized instance entered the Class_Terminate lifecycle")
+	}
+	if state.clones != 1 {
+		t.Fatalf("Static local retained references = %d, want 1", state.clones)
+	}
+	if state.releases != 0 {
+		t.Fatalf("successful releases before context retry = %d, want 0", state.releases)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should retry transient constructor cleanup failure: %v", err)
+	}
+	if len(ctx.classInstances) != 0 {
+		t.Fatalf("class instances after successful context cleanup = %d, want 0", len(ctx.classInstances))
+	}
+	if state.releases != 2 {
+		t.Fatalf("successful releases after context cleanup = %d, want Static local plus caller reference", state.releases)
+	}
+}
