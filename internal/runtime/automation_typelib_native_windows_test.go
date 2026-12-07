@@ -49,3 +49,50 @@ func TestNativeAutomationTypeInfoMetadataRejectsClosedHandle(t *testing.T) {
 	info := &NativeAutomationTypeInfo{}
 	if _, err := info.Metadata(); err == nil { t.Fatal("closed ITypeInfo unexpectedly accepted") }
 }
+
+func TestNativeAutomationTypeLibDescriptorABISizes(t *testing.T) {
+	checks := []struct{name string; got, want uintptr}{
+		{"TYPEATTR", unsafe.Sizeof(nativeAutomationTypeAttrLayout{}), 96},
+		{"TYPEDESC", unsafe.Sizeof(nativeAutomationTypeDescLayout{}), 16},
+		{"PARAMDESC", unsafe.Sizeof(nativeAutomationParamDescLayout{}), 16},
+		{"ELEMDESC", unsafe.Sizeof(nativeAutomationElemDescLayout{}), 32},
+		{"FUNCDESC", unsafe.Sizeof(nativeAutomationFuncDescLayout{}), 88},
+		{"VARIANT", unsafe.Sizeof(nativeAutomationVariantLayout{}), 24},
+		{"PARAMDESCEX", unsafe.Sizeof(nativeAutomationParamDescExLayout{}), 32},
+	}
+	for _, check := range checks {
+		if check.got != check.want { t.Errorf("%s size = %d, want %d", check.name, check.got, check.want) }
+	}
+}
+
+func TestNativeAutomationVariantDefaultScalars(t *testing.T) {
+	var i4 nativeAutomationVariantLayout
+	i4.VARTYPE = 3
+	binary.LittleEndian.PutUint32(i4.Data[:4], uint32(int32(-42)))
+	got, err := nativeAutomationVariantDefault(i4)
+	if err != nil { t.Fatal(err) }
+	if got.Kind != typelib.VariantI4 || got.Int64 != -42 { t.Fatalf("I4 default = %#v", got) }
+
+	var missing nativeAutomationVariantLayout
+	missing.VARTYPE = 10
+	binary.LittleEndian.PutUint32(missing.Data[:4], 0x80020004)
+	got, err = nativeAutomationVariantDefault(missing)
+	if err != nil { t.Fatal(err) }
+	if got.Kind != typelib.VariantMissing { t.Fatalf("missing default = %#v", got) }
+
+	var date nativeAutomationVariantLayout
+	date.VARTYPE = 7
+	binary.LittleEndian.PutUint64(date.Data[:8], math.Float64bits(45292.5))
+	got, err = nativeAutomationVariantDefault(date)
+	if err != nil { t.Fatal(err) }
+	if got.Kind != typelib.VariantDate || got.Float64 != 45292.5 { t.Fatalf("DATE default = %#v", got) }
+}
+
+func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
+	for _, vt := range []uint16{0x4003, 0x2003} {
+		value := nativeAutomationVariantLayout{VARTYPE: vt}
+		if _, err := nativeAutomationVariantDefault(value); err == nil {
+			t.Errorf("VARTYPE 0x%04X unexpectedly accepted", vt)
+		}
+	}
+}
