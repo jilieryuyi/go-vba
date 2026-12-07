@@ -262,38 +262,42 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			var unsubscribe func()
 			if hasAutomationEvents {
 				unsubscribe, err = automationSource.SubscribeAutomationEvent(eventName, func(arguments []runtime.AutomationEventArgument) error {
-					if !o.beginWithEventsCallback(key, generation) {
-						return nil
-					}
-					defer o.endWithEventsCallback()
-					if err := o.ensureAlive(); err != nil {
-						return err
-					}
-					supplied := make([]HostCallArgument, len(arguments))
-					for i, argument := range arguments {
-						value := argument.Value.Clone()
-						if argument.Missing {
-							value = runtime.Missing()
+					return invokeWithEventsCallback(func() error {
+						if !o.beginWithEventsCallback(key, generation) {
+							return nil
 						}
-						supplied[i] = HostCallArgument{Value: value}
-					}
-					_, updated, invokeErr := o.invokeNamedProcedure(handler, supplied)
-					if invokeErr != nil {
-						return invokeErr
-					}
-					return writeBackAutomationEventArguments(fieldName, eventName, handler.Parameters, arguments, updated)
+						defer o.endWithEventsCallback()
+						if err := o.ensureAlive(); err != nil {
+							return err
+						}
+						supplied := make([]HostCallArgument, len(arguments))
+						for i, argument := range arguments {
+							value := argument.Value.Clone()
+							if argument.Missing {
+								value = runtime.Missing()
+							}
+							supplied[i] = HostCallArgument{Value: value}
+						}
+						_, updated, invokeErr := o.invokeNamedProcedure(handler, supplied)
+						if invokeErr != nil {
+							return invokeErr
+						}
+						return writeBackAutomationEventArguments(fieldName, eventName, handler.Parameters, arguments, updated)
+					})
 				})
 			} else {
 				unsubscribe, err = source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
-					if !o.beginWithEventsCallback(key, generation) {
-						return nil
-					}
-					defer o.endWithEventsCallback()
-					if err := o.ensureAlive(); err != nil {
-						return err
-					}
-					_, invokeErr := o.invoke(handler, arguments)
-					return invokeErr
+					return invokeWithEventsCallback(func() error {
+						if !o.beginWithEventsCallback(key, generation) {
+							return nil
+						}
+						defer o.endWithEventsCallback()
+						if err := o.ensureAlive(); err != nil {
+							return err
+						}
+						_, invokeErr := o.invoke(handler, arguments)
+						return invokeErr
+					})
 				})
 			}
 			if err != nil {
@@ -401,6 +405,22 @@ func (o *classInstance) snapshotEventHandlers(eventName string) []EventHandler {
 	for _, id := range ids { if handler := listeners[id]; handler != nil { handlers = append(handlers, handler) } }
 	return handlers
 }
+// invokeWithEventsCallback contains panics from host-driven event callbacks.
+// Unlike RaiseEvent, these callbacks are entered from an external source and
+// must never unwind through a COM/host callback boundary.
+func invokeWithEventsCallback(callback func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if panicErr, ok := recovered.(error); ok {
+				err = fmt.Errorf("WithEvents callback panic: %w", panicErr)
+			} else {
+				err = fmt.Errorf("WithEvents callback panic: %v", recovered)
+			}
+		}
+	}()
+	return callback()
+}
+
 func invokeEventHandler(handler EventHandler, arguments []runtime.Variant) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
