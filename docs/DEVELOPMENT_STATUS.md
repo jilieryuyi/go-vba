@@ -1,3 +1,11 @@
+## 2026-12-07 CI follow-up — event borrowing continuation
+
+- Workflow run `47798603757` was created for the event-borrowing continuation and completed with both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` marked failed.
+- GitHub exposed no job step metadata; downloading either job log returned 404 BlobNotFound. The cause is unknown and must not be inferred from the conclusion alone.
+- No local Go commands were executed. The synchronous callback test and documentation changes therefore remain unverified until a reproducible CI run with accessible logs or local execution is available.
+
+---
+
 ## 2026-12-07 continuation — Automation event reference borrowing contract
 
 - Clarified that `AutomationEventArgument.Reference` is a callback-scoped borrow. The source owns the native COM reference and apartment/thread affinity and must keep it valid/accessibile until the synchronous handler returns.
