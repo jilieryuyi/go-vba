@@ -228,3 +228,48 @@ func TestIsMissingRequiresExactlyOneArgument(t *testing.T) {
 		}
 	}
 }
+
+func TestMissingPlaceholderEvaluatesOptionalDefaultInsteadOfForcingMissing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("OptionalPair", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "first", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("11"), Type: longType},
+			{Name: "second", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("22"), Type: longType},
+		}, longType, "OptionalPair = first + second"),
+		procedure("OptionalVariantDefault", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("99"), Type: variantType},
+		}, variantType, "OptionalVariantDefault = value"),
+		procedure("OptionalVariantMissing", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "value", Passing: ast.ByVal, Optional: true, Type: variantType},
+		}, variantType, "OptionalVariantMissing = value"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("OptionalPair(, 7)"))
+	if err != nil {
+		t.Fatalf("evaluate omitted first optional parameter: %v", err)
+	}
+	if got, convErr := value.Int64(); convErr != nil || got != 18 {
+		t.Fatalf("OptionalPair(, 7) = %v (%v), want 18 (11 + 7)", value, convErr)
+	}
+
+	value, err = ctx.Evaluate(parseExpressionForContext("OptionalVariantDefault()"))
+	if err != nil {
+		t.Fatalf("evaluate omitted Optional Variant with default: %v", err)
+	}
+	if got, convErr := value.Int64(); convErr != nil || got != 99 {
+		t.Fatalf("OptionalVariantDefault() = %v (%v), want default 99", value, convErr)
+	}
+
+	value, err = ctx.Evaluate(parseExpressionForContext("OptionalVariantMissing(,)"))
+	if err != nil {
+		t.Fatalf("evaluate omitted Optional Variant without default: %v", err)
+	}
+	if got := value.Kind(); got != runtime.MissingKind {
+		t.Fatalf("OptionalVariantMissing(,) kind = %v, want Missing", got)
+	}
+}
