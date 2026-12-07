@@ -5150,3 +5150,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic` covering propagation, restoration, retry, and idempotency.
 - Commits: `fc3903c1` (runtime fix), `2e0ecd56` (test).
 - Workflow lookup returned no run for the test commit yet. Do not claim validation has passed; run focused runtime tests and the complete CI matrix next.
+
+
+## 2026-12-07 continuation — Deterministic UDT ownership acquisition
+
+- `cloneOwnedObjectReferences` previously ranged over `value.Fields()` (a Go map) and acquired nested UDT object references in randomized order. Cleanup already sorted field names descending, so it could not reliably be the reverse of actual acquisition.
+- Changed UDT clone to sort field names ascending before recursively retaining each field. The existing descending-name cleanup is now the strict reverse order. This also makes transaction rollback deterministic after a later field fails to clone.
+- Extended `TestCloseOwnedObjectReferencesUsesDeterministicReverseUDTFieldOrder` to assert `Alpha, Bravo, Charlie` acquisition followed by `Charlie, Bravo, Alpha` release.
+- Commits: `ea245aca` (runtime fix), `3a8b3f41` (regression).
+- CI run 13078 completed with both jobs marked failed, but the API exposes no steps or logs. Treat verification as unknown and do not claim tests passed.
