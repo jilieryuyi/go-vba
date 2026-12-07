@@ -214,3 +214,9 @@ Implementation commits: `63caa60a169a0be812dbb88aedb88b24e36ac5b4`, `bb54b893557
 The DISPPARAMS builder previously skipped LCID and retval slots immediately. It now validates their structural role first: one slot cannot be both roles, duplicate LCID/retval slots are rejected, and metadata-only slots cannot carry named, ByRef, reference, ParamArray, or variadic argument behavior. A single valid LCID and retval remain omitted from the caller argument array.
 
 Implementation commit: `9f6be0975c6f5a9ed6e106a3417beb6078a85768`; regression tests: `d300dd631744059df0c5a57df1bab96e197c906f`. CI validation remains pending.
+
+## ByRef base VARTYPE preflight
+
+Centralized Automation ByRef base-type shape validation and moved it to the beginning of each ByRef binding iteration. Invalid VT_BYREF-containing or unsupported typed-array base types now fail before invoking caller-provided lifecycle/identity callbacks or reading storage. ByVal entries do not consume a ByRef descriptor and their baseTypes values remain unused. Also removed an unreachable duplicate error branch after snapshot acquisition.
+
+Implementation: `18ee6da5`, `173396bf`, `51a95f8c`; tests: `9fa83a85`. CI validation remains pending.
