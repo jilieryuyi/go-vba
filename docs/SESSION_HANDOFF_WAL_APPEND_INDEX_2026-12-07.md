@@ -94,3 +94,6 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 - `CompactCheckpoint()` is deliberately gated off by default with `ErrHostArgumentTransactionWALCompactCheckpointUnverified`. The package tests explicitly enable the internal gate to exercise destructive-path behavior; ordinary callers cannot trigger WAL truncation yet.
 - Added tests for the initial full-history overlap, a post-baseline append tail after reopen, and proof that the default gate leaves the WAL and `Entries()` history untouched.
 - Keep the gate closed until Linux and Windows execute and pass the compact recovery suite. Latest Actions runner allocation remains unavailable.
+
+
+- Latest test commit `7c8ede4a` adds initial full-overlap and post-baseline tail-replay coverage. Actions run `47722204826` again failed before steps (`runner_id=0`, empty steps for both platforms); keep the compact checkpoint gate closed.
