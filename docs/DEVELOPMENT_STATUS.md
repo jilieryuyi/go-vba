@@ -14930,3 +14930,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestNestedForEachExitForReleasesInnerEnumeratorAndContinuesOuter`: an inner For exit must not terminate the outer For Each; the outer enumerator must yield all elements and close exactly once.
 - Both tests assert enumerator construction, position, Next-call count, close count, and post-loop continuation. The nested regression also checks that no loop continuation leaks.
 - Test commit: `17992dc2`. Validation pending; no local test or CI pass is claimed.
+
+
+## 2026-12-07 — For Each Exit For across nested Do
+
+- Added `TestForEachExitForCrossesInnerDoAndClosesEnumerator`.
+- The regression verifies that Exit For raised inside an inner Do targets the enclosing For Each, does not execute the remainder of the Do body, does not fetch another enumerator item, and releases the enumerator exactly once.
+- It also asserts that execution continues after the For Each and no loop continuation remains.
+- Test commit: `c4e05387`. Validation pending; no local test or CI pass is claimed.
