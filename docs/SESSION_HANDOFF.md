@@ -1,3 +1,10 @@
+## Latest CI observation — whole-decode SAFEARRAY scope lease
+
+- Actions run `47887330697` for the SAFEARRAY lease test-fixture correction failed before execution. Both jobs have `runner_id: 0`, no runner name, and no steps. This is not evidence of a Go compile/test failure.
+- Latest code/test commits: implementation sequence through `8f97cb39`, test fixture correction `b3fc5db1`; devlog CI update `3d6f8db5`.
+- Windows compilation and tests remain unverified; local Go execution has not been performed.
+
+---
 ## 2026-12-08 continuation — lease entire borrowed SAFEARRAY decode
 
 - `automationValueFromNativeSafeArray` now acquires a `scope.BeginUse()` lease before reading bounds and holds it across the full element loop, validation, and cleanup registration. This protects the source SAFEARRAY held by a scope-owned VARIANT, including gaps between individual `SafeArrayGetElement` calls.
