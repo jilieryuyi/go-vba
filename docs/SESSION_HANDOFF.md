@@ -4,6 +4,8 @@
 - `AutomationValueToVariant` now tracks every independently-owned ByRef snapshot in one temporary `AutomationResourceScope`. Failure rolls back all registered snapshots in reverse acquisition order; success disowns the complete resource set and transfers ownership to the returned Variant.
 - Cleanup uses `closeAutomationReferenceSnapshot`, so failed native Release remains retryable through the originating reference cell.
 - Added `TestAutomationValueToVariantRollsBackEarlierNestedByRefSnapshotsOnLaterFailure` and `TestAutomationValueToVariantTransfersNestedByRefSnapshotsOnSuccess`.
+- Added `TestAutomationValueToVariantRetainsNestedByRefRollbackFailure`: failed rollback Release remains in the reference cell's retry queue and is discharged by `RetryCleanup`.
+- Test commit `42298b2e`; devlog amendment follows.
 - Commits: implementation `b0edba4c`; tests `8ad28f37`; devlog `42164ea3`; README `133ad963`.
 - No local Go execution; gofmt, compilation, focused/full tests, race, vet, and Windows Automation remain unverified.
 - Next: add the complementary nested-ByRef rollback-failure test (Release fails once, cell retains and retries it), then audit `VariantToAutomationValue` for partial native ownership (currently it should remain allocation-free) and verify native adapters' SAFEARRAY/VARIANT buffer cleanup transactions.
