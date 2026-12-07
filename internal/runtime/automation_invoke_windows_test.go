@@ -986,6 +986,7 @@ func TestNativeAutomationInvokeStatusSeparatesHRESULTFromByRefSync(t *testing.T)
 	}
 
 	// The invocation outcome is independent of ByRef publication progress.
+	parameters.byReferences = []*NativeAutomationByRefArgument{{}}
 	parameters.byRefSyncAttempted = true
 	parameters.lastByRefSyncError = errors.New("caller ByRef writeback failed")
 	byRef := parameters.ByRefStatus()
