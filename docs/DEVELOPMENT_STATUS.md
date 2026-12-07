@@ -15686,3 +15686,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Development plan checklist: **1359 / 2196** completed (**61.89%**). This is checklist completion only, not VBA or Office compatibility.
 - This batch completed three checklist items: panic-safe invalid-clone disposal, retry regression for invalid-clone Release panic, and multi-reference rollback panic ordering/retry coverage.
 - GitHub Actions run `47866648725` was manually re-run (attempt 2) and remained failed. Both jobs still expose no step records or logs. No local Go execution was performed; compilation and test status remain unknown.
+
+
+## 2026-12-08 continuation — Multi-level nested Array rollback
+
+- Added `TestCloneOwnedObjectReferencesRollsBackAcrossNestedArraysWithPartialLeaseErrorAndPanic`: an outer UDT and nested Array → Array → UDT path acquires Alpha, then a partial Beta lease, then encounters a later Retain panic at Gamma. A later sibling Array branch must remain unvisited.
+- The test asserts the panic is preserved, pending cleanup remains discoverable, rollback/retry order is Beta → Alpha, and repeated retry is idempotent.
+- Commits: test `c9b7d3a9`, assertion refinement `5b36e350`, plan `caa89748`, handoff `1dbdba74`.
+- No local Go command was run. Compilation and test execution remain unverified until an Actions runner executes actual steps.
+- Cumulative plan snapshot: **1360 / 2197** completed (**61.90%**). This is checklist completion only, not VBA/Office compatibility.
