@@ -1,3 +1,17 @@
+## 2026-12-07 continuation — COM marshal-data cleanup and connection points
+
+- Corrected abandoned marshaling lease cleanup: source-apartment Close now calls `CoReleaseMarshalData` before `IStream::Release`, tracks the two phases independently, and retries either failed phase without repeating successful work. Added retry and idempotency tests.
+- Added `NativeAutomationConnectionPoint` and `NativeAutomationEventSubscription`: query `IConnectionPointContainer`, locate an outgoing IID, Advise a sink pointer, retain the cookie until successful Unadvise, and refuse to release the connection point while subscriptions remain active.
+- Added STA/MTA entry points for FindConnectionPoint, Advise, Unadvise, and connection-point release. Failed Advise with a nonzero cookie is represented by `NativeAutomationAdviseError` so the cookie is not lost.
+- Added Windows regression tests for STA thread affinity, active-subscription close protection, Unadvise retry, and partial-Advise cleanup.
+- Files: `internal/runtime/automation_connection_point_windows.go`, `internal/runtime/automation_connection_point_windows_test.go`, and `docs/DEVLOG_2026-12-07_WINDOWS_COM_CONNECTION_POINTS.md`. Marshaling cleanup details are appended to `docs/DEVLOG_2026-12-07_WINDOWS_COM_MARSHALING.md`.
+- This is connection-point plumbing only. A COM-callable IDispatch event sink, Invoke argument conversion, VBA WithEvents binding, and callback teardown are still pending.
+- Commits: marshal-data lifecycle fix `dca1bb14`; marshal lifecycle tests `6d39f3bc`; connection-point implementation `90fff062`; Advise race guard `0f420a4b`; test correction `6090a04b`; partial-failure cleanup `791199b7`; lookup rollback hardening `84705ac1`; apartment Advise entry points `336eeece`; connection-point tests `57ba9323`, `226723e4`; devlog `58613dfe`.
+- No local Windows test run or successful CI result is available. The prior workflow run `47802704088` failed in both jobs with no readable step logs; new commits require a fresh Windows CI validation.
+- Next: implement the COM-callable event sink (IUnknown/IDispatch), safe event argument snapshots, and source-STA callback execution before connecting it to VBA `WithEvents`.
+
+---
+
 ## 2026-12-07 continuation — arbitrary-IID COM marshaling
 
 - Generalized the one-shot marshaling lease to retain the requested `NativeAutomationInterfaceID`; `CoGetInterfaceAndReleaseStream` now receives the same IID used by the source marshaler.
