@@ -469,6 +469,24 @@ func (s *Session) InvokePublicProcedureWithHostArguments(moduleName, procedureNa
 // complete transaction lifecycle. Rollback remains cancellation-detached so
 // staged writes can be discarded after the caller cancels the invocation.
 func (s *Session) InvokePublicProcedureWithHostArgumentsContext(ctx context.Context, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
+	return s.invokePublicProcedureWithHostArgumentsContext(ctx, "", moduleName, procedureName, supplied)
+}
+
+// InvokePublicProcedureWithHostArgumentsOperationContext invokes a Host ByRef
+// procedure with an explicit stable operation ID. The ID must be generated and
+// persisted by the caller before invocation, then reused for retries or
+// resolution of this same logical operation. The coordinator must implement
+// HostArgumentOperationCoordinator; this method never falls back to legacy
+// non-idempotent Begin.
+func (s *Session) InvokePublicProcedureWithHostArgumentsOperationContext(ctx context.Context, operationID, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
+	id, err := NewHostArgumentTransactionOperationID(operationID)
+	if err != nil {
+		return Value{}, append([]HostProcedureArgument(nil), supplied...), err
+	}
+	return s.invokePublicProcedureWithHostArgumentsContext(ctx, id.String(), moduleName, procedureName, supplied)
+}
+
+func (s *Session) invokePublicProcedureWithHostArgumentsContext(ctx context.Context, operationID, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
 	updated := append([]HostProcedureArgument(nil), supplied...)
 	if ctx == nil { ctx = context.Background() }
 	if contextErr := ctx.Err(); contextErr != nil {
@@ -496,7 +514,13 @@ func (s *Session) InvokePublicProcedureWithHostArgumentsContext(ctx context.Cont
 		}
 	}
 
-	value, committed, err := s.context.InvokePublicProcedureWithHostArgumentsContext(ctx, moduleName, procedureName, internal)
+	var value runtime.Variant
+	var committed []interpreter.HostCallArgument
+	if operationID != "" {
+		value, committed, err = s.context.InvokePublicProcedureWithHostArgumentsOperationContext(ctx, operationID, moduleName, procedureName, internal)
+	} else {
+		value, committed, err = s.context.InvokePublicProcedureWithHostArgumentsContext(ctx, moduleName, procedureName, internal)
+	}
 	for i := range updated {
 		if i < len(committed) {
 			updated[i].Value = Value{inner: committed[i].Value.Clone()}
