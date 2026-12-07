@@ -14819,3 +14819,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - CI/local Go test status must be checked independently; no test pass is claimed here.
 
 - Follow-up integration: the outer Execute error-unwind path now calls `nestedContinuation.clone()` immediately after extracting the continuation error, before transferring or mutating its recovery cursor. Commit: `688054dc`.
+
+
+## 2026-12-07 continuation — nested Resume Next tail restoration
+
+- Fixed the procedure-level `On Error Resume Next` dispatch path so a nested failure skips only the failing nested statement and resumes the remaining nested statement tail in the owning procedure frame.
+- Restored the suspended GoSub return frames and saved With receiver/cell context when transferring that tail; inserted blocks shift later labels to preserve existing branch targets.
+- Added focused insertion/label regression tests in `internal/interpreter/continuation_resume_next_test.go`.
+- Commits: `1a3a4d3f` (runtime), `4dfa92c8` (tests), `a130e1d4` (documentation cleanup).
+- Verification: no push workflow run was returned for the latest commit and no local Go toolchain is available. Formatting, compilation, tests, race, vet, and Windows Automation remain unverified.
