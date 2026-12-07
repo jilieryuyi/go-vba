@@ -15755,3 +15755,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Scenario: three-cell Begin; A/B snapshots are acquired; C Clone panics; B and A rollback Release each panic. The regression asserts reverse rollback, preservation of all panic causes, independent per-cell pending ownership, successful independent retries, and source owners remaining intact until explicit Close.
 - Commits: test `d0d39e4f`, fixture isolation `4dbf013d`, counter clarity `5fc21137`, plan `6fa760de`, handoff `c133e500`.
 - Local execution unavailable: Go 1.23.2 is installed, but GitHub cannot be resolved from the container, so the repository cannot be cloned. No compile/test success is claimed.
+
+
+## CI observation — multiple Begin snapshot Release panic regression
+
+- Workflow run `47897050651` (#14442) failed immediately for both Windows and Linux jobs.
+- Jobs API reports `steps: []`, `runner_id: 0`, and no runner name; each job completed in about two seconds.
+- This is again a pre-runner failure. It provides no evidence about compilation or the regression's test outcome.
+- Run: https://github.com/jilieryuyi/go-vba/actions/runs/47897050651
