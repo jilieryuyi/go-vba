@@ -196,3 +196,55 @@ func TestNativeAutomationVariableMapping(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeAutomationPortableTypeSnapshot(t *testing.T) {
+	guid := NativeAutomationTypeLibGUID{Data1: 0x12345678, Data2: 0x1234, Data3: 0xabcd}
+	metadata := NativeAutomationTypeInfoMetadata{
+		GUID: guid, Name: "IWorkbook", TypeKind: 3,
+		TypeFlags: 0x0010 | 0x0200,
+	}
+	defaultValue := typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 99}
+	got := nativeAutomationPortableType(
+		metadata,
+		[]NativeAutomationFunctionMetadata{{
+			Name: "Open", MemberID: 7, FunctionKind: 0, InvokeKind: 1,
+			CallingConvention: 4, ReturnVARTYPE: 3,
+		}},
+		[]NativeAutomationVariableMetadata{{
+			Name: "Version", VARTYPE: 8, Kind: 2, HasValue: true, Value: &defaultValue,
+		}},
+		[]NativeAutomationImplementedTypeMetadata{
+			{Flags: typelib.ImplTypeFlagDefault, Type: NativeAutomationTypeInfoMetadata{Name: "IWorkbookBase"}},
+			{Flags: typelib.ImplTypeFlagSource, Type: NativeAutomationTypeInfoMetadata{Name: "IWorkbookEvents"}},
+		},
+	)
+	if got.Name != "IWorkbook" || got.Kind != typelib.KindInterface || got.GUID != guid.String() || !got.Hidden || !got.Restricted {
+		t.Fatalf("type identity/flags = %#v", got)
+	}
+	if len(got.Members) != 1 || got.Members[0].Name != "Open" {
+		t.Fatalf("members = %#v", got.Members)
+	}
+	if len(got.Variables) != 1 || got.Variables[0].Kind != typelib.VariableConstant || !got.Variables[0].HasValue {
+		t.Fatalf("variables = %#v", got.Variables)
+	}
+	if got.DefaultInterface != "IWorkbookBase" || got.DefaultInterfaceRef == nil || got.DefaultInterfaceRef.Name != "IWorkbookBase" {
+		t.Fatalf("default interface = %#v", got)
+	}
+	if len(got.SourceInterfaces) != 1 || got.SourceInterfaces[0] != "IWorkbookEvents" ||
+		len(got.SourceInterfaceRefs) != 1 || !got.ImplementedInterfaces[1].Source {
+		t.Fatalf("source interfaces = %#v", got)
+	}
+}
+
+func TestNativeAutomationTypeKindMapping(t *testing.T) {
+	tests := []struct{ code int32; want typelib.TypeKind }{
+		{0, typelib.KindEnum}, {1, typelib.KindRecord}, {2, typelib.KindModule},
+		{3, typelib.KindInterface}, {4, typelib.KindDispatch}, {5, typelib.KindCoClass},
+		{6, typelib.KindAlias}, {7, typelib.KindRecord}, {99, ""},
+	}
+	for _, test := range tests {
+		if got := nativeAutomationTypeKind(test.code); got != test.want {
+			t.Errorf("type kind %d = %q, want %q", test.code, got, test.want)
+		}
+	}
+}
