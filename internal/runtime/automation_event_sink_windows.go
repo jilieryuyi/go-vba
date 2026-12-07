@@ -244,12 +244,29 @@ func nativeEventState(this uintptr) *nativeAutomationEventSinkState {
 func nativeEventQueryInterface(this, iidPointer, resultPointer uintptr) uintptr {
 	if resultPointer == 0 { return nativeCOMEFail }
 	*(*uintptr)(unsafe.Pointer(resultPointer)) = 0
-	state := nativeEventState(this)
-	if state == nil || iidPointer == 0 { return nativeCOMENoInterface }
+	if iidPointer == 0 { return nativeCOMENoInterface }
 	iid := *(*nativeCOMGUID)(unsafe.Pointer(iidPointer))
-	if iid != nativeCOMIIDUnknown && iid != nativeCOMIIDDispatch && (state.outgoingIID == (nativeCOMGUID{}) || iid != state.outgoingIID) { return nativeCOMENoInterface }
+	// QueryInterface must acquire the returned reference in the same critical
+	// section as registry lookup. Otherwise a final Release can remove and free
+	// the object between the lookup and AddRef, yielding S_OK without ownership.
+	nativeAutomationEventSinks.Lock()
+	state := nativeAutomationEventSinks.items[this]
+	if state == nil {
+		nativeAutomationEventSinks.Unlock()
+		return nativeCOMENoInterface
+	}
+	if iid != nativeCOMIIDUnknown && iid != nativeCOMIIDDispatch && (state.outgoingIID == (nativeCOMGUID{}) || iid != state.outgoingIID) {
+		nativeAutomationEventSinks.Unlock()
+		return nativeCOMENoInterface
+	}
+	count := state.refs.Add(1)
+	if count == 0 { // Defensive: never publish a pointer without a live reference.
+		nativeAutomationEventSinks.Unlock()
+		return nativeCOMEFail
+	}
 	*(*uintptr)(unsafe.Pointer(resultPointer)) = this
-	return nativeEventAddRef(this)
+	nativeAutomationEventSinks.Unlock()
+	return nativeCOMSOK
 }
 
 // AddRef and Release must change the reference count while holding the
