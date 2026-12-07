@@ -156,3 +156,12 @@ Commits: test `bbbdf15111b8f4cad5332307c8bde26a174d6816`; sync import `ee08584c1
 Added `TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup`. A staged owner's Release callback re-enters `Stage` after Rollback has atomically marked the transaction closed. The new candidate is rejected, its own Release fails, and the original staged owner's Release also fails. The test verifies both cleanup obligations are retained and the subsequent retry releases the newly acquired rejected candidate before retrying the original owner. This confirms `closeOwners` merges terminal-cleanup failures with reentrant `pending` work without losing either obligation. No production change was necessary.
 
 Commit: `33ab8f5dbb0f6d57b7a4a56d9478faa5e8c0d63c`. Test execution is not yet verified by a runner.
+
+
+## Snapshot rollback cleanup registered after concurrent Close — 2026-12-07
+
+Fixed a late cleanup-registration gap in `AutomationOwnedValue`. A nested SAFEARRAY clone may fail after a concurrent Close has deferred teardown for an active snapshot; if rollback Release also fails, the retry scope was previously appended only after the owner's final cleanup pass. The new `retainPendingCleanup` boundary immediately drains late scopes when the owner is already closed and no cleanup pass is active, while allowing an in-progress pass to merge newly registered scopes safely. The same path now handles failed conversion-snapshot cleanup.
+
+Regression: `TestAutomationOwnedValueSnapshotRetainsRollbackAfterConcurrentClose` blocks nested cloning, closes the owner during the active snapshot, then injects clone and rollback-Release failures. It asserts automatic retry, an empty pending queue, and idempotent subsequent Close.
+
+Commits: `24bbb89a458a6458cc94296f3850e14a0518b773` (fix), `749e47726b38f6a0fdf2d7e15036789703a099f7` (regression). CI execution remains pending; no Go test/race/vet/Windows pass is claimed.
