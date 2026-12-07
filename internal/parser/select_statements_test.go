@@ -183,3 +183,19 @@ func TestSelectCaseElseAllowsColonBody(t *testing.T) {
 		t.Fatalf("statements=%#v diagnostics=%d, want valid inline Case Else body", statements, diagnostics)
 	}
 }
+
+func TestSelectCaseElseHeaderRecoveryPreservesColonBody(t *testing.T) {
+	input := "Select Case score\nCase Else, 1: result = 0\nEnd Select"
+	tokens, lexDiagnostics := lexer.New(input).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, diagnostics := New(tokens).ParseStatements()
+	if len(statements) != 1 || len(diagnostics) == 0 {
+		t.Fatalf("statements=%#v diagnostics=%+v, want recovered Select and header diagnostic", statements, diagnostics)
+	}
+	selectStmt, ok := statements[0].(*ast.SelectStatement)
+	if !ok || len(selectStmt.Cases) != 1 || len(selectStmt.Cases[0].Body) != 1 {
+		t.Fatalf("recovered Select = %#v, want inline Case Else body preserved", statements)
+	}
+}
