@@ -194,6 +194,9 @@ func TestNativeAutomationMarshaledInterfacePreservesCustomIID(t *testing.T) {
 }
 
 func TestNativeAutomationDispatchUnmarshalRejectsCustomIIDWithoutConsuming(t *testing.T) {
+	source, err := NewNativeAutomationMTA()
+	if err != nil { t.Fatal(err) }
+	defer source.Close()
 	target, err := NewNativeAutomationSTA()
 	if err != nil { t.Fatal(err) }
 	defer target.Close()
