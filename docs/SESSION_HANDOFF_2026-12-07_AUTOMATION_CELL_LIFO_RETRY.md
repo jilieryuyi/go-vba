@@ -9,7 +9,7 @@
 
 ## Verification status
 
-Not verified. Actions run 47774351000 failed both Go 1.23 and Windows native Automation jobs with steps=null and logs_url=null. No Go command ran. Do not claim gofmt, compilation, focused tests, full tests, race, vet, or Windows Automation passed.
+Not verified. Actions run 47776166846 (attempt 2) failed both Go 1.23 and Windows native Automation jobs before any step ran: raw job payloads report `steps: []`, `runner_id: 0`, no runner name, and the run produced no artifacts. The log endpoint returned `BlobNotFound`. This is consistent with runner allocation/infrastructure failure, not evidence of a Go test failure. Do not claim gofmt, compilation, focused tests, full tests, race, vet, or Windows Automation passed.
 
 ## Latest interpreter coverage
 
@@ -21,12 +21,12 @@ Not verified. Actions run 47774351000 failed both Go 1.23 and Windows native Aut
 - Added `internal/interpreter/gosub_foreach_writeback_resume_test.go` (commits `7e9d7b72`, `1febb88e`): bare Resume retries the same Host-backed For Each control-variable writeback inside a GoSub target; Resume Next skips only the failed element and advances the same enumerator. Both assert GoSub Return is consumed exactly once.
 - Added `TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault` (commit `601aeabc`) in `internal/interpreter/gosub_nested_foreach_resume_next_test.go`: nested object-backed enumerators surround a GoSub Property Get/Let fault; Resume Next skips the failed assignment, then returns through GoSub without restarting either loop.
 - Added `TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub` (commit `cd934acf`) in the same test file: two consecutive Property Let faults are handled by bare Resume; the full assignment is re-evaluated while prior worker statements and both enumerators are preserved.
-- Added `TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGoSub` (commits `f0fd1623`, `6addcdc9`): first failure uses bare Resume, second uses Resume Next, verifying the retry and skip paths compose across nested loops and GoSub.
+- Added `TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGoSub` (commits `f0fd1623`, `6addcdc9`, `8b1a00de`): first failure uses bare Resume, second uses Resume Next, verifying the retry and skip paths compose across nested loops and GoSub.
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
 
-1. Validate mixed Resume then Resume Next behavior in CI, and cover error-handler re-entry when a retry itself faults.
-2. Extend nested GoSub/property recovery to other statement forms and verify Err state across handler re-entry.
+1. Obtain a CI run that actually allocates Linux and Windows runners; the latest failed run had no executed steps or logs.
+2. Validate mixed Resume then Resume Next behavior and extend nested GoSub/property recovery to other statement forms, including Err state across handler re-entry.
 3. Broaden Err object compatibility and procedure-local error state behavior.
 4. Keep Office-specific object models behind the existing Host Adapter boundary; do not rebuild the existing Go Office kernel.
