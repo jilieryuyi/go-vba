@@ -32,7 +32,8 @@ type DispatchReferenceLifecycle interface {
 type AutomationDispatchReferenceSetOutcome uint8
 
 const (
-	AutomationDispatchReferenceSetBound AutomationDispatchReferenceSetOutcome = iota
+	AutomationDispatchReferenceSetUnknown AutomationDispatchReferenceSetOutcome = iota
+	AutomationDispatchReferenceSetBound
 	AutomationDispatchReferenceSetWrittenBack
 	AutomationDispatchReferenceSetDiscarded
 	AutomationDispatchReferenceSetWriteBackFailed
@@ -40,6 +41,8 @@ const (
 
 func (outcome AutomationDispatchReferenceSetOutcome) String() string {
 	switch outcome {
+	case AutomationDispatchReferenceSetUnknown:
+		return "unknown"
 	case AutomationDispatchReferenceSetBound:
 		return "bound"
 	case AutomationDispatchReferenceSetWrittenBack:
@@ -83,6 +86,7 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 	}
 	result := &AutomationDispatchReferenceSet{
 		ByArgument: make([]*AutomationDispatchReferenceBinding, len(arguments)),
+		outcome: AutomationDispatchReferenceSetBound,
 	}
 	byIdentity := make(map[any]*AutomationDispatchReferenceBinding)
 	for index, argument := range arguments {
@@ -153,7 +157,7 @@ func (s *AutomationDispatchReferenceSet) Bindings() []*AutomationDispatchReferen
 // A failed write-back may have no pending compensation, or may retain retries.
 func (s *AutomationDispatchReferenceSet) Status() AutomationDispatchReferenceSetStatus {
 	if s == nil {
-		return AutomationDispatchReferenceSetStatus{Outcome: AutomationDispatchReferenceSetOutcome(255), CompensationComplete: true}
+		return AutomationDispatchReferenceSetStatus{Outcome: AutomationDispatchReferenceSetUnknown, CompensationComplete: true}
 	}
 	return AutomationDispatchReferenceSetStatus{
 		Outcome: s.outcome,
