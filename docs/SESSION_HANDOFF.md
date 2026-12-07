@@ -1,3 +1,13 @@
+## Latest continuation — transaction cleanup retry and terminal arbitration
+
+- Extended `internal/runtime/automation_owned_reference_transaction_cleanup_test.go` with `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: a Stage rejected after Commit is retained; first Release fails, second RetryCleanup succeeds, and exactly two Release attempts are expected.
+- Extended the blocked Commit callback test to call Rollback concurrently. Since Commit has already published and marked the transaction committed before invoking Release callbacks, Rollback must promptly reject.
+- Commits: `868d5ce0`, `4493c53f`; devlog: `docs/DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md`.
+- Verification has not run. No gofmt, tests, race, vet, or Windows build is claimed.
+- Next: validate the new regression code with a functioning Go runner, then inspect StageBatch failure cleanup ordering and clone rollback scopes for matching retry guarantees.
+
+---
+
 ## Latest continuation — owned transaction cleanup re-entry
 
 - Added `TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup` in `internal/runtime/automation_owned_reference_transaction_cleanup_test.go`.
