@@ -155,3 +155,15 @@ go vet ./...
 - GitHub Actions run `47818581393` was created for commit `bbe0b5b741ebc7651557f2a6201048ec772229f2`. Both Linux and Windows jobs reported failure within seconds, before any step summaries were exposed.
 - A retry of the failed jobs produced the same immediate failure. The GitHub job-log endpoint returned no downloadable log content and the workflow uploaded no diagnostic artifacts, so the cause cannot be attributed to source compilation, formatting, tests, or runner infrastructure from the available evidence.
 - Treat this batch as committed but not CI-verified. Do not interpret the failed run as proof that the implementation compiles, and do not infer a source-code defect without the missing runner diagnostics.
+
+
+## 2026-12-07 continuation — default outgoing interface selection
+
+- Extended `typelib.CoClassInterfaceSet` with `DefaultSources`, preserving the COM `IMPLTYPEFLAG_FDEFAULT | IMPLTYPEFLAG_FSOURCE` relationship instead of discarding the default-source bit during CoClass resolution.
+- `NativeAutomationEventInterfaceMetadata` now carries `DefaultSource`. The TypeLib adapter projects this flag by resolved type identity, including source interfaces reached through aliases and referenced libraries.
+- The aggregate `NativeAutomationEventSources` now resolves duplicate event names to the sole default source interface. If no default source exists, or multiple default source interfaces declare the same event, the name remains ambiguous and callers must use explicit interface selection.
+- This makes ordinary interpreter `WithEvents` binding compatible with the common COM CoClass case where one outgoing interface is marked default, without changing the existing `AutomationEventSource` contract.
+- Added tests for preserving default source identity in the portable TypeLib resolver, projecting the flag to native metadata, selecting the default interface for duplicate names, and retaining ambiguity when no default exists.
+- Commits: preserve default source flags `85940b4871989681baafdfd6e116a8d22ef36eec`; TypeLib projection `d6e79da1df4dde237d10c324df07a65b1a9c3da2`; aggregate routing `617d54044f53308b02e6a2c14f22908cbb1ad0ae`; aggregate tests `572203c304d1a5117f86f15c3cf1c5035acfe12f`; TypeLib tests `60bb8a60d44d6911189dce963e7470368435f422`; Windows metadata test `64d303aa273f4d239243e61f5f0c5b4ecc9a7305`.
+- This selection follows COM's explicit default-source flag; it does not infer a default from declaration order.
+- CI has not yet been checked for this commit batch.
