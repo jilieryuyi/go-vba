@@ -418,10 +418,14 @@ func (argument *NativeAutomationByRefArgument) clearVariantCell() error {
 	if argument == nil || !argument.variantCell || argument.pointer == 0 { return nil }
 	if err := procVariantClear.Find(); err != nil { return err }
 	layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(argument.pointer))
-	hr := variantClearCall(uintptr(unsafe.Pointer(layout)))
+	var clearErr error
+	callbackErr := runNativeAutomationCallback("VariantClear ByRef VARIANT", func() error {
+		hr := variantClearCall(uintptr(unsafe.Pointer(layout)))
+		if int32(uint32(hr)) < 0 { clearErr = fmt.Errorf("VariantClear ByRef VARIANT failed with HRESULT %#x", uint32(hr)) }
+		return nil
+	})
 	runtime.KeepAlive(argument)
-	if int32(uint32(hr)) < 0 { return fmt.Errorf("VariantClear ByRef VARIANT failed with HRESULT %#x", uint32(hr)) }
-	return nil
+	return errors.Join(clearErr, callbackErr)
 }
 
 func (argument *NativeAutomationByRefArgument) Close() error {
