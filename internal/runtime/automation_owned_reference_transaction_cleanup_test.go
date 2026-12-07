@@ -798,3 +798,130 @@ func TestAutomationOwnedReferenceTransactionStageBatchRetainsMultipleCleanupPani
 		t.Fatalf("Close cell B: %v", err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceTransactionStageBatchCleanupPanicReentryQueuesDisplacedOwner(t *testing.T) {
+	var mu sync.Mutex
+	var events []string
+	record := func(label string) {
+		mu.Lock()
+		events = append(events, label)
+		mu.Unlock()
+	}
+	panicCause := errors.New("injected candidate Release panic after StageBatch re-entry")
+	candidateAttempts := 0
+
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/reentrant-panic/cell", AutomationValue{
+		VARTYPE: AutomationVTVariant, Value: int32(1),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outsideCell, err := NewAutomationOwnedReferenceCell("com/transaction/reentrant-panic/outside", AutomationValue{
+		VARTYPE: AutomationVTVariant, Value: int32(2),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	initialStaged := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+		onClose: func() error {
+			record("initial-staged")
+			return nil
+		},
+	}}
+	if err := tx.Stage(cell, initialStaged); err != nil {
+		t.Fatalf("initial Stage: %v", err)
+	}
+
+	// The outer batch targets a cell outside this transaction, so validation
+	// rejects it after cloning. Its cleanup callback re-enters StageBatch and
+	// replaces the initial staged owner while the outer cleanup lock is held.
+	// The displaced owner must be queued, not released recursively.
+	reentrantStaged := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+		onClose: func() error {
+			record("reentrant-staged")
+			return nil
+		},
+	}}
+	rejectedCandidate := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+		onClose: func() error {
+			mu.Lock()
+			candidateAttempts++
+			attempt := candidateAttempts
+			events = append(events, "rejected-candidate")
+			mu.Unlock()
+			if attempt == 1 {
+				if stageErr := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+					cell: reentrantStaged,
+				}); stageErr != nil {
+					return stageErr
+				}
+				panic(panicCause)
+			}
+			return nil
+		},
+	}}
+
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		outsideCell: rejectedCandidate,
+	})
+	if err == nil {
+		t.Fatal("StageBatch unexpectedly accepted a cell outside the transaction")
+	}
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("StageBatch error = %v, want original reentrant cleanup panic", err)
+	}
+	if !errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+		t.Fatalf("StageBatch error = %v, want cleanup panic classification", err)
+	}
+
+	mu.Lock()
+	got := append([]string(nil), events...)
+	mu.Unlock()
+	if want := []string{"rejected-candidate"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("callbacks during rejected StageBatch = %v, want %v", got, want)
+	}
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || complete {
+		t.Fatalf("status with queued cleanup = (%v, %v), want (active, false)", state, complete)
+	}
+
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after reentrant panic: %v", err)
+	}
+	mu.Lock()
+	got = append([]string(nil), events...)
+	gotCandidateAttempts := candidateAttempts
+	mu.Unlock()
+	if want := []string{"rejected-candidate", "rejected-candidate", "initial-staged"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("cleanup callbacks after retry = %v, want %v", got, want)
+	}
+	if gotCandidateAttempts != 2 {
+		t.Fatalf("rejected candidate Release attempts = %d, want 2", gotCandidateAttempts)
+	}
+	state, complete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || complete {
+		t.Fatalf("status after retry = (%v, %v), want (active, false) while reentrant stage remains owned", state, complete)
+	}
+
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback reentrant staged value: %v", err)
+	}
+	mu.Lock()
+	got = append([]string(nil), events...)
+	mu.Unlock()
+	if want := []string{"rejected-candidate", "rejected-candidate", "initial-staged", "reentrant-staged"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("final cleanup callbacks = %v, want %v", got, want)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("Close cell: %v", err)
+	}
+	if err := outsideCell.Close(); err != nil {
+		t.Fatalf("Close outside cell: %v", err)
+	}
+}
