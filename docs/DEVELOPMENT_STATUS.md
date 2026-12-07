@@ -14900,3 +14900,4 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `loop_continuation_tail_test.go` for Resume Next tail selection, normal completion, and matching Exit For handling.
 - Commits: `b8e2b4e8` (runtime helper and integration), `09fe71f8` (honor Resume Next selection), `18fdb3f4` (tests).
 - CI runs 12745 and 12746 for intermediate commits completed with failure; their job-step diagnostics were not available. The new test commit's CI status is pending/unknown at the time of this note. No local test run is claimed.
+- CI follow-up for the regression-test commit: run 12747 completed with failure. Both jobs expose no step details (`steps: null`), so the cause remains unclassified; the new tests are not confirmed passing.
