@@ -133,3 +133,65 @@ func TestCloneOwnedAutomationValueRetainsRollbackReleasePanicForRetry(t *testing
 		t.Fatalf("successful Release was repeated: %d calls", state.closeCalls)
 	}
 }
+
+
+type panicCloneCloseOnlyResult struct {
+	closeCalls int
+	panicCause error
+	panicOnce bool
+}
+
+func (result *panicCloneCloseOnlyResult) Close() error {
+	result.closeCalls++
+	if result.panicOnce {
+		result.panicOnce = false
+		panic(result.panicCause)
+	}
+	return nil
+}
+
+type panicCloneInvalidResultProvider struct {
+	result Object
+}
+
+func (provider *panicCloneInvalidResultProvider) CloneAutomationObjectReference() (Object, error) {
+	return provider.result, nil
+}
+
+func (provider *panicCloneInvalidResultProvider) Close() error { return nil }
+
+func TestCloneOwnedAutomationValueRetainsPanicClosingInvalidCloneForRetry(t *testing.T) {
+	releasePanic := errors.New("invalid clone Release panic")
+	invalid := &panicCloneCloseOnlyResult{panicCause: releasePanic, panicOnce: true}
+	value := AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value: &panicCloneInvalidResultProvider{result: invalid},
+	}
+
+	_, err := CloneOwnedAutomationValue(value)
+	if err == nil {
+		t.Fatal("CloneOwnedAutomationValue should reject an invalid clone result")
+	}
+	if !errors.Is(err, releasePanic) || !errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+		t.Fatalf("invalid clone Release panic was not preserved: %v", err)
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) || cloneErr.Cleanup == nil {
+		t.Fatalf("invalid clone cleanup should remain retryable, got %T: %v", err, err)
+	}
+	if invalid.closeCalls != 1 {
+		t.Fatalf("initial invalid clone Release calls = %d, want 1", invalid.closeCalls)
+	}
+	if retryErr := cloneErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("retry invalid clone cleanup: %v", retryErr)
+	}
+	if invalid.closeCalls != 2 {
+		t.Fatalf("invalid clone Release calls after retry = %d, want 2", invalid.closeCalls)
+	}
+	if retryErr := cloneErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("idempotent invalid clone cleanup retry: %v", retryErr)
+	}
+	if invalid.closeCalls != 2 {
+		t.Fatalf("successful invalid clone Release repeated: %d calls", invalid.closeCalls)
+	}
+}
