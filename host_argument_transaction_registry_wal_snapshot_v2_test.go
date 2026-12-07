@@ -101,3 +101,21 @@ func TestValidateHostArgumentTransactionRegistryWALSnapshotV2PayloadRejectsChang
 		t.Fatalf("changed digest at unchanged boundary error = %v", err)
 	}
 }
+
+func TestBuildHostArgumentTransactionRegistryWALSnapshotV2RejectsUnmatchedPreviousDigest(t *testing.T) {
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-v2-prior-a")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-v2-prior-b")
+	entries := []HostArgumentTransactionRegistryWALEntry{
+		{Sequence: 1, Record: first},
+		{Sequence: 2, Record: second},
+	}
+	wrongPrefix, err := ComputeHostArgumentTransactionRegistryWALPrefixDigest([]HostArgumentTransactionRegistryWALEntry{
+		{Sequence: 1, Record: second},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(entries, 1, wrongPrefix); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("builder accepted mismatched prior digest: %v", err)
+	}
+}
