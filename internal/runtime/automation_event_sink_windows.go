@@ -952,8 +952,13 @@ func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterf
 		memberByID[member.DISPID] = member
 		nameIDs[strings.ToLower(name)] = member.DISPID
 		parameterNames := make(map[string]struct{})
-		for _, parameter := range member.Parameters {
+		parameterIDs := make(map[int32]struct{})
+		for parameterIndex := range member.Parameters {
+			parameter := &member.Parameters[parameterIndex]
+			parameter.Default = parameter.Default.Clone()
 			parameterName := strings.TrimSpace(parameter.Name)
+			if _, exists := parameterIDs[parameter.DISPID]; exists { return nil, fmt.Errorf("event %q has duplicate parameter DISPID %d", name, parameter.DISPID) }
+			parameterIDs[parameter.DISPID] = struct{}{}
 			if parameterName == "" { return nil, fmt.Errorf("event %q has an empty parameter name", name) }
 			key := strings.ToLower(parameterName)
 			if _, exists := parameterNames[key]; exists { return nil, fmt.Errorf("event %q has duplicate parameter name %q", name, parameterName) }
