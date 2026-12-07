@@ -142,3 +142,8 @@ Commit:
 - `4b2f6f77` — cover panicking StageBatch clone rollback retry.
 
 The test has not yet been executed locally or by an actionable CI job.
+
+
+## CI observation — clone rollback panic regression
+
+- Push workflow `47909870878` for `4b2f6f77` completed with failure. Both Go 1.23 jobs have no step records and no job log URLs. No source-level failure can be inferred; the new panic-retry test remains unverified.
