@@ -197,3 +197,5 @@ Validation follow-up commits: `9dc0d94af7390494b9e3f5d6ecbbd5bf356de2ba`, `fc3c0
 - [x] Added a dedicated procedure-activation integration regression for a ByVal Release callback that executes `panic(nil)` while an unrelated Host panic is unwinding; verifies the original panic, retained frame, restored call state, and ordered context-close retry.
 
 - [x] Added procedure-panic restoration coverage for caller Resume Next continuation metadata, Static-local activation state, module options/scope, variable environment, and project/call/execute depths after a callee installs its own error handler and panics.
+
+- [x] Added nested class-method panic coverage proving the enclosing `Me` object is restored before the caller continues after recovering a nested panic.
