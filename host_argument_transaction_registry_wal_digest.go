@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
+	"reflect"
 )
 
 // hostArgumentTransactionRegistryWALSnapshotV2Payload stores compact operation
@@ -146,8 +147,13 @@ func ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload hostArg
 			return fmt.Errorf("%w: invalid checkpoint prefix digest", ErrHostArgumentTransactionWALCorrupt)
 		}
 	}
-	if payload.PreviousSequence == payload.Baseline.LastSequence && payload.PreviousDigest != payload.PrefixDigest {
-		return fmt.Errorf("%w: unchanged checkpoint boundary has a changed digest", ErrHostArgumentTransactionWALCorrupt)
+	if payload.PreviousSequence == payload.Baseline.LastSequence {
+		if payload.PreviousDigest != payload.PrefixDigest {
+			return fmt.Errorf("%w: unchanged checkpoint boundary has a changed digest", ErrHostArgumentTransactionWALCorrupt)
+		}
+		if !reflect.DeepEqual(payload.PreviousBaseline, payload.Baseline) {
+			return fmt.Errorf("%w: unchanged checkpoint boundary has a changed baseline", ErrHostArgumentTransactionWALCorrupt)
+		}
 	}
 	return nil
 }
