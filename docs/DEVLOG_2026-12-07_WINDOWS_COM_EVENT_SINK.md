@@ -126,3 +126,14 @@ go vet ./...
 - Commits: TypeLib resolver `d47646c989353c62b9a07cfc0ffe6936ffe67602`; nested-STA fix `0ec774b714e191d6fc3fb6bb3c505d70a2c17ec4`; resolver tests `300ba8575770246bcce291fa90b45a52542b3860`.
 - The resolver returns metadata for all source interfaces; callers still create one `NativeAutomationEventSource` per source IID and explicitly choose which event members to subscribe. Native ITypeInfo objects and registry-backed type-library loading remain the provider's responsibility.
 - Windows/amd64 CI has not yet been observed for this batch; formatting, compilation, and test success are not claimed.
+
+
+## 2026-12-07 continuation — unified multi-interface event source
+
+- Added `NativeAutomationEventSources`, an aggregate adapter implementing the interpreter's existing `AutomationEventSource` interface over all source interfaces discovered for a CoClass.
+- Unique event names are routed to their declaring outgoing interface automatically. If multiple source interfaces declare the same event name, implicit routing returns an explicit ambiguity error; callers can select the interface with `SubscribeAutomationEventFromInterface`.
+- Construction is metadata-only and lazy: it creates no ConnectionPoint subscription until the interpreter actually binds an event handler. The caller continues to own the STA and source IDispatch reference.
+- Added tests for unique event routing, ambiguous event rejection, and unknown event names.
+- Commits: aggregate adapter `703f043fded74848f9d26f1b7411530b132b1f88`; API cleanup `9cae0bb92fb1607ef7f926fda978cf04c45a20c9`; routing tests `39acb145375619ffae97f4d537ddabe4f06b673b`.
+- The aggregate currently rejects implicit subscriptions for duplicate event names rather than guessing an interface. The existing interpreter event contract does not carry a source-interface qualifier, so explicit routing is available on the native aggregate API but not yet expressible through plain `WithEvents` binding.
+- Windows/amd64 CI and local compilation have not been verified for this batch.
