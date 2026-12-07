@@ -1439,3 +1439,58 @@ func TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure(t *testin
 	if addRefs != 1 { t.Fatalf("AddRef calls = %d, want 1", addRefs) }
 	if releases != 3 { t.Fatalf("Release calls = %d, want 3 (cell clone, failed pending, retry)", releases) }
 }
+
+
+type countingByRefTestReference struct {
+	byRefTestReference
+	reads int
+}
+
+func (r *countingByRefTestReference) Read() (Variant, error) {
+	r.reads++
+	return r.byRefTestReference.Read()
+}
+
+func TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller(t *testing.T) {
+	tests := []struct {
+		name string
+		descriptor func(AutomationReference) AutomationValue
+	}{
+		{
+			name: "missing VT_BYREF",
+			descriptor: func(reference AutomationReference) AutomationValue {
+				return AutomationValue{VARTYPE: AutomationVTI4, Reference: reference}
+			},
+		},
+		{
+			name: "unsupported typed array",
+			descriptor: func(reference AutomationReference) AutomationValue {
+				return AutomationValue{VARTYPE: AutomationVTArray | AutomationVTI4 | AutomationVTByRef, Reference: reference}
+			},
+		},
+		{
+			name: "payload stored outside reference cell",
+			descriptor: func(reference AutomationReference) AutomationValue {
+				return AutomationValue{VARTYPE: AutomationVTI4 | AutomationVTByRef, Value: int32(7), Reference: reference}
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			reference := &countingByRefTestReference{
+				byRefTestReference: byRefTestReference{value: Long(7)},
+			}
+			var scope AutomationResourceScope
+			_, err := BuildNativeAutomationByRefArgument(test.descriptor(reference), &scope)
+			if err == nil {
+				t.Fatal("invalid descriptor was accepted")
+			}
+			if reference.reads != 0 {
+				t.Fatalf("caller reference read %d times before descriptor rejection, want 0", reference.reads)
+			}
+			if err := scope.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
