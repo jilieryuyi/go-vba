@@ -142,3 +142,12 @@ Commits: bc6a757eb2d6c3c371fd7964b0d8752d578beca2, 203346748611fc4a54a31cce42253
 - [ ] Consider an optional prepare/commit protocol for custom AutomationReference implementations; they and caller-storage callbacks remain external side effects outside the internal atomic boundary.
 
 Commits: 1c8c544efe0023c411cb335b18012a4298d5661c, dba41869edf301bb068dfdf72ea9f5aef80badeb, b4c74d3428a89ed03f6b0c45fe3c3234932b1444, fa7e28c02f30096cb81ca2bb5e90202d486686ee, 50e5b39131c4e6682689aca364f46c73c6dece40, da7d4c5250158c8c4315e349ef7b93cea4b9db10.
+
+## Follow-up — mixed transaction cleanup retry and lock-order stress
+
+- [x] Added a mixed-family post-publication cleanup-failure regression. It verifies that an owned Release failure returns `AutomationOwnedReferenceCommitCleanupError`, while both owned and ordinary values remain published at version 1.
+- [x] Retried the owned cleanup and verified the transaction remains Committed, cleanup becomes complete, and neither family is published a second time.
+- [x] Added concurrent mixed-transaction commit contention coverage (12 workers × 16 iterations) with a bounded liveness assertion. Version conflicts are expected; setup/staging errors are not.
+- [ ] Execute focused tests, race detector, gofmt, Windows native tests, and Linux full/vet suites on an allocated runner.
+
+Commits: 53501c9d835d409117fabaae24eb7844c378cd52, ffba591db9768e36d8a635baf73a4dbccc09fe0e, 19a522db8cc579128686e00e1b24444b890d14e1.
