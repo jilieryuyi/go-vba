@@ -259,7 +259,7 @@ func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context,
 	var err error
 	if operation != nil {
 		if operationCoordinator, ok := coordinator.(runtime.HostArgumentOperationCoordinator); ok {
-			operation.Fingerprint = fingerprintHostArgumentInvocation(coordinator.Identity(), domain, operation.OperationKind, operation.ModuleName, operation.ProcedureName, locations)
+			operation.Fingerprint = fingerprintHostArgumentInvocation(coordinator.Identity(), domain, operation.OperationKind, operation.ModuleName, operation.ProcedureName, locations, operation.Metadata)
 			tx, err = callHostTransactionBeginOperation(ctx, operationCoordinator, domain, *operation, locations)
 		} else {
 			return nil, fmt.Errorf("%w: Host transaction coordinator does not support stable operation identities", ErrUnsupportedArgument)
@@ -300,7 +300,7 @@ func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context,
 	return scope, nil
 }
 
-func fingerprintHostArgumentInvocation(coordinatorID, domain, operationKind, moduleName, procedureName string, locations []runtime.HostArgumentTransactionLocation) string {
+func fingerprintHostArgumentInvocation(coordinatorID, domain, operationKind, moduleName, procedureName string, locations []runtime.HostArgumentTransactionLocation, metadata []byte) string {
 	hash := sha256.New()
 	writeField := func(value string) {
 		var size [8]byte
@@ -318,6 +318,10 @@ func fingerprintHostArgumentInvocation(coordinatorID, domain, operationKind, mod
 	for _, location := range locations {
 		writeField(location.Identity)
 	}
+	var metadataSize [8]byte
+	binary.BigEndian.PutUint64(metadataSize[:], uint64(len(metadata)))
+	_, _ = hash.Write(metadataSize[:])
+	_, _ = hash.Write(metadata)
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
