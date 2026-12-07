@@ -1,3 +1,14 @@
+## Latest continuation — Err.Erl nested procedure propagation
+
+- Added `TestErrErlPreservesFailingCalleeLineAtCallerHandler` in `internal/interpreter/err_object_test.go`.
+- Callee raises error 741 on numbered line 100; caller invokes it on line 200 and catches it with `On Error GoTo`. Caller must observe `Err.Erl = 100`, not the call-site line 200.
+- Also asserts `Err.Number = 741` and procedure activation state restoration.
+- Code commit: `74d71ddc`; docs: `1f1cbff3`, `ff2b1fc7`, `fd059e28`.
+- Committed but unexecuted. No gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- No production code changed; this pins the existing nested continuation line propagation contract.
+
+---
+
 ## Latest continuation — Err.Source project identity fallback
 
 - Added `TestErrRaiseUsesProjectIdentityOnlyWhenSourceIsOmitted`: omitted source falls back to `SetProjectIdentity`; explicit empty source remains empty; explicit non-empty source overrides the fallback.
