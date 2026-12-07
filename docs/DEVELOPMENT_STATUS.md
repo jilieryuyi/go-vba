@@ -15369,9 +15369,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 ## 项目累计进度快照（2026-12-07）
 
-- `docs/DEVELOPMENT_PLAN.md` 当前登记任务：**1339 / 2174** 项完成，完成率 **61.59%**（按 Markdown `[x]` ÷ `([x]+[ ])` 统计）。本轮新增 3 项已交付任务、4 项待验证/待补充任务。
+- `docs/DEVELOPMENT_PLAN.md` 当前登记任务：**1340 / 2175** 项完成，完成率 **61.61%**（按 Markdown `[x]` ÷ `([x]+[ ])` 统计）。本轮新增 4 项已交付任务、4 项待验证/待补充任务。
 - 该比例仅表示当前计划清单的交付勾选率，不代表 VBA 语言兼容率、Office 兼容率或可发布程度。
 - 阶段状态：Parser/Semantic/Interpreter 已覆盖大量核心语法和调用语义，但仍有明确的 VBA 兼容缺口；Runtime/Automation 正在处理 Windows 原生 COM/SAFEARRAY 资源所有权；标准库与 Host Adapter 仍需持续扩展；Windows Office VBA 差分验证和真实 CI 执行仍是发布前门槛。
-- 最新文档索引提交 `0f091d0dae7e0598475927ddc259e0153f122c05` 对应 Actions run `47848599939`：Go 1.23 与 Windows native Automation 两个 Job 均失败，且没有 steps/logs。不能将其解释为源码测试失败，也不能视为通过；格式、编译、全量测试、race 和 vet 均未得到可用执行证据。
+- 最新文档索引提交 `8426299412f9bc3910b1d45e705d96d91b85cd2b` 对应 Actions run `47849034715`：Go 1.23 与 Windows native Automation 两个 Job 均失败，且没有 steps/logs。不能将其解释为源码测试失败，也不能视为通过；格式、编译、全量测试、race 和 vet 均未得到可用执行证据。
 
 - Follow-up: expanded the copied-interface lifetime regression to cover both VT_DISPATCH and VT_UNKNOWN, with explicit AddRef/Release accounting and exactly-once wrapper teardown. Test commit `aca74563b953069de7556b7233893acfddff54d3`; VT_UNKNOWN coverage is now complete, while nested SAFEARRAY lifetime remains open.
