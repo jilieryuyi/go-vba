@@ -48,6 +48,7 @@ var (
 type NativeAutomationConnectionPoint struct {
 	mu sync.Mutex
 	pointer uintptr
+	outgoingIID NativeAutomationInterfaceID
 	closed bool
 	closing bool
 	activeSubscriptions int
@@ -140,7 +141,7 @@ func findNativeAutomationConnectionPoint(source *NativeAutomationInterfaceRefere
 		}
 		return nil, cause
 	}
-	return &NativeAutomationConnectionPoint{pointer: result}, nil
+	return &NativeAutomationConnectionPoint{pointer: result, outgoingIID: outgoingIID}, nil
 }
 
 // FindConnectionPoint runs lookup on this STA.
@@ -377,6 +378,7 @@ func (apartment *NativeAutomationMTA) AdviseConnectionPoint(point *NativeAutomat
 // AdviseEventSink registers a native IDispatch event sink on this STA.
 func (apartment *NativeAutomationSTA) AdviseEventSink(point *NativeAutomationConnectionPoint, sink *NativeAutomationEventSink) (*NativeAutomationEventSubscription, error) {
 	if sink == nil { return nil, errors.New("nil COM event sink") }
+	if !sink.SupportsOutgoingInterface(point.outgoingIID) { return nil, errors.New("COM event sink does not support the connection point outgoing IID") }
 	pointer, err := sink.AddRefPointer()
 	if err != nil { return nil, err }
 	defer sink.ReleasePointer(pointer)
@@ -386,6 +388,7 @@ func (apartment *NativeAutomationSTA) AdviseEventSink(point *NativeAutomationCon
 // AdviseEventSink registers a native IDispatch event sink on this MTA.
 func (apartment *NativeAutomationMTA) AdviseEventSink(point *NativeAutomationConnectionPoint, sink *NativeAutomationEventSink) (*NativeAutomationEventSubscription, error) {
 	if sink == nil { return nil, errors.New("nil COM event sink") }
+	if !sink.SupportsOutgoingInterface(point.outgoingIID) { return nil, errors.New("COM event sink does not support the connection point outgoing IID") }
 	pointer, err := sink.AddRefPointer()
 	if err != nil { return nil, err }
 	defer sink.ReleasePointer(pointer)
