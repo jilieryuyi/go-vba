@@ -35,7 +35,7 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 		for i := range arguments {
 			copied[i] = arguments[i].Clone()
 		}
-		return invokeWithEventsCallback(func() error {
+		return invokeHostEventCallback(func() error {
 			return handler(copied)
 		})
 	})
@@ -264,7 +264,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			var unsubscribe func()
 			if hasAutomationEvents {
 				unsubscribe, err = automationSource.SubscribeAutomationEvent(eventName, func(arguments []runtime.AutomationEventArgument) error {
-					return invokeWithEventsCallback(func() error {
+					return invokeHostEventCallback(func() error {
 						if !o.beginWithEventsCallback(key, generation) {
 							return nil
 						}
@@ -289,7 +289,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 				})
 			} else {
 				unsubscribe, err = source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
-					return invokeWithEventsCallback(func() error {
+					return invokeHostEventCallback(func() error {
 						if !o.beginWithEventsCallback(key, generation) {
 							return nil
 						}
@@ -407,16 +407,16 @@ func (o *classInstance) snapshotEventHandlers(eventName string) []EventHandler {
 	for _, id := range ids { if handler := listeners[id]; handler != nil { handlers = append(handlers, handler) } }
 	return handlers
 }
-// invokeWithEventsCallback contains panics from host-driven event callbacks.
+// invokeHostEventCallback contains panics from callbacks entered by a host event source.
 // Unlike RaiseEvent, these callbacks are entered from an external source and
 // must never unwind through a COM/host callback boundary.
-func invokeWithEventsCallback(callback func() error) (err error) {
+func invokeHostEventCallback(callback func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			if panicErr, ok := recovered.(error); ok {
-				err = fmt.Errorf("WithEvents callback panic: %w", panicErr)
+				err = fmt.Errorf("host event callback panic: %w", panicErr)
 			} else {
-				err = fmt.Errorf("WithEvents callback panic: %v", recovered)
+				err = fmt.Errorf("host event callback panic: %v", recovered)
 			}
 		}
 	}()
