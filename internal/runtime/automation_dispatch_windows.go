@@ -586,7 +586,7 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() (result erro
 	for _, reference := range externalReferences {
 		var decoded AutomationValue
 		if reference.base == AutomationVTDispatch { decoded = *reference.pendingDispatchValue } else { decoded = *reference.pendingValue }
-		if err := reference.cell.Write(decoded); err != nil {
+		if err := writeAutomationReference(reference.cell, decoded); err != nil {
 			return fmt.Errorf("publish external ByRef cell VARTYPE %#x: %w", reference.base, err)
 		}
 		if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
