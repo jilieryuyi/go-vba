@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — Commit/Rollback single-winner semantics
+
+- Added `TestAutomationOwnedReferenceCommitAndRollbackHaveSingleWinner`: concurrently invoke Commit and Rollback after staging a replacement, assert exactly one succeeds, and verify cell value/version match the winner.
+- The test drains transaction cleanup and closes the cell after checking committed-vs-rolled-back state.
+- Commits: `1f9d1af7aa60cb3d1a3cb07f8f5d8aa674596bc4` (test), `de86da6f68e9a107a1fe92943243ff286666872f` (correct test imports).
+- CI run `47757506677` for `de86da6f`: Linux and Windows both failed before runner assignment (`runner_id=0`, `steps=[]`). No Go command ran; no pass is claimed.
+- Next: inspect and test concurrent `RetryCleanup` semantics. Avoid adding a non-reentrant mutex around Release callbacks; explicitly define what a reentrant retry should do before changing synchronization.
+
+---
+
 ## 2026-12-07 continuation — transaction Stage terminal races
 
 - Added `TestAutomationOwnedReferenceStageBatchConcurrentCommitRejectsLateBatch`: Commit completes while a StageBatch candidate Clone callback is blocked; when Clone resumes, StageBatch must reject the candidate and must not resurrect staged state.
