@@ -52,3 +52,9 @@ Latest CI observation: Actions run `47725013983` for commit `d6b56707` reports b
 - Added `TestEvaluationContextRetriesTransactionCleanupAfterCallbackPanic` to verify a panicking cleanup callback is retained and can succeed on a later Close.
 
 - Integration hardening commit `9c8e9d4`: the real-context test now verifies that a failed cleanup survives one complete teardown attempt and is retried successfully by the next Close, not merely that the first context Close succeeds.
+
+## Re-run observation
+
+- Re-ran failed jobs for workflow run `47725288360` (commit `9c8e9d44`) using GitHub Actions. The rerun again completed with failure in both Windows native Automation and Go 1.23 test jobs.
+- The rerun job records still report `steps: null`, and both log downloads return storage `BlobNotFound` (404). This prevents distinguishing runner startup failure from a real build/test failure.
+- The integration regression is committed, but no successful compile/test evidence is available. Do not mark this work as verified.
