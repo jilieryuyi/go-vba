@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -22,9 +23,12 @@ func TestAutomationOwnedReferenceRetryCleanupStatusReportsActivePass(t *testing.
 	}
 
 	old.failFirst = true
+	var callbackCalls atomic.Int32
 	old.onClose = func() error {
-		close(started)
-		<-release
+		if callbackCalls.Add(1) == 1 {
+			close(started)
+			<-release
+		}
 		return nil
 	}
 	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)}); err != nil {
