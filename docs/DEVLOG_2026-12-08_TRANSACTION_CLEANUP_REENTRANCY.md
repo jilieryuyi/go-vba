@@ -200,3 +200,11 @@ The dispatch parameter builder previously handled the synthetic property value b
 The builder now rejects these contradictory shapes and retains the COM-specific rule that the assigned value is emitted through the reserved `DISPID_PROPERTYPUT` slot. A table-driven regression covers named, ByRef, reference-bearing, ParamArray, variadic, LCID, and retval collisions.
 
 Implementation commit: `28eb9eaf8eb2caa116fdede2d84212702fd50cf0`; test commit: `3978bec6fcc85a59ff48a2e2ea39ef9c93b05267`. CI validation remains pending.
+
+## Optional Missing argument contract
+
+Dispatch argument marshaling now treats Missing as a dedicated argument-list sentinel rather than an ordinary Variant payload. The explicit `Missing` flag must agree with `Value.Kind() == MissingKind`; a Missing argument must correspond to an optional formal parameter. Property setter assigned values cannot be Missing.
+
+This preserves valid optional positional holes and named optional omissions while rejecting contradictory metadata that could otherwise cause an adapter to misinterpret an argument as omitted.
+
+Implementation commits: `63caa60a169a0be812dbb88aedb88b24e36ac5b4`, `bb54b893557a36296c62f743a954b1fc61023a44`; regression tests: `789baf9195a6c1ddf7e242547f3fd1172501f313`. CI validation remains pending.
