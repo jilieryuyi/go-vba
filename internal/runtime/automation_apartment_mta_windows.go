@@ -1,0 +1,130 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+    "errors"
+    "fmt"
+    "runtime"
+    "sync"
+    "syscall"
+    "unsafe"
+)
+
+var (
+    nativeCOMOle32 = syscall.NewLazyDLL("ole32.dll")
+    nativeCOMCoInitializeEx = nativeCOMOle32.NewProc("CoInitializeEx")
+    nativeCOMCoUninitialize = nativeCOMOle32.NewProc("CoUninitialize")
+    nativeCOMKernel32 = syscall.NewLazyDLL("kernel32.dll")
+    nativeCOMGetCurrentThreadID = nativeCOMKernel32.NewProc("GetCurrentThreadId")
+)
+
+const nativeCOMInitMultiThreaded = 0x0
+
+var (
+    ErrNativeAutomationApartmentClosed = errors.New("native Automation apartment is closed")
+    ErrNativeAutomationApartmentCloseFromWorker = errors.New("cannot close native Automation apartment from its worker thread")
+)
+
+// NativeAutomationMTA serializes callbacks on one OS thread initialized as a
+// COM multithreaded apartment. Create, use, and release apartment-bound COM
+// references inside Do callbacks. It does not marshal pointers from another
+// apartment; callers must use COM marshaling to transfer interface ownership.
+type NativeAutomationMTA struct {
+    mu sync.Mutex
+    cond *sync.Cond
+    queue []nativeAutomationApartmentTask
+    closed bool
+    ready chan error
+    done chan struct{}
+    threadID uint32
+}
+
+type nativeAutomationApartmentTask struct {
+    run func() error
+    done chan error
+}
+
+// NewNativeAutomationMTA starts a dedicated locked OS thread and initializes
+// COM with COINIT_MULTITHREADED before returning.
+func NewNativeAutomationMTA() (*NativeAutomationMTA, error) {
+    apartment := &NativeAutomationMTA{ready: make(chan error, 1), done: make(chan struct{})}
+    apartment.cond = sync.NewCond(&apartment.mu)
+    go apartment.loop()
+    if err := <-apartment.ready; err != nil {
+        <-apartment.done
+        return nil, err
+    }
+    return apartment, nil
+}
+
+// Do executes fn on the apartment thread and waits for its result. Reentrant
+// calls made by fn on the same apartment execute inline to avoid self-deadlock.
+func (apartment *NativeAutomationMTA) Do(fn func() error) error {
+    if apartment == nil { return errors.New("nil native Automation apartment") }
+    if fn == nil { return errors.New("nil native Automation apartment task") }
+    if apartment.currentThread() { return runNativeAutomationApartmentTask(fn) }
+    task := nativeAutomationApartmentTask{run: fn, done: make(chan error, 1)}
+    apartment.mu.Lock()
+    if apartment.closed { apartment.mu.Unlock(); return ErrNativeAutomationApartmentClosed }
+    apartment.queue = append(apartment.queue, task)
+    apartment.cond.Signal()
+    apartment.mu.Unlock()
+    return <-task.done
+}
+
+// Close stops accepting work, drains queued tasks, and calls CoUninitialize
+// on the same OS thread that called CoInitializeEx. It is safe to call twice.
+func (apartment *NativeAutomationMTA) Close() error {
+    if apartment == nil { return nil }
+    if apartment.currentThread() { return ErrNativeAutomationApartmentCloseFromWorker }
+    apartment.mu.Lock()
+    apartment.closed = true
+    apartment.cond.Broadcast()
+    apartment.mu.Unlock()
+    <-apartment.done
+    return nil
+}
+
+func (apartment *NativeAutomationMTA) currentThread() bool {
+    if apartment == nil || apartment.threadID == 0 { return false }
+    threadID, _, _ := nativeCOMGetCurrentThreadID.Call()
+    return uint32(threadID) == apartment.threadID
+}
+
+func (apartment *NativeAutomationMTA) loop() {
+    runtime.LockOSThread()
+    defer runtime.UnlockOSThread()
+    defer close(apartment.done)
+    threadID, _, _ := nativeCOMGetCurrentThreadID.Call()
+    apartment.threadID = uint32(threadID)
+    hr, _, callErr := nativeCOMCoInitializeEx.Call(0, nativeCOMInitMultiThreaded)
+    if int32(uint32(hr)) < 0 {
+        apartment.ready <- fmt.Errorf("CoInitializeEx(COINIT_MULTITHREADED) failed: HRESULT %#x: %v", uint32(hr), callErr)
+        return
+    }
+    apartment.ready <- nil
+    defer nativeCOMCoUninitialize.Call()
+    for {
+        apartment.mu.Lock()
+        for len(apartment.queue) == 0 && !apartment.closed { apartment.cond.Wait() }
+        if len(apartment.queue) == 0 && apartment.closed { apartment.mu.Unlock(); return }
+        task := apartment.queue[0]
+        copy(apartment.queue, apartment.queue[1:])
+        apartment.queue[len(apartment.queue)-1] = nativeAutomationApartmentTask{}
+        apartment.queue = apartment.queue[:len(apartment.queue)-1]
+        apartment.mu.Unlock()
+        task.done <- runNativeAutomationApartmentTask(task.run)
+    }
+}
+
+func runNativeAutomationApartmentTask(fn func() error) (err error) {
+    defer func() {
+        if recovered := recover(); recovered != nil {
+            if cause, ok := recovered.(error); ok { err = fmt.Errorf("native Automation apartment task panicked: %w", cause) } else { err = fmt.Errorf("native Automation apartment task panicked: %v", recovered) }
+        }
+    }()
+    return fn()
+}
+
+var _ = unsafe.Pointer(nil)
