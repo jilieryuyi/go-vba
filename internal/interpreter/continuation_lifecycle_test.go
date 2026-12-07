@@ -34,6 +34,9 @@ func TestResumeContinuationErrorCloneOwnsRecoverySnapshots(t *testing.T) {
 	if cloned.cause != cause || cloned.line != original.line {
 		t.Fatal("clone did not preserve immutable error metadata")
 	}
+	if cloned.remaining[0] != original.remaining[0] {
+		t.Fatal("clone should preserve immutable AST node identity")
+	}
 
 	cloned.remaining[0] = retryStatement
 	if original.remaining[0] != remainingStatement {
@@ -56,11 +59,6 @@ func TestResumeContinuationErrorCloneOwnsRecoverySnapshots(t *testing.T) {
 		t.Fatal("With cell stack aliases the original")
 	}
 
-	// AST nodes themselves are intentionally shared: execution treats parsed
-	// syntax nodes as immutable, while only the owning slices are snapshotted.
-	if cloned.remaining[0] != retryStatement {
-		t.Fatal("unexpected AST node identity change")
-	}
 }
 
 func TestResumeContinuationErrorCloneHandlesNilReceiver(t *testing.T) {
