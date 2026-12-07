@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — Automation event ByRef rollback regression coverage
+
+- Added a shared operation log test proving multi-location write-back rollback is attempted in strict reverse order and includes the reference whose Write returned an error (because adapters may mutate before returning that error).
+- Added a failure-injection test proving rollback errors are retained alongside the original write-back error and identify the parameter whose restoration failed.
+- Tests: `TestAutomationEventWriteBackRollsBackFailedAndPriorWritesInReverseOrder`, `TestAutomationEventWriteBackReportsRollbackFailure`.
+- Commits: regression tests `d260d4fb`, ordered rollback assertion `894dae1b`, rollback-error assertion `81fd6a69`; devlog `dda264f6`; README index `84ead6ea`.
+- This is regression coverage of existing behavior, not a persistent rollback retry mechanism. A durable retry registry requires an explicit ownership/lifetime contract for external references; the current implementation reports incomplete rollback rather than claiming recovery.
+- No gofmt, Go tests, race tests, vet, or native Windows Automation tests were executed in this session.
+- Next: design a bounded, disposal-aware retry ownership contract for failed event write-back rollback, then test alias groups and adapters that mutate before returning errors.
+
+---
+
 ## 2026-12-07 continuation — typed-nil Automation DispatchReference guard
 
 - Added `isNilAutomationDispatchReference` to detect nil interfaces and typed-nil values across nil-capable Go kinds before invoking any adapter identity/read/write method.
