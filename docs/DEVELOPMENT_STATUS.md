@@ -16088,3 +16088,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The partial lease's first Release is also made to fail. The test verifies the failed obligation is exposed through `PendingObjectReferenceCleanup`, retry releases only that lease, and the earlier successful field lease is not released twice.
 - Test commit: `aaa74d4892d2e198c09d6b228e87d90f42856305` (initial test commit: `761a66897277569e4685c36bc2386dbfad408577`).
 - Validation is pending; no local Go test or gofmt execution is claimed.
+
+- CI observation for test commit `aaa74d4892d2e198c09d6b228e87d90f42856305`: [Actions run 47923185230](https://github.com/jilieryuyi/go-vba/actions/runs/47923185230) reports failure for both Go 1.23 and Windows native Automation jobs. The jobs response contains no steps or logs URL, so the failure cause is undiagnosed and this test is not considered validated.
