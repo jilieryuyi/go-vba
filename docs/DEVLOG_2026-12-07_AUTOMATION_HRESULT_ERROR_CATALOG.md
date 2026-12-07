@@ -46,3 +46,10 @@ GitHub Actions run `47784129490` (#13259) failed in both Go Test and Windows nat
 
 Added `TestHostAutomationErrorHandlerErrClearRetainsLastErrorDescription` to `internal/interpreter/host_member_test.go`. It exercises a host member returning `DISP_E_TYPEMISMATCH` under `On Error GoTo Handler`, verifies the handler sees VBA error 13 and its canonical description, then calls `Err.Clear`. The test requires `Err.Number` to become zero while the `Error()` function continues to expose the last error description, and confirms `Resume Next` reaches the following statement. This pins down the distinction between clearing the current Err object and retaining the last raised error description. Commit: `26026e9ee509f7c2922035cc40bd4c8f8cbdb838`.
 
+## Host HRESULT handler re-entry guard
+
+Added `TestHostAutomationErrorHandlerFailureDoesNotReenterHandler` to `internal/interpreter/host_member_test.go`. A host object raises a mapped Automation type mismatch; the configured VBA handler then fails with an unknown identifier. The test requires the handler's own failure to propagate as `ErrUnknownIdentifier`, rather than recursively re-entering the same handler. Commit: `f8c8a7c60a7e838f4e6d644f622c9af0e5e87655`.
+
+## CI result for handler re-entry guard
+
+GitHub Actions run `47784490319` (#13267) failed in both Go Test and Windows native Automation jobs. Step summaries returned an empty list and the log download endpoint returned BlobNotFound for both jobs. This is an infrastructure/log-retention retrieval failure from the available API, not evidence of a particular test failure. Failed-job rerun request: `{"success":true}`; this only confirms request acceptance. No local tests were run.
