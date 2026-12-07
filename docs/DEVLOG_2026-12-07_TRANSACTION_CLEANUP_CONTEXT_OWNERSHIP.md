@@ -10,7 +10,7 @@ EvaluationContext already owns retryable cleanup registries for Host leases, tem
 
 - Added `EvaluationContext.RetainHostArgumentTransactionCleanup(func() error)`. It queues the callback for context teardown and never invokes it inline.
 - Added a dedicated `pendingTransactionCleanup` registry. Close retries these obligations after Host lease release and before class termination or dependent object teardown. Failed callbacks remain registered; successful callbacks are removed.
-- The registration method rejects nil callbacks, completed contexts, and a context whose Close is currently active. A context that remains sealed after an earlier failed Close may accept additional obligations for the next Close retry.
+- The registration method rejects nil callbacks, completed contexts, and a context whose Close is currently active (the latter returns `ErrEvaluationContextCloseReentrant`). A context that remains sealed after an earlier failed Close may accept additional obligations for the next Close retry. EvaluationContext lifecycle methods remain serialized; the context is not goroutine-safe.
 - Context cleanup callback panics are converted to errors and the callback remains registered for a later retry.
 - Added `HostArgumentTransactionCleanupOwner` and `HostArgumentTransactionRejectedCleanupError.TransferCleanupTo`. A successful transfer makes manual RetryCleanup return `ErrHostArgumentTransactionCleanupTransferred`; the context callback becomes the sole supported retry path. Failed transfer leaves caller ownership unchanged.
 - The transfer callback and manual retry share the same mutex-protected error state, so the transaction handle cannot be closed concurrently through both paths.
@@ -45,3 +45,7 @@ The files and targeted tests are committed, but this session did not execute loc
 - Push workflow run `47724888970` was created for the handoff head and completed with failure for both Go 1.23 and Windows native Automation jobs.
 - Both jobs expose `steps: null`; downloading either job log returned GitHub storage `BlobNotFound` (404). The failure cause cannot be diagnosed from the available response.
 - No local Go formatting, compile, test, race, or vet command was run in this session. The new regressions are committed but remain unverified until an actual runner executes them.
+
+- Additional regression `TestEvaluationContextRejectsTransactionCleanupTransferDuringCloseCallback` distinguishes reentrant adoption from adoption after a completed Close.
+
+Latest CI observation: Actions run `47725013983` for commit `d6b56707` reports both Go 1.23 and Windows native Automation jobs as failure with `steps: null`. No job logs are available from the workflow job API. This does not establish a Go test failure or a pass; no local Go commands were executed.
