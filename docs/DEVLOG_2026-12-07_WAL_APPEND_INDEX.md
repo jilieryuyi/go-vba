@@ -68,3 +68,14 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Hardened v2 payload construction: when a previous checkpoint boundary is supplied, the builder now recomputes the digest of the corresponding prefix in the supplied complete history and rejects a well-formed but unrelated prior digest. Added a regression test for this case.
 - Kept the overlap verifier package-private because its payload type is intentionally internal.
 - Commits: `9b75c8b8` (prior-boundary verification), `fe112fa1` (test), `9d4c7769` / `e5a0e679` (internal verifier naming).
+
+
+## Follow-up: repeatable compact-baseline advancement
+
+- Added `ExtendHostArgumentTransactionRegistryWALBaseline`: it validates a contiguous tail against the existing compact state, applies the latest operation states, preserves the global high-watermark, and returns a deterministic compact baseline.
+- Added `BuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail`: it advances the prefix digest from the previously trusted baseline boundary and constructs the next v2 payload without requiring discarded historical entries. This is the required primitive for repeated compaction.
+- Added tests for valid Prepared → CommitDecided → Committed advancement, invalid transitions, and equivalence between incremental compaction and a full-history rebuild.
+- Fixed a visibility mismatch between the package-private overlap verifier and its tests.
+- Commits: `271cd0bb`, `3248d27e`, `b81e4164`, `e5cf2fa2`, `4d12c790`.
+- Important limitation: these are compact-state and digest-chain primitives only. They are not yet wired into `Open`, `replayAndRepairTail`, `Entries`, or a destructive compact-checkpoint operation. The existing v1 lifecycle remains active.
+- Tests remain unexecuted; latest Actions run `47720856255` had no allocated Linux or Windows runners.
