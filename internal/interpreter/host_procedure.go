@@ -320,7 +320,7 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 // Stage and Commit. Rollback uses a cancellation-detached context so a
 // canceled invocation can still discard staged writes before Close.
 func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx context.Context, moduleName, procedureName string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
-	return c.invokePublicProcedureWithHostArgumentsContext(ctx, "", moduleName, procedureName, supplied)
+	return c.invokePublicProcedureWithHostArgumentsContext(ctx, "", nil, moduleName, procedureName, supplied)
 }
 
 // InvokePublicProcedureWithHostArgumentsOperationContext invokes a Host ByRef
@@ -334,10 +334,22 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsOperationConte
 	if operationID == "" {
 		return runtime.Variant{}, cloneHostCallArguments(supplied), fmt.Errorf("%w: stable operation ID is required", ErrUnsupportedArgument)
 	}
-	return c.invokePublicProcedureWithHostArgumentsContext(ctx, operationID, moduleName, procedureName, supplied)
+	return c.InvokePublicProcedureWithHostArgumentsOperationMetadataContext(ctx, operationID, nil, moduleName, procedureName, supplied)
 }
 
-func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx context.Context, operationID, moduleName, procedureName string, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
+// InvokePublicProcedureWithHostArgumentsOperationMetadataContext binds
+// caller-defined canonical request metadata into the stable invocation
+// fingerprint. Metadata must be deterministic and should represent semantic
+// inputs not already covered by the procedure and Host location identities.
+func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsOperationMetadataContext(ctx context.Context, operationID string, metadata []byte, moduleName, procedureName string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	operationID = strings.TrimSpace(operationID)
+	if operationID == "" {
+		return runtime.Variant{}, cloneHostCallArguments(supplied), fmt.Errorf("%w: stable operation ID is required", ErrUnsupportedArgument)
+	}
+	return c.invokePublicProcedureWithHostArgumentsContext(ctx, operationID, metadata, moduleName, procedureName, supplied)
+}
+
+func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx context.Context, operationID string, metadata []byte, moduleName, procedureName string, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
 	if ctx == nil { ctx = context.Background() }
 	updated = cloneHostCallArguments(supplied)
 	if contextErr := ctx.Err(); contextErr != nil {
@@ -577,6 +589,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 			OperationKind: "vba-procedure-call",
 			ModuleName: normalizeIdentifier(moduleName),
 			ProcedureName: normalizeIdentifier(procedureName),
+			Metadata: append([]byte(nil), metadata...),
 		}
 	}
 	transactionScope, transactionBeginErr := beginHostArgumentTransaction(c, ctx, transactionDescriptors, operation)
