@@ -57,6 +57,10 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 func retryContextCleanup(release func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("context cleanup callback panicked: %w", cause)
+				return
+			}
 			err = fmt.Errorf("context cleanup callback panicked: %v", recovered)
 		}
 	}()
