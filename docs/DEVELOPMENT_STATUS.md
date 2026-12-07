@@ -9,6 +9,7 @@
 - This is connection-point plumbing only. A COM-callable IDispatch event sink, Invoke argument conversion, VBA WithEvents binding, and callback teardown are still pending.
 - Commits: marshal-data lifecycle fix `dca1bb14`; marshal lifecycle tests `6d39f3bc`; connection-point implementation `90fff062`; Advise race guard `0f420a4b`; test correction `6090a04b`; partial-failure cleanup `791199b7`; lookup rollback hardening `84705ac1`; apartment Advise entry points `336eeece`; connection-point tests `57ba9323`, `226723e4`; devlog `58613dfe`.
 - No local Windows test run or successful CI result is available. The prior workflow run `47802704088` failed in both jobs with no readable step logs; new commits require a fresh Windows CI validation.
+- CI follow-up on implementation commit `ac11c1e9`: run `47804455068` completed with both Windows native Automation and Go 1.23 test jobs failed. Job metadata again contains no steps or downloadable logs, so the failure cause remains unknown.
 - Next: implement the COM-callable event sink (IUnknown/IDispatch), safe event argument snapshots, and source-STA callback execution before connecting it to VBA `WithEvents`.
 
 ---
