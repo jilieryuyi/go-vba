@@ -5409,3 +5409,13 @@ Acceptance: Array element assignment and UDT field assignment follow the same co
 - [ ] Execute focused and full Go tests, race detector, vet, and Windows native Automation checks on CI runners.
 
 Acceptance: composite teardown is best-effort across siblings, preserves every failed cleanup obligation, and exposes joined errors for caller inspection.
+
+## 2026-12-08 continuation — concurrent teardown boundaries
+
+- [x] Hold an Array element Release callback open while attempting a competing `SetArrayAt`; require the in-progress sentinel and ensure close completes after release resumes.
+- [x] Repeat the same exclusion check for UDT field assignment through `SetField`.
+- [ ] Add race-detector coverage for shared Variant container copies and concurrent readers.
+- [ ] Verify reentrant callbacks cannot deadlock cleanup-state transitions.
+- [ ] Run focused tests, full suite, `go test -race`, and Windows native Automation CI.
+
+Acceptance: a container's active Close and a new mutation cannot overlap; the competing mutation fails deterministically without replacing or leaking the currently owned value.
