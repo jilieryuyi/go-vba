@@ -601,7 +601,7 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() (result erro
 			var decoded AutomationValue
 			if reference.base == AutomationVTDispatch { decoded = *reference.pendingDispatchValue } else { decoded = *reference.pendingValue }
 			converted, err := AutomationValueToVariant(decoded)
-			if err == nil { err = reference.writeback(converted) }
+			if err == nil { err = writeNativeAutomationByRefCallback(reference.writeback, converted) }
 			if err != nil {
 				writebackErr = errors.Join(writebackErr, fmt.Errorf("write back caller ByRef storage: %w", err))
 				continue
