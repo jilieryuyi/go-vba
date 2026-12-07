@@ -312,7 +312,17 @@ func nativeEventGetIDsOfNames(this, iid, names, count, lcid, dispids uintptr) ui
 			if offset == (1<<16)-1 { return nativeCOMDispEUnknownName }
 		}
 		name := strings.ToLower(string(utf16.Decode(units)))
-		id, ok := state.nameIDs[name]
+		var id int32
+		var ok bool
+		if len(state.members) != 0 && index > 0 {
+			member, exists := state.members[ids[0]]
+			if !exists { return nativeCOMDispEUnknownName }
+			for _, parameter := range member.Parameters {
+				if strings.EqualFold(parameter.Name, name) { id, ok = parameter.DISPID, true; break }
+			}
+		} else {
+			id, ok = state.nameIDs[name]
+		}
 		if !ok { return nativeCOMDispEUnknownName }
 		ids[index] = id
 	}
@@ -939,8 +949,6 @@ func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterf
 			key := strings.ToLower(parameterName)
 			if _, exists := parameterNames[key]; exists { return nil, fmt.Errorf("event %q has duplicate parameter name %q", name, parameterName) }
 			parameterNames[key] = struct{}{}
-			if _, exists := nameIDs[key]; exists { return nil, fmt.Errorf("duplicate dispinterface name %q", parameterName) }
-			nameIDs[key] = parameter.DISPID
 		}
 	}
 	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nameIDs, memberByID)
