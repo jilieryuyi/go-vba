@@ -1,3 +1,14 @@
+## Latest continuation — Resume retries only the failing statement within Host transaction
+
+- Added `TestHostTransactionCommitsAfterResumeRetriesOnlyFailingStatement` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Scenario: Host ByRef value starts at 10; VBA increments it, then a division by zero occurs. The error handler changes divisor to 2 and uses bare `Resume`.
+- Assertions: retry computes quotient 5; the preceding ByRef increment is not replayed (Host value remains 11, not 12); transaction commits once with no rollback; handler is inactive after recovery.
+- Commit: `1de39cb43b5cafaa6185bf080494ee72660272e6`.
+- Tests have not been executed; no CI result is available.
+- Next: add the complementary Resume Next case, checking that it skips the failing statement, preserves earlier mutation exactly once, and commits; then cover Resume label transfer under the same Host transaction.
+
+---
+
 ## Latest continuation — unhandled nested handler failure rolls back Host transaction
 
 - Added `TestHostTransactionRollsBackWhenNestedCalleeHandlerErrorIsUnhandled` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
