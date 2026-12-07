@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — WithEvents callback error state handoff
+
+- Updated both metadata-aware `AutomationEventSource` and legacy `EventSource` WithEvents callback paths to call the owning `EvaluationContext.recordRuntimeError` whenever the callback returns an error. The original error object is returned unchanged to the source, so typed `AutomationExceptionError` / EXCEPINFO causes remain discoverable by the native event sink.
+- Callback lease release remains deferred; stale/closed generations still return before entering VBA code. The change covers procedure errors, event argument binding failures, and synchronous ByRef write-back failures at the callback boundary.
+- Extended `TestAutomationEventByRefHandlerFailureDoesNotWriteBack` to verify `Err.Number` and `Err.Description` remain visible after the host callback returns the failure.
+- Commits: callback recording `ca9091be`; regression assertion `e1ff909b`; devlog `689024f1`; README index `668891bb`.
+- This is an interpreter error-state handoff, not a claim that an EvaluationContext supports concurrent arbitrary execution or that VBA `On Error` semantics were changed. Native apartment/thread affinity remains the source adapter's responsibility.
+- Validation remains pending; run the focused interpreter event tests plus Linux and Windows suites when GitHub Actions exposes actual steps/logs.
+- Next: add a Windows-independent test using a typed `AutomationExceptionError` from an Automation event callback and assert both `errors.As` preservation at the source boundary and the corresponding `Err` properties. Then audit COM event argument mapping: named DISPID assignment, optional/missing defaults, and the current typelib parameter DISPID synthesis (which must be checked against actual FUNCDESC metadata rather than inferred from ordinal positions).
+
+---
+
 ## 2026-12-07 continuation — Native Invoke and event EXCEPINFO integration
 
 - Connected Windows amd64 `InvokeNativeAutomationDispatch` failures to `NewAutomationExceptionHostError`; native EXCEPINFO now preserves WCode, SCODE, description, source, help file/context, original Invoke HRESULT, and raw `puArgErr` for `DISP_E_TYPEMISMATCH` / `DISP_E_PARAMNOTFOUND` only.
