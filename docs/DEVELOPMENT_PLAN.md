@@ -5228,3 +5228,6 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Preserve reverse-order compensation for failures that occur after external publication has begun.
 - [x] Add regression coverage proving a later cell-read failure causes zero caller writes and that restoring the cell permits a successful retry.
 - [ ] Run the portable runtime suite, race detector, and Windows/amd64 Automation tests on an allocated runner.
+
+
+- [x] Release already-converted object snapshots in reverse order if a later ByRef preparation step fails.
