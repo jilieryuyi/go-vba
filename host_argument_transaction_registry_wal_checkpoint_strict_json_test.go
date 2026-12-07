@@ -7,6 +7,7 @@ import (
 	"hash/crc32"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -133,5 +134,18 @@ func TestHostArgumentTransactionRegistryWALRejectsNonObjectJSONRoots(t *testing.
 				t.Fatalf("decoder accepted non-object JSON root %s", input)
 			}
 		})
+	}
+}
+
+
+func TestHostArgumentTransactionRegistryWALJSONNestingDepthLimit(t *testing.T) {
+	build := func(depth int) []byte {
+		return []byte("{" + "\"nested\":" + strings.Repeat("[", depth) + "0" + strings.Repeat("]", depth) + "}")
+	}
+	if err := validateUniqueWALSnapshotJSONKeys(build(hostArgumentTransactionRegistryWALJSONMaxDepth - 1)); err != nil {
+		t.Fatalf("maximum supported nesting rejected: %v", err)
+	}
+	if err := validateUniqueWALSnapshotJSONKeys(build(hostArgumentTransactionRegistryWALJSONMaxDepth)); err == nil {
+		t.Fatal("excessive WAL JSON nesting was accepted")
 	}
 }
