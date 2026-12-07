@@ -443,3 +443,50 @@ func TestAutomationDispatchReferenceSetCompensatesPartiallyFailedCurrentWrite(t 
 		t.Fatalf("failing reference writes = %d, want failed write and compensation", second.writes)
 	}
 }
+
+
+func TestBindAutomationDispatchReferencesRejectsExpiredReferenceBeforeSnapshot(t *testing.T) {
+	value := Long(7)
+	ref := &lifecycleAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity: "expired-before-bind", value: &value},
+		valid: false,
+	}
+	_, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "value", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err == nil || !strings.Contains(err.Error(), "reference is no longer valid") {
+		t.Fatalf("Bind error = %v, want expired-reference diagnostic", err)
+	}
+	if ref.reads != 0 {
+		t.Fatalf("expired reference was read %d times, want 0", ref.reads)
+	}
+}
+
+func TestAutomationDispatchReferenceSetRejectsReferenceExpiredAfterBind(t *testing.T) {
+	value := Long(7)
+	ref := &lifecycleAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity: "expires-after-bind", value: &value},
+		valid: true,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "value", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(99)}); err != nil {
+		t.Fatal(err)
+	}
+	ref.valid = false
+	if err := set.WriteBack(); err == nil || !strings.Contains(err.Error(), "reference is no longer valid") {
+		t.Fatalf("WriteBack error = %v, want expired-reference diagnostic", err)
+	}
+	if ref.writes != 0 {
+		t.Fatalf("expired reference received %d writes, want 0", ref.writes)
+	}
+	if got, _ := value.Int64(); got != 7 {
+		t.Fatalf("expired reference storage changed to %d, want 7", got)
+	}
+}
