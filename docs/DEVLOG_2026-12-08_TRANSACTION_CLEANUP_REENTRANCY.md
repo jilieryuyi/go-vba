@@ -226,3 +226,9 @@ Implementation: `18ee6da5`, `173396bf`, `51a95f8c`; tests: `9fa83a85`. CI valida
 The Windows native ByRef builder now validates the complete descriptor shape and supported base VARTYPE before reading the caller's reference. This prevents malformed descriptors from triggering host callbacks or snapshots before rejection. Initialized and uninitialized native allocation paths share the same validator. Added a Windows regression test asserting invalid descriptors do not read caller storage.
 
 Implementation: `caee4be5`; test: `2b24781f`. Windows-native execution remains pending runner allocation.
+
+## DECIMAL ByRef output initialization
+
+Fixed a width mismatch in pure [out] initialization: native VT_DECIMAL ByRef storage is a 16-byte DECIMAL structure, not an eight-byte scalar cell. InitializeOutput now clears all 16 bytes. Added a Windows regression test that seeds the entire structure and verifies full zeroing.
+
+Implementation: `94bc8cf1`; test: `463c5bf5`. Windows-native execution remains pending runner allocation.
