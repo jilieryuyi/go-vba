@@ -1230,3 +1230,54 @@ func TestHostSetterCleanupContinuesInReverseOrderAndRetriesOnlyFailedSnapshot(t 
 		t.Fatalf("Release/retry order = %s, want %s", got, want)
 	}
 }
+
+
+func TestHostMemberCallSupportsNestedReentryWithIndependentResultOwnership(t *testing.T) {
+	outerState := &environmentOwnedObjectState{}
+	innerState := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	outerArgument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&environmentOwnedObject{state: outerState}))
+	if err != nil {
+		t.Fatalf("clone outer argument: %v", err)
+	}
+	innerArgument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&environmentOwnedObject{state: innerState}))
+	if err != nil {
+		t.Fatalf("clone inner argument: %v", err)
+	}
+
+	result, err := ctx.invokeHostMemberCall([]runtime.Variant{outerArgument}, func() (runtime.Variant, error) {
+		return ctx.invokeHostMemberCall([]runtime.Variant{innerArgument}, func() (runtime.Variant, error) {
+			// The inner Host call returns an alias of its borrowed input. Its
+			// result must remain valid after both inner and outer cleanup.
+			return innerArgument, nil
+		})
+	})
+	if err != nil {
+		t.Fatalf("nested Host member call: %v", err)
+	}
+	if innerState.clones != 3 || innerState.releases != 2 {
+		t.Fatalf("inner ownership before consuming result: clones=%d releases=%d, want 3 and 2",
+			innerState.clones, innerState.releases)
+	}
+	if outerState.releases != 1 {
+		t.Fatalf("outer argument Releases = %d, want 1", outerState.releases)
+	}
+	if _, err := result.Object(); err != nil {
+		t.Fatalf("nested result invalid after outer cleanup: %v", err)
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(result); err != nil {
+		t.Fatalf("close nested result: %v", err)
+	}
+	if innerState.releases != 3 {
+		t.Fatalf("inner final Releases = %d, want 3", innerState.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if innerState.releases != 3 || outerState.releases != 1 {
+		t.Fatalf("ownership changed after context close: inner=%d outer=%d",
+			innerState.releases, outerState.releases)
+	}
+}
