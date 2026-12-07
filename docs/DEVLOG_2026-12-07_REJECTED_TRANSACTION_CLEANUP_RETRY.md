@@ -7,7 +7,7 @@
 - RetryCleanup serializes concurrent retries. It retains the handle after another failed Close, clears the retained handle after success, and makes subsequent calls no-ops so a successfully discharged obligation is not closed twice.
 - Close panics are converted into cleanup errors and retain the handle for a later retry.
 - Clarified the adapter contract: for a rejected idempotent Begin handle, a non-nil Close error must leave outstanding resources attached to the handle and permit a later Close retry. An adapter unable to guarantee this must not return a partial handle from idempotent Begin.
-- Added a regression test for first-Close failure, typed error discovery, errors.Is preservation, successful retry, and idempotent repeated retry.
+- Added regressions for first-Close failure, typed error discovery, errors.Is preservation, successful retry, idempotent repeated retry, and 32 concurrent RetryCleanup callers converging on exactly one successful Close retry.
 
 ## Commits
 
@@ -15,7 +15,7 @@
 - Synchronize error inspection: `236b6ef164350a90fe4eb343abb616634a95e113`
 - Retry regression test: `0967da9aaf52b3f0c331f0a99d8850886882fcff`
 - Test cleanup: `8305413c0aa5cac86b66c26f0ed938c6ac971c7f`
-- Public Close contract: `005c5745e5328b5645cfbb726df701cb1746e34a`
+- Public Close contract: `005c5745e5328b5645cfbb726df701cb1746e34a`\n- Concurrent retry regression: `2a7dc13e3b742b80f5cf0b611c1f84258358f4da`
 
 ## Caller contract
 
