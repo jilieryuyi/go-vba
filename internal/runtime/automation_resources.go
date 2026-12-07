@@ -367,20 +367,46 @@ func (s *AutomationResourceScope) WaitForClose() error {
 	return err
 }
 
+// AutomationResourceCleanupPanicError preserves the value passed to panic
+// by a native cleanup callback. It unwraps to the stable classification
+// sentinel and, when applicable, the original error-valued panic cause.
+type AutomationResourceCleanupPanicError struct {
+	Value any
+}
+
+func (err *AutomationResourceCleanupPanicError) Error() string {
+	if err == nil {
+		return ErrAutomationResourceCleanupPanicked.Error()
+	}
+	return fmt.Sprintf("%s: %v", ErrAutomationResourceCleanupPanicked, err.Value)
+}
+
+func (err *AutomationResourceCleanupPanicError) Unwrap() []error {
+	if err == nil {
+		return []error{ErrAutomationResourceCleanupPanicked}
+	}
+	causes := []error{ErrAutomationResourceCleanupPanicked}
+	if cause, ok := err.Value.(error); ok && cause != nil {
+		causes = append(causes, cause)
+	}
+	return causes
+}
+
 // runAutomationResourceCleanup turns a panicking native cleanup callback
 // into a retryable error. AutomationResource.Close must always leave its
 // in-flight state before returning to its owner.
 func runAutomationResourceCleanup(cleanup func() error) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = errors.Join(ErrAutomationResourceCleanupPanicked, cause)
-			} else {
-				err = fmt.Errorf("%w: %v", ErrAutomationResourceCleanupPanicked, recovered)
-			}
+		if !completed {
+			// recover may return nil for panic(nil) when GODEBUG=panicnil=1.
+			// The completion flag, not the recovered payload, identifies panic.
+			err = &AutomationResourceCleanupPanicError{Value: recover()}
 		}
 	}()
-	return cleanup()
+	err = cleanup()
+	completed = true
+	return err
 }
 // Close discharges this resource's cleanup obligation. A failed cleanup
 // remains pending and may be retried; successful cleanup runs exactly once.
