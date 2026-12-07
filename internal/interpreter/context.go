@@ -1442,7 +1442,7 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 		declaredObjectType:     declaration.Type.Name,
 		declaredObjectIdentity: c.declaredObjectIdentity(declaration.Type),
 		ownerEnvironment:       environment,
-		ownsObjectReferences:  true,
+		ownsObjectReferences:   true,
 	}
 	cell.readValue = func() (runtime.Variant, error) {
 		if cell.value.Kind() == runtime.NothingKind {
