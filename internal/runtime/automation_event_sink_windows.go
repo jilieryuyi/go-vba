@@ -313,18 +313,12 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 	case AutomationVTArray | AutomationVTVariant:
 		arrayPointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
 		scope := &AutomationResourceScope{}
-		array, err := automationValueFromNativeSafeArray(arrayPointer, scope)
-		if err != nil {
-			if closeErr := scope.Close(); closeErr != nil { return Variant{}, errors.Join(err, closeErr) }
-			return Variant{}, err
-		}
-		converted, err := AutomationValueToVariant(array)
-		if err != nil {
-			if closeErr := scope.Close(); closeErr != nil { return Variant{}, errors.Join(err, closeErr) }
-			return Variant{}, err
-		}
+		// Retain the scope before decoding so partially acquired interface
+		// references remain reachable if an element fails to decode.
 		reference.scopes = append(reference.scopes, scope)
-		return converted, nil
+		array, err := automationValueFromNativeSafeArray(arrayPointer, scope)
+		if err != nil { return Variant{}, err }
+		return AutomationValueToVariant(array)
 	case AutomationVTVariant:
 		argument, err := copyNativeAutomationEventArgument(reference.pointer)
 		if err != nil { return Variant{}, err }
