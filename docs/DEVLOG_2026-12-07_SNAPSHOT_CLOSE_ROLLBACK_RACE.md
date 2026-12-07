@@ -40,3 +40,10 @@ Additional commits: helper implementation `10173960b4d49c1429feb7b17690069200e13
 Added two focused regressions for late queue registration during `EvaluationContext.Close`: Variant cleanup callback -> pending Variant cleanup, and procedure-frame cleanup callback -> pending frame cleanup. Both assert retryable sealed state after the first Close and exactly-once discharge after the second. This validates the shared detached-batch + final-obligation-guard behavior at the actual interpreter integration boundary; no production change was required.
 
 Test commit: `7eb95b3158f60925cf72c30cf4690e6e8e2630b0`. CI failed jobs were re-run after this commit; runner execution remains to be confirmed.
+
+
+## Environment teardown reentrancy follow-up
+
+The ownership audit found a real reentrancy hole in `Environment.Close`: unlike the EvaluationContext and Automation owner teardown guards, it marked the scope closed but did not mark teardown in progress. A host Release callback could recursively enter Close and revisit the same variable ownership graph. Added an explicit in-progress state and deterministic `ErrEnvironmentClosing` rejection for recursive entry. Later calls remain allowed after the outer pass exits, preserving retry after partial Release failures.
+
+Regression `TestEnvironmentCloseRejectsReentrantCloseFromReleaseCallback` checks the nested sentinel, exactly-once Release, final lifecycle flags, and idempotent subsequent Close. Commits: `a32aeb0dd8acb9239108d4214491cb2624858269`, `365fe73f6cedda123f581ef49e004841499a62a3`.
