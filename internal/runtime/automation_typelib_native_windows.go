@@ -964,7 +964,8 @@ func (info *NativeAutomationTypeInfo) PortableVariables() ([]typelib.Variable, e
 func nativeAutomationTypeKind(kind int32) typelib.TypeKind {
 	switch kind {
 	case 0: return typelib.KindEnum
-	case 1, 7: return typelib.KindRecord
+	case 1: return typelib.KindRecord
+	case 7: return typelib.KindUnion
 	case 2: return typelib.KindModule
 	case 3: return typelib.KindInterface
 	case 4: return typelib.KindDispatch
