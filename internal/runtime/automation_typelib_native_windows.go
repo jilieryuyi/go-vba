@@ -3,7 +3,13 @@
 package runtime
 
 import (
+	"encoding/binary"
 	"errors"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 	"fmt"
 	"runtime"
 	"sync"
@@ -217,6 +223,269 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 	nativeAutomationFreeBSTR(name)
 	nativeAutomationFreeBSTR(documentation)
 	nativeAutomationFreeBSTR(helpFile)
+	return result, nil
+}
+
+
+// NativeAutomationParameterMetadata is a copied FUNCDESC parameter summary.
+type NativeAutomationParameterMetadata struct {
+	Name string
+	VARTYPE uint16
+	Flags uint16
+	HasDefault bool
+	Default *typelib.AutomationValue
+}
+
+// NativeAutomationFunctionMetadata is a copied FUNCDESC summary. It contains
+// no pointers into the COM-owned descriptor.
+type NativeAutomationFunctionMetadata struct {
+	Name string
+	HelpString string
+	MemberID int32
+	FunctionKind int16
+	InvokeKind int16
+	CallingConvention int16
+	FunctionFlags uint16
+	OptionalParameterCount int16
+	VTableOffset int16
+	ReturnVARTYPE uint16
+	Parameters []NativeAutomationParameterMetadata
+}
+
+type nativeAutomationTypeDescLayout struct {
+	Union uintptr
+	VARTYPE uint16
+	_ [6]byte
+}
+
+type nativeAutomationParamDescLayout struct {
+	Extra uintptr
+	Flags uint16
+	_ [6]byte
+}
+
+type nativeAutomationElemDescLayout struct {
+	Type nativeAutomationTypeDescLayout
+	Param nativeAutomationParamDescLayout
+}
+
+type nativeAutomationFuncDescLayout struct {
+	MemberID int32
+	_ uint32
+	SCodes uintptr
+	Return nativeAutomationElemDescLayout
+	ParameterCount int16
+	OptionalParameterCount int16
+	VTableOffset int16
+	SCodesCount int16
+	Parameters uintptr
+	FunctionFlags uint16
+	_2 [6]byte
+}
+
+type nativeAutomationVariantLayout struct {
+	VARTYPE uint16
+	Reserved [3]uint16
+	Data [16]byte
+}
+
+type nativeAutomationParamDescExLayout struct {
+	Size uint32
+	_ uint32
+	Default nativeAutomationVariantLayout
+}
+
+func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typelib.AutomationValue, error) {
+	const (
+		vtEmpty = 0
+		vtNull = 1
+		vtI2 = 2
+		vtI4 = 3
+		vtR4 = 4
+		vtR8 = 5
+		vtCurrency = 6
+		vtDate = 7
+		vtBSTR = 8
+		vtError = 10
+		vtBool = 11
+		vtI1 = 16
+		vtUI1 = 17
+		vtUI2 = 18
+		vtUI4 = 19
+		vtI8 = 20
+		vtUI8 = 21
+		vtInt = 22
+		vtUInt = 23
+		vtByRef = 0x4000
+		vtArray = 0x2000
+	)
+	vt := value.VARTYPE
+	if vt&(vtByRef|vtArray) != 0 {
+		return typelib.AutomationValue{}, fmt.Errorf("default VARIANT VARTYPE 0x%04X uses BYREF/ARRAY and is not a scalar default", vt)
+	}
+	data := value.Data[:]
+	switch vt {
+	case vtEmpty:
+		return typelib.AutomationValue{Kind: typelib.VariantEmpty}, nil
+	case vtNull:
+		return typelib.AutomationValue{Kind: typelib.VariantNull}, nil
+	case vtI1:
+		return typelib.AutomationValue{Kind: typelib.VariantI1, Int64: int64(int8(data[0]))}, nil
+	case vtUI1:
+		return typelib.AutomationValue{Kind: typelib.VariantUI1, Uint64: uint64(data[0])}, nil
+	case vtI2:
+		n := int16(binary.LittleEndian.Uint16(data))
+		return typelib.AutomationValue{Kind: typelib.VariantI2, Int64: int64(n)}, nil
+	case vtUI2:
+		return typelib.AutomationValue{Kind: typelib.VariantUI2, Uint64: uint64(binary.LittleEndian.Uint16(data))}, nil
+	case vtI4, vtInt:
+		n := int32(binary.LittleEndian.Uint32(data))
+		return typelib.AutomationValue{Kind: typelib.VariantI4, Int64: int64(n)}, nil
+	case vtUI4, vtUInt:
+		return typelib.AutomationValue{Kind: typelib.VariantUI4, Uint64: uint64(binary.LittleEndian.Uint32(data))}, nil
+	case vtI8:
+		n := int64(binary.LittleEndian.Uint64(data))
+		return typelib.AutomationValue{Kind: typelib.VariantI8, Int64: n}, nil
+	case vtUI8:
+		return typelib.AutomationValue{Kind: typelib.VariantUI8, Uint64: binary.LittleEndian.Uint64(data)}, nil
+	case vtR4:
+		n := math.Float32frombits(binary.LittleEndian.Uint32(data))
+		return typelib.AutomationValue{Kind: typelib.VariantR4, Float64: float64(n)}, nil
+	case vtR8, vtDate:
+		n := math.Float64frombits(binary.LittleEndian.Uint64(data))
+		kind := typelib.VariantR8
+		if vt == vtDate { kind = typelib.VariantDate }
+		return typelib.AutomationValue{Kind: kind, Float64: n}, nil
+	case vtBool:
+		n := int16(binary.LittleEndian.Uint16(data))
+		return typelib.AutomationValue{Kind: typelib.VariantBool, Bool: n != 0}, nil
+	case vtBSTR:
+		pointer := uintptr(binary.LittleEndian.Uint64(data))
+		return typelib.AutomationValue{Kind: typelib.VariantBSTR, Text: nativeAutomationCopyBSTR(pointer)}, nil
+	case vtError:
+		n := int32(binary.LittleEndian.Uint32(data))
+		if uint32(n) == 0x80020004 {
+			return typelib.AutomationValue{Kind: typelib.VariantMissing}, nil
+		}
+		return typelib.AutomationValue{Kind: typelib.VariantError, ErrorCode: n}, nil
+	case vtCurrency:
+		n := int64(binary.LittleEndian.Uint64(data))
+		whole := n / 10000
+		fraction := n % 10000
+		if fraction < 0 { fraction = -fraction }
+		text := strconv.FormatInt(whole, 10) + "." + fmt.Sprintf("%04d", fraction)
+		if n < 0 && whole == 0 { text = "-" + text }
+		return typelib.AutomationValue{Kind: typelib.VariantCurrency, Text: text}, nil
+	default:
+		return typelib.AutomationValue{}, fmt.Errorf("unsupported default VARIANT VARTYPE 0x%04X", vt)
+	}
+}
+
+func nativeAutomationInvokeKind(value int16) int16 { return value }
+
+// Functions reads all FUNCDESC entries and copies names, flags, VARTYPEs and
+// supported scalar PARAMDESCEX defaults before releasing each descriptor.
+func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMetadata, error) {
+	if info == nil { return nil, errors.New("ITypeInfo is nil") }
+	info.mu.Lock()
+	defer info.mu.Unlock()
+	if info.pointer == 0 { return nil, errors.New("ITypeInfo is closed") }
+	pointer := info.pointer
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
+	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
+	var attrPointer uintptr
+	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
+	if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
+	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
+	functionCount := attr.FunctionCount
+	syscall.SyscallN(releaseAttr, pointer, attrPointer)
+
+	getFuncDesc := *(*uintptr)(unsafe.Pointer(vtable + 5*unsafe.Sizeof(uintptr(0))))
+	releaseFuncDesc := *(*uintptr)(unsafe.Pointer(vtable + 20*unsafe.Sizeof(uintptr(0))))
+	getNames := *(*uintptr)(unsafe.Pointer(vtable + 7*unsafe.Sizeof(uintptr(0))))
+	getDocumentation := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
+	result := make([]NativeAutomationFunctionMetadata, 0, functionCount)
+	for index := uint16(0); index < functionCount; index++ {
+		var descPointer uintptr
+		hr, _, _ = syscall.SyscallN(getFuncDesc, pointer, uintptr(index), uintptr(unsafe.Pointer(&descPointer)))
+		if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d) failed: HRESULT 0x%08X", index, uint32(hr)) }
+		if descPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetFuncDesc(%d) returned nil FUNCDESC", index) }
+		desc := *(*nativeAutomationFuncDescLayout)(unsafe.Pointer(descPointer))
+		if desc.ParameterCount < 0 || desc.ParameterCount > 4096 {
+			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+			return nil, fmt.Errorf("FUNCDESC %d has invalid parameter count %d", index, desc.ParameterCount)
+		}
+		entry := NativeAutomationFunctionMetadata{
+			MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
+			InvokeKind: desc.InvokeKind, CallingConvention: desc.CallingConvention,
+			FunctionFlags: desc.FunctionFlags,
+			OptionalParameterCount: desc.OptionalParameterCount,
+			VTableOffset: desc.VTableOffset,
+			ReturnVARTYPE: desc.Return.Type.VARTYPE,
+		}
+		if desc.ParameterCount > 0 && desc.Parameters == 0 {
+			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+			return nil, fmt.Errorf("FUNCDESC %d has parameters but a nil ELEMDESC array", index)
+		}
+		params := unsafe.Slice((*nativeAutomationElemDescLayout)(unsafe.Pointer(desc.Parameters)), int(desc.ParameterCount))
+		entry.Parameters = make([]NativeAutomationParameterMetadata, len(params))
+		for paramIndex, param := range params {
+			p := NativeAutomationParameterMetadata{Name: fmt.Sprintf("arg%d", paramIndex+1), VARTYPE: param.Type.VARTYPE, Flags: param.Param.Flags}
+			if param.Param.Flags&0x20 != 0 {
+				if param.Param.Extra == 0 {
+					syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+					return nil, fmt.Errorf("FUNCDESC %d parameter %d advertises a default but has nil PARAMDESCEX", index, paramIndex)
+				}
+				extra := *(*nativeAutomationParamDescExLayout)(unsafe.Pointer(param.Param.Extra))
+				if extra.Size < uint32(unsafe.Sizeof(nativeAutomationParamDescExLayout{})) {
+					syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+					return nil, fmt.Errorf("FUNCDESC %d parameter %d has truncated PARAMDESCEX (%d bytes)", index, paramIndex, extra.Size)
+				}
+				defaultValue, decodeErr := nativeAutomationVariantDefault(extra.Default)
+				if decodeErr != nil {
+					syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+					return nil, fmt.Errorf("FUNCDESC %d parameter %d default: %w", index, paramIndex, decodeErr)
+				}
+				p.HasDefault = true
+				p.Default = &defaultValue
+			}
+			entry.Parameters[paramIndex] = p
+		}
+
+		nameCapacity := int(desc.ParameterCount) + 1
+		namePointers := make([]uintptr, nameCapacity)
+		var namesReturned uint32
+		hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
+			uintptr(unsafe.Pointer(&namePointers[0])), uintptr(nameCapacity), uintptr(unsafe.Pointer(&namesReturned)))
+		if int32(hr) >= 0 {
+			count := int(namesReturned)
+			if count > len(namePointers) { count = len(namePointers) }
+			if count > 0 { entry.Name = nativeAutomationCopyBSTR(namePointers[0]) }
+			for i := 1; i < count && i <= len(entry.Parameters); i++ {
+				entry.Parameters[i-1].Name = nativeAutomationCopyBSTR(namePointers[i])
+			}
+		}
+		for _, bstr := range namePointers { nativeAutomationFreeBSTR(bstr) }
+		if entry.Name == "" { entry.Name = fmt.Sprintf("member_%d", desc.MemberID) }
+
+		var memberName, help, helpFile uintptr
+		var helpContext uint32
+		hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
+			uintptr(unsafe.Pointer(&memberName)), uintptr(unsafe.Pointer(&help)),
+			uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
+		if int32(hr) >= 0 {
+			if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
+			entry.HelpString = nativeAutomationCopyBSTR(help)
+		}
+		nativeAutomationFreeBSTR(memberName)
+		nativeAutomationFreeBSTR(help)
+		nativeAutomationFreeBSTR(helpFile)
+		syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+		result = append(result, entry)
+	}
+	runtime.KeepAlive(info)
 	return result, nil
 }
 
