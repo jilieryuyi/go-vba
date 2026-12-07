@@ -14989,3 +14989,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added focused regressions for both panic and ordinary error returns; they assert the callback observes the incremented depth and the original depth is restored afterward.
 - Commits: runtime fix `ab03fe22`; tests `a2831efc`.
 - Validation is pending. No local `gofmt`, `go test`, race, or vet result is claimed; recent Actions runs have not exposed executable job steps.
+
+
+## 2026-12-07 — Reentrant clone-cleanup queue and panic-safe retry
+
+- Fixed both Environment-level and variable-level pending clone-cleanup drains to detach the active batch before invoking Host Release callbacks. Reentrant obligations are retained and older failed entries remain ahead of newly registered work.
+- Added a safe retry boundary in the interpreter so a panicking Host Release is surfaced as a retryable cleanup error rather than aborting the remaining teardown path.
+- Hardened `runtime.PendingObjectReferenceCleanup.Retry`: if a Release callback panics, the complete detached batch is restored and the retry-in-progress flag is cleared before the panic propagates. Already released leaves are safe to revisit because owned-leaf close state is idempotent.
+- Added regressions for reentrant Environment.Close registration and for retrying a pending runtime cleanup after a Release panic.
+- Commits: interpreter fix `bbc2a6e0`; interpreter regression `fa260949`; runtime fix `4b072f6a`; runtime regression `91cf4712`.
+- Validation remains pending; no local Go test, formatting, race, or vet pass is claimed.
