@@ -4918,3 +4918,13 @@ Acceptance: concurrent subscription changes cannot race with listener snapshots;
 - [x] Invoke unsubscribe callbacks outside the event-state mutex and after the relationship snapshot has been detached.
 - [x] Add regression tests for repeated detach, generation invalidation, and concurrent generation checks versus teardown.
 - [ ] Execute focused Interpreter tests and race detector on an available CI runner.
+
+
+## 2026-12-07 continuation — Active WithEvents callback leases
+
+- [x] Atomically admit callbacks only while their event source and generation remain active.
+- [x] Track active WithEvents callbacks across handler execution and Automation ByRef write-back.
+- [x] Close callback admission during teardown and defer field/environment cleanup while admitted callbacks remain active.
+- [x] Return a retryable disposal error rather than releasing state still in use by a callback.
+- [x] Add regression tests for disposal retry after callback completion and rejection after detach.
+- [ ] Run focused Interpreter tests and race detector on an available CI runner.
