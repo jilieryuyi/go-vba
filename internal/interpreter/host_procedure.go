@@ -552,12 +552,21 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 		}
 	}
 
-	transactionScope, transactionBeginErr := beginHostArgumentTransaction(ctx, transactionDescriptors)
+	transactionScope, transactionBeginErr := beginHostArgumentTransaction(c, ctx, transactionDescriptors)
 	if transactionBeginErr != nil {
 		return runtime.Variant{}, updated, transactionBeginErr
 	}
 	if transactionScope != nil {
-		defer func() { err = transactionScope.finish(err) }()
+		defer func() {
+			err = transactionScope.finish(err)
+			if cleanup := transactionScope.retryCloseAfterFailure(); cleanup != nil {
+				if retainErr := c.RetainHostArgumentTransactionCleanup(cleanup); retainErr != nil {
+					err = errors.Join(err, fmt.Errorf("retain failed Host transaction Close: %w", retainErr))
+				} else {
+					transactionScope.closeRetryRegistered = true
+				}
+			}
+		}()
 	}
 
 	type hostStage struct {
