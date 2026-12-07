@@ -1,3 +1,10 @@
+## 2026-12-07 — Cell Write and cross-Cell reentrancy
+
+- [x] Add a same-Cell `Write`-during-Release regression test; assert value publication, version, and cleanup queue.
+- [x] Add cross-Cell cyclic Close callback coverage; assert no deadlock and both Cells drain.
+- [ ] Add deterministic active-snapshot completion versus Close tests, including deferred Release failure retention.
+- [ ] Execute focused, full, race, vet, and Windows native Automation suites on actual runners.
+
 ## 2026-12-07 — Reentrant Cell.Close queue draining
 
 - [x] Drain newly queued owner/scope cleanup batches when a Release callback re-enters `AutomationOwnedReferenceCell.Close` during an active cleanup pass.
