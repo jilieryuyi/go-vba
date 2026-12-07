@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 type panickingInterpreterStringer struct{}
@@ -109,5 +111,71 @@ func TestInterpreterCallbackPanicErrorFormatsNilPayload(t *testing.T) {
 	err := interpreterCallbackPanic("host callback panicked", nil)
 	if message := err.Error(); !strings.Contains(message, "<nil>") {
 		t.Fatalf("panic diagnostic = %q, want explicit nil payload", message)
+	}
+}
+
+type panicNilCloneObject struct{}
+
+func (panicNilCloneObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	panic(nil)
+}
+
+type panicNilReleaseObject struct{}
+
+func (panicNilReleaseObject) Close() error {
+	panic(nil)
+}
+
+func TestObjectReferenceCallbacksContainPanicNil(t *testing.T) {
+	_, cloneErr := cloneOwnedObjectReferencesSafely(runtime.ObjectValue(panicNilCloneObject{}))
+	var clonePanic *InterpreterCallbackPanicError
+	if !errors.As(cloneErr, &clonePanic) {
+		t.Fatalf("clone error = %T (%v), want InterpreterCallbackPanicError", cloneErr, cloneErr)
+	}
+	if clonePanic.Operation != "COM object AddRef callback panicked" {
+		t.Fatalf("clone panic operation = %q", clonePanic.Operation)
+	}
+
+	releaseErr := closeOwnedObjectReferencesSafely(runtime.ObjectValue(panicNilReleaseObject{}))
+	var releasePanic *InterpreterCallbackPanicError
+	if !errors.As(releaseErr, &releasePanic) {
+		t.Fatalf("release error = %T (%v), want InterpreterCallbackPanicError", releaseErr, releaseErr)
+	}
+	if releasePanic.Operation != "COM object Release callback panicked" {
+		t.Fatalf("release panic operation = %q", releasePanic.Operation)
+	}
+}
+
+func TestObjectReferenceCallbacksContainPanicNilWithPanicNilCompatibility(t *testing.T) {
+	const helperEnv = "GOVBA_OBJECT_REFERENCE_PANICNIL_HELPER"
+	if os.Getenv(helperEnv) == "1" {
+		_, cloneErr := cloneOwnedObjectReferencesSafely(runtime.ObjectValue(panicNilCloneObject{}))
+		var clonePanic *InterpreterCallbackPanicError
+		if !errors.As(cloneErr, &clonePanic) {
+			t.Fatalf("clone error = %T (%v), want InterpreterCallbackPanicError", cloneErr, cloneErr)
+		}
+		releaseErr := closeOwnedObjectReferencesSafely(runtime.ObjectValue(panicNilReleaseObject{}))
+		var releasePanic *InterpreterCallbackPanicError
+		if !errors.As(releaseErr, &releasePanic) {
+			t.Fatalf("release error = %T (%v), want InterpreterCallbackPanicError", releaseErr, releaseErr)
+		}
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestObjectReferenceCallbacksContainPanicNilWithPanicNilCompatibility$")
+	env := os.Environ()
+	found := false
+	for i, entry := range env {
+		if strings.HasPrefix(entry, "GODEBUG=") {
+			env[i] = "GODEBUG=panicnil=1"
+			found = true
+			break
+		}
+	}
+	if !found {
+		env = append(env, "GODEBUG=panicnil=1")
+	}
+	cmd.Env = append(env, helperEnv+"=1")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("panicnil compatibility subprocess failed: %v\\n%s", err, output)
 	}
 }
