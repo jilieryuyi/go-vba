@@ -603,13 +603,17 @@ func (tx *AutomationOwnedReferenceTransaction) detachPrivateOwnersLocked() []*Au
 		if _, ok := seen[cell]; !ok { cells = append(cells, cell) }
 	}
 	sortAutomationOwnedReferenceCells(cells)
-	for _, cell := range cells {
-		if owner := tx.staged[cell]; owner != nil { owners = append(owners, owner) }
-		delete(tx.staged, cell)
-	}
+	// Snapshots were acquired at transaction begin; staged owners were
+	// acquired later. Store them in acquisition order so closeOwners can
+	// release the complete list in reverse order (staged first, snapshots
+	// second), independent of map iteration.
 	for _, cell := range cells {
 		if snapshot := tx.snapshots[cell]; snapshot.owner != nil { owners = append(owners, snapshot.owner) }
 		delete(tx.snapshots, cell)
+	}
+	for _, cell := range cells {
+		if owner := tx.staged[cell]; owner != nil { owners = append(owners, owner) }
+		delete(tx.staged, cell)
 	}
 	return owners
 }
