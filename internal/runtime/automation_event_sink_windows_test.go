@@ -209,7 +209,7 @@ func TestNativeAutomationEventSinkByRefBooleanWritesBackBeforeInvokeReturns(t *t
 }
 
 func TestNativeAutomationEventSinkByRefBSTRReadsAndWritesBack(t *testing.T) {
-	initial, err := AllocNativeAutomationBSTR(NewAutomationBSTR("before"))
+	initial, err := AllocNativeAutomationBSTR(NewAutomationBSTR("be\x00fore"))
 	if err != nil { t.Fatal(err) }
 	callerBSTR, err := initial.TransferToVariant()
 	if err != nil { t.Fatal(err) }
@@ -225,8 +225,8 @@ func TestNativeAutomationEventSinkByRefBSTRReadsAndWritesBack(t *testing.T) {
 		if !argument.ByReference || argument.Reference == nil { t.Fatal("expected BSTR ByRef reference") }
 		text, err := argument.Value.Text()
 		if err != nil { return err }
-		if text != "before" { t.Fatalf("initial BSTR=%q want=before", text) }
-		return argument.Reference.Write(String("after"))
+		if text != "be\x00fore" { t.Fatalf("initial BSTR=%q want embedded-NUL payload", text) }
+		return argument.Reference.Write(String("after\x00tail"))
 	})
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
@@ -242,8 +242,8 @@ func TestNativeAutomationEventSinkByRefBSTRReadsAndWritesBack(t *testing.T) {
 	length, _, _ := nativeEventSysStringLen.Call(callerBSTR)
 	units := make([]uint16, int(length))
 	if length != 0 { copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(callerBSTR)), int(length))) }
-	if got := (AutomationBSTR{Units: units}).String(); got != "after" {
-		t.Fatalf("caller BSTR=%q want=after", got)
+	if got := (AutomationBSTR{Units: units}).String(); got != "after\x00tail" {
+		t.Fatalf("caller BSTR=%q want embedded-NUL payload", got)
 	}
 }
 
