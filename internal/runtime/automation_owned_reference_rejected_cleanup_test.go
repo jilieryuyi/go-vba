@@ -1261,3 +1261,46 @@ func TestAutomationOwnedReferenceCellsCrossCloseReentryCompletes(t *testing.T) {
 	if err := cellA.Close(); err != nil { t.Fatalf("idempotent close A: %v", err) }
 	if err := cellB.Close(); err != nil { t.Fatalf("idempotent close B: %v", err) }
 }
+
+
+func TestAutomationOwnedValueCloseWaitsForLastSnapshotAndRetriesRelease(t *testing.T) {
+	calls := 0
+	scope := &AutomationResourceScope{}
+	resource, err := scope.Own(func() error {
+		calls++
+		if calls == 1 { return fmt.Errorf("transient Release failure") }
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	owner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)},
+		cleanup: scope,
+		resources: []*AutomationResource{resource},
+	}
+	first, err := owner.beginSnapshot()
+	if err != nil { t.Fatalf("first beginSnapshot: %v", err) }
+	second, err := owner.beginSnapshot()
+	if err != nil { t.Fatalf("second beginSnapshot: %v", err) }
+	if err := owner.Close(); err != nil { t.Fatalf("Close with active snapshots: %v", err) }
+	if calls != 0 { t.Fatalf("Release calls before snapshots finish = %d, want 0", calls) }
+	if err := owner.finishSnapshot(); err != nil { t.Fatalf("finish first snapshot: %v", err) }
+	if calls != 0 { t.Fatalf("Release calls before last snapshot = %d, want 0", calls) }
+	if err := owner.finishSnapshot(); err == nil { t.Fatal("last finishSnapshot succeeded despite injected Release failure") }
+	if calls != 1 { t.Fatalf("Release calls after last snapshot = %d, want 1", calls) }
+	owner.mu.Lock()
+	pending := len(owner.pendingCleanup)
+	active := owner.activeSnapshots
+	closed := owner.closed
+	owner.mu.Unlock()
+	if pending != 1 || active != 0 || !closed { t.Fatalf("owner state after failed final release: pending=%d active=%d closed=%v", pending, active, closed) }
+	if resource.isDone() { t.Fatal("resource unexpectedly marked done after failed Release") }
+	if err := owner.RetryPendingCleanup(); err != nil { t.Fatalf("RetryPendingCleanup: %v", err) }
+	if calls != 2 { t.Fatalf("Release calls after retry = %d, want 2", calls) }
+	if !resource.isDone() { t.Fatal("resource was not discharged by retry") }
+	owner.mu.Lock()
+	pending = len(owner.pendingCleanup)
+	owner.mu.Unlock()
+	if pending != 0 { t.Fatalf("pending cleanup after retry = %d, want 0", pending) }
+	if err := CloseOwnedAutomationValue(first); err != nil { t.Fatalf("close first snapshot value: %v", err) }
+	if err := CloseOwnedAutomationValue(second); err != nil { t.Fatalf("close second snapshot value: %v", err) }
+}
