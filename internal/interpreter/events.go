@@ -681,6 +681,11 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 		if isNilAutomationDispatchReference(reference) {
 			return fmt.Errorf("WithEvents %s.%s ByRef parameter %s has a nil Automation reference", fieldName, eventName, parameter.Name)
 		}
+		if lifecycle, ok := reference.(runtime.DispatchReferenceLifecycle); ok {
+			if err := lifecycle.ValidateDispatchReference(); err != nil {
+				return fmt.Errorf("WithEvents %s.%s ByRef parameter %s reference is no longer valid: %w", fieldName, eventName, parameter.Name, err)
+			}
+		}
 		key, hasKey := automationEventReferenceKeyFor(reference)
 		before, hasSnapshot := runtime.Variant{}, false
 		if hasKey {
@@ -714,28 +719,43 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 			pendingByKey[key] = len(pending) - 1
 		}
 	}
+	rollback := func(last int, cause error) error {
+		rollbackErrors := make([]error, 0)
+		rolledBack := make(map[automationEventReferenceKey]struct{})
+		for j := last; j >= 0; j-- {
+			reference := pending[j].reference
+			if pending[j].hasKey {
+				if _, alreadyRolledBack := rolledBack[pending[j].key]; alreadyRolledBack {
+					continue
+				}
+				rolledBack[pending[j].key] = struct{}{}
+			}
+			if lifecycle, ok := reference.(runtime.DispatchReferenceLifecycle); ok {
+				if rollbackErr := lifecycle.ValidateDispatchReference(); rollbackErr != nil {
+					rollbackErrors = append(rollbackErrors, fmt.Errorf("parameter %s rollback reference is no longer valid: %w", pending[j].name, rollbackErr))
+					continue
+				}
+			}
+			if rollbackErr := reference.Write(pending[j].before); rollbackErr != nil {
+				rollbackErrors = append(rollbackErrors, fmt.Errorf("parameter %s rollback: %w", pending[j].name, rollbackErr))
+			}
+		}
+		if len(rollbackErrors) > 0 {
+			return errors.Join(cause, fmt.Errorf("rollback incomplete: %w", errors.Join(rollbackErrors...)))
+		}
+		return cause
+	}
 	for i, write := range pending {
+		if lifecycle, ok := write.reference.(runtime.DispatchReferenceLifecycle); ok {
+			if err := lifecycle.ValidateDispatchReference(); err != nil {
+				writeErr := fmt.Errorf("WithEvents %s.%s ByRef parameter %s write-back reference is no longer valid: %w", fieldName, eventName, write.name, err)
+				return rollback(i-1, writeErr)
+			}
+		}
 		if err := write.reference.Write(write.after); err != nil {
-			rollbackErrors := make([]error, 0)
-			rolledBack := make(map[automationEventReferenceKey]struct{})
-			for j := i; j >= 0; j-- {
-				reference := pending[j].reference
-				if pending[j].hasKey {
-					if _, alreadyRolledBack := rolledBack[pending[j].key]; alreadyRolledBack {
-						continue
-					}
-					rolledBack[pending[j].key] = struct{}{}
-				}
-				if rollbackErr := reference.Write(pending[j].before); rollbackErr != nil {
-					rollbackErrors = append(rollbackErrors, fmt.Errorf("parameter %s rollback: %w", pending[j].name, rollbackErr))
-				}
-			}
 			writeErr := fmt.Errorf("WithEvents %s.%s ByRef parameter %s write-back: %w", fieldName, eventName, write.name, err)
-			if len(rollbackErrors) > 0 {
-				rollbackErr := fmt.Errorf("rollback incomplete: %w", errors.Join(rollbackErrors...))
-				return errors.Join(writeErr, rollbackErr)
-			}
-			return writeErr
+			// The failing Write may have partially mutated host storage.
+			return rollback(i, writeErr)
 		}
 	}
 	return nil
