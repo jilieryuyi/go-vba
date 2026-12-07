@@ -60,3 +60,8 @@ Unified rejected candidate cleanup through `retainRejectedOwner`. Closed-cell an
 ### StageBatch partial-construction failure coverage — 2026-12-07
 
 Added `TestAutomationOwnedReferenceStageBatchPartialConstructionFailureRetainsCleanup`. It verifies a later invalid batch member does not publish earlier candidates, a prior candidate's failed Release is retained and retried, and source cell values remain unchanged.
+
+
+### Transaction-terminal StageBatch rejection coverage
+
+Added a regression test that rolls back a transaction, then attempts a two-cell StageBatch using candidates whose first Release attempts fail. The test verifies the closed transaction publishes no staged entries, retains both failed candidate cleanup obligations, drains them through RetryCleanup, and leaves both source cells unchanged.
