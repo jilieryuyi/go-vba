@@ -4765,3 +4765,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added lifecycle regression coverage: replace the pathname while the WAL handle remains open, require Entries to report the replacement sentinel, and require subsequent Append to reject the poisoned handle.
 - Commits: recursion compile fix `eee8a343`; path replacement guard `1a39fa3b`; lifecycle test `6d965972`.
 - Verification is still pending: no local Go toolchain. Recent CI jobs expose no step logs; re-run CI after this fix and inspect executed steps before claiming tests pass. Cross-process concurrent writers remain unsupported.
+
+
+- Follow-up boundary review: the depth guard now checks depth only for container delimiters, not scalar leaf tokens. This makes the documented limit mean exactly 256 nested object/array containers; a scalar value immediately inside the deepest allowed container remains valid. Commit `a668e6a8`.
