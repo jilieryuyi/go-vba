@@ -81,3 +81,10 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added Windows amd64 tests for single-value panic retry, buffer sibling continuation and retry, and reentrant calls. Updated `TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose` to assert the explicit in-progress result and then retry scope cleanup.
 - Commits: production `70a1b523`, reentrancy state `082dd16a`; tests `36011b25`, `9c08c571`, concurrency expectation `d5f2f409`.
 - GitHub Actions runs `47881491428`, `47881550110`, `47881684613`, `47881882787`, and `47881981318` all report failures in both Windows native Automation and Go 1.23 test jobs. Job metadata has no step summaries or log URLs; log download remains unavailable. No Go test result can be claimed.
+
+## Follow-up — SAFEARRAY destroy and element-insertion panic recovery
+
+- Added `TestNativeAutomationSafeArrayCloseRetainsOwnershipAfterDestroyPanic`: a panicking `SafeArrayDestroy` callback returns `NativeAutomationCallbackPanicError`, leaves the descriptor pointer and retry obligation intact, and a later `Close` completes exactly once.
+- Added `TestBuildNativeAutomationSafeArrayPutPanicCleansTemporaryAndRetainsArrayForScope`: a panicking `SafeArrayPutElement` is contained, the temporary element VARIANT is cleared, and the parent SAFEARRAY remains owned by the resource scope until scope cleanup destroys it.
+- Test commit: `ddd622bae117a46789aa7fbba3a718715cce4a1c`.
+- Windows amd64 tests are not executed in this environment. The latest known Actions runner issue remains unresolved; these regression tests are committed but unverified.
