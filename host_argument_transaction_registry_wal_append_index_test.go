@@ -1,6 +1,8 @@
 package govba
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -144,6 +146,14 @@ func BenchmarkHostArgumentTransactionRegistryWALAppendWithExistingHistory(b *tes
 
 func newWALBenchmarkRecord(b *testing.B, operationID string) HostArgumentTransactionRegistryRecord {
 	b.Helper()
-	record := newWALTestRecordForBenchmark(operationID)
+	digest := sha256.Sum256([]byte(operationID))
+	record, err := NewHostArgumentTransactionRegistryRecord("wal-append-benchmark", HostArgumentTransactionResolution{
+		State: HostArgumentTransactionResolutionPrepared,
+		OperationID: HostArgumentTransactionOperationID(operationID),
+		Fingerprint: hex.EncodeToString(digest[:]),
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
 	return record
 }
