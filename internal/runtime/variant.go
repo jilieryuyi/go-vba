@@ -981,6 +981,54 @@ func (v *Variant) SetField(name string, value Variant) error {
 	return fmt.Errorf("unknown UDT field %q", name)
 }
 
+// SetObjectReference implements VBA Set assignment for an object-variable slot.
+// It retains the incoming object before publishing it, then releases the previous
+// owned reference. A failed release does not undo the assignment: the previous
+// reference remains queued on the slot for a later mutation or close to retry.
+// Nothing is a valid source; scalar and non-object values are rejected.
+func (v *Variant) SetObjectReference(source Variant) error {
+	if v == nil {
+		return fmt.Errorf("Set object reference: target is nil")
+	}
+	if v.kind != NothingKind && v.kind != ObjectKind {
+		return conversionError(ErrNumberTypeMismatch, "Object variable required", ErrTypeMismatch)
+	}
+	if source.kind != NothingKind && source.kind != ObjectKind {
+		return conversionError(ErrNumberTypeMismatch, "Object required", ErrTypeMismatch)
+	}
+
+	state := v.cleanupState()
+	if err := state.beginMutation(); err != nil {
+		return err
+	}
+	defer state.endMutation()
+
+	pendingErr := state.drainForMutation()
+	if errors.Is(pendingErr, ErrObjectReferenceReleaseInProgress) {
+		return pendingErr
+	}
+
+	// Acquire the new reference before changing the slot. This also makes
+	// self-assignment safe: the new lease exists before the old lease is freed.
+	next, err := CloneOwnedObjectReferences(source)
+	if err != nil {
+		return errors.Join(pendingErr, fmt.Errorf("retain assigned object reference: %w", err))
+	}
+	next.cleanup = state
+	previous := *v
+	*v = next
+	if variantHasOwnedObjectReferences(previous) {
+		state.retain(previous)
+		if err := state.drainForMutation(); err != nil {
+			return errors.Join(pendingErr, fmt.Errorf("release replaced object reference (assignment is committed and cleanup is pending): %w", err))
+		}
+	}
+	if pendingErr != nil {
+		return fmt.Errorf("retry pending object reference cleanup (assignment is committed): %w", pendingErr)
+	}
+	return nil
+}
+
 func (v Variant) Kind() Kind { return v.kind }
 
 // WithEnumType annotates an integral Variant with the identity of its VBA Enum
