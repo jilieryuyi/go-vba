@@ -4610,3 +4610,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: domain compatibility 9a693c62; WAL mutation validation 1e82d943; WAL tests 3be3c706, 8141c89f, 620cf84b, 527d39c4; Memory mutation validation 8f66e78b; Memory tests 7c35f6aa, ab1a4c5f, 012af80f.
 - No local Go formatting/compile/test/race/vet commands were run. The latest queried Actions run list has not returned a run for the newest commits. Earlier CI runs in this workstream reported both Go 1.23 and Windows jobs failed with steps:null; those records do not identify whether a runner executed tests. Validation remains pending.
 - Next: audit file-backed snapshot decode/replay validation for the same evidence constraints, then add shared conformance cases across Memory, File, and WAL implementations and check CI job logs/runner assignment before claiming verification.
+
+
+## 2026-12-07 continuation — persisted registry evidence validation
+
+- Extended `ValidateHostArgumentTransactionRegistryRecord` so file snapshots and storage-neutral records reject abort evidence containing control characters or exceeding the 256-byte authority / 1024-byte reference bounds. Existing normalization and complete-pair rules remain intact; the existing Unknown-with-complete-evidence representation remains supported.
+- Added persisted-record regression cases for newline injection and oversized references. Together with the preceding Memory/WAL mutation tests, invalid evidence is now rejected at public resolution validation, in-memory mutation, WAL append, and durable record decode/replay boundaries.
+- Commits: `382fd4e3` persistence validator; `06f02241` persistence regressions.
+- CI run `47729505539` completed with both Go 1.23 and Windows Native Automation jobs marked failure, but GitHub returned `steps:null` and no job logs. This does not establish that Go commands executed. No local Go formatting, compile, test, race, or vet result is claimed.
+- Next: retrieve workflow job logs/runner metadata if available; add equivalent malformed-snapshot fixtures to File registry tests and a shared registry conformance suite. Continue treating crash-safe Host publication as unimplemented until an adapter proves atomic coupling of staged payload, publication, and durable Committed state.
