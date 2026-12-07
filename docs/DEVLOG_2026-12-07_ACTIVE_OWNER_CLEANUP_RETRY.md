@@ -70,3 +70,12 @@ Commits: `5b05e887` (rollback/conflict lifecycle tests), `945854a3` (assert publ
 Test refinement: the rollback lifecycle regression now separately verifies that the still-active source Cell owner has its own independent fail-first Release obligation after the transaction snapshot has been retried. Cell.Close surfaces that late failure and Cell.RetryCleanupStatus drains it. Commit: `8fe073ed4098c17c75b495d881913825525b0e47`.
 
 The conflict-path regression additionally reads the Cell after Write reports the injected old-owner Release failure and asserts that value/version are already published as `(2, 1)`. Commit: `f03ff8c55ed10f2a854a2216fde96ac30dae4d8c`.
+
+
+## Recoverable invocation fingerprint uses the preflight identity snapshot
+
+Fixed a repeated adapter callback in `beginHostArgumentTransaction`: the coordinator identity is now captured from the already validated descriptor and reused when computing the recoverable invocation fingerprint. Fingerprint preparation no longer calls `Coordinator.Identity()` a second time after preflight. This avoids stateful/panicking adapter callbacks being re-entered at a later phase and keeps the fingerprint tied to the exact identity snapshot validated for this invocation.
+
+Added `TestRecoverableHostTransactionFingerprintReusesPreflightCoordinatorIdentity`, using a coordinator that panics if `Identity()` is called more than once. It verifies one preflight identity sample, one `BeginOperation`, no fallback `Begin`, and a populated fingerprint.
+
+Commits: `186605a6aedceb7936970277c20cae234606d73b` (fix), `a73eac1d8c1797d45793d6f6a9aee289b772ff2c` (regression test). CI has not yet executed test steps on allocated runners.
