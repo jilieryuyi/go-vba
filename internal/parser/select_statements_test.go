@@ -145,9 +145,14 @@ func TestSelectCaseEmptyCommaItemReportsDiagnostic(t *testing.T) {
 }
 
 func TestSelectCaseElseRejectsTrailingTestList(t *testing.T) {
-	statements, diagnostics := parseSelectSource(t, "Select Case score\nCase Else, 1\n result = 0\nEnd Select")
-	if len(statements) != 1 || diagnostics == 0 {
-		t.Fatalf("statements=%#v diagnostics=%d, want recovered Select and diagnostic", statements, diagnostics)
+	input := "Select Case score\nCase Else, 1\n result = 0\nEnd Select"
+	tokens, lexDiagnostics := lexer.New(input).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, diagnostics := New(tokens).ParseStatements()
+	if len(statements) != 1 || len(diagnostics) == 0 {
+		t.Fatalf("statements=%#v diagnostics=%+v, want recovered Select and diagnostic", statements, diagnostics)
 	}
 	foundCode := false
 	for _, diagnostic := range diagnostics {
