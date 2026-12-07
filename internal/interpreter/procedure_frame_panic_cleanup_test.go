@@ -112,7 +112,7 @@ func TestProcedurePanicRestoresCallerResumeAndStaticActivationState(t *testing.T
 	ctx.resumeState = callerResume.clone()
 	ctx.currentStaticLocals = callerStatic
 	ctx.currentProcedureStatic = true
-	ctx.Options = semantic.ModuleOptions{Explicit: true, CompareText: true}
+	ctx.Options = semantic.ModuleOptions{Explicit: true, Compare: semantic.CompareText}
 
 	var recovered any
 	func() {
