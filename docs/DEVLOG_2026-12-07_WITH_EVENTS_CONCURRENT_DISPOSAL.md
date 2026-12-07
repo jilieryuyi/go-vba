@@ -12,3 +12,8 @@ This composes three lifecycle guarantees in one regression: callback admission, 
 
 - Commit: `cf3952f28d0e10426dcb2304aa1fda9daa918064`.
 - No test execution is claimed. CI/Race validation is still required.
+
+## CI attempt
+
+- Push workflow run `47782461130` was created for the callback/disposal regression commit, but both the Windows native Automation and Linux Go 1.23 jobs ended as failures with `steps: null`; no test-step output was produced. This is consistent with the repository's recent pre-runner failures and is not evidence of a source-level test failure.
+- A rerun of the failed jobs was successfully requested. Results are pending; do not claim the regression passed until jobs actually execute.
