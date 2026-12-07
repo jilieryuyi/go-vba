@@ -3,8 +3,8 @@
 package runtime
 
 import (
-	"errors"
 	"encoding/binary"
+	"errors"
 	"math"
 	"math/big"
 	"reflect"
