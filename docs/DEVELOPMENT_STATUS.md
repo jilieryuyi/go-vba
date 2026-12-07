@@ -15501,3 +15501,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 
 - CI follow-up after the latest native-reader changes: run `47858060284` (#14073) again reported both jobs failed, with no job steps/log artifacts exposed by GitHub. This does not establish whether failure is formatting, compilation, runner provisioning or another workflow issue; Windows native tests remain unverified.
+
+
+## 2026-12-07 continuation — VARDESC and library snapshot
+
+- Added native VARDESC enumeration with GetVarDesc/ReleaseVarDesc, member names/documentation, VARTYPE, VARKIND, VARFLAGS and safe copying of supported descriptor-owned constant VARIANT payloads.
+- Added portable VARDESC-to-`typelib.Variable` mapping and tests for per-instance/static/constant/dispatch categories.
+- Added `SnapshotType()` to combine TYPEATTR/documentation, FUNCDESC, VARDESC and implemented-interface data into the existing `typelib.Type` model.
+- Added ITypeLib.GetLibAttr/GetDocumentation metadata copying and `NativeAutomationTypeLibrary.Snapshot()`, which enumerates child ITypeInfo handles, closes them, assembles a portable `typelib.Library`, and validates it before returning.
+- Added TLIBATTR (32-byte) and VARDESC (64-byte) x64 layout assertions, plus pure snapshot and library-identity mapping tests.
+- Limitations remain: recursive TYPEDESC/VT_USERDEFINED resolution, external library reference enumeration, DECIMAL/SAFEARRAY/BYREF/nested VARIANT constants, module-level globals/custom data and a live Windows TypeLib fixture.
+- Code commits: `fb801079`, `dfab572d`, `332489be`, `3ac6a277`, `7f3b9426`, `d12c8943`, `27a8c057`, `280ca654`; devlog: `389e3245`.
+- Native Windows execution remains unverified pending a green Windows CI run.
