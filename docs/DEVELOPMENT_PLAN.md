@@ -4647,3 +4647,14 @@ Acceptance: directory metadata is durably synced on Unix before destructive WAL 
 - [ ] Exercise crash windows around snapshot publication, directory sync, WAL truncation, and WAL sync on Linux and Windows.
 
 Acceptance: a v2 snapshot plus a non-empty pre-truncation WAL is accepted only after the entire sequence-one-to-high-watermark overlap is validated and both digest boundaries match. A truncated overlap is never treated as safe evidence for discarding WAL history.
+
+
+## 2026-12-07 continuation — repeatable compact baseline advancement
+
+- [ ] Extend an existing compact baseline with a validated contiguous tail and retain deterministic latest-record ordering.
+- [ ] Build the next Snapshot v2 payload using the prior baseline digest boundary without requiring full historical entries.
+- [ ] Verify incremental re-compaction produces the same baseline and digest as a full-history rebuild.
+- [ ] Wire compact snapshot version dispatch into Open/replay and preserve v1 complete-history behavior.
+- [ ] Add an explicit compact-history API boundary and prevent `Entries()` from returning partial history after compaction.
+
+Acceptance: repeated compaction can advance baseline state and digest using only the prior compact baseline plus validated WAL tail; no discarded history is reconstructed or falsely represented as complete.
