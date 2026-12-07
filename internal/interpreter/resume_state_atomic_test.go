@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -16,6 +17,8 @@ func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 	pending := ast.Statement(&ast.OnErrorStatement{Mode: ast.OnErrorResumeNext})
 	ctx.resumeState.continuation = []ast.Statement{pending}
 	ctx.resumeState.retryContinuation = []ast.Statement{pending}
+	ctx.resumeState.goSubFrames = []goSubReturnFrame{{statements: []ast.Statement{pending}, labels: map[string]int{"worker": 0}, pc: 1}}
+	ctx.resumeState.withStack = []runtime.Variant{runtime.Long(42)}
 	loopContinuationCalled := false
 	ctx.resumeState.loopContinuation = func(bool, *goSubFrameCursor) error {
 		loopContinuationCalled = true
@@ -38,6 +41,12 @@ func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 	if loopContinuationCalled {
 		t.Fatal("invalid Resume label executed the pending loop continuation")
 	}
+	if len(ctx.resumeState.goSubFrames) != 1 || ctx.resumeState.goSubFrames[0].pc != 1 {
+		t.Fatal("invalid Resume label consumed the suspended GoSub return frame")
+	}
+	if len(ctx.resumeState.withStack) != 1 {
+		 t.Fatal("invalid Resume label consumed the saved With receiver stack")
+	}
 }
 
 func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
@@ -48,6 +57,8 @@ func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
 	pending := ast.Statement(&ast.OnErrorStatement{Mode: ast.OnErrorResumeNext})
 	ctx.resumeState.continuation = []ast.Statement{pending}
 	ctx.resumeState.retryContinuation = []ast.Statement{pending}
+	ctx.resumeState.goSubFrames = []goSubReturnFrame{{statements: []ast.Statement{pending}, labels: map[string]int{"worker": 0}, pc: 1}}
+	ctx.resumeState.withStack = []runtime.Variant{runtime.Long(42)}
 	loopContinuationCalled := false
 	ctx.resumeState.loopContinuation = func(bool, *goSubFrameCursor) error {
 		loopContinuationCalled = true
@@ -71,5 +82,11 @@ func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
 	}
 	if ctx.resumeState.handlerActive {
 		t.Fatal("successful Resume label left the error handler active")
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 {
+		t.Fatal("successful Resume label retained suspended GoSub return frames")
+	}
+	if len(ctx.resumeState.withStack) != 0 {
+		t.Fatal("successful Resume label retained saved With receivers")
 	}
 }
