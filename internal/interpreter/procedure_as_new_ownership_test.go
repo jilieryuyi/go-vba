@@ -25,7 +25,7 @@ func TestProcedureLocalAsNewIsReleasedWhenActivationEnds(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register procedure module: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("CreateLocalChild")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("CreateLocalChild()")); err != nil {
 		t.Fatalf("invoke procedure: %v", err)
 	}
 	if len(ctx.classInstances) != 0 {
@@ -46,7 +46,7 @@ func TestStaticLocalAsNewIsReleasedWhenContextCloses(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register procedure module: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("CreateStaticChild")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("CreateStaticChild()")); err != nil {
 		t.Fatalf("invoke procedure: %v", err)
 	}
 	if len(ctx.classInstances) != 1 {
