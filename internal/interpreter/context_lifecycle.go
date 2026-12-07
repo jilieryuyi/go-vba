@@ -177,56 +177,56 @@ func (c *EvaluationContext) Close() error {
 	// rolling back references acquired earlier in the same nested Variant tree.
 	// Runtime keeps those exact leaves in a retry handle; retain the handle until
 	// every acquired reference has been released successfully.
-	pendingCloneCleanup := c.pendingCloneCleanup[:0]
-	for _, cleanup := range c.pendingCloneCleanup {
+	pendingCloneCleanup := c.pendingCloneCleanup
+	c.pendingCloneCleanup = nil
+	for _, cleanup := range pendingCloneCleanup {
 		if cleanup == nil {
 			continue
 		}
 		if err := cleanup.Retry(); err != nil {
-			pendingCloneCleanup = append(pendingCloneCleanup, cleanup)
+			c.pendingCloneCleanup = append(c.pendingCloneCleanup, cleanup)
 			result = errors.Join(result, fmt.Errorf("retry failed clone transaction cleanup: %w", err))
 		}
 	}
-	c.pendingCloneCleanup = pendingCloneCleanup
 
 	// Host member argument/result temporaries are normally released at the
 	// invocation boundary. If a Release failed (including while a Host callback
 	// panicked), retain the exact Variant graph and retry before parent scopes.
-	pendingVariants := c.pendingVariantCleanup[:0]
-	for _, value := range c.pendingVariantCleanup {
+	pendingVariants := c.pendingVariantCleanup
+	c.pendingVariantCleanup = nil
+	for _, value := range pendingVariants {
 		if err := closeOwnedObjectReferencesSafely(value); err != nil {
-			pendingVariants = append(pendingVariants, value)
+			c.pendingVariantCleanup = append(c.pendingVariantCleanup, value)
 			result = errors.Join(result, fmt.Errorf("retry temporary Host value cleanup: %w", err))
 		}
 	}
-	c.pendingVariantCleanup = pendingVariants
 
 	// Procedure activations normally close during invocation unwind. If a
 	// host Release failed while a Go panic was propagating, the activation is
 	// retained here so context teardown can retry it before closing parents.
-	pendingFrames := c.pendingFrameCleanup[:0]
-	for _, frame := range c.pendingFrameCleanup {
+	pendingFrames := c.pendingFrameCleanup
+	c.pendingFrameCleanup = nil
+	for _, frame := range pendingFrames {
 		if frame == nil {
 			continue
 		}
 		if err := frame.Close(); err != nil {
-			pendingFrames = append(pendingFrames, frame)
+			c.pendingFrameCleanup = append(c.pendingFrameCleanup, frame)
 			result = errors.Join(result, fmt.Errorf("retry procedure activation cleanup: %w", err))
 		}
 	}
-	c.pendingFrameCleanup = pendingFrames
 
 	// Pending procedure activations are closed before persistent l-value
 	// snapshots: a retained activation may still own a ByRef proxy that refers
 	// to one of these index graphs.
-	pendingLValues := c.pendingLValueCleanup[:0]
-	for _, value := range c.pendingLValueCleanup {
+	pendingLValues := c.pendingLValueCleanup
+	c.pendingLValueCleanup = nil
+	for _, value := range pendingLValues {
 		if err := closeOwnedObjectReferencesSafely(value); err != nil {
-			pendingLValues = append(pendingLValues, value)
+			c.pendingLValueCleanup = append(c.pendingLValueCleanup, value)
 			result = errors.Join(result, fmt.Errorf("retry persistent l-value cleanup: %w", err))
 		}
 	}
-	c.pendingLValueCleanup = pendingLValues
 
 	// The module reset helper already implements retry-safe Static cleanup.
 	if err := c.ResetAllModuleStaticLocals(); err != nil {
@@ -306,7 +306,13 @@ func (c *EvaluationContext) Close() error {
 	// A cleanup callback can transfer a new obligation while Close is
 	// running. Such obligations were not part of the detached batches above;
 	// keep the context retryable rather than marking it closed with live work.
-	if len(c.pendingHostLeaseCleanup) > 0 || len(c.pendingEnumeratorCleanup) > 0 || len(c.pendingTransactionCleanup) > 0 {
+	if len(c.pendingHostLeaseCleanup) > 0 ||
+		len(c.pendingEnumeratorCleanup) > 0 ||
+		len(c.pendingTransactionCleanup) > 0 ||
+		len(c.pendingCloneCleanup) > 0 ||
+		len(c.pendingVariantCleanup) > 0 ||
+		len(c.pendingFrameCleanup) > 0 ||
+		len(c.pendingLValueCleanup) > 0 {
 		result = errors.Join(result, errors.New("cleanup obligations were registered during context teardown; call Close again"))
 	}
 	if result != nil {
