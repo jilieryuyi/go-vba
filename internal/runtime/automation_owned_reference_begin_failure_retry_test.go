@@ -6,7 +6,7 @@ import (
 )
 
 type beginRetryAutomationObject struct {
-	failClone bool
+	failClone  bool
 	closeCalls *int
 }
 
@@ -33,7 +33,7 @@ func TestAutomationOwnedReferenceBeginFailureRetainsFailedSnapshotCleanup(t *tes
 		t.Helper()
 		cell, err := NewAutomationOwnedReferenceCell(identity, AutomationValue{
 			VARTYPE: AutomationVTUnknown,
-			Value: &beginRetryAutomationObject{failClone: failClone, closeCalls: calls},
+			Value:   &beginRetryAutomationObject{failClone: failClone, closeCalls: calls},
 		})
 		if err != nil {
 			t.Fatal(err)
