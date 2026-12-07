@@ -1,3 +1,12 @@
+## 2026-12-07 continuation — StageBatch replacement cleanup failure
+
+- Added `TestAutomationOwnedReferenceStageBatchReplacementCleanupFailureKeepsNewBatch`: a superseded staged COM object's Release fails after replacement; the typed cleanup error is returned while both replacement entries remain visible; retry releases the old owner; Commit publishes the replacement batch.
+- Test commit: `8d73af038596cf2c8093e8a4f06b61243bdf380c`.
+- CI run `47756914534`: Linux and Windows jobs both failed before runner assignment (`runner_id=0`, `steps=[]`). No Go command ran; do not report formatting, compilation, or tests as passed.
+- Next: continue transaction lifecycle/ownership tests and track CI runner allocation separately from code correctness.
+
+---
+
 ## 2026-12-07 continuation — StageBatch terminal-state consistency
 
 - CI follow-up: run `47756625202` created Linux and Windows jobs, but both ended before runner assignment (`runner_id=0`, `steps=[]`). No Go command ran; implementation and regression are not verified. Status note commit: `a943951a`.
