@@ -58,3 +58,10 @@ Regression coverage now includes both paths:
   obligation for `EvaluationContext.Close`.
 - Transient `Next` errors verify the enumerator remains open across both
   `Resume` and `Resume Next`, then closes exactly once after exhaustion.
+
+## Cleanup ownership
+
+Enumerator cleanup retries now use a dedicated
+`pendingEnumeratorCleanup` queue on EvaluationContext rather than sharing
+the Host ByRef lease queue. This keeps error reporting and ownership explicit
+and lets context teardown retry enumerator resources independently.
