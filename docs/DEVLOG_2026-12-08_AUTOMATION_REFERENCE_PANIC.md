@@ -39,3 +39,10 @@ The code and regression tests are committed. This environment did not execute go
 - Host capability, adapter, and invocation panic errors no longer format untrusted panic payloads directly.
 - Added tests for hostile Stringer payloads, cleanup callback panic(nil), Host adapter panic(nil), and a subprocess with GODEBUG=panicnil=1.
 - Validation remains pending until an allocated CI runner or local Go toolchain is available.
+
+## Procedure-scope cleanup follow-up
+
+- Hardened pending object-reference clone cleanup retries with completion-flag panic detection.
+- A cleanup callback that panics with nil is now converted into a retryable InterpreterCallbackPanicError rather than being mistaken for a successful cleanup.
+- Reused the interpreter's defensive panic-payload formatter so hostile Stringer payloads cannot trigger a second panic during cleanup diagnostics.
+- Added an explicit nil-payload diagnostic regression test.
