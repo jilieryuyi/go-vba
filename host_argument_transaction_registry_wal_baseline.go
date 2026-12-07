@@ -95,6 +95,19 @@ func ValidateHostArgumentTransactionRegistryWALTail(
 		if _, exists := last[key]; exists {
 			return fmt.Errorf("%w: duplicate operation in WAL baseline", ErrHostArgumentTransactionWALCorrupt)
 		}
+		if len(last) > 0 {
+			previousDomain := ""
+			var previousID HostArgumentTransactionOperationID
+			for previous := range last {
+				if previousDomain == "" || previous.domain > previousDomain ||
+					(previous.domain == previousDomain && previous.id > previousID) {
+					previousDomain, previousID = previous.domain, previous.id
+				}
+			}
+			if key.domain < previousDomain || (key.domain == previousDomain && key.id < previousID) {
+				return fmt.Errorf("%w: WAL baseline records are not in canonical order", ErrHostArgumentTransactionWALCorrupt)
+			}
+		}
 		last[key] = item
 	}
 	if maxSequence != baseline.LastSequence {
