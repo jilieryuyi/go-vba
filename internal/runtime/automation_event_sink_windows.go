@@ -780,7 +780,10 @@ func nativeEventSetExceptionInfo(pointer uintptr, description string) {
 
 func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception, argErr uintptr) (hr uintptr) {
 	defer func() {
-		if recover() != nil { hr = nativeCOMEFail }
+		if recovered := recover(); recovered != nil {
+			nativeEventSetExceptionInfo(exception, fmt.Sprintf("GoVBA event sink panic: %v", recovered))
+			hr = nativeCOMEFail
+		}
 	}()
 	state := nativeEventState(this)
 	if state == nil || state.handler == nil { return nativeCOMEFail }
