@@ -314,3 +314,7 @@ Hardened both STA and MTA `AdviseEventSink` entry points. They now reject a nil 
 ### IDispatch unknown-name output contract — 2026-12-07
 
 `nativeEventGetIDsOfNames` now initializes every output slot to `DISPID_UNKNOWN` (`-1`) before resolving names. If a later member-scoped parameter name is unknown, already-resolved entries retain their DISPIDs and unresolved entries are guaranteed to contain `-1`, rather than caller memory's previous contents. Added `TestNativeAutomationEventGetIDsOfNamesMarksUnknownEntries` to cover a valid event member followed by an unknown parameter name.
+
+### Optional event arguments encoded as DISP_E_PARAMNOTFOUND — 2026-12-07
+
+`NativeAutomationEventCall.AutomationArguments` now recognizes the Automation convention `VT_ERROR` with `DISP_E_PARAMNOTFOUND` (`0x80020004`) as an omitted optional argument, even when the argument slot is present in `DISPPARAMS`. It materializes VBA `Missing` when no default exists, applies the declared default when present, and rejects the marker for required parameters. Added `TestNativeAutomationEventCallNormalizesDispEParamNotFound` for all three cases. This complements the existing handling of optional parameters omitted from the trailing `DISPPARAMS` slots.
