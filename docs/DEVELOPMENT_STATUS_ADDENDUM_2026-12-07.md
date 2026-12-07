@@ -295,3 +295,8 @@ The acquisition also rejects zero (already-dead) and saturated reference counts 
 
 This is a Windows/amd64 COM sink unit-test change. No Windows Actions run has yet been observed for these commits; test execution remains unverified.
 
+### Native event sink AddRef overflow protection — 2026-12-07
+
+Aligned `nativeEventAddRef` with the saturated-reference handling already used by `nativeEventQueryInterface`. It now rejects both zero-reference (dead) states and `math.MaxUint32` states rather than incrementing through wraparound. Added `TestNativeAutomationEventSinkAddRefRejectsReferenceCountOverflow`, which forces the boundary condition, verifies AddRef returns zero without wrapping, restores the owner reference, and confirms normal Close removes the sink from the registry.
+
+The earlier workflow run (run 13678) had both jobs fail before any runner was assigned (`runner_id: 0`, empty `steps` arrays). Failed-job rerun was requested; result is being checked separately. The new commits trigger a fresh workflow run. Windows execution is not yet claimed as passing.
