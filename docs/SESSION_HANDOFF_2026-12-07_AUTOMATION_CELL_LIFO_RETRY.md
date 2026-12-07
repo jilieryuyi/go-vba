@@ -97,3 +97,11 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - It also verifies that the committed value/version remain visible during cleanup and after the retained cleanup obligation is retried.
 - Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_COMMIT_ROLLBACK_CONCURRENCY.md`.
 - Validation remains unconfirmed pending a runner-backed Go test execution.
+
+## Latest transaction concurrency coverage — single Commit publisher
+
+- Added `internal/runtime/automation_owned_reference_concurrent_commit_test.go` (commit `8b0a10fc`).
+- Eight goroutines race to Commit one transaction. The winning Commit publishes once and blocks during the superseded owner's external Release callback; the other seven calls must promptly reject the terminal transaction without waiting or publishing again.
+- The regression checks one version increment, stable committed data during cleanup, retained cleanup failure, and successful retry without changing the committed value.
+- Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_CONCURRENT_COMMIT.md`.
+- Validation remains unconfirmed until CI executes Go steps on an allocated runner.
