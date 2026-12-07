@@ -1,3 +1,11 @@
+## 2026-12-07 — Reentrant Cell.Close queue draining
+
+- [x] Drain newly queued owner/scope cleanup batches when a Release callback re-enters `AutomationOwnedReferenceCell.Close` during an active cleanup pass.
+- [x] Preserve failed scope acquisition order across successive reentrant batches.
+- [x] Add a regression asserting the cell is closed and no newly queued obligations remain after the active pass.
+- [ ] Test reentrant `Write` and snapshot completion racing `Close`.
+- [ ] Execute focused, full, race, vet, and Windows native Automation suites on actual runners.
+
 ## 2026-12-07 — Owned reference cell cleanup reentrancy
 
 - [x] Remove same-cell `RetryCleanup` self-deadlock from external Release callback re-entry by using non-blocking cleanup ownership.
