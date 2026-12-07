@@ -137,6 +137,9 @@ func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 	w.entries = nil
 	w.currentRecords = make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord)
 	w.sequence = 0
+	w.snapshotV2 = false
+	w.snapshotV2Payload = hostArgumentTransactionRegistryWALSnapshotV2Payload{}
+	w.historyAvailable = true
 
 	data, err := os.ReadFile(w.path + ".snapshot")
 	if err != nil {
@@ -148,6 +151,19 @@ func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 	var envelope hostArgumentTransactionRegistryWALSnapshotEnvelope
 	if err := decodeSingleWALSnapshotJSON(data, &envelope); err != nil {
 		return fmt.Errorf("%w: decode WAL snapshot: %v", ErrHostArgumentTransactionWALCorrupt, err)
+	}
+	if envelope.Version == hostArgumentTransactionRegistryWALSnapshotV2Version {
+		payload, err := decodeHostArgumentTransactionRegistryWALSnapshotV2(data)
+		if err != nil { return err }
+		w.snapshotV2 = true
+		w.snapshotV2Payload = payload
+		w.historyAvailable = false
+		w.sequence = payload.Baseline.LastSequence
+		for _, item := range payload.Baseline.Records {
+			key := hostArgumentTransactionRegistryWALBaselineKey{domain: item.Record.DomainIdentity, id: item.Record.Resolution.OperationID}
+			w.currentRecords[key] = item.Record
+		}
+		return nil
 	}
 	if envelope.Version != hostArgumentTransactionRegistryWALSnapshotVersion ||
 		crc32.ChecksumIEEE(envelope.Payload) != envelope.Checksum {
