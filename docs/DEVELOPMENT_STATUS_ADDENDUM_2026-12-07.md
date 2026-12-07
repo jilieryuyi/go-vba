@@ -123,3 +123,12 @@ Commits: `5debb73c08080743ec98fd8b505a6a2c2cb3e8db` (tests), `59e5d91cce0b0fb825
 Added `TestAutomationOwnedReferenceTransactionRetryCleanupRetainsPanickingOwner`. The test injects a scope-owned cleanup callback that panics on its first attempt and succeeds on retry, then places that owner in the transaction's pending cleanup queue. It asserts the first retry exposes both `ErrAutomationResourceCleanupPanicked` and the original panic cause, keeps the same owner pending, and does not mark the resource done. A second retry must discharge the resource and empty the pending queue.
 
 The implementation already classifies cleanup panics at the `AutomationResource` boundary (`runAutomationResourceCleanup`), so this batch adds transaction-level regression coverage rather than a redundant recover layer around `RetryCleanup`. Test commits: `4dfd18609794af2e9b4ebc0b7472ea5220234f29` and import correction `24a39eeddacdfc78846a29a8709a600380931546`. No CI result for these commits has been observed yet. The most recent observed CI runs still failed before runner allocation (`runner_id=0`, `steps=[]`); no Go tests ran.
+
+
+### Multi-owner cleanup failure ordering — 2026-12-07
+
+Added `TestAutomationOwnedReferenceRetryCleanupContinuesAndPreservesFailureOrder`, covering four pending owners in acquisition order A/B/C/D. The first cleanup pass must visit D/C/B/A; D and A succeed, C panics, and B returns an ordinary error. The test verifies all four callbacks are attempted, both error causes remain discoverable, successful resources are not retried, and only B/C remain pending.
+
+The test exposed a retry-order defect: RetryCleanup traversed pending in reverse order but stored failed owners in traversal order, causing the next reverse pass to invert their intended order. Fixed by reversing the failed slice before merging it back. The next retry now visits C/B, preserving the original reverse-release order among outstanding owners.
+
+Commits: test `3d9275a4bdad6c1944402d0bf6c9d8d89a1afebe`; implementation `120e9ae6129b2ea2aec50e67cb5004824a5b6a81`; missing test import correction `177206c7dce62b63b66ad8f9bfa5cc6153f562f5`. CI runs observed so far fail before runner allocation; no Go test pass is claimed.
