@@ -229,21 +229,19 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		value   Variant
 	}
 	staged := make([]stagedWrite, 0, len(s.bindings))
-	cleanupStaged := func() error {
-		var cleanupErr error
-		for i := len(staged) - 1; i >= 0; i-- {
-			cleanupErr = errors.Join(cleanupErr, CloseAutomationVariantObjects(staged[i].value))
-		}
-		return cleanupErr
-	}
+	// Values returned by AutomationReferenceCell.Read are borrowed snapshots.
+	// AutomationValueToVariant does not AddRef ordinary VT_UNKNOWN/VT_DISPATCH
+	// payloads, so closing a previously converted value here could Release the
+	// caller's object. No host writes have started during preparation; simply
+	// discard these borrowed Variant views when a later read/conversion fails.
 	for _, binding := range s.bindings {
 		value, _, err := binding.Cell.Read()
 		if err != nil {
-			return errors.Join(fmt.Errorf("read final Automation ByRef argument %d: %w", binding.ArgumentIndex, err), cleanupStaged())
+			return fmt.Errorf("read final Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
 		}
 		converted, err := AutomationValueToVariant(value)
 		if err != nil {
-			return errors.Join(fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err), cleanupStaged())
+			return fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
 		}
 		staged = append(staged, stagedWrite{binding: binding, value: converted})
 	}
