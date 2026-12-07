@@ -4364,3 +4364,42 @@ func TestHostProcedureRetainsFailedTransactionCloseUntilContextTeardownRetry(t *
 	}
 }
 
+
+func TestHostProcedureRetainsPanickingTransactionCloseForContextRetry(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+		versions: map[string]uint64{"cell-A1": 1},
+		panicClose: true,
+	}
+	location := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:A1"}
+	reference := &atomicHostTransactionReference{coordinator: coordinator, domain: "workbook-1", location: location}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(&ast.Module{
+		Name: "TransactionClosePanicRetry",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments("TransactionClosePanicRetry", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if invokeErr == nil || !strings.Contains(invokeErr.Error(), "Close panicked") {
+		t.Fatalf("invocation error = %v, want contained Close panic", invokeErr)
+	}
+	if len(ctx.pendingTransactionCleanup) != 1 {
+		t.Fatalf("pending transaction cleanup callbacks = %d, want 1", len(ctx.pendingTransactionCleanup))
+	}
+	coordinator.panicClose = false
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should retry transaction after panic: %v", err)
+	}
+	if coordinator.closeCalls != 2 {
+		t.Fatalf("Close calls = %d, want initial panic plus successful context retry", coordinator.closeCalls)
+	}
+}
+
