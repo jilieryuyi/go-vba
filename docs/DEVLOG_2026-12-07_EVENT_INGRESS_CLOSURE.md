@@ -20,4 +20,4 @@ Added `TestRaiseEventStopsSnapshotWhenEventIngressCloses` in `internal/interpret
 
 ## Verification
 
-At the time this note was written, the GitHub Actions push-run lookup returned no run for the test commit. Compilation, unit tests, and race detection remain unverified.
+GitHub Actions run `47782947287` (run #13235) was created for the test commit and concluded `failure`. Both jobs (Windows native Automation and Test on Go 1.23) reported failure, but the API returned `steps: null`; downloading job logs returned 404 BlobNotFound. The failure therefore cannot be attributed to source code or tests from available evidence. A request to rerun failed jobs was accepted (`success: true`); this only confirms that the rerun request was accepted, not that the rerun passed. Compilation, unit tests, and race detection remain unverified.
