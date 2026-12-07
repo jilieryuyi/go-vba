@@ -63,6 +63,8 @@ func TestNativeAutomationTypeLibDescriptorABISizes(t *testing.T) {
 		{"FUNCDESC", unsafe.Sizeof(nativeAutomationFuncDescLayout{}), 88},
 		{"VARIANT", unsafe.Sizeof(nativeAutomationVariantLayout{}), 24},
 		{"PARAMDESCEX", unsafe.Sizeof(nativeAutomationParamDescExLayout{}), 32},
+		{"TLIBATTR", unsafe.Sizeof(nativeAutomationTypeLibAttrLayout{}), 32},
+		{"VARDESC", unsafe.Sizeof(nativeAutomationVarDescLayout{}), 64},
 	}
 	for _, check := range checks {
 		if check.got != check.want { t.Errorf("%s size = %d, want %d", check.name, check.got, check.want) }
@@ -246,5 +248,16 @@ func TestNativeAutomationTypeKindMapping(t *testing.T) {
 		if got := nativeAutomationTypeKind(test.code); got != test.want {
 			t.Errorf("type kind %d = %q, want %q", test.code, got, test.want)
 		}
+	}
+}
+
+func TestNativeAutomationPortableLibraryIdentity(t *testing.T) {
+	metadata := NativeAutomationTypeLibraryMetadata{
+		GUID: NativeAutomationTypeLibGUID{Data1: 0x11223344, Data2: 0x5566, Data3: 0x7788},
+		LCID: 1033, MajorVersion: 2, MinorVersion: 7,
+	}
+	got := nativeAutomationPortableLibraryIdentity(metadata)
+	if got.GUID != metadata.GUID.String() || got.Version != "2.7" || got.LCID != "1033" {
+		t.Fatalf("portable library identity = %#v", got)
 	}
 }
