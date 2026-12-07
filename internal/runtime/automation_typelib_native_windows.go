@@ -230,6 +230,8 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 type NativeAutomationParameterMetadata struct {
 	Name string
 	VARTYPE uint16
+	Type string
+	TypeLibrary *typelib.Identity
 	Flags uint16
 	HasDefault bool
 	Default *typelib.AutomationValue
@@ -248,6 +250,8 @@ type NativeAutomationFunctionMetadata struct {
 	OptionalParameterCount int16
 	VTableOffset int16
 	ReturnVARTYPE uint16
+	ReturnType string
+	ReturnTypeLibrary *typelib.Identity
 	Parameters []NativeAutomationParameterMetadata
 }
 
@@ -255,6 +259,119 @@ type nativeAutomationTypeDescLayout struct {
 	Union uintptr
 	VARTYPE uint16
 	_ [6]byte
+}
+
+type NativeAutomationTypeDescMetadata struct {
+	VARTYPE uint16
+	Type string
+	TypeLibrary *typelib.Identity
+	ByPointer bool
+	ArrayDimensions uint16
+}
+
+type nativeAutomationArrayBoundLayout struct {
+	Elements uint32
+	LowerBound int32
+}
+
+type nativeAutomationArrayDescLayout struct {
+	Element nativeAutomationTypeDescLayout
+	Dimensions uint16
+	_ [6]byte
+	Bounds uintptr
+}
+
+// nativeAutomationContainingLibrary copies the containing TypeLib identity
+// from an independently owned ITypeInfo reference.
+func nativeAutomationContainingLibrary(info *NativeAutomationTypeInfo) (*typelib.Identity, error) {
+	if info == nil { return nil, errors.New("referenced ITypeInfo is nil") }
+	info.mu.Lock()
+	defer info.mu.Unlock()
+	if info.pointer == 0 { return nil, errors.New("referenced ITypeInfo is closed") }
+	pointer := info.pointer
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	method := *(*uintptr)(unsafe.Pointer(vtable + 18*unsafe.Sizeof(uintptr(0))))
+	var libraryPointer uintptr
+	var index uint32
+	hr, _, _ := syscall.SyscallN(method, pointer,
+		uintptr(unsafe.Pointer(&libraryPointer)), uintptr(unsafe.Pointer(&index)))
+	runtime.KeepAlive(info)
+	if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetContainingTypeLib failed: HRESULT 0x%08X", uint32(hr)) }
+	if libraryPointer == 0 { return nil, errors.New("GetContainingTypeLib returned nil ITypeLib") }
+	library := &NativeAutomationTypeLibrary{pointer: libraryPointer}
+	defer library.Close()
+	metadata, err := library.Metadata()
+	if err != nil { return nil, err }
+	identity := nativeAutomationPortableLibraryIdentity(metadata)
+	return &identity, nil
+}
+
+// nativeAutomationResolveTypeDesc resolves nested TYPEDESC forms. The caller
+// owns the source ITypeInfo and must hold its mutex for the duration.
+func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomationTypeDescLayout, depth int) (NativeAutomationTypeDescMetadata, error) {
+	const (
+		vtPointer = 26
+		vtSafeArray = 27
+		vtCArray = 28
+		vtUserDefined = 29
+	)
+	if depth > 32 { return NativeAutomationTypeDescMetadata{}, errors.New("TYPEDESC nesting exceeds 32 levels") }
+	result := NativeAutomationTypeDescMetadata{VARTYPE: descriptor.VARTYPE}
+	base := descriptor.VARTYPE & 0x0fff
+	switch base {
+	case vtPointer, vtSafeArray:
+		if descriptor.Union == 0 { return result, fmt.Errorf("TYPEDESC VARTYPE %d has nil nested descriptor", base) }
+		nested := *(*nativeAutomationTypeDescLayout)(unsafe.Pointer(descriptor.Union))
+		resolved, err := nativeAutomationResolveTypeDesc(pointer, nested, depth+1)
+		if err != nil { return result, err }
+		result = resolved
+		result.VARTYPE = descriptor.VARTYPE
+		if base == vtPointer {
+			result.ByPointer = true
+			result.Type += "*"
+		} else {
+			result.ArrayDimensions++
+			result.Type += "[]"
+		}
+		return result, nil
+	case vtCArray:
+		if descriptor.Union == 0 { return result, errors.New("CARRAY TYPEDESC has nil ARRAYDESC") }
+		array := *(*nativeAutomationArrayDescLayout)(unsafe.Pointer(descriptor.Union))
+		resolved, err := nativeAutomationResolveTypeDesc(pointer, array.Element, depth+1)
+		if err != nil { return result, err }
+		result = resolved
+		result.VARTYPE = descriptor.VARTYPE
+		result.ArrayDimensions = array.Dimensions
+		if array.Dimensions == 0 { return result, errors.New("CARRAY has zero dimensions") }
+		for i := uint16(0); i < array.Dimensions; i++ { result.Type += "[]" }
+		return result, nil
+	case vtUserDefined:
+		if descriptor.Union == 0 { return result, errors.New("USERDEFINED TYPEDESC has zero HREFTYPE") }
+		vtable := *(*uintptr)(unsafe.Pointer(pointer))
+		getRefTypeInfo := *(*uintptr)(unsafe.Pointer(vtable + 14*unsafe.Sizeof(uintptr(0))))
+		var referenced uintptr
+		hr, _, _ := syscall.SyscallN(getRefTypeInfo, pointer, descriptor.Union, uintptr(unsafe.Pointer(&referenced)))
+		if int32(hr) < 0 { return result, fmt.Errorf("ITypeInfo.GetRefTypeInfo failed: HRESULT 0x%08X", uint32(hr)) }
+		if referenced == 0 { return result, errors.New("GetRefTypeInfo returned nil ITypeInfo") }
+		child := &NativeAutomationTypeInfo{pointer: referenced}
+		metadata, metaErr := child.Metadata()
+		if metaErr != nil { child.Close(); return result, metaErr }
+		identity, identityErr := nativeAutomationContainingLibrary(child)
+		closeErr := child.Close()
+		if identityErr != nil { return result, identityErr }
+		if closeErr != nil { return result, closeErr }
+		result.Type = metadata.Name
+		result.TypeLibrary = identity
+		return result, nil
+	default:
+		result.Type = nativeAutomationVARTYPEName(descriptor.VARTYPE)
+		return result, nil
+	}
+}
+
+func (info *NativeAutomationTypeInfo) resolveTypeDescLocked(descriptor nativeAutomationTypeDescLayout) (NativeAutomationTypeDescMetadata, error) {
+	if info == nil || info.pointer == 0 { return NativeAutomationTypeDescMetadata{}, errors.New("ITypeInfo is closed") }
+	return nativeAutomationResolveTypeDesc(info.pointer, descriptor, 0)
 }
 
 type nativeAutomationParamDescLayout struct {
