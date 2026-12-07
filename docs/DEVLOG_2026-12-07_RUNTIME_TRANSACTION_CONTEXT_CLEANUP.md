@@ -28,3 +28,5 @@ This is interpreter lifecycle management, not an Office storage implementation. 
 ## Validation
 
 No local Go commands were executed in this environment. The new tests are committed but must not be described as executed or passing until a supported Go 1.23 CI runner actually runs the test steps. Recent Actions jobs have failed without step metadata or downloadable logs.
+
+- Follow-up assertion commit `b11ed6a` additionally proves that context cleanup retries do not repeat the already-completed Commit or introduce a Rollback; expected terminal call counts remain Commit=1, Rollback=0 while Close is retried.
