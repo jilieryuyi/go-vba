@@ -30,4 +30,6 @@ Added two tests to `internal/interpreter/runtime_errors_test.go`:
 - `TestMapExecutionErrorExplicitHostNumberOverridesAutomationHRESULT`: an explicit host VBA error number (91) and description remain authoritative over the wrapped HRESULT, while the underlying native cause and HRESULT remain inspectable.
 
 Commit: `84c22c53191572b0e4d588fdec07b2b2ce99cf09`.
+## CI result for interpreter-boundary tests
 
+GitHub Actions run `47783860589` (#13254) concluded `failure` in both Go Test and Windows native Automation jobs. The jobs API returned `steps: null` and no usable logs, so the failure cause is unknown and cannot be attributed to these new tests. A failed-job rerun request was accepted: `{"success":true}`; this is not evidence of a passing rerun. No local Go test/race run was performed.
