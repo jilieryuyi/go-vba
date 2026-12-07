@@ -655,8 +655,7 @@ func (p *Parser) parseIfStatement() ast.Statement {
 func (p *Parser) parseSingleLineIfBody(stopAtElse bool) []ast.Statement {
 	var body []ast.Statement
 	for p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
-		if stopAtElse && p.matchKeyword("else") {
-			p.current--
+		if stopAtElse && p.peek().Kind == token.Keyword && strings.EqualFold(p.peek().Lexeme, "else") {
 			break
 		}
 		if p.peek().Kind == token.Colon {
