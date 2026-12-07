@@ -4840,3 +4840,6 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [x] Isolate cleanup panics per entry so one faulty resource cannot prevent later entries from being released.
 - [x] Retain panicking entries for a later Close retry and cover continue-on-panic behavior.
 - [ ] Diagnose CI failure and obtain actionable Go 1.23 test logs.
+
+- [x] Add an integration regression for FIFO ordering across actual EvaluationContext.Close retries, including callback-time registration plus a failed older lease.
+- [ ] Add equivalent integration coverage for retained Variant/LValue/Frame/Clone resources where test fixtures can inject deterministic partial failures.
