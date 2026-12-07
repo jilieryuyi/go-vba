@@ -1,3 +1,9 @@
+## 2026-12-07 continuation — Concurrent snapshot Release failure
+
+- Added a regression test for Read pinned during Write where final-pin Release of the detached old owner fails; it asserts the old owner remains pending, the new value/version survive, and explicit RetryCleanup succeeds.
+- CI for commit 38d1199be815936a556a0014349da4c1a3bfdc99 failed in both Go and Windows jobs. Logs were unavailable (BlobNotFound); a missing fmt import was identified and fixed in commit 08134126dfa3527ad91919203d797145cb2cebd9.
+- No CI run is available for the import fix yet; verification remains pending.
+
 ## 2026-12-07 continuation — Concurrent Cell.Read handoff
 
 - Added deterministic channel-controlled tests for actual Cell.Read concurrent with Write and Close. Both pause inside object cloning after the owner snapshot pin is acquired.
