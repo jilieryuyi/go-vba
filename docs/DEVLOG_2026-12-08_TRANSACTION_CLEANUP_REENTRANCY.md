@@ -208,3 +208,9 @@ Dispatch argument marshaling now treats Missing as a dedicated argument-list sen
 This preserves valid optional positional holes and named optional omissions while rejecting contradictory metadata that could otherwise cause an adapter to misinterpret an argument as omitted.
 
 Implementation commits: `63caa60a169a0be812dbb88aedb88b24e36ac5b4`, `bb54b893557a36296c62f743a954b1fc61023a44`; regression tests: `789baf9195a6c1ddf7e242547f3fd1172501f313`. CI validation remains pending.
+
+## Reserved dispatch metadata slot validation
+
+The DISPPARAMS builder previously skipped LCID and retval slots immediately. It now validates their structural role first: one slot cannot be both roles, duplicate LCID/retval slots are rejected, and metadata-only slots cannot carry named, ByRef, reference, ParamArray, or variadic argument behavior. A single valid LCID and retval remain omitted from the caller argument array.
+
+Implementation commit: `9f6be0975c6f5a9ed6e106a3417beb6078a85768`; regression tests: `d300dd631744059df0c5a57df1bab96e197c906f`. CI validation remains pending.
