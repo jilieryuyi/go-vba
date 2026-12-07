@@ -382,3 +382,65 @@ func ErrorSummary(err error) string {
 	}
 	return mapped.Description
 }
+
+
+// AutomationExceptionInfo is the platform-neutral portion of COM EXCEPINFO
+// plus the argument index returned through IDispatch::Invoke's puArgErr.
+// ArgumentIndex is the raw rgvarg index (right-to-left COM argument order);
+// it is intentionally not rewritten into VBA's formal parameter order.
+type AutomationExceptionInfo struct {
+	WCode           uint16
+	SCODE           int32
+	InvokeHRESULT   int32
+	Description     string
+	Source          string
+	HelpFile        string
+	HelpContext     int32
+	ArgumentIndex   uint32
+	HasArgumentIndex bool
+}
+
+// AutomationExceptionError preserves native Automation exception metadata
+// for diagnostics while exposing the most specific HRESULT to the runtime
+// error classifier. A non-zero EXCEPINFO.SCODE takes precedence over the
+// IDispatch::Invoke HRESULT; otherwise InvokeHRESULT is retained.
+type AutomationExceptionError struct {
+	Info AutomationExceptionInfo
+}
+
+func (e *AutomationExceptionError) Error() string {
+	if e == nil {
+		return "Automation exception"
+	}
+	if e.Info.Description != "" {
+		return e.Info.Description
+	}
+	return fmt.Sprintf("Automation exception (HRESULT 0x%08X)", uint32(e.HRESULT()))
+}
+
+// HRESULT returns EXCEPINFO.SCODE when present, otherwise the Invoke HRESULT.
+func (e *AutomationExceptionError) HRESULT() int32 {
+	if e == nil {
+		return 0
+	}
+	if e.Info.SCODE != 0 {
+		return e.Info.SCODE
+	}
+	return e.Info.InvokeHRESULT
+}
+
+// NewAutomationExceptionHostError converts native Automation exception
+// metadata into the host-neutral error contract consumed by MapError and
+// Err. EXCEPINFO.wCode is authoritative when non-zero; otherwise the runtime
+// classifies SCODE (or, when absent, the original Invoke HRESULT).
+func NewAutomationExceptionHostError(info AutomationExceptionInfo) error {
+	cause := &AutomationExceptionError{Info: info}
+	return NewHostError(
+		int(info.WCode),
+		info.Description,
+		info.Source,
+		info.HelpFile,
+		int(info.HelpContext),
+		cause,
+	)
+}
