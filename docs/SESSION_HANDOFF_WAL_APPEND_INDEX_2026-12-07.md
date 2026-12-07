@@ -74,3 +74,6 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 - Fixed the overlap verifier declaration to match its package-private test call.
 - No test result is claimed. Actions still has no allocated Linux/Windows runners.
 - Do not treat this as integrated compaction: v1 remains active; next task is version-dispatched Open/replay plus explicit history-unavailable API semantics. Avoid destructive truncation until crash-window recovery is implemented.
+
+
+- Latest Actions run `47721172958` for the baseline-extension tests again failed before any steps: both Windows and Linux jobs had `runner_id=0`, `steps=[]`. Do not report these tests as passing.
