@@ -1,3 +1,9 @@
+## 2026-12-07 continuation — cleanup status under concurrent retry
+
+- Added a concurrency regression for `RetryCleanupStatus`: a second caller must return `complete=false` promptly while another pass is inside an external Release callback; the active pass reports complete after draining the queue.
+- Commit: `e570fd7d6654f7ca61b6205866492fd0ee3df6da`.
+- CI returned no workflow run for this head; execution status remains unverified.
+
 ## 2026-12-07 continuation — Commit post-publication cleanup regression
 
 - Added a focused Commit-path regression for Release callback re-entry into terminal `Stage`. It checks committed-value visibility, version advancement, typed post-publication cleanup failure, private-state detachment, and retained cleanup retry ordering.
