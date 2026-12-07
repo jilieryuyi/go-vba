@@ -19,6 +19,11 @@ var ErrInvalidHostArgumentTransactionFingerprint = errors.New("govba: invalid Ho
 // is already bound to a different canonical request.
 var ErrHostArgumentTransactionFingerprintMismatch = errors.New("govba: Host argument transaction fingerprint mismatch")
 
+// ErrHostArgumentTransactionOperationAlreadyReserved reports that a logical
+// operation already has an execution owner or durable outcome. Callers must
+// resolve the existing operation instead of invoking its VBA procedure again.
+var ErrHostArgumentTransactionOperationAlreadyReserved = errors.New("govba: Host argument transaction operation already reserved")
+
 // HostArgumentTransactionOperationID identifies one logical Host transaction
 // across transport retries and process restarts. The caller, not GoVBA, must
 // generate it before the first attempt and reuse it only for that same logical
