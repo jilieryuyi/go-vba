@@ -3,6 +3,7 @@
 - Generalized the one-shot marshaling lease to retain the requested `NativeAutomationInterfaceID`; `CoGetInterfaceAndReleaseStream` now receives the same IID used by the source marshaler.
 - Added STA/MTA `MarshalInterfaceReference` and `UnmarshalInterfaceReference` APIs for arbitrary queried interfaces. Generic destination wrappers preserve the IID. Dispatch-specific unmarshal rejects a non-`IID_IDispatch` lease without consuming it.
 - Added an MTA-to-STA custom-IID round-trip regression test. The earlier STA-to-MTA IDispatch path remains covered.
+- Hardened marshal failure cleanup: failed temporary AddRef or stream Release obligations are routed through retryable `AutomationResourceScope` cleanup errors; added a regression test proving a dispatch-specific unmarshal rejects a custom IID without consuming the lease.
 - Follow-up commits: IID retention `01568290`; generic interface transport `b24188f4`; dispatch IID validation `84fe3eb2`; custom IID test `c522d6d3`; documentation `4585e686`.
 - No local Windows Go tests or successful CI run are available. Formatting, focused tests, full tests, race tests, and vet remain mandatory before treating this native path as verified.
 - Next: validate failed-marshal cleanup and lease misuse under concurrency, then implement an apartment-owned connection-point subscription lease with source-STA Advise/Unadvise.
