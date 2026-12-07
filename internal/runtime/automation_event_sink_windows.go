@@ -721,7 +721,11 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 	call.Flags = uint16(flags)
 	if params != 0 {
 		layout := (*nativeEventDISPPARAMS)(unsafe.Pointer(params))
-		if layout.ArgCount > 1<<20 { return nativeCOMEFail }
+		if layout.ArgCount > 1<<20 || layout.NamedArgCount > layout.ArgCount { return nativeCOMEFail }
+		if layout.NamedArgCount != 0 {
+			if layout.NamedArgs == 0 { return nativeCOMEFail }
+			call.NamedArgumentDispIDs = append([]int32(nil), unsafe.Slice((*int32)(unsafe.Pointer(layout.NamedArgs)), int(layout.NamedArgCount))...)
+		}
 		call.Arguments = make([]NativeAutomationEventArgument, int(layout.ArgCount))
 		references := make([]*nativeAutomationEventByRefReference, 0)
 		defer func() {
@@ -730,8 +734,11 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 			}
 		}()
 		for i := uint32(0); i < layout.ArgCount; i++ {
-			// COM stores rgvarg in reverse formal-parameter order.
-			offset := uintptr(layout.ArgCount-1-i) * unsafe.Sizeof(nativeVARIANTARGLayout{})
+			// COM stores named arguments first in rgvarg, followed by
+			// positional arguments in reverse formal-parameter order.
+			rawIndex := i
+			if i >= layout.NamedArgCount { rawIndex = layout.ArgCount - 1 - (i - layout.NamedArgCount) }
+			offset := uintptr(rawIndex) * unsafe.Sizeof(nativeVARIANTARGLayout{})
 			var argument NativeAutomationEventArgument
 			var err error
 			raw := layout.Args+offset
