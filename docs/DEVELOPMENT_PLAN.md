@@ -4992,3 +4992,12 @@ The UDT ownership invariant is now deterministic across map iteration, teardown,
 - [x] Assert successful sibling releases are not repeated and completed cleanup remains idempotent.
 - [ ] Obtain CI execution for commit `62501b82` and investigate prior run 13078 failures when logs become available.
 - [ ] Extend equivalent panic/retry coverage to nested Array elements and array defaults.
+
+
+## 2026-12-07 continuation — Array cleanup panic coverage
+
+- [x] Cover panic/retry for allocated Array elements, including reverse-index cleanup ordering and no double release.
+- [x] Cover panic/retry for an unallocated Array's owned element default.
+- [ ] Diagnose CI run 13086; both Go 1.23 and Windows Automation jobs failed without accessible job logs.
+- [ ] Add mixed nested Array/UDT panic and retry coverage, including nested container boundaries.
+- [ ] Execute focused tests, complete Go 1.23 suite, race detector, vet, and Windows native Automation on a runner with accessible logs.
