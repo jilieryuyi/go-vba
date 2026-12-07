@@ -42,3 +42,20 @@ go test -race ./internal/runtime -run '^TestAutomationOwnedReferenceRetryCleanup
 go test ./...
 ```
 
+
+
+## Follow-up source review
+
+A post-commit source review found a stale clone-cleanup merge block inside
+`closeOwners` that referenced `failedCloneCleanup`, which is not in that
+function's scope. Clone-cleanup retry ownership is handled by
+`RetryCleanupStatus`; `closeOwners` only receives owned-value cleanup
+obligations. Removed the misplaced block in commit
+`ec0ac523e024be20223b9eb8c2b3df0026636ef3`.
+
+The subsequent GitHub Actions run still reported failure within seconds and
+did not expose job steps or usable logs through the available GitHub interface.
+Therefore formatting, compilation, tests, race detection, and vet remain
+unverified. The next validation must inspect the actual Actions annotations or
+run the workflow on a Go 1.23 runner; do not infer a passing result from the
+source correction alone.
