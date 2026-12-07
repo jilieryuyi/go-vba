@@ -513,3 +513,58 @@ func TestBindAutomationDispatchReferencesConvertsNilIdentityPanic(t *testing.T) 
 		t.Fatalf("identity panic error %T does not expose DispatchReferenceCallbackPanicError: %v", err, err)
 	}
 }
+
+
+func TestAutomationDispatchReferenceSetPreflightsAllLifecyclesBeforeWriteBack(t *testing.T) {
+	firstValue, secondValue := Long(1), Long(2)
+	first := &automationDispatchReferenceStub{identity: "preflight-first", value: &firstValue}
+	second := &lifecycleAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{
+			identity: "preflight-second", value: &secondValue,
+		},
+		valid: true,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(100 + binding.ArgumentIndex)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The second destination expires after binding but before writeback.
+	// Preflight must detect this before the first destination is mutated.
+	second.valid = false
+	if err := set.WriteBack(); err == nil || !strings.Contains(err.Error(), "preflight Automation ByRef argument 1") {
+		t.Fatalf("WriteBack error = %v, want second destination preflight failure", err)
+	}
+	if first.writes != 0 || second.writes != 0 {
+		t.Fatalf("writes after failed preflight = (%d, %d), want (0, 0)", first.writes, second.writes)
+	}
+	if got, _ := firstValue.Int64(); got != 1 {
+		t.Fatalf("first caller value = %d, want unchanged value 1", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("second caller value = %d, want unchanged value 2", got)
+	}
+
+	// A preflight failure performs no publication and leaves the set usable.
+	second.valid = true
+	if err := set.WriteBack(); err != nil {
+		t.Fatalf("WriteBack after destination becomes valid: %v", err)
+	}
+	if got, _ := firstValue.Int64(); got != 100 {
+		t.Fatalf("first caller value after retry = %d, want 100", got)
+	}
+	if got, _ := secondValue.Int64(); got != 101 {
+		t.Fatalf("second caller value after retry = %d, want 101", got)
+	}
+}
