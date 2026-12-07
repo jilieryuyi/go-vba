@@ -4800,7 +4800,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 					return retryErr
 				}
 				if stop {
-					return nil
+					return finishEnumerator()
 				}
 				return runRemaining(cursor)
 			})
@@ -4830,7 +4830,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 						var exit *controlFlowSignal
 						if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
 							cursor.frames = nil
-							return nil
+							return finishEnumerator()
 						}
 						return continuationErr
 					}
