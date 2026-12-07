@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -304,6 +305,35 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 	return AutomationValueToVariant(value)
 }
 
+func coerceNativeEventByRefValue(base AutomationVARTYPE, value AutomationValue) (AutomationValue, error) {
+	if value.VARTYPE == base { return value, nil }
+	switch base {
+	case AutomationVTI1:
+		if value.VARTYPE == AutomationVTI2 {
+			n := int64(value.Value.(int16))
+			if n >= math.MinInt8 && n <= math.MaxInt8 { return AutomationValue{VARTYPE: base, Value: int8(n)}, nil }
+		}
+	case AutomationVTUI2:
+		if value.VARTYPE == AutomationVTI4 {
+			n := int64(value.Value.(int32))
+			if n >= 0 && n <= math.MaxUint16 { return AutomationValue{VARTYPE: base, Value: uint16(n)}, nil }
+		}
+	case AutomationVTUI4:
+		if value.VARTYPE == AutomationVTI8 {
+			n := value.Value.(int64)
+			if n >= 0 && uint64(n) <= math.MaxUint32 { return AutomationValue{VARTYPE: base, Value: uint32(n)}, nil }
+		}
+	case AutomationVTUI8:
+		if value.VARTYPE == AutomationVTDecimal {
+			rational, ok := new(big.Rat).SetString(value.Value.(string))
+			if ok && rational.IsInt() && rational.Sign() >= 0 && rational.Num().BitLen() <= 64 {
+				return AutomationValue{VARTYPE: base, Value: rational.Num().Uint64()}, nil
+			}
+		}
+	}
+	return AutomationValue{}, fmt.Errorf("event ByRef target requires VARTYPE %#x, got %#x", base, value.VARTYPE)
+}
+
 func (reference *nativeAutomationEventByRefReference) Write(value Variant) error {
 	if reference == nil { return errors.New("nil COM event ByRef reference") }
 	reference.mu.Lock()
@@ -313,11 +343,12 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 	defer nativeAutomationEventByRefMemoryMu.Unlock()
 	encoded, err := VariantToAutomationValue(value)
 	if err != nil { return err }
-	// A VT_VARIANT|VT_BYREF points to a complete VARIANT cell. Its payload
-	// type is intentionally mutable; only typed ByRef pointers require an
-	// exact VARTYPE match.
-	if reference.base != AutomationVTVariant && encoded.VARTYPE != reference.base {
-		return fmt.Errorf("event ByRef target requires VARTYPE %#x, got %#x", reference.base, encoded.VARTYPE)
+	// A VT_VARIANT|VT_BYREF points to a complete VARIANT cell and may change
+	// payload type. Typed unsigned/narrow pointers use VBA's promoted Variant
+	// representation and are range-checked before narrowing.
+	if reference.base != AutomationVTVariant {
+		encoded, err = coerceNativeEventByRefValue(reference.base, encoded)
+		if err != nil { return err }
 	}
 	switch reference.base {
 	case AutomationVTBool:
