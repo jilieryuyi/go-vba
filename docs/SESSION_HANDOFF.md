@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — preserve omitted optional TypeLib defaults
+
+- Fixed `nativeAutomationEventDefault` in `internal/runtime/automation_event_typelib_windows.go` to consume portable `typelib.AutomationValue` defaults. `VariantMissing` and `VariantError` with `DISP_E_PARAMNOTFOUND` (`0x80020004`) now map to VBA `Missing()`, while ordinary `VariantError` remains `ErrorValue` and Empty/Null stay distinct. Common scalar values are converted with bounds checks; unsupported compound defaults fail explicitly.
+- Added focused Windows regression `TestNativeAutomationEventDefaultConvertsMissingAutomationSentinel` and extended the multi-source/inherited event fixture so an optional Variant default encoded as `VT_ERROR / DISP_E_PARAMNOTFOUND` is verified end-to-end as `MissingKind`, with its own formal argument DISPID.
+- Commits: production `087115bd`, focused test `dbc71d29`, resolver regression `f230f184`, devlog `b8d31500`, README index `9f40fc11`.
+- No Go compiler/test command was executed. The Windows-only changes are committed but unverified. Run `go test ./internal/runtime -run 'TestNativeAutomationEventDefault|TestResolveNativeAutomationEventInterfaces'` on Windows amd64, then full Linux/Windows suites.
+- Next: inspect the Windows TypeLib adapter's `PARAMDESCEX` / VARIANT extraction path. Verify it materializes `VT_ERROR / DISP_E_PARAMNOTFOUND` as `typelib.AutomationValue{Kind: VariantError, ErrorCode: ...}`; separately cover `FOPT` without `FHASDEFAULT`. Keep native VARIANT ownership and cleanup in the Windows adapter.
+
+---
+
 ## 2026-12-07 continuation — multiple and inherited Automation event sources
 
 - Added Windows amd64 regression `TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInheritedMembers` in `internal/runtime/automation_event_typelib_windows_test.go`.
