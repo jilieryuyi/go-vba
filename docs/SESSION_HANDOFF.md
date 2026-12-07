@@ -4567,3 +4567,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: interface/helper `f4d908bd`; tests `34a5182f`; panic containment `ed5bd0b0`; identity canonicalization `9805f7a1`; panic regression `0a14c3e8`; protocol docs `a3a32a1a96531bbb891baaf8904f9da3ccf9e2b6`.
 - This interface is not yet wired into Session/interpreter invocation. No automatic VBA replay is allowed. A production adapter must implement durable atomic reservation and publication; Memory registry is not durable.
 - No local Go compilation, gofmt, unit, or race test is claimed.
+
+
+## 2026-12-07 continuation — rejected transaction cleanup ownership transfer
+
+- Reused the existing EvaluationContext teardown lifecycle rather than introducing a separate resource manager.
+- Added `pendingTransactionCleanup` and `RetainHostArgumentTransactionCleanup`. Close retries rejected idempotent Begin handles after Host lease release and before class/object/environment teardown. Failed callbacks remain registered; successful callbacks are detached.
+- Added `HostArgumentTransactionCleanupOwner` and `HostArgumentTransactionRejectedCleanupError.TransferCleanupTo`. A successful transfer disables caller-side RetryCleanup and routes retries through context Close; failed transfer leaves caller ownership unchanged.
+- Added tests for successful transfer, repeated callback idempotency, manual retry rejection after transfer, failed transfer, context Close retry, late transfer after Close, and adoption during retryable teardown.
+- Commits: context registry `d034aa4`, context field `aa3487a`, error transfer API `fbdaf02`, transfer tests `4624bf8`, context tests `a78a021`, panic guard `4184e9e` / `9445d40`, devlog `4f6c86f`, README `0f86214`.
+- No local gofmt, unit tests, race detector, or vet run is claimed. Check the latest Actions job's runner assignment and executed steps before treating this as verified.
+- Next: add direct integration coverage using a real EvaluationContext as the cleanup owner, then inspect API export surface and ensure close-time callbacks cannot be registered after teardown's transaction-cleanup pass has already completed.
