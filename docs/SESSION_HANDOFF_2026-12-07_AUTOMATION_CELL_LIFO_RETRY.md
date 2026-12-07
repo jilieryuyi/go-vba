@@ -135,3 +135,10 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - Regression: `internal/runtime/automation_owned_reference_late_pinned_cleanup_test.go`.
 - Source commits: `21eaf124`, `c1c14a0a`; regression: `bb311b95`; devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_LATE_PINNED_CLEANUP.md`.
 - Runner-backed test execution remains pending.
+
+## Latest Rollback/Stage race regression
+
+- Added `internal/runtime/automation_owned_reference_rollback_stage_race_test.go` (commits `0797cdfd`, `469ebbce`).
+- Deterministically blocks Stage's candidate clone, executes Rollback, then resumes the clone. The test verifies terminal-state rejection, exactly-once cleanup of the rejected candidate, and empty staged/snapshot/pending transaction state.
+- Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_ROLLBACK_STAGE_RACE.md` (commit `32d61081`).
+- This is a regression-coverage addition; no source defect was confirmed in the inspected Stage/Rollback path. Runner-backed execution remains pending.
