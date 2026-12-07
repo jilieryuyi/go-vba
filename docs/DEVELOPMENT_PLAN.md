@@ -5419,3 +5419,13 @@ Acceptance: composite teardown is best-effort across siblings, preserves every f
 - [ ] Run focused tests, full suite, `go test -race`, and Windows native Automation CI.
 
 Acceptance: a container's active Close and a new mutation cannot overlap; the competing mutation fails deterministically without replacing or leaking the currently owned value.
+
+## 2026-12-08 continuation — reentrant Host callbacks
+
+- [x] Exercise a Host Lease.Close callback that re-enters Close on the same Array.
+- [x] Exercise a Host Lease.Close callback that attempts mutation on that same Array.
+- [x] Require deterministic in-progress errors without deadlock; verify the outer close remains idempotent.
+- [ ] Extend reentrancy coverage to cleanup-queue draining and nested UDT/Array ownership trees.
+- [ ] Run focused tests, full suite, race detector, and Windows native Automation CI; diagnose current CI failures from actionable logs.
+
+Acceptance: Host callbacks may call back into the runtime without deadlocking or corrupting the in-progress ownership transition.
