@@ -149,11 +149,12 @@ type closeTrackingForEachCollection struct {
 	values []runtime.Variant
 	providerCalls int
 	enumerator *closeTrackingEnumerator
+	closeErr error
 }
 
 func (c *closeTrackingForEachCollection) VBAForEach() (runtime.Enumerator, error) {
 	c.providerCalls++
-	c.enumerator = &closeTrackingEnumerator{values: c.values}
+	c.enumerator = &closeTrackingEnumerator{values: c.values, closeErr: c.closeErr}
 	return c.enumerator, nil
 }
 
@@ -241,7 +242,7 @@ func TestHostForEachClosesEnumeratorOnNormalExhaustionAndExitFor(t *testing.T) {
 
 func TestHostForEachRetainsFailedEnumeratorCloseForContextTeardown(t *testing.T) {
 	closeFailure := errors.New("transient enumerator close failure")
-	collection := &closeTrackingForEachCollection{values: []runtime.Variant{runtime.Long(1)}}
+	collection := &closeTrackingForEachCollection{values: []runtime.Variant{runtime.Long(1)}, closeErr: closeFailure}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("items", runtime.ObjectValue(collection)); err != nil {
 		t.Fatal(err)
@@ -249,7 +250,6 @@ func TestHostForEachRetainsFailedEnumeratorCloseForContextTeardown(t *testing.T)
 	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
 		t.Fatal(err)
 	}
-	collectionClose := func() { collection.enumerator.closeErr = closeFailure }
 	program := parseStatementsForContext("For Each item In items\nNext item")
 	// The close error is configured after the provider creates its enumerator.
 	// A collection wrapper installs it lazily so the first Close fails.
@@ -258,7 +258,6 @@ func TestHostForEachRetainsFailedEnumeratorCloseForContextTeardown(t *testing.T)
 	} else if !errors.Is(err, closeFailure) {
 		t.Fatalf("close error = %v, want %v", err, closeFailure)
 	}
-	_ = collectionClose
 	if collection.enumerator == nil || collection.enumerator.closeCalls != 1 {
 		t.Fatalf("enumerator close calls = %+v, want one failed attempt", collection.enumerator)
 	}
