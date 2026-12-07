@@ -240,6 +240,9 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointPartialTruncateFailu
 		return errors.New("injected partial truncate failure")
 	}
 	if _, err := wal.CompactCheckpoint(); err == nil { t.Fatal("expected truncate failure") }
+	if _, err := wal.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-truncate-failure-after-error")); !errors.Is(err, ErrHostArgumentTransactionWALPoisoned) {
+		t.Fatalf("append after uncertain partial truncate = %v, want poisoned WAL error", err)
+	}
 	if err := wal.Close(); err != nil { t.Fatal(err) }
 
 	recovered, err := OpenHostArgumentTransactionRegistryWAL(path)
