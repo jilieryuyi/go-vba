@@ -108,3 +108,19 @@ func TestNativeAutomationMTAWithResourceScopeJoinsCallbackAndCleanupErrors(t *te
         t.Fatalf("WithResourceScope error = %v, want callback and cleanup errors", err)
     }
 }
+func TestNativeAutomationMTAWithResourceScopePreservesPanicAndCleanupError(t *testing.T) {
+    apartment, err := NewNativeAutomationMTA()
+    if err != nil { t.Fatal(err) }
+    defer apartment.Close()
+    cleanupErr := errors.New("cleanup failure after panic")
+    err = apartment.WithResourceScope(func(scope *AutomationResourceScope) error {
+        if _, ownErr := scope.Own(func() error { return cleanupErr }); ownErr != nil { return ownErr }
+        panic("callback panic")
+    })
+    if err == nil || !errors.Is(err, cleanupErr) {
+        t.Fatalf("WithResourceScope panic result = %v, want panic and cleanup error", err)
+    }
+    if err := apartment.Do(func() error { return nil }); err != nil {
+        t.Fatalf("executor did not recover after scoped panic: %v", err)
+    }
+}
