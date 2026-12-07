@@ -5607,3 +5607,20 @@ Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_ERR_ERL_NE
 - [ ] Windows/amd64 integration matrix passes.
 
 Test committed; execution pending.
+
+
+---
+
+## P10-ER-08 — Automatic Err.Clear on On Error statements (2026-12-08)
+
+Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_ON_ERROR_AUTOMATIC_ERR_CLEAR.md).
+
+- [x] GoTo label resets Err properties.
+- [x] Resume Next resets Err properties.
+- [x] GoTo 0 resets Err properties.
+- [x] Number, Description, Source, and Erl are covered.
+- [ ] Focused Go 1.23 test passes.
+- [ ] Full tests, race detector, and vet pass.
+- [ ] Windows/amd64 integration matrix passes.
+
+Test committed; execution pending.
