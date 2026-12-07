@@ -31,7 +31,7 @@ func TestResolveNativeAutomationEventInterfacesFromTypeLibrary(t *testing.T) {
 				}},
 			}},
 			{Name:"WidgetClass", Kind:typelib.KindCoClass, ImplementedInterfaces:[]typelib.ImplementedInterface{
-				{Reference:typelib.TypeReference{Name:"IWidgetEvents"}, Source:true},
+				{Reference:typelib.TypeReference{Name:"IWidgetEvents"}, Source:true, Default:true},
 			}},
 		},
 	}
@@ -42,6 +42,7 @@ func TestResolveNativeAutomationEventInterfacesFromTypeLibrary(t *testing.T) {
 	if len(metadata) != 1 { t.Fatalf("source interface count=%d want 1", len(metadata)) }
 	got := metadata[0]
 	if got.IID.Data1 != 0x20000000 { t.Fatalf("source IID=%#v", got.IID) }
+	if !got.DefaultSource { t.Fatal("default source-interface flag was not preserved") }
 	if len(got.Members) != 1 || got.Members[0].Name != "BeforeSave" || got.Members[0].DISPID != 42 {
 		t.Fatalf("event members=%+v", got.Members)
 	}
