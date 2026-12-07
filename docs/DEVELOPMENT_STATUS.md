@@ -1,3 +1,11 @@
+## 2026-12-07 continuation — Concurrent Cell.Read handoff
+
+- Added deterministic channel-controlled tests for actual Cell.Read concurrent with Write and Close. Both pause inside object cloning after the owner snapshot pin is acquired.
+- Read/Write verifies the old owner is not released early, Read returns the original version, and the replacement remains visible at the incremented version.
+- Read/Close verifies a pinned Read can finish with an independent snapshot after Cell.Close, and owner cleanup occurs after the final pin.
+- Commits: 57a56cd329eff392fe7d1e151e7a1a49b62f4219, f6aa1398c354b890ab8687ad73a9a4317ecdd19d, 291905639a9e8dae897b1a533624917f79733bdd.
+- No Actions run was returned for the latest commit; tests remain unverified.
+
 ## 2026-12-07 continuation — Snapshot finalization failure coverage
 
 - Added deterministic two-pin owner lifecycle coverage: `Close` defers cleanup until the last snapshot pin exits; a failing Release is retained and successfully retried through `RetryPendingCleanup`.
