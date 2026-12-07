@@ -674,26 +674,34 @@ func (tx *AutomationOwnedReferenceTransaction) detachPrivateOwnersLocked() []*Au
 // closeOwners releases transaction-private owners without holding tx.mu and
 // retains failed obligations for RetryCleanup.
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
+	// Reserve sequence numbers before entering external Release callbacks.
+	// Otherwise a later reentrant enqueue could receive an earlier sequence
+	// merely because this owner's failed Release returns later.
+	tx.mu.Lock()
+	for _, owner := range owners { tx.assignPendingOrderLocked(owner) }
+	tx.mu.Unlock()
+
 	var result error
 	failed := make([]*AutomationOwnedValue, 0)
+	failedSet := make(map[*AutomationOwnedValue]struct{})
 	for i := len(owners)-1; i >= 0; i-- {
-		if owners[i] == nil { continue }
-		if err := owners[i].Close(); err != nil {
+		owner := owners[i]
+		if owner == nil { continue }
+		if err := owner.Close(); err != nil {
 			result = errors.Join(result, err)
-			failed = append(failed, owners[i])
+			failed = append(failed, owner)
+			failedSet[owner] = struct{}{}
 		}
 	}
-	if len(failed) > 0 {
-		// The pass visits pending owners in reverse acquisition order. Store
-		// failed owners in acquisition order again so the next retry preserves
-		// that same reverse-release order instead of reversing failures twice.
-		for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
-			failed[left], failed[right] = failed[right], failed[left]
+	tx.mu.Lock()
+	for _, owner := range owners {
+		if owner == nil { continue }
+		if _, remainsPending := failedSet[owner]; !remainsPending {
+			delete(tx.pendingOrder, owner)
 		}
-		tx.mu.Lock()
-		tx.mergePendingLocked(failed)
-		tx.mu.Unlock()
 	}
+	tx.mergePendingLocked(failed)
+	tx.mu.Unlock()
 	return result
 }
 
