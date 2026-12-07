@@ -154,7 +154,8 @@ type HostArgumentTransactionRejectedCleanupError struct {
 	mu          sync.Mutex
 	transaction HostArgumentTransaction
 	cause       error
-	closeErr    error
+	closeErr        error
+	initialCloseErr error
 }
 
 // Error describes both the rejected Begin response and its cleanup failure.
@@ -164,10 +165,10 @@ func (e *HostArgumentTransactionRejectedCleanupError) Error() string {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.closeErr == nil {
+	if e.initialCloseErr == nil {
 		return e.cause.Error()
 	}
-	return errors.Join(e.cause, fmt.Errorf("close rejected idempotent transaction: %w", e.closeErr)).Error()
+	return errors.Join(e.cause, fmt.Errorf("close rejected idempotent transaction: %w", e.initialCloseErr)).Error()
 }
 
 // Unwrap preserves errors.Is/errors.As for the original Begin/validation and
@@ -178,7 +179,7 @@ func (e *HostArgumentTransactionRejectedCleanupError) Unwrap() []error {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return []error{e.cause, e.closeErr}
+	return []error{e.cause, e.initialCloseErr}
 }
 
 // RetryCleanup retries Close on the retained rejected transaction. A nil
@@ -218,7 +219,8 @@ func closeRejectedIdempotentTransaction(tx HostArgumentTransaction, cause error)
 	return &HostArgumentTransactionRejectedCleanupError{
 		transaction: tx,
 		cause:       cause,
-		closeErr:    closeErr,
+		closeErr:        closeErr,
+		initialCloseErr: closeErr,
 	}
 }
 
