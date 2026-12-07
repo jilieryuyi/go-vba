@@ -4636,3 +4636,14 @@ Acceptance: parity tests cover Prepared → CommitDecided → Committed and Prep
 - [ ] Complete v1/v2 recovery, digest overlap, crash-window, rollback, and Linux/Windows validation before enabling any WAL truncation based on compact v2 state.
 
 Acceptance: directory metadata is durably synced on Unix before destructive WAL truncation. Compact checkpointing is opt-in and API-compatible by construction; recovery accepts only a verified snapshot/WAL overlap or a fully truncated WAL, and never discards history based only on an unverified high-watermark.
+
+
+## 2026-12-07 continuation — Snapshot v2 pre-truncation overlap verification
+
+- [ ] Verify the complete pre-truncation WAL prefix against the v2 snapshot's previous and final digest boundaries.
+- [ ] Reject truncated/suffix-only overlap, changed record content at an unchanged sequence, and invalid transaction transitions during overlap verification.
+- [ ] Integrate overlap verification into Open/replay before accepting a v2 snapshot with a non-empty WAL.
+- [ ] Add v2 baseline + tail recovery and explicit compact-history API behavior without changing v1 `Entries()` semantics.
+- [ ] Exercise crash windows around snapshot publication, directory sync, WAL truncation, and WAL sync on Linux and Windows.
+
+Acceptance: a v2 snapshot plus a non-empty pre-truncation WAL is accepted only after the entire sequence-one-to-high-watermark overlap is validated and both digest boundaries match. A truncated overlap is never treated as safe evidence for discarding WAL history.
