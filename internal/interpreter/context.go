@@ -5089,8 +5089,8 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 		cursor.frames = nil
 		return nil
 	}
-	var nested *resumeContinuationError
-	if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+	nested := snapshotResumeContinuationError(bodyErr)
+	if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
 		schedule(nested.retry, nested.remaining)
 	}
 	return bodyErr
