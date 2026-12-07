@@ -761,3 +761,57 @@ func TestAutomationDispatchReferenceSetStatusTracksWriteBackAndCompensation(t *t
 		if got, _ := secondValue.Int64(); got != 4 { t.Fatalf("second value = %d, want 4", got) }
 	})
 }
+
+
+func TestAutomationDispatchReferenceSetStagesAllValuesBeforeCallerWriteback(t *testing.T) {
+	firstValue, secondValue := Long(1), Long(2)
+	first := &automationDispatchReferenceStub{identity: "stage-first", value: &firstValue}
+	second := &automationDispatchReferenceStub{identity: "stage-second", value: &secondValue}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(100 + binding.ArgumentIndex)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	secondCell := set.ByArgument[1].Cell
+	set.ByArgument[1].Cell = nil
+	if err := set.WriteBack(); err == nil || !strings.Contains(err.Error(), "read final Automation ByRef argument 1") {
+		t.Fatalf("WriteBack error = %v, want second cell preparation failure", err)
+	}
+	if first.writes != 0 || second.writes != 0 {
+		t.Fatalf("caller writes after preparation failure = (%d, %d), want (0, 0)", first.writes, second.writes)
+	}
+	if got, _ := firstValue.Int64(); got != 1 {
+		t.Fatalf("first caller value = %d, want unchanged value 1", got)
+	}
+	status := set.Status()
+	if status.Outcome != AutomationDispatchReferenceSetBound || !status.CompensationComplete || status.PendingCompensations != 0 {
+		t.Fatalf("status after preparation failure = %+v, want open bound set without compensation", status)
+	}
+
+	// Restore the temporarily unavailable cell and retry. Since preparation
+	// did not close the set or publish any caller value, the retry is clean.
+	set.ByArgument[1].Cell = secondCell
+	if err := set.WriteBack(); err != nil {
+		t.Fatalf("WriteBack retry after preparation failure: %v", err)
+	}
+	if first.writes != 1 || second.writes != 1 {
+		t.Fatalf("caller writes after retry = (%d, %d), want (1, 1)", first.writes, second.writes)
+	}
+	if got, _ := firstValue.Int64(); got != 100 {
+		t.Fatalf("first caller value after retry = %d, want 100", got)
+	}
+	if got, _ := secondValue.Int64(); got != 101 {
+		t.Fatalf("second caller value after retry = %d, want 101", got)
+	}
+}
