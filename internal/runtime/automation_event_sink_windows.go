@@ -190,9 +190,10 @@ func nativeEventGetIDsOfNames(this, iid, names, count, lcid, dispids uintptr) ui
 }
 
 type nativeAutomationEventByRefReference struct {
+	mu sync.RWMutex
 	pointer uintptr
 	base AutomationVARTYPE
-	active atomic.Bool
+	active bool
 }
 
 func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
@@ -202,18 +203,20 @@ func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVART
 	default:
 		return nil, fmt.Errorf("event VT_BYREF base VARTYPE %#x is not yet supported", base)
 	}
-	reference := &nativeAutomationEventByRefReference{pointer:pointer, base:base}
-	reference.active.Store(true)
+	reference := &nativeAutomationEventByRefReference{pointer:pointer, base:base, active:true}
 	return reference, nil
 }
 
-func (reference *nativeAutomationEventByRefReference) validate() error {
-	if reference == nil || !reference.active.Load() { return errors.New("COM event ByRef reference is outside its Invoke callback lifetime") }
+func (reference *nativeAutomationEventByRefReference) validateLocked() error {
+	if reference == nil || !reference.active || reference.pointer == 0 { return errors.New("COM event ByRef reference is outside its Invoke callback lifetime") }
 	return nil
 }
 
 func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
-	if err := reference.validate(); err != nil { return Variant{}, err }
+	if reference == nil { return Variant{}, errors.New("nil COM event ByRef reference") }
+	reference.mu.RLock()
+	defer reference.mu.RUnlock()
+	if err := reference.validateLocked(); err != nil { return Variant{}, err }
 	var value AutomationValue
 	switch reference.base {
 	case AutomationVTBool:
@@ -227,7 +230,10 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 }
 
 func (reference *nativeAutomationEventByRefReference) Write(value Variant) error {
-	if err := reference.validate(); err != nil { return err }
+	if reference == nil { return errors.New("nil COM event ByRef reference") }
+	reference.mu.RLock()
+	defer reference.mu.RUnlock()
+	if err := reference.validateLocked(); err != nil { return err }
 	encoded, err := VariantToAutomationValue(value)
 	if err != nil { return err }
 	if encoded.VARTYPE != reference.base {
@@ -250,6 +256,9 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 
 func (reference *nativeAutomationEventByRefReference) DispatchReferenceIdentity() any {
 	if reference == nil { return nil }
+	reference.mu.RLock()
+	defer reference.mu.RUnlock()
+	if !reference.active { return nil }
 	return reference.pointer
 }
 
@@ -258,7 +267,11 @@ func (reference *nativeAutomationEventByRefReference) AutomationEventReferenceId
 }
 
 func (reference *nativeAutomationEventByRefReference) close() {
-	if reference != nil { reference.active.Store(false); reference.pointer = 0 }
+	if reference == nil { return }
+	reference.mu.Lock()
+	reference.active = false
+	reference.pointer = 0
+	reference.mu.Unlock()
 }
 
 func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEventArgument, *nativeAutomationEventByRefReference, error) {
