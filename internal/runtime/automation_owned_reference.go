@@ -663,6 +663,12 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
 		}
 	}
 	if len(failed) > 0 {
+		// The pass visits pending owners in reverse acquisition order. Restore
+		// acquisition order before re-queueing so the next pass retries the
+		// remaining owners in the same reverse-release order.
+		for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
+			failed[left], failed[right] = failed[right], failed[left]
+		}
 		tx.mu.Lock()
 		tx.pending = append(failed, tx.pending...)
 		tx.mu.Unlock()
