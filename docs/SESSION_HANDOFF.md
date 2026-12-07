@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — Drain cleanup queued by reentrant Cell.Close
+
+- Follow-up audit found a lifecycle gap after switching cell cleanup to `TryLock`: a Release callback that re-entered `Cell.Close()` could detach the cell's current owner and enqueue it, while the nested retry returned immediately because the outer pass owned `cleanupMu`. Without another explicit retry, `Close()` could return before that newly queued owner was released.
+- `AutomationOwnedReferenceCell.RetryCleanup` now drains newly queued owner/scope batches before releasing the cleanup lock. Failed obligations are retained for a later explicit retry rather than retried indefinitely in the same pass. Failed scope order is normalized per batch before merging.
+- Added `TestAutomationOwnedReferenceCellCloseDrainsReentrantCloseWork` to assert that a callback-triggered `Close()` leaves the cell closed, detaches the current owner, and drains the reentrant queue in the active pass. The earlier same-cell `RetryCleanup` reentry regression remains.
+- Commits: `a5b8f7ef` (drain reentrant batches), `e981c479` (preserve scope retry order), `2737fed5` (regression test).
+- GitHub Actions returned no run for the regression commit. Formatting, compilation, focused/full tests, race, vet, and Windows native Automation remain unverified.
+- Next: test reentrant `Write` and snapshot completion racing `Close`; review cross-owner callback cycles and cleanup ordering.
+
+---
+
 ## 2026-12-07 continuation — Owned reference cell cleanup re-entry
 
 - Fixed a cell-level self-deadlock: `AutomationOwnedReferenceCell.RetryCleanup` previously blocked on `cleanupMu` while running external Release callbacks. A callback re-entering `RetryCleanup` on the same cell could wait forever on the lock held by its own call stack.
