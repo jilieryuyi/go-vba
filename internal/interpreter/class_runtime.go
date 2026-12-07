@@ -2686,8 +2686,11 @@ func (o *classInstance) finishDispose() error {
 	if len(o.staticLocals) == 0 {
 		o.staticLocals = nil
 	}
-	o.disposed = o.fields == nil && len(o.staticLocals) == 0 && len(o.pendingArgumentCells) == 0
-	if o.disposed && o.context != nil {
+	disposed := o.fields == nil && len(o.staticLocals) == 0 && len(o.pendingArgumentCells) == 0
+	o.referenceMu.Lock()
+	o.disposed = disposed
+	o.referenceMu.Unlock()
+	if disposed && o.context != nil {
 		o.context.unregisterClassInstance(o)
 	}
 	return cleanupErr
@@ -2718,7 +2721,10 @@ func (o *classInstance) dispose() error {
 		o.disposing = false
 		o.referenceMu.Unlock()
 	}()
-	if o.disposed {
+	o.referenceMu.Lock()
+	alreadyDisposed := o.disposed
+	o.referenceMu.Unlock()
+	if alreadyDisposed {
 		return o.finishDispose()
 	}
 	var terminationErr error
