@@ -708,17 +708,21 @@ func (p *Parser) parseSingleLineIfBody() []ast.Statement {
 
 // parseNextClause consumes a Next clause and carries additional counters to
 // enclosing For parsers, matching VBA's "Next inner, outer" syntax.
-func (p *Parser) parseNextClause(variable token.Token, diagnosticCode, message string) bool {
+func (p *Parser) parseNextClause(variable token.Token, diagnosticCode, message string) (bool, source.Position) {
 	var actual token.Token
+	var end source.Position
 	if len(p.pendingNext) > 0 {
 		actual = p.pendingNext[0]
 		p.pendingNext = p.pendingNext[1:]
+		end = actual.Span.End
 	} else {
 		if !p.matchKeyword("next") {
-			return false
+			return false, source.Position{}
 		}
+		end = p.tokens[p.current-1].Span.End
 		if p.peek().Kind == token.Identifier {
 			actual = p.advance()
+			end = actual.Span.End
 			for p.peek().Kind == token.Comma {
 				comma := p.advance()
 				if p.peek().Kind != token.Identifier {
@@ -732,7 +736,7 @@ func (p *Parser) parseNextClause(variable token.Token, diagnosticCode, message s
 	if actual.Kind == token.Identifier && !strings.EqualFold(actual.Lexeme, variable.Lexeme) {
 		p.errorAt(actual, diagnosticCode, message)
 	}
-	return true
+	return true, end
 }
 
 func (p *Parser) parseForStatement() ast.Statement {
@@ -758,12 +762,12 @@ func (p *Parser) parseForStatement() ast.Statement {
 		}
 		p.skipSeparators()
 		body := p.parseStatementList(map[string]bool{"next": true})
-		if !p.parseNextClause(variable, diagPAR116, "Next variable does not match For Each variable") {
+		matchedNext, nextEnd := p.parseNextClause(variable, diagPAR116, "Next variable does not match For Each variable")
+		end := lastStatementEnd(collection.GetSpan().End, body)
+		if matchedNext {
+			end = nextEnd
+		} else {
 			p.errorAt(p.peek(), diagPAR115, "expected Next to terminate For Each")
-		}
-		end := collection.GetSpan().End
-		if p.current > 0 {
-			end = p.tokens[p.current-1].Span.End
 		}
 		return &ast.ForEachStatement{
 			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
@@ -800,15 +804,18 @@ func (p *Parser) parseForStatement() ast.Statement {
 	}
 	p.skipSeparators()
 	body := p.parseStatementList(map[string]bool{"next": true})
-	if !p.parseNextClause(variable, diagPAR123, "Next variable does not match For variable") {
-		p.errorAt(p.peek(), diagPAR122, "expected Next to terminate For loop")
-	}
+	matchedNext, nextEnd := p.parseNextClause(variable, diagPAR123, "Next variable does not match For variable")
 	end := to.GetSpan().End
 	if step != nil {
 		end = step.GetSpan().End
 	}
-	if p.current > 0 {
-		end = p.tokens[p.current-1].Span.End
+	if len(body) > 0 {
+		end = body[len(body)-1].GetSpan().End
+	}
+	if matchedNext {
+		end = nextEnd
+	} else {
+		p.errorAt(p.peek(), diagPAR122, "expected Next to terminate For loop")
 	}
 	return &ast.ForStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
