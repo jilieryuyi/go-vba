@@ -14890,3 +14890,4 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `loop_continuation_stack_test.go` covering both cases: retention when the inner callback does not re-arm, and execution order when it does re-arm.
 - Commits: `3427e9c7` (runtime fix), `cea080b8` (regression tests).
 - CI and local Go test results have not yet been verified for this change.
+- CI follow-up: runs 12741, 12742, and 12743 for the runtime, regression-test, and status commits all completed with failure. The latest run (12743) reports both jobs failed but exposes `steps: null`; the failure cause remains unavailable, so no test pass is claimed.
