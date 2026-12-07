@@ -310,3 +310,26 @@ func TestNativeAutomationConnectionPointAdvisePanicRetainsReturnedCookie(t *test
 		t.Fatalf("cleanup calls=%d active=%d", unadviseCalls, point.activeSubscriptions)
 	}
 }
+
+func TestNativeAutomationAdviseEventSinkRejectsNilArguments(t *testing.T) {
+	iid := NativeAutomationInterfaceID{Data1: 0xAABBCCDD, Data2: 0x1122}
+	sink, err := NewNativeAutomationEventSinkForInterface(iid, func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	if _, err := (*NativeAutomationSTA)(nil).AdviseEventSink(nil, sink); err == nil || !strings.Contains(err.Error(), "nil source STA") {
+		t.Fatalf("nil STA error=%v, want nil source STA", err)
+	}
+	if _, err := (*NativeAutomationMTA)(nil).AdviseEventSink(nil, sink); err == nil || !strings.Contains(err.Error(), "nil source MTA") {
+		t.Fatalf("nil MTA error=%v, want nil source MTA", err)
+	}
+
+	sta := &NativeAutomationSTA{}
+	if _, err := sta.AdviseEventSink(nil, sink); err == nil || !strings.Contains(err.Error(), "nil IConnectionPoint") {
+		t.Fatalf("nil STA connection point error=%v, want nil IConnectionPoint", err)
+	}
+	mta := &NativeAutomationMTA{}
+	if _, err := mta.AdviseEventSink(nil, sink); err == nil || !strings.Contains(err.Error(), "nil IConnectionPoint") {
+		t.Fatalf("nil MTA connection point error=%v, want nil IConnectionPoint", err)
+	}
+}
