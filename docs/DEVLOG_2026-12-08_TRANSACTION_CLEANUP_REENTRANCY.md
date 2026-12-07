@@ -161,3 +161,14 @@ Strengthened `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPani
 Test commit: `8671306790423db917470ddd38d7bcb314af646d`.
 
 Verification has not been run. The next validation step is to execute the focused StageBatch test and the full Go/race/vet/Windows matrix on runners that actually allocate and publish step logs.
+
+
+## Independent StageBatch cleanup panic regression
+
+Added `TestAutomationOwnedReferenceTransactionStageBatchRetainsMultipleCleanupPanics`.
+
+The test deliberately causes two different cleanup obligations to panic during the same failed StageBatch operation: nested clone-scope rollback and candidate-owner release. It verifies both original panic payloads remain discoverable through `errors.Is`, both cleanup callbacks are attempted despite the first panic, and RetryCleanup retries each pending obligation in the established order. The test also verifies cleanup completion does not make the still-open transaction terminal.
+
+Commits: `81a19bb00390658ce36e1959db90aac799ac21c7`, `6f6a01fb673a9ba7fa884997d124b5a1395cf358`.
+
+Execution remains unverified until a Go runner provides actual test logs.
