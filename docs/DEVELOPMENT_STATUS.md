@@ -14828,3 +14828,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added focused insertion/label regression tests in `internal/interpreter/continuation_resume_next_test.go`.
 - Commits: `1a3a4d3f` (runtime), `4dfa92c8` (tests), `a130e1d4` (documentation cleanup).
 - Verification: no push workflow run was returned for the latest commit and no local Go toolchain is available. Formatting, compilation, tests, race, vet, and Windows Automation remain unverified.
+
+
+## 2026-12-07 continuation — snapshot ownership regression coverage
+
+- Added `continuation_lifecycle_test.go` to verify `resumeContinuationError.clone()` returns a distinct recovery payload while preserving immutable AST node identity and wrapped error metadata.
+- The regression test mutates the cloned remaining/retry slices, nested GoSub statement slice, GoSub label map, and With cell pointer slice, then verifies the original snapshot is unchanged.
+- Added nil-receiver clone coverage.
+- This is a regression-test expansion only; no Host AddRef/Release semantics were changed. Host object references in With receiver Variants remain borrowed according to the existing ownership contract.
+- Commit: `bcb34eaa` (test), `7cf260ab` (assert immutable AST sharing).
+- Verification: Go formatting/compilation/tests have not been executed in this environment; CI status must be checked separately.
