@@ -106,6 +106,21 @@ func TestParseNestedSingleLineIfBindsElseToNearestIf(t *testing.T) {
 	}
 }
 
+func TestParseNestedIfInsideSingleLineElseBranch(t *testing.T) {
+	stmts := parseStatements(t, "If outer Then first = 1 Else If inner Then second = 2 Else third = 3")
+	if len(stmts) != 1 {
+		t.Fatalf("got %d top-level statements, want one If statement", len(stmts))
+	}
+	outer, ok := stmts[0].(*ast.IfStatement)
+	if !ok || len(outer.ElseBody) != 1 {
+		t.Fatalf("unexpected outer If: %#v", stmts[0])
+	}
+	inner, ok := outer.ElseBody[0].(*ast.IfStatement)
+	if !ok || len(inner.Branches[0].Body) != 1 || len(inner.ElseBody) != 1 {
+		t.Fatalf("unexpected nested If in Else branch: %#v", outer.ElseBody[0])
+	}
+}
+
 func TestParseLabelAndGoTo(t *testing.T) {
 	stmts := parseStatements(t, "retry:\nGoTo retry")
 	if len(stmts) != 2 {
