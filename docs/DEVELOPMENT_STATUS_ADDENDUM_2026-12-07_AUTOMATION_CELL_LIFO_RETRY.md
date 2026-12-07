@@ -1,3 +1,11 @@
+## 2026-12-07 — Nested transactional ByRef alias coverage
+
+- [x] Add Host transaction regression for two aliased scalar ByRef arguments forwarded through nested procedure frames.
+- [x] Verify live alias reads/writes and one final Host publication/version increment.
+- [x] Verify one canonical Host transaction location and one Begin/Commit/Close lifecycle.
+- [ ] Execute interpreter tests and race detector on an allocated runner.
+- Commit: `aa934a88c91821de1f112a2a9d0934ca5282b93b`.
+
 ## 2026-12-07 — Recoverable transaction identity snapshot
 
 - [x] Reuse descriptor-preflight CoordinatorID for operation fingerprint generation.
