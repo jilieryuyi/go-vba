@@ -1,3 +1,11 @@
+## Latest For Each object assignment regression
+
+- Added `TestForEachArrayCanYieldNothingThenObject` to exercise the real interpreter path over an array containing `Nothing` and an object, checking two loop iterations and preservation of the final object reference.
+- Test commit `20efb304`; devlog `58de6f28`; runtime fix `bfac4f03`.
+- Run CI for the latest head; previous jobs failed before any step/log was created. Do not claim tests passed until a runner executes them.
+
+---
+
 ## Next handoff — For Each Nothing assignment
 
 - `assignForEachValue` now selects `SetAssignment` for both `runtime.ObjectKind` and `runtime.NothingKind`; scalar values continue to use `LetAssignment`.
