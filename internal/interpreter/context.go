@@ -4736,50 +4736,74 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 	}
 
 	var runRemaining func(*goSubFrameCursor) error
+	var processElement func(runtime.Variant, *goSubFrameCursor) error
+
+	processElement = func(element runtime.Variant, cursor *goSubFrameCursor) error {
+		if assignErr := c.assignForEachValue(statement.Variable, element); assignErr != nil {
+			// The enumerator has already yielded this element. Resume retries
+			// its assignment; Resume Next abandons this element and advances
+			// the same enumerator rather than constructing a new one.
+			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
+				if skipFault {
+					return runRemaining(cursor)
+				}
+				return processElement(element, cursor)
+			})
+			return assignErr
+		}
+
+		bodyErr := c.executeWithGoSubFrames(statement.Body, cursor)
+		if bodyErr == nil {
+			return nil
+		}
+		var signal *controlFlowSignal
+		if errors.As(bodyErr, &signal) && signal.target == ast.ExitFor {
+			cursor.frames = nil
+			return nil
+		}
+		var nested *resumeContinuationError
+		if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+			retry := append([]ast.Statement(nil), nested.retry...)
+			remaining := append([]ast.Statement(nil), nested.remaining...)
+			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
+				continuation := retry
+				if skipFault {
+					continuation = remaining
+				}
+				if len(continuation) > 0 {
+					if continuationErr := c.executeWithGoSubFrames(continuation, cursor); continuationErr != nil {
+						var exit *controlFlowSignal
+						if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
+							cursor.frames = nil
+							return nil
+						}
+						return continuationErr
+					}
+				}
+				return runRemaining(cursor)
+			})
+		}
+		return bodyErr
+	}
+
 	runRemaining = func(cursor *goSubFrameCursor) error {
 		for {
 			element, more, nextErr := next()
 			if nextErr != nil {
+				// Preserve the enumerator's exact position across error
+				// handling. Resume retries this fetch; Resume Next skips the
+				// failed fetch and asks the same enumerator for the next item.
+				c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
+					return runRemaining(cursor)
+				})
 				return nextErr
 			}
 			if !more {
 				return nil
 			}
-			if assignErr := c.assignForEachValue(statement.Variable, element); assignErr != nil {
-				return assignErr
+			if elementErr := processElement(element, cursor); elementErr != nil {
+				return elementErr
 			}
-			bodyErr := c.executeWithGoSubFrames(statement.Body, cursor)
-			if bodyErr == nil {
-				continue
-			}
-			var signal *controlFlowSignal
-			if errors.As(bodyErr, &signal) && signal.target == ast.ExitFor {
-				cursor.frames = nil
-				return nil
-			}
-			var nested *resumeContinuationError
-			if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
-				retry := append([]ast.Statement(nil), nested.retry...)
-				remaining := append([]ast.Statement(nil), nested.remaining...)
-				c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
-					continuation := retry
-					if skipFault {
-						continuation = remaining
-					}
-					if len(continuation) > 0 {
-						if continuationErr := c.executeWithGoSubFrames(continuation, cursor); continuationErr != nil {
-							var exit *controlFlowSignal
-							if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
-								cursor.frames = nil
-								return nil
-							}
-							return continuationErr
-						}
-					}
-					return runRemaining(cursor)
-				})
-			}
-			return bodyErr
 		}
 	}
 	return runRemaining(cursor)
