@@ -5369,3 +5369,13 @@ Acceptance: ownership is tracked per Array storage position rather than deduplic
 - [ ] Run the focused regression, full Go suite, race detector, vet, and Windows Automation suite on allocated runners.
 
 Acceptance: a partially successful AddRef/retain callback cannot leak its returned lease, and rollback remains complete and retryable even when Release itself fails.
+
+## 2026-12-08 continuation — nested Array/UDT clone rollback
+
+- [x] Exercise an Array containing a typed UDT with multiple object-reference fields.
+- [x] Verify deterministic field acquisition order despite Go map iteration randomization.
+- [x] Inject a partial retain failure and a Release failure during rollback.
+- [x] Verify pending cleanup retries only the failed field lease and does not repeat successful field cleanup.
+- [ ] Run the focused regression, full Go suite, race detector, vet, and Windows Automation suite on allocated runners.
+
+Acceptance: clone rollback order is deterministic across composite Array/UDT boundaries, and partial acquisition plus failed release remains recoverable.
