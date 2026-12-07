@@ -1,3 +1,13 @@
+## Latest continuation — cross-class cleanup order assertion
+
+- Strengthened the mixed StageBatch clone rollback test to assert exact callback order: clone-scope initial failure, candidate-owner initial failure, clone-scope retry, candidate-owner retry.
+- This checks that both obligation classes follow the same acquisition sequence and reverse-order retry path.
+- Commit: `2b1a06d5`; devlog: `docs/DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md`.
+- Local Go 1.23.2 exists, but the repository is not cloned locally and outbound GitHub access is unavailable. CI run `47908715619` has no steps, logs, or artifacts.
+- Next: get an actionable runner result, then expand StageBatch clone failure coverage to multiple partial clones and panicking cleanup callbacks.
+
+---
+
 ## Latest continuation — mixed clone rollback cleanup
 
 - Added `TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup` to cover a nested clone rollback scope and a partially prepared candidate owner failing cleanup in the same StageBatch.
