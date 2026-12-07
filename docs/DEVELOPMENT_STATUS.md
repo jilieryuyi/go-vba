@@ -1,3 +1,9 @@
+## 2026-12-07 continuation — Snapshot finalization failure coverage
+
+- Added deterministic two-pin owner lifecycle coverage: `Close` defers cleanup until the last snapshot pin exits; a failing Release is retained and successfully retried through `RetryPendingCleanup`.
+- Commit: `02f4e9788ff8213f72bf5bc7fdeade8b353379b3`.
+- Actions returned no workflow run; no test/compile result is claimed.
+
 ## 2026-12-07 continuation — Reentrant Write and cross-Cell callback coverage
 
 - Added same-Cell `Write` reentry coverage during an external Release callback. It verifies the new value survives, version increments once, and cleanup finishes without deadlock.
