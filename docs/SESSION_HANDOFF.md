@@ -1,3 +1,13 @@
+## Latest continuation — IUnknown ByRef pending cleanup
+
+- Added `TestNativeAutomationUnknownByRefCloseDisposesPendingAfterWritebackFailure` to cover a COM-produced VT_UNKNOWN* result when caller writeback fails after publishing an independently owned clone to the shared cell.
+- The regression verifies native-cell ownership transfer, pending wrapper retention, independent clone release, reset to null VT_UNKNOWN, and safe subsequent scope cleanup.
+- Test commit: `675fa2cb277fe133ec1a4a9fe829ba28db778584`; devlog: `docs/DEVLOG_2026-12-08_BYREF_UNKNOWN_PENDING_CLEANUP_TEST.md`.
+- No Go command was run. Windows/amd64 compilation and tests remain unverified; do not infer a pass from the commit.
+- Next: cover IUnknown ByRef retry-success and Release failure paths, then obtain an actual Windows/amd64 CI run.
+
+---
+
 ## Latest continuation — stale ByRef dispatch cleanup field
 
 - Fixed a Windows/amd64 compile-time stale identifier in `NativeAutomationByRefArgument.Close`: the cleanup path referenced removed field `initialDispatch`, while the current struct stores `initialDispatchPointer uintptr`.
