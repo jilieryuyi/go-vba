@@ -227,7 +227,7 @@ type nativeAutomationEventByRefReference struct {
 func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
 	if pointer == 0 { return nil, errors.New("NULL VT_BYREF target") }
 	switch base {
-	case AutomationVTBool, AutomationVTI4, AutomationVTBSTR:
+	case AutomationVTBool, AutomationVTI4, AutomationVTBSTR, AutomationVTVariant:
 	default:
 		return nil, fmt.Errorf("event VT_BYREF base VARTYPE %#x is not yet supported", base)
 	}
@@ -253,6 +253,12 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		value = AutomationValue{VARTYPE:AutomationVTBool, Value:binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)),2)) != 0}
 	case AutomationVTI4:
 		value = AutomationValue{VARTYPE:AutomationVTI4, Value:int32(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)),4)))}
+	case AutomationVTVariant:
+		argument, err := copyNativeAutomationEventArgument(reference.pointer)
+		if err != nil { return Variant{}, err }
+		payload, ok := automationEventArgumentPayload(argument)
+		if !ok { return Variant{}, fmt.Errorf("unsupported event ByRef VARIANT payload VARTYPE %#x", argument.VARTYPE) }
+		value = AutomationValue{VARTYPE: argument.VARTYPE, Value: payload}
 	case AutomationVTBSTR:
 		bstr := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
 		length, _, _ := nativeEventSysStringLen.Call(bstr)
@@ -287,6 +293,24 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4)
 		clear(bytes)
 		binary.LittleEndian.PutUint32(bytes, uint32(encoded.Value.(int32)))
+	case AutomationVTVariant:
+		encoded, err := VariantToAutomationValue(value)
+		if err != nil { return err }
+		var replacement nativeVARIANTARGLayout
+		if err := populateNativeAutomationVariantArg(encoded, &replacement); err != nil {
+			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
+			return errors.Join(err, temporary.Clear())
+		}
+		if err := procVariantClear.Find(); err != nil {
+			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
+			return errors.Join(err, temporary.Clear())
+		}
+		hr := variantClearCall(reference.pointer)
+		if int32(uint32(hr)) < 0 {
+			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
+			return errors.Join(fmt.Errorf("VariantClear event ByRef target failed with HRESULT %#x", uint32(hr)), temporary.Clear())
+		}
+		copy(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 24), unsafe.Slice((*byte)(unsafe.Pointer(&replacement)), 24))
 	case AutomationVTBSTR:
 		bstr, err := VariantToAutomationBSTR(value)
 		if err != nil { return err }
