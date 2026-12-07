@@ -28,6 +28,7 @@ var (
 	ErrHostArgumentTransactionWALPoisoned = errors.New("govba: Host argument transaction WAL requires reopen after uncertain append")
 	ErrHostArgumentTransactionWALHistoryUnavailable = errors.New("govba: complete WAL history is unavailable after compact checkpoint")
 	ErrHostArgumentTransactionWALCompactCheckpointUnverified = errors.New("govba: compact checkpoint is gated until recovery tests pass on supported platforms")
+	ErrHostArgumentTransactionWALPathReplaced = errors.New("govba: transaction WAL path now refers to a different file; reopen the journal")
 )
 
 type hostArgumentTransactionRegistryWALEvent struct {
@@ -221,6 +222,13 @@ func (w *HostArgumentTransactionRegistryWAL) refreshFromDiskIfChanged() error {
 	walInfo, err := w.file.Stat()
 	if err != nil {
 		return fmt.Errorf("govba: stat transaction WAL: %w", err)
+	}
+	pathInfo, pathErr := os.Stat(w.path)
+	if pathErr != nil {
+		return fmt.Errorf("govba: stat transaction WAL path: %w", pathErr)
+	}
+	if !os.SameFile(walInfo, pathInfo) {
+		return ErrHostArgumentTransactionWALPathReplaced
 	}
 	snapshotInfo, snapshotErr := os.Stat(w.path + ".snapshot")
 	if snapshotErr != nil && !errors.Is(snapshotErr, os.ErrNotExist) {
