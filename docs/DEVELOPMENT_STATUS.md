@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — borrowed native VARIANT decode lease
+
+- [x] Hold the caller AutomationResourceScope active while decoding a borrowed native VARIANT, including BSTR payload reads, interface AddRef, nested SAFEARRAY decode, validation, and cleanup registration.
+- [x] Add a deterministic Windows regression that blocks BSTR length access while a concurrent scope Close attempts to clear the source VARIANT.
+- [x] Record the change in the session handoff and devlog.
+- [ ] Run gofmt, the focused Windows regression, full Go tests, race detector, vet, and Windows native Automation tests on an actual runner.
+- Production commit: `2b073f822e214bf913ec181a9fce0f7c7b19a06f`; test commits: `23b3ddbd17026492444527170234efef1796a7d6`, `ef8865491a0c21cf9b56bf0674e4b67afa7d59aa`.
+- Verification is pending; no test pass is claimed.
+
+---
+
 ## 2026-12-07 continuation — Read/Close final-pin cleanup
 
 - Added Read/Close regression coverage: a pinned Read survives until clone resumes after cell Close; the source owner's final-pin Release fails once, then the closed-cell retry path succeeds. The test checks the error is surfaced, no owner remains pending, and retry is idempotent.
