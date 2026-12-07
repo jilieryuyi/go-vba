@@ -509,11 +509,13 @@ func TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackA
 	var mu sync.Mutex
 	ownerReleaseAttempts := 0
 	rollbackReleaseAttempts := 0
+	var cleanupOrder []string
 	ownerValue := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
 		onClose: func() error {
 			mu.Lock()
 			defer mu.Unlock()
 			ownerReleaseAttempts++
+			cleanupOrder = append(cleanupOrder, "candidate-owner")
 			if ownerReleaseAttempts == 1 {
 				return errors.New("injected staged candidate cleanup failure")
 			}
@@ -525,6 +527,7 @@ func TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackA
 			mu.Lock()
 			defer mu.Unlock()
 			rollbackReleaseAttempts++
+			cleanupOrder = append(cleanupOrder, "clone-scope")
 			if rollbackReleaseAttempts == 1 {
 				return errors.New("injected nested clone rollback Release failure")
 			}
@@ -567,6 +570,18 @@ func TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackA
 	mu.Unlock()
 	if ownerFinal != 2 || rollbackFinal != 2 {
 		t.Fatalf("final cleanup attempts = owner:%d rollback:%d, want 2 each (one failure + one retry)", ownerFinal, rollbackFinal)
+	}
+	mu.Lock()
+	gotCleanupOrder := append([]string(nil), cleanupOrder...)
+	mu.Unlock()
+	wantCleanupOrder := []string{"clone-scope", "candidate-owner", "clone-scope", "candidate-owner"}
+	if len(gotCleanupOrder) != len(wantCleanupOrder) {
+		t.Fatalf("mixed cleanup order = %v, want %v", gotCleanupOrder, wantCleanupOrder)
+	}
+	for i, want := range wantCleanupOrder {
+		if gotCleanupOrder[i] != want {
+			t.Fatalf("mixed cleanup order = %v, want %v", gotCleanupOrder, wantCleanupOrder)
+		}
 	}
 	state, complete := tx.LifecycleStatus()
 	if state != AutomationOwnedReferenceTransactionActive || complete {
