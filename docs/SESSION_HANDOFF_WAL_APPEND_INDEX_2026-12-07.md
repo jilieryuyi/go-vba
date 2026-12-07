@@ -57,3 +57,7 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 - This helper is not yet connected to Open/replay. The existing v1 path remains the only active snapshot recovery path.
 - No tests are claimed as passing; CI runner allocation remains unresolved.
 - Next: integrate version-dispatched snapshot loading, baseline + tail replay, and history-compacted API semantics. Do not truncate WAL based on v2 until overlap verification is wired into recovery.
+
+
+- Snapshot v2 payload construction now recomputes the supplied complete history's digest at `PreviousSequence` and rejects a mismatched prior digest, even if that digest is syntactically valid. Regression coverage is in `host_argument_transaction_registry_wal_snapshot_v2_test.go`.
+- Overlap verifier is package-private; it remains groundwork until Open/replay is version-dispatched.
