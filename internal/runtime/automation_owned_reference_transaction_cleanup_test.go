@@ -10,18 +10,28 @@ func TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesClea
 	started := make(chan struct{})
 	release := make(chan struct{})
 	stageResult := make(chan error, 1)
+	var tx *AutomationOwnedReferenceTransaction
 	var startOnce sync.Once
 	var reenterOnce sync.Once
 	var lateMu sync.Mutex
 	lateReleaseCount := 0
 
+	lateValue := AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value: &closeDuringRetryReference{onClose: func() error {
+			lateMu.Lock()
+			lateReleaseCount++
+			lateMu.Unlock()
+			return nil
+		}},
+	}
 	cell, err := NewAutomationOwnedReferenceCell("com/transaction/reentrant-stage", AutomationValue{
 		VARTYPE: AutomationVTUnknown,
 		Value: &closeDuringRetryReference{onClose: func() error {
 			startOnce.Do(func() { close(started) })
 			reenterOnce.Do(func() {
 				<-release
-				stageResult <- txStageAfterCommitPlaceholder
+				stageResult <- tx.Stage(cellForTransactionCallback, lateValue)
 			})
 			return nil
 		}},
@@ -29,16 +39,66 @@ func TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesClea
 	if err != nil {
 		t.Fatal(err)
 	}
-	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	cellForTransactionCallback := cell
+	tx, err = BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)}); err != nil {
+		t.Fatalf("Stage replacement: %v", err)
+	}
 
-	// Replace the source callback with a transaction-aware callback through a
-	// fresh cell/transaction setup: the callback runs only after Commit has
-	// marked the transaction terminal and released tx.mu.
-	_ = tx
-	_ = lateMu
-	_ = lateReleaseCount
-	t.Fatal("placeholder")
+	commitDone := make(chan error, 1)
+	go func() { commitDone <- tx.Commit() }()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Commit did not enter the old owner's Release callback")
+	}
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- tx.RetryCleanup() }()
+	select {
+	case err := <-retryDone:
+		if err != nil {
+			t.Fatalf("concurrent RetryCleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("RetryCleanup blocked behind Commit's active Release callback")
+	}
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionCommitted || complete {
+		t.Fatalf("LifecycleStatus during Commit cleanup = (%v, %v), want (committed, false)", state, complete)
+	}
+
+	close(release)
+	select {
+	case err := <-commitDone:
+		if err != nil {
+			t.Fatalf("Commit: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Commit did not finish after Release callback was unblocked")
+	}
+	if err := <-stageResult; err == nil {
+		t.Fatal("reentrant Stage after Commit unexpectedly succeeded")
+	}
+
+	state, complete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionCommitted || complete {
+		t.Fatalf("LifecycleStatus after reentrant Stage = (%v, %v), want (committed, false)", state, complete)
+	}
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup for reentrant rejected Stage: %v", err)
+	}
+	state, complete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionCommitted || !complete {
+		t.Fatalf("final LifecycleStatus = (%v, %v), want (committed, true)", state, complete)
+	}
+
+	lateMu.Lock()
+	defer lateMu.Unlock()
+	if lateReleaseCount != 1 {
+		t.Fatalf("late owner's Release count = %d, want 1", lateReleaseCount)
+	}
 }
