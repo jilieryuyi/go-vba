@@ -1,9 +1,9 @@
 # Session handoff — SAFEARRAY copied interface lifetime (2026-12-07)
 
-Latest test commit: `513b5434ac636e53754e7045ac28b8f48c02372c`.
+Latest test commit: `aca74563b953069de7556b7233893acfddff54d3` (VT_DISPATCH and VT_UNKNOWN).
 Production implementation: `11e5a0335e4467ce76170a43934f83f216fae81c`.
 
-The new Windows regression proves that a VT_DISPATCH element copied from a SAFEARRAY remains independently owned after the source SAFEARRAY is destroyed. The fake COM reference counter checks all ownership transfers: source array ref, SafeArrayGetElement copy ref, decoded Go wrapper AddRef, temporary VARIANT clear, source array destroy, and final wrapper Release.
+The new Windows regression proves that VT_DISPATCH and VT_UNKNOWN elements copied from a SAFEARRAY remain independently owned after the source SAFEARRAY is destroyed. The fake COM reference counter checks all ownership transfers: source array ref, SafeArrayGetElement copy ref, decoded Go wrapper AddRef, temporary VARIANT clear, source array destroy, and final wrapper Release.
 
 Next:
 1. Obtain actual Go/Windows runner execution; current workflow jobs fail with no step metadata/logs.
