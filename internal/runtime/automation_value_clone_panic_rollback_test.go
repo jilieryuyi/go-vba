@@ -7,6 +7,7 @@ import (
 
 type panicCloneAutomationReferenceState struct {
 	closeCalls int
+	events *[]string
 }
 
 type panicCloneAutomationReference struct {
@@ -15,17 +16,19 @@ type panicCloneAutomationReference struct {
 	panicValue error
 	panicClose bool
 	closePanic error
+	label string
 }
 
 func (reference *panicCloneAutomationReference) CloneAutomationObjectReference() (Object, error) {
 	if reference.panicValue != nil {
 		panic(reference.panicValue)
 	}
-	return &panicCloneAutomationReference{state: reference.state, failFirstClose: reference.failFirstClose, panicClose: reference.panicClose, closePanic: reference.closePanic}, nil
+	return &panicCloneAutomationReference{state: reference.state, failFirstClose: reference.failFirstClose, panicClose: reference.panicClose, closePanic: reference.closePanic, label: reference.label}, nil
 }
 
 func (reference *panicCloneAutomationReference) Close() error {
 	reference.state.closeCalls++
+	if reference.state.events != nil { *reference.state.events = append(*reference.state.events, reference.label) }
 	if reference.panicClose {
 		reference.panicClose = false
 		panic(reference.closePanic)
@@ -193,5 +196,65 @@ func TestCloneOwnedAutomationValueRetainsPanicClosingInvalidCloneForRetry(t *tes
 	}
 	if invalid.closeCalls != 2 {
 		t.Fatalf("successful invalid clone Release repeated: %d calls", invalid.closeCalls)
+	}
+}
+
+
+func TestCloneOwnedAutomationValueAttemptsEveryRollbackReleasePanicAndRetriesInReverseOrder(t *testing.T) {
+	clonePanic := errors.New("later branch clone panic")
+	firstReleasePanic := errors.New("first acquired Release panic")
+	secondReleasePanic := errors.New("second acquired Release panic")
+	var events []string
+	firstState := &panicCloneAutomationReferenceState{events: &events}
+	secondState := &panicCloneAutomationReferenceState{events: &events}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 2}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: &panicCloneAutomationReference{
+				state: firstState, panicClose: true, closePanic: firstReleasePanic, label: "first",
+			}},
+			{VARTYPE: AutomationVTDispatch, Value: &panicCloneAutomationReference{
+				state: secondState, panicClose: true, closePanic: secondReleasePanic, label: "second",
+			}},
+			{VARTYPE: AutomationVTUnknown, Value: &panicCloneAutomationReference{
+				state: &panicCloneAutomationReferenceState{}, panicValue: clonePanic,
+			}},
+		},
+	}
+
+	_, err := CloneOwnedAutomationValue(value)
+	if err == nil {
+		t.Fatal("expected clone failure")
+	}
+	for _, cause := range []error{clonePanic, firstReleasePanic, secondReleasePanic, ErrAutomationResourceCleanupPanicked} {
+		if !errors.Is(err, cause) {
+			t.Errorf("error chain does not retain %v: %v", cause, err)
+		}
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) || cloneErr.Cleanup == nil {
+		t.Fatalf("expected pending cleanup for both references, got %T: %v", err, err)
+	}
+	if len(events) != 2 || events[0] != "second" || events[1] != "first" {
+		t.Fatalf("initial rollback order/events = %v, want [second first]", events)
+	}
+	if firstState.closeCalls != 1 || secondState.closeCalls != 1 {
+		t.Fatalf("both rollback callbacks must be attempted: first=%d second=%d", firstState.closeCalls, secondState.closeCalls)
+	}
+	if retryErr := cloneErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("retry both pending releases: %v", retryErr)
+	}
+	if len(events) != 4 || events[2] != "second" || events[3] != "first" {
+		t.Fatalf("retry rollback order/events = %v, want [second first second first]", events)
+	}
+	if firstState.closeCalls != 2 || secondState.closeCalls != 2 {
+		t.Fatalf("each pending release must be retried once: first=%d second=%d", firstState.closeCalls, secondState.closeCalls)
+	}
+	if retryErr := cloneErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("idempotent retry: %v", retryErr)
+	}
+	if len(events) != 4 {
+		t.Fatalf("successful Release callbacks were repeated: %v", events)
 	}
 }
