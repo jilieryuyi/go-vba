@@ -931,3 +931,45 @@ func TestDrainContextCleanupBatchContainsPanicsAndContinues(t *testing.T) {
 		t.Fatalf("remaining cleanup entries = %v, want [2]", remaining)
 	}
 }
+
+
+func TestEvaluationContextCloseRetriesOlderFailedLeaseBeforeNewRegistration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	transient := errors.New("older lease release failed")
+	var order []string
+	oldAttempts := 0
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		oldAttempts++
+		if oldAttempts == 1 {
+			order = append(order, "old-first")
+			ctx.retainPendingHostLeaseCleanup(func() error {
+				order = append(order, "new")
+				return nil
+			})
+			return transient
+		}
+		order = append(order, "old-retry")
+		return nil
+	})
+	if err := ctx.Close(); !errors.Is(err, transient) {
+		t.Fatalf("first Close error = %v, want original lease failure", err)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 2 {
+		t.Fatalf("pending lease obligations = %d, want failed old plus newly registered", len(ctx.pendingHostLeaseCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	want := []string{"old-first", "old-retry", "new"}
+	if len(order) != len(want) {
+		t.Fatalf("cleanup order = %v, want %v", order, want)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Fatalf("cleanup order = %v, want %v", order, want)
+		}
+	}
+	if !ctx.closed {
+		t.Fatal("context did not close after all lease obligations succeeded")
+	}
+}
