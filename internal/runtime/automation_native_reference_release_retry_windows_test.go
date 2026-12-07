@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+	"unsafe"
 )
 
 func TestNativeAutomationReferenceReleasePanicIsRetryable(t *testing.T) {
