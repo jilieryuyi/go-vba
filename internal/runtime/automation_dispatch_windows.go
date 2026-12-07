@@ -383,10 +383,17 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			value.ownedByRefTransaction = tx
 		}
 		if err := tx.StageBatch(staged); err != nil {
-			var cleanupErr *AutomationOwnedReferenceStageCleanupError
-			if errors.As(err, &cleanupErr) { value.pendingByRefTransaction = tx }
+			var stageCleanupErr *AutomationOwnedReferenceStageCleanupError
+			rollbackErr := tx.Rollback()
+			// StageBatch may fail before returning a transaction-level cleanup
+			// error, while Rollback itself can still fail releasing the
+			// begin-time snapshots. Retain the transaction for either case;
+			// RetryCleanup owns both categories of deferred Release work.
+			if errors.As(err, &stageCleanupErr) || rollbackErr != nil {
+				value.pendingByRefTransaction = tx
+			}
 			value.ownedByRefTransaction = nil
-			return errors.Join(fmt.Errorf("stage ByRef result batch: %w", err), tx.Rollback())
+			return errors.Join(fmt.Errorf("stage ByRef result batch: %w", err), rollbackErr)
 		}
 		if err := tx.Commit(); err != nil {
 			var cleanupErr *AutomationOwnedReferenceCommitCleanupError
