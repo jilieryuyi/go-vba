@@ -49,6 +49,7 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 ## Follow-up: checkpoint snapshot publication durability
 
 - Added Unix directory synchronization after the snapshot temp file is synced and atomically renamed. Checkpoint therefore does not proceed to truncate the WAL until the directory entry has also been synced on Unix.
+- Added a focused directory-sync helper test. It verifies that the platform implementation can sync a temporary directory without error.
 - Added a non-Unix fallback because Go's portable `os.File` API does not provide a portable directory-fsync guarantee on all non-Unix targets. This fallback does not claim Windows directory-entry durability; a native Windows implementation remains a separate requirement.
 - Added [the Snapshot v2 integration contract](WAL_SNAPSHOT_V2_INTEGRATION.md). It explicitly preserves the existing full-history semantics of `Checkpoint()` and `Entries()`, and requires compact checkpointing to be opt-in with an explicit unavailable-history signal after compaction.
 - Commits: `e4dfc757` (Unix directory sync), `9066a7f8` (non-Unix fallback), `e6c4f126` (checkpoint ordering), `3dbe1a8a` (v2 integration contract), `e14e7342` (plan).
