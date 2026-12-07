@@ -5302,3 +5302,10 @@ Acceptance: independent cleanup failures are aggregated without short-circuiting
 - [x] Verify a root cleanup failure blocks all descendants without blocking independent cleanup.
 - [x] Verify retry releases the root first, then middle and leaf in dependency order.
 - [ ] Run focused, full, race, vet, and Windows Automation validation on an allocated CI runner.
+
+## 2026-12-08 continuation — property setter argument validation
+
+- [x] Reject property-value slots that are also marked named, ByRef, ParamArray, or variadic.
+- [x] Reject property-value slots that collide with reserved LCID or retval metadata.
+- [x] Add table-driven regression coverage for every malformed slot shape.
+- [ ] Run focused dispatch tests, full Go suite, race detector, vet, and Windows Automation tests on allocated runners.
