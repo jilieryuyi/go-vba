@@ -82,8 +82,8 @@ func TestCompactWALReplayRejectsDuplicateJSONKeysInChecksummedFrame(t *testing.T
 		t.Fatal(err)
 	}
 	payload = bytes.Replace(payload, []byte(`{"version":1,`), []byte(`{"version":1,"version":1,`), 1)
-	if bytes.Equal(payload, nil) {
-		t.Fatal("failed to construct duplicate-key WAL event")
+	if !bytes.Contains(payload, []byte(`"version":1,"version":1`)) {
+		t.Fatalf("failed to construct duplicate-key WAL event: %s", payload)
 	}
 	frame := make([]byte, 4+len(payload)+4)
 	binary.BigEndian.PutUint32(frame[:4], uint32(len(payload)))
