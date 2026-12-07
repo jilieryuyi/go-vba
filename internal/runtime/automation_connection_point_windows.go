@@ -113,17 +113,25 @@ func findNativeAutomationConnectionPoint(source *NativeAutomationInterfaceRefere
 		operationErr = errors.New("FindConnectionPoint succeeded with NULL IConnectionPoint")
 	}
 	closeErr := container.Close()
-	if operationErr != nil {
-		if result != 0 { operationErr = errors.Join(operationErr, releaseNativeAutomationInterface(result)) }
-		return nil, errors.Join(operationErr, closeErr)
-	}
-	if closeErr != nil {
+	if operationErr != nil || closeErr != nil {
 		var cleanup AutomationResourceScope
-		_, ownContainerErr := cleanup.Own(container.Close)
-		if ownContainerErr != nil { closeErr = errors.Join(closeErr, ownContainerErr) }
-		_, ownPointErr := cleanup.Own(func() error { return releaseNativeAutomationInterface(result) })
-		if ownPointErr != nil { closeErr = errors.Join(closeErr, ownPointErr) }
-		return nil, &NativeAutomationReferenceCleanupError{Cause: closeErr, Cleanup: &cleanup}
+		var retainErr error
+		if result != 0 {
+			if _, ownErr := cleanup.Own(func() error { return releaseNativeAutomationInterface(result) }); ownErr != nil {
+				retainErr = errors.Join(retainErr, ownErr)
+			}
+		}
+		if closeErr != nil {
+			if _, ownErr := cleanup.Own(container.Close); ownErr != nil {
+				retainErr = errors.Join(retainErr, ownErr)
+			}
+		}
+		cleanupErr := cleanup.Close()
+		cause := errors.Join(operationErr, closeErr, retainErr, cleanupErr)
+		if cleanupErr != nil || retainErr != nil {
+			return nil, &NativeAutomationReferenceCleanupError{Cause: cause, Cleanup: &cleanup}
+		}
+		return nil, cause
 	}
 	return &NativeAutomationConnectionPoint{pointer: result}, nil
 }
