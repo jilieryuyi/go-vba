@@ -20,6 +20,9 @@ type nestedUDTRollbackLease struct {
 func (lease *nestedUDTRollbackLease) Close() error {
 	lease.state.closeCalls[lease.id]++
 	lease.state.closeOrder = append(lease.state.closeOrder, lease.id)
+	if lease.id == 2 && lease.state.closeCalls[lease.id] == 1 {
+		return errors.New("injected nested UDT rollback Release failure")
+	}
 	return nil
 }
 
