@@ -7,7 +7,7 @@
 - [x] Add equivalent VT_UNKNOWN copied-interface lifetime coverage using the same fake-COM reference accounting.
 - [x] Add nested SAFEARRAY lifetime coverage proving nested VARIANT data is copied into Go values before the source nested descriptor is cleared.
 - [x] Inject SafeArrayDestroy failure after the final active read pin exits; verify the owning AutomationResource retains the exact pointer and a later scope retry succeeds.
-- [ ] Verify partial element-decode failure retains cleanup obligations for all previously copied native VARIANT elements and decoded COM references.
+- [x] Verify partial element-decode failure retains cleanup obligations for previously copied native VARIANT elements and decoded COM references, including a failed COM Release retried by the caller's scope.
 
 ## 2026-12-07 — Read/Close snapshot finalization
 
