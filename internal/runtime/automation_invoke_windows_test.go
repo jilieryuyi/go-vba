@@ -1012,8 +1012,20 @@ func TestNativeAutomationInvokeStatusSeparatesHRESULTFromByRefSync(t *testing.T)
 
 func TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics(t *testing.T) {
 	originalInvoke := nativeAutomationInvokeSyscallN
-	defer func() { nativeAutomationInvokeSyscallN = originalInvoke }()
+	originalVariantClear := variantClearCall
+	defer func() {
+		nativeAutomationInvokeSyscallN = originalInvoke
+		variantClearCall = originalVariantClear
+	}()
 
+	clearCalls := 0
+	variantClearCall = func(pointer uintptr) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		layout.vt = uint16(AutomationVTEmpty)
+		clear(layout.unionBytes())
+		return 0
+	}
 	panicCause := errors.New("synthetic native Invoke panic")
 	nativeAutomationInvokeSyscallN = func(_ uintptr, _ ...uintptr) (uintptr, uintptr, syscall.Errno) {
 		panic(panicCause)
@@ -1049,6 +1061,15 @@ func TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics(t *tes
 	status = scope.Status()
 	if !status.CleanupComplete {
 		t.Fatalf("scope cleanup incomplete after panic: %+v", status)
+	}
+	if clearCalls != 1 {
+		t.Fatalf("native result VARIANT clear calls = %d, want 1", clearCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent scope cleanup after Invoke panic: %v", err)
+	}
+	if clearCalls != 1 {
+		t.Fatalf("native result VARIANT cleared again: %d calls", clearCalls)
 	}
 }
 
