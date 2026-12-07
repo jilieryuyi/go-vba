@@ -73,3 +73,38 @@ func TestNativeAutomationMTAReportsTaskPanicAndContinues(t *testing.T) {
     go func() { defer wg.Done(); if err := apartment.Do(func() error { return nil }); err != nil { t.Errorf("executor did not recover after task panic: %v", err) } }()
     wg.Wait()
 }
+func TestNativeAutomationMTAWithResourceScopeCleansUpOnApartmentThread(t *testing.T) {
+    apartment, err := NewNativeAutomationMTA()
+    if err != nil { t.Fatal(err) }
+    defer apartment.Close()
+    var callbackThread, cleanupThread uint32
+    err = apartment.WithResourceScope(func(scope *AutomationResourceScope) error {
+        id, _, _ := nativeCOMGetCurrentThreadID.Call()
+        callbackThread = uint32(id)
+        _, err := scope.Own(func() error {
+            cleanupID, _, _ := nativeCOMGetCurrentThreadID.Call()
+            cleanupThread = uint32(cleanupID)
+            return nil
+        })
+        return err
+    })
+    if err != nil { t.Fatal(err) }
+    if callbackThread == 0 || callbackThread != cleanupThread || callbackThread != apartment.threadID {
+        t.Fatalf("callback thread = %d, cleanup thread = %d, executor thread = %d", callbackThread, cleanupThread, apartment.threadID)
+    }
+}
+
+func TestNativeAutomationMTAWithResourceScopeJoinsCallbackAndCleanupErrors(t *testing.T) {
+    apartment, err := NewNativeAutomationMTA()
+    if err != nil { t.Fatal(err) }
+    defer apartment.Close()
+    callbackErr := errors.New("callback failure")
+    cleanupErr := errors.New("cleanup failure")
+    err = apartment.WithResourceScope(func(scope *AutomationResourceScope) error {
+        if _, ownErr := scope.Own(func() error { return cleanupErr }); ownErr != nil { return ownErr }
+        return callbackErr
+    })
+    if !errors.Is(err, callbackErr) || !errors.Is(err, cleanupErr) {
+        t.Fatalf("WithResourceScope error = %v, want callback and cleanup errors", err)
+    }
+}
