@@ -1,0 +1,117 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+// Caller Resume Next must catch both value and object property setter errors.
+// Completed ByRef writes inside each accessor remain visible, while execution
+// advances to the next caller statement and does not leak accessor frames.
+func TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	variantType := &ast.TypeReference{Name: "Variant"}
+	module := &ast.Module{
+		Name: "PropertyLetSetResumeNextHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: variantType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext(
+					"index = index + 1\n" +
+						"newValue = newValue + 2\n" +
+						"Err.Raise 781, \"property.let.resume.next\", \"Property Let failed\"",
+				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: variantType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext(
+					"index = index + 1\n" +
+						"Set newValue = Nothing\n" +
+						"Err.Raise 782, \"property.set.resume.next\", \"Property Set failed\"",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New PropertyLetSetResumeNextHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"letIndex": runtime.Long(10),
+		"letValue": runtime.Long(20),
+		"setIndex": runtime.Long(30),
+		"sourceObject": runtime.ObjectValue(&testHostObject{}),
+		"afterLet": runtime.Long(0),
+		"afterSet": runtime.Long(0),
+		"letErr": runtime.Long(0),
+		"setErr": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"holder.Item(letIndex) = letValue\n" +
+			"letErr = Err.Number\n" +
+			"afterLet = afterLet + 1\n" +
+			"Set holder.Child(setIndex) = sourceObject\n" +
+			"setErr = Err.Number\n" +
+			"afterSet = afterSet + 1",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("caller Resume Next should handle Property Let and Set failures: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"letIndex": 11,
+		"letValue": 22,
+		"setIndex": 31,
+		"letErr": 781,
+		"setErr": 782,
+		"afterLet": 1,
+		"afterSet": 1,
+	} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
+		if evalErr != nil {
+			t.Fatalf("read %s: %v", name, evalErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("sourceObject"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source.Kind() != runtime.NothingKind {
+		t.Errorf("sourceObject kind = %s; want Nothing after completed Property Set ByRef write", source.Kind())
+	}
+	assertErrMetadata(t, ctx, 782, "Property Set failed", "property.set.resume.next")
+	assertProcedureFrameRestored(t, ctx)
+	if ctx.handlerActive || ctx.resumeState.handlerActive {
+		t.Fatal("caller Resume Next handler state leaked after Property Let/Set failures")
+	}
+}
