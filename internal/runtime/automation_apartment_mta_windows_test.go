@@ -1,0 +1,75 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+    "errors"
+    "sync"
+    "testing"
+    "time"
+)
+
+func TestNativeAutomationMTARunsOnStableLockedThreadAndAllowsReentrancy(t *testing.T) {
+    apartment, err := NewNativeAutomationMTA()
+    if err != nil { t.Fatal(err) }
+    defer apartment.Close()
+    var first, second uint32
+    err = apartment.Do(func() error {
+        id, _, _ := nativeCOMGetCurrentThreadID.Call()
+        first = uint32(id)
+        return apartment.Do(func() error {
+            nested, _, _ := nativeCOMGetCurrentThreadID.Call()
+            second = uint32(nested)
+            return nil
+        })
+    })
+    if err != nil { t.Fatal(err) }
+    if first == 0 || first != second || first != apartment.threadID {
+        t.Fatalf("nested task thread IDs = %d and %d, executor thread = %d", first, second, apartment.threadID)
+    }
+}
+
+func TestNativeAutomationMTACloseDrainsQueuedTasks(t *testing.T) {
+    apartment, err := NewNativeAutomationMTA()
+    if err != nil { t.Fatal(err) }
+    entered := make(chan struct{})
+    release := make(chan struct{})
+    firstDone := make(chan error, 1)
+    go func() { firstDone <- apartment.Do(func() error { close(entered); <-release; return nil }) }()
+    <-entered
+    secondDone := make(chan error, 1)
+    ranSecond := make(chan struct{})
+    go func() { secondDone <- apartment.Do(func() error { close(ranSecond); return nil }) }()
+    deadline := time.Now().Add(5 * time.Second)
+    for {
+        apartment.mu.Lock()
+        queued := len(apartment.queue)
+        apartment.mu.Unlock()
+        if queued == 1 { break }
+        if time.Now().After(deadline) { t.Fatal("second task was not queued") }
+        time.Sleep(time.Millisecond)
+    }
+    closeDone := make(chan error, 1)
+    go func() { closeDone <- apartment.Close() }()
+    close(release)
+    if err := <-firstDone; err != nil { t.Fatal(err) }
+    if err := <-secondDone; err != nil { t.Fatal(err) }
+    select { case <-ranSecond: case <-time.After(5 * time.Second): t.Fatal("queued task did not run before apartment shutdown") }
+    if err := <-closeDone; err != nil { t.Fatal(err) }
+    if err := apartment.Do(func() error { return nil }); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
+        t.Fatalf("Do after Close error = %v, want ErrNativeAutomationApartmentClosed", err)
+    }
+    if err := apartment.Close(); err != nil { t.Fatalf("second Close: %v", err) }
+}
+
+func TestNativeAutomationMTAReportsTaskPanicAndContinues(t *testing.T) {
+    apartment, err := NewNativeAutomationMTA()
+    if err != nil { t.Fatal(err) }
+    defer apartment.Close()
+    panicErr := apartment.Do(func() error { panic("test panic") })
+    if panicErr == nil { t.Fatal("Do after task panic returned nil") }
+    var wg sync.WaitGroup
+    wg.Add(1)
+    go func() { defer wg.Done(); if err := apartment.Do(func() error { return nil }); err != nil { t.Errorf("executor did not recover after task panic: %v", err) } }()
+    wg.Wait()
+}
