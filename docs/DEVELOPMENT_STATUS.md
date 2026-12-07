@@ -1,3 +1,12 @@
+## 2026-12-07 follow-up — failed-target compensation ordering
+
+- Updated the multi-reference compensation-order regression to include the failing target's restoration attempt before earlier targets, and to verify retries preserve the remaining reverse-order sequence.
+- Commits: order assertions `c83ace6c`, retry assertion `be2247ca`.
+- GitHub Actions run `47797045310` completed with both jobs marked failed, but the job-step API returned empty step lists and log retrieval was unavailable; the failure cause cannot be determined from the available run metadata.
+- No local Go tests or formatting commands were executed.
+
+---
+
 ## 2026-12-07 continuation — compensate the failing Automation ByRef target
 
 - Fixed `AutomationDispatchReferenceSet.WriteBack`: the binding whose host `Write` returns an error is now included in compensation before the call begins. This handles adapters that mutate caller storage and then report an error.
