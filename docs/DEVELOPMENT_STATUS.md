@@ -14839,3 +14839,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commit: `bcb34eaa` (test), `7cf260ab` (assert immutable AST sharing).
 - Verification: Go formatting/compilation/tests have not been executed in this environment; CI status must be checked separately.
 - Follow-up: the snapshot test also mutates the cloned GoSub program counter and verifies the source frame cursor is unchanged. Commit: `32289623`.
+
+
+## 2026-12-07 correction — duplicate regression test removal
+
+- Repository review found that `resume_state_clone_test.go` already contains `TestResumeContinuationErrorCloneOwnsRecoverySnapshots` with broader coverage, including nested UDT/Array Variant snapshot isolation and wrapped-cause preservation.
+- Removed the redundant `continuation_lifecycle_test.go`, which declared the same test name and would cause a Go test-package redeclaration error.
+- The canonical existing test remains unchanged. Commit: `4e4746af`.
+- The earlier CI failure is consistent with this compile-time collision, but the run exposed no step logs, so the precise failure cause is not confirmed from CI output. A fresh run for the corrective commit is required.
