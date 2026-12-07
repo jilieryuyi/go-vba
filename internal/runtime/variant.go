@@ -237,6 +237,20 @@ func (state *objectReferenceCleanupState) drainPending(allowClosing, allowMutati
 	state.pending = nil
 	state.mu.Unlock()
 
+	// A nested Release callback may panic while this detached batch is being
+	// drained. Restore the entire batch and clear the in-progress flag before
+	// propagating the panic; successfully closed leaves are idempotent, while
+	// failed and not-yet-visited leaves remain retryable.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			state.mu.Lock()
+			state.pending = append(work, state.pending...)
+			state.draining = false
+			state.mu.Unlock()
+			panic(recovered)
+		}
+	}()
+
 	remaining := make([]Variant, 0, len(work))
 	var result error
 	for i := len(work) - 1; i >= 0; i-- {
