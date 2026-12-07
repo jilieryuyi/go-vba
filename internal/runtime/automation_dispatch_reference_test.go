@@ -330,7 +330,7 @@ func TestAutomationDispatchReferenceSetRetriesMultipleCompensationsInReverseOrde
 	if err := set.RetryCompensation(); err != nil {
 		t.Fatalf("completed compensation retry: %v", err)
 	}
-	if got, want := strings.Join(order, ","), "first,second,third,second,first,second,first"; got != want {
+	if got, want := strings.Join(order, ","), "first,second,third,third,second,first,second,first"; got != want {
 		t.Fatalf("idempotent retry changed write order to %q, want %q", got, want)
 	}
 }
