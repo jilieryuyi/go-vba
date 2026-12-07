@@ -221,3 +221,105 @@ func TestFunctionVariantArrayReturnTransfersNestedObjectOwnership(t *testing.T) 
 		t.Fatalf("Variant array Function return left unbalanced references: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
+
+
+type functionReturnCloneFailureState struct {
+	cloneCalls map[string]int
+	releaseCalls map[int]int
+	cloneErr error
+	releaseErr error
+}
+
+type functionReturnCloneFailureObject struct {
+	name string
+	generation int
+	state *functionReturnCloneFailureState
+}
+
+func (o *functionReturnCloneFailureObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	o.state.cloneCalls[o.name]++
+	generation := o.state.cloneCalls[o.name]
+	// The fourth clone is the final Function-return snapshot: source variable,
+	// ByVal parameter, and Function result cell have already acquired theirs.
+	if o.name == "second" && generation == 4 {
+		return nil, o.state.cloneErr
+	}
+	return &functionReturnCloneFailureObject{name: o.name, generation: generation, state: o.state}, nil
+}
+
+func (o *functionReturnCloneFailureObject) Close() error {
+	if o.name != "first" || o.generation != 4 {
+		return nil
+	}
+	o.state.releaseCalls[o.generation]++
+	if o.state.releaseCalls[o.generation] == 1 {
+		return o.state.releaseErr
+	}
+	return nil
+}
+
+// If retaining a Function result partially succeeds and rollback Release also
+// fails, the exact acquired reference must remain attached to the context so
+// Context.Close can retry it without repeating successful frame cleanup.
+func TestFunctionReturnPartialCloneReleaseFailureIsRetriedByContextClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	cloneErr := errors.New("second return object AddRef failed")
+	releaseErr := errors.New("partial return snapshot Release failed")
+	state := &functionReturnCloneFailureState{
+		cloneCalls: make(map[string]int),
+		releaseCalls: make(map[int]int),
+		cloneErr: cloneErr,
+		releaseErr: releaseErr,
+	}
+	module := &ast.Module{
+		Name: "FunctionReturnPartialCloneFailureProbe",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "EchoValues",
+				Parameters: []*ast.Parameter{{Name: "values", Type: variantType, Passing: ast.ByVal}},
+				ReturnType: variantType,
+				Body: parseStatementsForContext("EchoValues = values"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	array := runtime.ArrayWithLowerBound([]runtime.Variant{
+		runtime.ObjectValue(&functionReturnCloneFailureObject{name: "first", state: state}),
+		runtime.ObjectValue(&functionReturnCloneFailureObject{name: "second", state: state}),
+	}, 1)
+	if err := ctx.DeclareVariable("sourceValues", array); err != nil {
+		t.Fatalf("declare source array: %v", err)
+	}
+
+	_, err := ctx.Evaluate(parseExpressionForContext("EchoValues(sourceValues)"))
+	if !errors.Is(err, cloneErr) {
+		t.Fatalf("Function invocation error = %v, want return AddRef error", err)
+	}
+	if !errors.Is(err, releaseErr) {
+		t.Fatalf("Function invocation error = %v, want partial rollback Release error", err)
+	}
+	if state.cloneCalls["first"] != 4 || state.cloneCalls["second"] != 4 {
+		t.Fatalf("return snapshot clone calls = %#v, want 4 per leaf", state.cloneCalls)
+	}
+	if state.releaseCalls[4] != 1 {
+		t.Fatalf("partial return snapshot Release attempts = %d, want 1 before retry", state.releaseCalls[4])
+	}
+	if len(ctx.pendingCloneCleanup) != 1 {
+		t.Fatalf("pending clone cleanup handles = %d, want 1", len(ctx.pendingCloneCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close should retry partial Function-return snapshot cleanup: %v", err)
+	}
+	if state.releaseCalls[4] != 2 {
+		t.Fatalf("partial return snapshot Release attempts after retry = %d, want 2", state.releaseCalls[4])
+	}
+	if len(ctx.pendingCloneCleanup) != 0 || !ctx.closed {
+		t.Fatalf("context final state: pending clone cleanup=%d closed=%v, want 0/true", len(ctx.pendingCloneCleanup), ctx.closed)
+	}
+}
