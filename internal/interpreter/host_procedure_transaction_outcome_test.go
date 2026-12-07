@@ -192,3 +192,49 @@ func TestHostArgumentTransactionErrorPreservesRollbackAndClosePanicCauses(t *tes
 			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionCommitPanicPropagatesUnknownOutcomeWithoutRollback(t *testing.T) {
+	commitCause := errors.New("adapter panicked after commit dispatch")
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionCommitPanicOutcome",
+		"value = value + 1",
+	)
+	coordinator.panicCommitCause = commitCause
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionCommitPanicOutcome",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("invocation succeeded after adapter Commit panic")
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("invocation error type = %T, want *HostArgumentTransactionError: %v", err, err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitOutcomeUnknown ||
+		!outcome.CommitAttempted || outcome.CommitSucceeded || !outcome.CommitOutcomeUnknown {
+		t.Fatalf("transaction outcome = %#v, want attempted unknown Commit", outcome)
+	}
+	if !errors.Is(outcome.CommitError, commitCause) || !errors.Is(err, commitCause) {
+		t.Fatalf("Commit panic cause was not preserved: outcome=%v aggregate=%v", outcome.CommitError, err)
+	}
+	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil {
+		t.Fatalf("Rollback must not run after a panicking Commit: %#v", outcome)
+	}
+	if !outcome.CloseAttempted || !outcome.CloseSucceeded || outcome.CloseError != nil {
+		t.Fatalf("Close outcome = %#v, want successful Close", outcome)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Fatalf("test adapter published value %d before injected panic, want 10; test must model unknown publication explicitly", got)
+	}
+}
