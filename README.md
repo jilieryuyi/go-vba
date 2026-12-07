@@ -106,6 +106,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Idempotent Begin cancellation devlog](docs/DEVLOG_2026-12-07_IDEMPOTENT_BEGIN_CANCELLATION.md) | Avoid adapter transaction entry when an idempotent Begin request is already canceled |
 | [Rejected transaction cleanup retry devlog](docs/DEVLOG_2026-12-07_REJECTED_TRANSACTION_CLEANUP_RETRY.md) | Retain rejected idempotent transaction handles when Close fails and expose explicit cleanup retry |
 | [Runtime transaction Context cleanup](docs/DEVLOG_2026-12-07_RUNTIME_TRANSACTION_CONTEXT_CLEANUP.md) | Retain failed or panicking interpreter transaction Close handles for EvaluationContext teardown retries |
+| [Recovery resolution validation](docs/DEVLOG_2026-12-07_RECOVERY_RESOLUTION_VALIDATION.md) | Validate durable recovery identity, decision invariants, cancellation, and adapter panic boundaries |
 | [Host Array versioning](docs/HOST_ARRAY_VERSIONING.md) | Versioned array snapshots, conditional writes, rollback, and compatibility contract |
 | [Project references](docs/PROJECT_REFERENCES.md) | Loaded project references, export visibility, and cross-project resolution contract |
 | [Transitive project procedure dispatch devlog](docs/DEVLOG_2026-12-06_TRANSITIVE_PROJECT_PROCEDURE_DISPATCH.md) | Explicit multi-hop runtime invocation through loaded project-reference aliases |
