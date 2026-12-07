@@ -22,7 +22,7 @@ func ValidateHostArgumentTransactionRegistryWALEntries(entries []HostArgumentTra
 		if err := validateHostArgumentTransactionWALNextRecord(last, r); err != nil {
 			return fmt.Errorf("%w: invalid transition at sequence %d: %v", ErrHostArgumentTransactionWALCorrupt, entry.Sequence, err)
 		}
-		last[hostArgumentTransactionRegistryWALBaselineKey{domain:r.DomainIdentity, id:r.Resolution.OperationID}] = r
+		last[hostArgumentTransactionRegistryWALBaselineKey{domain: r.DomainIdentity, id: r.Resolution.OperationID}] = r
 	}
 	return nil
 }
