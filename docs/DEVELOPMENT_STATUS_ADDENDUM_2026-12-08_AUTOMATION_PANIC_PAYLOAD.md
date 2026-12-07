@@ -34,3 +34,12 @@ Commits: 597fb99e6ae8229698d5275d596cfae846075c76, 4acd7a062d7e6728286f263d96f6c
 - [ ] Execute focused/full tests and race tests. Latest CI attempts have failed before runner allocation; validation is still pending.
 
 Commits: 6aa04ab3b6f248e45ef6d6a90b58028f7aee019b, c2a16ddfa65c275fc7986f0684d3f32909311ef8.
+
+## Follow-up — DispatchReference callback panic preservation
+
+- [x] Added DispatchReferenceCallbackPanicError with operation context and original panic payload.
+- [x] Protected identity callbacks and lifecycle validation with completion-state panic detection.
+- [x] Added a regression for a nil panic from DispatchReferenceIdentity.
+- [ ] Execute runtime tests and race tests; recent Actions jobs still fail before runner allocation.
+
+Commits: 3403672397df0f3e0ab7cdb943fe78890617253d, 9a9123b760cf94d2d24341fd521757938a74ca73.
