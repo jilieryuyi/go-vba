@@ -804,6 +804,16 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 		}
 	}
 	tx.mergePendingLocked(failed)
+	seenCloneCleanup := make(map[*AutomationCloneError]struct{}, len(tx.pendingCloneCleanup)+len(failedCloneCleanup))
+	for _, cloneErr := range tx.pendingCloneCleanup {
+		if cloneErr != nil { seenCloneCleanup[cloneErr] = struct{}{} }
+	}
+	for _, cloneErr := range failedCloneCleanup {
+		if cloneErr == nil { continue }
+		if _, exists := seenCloneCleanup[cloneErr]; exists { continue }
+		tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
+		seenCloneCleanup[cloneErr] = struct{}{}
+	}
 	tx.mu.Unlock()
 	return result
 }
@@ -834,10 +844,20 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
 	for _, owner := range tx.pending { tx.assignPendingOrderLocked(owner) }
 	pending := tx.pending
 	tx.pending = nil
+	cloneCleanup := tx.pendingCloneCleanup
+	tx.pendingCloneCleanup = nil
 	tx.mu.Unlock()
 
 	var result error
 	failed := make([]*AutomationOwnedValue, 0, len(pending))
+	failedCloneCleanup := make([]*AutomationCloneError, 0, len(cloneCleanup))
+	for _, cloneErr := range cloneCleanup {
+		if cloneErr == nil { continue }
+		if err := cloneErr.RetryCleanup(); err != nil {
+			result = errors.Join(result, err)
+			failedCloneCleanup = append(failedCloneCleanup, cloneErr)
+		}
+	}
 	for i := len(pending)-1; i >= 0; i-- {
 		if pending[i] == nil { continue }
 		if err := pending[i].Close(); err != nil {
