@@ -15356,3 +15356,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: runtime 78c0368d1cc317788d8a5bd0f3e863b58def88a9; test e7f2eada1dc5837d530f88515a62a55887cb26dd; fixture assertion correction 4b247cf25f676e1cfa492a6bb535cdc00274ac4f; devlog recorded separately.
 - No push workflow run was returned for the test commit and no local Go execution was available. gofmt, focused tests, full tests, race, vet, and Windows Automation remain unverified.
 - Next: obtain an actual Go runner; then extend the same review to Begin partial-construction recovery and multi-cell conflict cleanup.
+
+
+## 2026-12-07 continuation — SAFEARRAY copied interface lifetime
+
+- Added a Windows/amd64 fake-COM regression for successful VT_DISPATCH element copying while a reentrant Close is requested from SafeArrayGetElement.
+- The test accounts for the source array reference, SafeArrayGetElement's independent VARIANT copy, the decoded Go dispatch wrapper AddRef, temporary VariantClear, deferred SafeArrayDestroy, and final wrapper Release. It proves the returned dispatch wrapper remains valid after the source SAFEARRAY is destroyed.
+- Test commit: `513b5434ac636e53754e7045ac28b8f48c02372c`; accompanying docs: `d179aa5`, `d25f440`.
+- Workflow run `47848282704` failed for both Go 1.23 and Windows native Automation jobs. GitHub exposed no job steps or logs; no compilation/test success is claimed. Formatting, focused tests, full tests, race, and vet remain unverified.
+- Remaining SAFEARRAY work: VT_UNKNOWN/nested-array lifetime tests, deferred destroy-failure retry after final read pin, and partial decode cleanup retention. See `docs/DEVELOPMENT_PLAN.md` and the session handoff.
