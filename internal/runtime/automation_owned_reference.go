@@ -561,7 +561,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 	for _, cell := range cells {
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
-			cleanupErr := tx.closeOwners(ownedValueMapValues(cells, next))
+			owners := ownedValueMapValues(cells, next)
+			tx.reserveCleanupOrder(owners)
+			cleanupErr := tx.closeOwners(owners)
 			return errors.Join(fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err), cleanupErr)
 		}
 		next[cell] = owner
@@ -569,22 +571,28 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 
 	tx.mu.Lock()
 	if tx.closed {
+		owners := ownedValueMapValues(cells, next)
+		tx.reserveCleanupOrderLocked(owners)
 		tx.mu.Unlock()
-		cleanupErr := tx.closeOwners(ownedValueMapValues(cells, next))
+		cleanupErr := tx.closeOwners(owners)
 		return errors.Join(fmt.Errorf("owned Automation transaction is closed"), cleanupErr)
 	}
 	for _, cell := range cells {
 		if _, ok := tx.snapshots[cell]; !ok {
+			owners := ownedValueMapValues(cells, next)
+			tx.reserveCleanupOrderLocked(owners)
 			tx.mu.Unlock()
-			cleanupErr := tx.closeOwners(ownedValueMapValues(cells, next))
+			cleanupErr := tx.closeOwners(owners)
 			return errors.Join(fmt.Errorf("owned Automation cell %q is outside this transaction", cell.identity), cleanupErr)
 		}
 		cell.mu.Lock()
 		declaredType, hasDeclaredType := cell.declaredType, cell.hasDeclaredType
 		cell.mu.Unlock()
 		if hasDeclaredType && declaredType != AutomationVTVariant && next[cell].value.VARTYPE != declaredType {
+			owners := ownedValueMapValues(cells, next)
+			tx.reserveCleanupOrderLocked(owners)
 			tx.mu.Unlock()
-			cleanupErr := tx.closeOwners(ownedValueMapValues(cells, next))
+			cleanupErr := tx.closeOwners(owners)
 			return errors.Join(fmt.Errorf("owned Automation cell %q requires VARTYPE %#x", cell.identity, declaredType), cleanupErr)
 		}
 	}
@@ -594,6 +602,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		if old := tx.staged[cell]; old != nil { previous = append(previous, old) }
 		tx.staged[cell] = next[cell]
 	}
+	tx.reserveCleanupOrderLocked(previous)
 	tx.mu.Unlock()
 	if err := tx.closeOwners(previous); err != nil {
 		return &AutomationOwnedReferenceStageCleanupError{Err: err}
@@ -656,6 +665,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	automationOwnedReferenceCommitMu.Unlock()
 	tx.closed = true
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
+	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
 	if err := tx.closeOwners(ownersToClose); err != nil {
 		return &AutomationOwnedReferenceCommitCleanupError{Err: err}
@@ -687,18 +697,30 @@ func (tx *AutomationOwnedReferenceTransaction) detachPrivateOwnersLocked() []*Au
 		if owner := tx.staged[cell]; owner != nil { owners = append(owners, owner) }
 		delete(tx.staged, cell)
 	}
+	tx.reserveCleanupOrderLocked(owners)
 	return owners
 }
 
 // closeOwners releases transaction-private owners without holding tx.mu and
 // retains failed obligations for RetryCleanup.
-func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
-	// Reserve sequence numbers before entering external Release callbacks.
-	// Otherwise a later reentrant enqueue could receive an earlier sequence
-	// merely because this owner's failed Release returns later.
+func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrder(owners []*AutomationOwnedValue) {
+	if tx == nil { return }
 	tx.mu.Lock()
-	for _, owner := range owners { tx.assignPendingOrderLocked(owner) }
+	tx.reserveCleanupOrderLocked(owners)
 	tx.mu.Unlock()
+}
+
+// reserveCleanupOrderLocked marks ownership transfer to the cleanup subsystem
+// before the caller releases its transaction lock. This closes the scheduling
+// gap in which another goroutine could otherwise enqueue a newer owner first.
+func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrderLocked(owners []*AutomationOwnedValue) {
+	for _, owner := range owners { tx.assignPendingOrderLocked(owner) }
+}
+
+func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
+	// Idempotently reserve any owners supplied by legacy/internal callers.
+	// Main transfer paths reserve while still holding their source-state lock.
+	tx.reserveCleanupOrder(owners)
 
 	var result error
 	failed := make([]*AutomationOwnedValue, 0)
