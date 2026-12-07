@@ -142,3 +142,10 @@ Follow-up correction: the initial ordering patch matched the shared `closeOwners
 Added `TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner`. The detached cleanup batch contains A then B; B's external cleanup callback re-enters `tx.Stage` with an incompatible value, causing a new cleanup owner N to be retained in `tx.pending`. During the same pass, A returns a transient cleanup error. The test verifies the pass completes B/N/A callbacks, preserves both A and N, and the next reverse-release pass runs N then A. This establishes that failures from the detached batch are merged ahead of obligations queued reentrantly, without dropping either group or changing the intended LIFO cleanup order.
 
 Commits: initial test `2c53f914905852c700cfbcc92712ec2c5c4a7d9f`; callback isolation correction `f44ffd71ddf174a0c47c7fba3cbba7d72a3162cf`; expanded ordering assertions `32d0ea7ab995d4fab09ecbb6caa63c998556facf`. CI for this batch has not yet been confirmed.
+
+
+### Concurrent RetryCleanup with reentrant pending work — 2026-12-07
+
+Added `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`. The first retry detaches A/B and blocks in B's external cleanup callback after reentrant `Stage` queues N. A second retry is then allowed to run concurrently and discharge N without waiting for the first callback. When the first pass resumes, A fails and is merged back; a final retry discharges A. Assertions cover nonblocking concurrent retry, queue contents at each synchronization point, callback order B/N/A/A, no lost owners, and exactly one retry for A. This is concurrency coverage of the existing detach-and-merge design; no production behavior change was needed.
+
+Commits: test `bbbdf15111b8f4cad5332307c8bde26a174d6816`; sync import `ee08584c1d8fb2db5df7a7d158d667c855db2913`. CI/test execution remains unverified until a runner actually starts.
