@@ -1,7 +1,7 @@
 ## Latest continuation — retry pending IUnknown ByRef Release
 
 - Added `TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure`. It forces caller writeback failure, injects a panic in pending IUnknown Release, checks pending ownership and native storage remain retryable, then retries through the resource scope.
-- The test expects three Release callbacks: shared-cell clone cleanup, failed pending wrapper cleanup, and successful pending wrapper retry. This callback ordering/count is a test hypothesis pending execution on Windows.
+- The test asserts two Release callbacks after the first failed Close (shared-cell clone cleanup plus failed pending wrapper cleanup), then three after retry (successful pending wrapper cleanup). This callback ordering/count remains unverified until execution on Windows.
 - Test commit: `7e6d249f77ac636cca3f8a9afc36e97009853254`; devlog: `docs/DEVLOG_2026-12-08_BYREF_UNKNOWN_RELEASE_RETRY.md`.
 - No Go command was run. Windows/amd64 compile and tests remain unverified.
 - Next: run the focused test on Windows, verify actual Release ordering, then run all runtime tests and audit IDispatch parity.
