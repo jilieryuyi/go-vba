@@ -15928,3 +15928,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Assert RetryCleanup retries both retained obligations exactly once without closing the active transaction.
 - [ ] Execute focused tests and the full validation matrix; CI diagnostics have not yet provided actionable logs.
 - Commit: `f22f326c`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
+
+
+## 2026-12-08 continuation — cross-class StageBatch cleanup ordering
+
+- [x] Strengthen the StageBatch mixed clone-scope/OwnedValue regression with exact callback-order assertions across initial unwind and RetryCleanup.
+- [x] Confirm from source that `AutomationResourceScope.Close` retains failed resources for retry and transaction RetryCleanup sorts both obligation classes by their shared acquisition sequence.
+- [ ] Run gofmt, focused tests, full suite, race, vet, and Windows tests on an actionable runner. Current GitHub jobs have no steps, logs, or artifacts.
+- Commit: `2b1a06d5`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
