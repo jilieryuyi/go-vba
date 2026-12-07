@@ -476,7 +476,7 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		}
 		scope := &AutomationResourceScope{}
 		array, err := BuildNativeAutomationSafeArray(encoded, scope)
-		if err != nil { return err }
+		if err != nil { return errors.Join(err, scope.Close()) }
 		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
 		if current != 0 {
 			if err := procSafeArrayDestroy.Find(); err != nil {
