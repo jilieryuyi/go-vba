@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/ast"\n\t"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -1635,4 +1635,49 @@ func TestHostRuntimeErrorWithoutSourceUsesProjectIdentity(t *testing.T) {
 	if got, _ := value.Text(); got != "Acme.HostedProject" {
 		t.Fatalf("Err.Source = %q, want project identity fallback", got)
 	}
+}
+
+
+func TestErrErlPreservesFailingCalleeLineAtCallerHandler(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "NestedErrErlPropagation",
+		Declarations: []ast.Declaration{
+			procedure("FailOnNumberedCalleeLine", ast.SubProcedure, nil, nil,
+				"100 Err.Raise 741, \"callee.erl\", \"failure on callee line\""),
+			procedure("CallerReadsCalleeErl", ast.SubProcedure, nil, nil,
+				"On Error GoTo Handler\n" +
+					"200 FailOnNumberedCalleeLine\n" +
+					"GoTo Done\n" +
+					"Handler:\n" +
+					"observedErl = Err.Erl\n" +
+					"observedNumber = Err.Number\n" +
+					"Resume Next\n" +
+					"Done:"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("RegisterModule: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"observedErl": runtime.Long(0),
+		"observedNumber": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, initial); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("CallerReadsCalleeErl")); err != nil {
+		t.Fatalf("nested caller handler: %v", err)
+	}
+	for name, want := range map[string]int64{"observedErl": 100, "observedNumber": 741} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	assertProcedureFrameRestored(t, ctx)
 }
