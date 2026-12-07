@@ -15978,3 +15978,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This provides no compiler or test output and cannot validate or invalidate the new regression.
 - Follow-up documentation run `47911164516` is queued at the time of inspection.
 - The next meaningful validation remains an actual Linux/Windows runner execution with step logs.
+
+
+## 2026-12-08 continuation — independent resource-scope cleanup panics
+
+- Added `TestAutomationResourceScopeAggregatesIndependentCleanupPanicsAndRetriesAll` in `internal/runtime/automation_resources_panic_dependency_retry_test.go`.
+- The regression injects distinct panic causes in two independent resources during one `AutomationResourceScope.Close` pass.
+- It asserts both causes and `ErrAutomationResourceCleanupPanicked` remain discoverable through the aggregated error; both resources are attempted in reverse-registration order and both are retried in that same order.
+- It checks status reports two pending resources after the first pass and complete cleanup after retry.
+- Test commit: `093d01b54f71e74ed6a0d75bdf051b50f0437907`.
+- Validation is pending; no local test execution is claimed.
