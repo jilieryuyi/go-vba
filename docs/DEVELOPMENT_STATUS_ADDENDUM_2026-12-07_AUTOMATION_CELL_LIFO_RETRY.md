@@ -1,3 +1,12 @@
+## 2026-12-07 — Cell cleanup completion status API
+
+- [x] Add non-blocking `AutomationOwnedReferenceCell.RetryCleanupStatus` with explicit complete/incomplete result.
+- [x] Keep `RetryCleanup` backward-compatible as an error-only wrapper.
+- [x] Include active-owner pending cleanup and in-progress state in completion reporting.
+- [x] Add re-entrant status regression covering rollback Release failure and successful retry.
+- [ ] Verify Go tests, race detector, vet, and Windows Automation on an allocated runner.
+- Commits: `b1674c0d`, `c9d214e0`, `8c5ef2f4`.
+
 ## 2026-12-07 — Reentrant Close during active-owner cleanup retry
 
 - [x] Add regression for a rollback Release callback that re-enters cell.Close during cell.RetryCleanup.
