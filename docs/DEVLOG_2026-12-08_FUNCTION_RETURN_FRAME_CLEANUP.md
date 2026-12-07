@@ -32,3 +32,8 @@ Committed to `main`. GitHub Actions jobs continue to fail before runner allocati
 ## Property Get coverage extension
 
 Added `TestPropertyGetReturnIsReleasedWhenActivationCleanupFails`. It exercises the same post-return activation failure through a Property Get declaration with a Variant array containing two Automation objects. The test checks that the detached Property Get result and the failed activation frame remain separate cleanup obligations, and that context teardown retries both exactly once.
+
+
+## Recursive Static-local and activation-local isolation
+
+Added `TestRecursiveFunctionSeparatesActivationLocalsFromStaticLocals` in `procedure_test.go`. A recursive Function increments a `Static counter` and an ordinary `Dim localCount` at every depth. The test verifies that the Static counter is shared by active recursive invocations and persists across later calls, while each activation receives its own ordinary local. It also checks that recursion leaves no call-stack or project-execution frames behind.
