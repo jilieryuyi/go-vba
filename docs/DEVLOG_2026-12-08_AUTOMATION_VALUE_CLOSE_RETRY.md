@@ -121,3 +121,11 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added `TestNativeAutomationSafeArrayElementClearsTemporaryBeforeDeferredDestroyFailure`, covering reentrant Close, successful copied scalar, first parent destroy failure, and successful retry without a second VariantClear.
 - Commits: implementation `0ee09df7`; regression test `86b4ac2a`.
 - This is committed but not yet executed; Windows CI runner assignment remains unavailable.
+
+## Follow-up — preserve failed temporary cleanup in the durable decode scope
+
+- Found that `automationValueFromNativeSafeArray` creates a short-lived `NativeAutomationSafeArray` wrapper around a borrowed descriptor. On a `SafeArrayGetElement` panic followed by a failed `VariantClear`, `ElementWithScope` previously retained the retry scope on that short-lived wrapper. Once decode returned, the caller could not reach that pending cleanup.
+- Changed the panic path: when a caller scope exists, register `cleanupScope.Close` in that durable scope; only direct element reads without a caller scope retain cleanup on the array wrapper.
+- Added `TestNativeAutomationSafeArrayDecodeRetainsPanickedElementCleanupInCallerScope`, covering partial output, callback panic, first VariantClear failure, retry from caller scope, and idempotent second close.
+- Commits: implementation `73e3ef6f`; regression test `e14bea8c`.
+- Tests are committed but not executed; Windows CI runner assignment remains unavailable.
