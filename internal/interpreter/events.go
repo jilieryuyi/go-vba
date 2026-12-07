@@ -281,8 +281,17 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 						if err := o.ensureAlive(); err != nil {
 							return err
 						}
-						supplied := make([]HostCallArgument, len(arguments))
-						for i, argument := range arguments {
+						// A VBA event procedure may omit trailing Optional parameters
+						// from the source interface. Do not forward those extra host
+						// arguments to a shorter handler: the procedure binder correctly
+						// rejects excess positional arguments.
+						argumentCount := len(arguments)
+						if argumentCount > len(handler.Parameters) {
+							argumentCount = len(handler.Parameters)
+						}
+						supplied := make([]HostCallArgument, argumentCount)
+						for i := 0; i < argumentCount; i++ {
+							argument := arguments[i]
 							value := argument.Value.Clone()
 							if argument.Missing {
 								value = runtime.Missing()
