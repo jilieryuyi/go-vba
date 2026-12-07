@@ -97,3 +97,10 @@ Added three deterministic lifecycle regressions:
 Each test verifies terminal transition does not wait for external Clone code, late candidates are cleaned, no staged/pending owners remain after successful cleanup, and the original cell value/version remain unchanged. Commits: `52435c5a` (StageBatch/Commit), `2f8a873f` (Stage/Commit+Rollback; includes the preceding StageBatch/Commit test in main).
 
 CI run `47757291033` for `2f8a873f` and run `47757245108` for `52435c5a` both failed before runner assignment on Linux and Windows (`runner_id=0`, `steps=[]`). No Go formatting, compilation, unit tests, race tests, or vet ran. Treat the tests as committed but unverified.
+
+
+### Commit vs Rollback single-winner semantics — 2026-12-07
+
+Added `TestAutomationOwnedReferenceCommitAndRollbackHaveSingleWinner`. It stages a replacement, releases Commit and Rollback concurrently from a shared start barrier, and asserts exactly one terminal operation succeeds while the other observes the closed transaction. The test then verifies the cell state/version correspond to the winning operation: Commit publishes the staged value and increments the version once; Rollback preserves the original value and version. It also drains transaction cleanup before closing the cell.
+
+Test commit: `1f9d1af7`; follow-up import correction: `de86da6f`. CI run `47757506677` for `de86da6f` failed before runner assignment on Linux and Windows (`runner_id=0`, `steps=[]`). No Go command ran, so this test remains unverified.
