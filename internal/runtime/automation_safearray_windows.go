@@ -218,13 +218,16 @@ func BuildNativeAutomationSafeArray(value AutomationValue, scope *AutomationReso
 			// Close retry; clearing here would retry the same VARIANT twice.
 			return nil, ownErr
 		}
-		hr := safeArrayPutElementCall(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
+		var hr uintptr
+		putErr := runNativeAutomationCallback("SafeArrayPutElement", func() error {
+			hr = safeArrayPutElementCall(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
+			if int32(uint32(hr)) < 0 {
+				return fmt.Errorf("SafeArrayPutElement element %d failed with HRESULT %#x", flatIndex, uint32(hr))
+			}
+			return nil
+		})
 		runtime.KeepAlive(indices)
 		runtime.KeepAlive(&native)
-		var putErr error
-		if int32(uint32(hr)) < 0 {
-			putErr = fmt.Errorf("SafeArrayPutElement element %d failed with HRESULT %#x", flatIndex, uint32(hr))
-		}
 		clearErr := temporary.Close()
 		if putErr != nil || clearErr != nil {
 			return nil, errors.Join(putErr, clearErr)
@@ -369,13 +372,25 @@ func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *A
 	}
 	indices := safeArrayIndices(flatIndex, bounds)
 	var native nativeVARIANTARGLayout
-	hr := safeArrayGetElementCall(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
+	var hr uintptr
+	callErr := runNativeAutomationCallback("SafeArrayGetElement", func() error {
+		hr = safeArrayGetElementCall(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
+		if int32(uint32(hr)) < 0 {
+			return fmt.Errorf("SafeArrayGetElement failed with HRESULT %#x", uint32(hr))
+		}
+		return nil
+	})
 	runtime.KeepAlive(indices)
 	readErr := array.releaseRead()
-	if int32(uint32(hr)) < 0 {
-		// SafeArrayGetElement did not produce an owned VARIANT on failure;
-		// do not call VariantClear on this uninitialized output buffer.
-		return AutomationValue{}, errors.Join(fmt.Errorf("SafeArrayGetElement failed with HRESULT %#x", uint32(hr)), readErr)
+	if callErr != nil {
+		// A normal failed HRESULT guarantees no owned output VARIANT. A
+		// recovered Go panic has an indeterminate output buffer; clear the
+		// zero-initialized/partially written VARIANT best-effort before return.
+		var panicErr *NativeAutomationCallbackPanicError
+		if errors.As(callErr, &panicErr) {
+			callErr = errors.Join(callErr, clearTemporaryNativeVariant(&native, "panicked SAFEARRAY element read"))
+		}
+		return AutomationValue{}, errors.Join(callErr, readErr)
 	}
 
 	cleanupScope := scope
