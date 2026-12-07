@@ -71,6 +71,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Extended TypeLib defaults](docs/DEVLOG_2026-12-07_EXTENDED_TYPELIB_DEFAULTS.md) | Preserve Currency, Decimal, Date, nested Variant, and FOPT-only metadata |
 | [Pointer-backed TypeLib defaults](docs/DEVLOG_2026-12-07_POINTER_TYPELIB_DEFAULTS.md) | Accept cloned AutomationValue pointers and reject nil or ByRef defaults |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
+| [Partial lease plus later Retain panic](docs/DEVLOG_2026-12-07_PARTIAL_LEASE_LATER_RETAIN_PANIC.md) | Regression for non-nil partial lease, later retain panic, rollback failures, and retry drainage |
+| [Partial lease panic status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07_PARTIAL_LEASE_PANIC.md) | Implementation status and outstanding validation for the combined rollback scenario |
+| [Partial lease panic handoff](docs/SESSION_HANDOFF_2026-12-07_PARTIAL_LEASE_PANIC.md) | Next-session context and remaining ownership-boundary audit tasks |
 | [GoSub nested Property Get/Let Resume retry](docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md) | Full assignment re-evaluation and one-time GoSub Return restoration across nested accessor failure |
 | [GoSub For Each writeback Resume and Resume Next](docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md) | Retry the yielded element or skip it while preserving the enumerator and GoSub Return frame |
 | [Nested For Each + GoSub + Property Let Resume Next](docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md) | Skip failed accessor assignment while retaining both enumerators and the GoSub return frame |
