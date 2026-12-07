@@ -273,3 +273,24 @@ func TestMissingPlaceholderEvaluatesOptionalDefaultInsteadOfForcingMissing(t *te
 		t.Fatalf("OptionalVariantMissing(,) kind = %v, want Missing", got)
 	}
 }
+
+func TestNamedOmittedOptionalArgumentUsesDeclarationDefault(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NamedOptionalPair", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "first", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("11"), Type: longType},
+			{Name: "second", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("22"), Type: longType},
+		}, longType, "NamedOptionalPair = first + second"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("NamedOptionalPair(first:=, second:=7)"))
+	if err != nil {
+		t.Fatalf("evaluate named omitted Optional argument: %v", err)
+	}
+	if got, convErr := value.Int64(); convErr != nil || got != 18 {
+		t.Fatalf("NamedOptionalPair(first:=, second:=7) = %v (%v), want 18", value, convErr)
+	}
+}
