@@ -1,3 +1,6 @@
+- [x] Add interpreter regressions proving `Exit For` exits only the innermost loop in nested For / For and For Each / For combinations.
+- [ ] Extend nearest-loop targeting coverage to mixed three-level nesting and Exit Do crossing an inner For; obtain Linux and Windows runner results for the new tests.
+
 - [x] Cover malformed multi-counter `Next` recovery with colon-separated continuation and trailing comments.
 - [x] Cover malformed counter recovery across mixed `For Each` / `For` nesting and assert the diagnostic.
 - [ ] Execute focused parser tests on an actual Go runner; inspect malformed counters at EOF and deeper nesting.
