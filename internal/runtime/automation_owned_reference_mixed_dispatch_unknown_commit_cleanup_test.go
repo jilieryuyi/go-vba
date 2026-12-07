@@ -78,7 +78,7 @@ func TestAutomationMixedDispatchUnknownCommitAggregatesCleanupFailures(t *testin
 	// Publication has already happened despite the cleanup error. Retrying
 	// releases must not publish either cell a second time or advance versions.
 	for cell, want := range map[*AutomationOwnedReferenceCell]int32{
-		unknownCell: 41,
+		unknownCell:  41,
 		dispatchCell: 42,
 	} {
 		value, version, readErr := cell.Read()
@@ -105,7 +105,7 @@ func TestAutomationMixedDispatchUnknownCommitAggregatesCleanupFailures(t *testin
 	}
 
 	for cell, want := range map[*AutomationOwnedReferenceCell]int32{
-		unknownCell: 41,
+		unknownCell:  41,
 		dispatchCell: 42,
 	} {
 		value, version, readErr := cell.Read()
