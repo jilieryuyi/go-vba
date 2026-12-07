@@ -1,0 +1,29 @@
+# 2026-12-08 — Function return cleanup after activation teardown failure
+
+## Production fix
+
+Updated `EvaluationContext.invokeProcedureDeclaration` in `internal/interpreter/context.go`.
+
+A Function or Property Get clones its return value before the activation frame closes. The deferred frame cleanup can still fail afterward (for example, a local object's Host Release callback fails). Before this change, the named return value remained populated even though the invocation returned an error. Callers correctly treating the error as authoritative could discard the value, leaving its independently cloned object-reference graph without an owner.
+
+The cleanup defer now:
+
+1. Retains the failed activation frame for a later `EvaluationContext.Close` retry.
+2. Releases the detached return value because the invocation is no longer successful.
+3. Registers that return graph in `pendingVariantCleanup` if its Release fails.
+4. Clears the named result before returning the combined cleanup error.
+
+This preserves both obligations independently: the frame's failed local cleanup and the discarded caller-facing result graph.
+
+## Regression coverage
+
+Added `TestFunctionReturnIsReleasedWhenActivationCleanupFails`. It injects one failure while releasing the Function result cell and another while releasing the detached return graph. It verifies the failed invocation exposes no usable result, both cleanup obligations remain reachable, and `EvaluationContext.Close` retries each failed Release exactly once without repeating successful cleanup.
+
+## Validation
+
+Committed to `main`. GitHub Actions jobs continue to fail before runner allocation (runner ID 0 and zero executed steps). This is not a Go test result. Run the following once a runner is available:
+
+- `gofmt -w internal/interpreter/context.go internal/interpreter/function_object_return_ownership_test.go`
+- `go test ./internal/interpreter -run 'TestFunctionReturn(IsReleasedWhenActivationCleanupFails|PartialCloneReleaseFailureIsRetriedByContextClose)$'`
+- `go test ./...`
+- `go test -race ./...`
