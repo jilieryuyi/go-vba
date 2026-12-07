@@ -232,3 +232,38 @@ func TestCloneResumeContinuationErrorIgnoresTypedNilPayload(t *testing.T) {
 	}
 }
 
+
+func TestSnapshotResumeContinuationErrorPreservesOriginalErrorChain(t *testing.T) {
+	cause := errors.New("loop body failed")
+	original := &resumeContinuationError{
+		cause:     cause,
+		line:      31,
+		retry:     []ast.Statement{&ast.LabelStatement{Name: "Retry"}},
+		remaining: []ast.Statement{&ast.LabelStatement{Name: "Remaining"}},
+	}
+	wrapped := fmt.Errorf("loop execution: %w", original)
+
+	snapshot := snapshotResumeContinuationError(wrapped)
+	if snapshot == nil || snapshot == original {
+		t.Fatal("loop recovery did not receive a detached continuation snapshot")
+	}
+	if !errors.Is(wrapped, original) || !errors.Is(wrapped, cause) {
+		t.Fatal("snapshot extraction changed the original loop error chain")
+	}
+	if len(snapshot.retry) != 1 || len(snapshot.remaining) != 1 || snapshot.line != 31 {
+		t.Fatalf("snapshot lost loop recovery state: %+v", snapshot)
+	}
+	snapshot.retry[0] = &ast.LabelStatement{Name: "Changed"}
+	if got := original.retry[0].(*ast.LabelStatement).Name; got != "Retry" {
+		t.Fatalf("mutating loop snapshot changed original retry stream to %q", got)
+	}
+}
+
+func TestSnapshotResumeContinuationErrorIgnoresTypedNil(t *testing.T) {
+	var typedNil *resumeContinuationError
+	wrapped := fmt.Errorf("loop execution: %w", typedNil)
+	if snapshot := snapshotResumeContinuationError(wrapped); snapshot != nil {
+		t.Fatalf("typed-nil loop continuation snapshot = %#v, want nil", snapshot)
+	}
+}
+
