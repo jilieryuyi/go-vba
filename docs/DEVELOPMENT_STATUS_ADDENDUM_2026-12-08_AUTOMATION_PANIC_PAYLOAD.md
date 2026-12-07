@@ -229,3 +229,10 @@ Scope boundary: this batch remains in the VBA runtime and its generic Host/Autom
 - [x] Context teardown now retries retained procedure activations through the same `closeProcedureActivation` panic boundary used during normal procedure unwind.
 - [x] This keeps both cleanup paths consistent: a teardown panic is surfaced as a retryable interpreter cleanup error rather than escaping `EvaluationContext.Close` and bypassing its normal error aggregation.
 - [ ] Validate with the full Go test suite, race detector, vet, and Windows Automation runner; no execution result is available for this commit yet.
+
+
+## Follow-up regression coverage — panic during retained activation retry
+
+- [x] Added an interpreter-level regression test for the full lifecycle: a procedure panics, its ByVal activation cleanup fails, the first `EvaluationContext.Close` retry panics inside Host Release, and a later `Close` completes the retained activation.
+- [x] The test checks that the failed activation remains queued after the panic, the caller-owned reference is still independently released, and the activation reference succeeds exactly once on the subsequent retry.
+- [ ] Test execution remains pending; the GitHub Actions workflow has not yet reported a run for these commits.
