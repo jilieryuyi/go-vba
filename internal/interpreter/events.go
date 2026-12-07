@@ -596,7 +596,7 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 	snapshots := make(map[automationEventReferenceKey]runtime.Variant)
 	for i, parameter := range parameters {
 		if i >= len(source) || i >= len(updated) || parameter == nil ||
-			parameter.Passing != ast.ByRef || !source[i].ByReference ||
+			parameter.Passing != ast.ByRef || source[i].Missing || !source[i].ByReference ||
 			(source[i].Direction != "out" && source[i].Direction != "inout") ||
 			source[i].Reference == nil {
 			continue
