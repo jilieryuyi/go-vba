@@ -69,6 +69,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Host Commit panic / unknown outcome](docs/DEVLOG_2026-12-08_HOST_COMMIT_PANIC_UNKNOWN_OUTCOME_E2E.md) | End-to-end Host ByRef invocation and uncertain publication semantics |
 | [StageBatch panic re-entry](docs/DEVLOG_2026-12-08_STAGEBATCH_REENTRANT_CLEANUP_PANIC.md) | Panic-safe deferred cleanup when StageBatch is re-entered from Release callbacks |
 | [Reentrant owner cleanup retry](docs/DEVLOG_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md) | Retain and retry owners registered reentrantly after Close when multiple Release attempts fail |
+| [Reentrant cleanup error aggregation](docs/DEVLOG_2026-12-08_REENTRANT_CLEANUP_ERROR_AGGREGATION.md) | Preserve active and reentrant Release failures in one cleanup result and verify retry identity |
 | [Reentrant cleanup status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md) | Regression coverage, verification status, and remaining validation |
 | [Reentrant cleanup plan addendum](docs/DEVELOPMENT_PLAN_ADDENDUM_REENTRANT_OWNER_FAILURE_RETRY.md) | P10-RC-04 scope and acceptance criteria |
 | [Native TypeLib acquisition](docs/DEVLOG_2026-12-07_NATIVE_TYPELIB_ACQUISITION.md) | Load registered OLE Automation type libraries and manage ITypeLib/ITypeInfo references |
