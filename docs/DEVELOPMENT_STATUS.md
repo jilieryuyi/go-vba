@@ -15424,3 +15424,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - `docs/DEVELOPMENT_PLAN.md` 当前勾选 **1344 / 2176** 项，清单完成率 **61.76%**。本次新增一项 Select Case 列表恢复任务。该比例不代表 VBA/Office 兼容率。
 - 最新 README 提交 `9b289554cd85886b1949b822082596e36741ddac` 对应 Actions run `47852433801`：Go 1.23 与 Windows native Automation 两个 Job 均失败，且 steps/logs 为空。无法据此判断源码错误或 Runner 故障；没有可用的测试通过证据。
+
+
+## 2026-12-07 continuation — EXCEPINFO description BSTR ownership
+
+- Added Windows/amd64 regression `TestNativeAutomationEventExceptionInfoOwnsDescriptionBSTR`: verify callback error text is exported into a COM-owned EXCEPINFO description BSTR, the failure SCODE is initialized, optional fields remain empty, and the test releases the BSTR.
+- Test commit: `ea9800af4dc1f4539627f7e8541a9076731296d5`; devlog commit: pending.
+- This is source-level regression coverage only. No Windows compile/test result is available; do not claim the test passes until a real runner executes it.
+- Next: continue EXCEPINFO coverage for typed `AutomationExceptionError` metadata (WCode/SCODE/InvokeHRESULT, Source, HelpFile, HelpContext), then audit BSTR allocation-failure behavior and `puArgErr` indexing. Separately implement the native Windows TypeLib reader for `PARAMDESCEX` defaults while keeping COM calls outside `internal/typelib`.
