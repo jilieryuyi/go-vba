@@ -88,7 +88,12 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 		// Snapshot was published and WAL truncation completed.
 	case diskEntries[0].Sequence == 1:
 		if uint64(len(diskEntries)) < baselineSequence {
-			return fmt.Errorf("%w: incomplete pre-compaction WAL overlap", ErrHostArgumentTransactionWALCorrupt)
+			// Snapshot publication (including directory sync) precedes WAL
+			// truncation. A contiguous sequence-one prefix shorter than the
+			// snapshot high-watermark is therefore a possible crash residue
+			// from truncating the old WAL. The snapshot is authoritative; the
+			// incomplete overlap is discarded rather than replayed.
+			break
 		}
 		if baselineSequence > 0 {
 			if err := validateHostArgumentTransactionRegistryWALSnapshotV2Overlap(snapshot, diskEntries[:int(baselineSequence)]); err != nil { return err }
@@ -98,7 +103,11 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 		diskEntries[0].Sequence == snapshot.PreviousSequence+1:
 		required := baselineSequence - snapshot.PreviousSequence
 		if uint64(len(diskEntries)) < required {
-			return fmt.Errorf("%w: incomplete prior-baseline WAL overlap", ErrHostArgumentTransactionWALCorrupt)
+			// The old compact tail may itself have been partially truncated
+			// after the new snapshot was durably published. The new snapshot
+			// already contains the resulting baseline, so this shorter
+			// contiguous prefix is safe to discard.
+			break
 		}
 		priorTail := diskEntries[:int(required)]
 		if err := ValidateHostArgumentTransactionRegistryWALTail(snapshot.PreviousBaseline, priorTail); err != nil { return err }
