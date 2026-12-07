@@ -353,6 +353,25 @@ func (argument *NativeAutomationByRefArgument) readNative() (AutomationValue, er
 }
 
 // Sync copies the native value back into the shared reference cell.
+// writeNativeAutomationByRefCallback contains panics from callbacks installed
+// through SetWriteback. The dispatch builder normally installs an already
+// guarded host adapter, but SetWriteback is public and may be used directly.
+func writeNativeAutomationByRefCallback(writeback func(Variant) error, value Variant) (err error) {
+	if writeback == nil { return nil }
+	completed := false
+	defer func() {
+		if !completed {
+			err = &DispatchReferenceCallbackPanicError{
+				Operation: "NativeAutomationByRef.Writeback",
+				Value: recover(),
+			}
+		}
+	}()
+	err = writeback(value)
+	completed = true
+	return err
+}
+
 func (argument *NativeAutomationByRefArgument) Sync() error {
 	if argument == nil || argument.cell == nil { return fmt.Errorf("native ByRef argument has no reference cell") }
 	if argument.syncComplete { return nil }
@@ -376,7 +395,7 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 		}
 		if argument.writeback != nil {
 			converted, err := AutomationValueToVariant(value)
-			if err == nil { err = argument.writeback(converted) }
+			if err == nil { err = writeNativeAutomationByRefCallback(argument.writeback, converted) }
 			if err != nil { return err }
 		}
 		// The caller's Variant reference receives this wrapper through Writeback;
