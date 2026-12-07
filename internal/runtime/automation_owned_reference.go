@@ -355,6 +355,7 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanupStatus() (complete bool, e
 				currentOwner.mu.Unlock()
 				complete = complete && !ownerPending
 			}
+			complete = complete && result == nil
 			return complete, result
 		}
 		cell.mu.Unlock()
