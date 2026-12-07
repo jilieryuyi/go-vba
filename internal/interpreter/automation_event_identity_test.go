@@ -51,9 +51,16 @@ func TestAutomationEventStagedReferenceIdentityDoesNotUseFormattedHostIdentity(t
 	if staged[0] == nil || staged[1] == nil || staged[2] == nil {
 		t.Fatal("expected writable staged references for all arguments")
 	}
-	firstIdentity := staged[0].ArgumentReferenceIdentity()
-	distinctIdentity := staged[1].ArgumentReferenceIdentity()
-	aliasIdentity := staged[2].ArgumentReferenceIdentity()
+	identityOf := func(reference runtime.ArgumentReference) string {
+		identified, ok := reference.(interface{ ArgumentReferenceIdentity() string })
+		if !ok {
+			t.Fatal("staged reference does not expose its invocation identity")
+		}
+		return identified.ArgumentReferenceIdentity()
+	}
+	firstIdentity := identityOf(staged[0])
+	distinctIdentity := identityOf(staged[1])
+	aliasIdentity := identityOf(staged[2])
 	if firstIdentity == distinctIdentity {
 		t.Fatalf("distinct host locations share staged identity %q", firstIdentity)
 	}
