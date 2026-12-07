@@ -15731,3 +15731,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This is another runner-allocation/execution-start failure, not a Go test failure. No compilation or test result can be inferred.
 - Current plan checklist snapshot: **1363 / 2201** completed (**61.93%**).
 - Run: https://github.com/jilieryuyi/go-vba/actions/runs/47895990445
+
+
+## 2026-12-08 continuation — Begin snapshot Release panic retry
+
+- Added `TestAutomationOwnedReferenceBeginClonePanicRetainsEarlierSnapshotReleasePanicForRetry` in `internal/runtime/automation_owned_reference_begin_snapshot_release_panic_retry_test.go`.
+- The regression combines a later-cell Snapshot Clone panic with an earlier snapshot's rollback Release panic, asserts both causes remain discoverable, and verifies the failed snapshot owner remains retryable through its source cell while original source owners remain intact.
+- Commits: test `87f13e1b`, plan `95e66811`, handoff `97cbd7f5`.
+- No local Go execution; CI verification pending.
