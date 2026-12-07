@@ -43,17 +43,30 @@ func TestVariantCleanupDrainRejectsReentrantDrain(t *testing.T) {
 	state.retain(owned)
 
 	err = state.drainForClose()
-	if err != nil {
-		t.Fatalf("outer cleanup drain: %v", err)
+	if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("outer cleanup drain error = %v, want reentrant-drain error", err)
 	}
 	if got := owner.closes.Load(); got != 1 {
-		t.Fatalf("lease Close count = %d, want 1", got)
+		t.Fatalf("lease Close count after reentry = %d, want 1", got)
 	}
 	state.mu.Lock()
 	pending, draining := len(state.pending), state.draining
 	state.mu.Unlock()
+	if pending != 1 || draining {
+		t.Fatalf("cleanup state after reentry: pending=%d draining=%t, want 1/false", pending, draining)
+	}
+	owner.onClose = nil
+	if err := state.drainForClose(); err != nil {
+		t.Fatalf("retry cleanup drain: %v", err)
+	}
+	if got := owner.closes.Load(); got != 2 {
+		t.Fatalf("lease Close count after retry = %d, want 2", got)
+	}
+	state.mu.Lock()
+	pending, draining = len(state.pending), state.draining
+	state.mu.Unlock()
 	if pending != 0 || draining {
-		t.Fatalf("cleanup state after drain: pending=%d draining=%t, want 0/false", pending, draining)
+		t.Fatalf("cleanup state after retry: pending=%d draining=%t, want 0/false", pending, draining)
 	}
 }
 
