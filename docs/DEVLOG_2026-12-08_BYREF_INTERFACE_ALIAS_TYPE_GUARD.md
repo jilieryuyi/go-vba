@@ -26,7 +26,7 @@ Added `TestBuildNativeDISPPARAMSInterfaceAliasBalancesNonNullObjectReferences` f
 
 ## Verification
 
-No Windows/amd64 test command was run. The new test is committed but remains unverified by execution.
+A GitHub Actions run was created for the new test commit (`47892618459`), but both jobs reported `failure`. The job records expose no step details or log URLs, so the failure cause cannot be diagnosed from the available run metadata. Therefore neither the Go test job nor the Windows native Automation job is considered verified; do not interpret this as a confirmed test assertion failure.
 
 ## Follow-up
 
