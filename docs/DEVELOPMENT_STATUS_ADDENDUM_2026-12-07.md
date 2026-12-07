@@ -149,3 +149,10 @@ Commits: initial test `2c53f914905852c700cfbcc92712ec2c5c4a7d9f`; callback isola
 Added `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`. The first retry detaches A/B and blocks in B's external cleanup callback after reentrant `Stage` queues N. A second retry is then allowed to run concurrently and discharge N without waiting for the first callback. When the first pass resumes, A fails and is merged back; a final retry discharges A. Assertions cover nonblocking concurrent retry, queue contents at each synchronization point, callback order B/N/A/A, no lost owners, and exactly one retry for A. This is concurrency coverage of the existing detach-and-merge design; no production behavior change was needed.
 
 Commits: test `bbbdf15111b8f4cad5332307c8bde26a174d6816`; sync import `ee08584c1d8fb2db5df7a7d158d667c855db2913`. CI/test execution remains unverified until a runner actually starts.
+
+
+### Rollback terminal cleanup re-entering Stage — 2026-12-07
+
+Added `TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup`. A staged owner's Release callback re-enters `Stage` after Rollback has atomically marked the transaction closed. The new candidate is rejected, its own Release fails, and the original staged owner's Release also fails. The test verifies both cleanup obligations are retained and the subsequent retry releases the newly acquired rejected candidate before retrying the original owner. This confirms `closeOwners` merges terminal-cleanup failures with reentrant `pending` work without losing either obligation. No production change was necessary.
+
+Commit: `33ab8f5dbb0f6d57b7a4a56d9478faa5e8c0d63c`. Test execution is not yet verified by a runner.
