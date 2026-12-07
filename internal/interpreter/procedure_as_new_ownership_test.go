@@ -90,3 +90,141 @@ func TestFailedClassInitializationReleasesAsNewChild(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func registerAsNewArgumentProcedures(t *testing.T, ctx *EvaluationContext) {
+	t.Helper()
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("DropByVal", ast.SubProcedure, []*ast.Parameter{
+			{Name: "item", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "AsNewProcedureChild", IsObject: true}},
+		}, nil, "Set item = Nothing"),
+		procedure("DropByRef", ast.SubProcedure, []*ast.Parameter{
+			{Name: "item", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "AsNewProcedureChild", IsObject: true}},
+		}, nil, "Set item = Nothing"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register argument procedures: %v", err)
+	}
+}
+
+func newAsNewParentForArgumentTest(t *testing.T, ctx *EvaluationContext) *classInstance {
+	t.Helper()
+	value, err := ctx.Evaluate(parseExpressionForContext("New AsNewArgumentParent"))
+	if err != nil {
+		t.Fatalf("construct parent: %v", err)
+	}
+	if err := ctx.Variables.Declare("parent", value, false); err != nil {
+		t.Fatalf("declare parent: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read parent object: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("parent object type = %T, want *classInstance", object)
+	}
+	return instance
+}
+
+func registerAsNewArgumentFixture(t *testing.T, ctx *EvaluationContext) {
+	t.Helper()
+	registerAsNewProcedureFixture(t, ctx)
+	parent := &ast.Module{
+		Name: "AsNewArgumentParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "Child", Type: &ast.TypeReference{Name: "AsNewProcedureChild", IsObject: true}, IsAsNew: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterClassModule(parent); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+	registerAsNewArgumentProcedures(t, ctx)
+}
+
+func TestAsNewFieldPassedByValDoesNotClearCallerField(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerAsNewArgumentFixture(t, ctx)
+	parent := newAsNewParentForArgumentTest(t, ctx)
+
+	firstValue, err := parent.fields.Get("Child")
+	if err != nil {
+		t.Fatalf("read initial child: %v", err)
+	}
+	firstObject, err := firstValue.Object()
+	if err != nil {
+		t.Fatalf("read initial child object: %v", err)
+	}
+	firstChild := firstObject.(*classInstance)
+
+	if err := ctx.Execute(parseStatementsForContext("DropByVal parent.Child")); err != nil {
+		t.Fatalf("call ByVal procedure: %v", err)
+	}
+	if firstChild.isDisposed() {
+		t.Fatal("ByVal parameter cleanup disposed the caller's As New child")
+	}
+	currentValue, err := parent.fields.Get("Child")
+	if err != nil {
+		t.Fatalf("read caller field after ByVal call: %v", err)
+	}
+	currentObject, err := currentValue.Object()
+	if err != nil {
+		t.Fatalf("read caller field object after ByVal call: %v", err)
+	}
+	if currentObject != firstChild {
+		t.Fatal("ByVal assignment changed the caller's As New field")
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set parent.Child = Nothing")); err != nil {
+		t.Fatalf("clear caller field: %v", err)
+	}
+	if !firstChild.isDisposed() {
+		t.Fatal("clearing the caller field did not release its final child reference")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+func TestAsNewFieldPassedByRefCanBeClearedAndRecreated(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerAsNewArgumentFixture(t, ctx)
+	parent := newAsNewParentForArgumentTest(t, ctx)
+
+	firstValue, err := parent.fields.Get("Child")
+	if err != nil {
+		t.Fatalf("read initial child: %v", err)
+	}
+	firstObject, err := firstValue.Object()
+	if err != nil {
+		t.Fatalf("read initial child object: %v", err)
+	}
+	firstChild := firstObject.(*classInstance)
+
+	if err := ctx.Execute(parseStatementsForContext("DropByRef parent.Child")); err != nil {
+		t.Fatalf("call ByRef procedure: %v", err)
+	}
+	if !firstChild.isDisposed() {
+		t.Fatal("ByRef Set Nothing did not release the caller's As New child")
+	}
+	recreatedValue, err := parent.fields.Get("Child")
+	if err != nil {
+		t.Fatalf("recreate As New child: %v", err)
+	}
+	recreatedObject, err := recreatedValue.Object()
+	if err != nil {
+		t.Fatalf("read recreated child object: %v", err)
+	}
+	recreatedChild := recreatedObject.(*classInstance)
+	if recreatedChild == firstChild || recreatedChild.isDisposed() {
+		t.Fatal("As New field did not create a fresh live child after ByRef clearing")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if !recreatedChild.isDisposed() {
+		t.Fatal("context close did not release recreated As New child")
+	}
+}
