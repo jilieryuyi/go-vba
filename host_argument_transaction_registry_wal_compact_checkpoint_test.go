@@ -55,6 +55,7 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPriorTailBef
 	if err != nil { t.Fatal(err) }
 	prepared := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-crash")
 	if _, err := wal.Append(prepared); err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
 	if _, err := wal.CompactCheckpoint(); err != nil { t.Fatal(err) }
 
 	decidedResolution := prepared.Resolution
@@ -65,6 +66,7 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPriorTailBef
 	if seq, err := wal.Append(decided); err != nil || seq != 2 { t.Fatalf("append decided: seq=%d err=%v", seq, err) }
 	oldTail, err := os.ReadFile(path)
 	if err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
 	if _, err := wal.CompactCheckpoint(); err != nil { t.Fatal(err) }
 	if err := wal.Close(); err != nil { t.Fatal(err) }
 
@@ -91,6 +93,7 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversInitialFullH
 	if _, err := wal.Append(second); err != nil { t.Fatal(err) }
 	oldHistory, err := os.ReadFile(path)
 	if err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
 	if _, err := wal.CompactCheckpoint(); err != nil { t.Fatal(err) }
 	if err := wal.Close(); err != nil { t.Fatal(err) }
 	if err := os.WriteFile(path, oldHistory, 0600); err != nil { t.Fatal(err) }
