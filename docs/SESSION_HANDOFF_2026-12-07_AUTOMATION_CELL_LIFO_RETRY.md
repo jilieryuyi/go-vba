@@ -1,20 +1,19 @@
-# Session handoff — Automation ByRef cell LIFO cleanup retry (2026-12-07)
+# Session handoff — Automation ByRef cell LIFO retry (2026-12-07)
 
 ## Current delivery
 
-- Fixed closeOwnedValueList in internal/runtime/automation_owned_reference.go to release pending cell-owned values in reverse acquisition order.
-- Restored failed owners to acquisition order before the cell retry queue merges them with cleanup obligations registered reentrantly.
-- Added internal/runtime/automation_owned_reference_cell_lifo_retry_test.go, covering failed A/B/C releases, expected retry order C/B/A, queue drainage, and idempotency.
-- Test commit: a86764f1.
-- Runtime commit: 2106d99c.
+- Runtime fix 2106d99c: AutomationOwnedReferenceCell cleanup retries release pending owners in reverse acquisition order and restore failed owners to acquisition order before reentrant queue merging.
+- Regression test a86764f1: sequential A/B/C release failures, C/B/A retry order, queue drainage, idempotency.
+- Reentrant regression test c4063f27: B's Release callback registers newer D while A/B remain failed; next retry must be D/B/A.
+- Devlog: DEVLOG_2026-12-07_AUTOMATION_CELL_REENTRANT_LIFO.md.
 
 ## Verification status
 
-Not yet verified. Do not claim gofmt, compilation, focused tests, full tests, race, vet, or Windows native Automation passed until an Actions job actually runs the corresponding steps. The latest observed workflow for the previous head failed both Linux and Windows jobs before runner allocation, with no step logs.
+Not verified. Actions run 47774351000 failed both Go 1.23 and Windows native Automation jobs with steps=null and logs_url=null. No Go command ran. Do not claim gofmt, compilation, focused tests, full tests, race, vet, or Windows Automation passed.
 
 ## Next work
 
-1. Check Actions for the runtime commit and confirm actual runner assignment and executed steps.
-2. If the focused test runs, extend cell retry coverage to mixed failed owners plus reentrant cleanup registration, preserving global LIFO order across both groups.
-3. Continue the language-runtime priority: nested For Each assignment recovery and exact Resume retry semantics. Keep Host resource lifecycle work subordinate to VBA execution compatibility.
-4. Continue to keep Office-specific object models behind the existing Host Adapter boundary; do not rebuild the Go Office kernel.
+1. Continue VBA interpreter compatibility rather than expanding only resource lifecycle work.
+2. Inspect nested For Each loop-variable assignment failures and exact Resume/Resume Next continuation points; build an executable regression for a failed assignment that is repaired by the handler.
+3. Preserve enumerator position, nested loop continuation, ByRef writeback, and cleanup invariants across repeated faults.
+4. Keep Office-specific object models behind the existing Host Adapter boundary; do not rebuild the existing Go Office kernel.
