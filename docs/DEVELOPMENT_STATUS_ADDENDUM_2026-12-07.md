@@ -116,3 +116,10 @@ Added two transaction-level cleanup tests in `internal/runtime/automation_owned_
 The concurrency fixture explicitly lets the initial failed cleanup callback return before installing the blocking gate for the retry callback. This keeps the test focused on the in-flight retry window.
 
 Commits: `5debb73c08080743ec98fd8b505a6a2c2cb3e8db` (tests), `59e5d91cce0b0fb8258540ccd9bfe6b1460a2152` (correct callback gate). CI run `47757721613` for the initial test commit failed before runner allocation on both platforms (`runner_id=0`, `steps=[]`); no Go commands ran. The corrected latest test commit has not yet produced an observed CI run. Do not claim these tests pass until they execute.
+
+
+### Transaction cleanup panic recovery — 2026-12-07
+
+Added `TestAutomationOwnedReferenceTransactionRetryCleanupRetainsPanickingOwner`. The test injects a scope-owned cleanup callback that panics on its first attempt and succeeds on retry, then places that owner in the transaction's pending cleanup queue. It asserts the first retry exposes both `ErrAutomationResourceCleanupPanicked` and the original panic cause, keeps the same owner pending, and does not mark the resource done. A second retry must discharge the resource and empty the pending queue.
+
+The implementation already classifies cleanup panics at the `AutomationResource` boundary (`runAutomationResourceCleanup`), so this batch adds transaction-level regression coverage rather than a redundant recover layer around `RetryCleanup`. Test commits: `4dfd18609794af2e9b4ebc0b7472ea5220234f29` and import correction `24a39eeddacdfc78846a29a8709a600380931546`. No CI result for these commits has been observed yet. The most recent observed CI runs still failed before runner allocation (`runner_id=0`, `steps=[]`); no Go tests ran.
