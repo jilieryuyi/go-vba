@@ -301,6 +301,17 @@ func nativeEventAcquireState(this uintptr) *nativeAutomationEventSinkState {
 }
 
 func nativeEventQueryInterface(this, iidPointer, resultPointer uintptr) uintptr {
+	var hr uintptr
+	if err := runNativeAutomationCallback("IDispatch::QueryInterface", func() error {
+		hr = nativeEventQueryInterfaceCore(this, iidPointer, resultPointer)
+		return nil
+	}); err != nil {
+		return nativeCOMEFail
+	}
+	return hr
+}
+
+func nativeEventQueryInterfaceCore(this, iidPointer, resultPointer uintptr) uintptr {
 	if resultPointer == 0 { return nativeCOMEFail }
 	*(*uintptr)(unsafe.Pointer(resultPointer)) = 0
 	if iidPointer == 0 { return nativeCOMENoInterface }
@@ -334,7 +345,19 @@ func nativeEventQueryInterface(this, iidPointer, resultPointer uintptr) uintptr 
 // separate critical sections permits a final Release to free the native
 // object while a concurrent AddRef is still acquiring it.
 func nativeEventAddRef(this uintptr) uintptr {
+	var count uintptr
+	if err := runNativeAutomationCallback("IUnknown::AddRef (event sink)", func() error {
+		count = nativeEventAddRefCore(this)
+		return nil
+	}); err != nil {
+		return 0
+	}
+	return count
+}
+
+func nativeEventAddRefCore(this uintptr) uintptr {
 	nativeAutomationEventSinks.Lock()
+	defer nativeAutomationEventSinks.Unlock()
 	state := nativeAutomationEventSinks.items[this]
 	if state == nil {
 		nativeAutomationEventSinks.Unlock()
@@ -351,7 +374,19 @@ func nativeEventAddRef(this uintptr) uintptr {
 }
 
 func nativeEventRelease(this uintptr) uintptr {
+	var count uintptr
+	if err := runNativeAutomationCallback("IUnknown::Release (event sink)", func() error {
+		count = nativeEventReleaseCore(this)
+		return nil
+	}); err != nil {
+		return 0
+	}
+	return count
+}
+
+func nativeEventReleaseCore(this uintptr) uintptr {
 	nativeAutomationEventSinks.Lock()
+	defer nativeAutomationEventSinks.Unlock()
 	state := nativeAutomationEventSinks.items[this]
 	if state == nil {
 		nativeAutomationEventSinks.Unlock()
@@ -376,17 +411,50 @@ func nativeEventRelease(this uintptr) uintptr {
 }
 
 func nativeEventGetTypeInfoCount(this, count uintptr) uintptr {
+	var hr uintptr
+	if err := runNativeAutomationCallback("IDispatch::GetTypeInfoCount", func() error {
+		hr = nativeEventGetTypeInfoCountCore(this, count)
+		return nil
+	}); err != nil {
+		return nativeCOMEFail
+	}
+	return hr
+}
+
+func nativeEventGetTypeInfoCountCore(this, count uintptr) uintptr {
 	if count == 0 { return nativeCOMEFail }
 	*(*uint32)(unsafe.Pointer(count)) = 0
 	return nativeCOMSOK
 }
 
 func nativeEventGetTypeInfo(this, index, lcid, result uintptr) uintptr {
+	var hr uintptr
+	if err := runNativeAutomationCallback("IDispatch::GetTypeInfo", func() error {
+		hr = nativeEventGetTypeInfoCore(this, index, lcid, result)
+		return nil
+	}); err != nil {
+		return nativeCOMEFail
+	}
+	return hr
+}
+
+func nativeEventGetTypeInfoCore(this, index, lcid, result uintptr) uintptr {
 	if result != 0 { *(*uintptr)(unsafe.Pointer(result)) = 0 }
 	return nativeCOMENotImpl
 }
 
 func nativeEventGetIDsOfNames(this, iid, names, count, lcid, dispids uintptr) uintptr {
+	var hr uintptr
+	if err := runNativeAutomationCallback("IDispatch::GetIDsOfNames", func() error {
+		hr = nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids)
+		return nil
+	}); err != nil {
+		return nativeCOMEFail
+	}
+	return hr
+}
+
+func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr) uintptr {
 	if count == 0 || count > 1<<16 || names == 0 || dispids == 0 { return nativeCOMEInvalidArg }
 	if iid != 0 && *(*nativeCOMGUID)(unsafe.Pointer(iid)) != (nativeCOMGUID{}) { return nativeCOMENoInterface }
 	state := nativeEventAcquireState(this)
