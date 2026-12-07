@@ -108,3 +108,41 @@ func TestNativeAutomationVARTYPENameAndCallingConvention(t *testing.T) {
 	if got := nativeAutomationCallingConvention(4); got != typelib.CallConventionStdCall { t.Fatalf("stdcall mapping = %q", got) }
 	if got := nativeAutomationCallingConvention(99); got != "" { t.Fatalf("unknown calling convention = %q", got) }
 }
+
+func TestNativeAutomationFunctionMemberMapping(t *testing.T) {
+	defaultValue := typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 7}
+	function := NativeAutomationFunctionMetadata{
+		Name: "Find", MemberID: 42, FunctionKind: 0, InvokeKind: 1,
+		CallingConvention: 4, FunctionFlags: typelib.FuncFlagHidden,
+		OptionalParameterCount: 1, VTableOffset: 24, ReturnVARTYPE: 3,
+		Parameters: []NativeAutomationParameterMetadata{
+			{Name: "value", VARTYPE: 8, Flags: typelib.ParamFlagIn},
+			{Name: "limit", VARTYPE: 3, Flags: typelib.ParamFlagIn | typelib.ParamFlagOptional | typelib.ParamFlagHasDefault, HasDefault: true, Default: &defaultValue},
+			{Name: "result", VARTYPE: 26, Flags: typelib.ParamFlagOut | typelib.ParamFlagRetval},
+		},
+	}
+	member := nativeAutomationFunctionMember(function)
+	if member.Name != "Find" || member.Kind != typelib.MemberMethod || member.InvokeKind != typelib.InvokeMethod {
+		t.Fatalf("member identity = %#v", member)
+	}
+	if !member.HasDISPID || member.DISPID != 42 || member.ReturnType != "Long" || !member.Hidden {
+		t.Fatalf("member metadata = %#v", member)
+	}
+	if !member.HasVTableOffset || member.VTableOffset != 24 || member.CallingConvention != typelib.CallConventionStdCall {
+		t.Fatalf("calling metadata = %#v", member)
+	}
+	if len(member.Parameters) != 3 { t.Fatalf("parameter count = %d", len(member.Parameters)) }
+	if !member.Parameters[1].Optional || !member.Parameters[1].HasDefault || member.Parameters[1].Default.(typelib.AutomationValue).Int64 != 7 {
+		t.Fatalf("optional parameter = %#v", member.Parameters[1])
+	}
+	if member.Parameters[2].Direction != typelib.DirectionOut || !member.Parameters[2].ByReference || !member.Parameters[2].IsRetval {
+		t.Fatalf("retval parameter = %#v", member.Parameters[2])
+	}
+
+	function.FunctionKind = 4
+	function.InvokeKind = 2
+	dispatchMember := nativeAutomationFunctionMember(function)
+	if dispatchMember.Kind != typelib.MemberProperty || dispatchMember.InvokeKind != typelib.InvokePropertyGet || dispatchMember.HasVTableOffset {
+		t.Fatalf("dispatch property mapping = %#v", dispatchMember)
+	}
+}
