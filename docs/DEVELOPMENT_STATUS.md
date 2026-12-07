@@ -16031,3 +16031,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation commit: `9f6be0975c6f5a9ed6e106a3417beb6078a85768`.
 - Test commit: `d300dd631744059df0c5a57df1bab96e197c906f`.
 - CI validation remains pending actual runner allocation.
+
+## 2026-12-08 continuation — ByRef base VARTYPE preflight
+
+- Centralized base-VARTYPE shape validation in `validateAutomationByRefBaseType`, shared by descriptor construction and dispatch binding.
+- `BindAutomationDispatchReferences` now rejects an invalid base VARTYPE before calling the supplied reference's lifecycle or identity callbacks, and before reading caller storage. This avoids observable host callbacks for a request that cannot produce a valid COM ByRef descriptor.
+- ByVal arguments do not use their corresponding baseTypes entry; those entries remain ignored.
+- Removed an unreachable duplicate error check after the snapshot helper returned.
+- Regression tests cover already-ByRef and unsupported typed-array descriptors, including a panicking identity callback, and the ByVal non-use case.
+- Implementation commits: `18ee6da5`, `173396bf`, `51a95f8c`.
+- Test commit: `9fa83a85`.
+- CI validation remains pending actual runner allocation.
