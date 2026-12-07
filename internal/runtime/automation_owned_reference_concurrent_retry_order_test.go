@@ -20,7 +20,7 @@ func TestAutomationOwnedReferenceConcurrentRetryRestoresAcquisitionOrder(t *test
 		eventsMu.Unlock()
 	}
 
-	makeOwner := func(label string, started, release <-chan struct{}) *AutomationOwnedValue {
+	makeOwner := func(label string) *AutomationOwnedValue {
 		object := &reentrantAutomationOwnedValueObject{
 			failFirst: true,
 			onClose: func() error {
@@ -49,8 +49,8 @@ func TestAutomationOwnedReferenceConcurrentRetryRestoresAcquisitionOrder(t *test
 		return owner
 	}
 
-	ownerA := makeOwner("A", aStarted, releaseA)
-	ownerB := makeOwner("B", bStarted, releaseB)
+	ownerA := makeOwner("A")
+	ownerB := makeOwner("B")
 	tx := &AutomationOwnedReferenceTransaction{pending: []*AutomationOwnedValue{ownerA}}
 
 	retryA := make(chan error, 1)
