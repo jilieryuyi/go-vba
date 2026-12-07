@@ -155,20 +155,42 @@ func nativeEventQueryInterface(this, iidPointer, resultPointer uintptr) uintptr 
 	return nativeEventAddRef(this)
 }
 
+// AddRef and Release must change the reference count while holding the
+// registry lock. Looking up the state and changing its atomic counter in
+// separate critical sections permits a final Release to free the native
+// object while a concurrent AddRef is still acquiring it.
 func nativeEventAddRef(this uintptr) uintptr {
-	state := nativeEventState(this)
-	if state == nil { return 0 }
-	return uintptr(state.refs.Add(1))
+	nativeAutomationEventSinks.Lock()
+	state := nativeAutomationEventSinks.items[this]
+	if state == nil {
+		nativeAutomationEventSinks.Unlock()
+		return 0
+	}
+	count := state.refs.Add(1)
+	nativeAutomationEventSinks.Unlock()
+	return uintptr(count)
 }
 
 func nativeEventRelease(this uintptr) uintptr {
-	state := nativeEventState(this)
-	if state == nil { return 0 }
-	remaining := state.refs.Add(^uint32(0))
-	if remaining != 0 { return uintptr(remaining) }
 	nativeAutomationEventSinks.Lock()
+	state := nativeAutomationEventSinks.items[this]
+	if state == nil {
+		nativeAutomationEventSinks.Unlock()
+		return 0
+	}
+	count := state.refs.Load()
+	if count == 0 {
+		nativeAutomationEventSinks.Unlock()
+		return 0
+	}
+	remaining := state.refs.Add(^uint32(0))
+	if remaining != 0 {
+		nativeAutomationEventSinks.Unlock()
+		return uintptr(remaining)
+	}
 	delete(nativeAutomationEventSinks.items, this)
 	nativeAutomationEventSinks.Unlock()
+
 	_ = nativeEventFree(state.vtable)
 	_ = nativeEventFree(state.pointer)
 	return 0
