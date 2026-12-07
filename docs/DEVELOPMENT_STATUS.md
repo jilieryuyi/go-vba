@@ -16148,3 +16148,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test implementation commit: `c54d55fe2d4dc1c5acf178d4ab088558b59553f1`.
 - Follow-up correction to use the actual `ArrayWithBounds([]ArrayBound, Variant) (Variant, error)` constructor: `3aa781bf67d5cca58d66cd4484c34604fae2c3f3`.
 - No workflow run was returned for the corrected commit at the time of inspection. The previous run's job-log download endpoint returned BlobNotFound, so the earlier CI failures remain undiagnosed. No local test execution is claimed.
+
+## 2026-12-08 continuation — ByVal array registration atomicity
+
+- [x] Add a regression proving a rejected ByVal-array declaration does not reserve its module name or procedure name.
+- [x] Verify the same module/procedure identities can be registered successfully after correcting the invalid signature.
+- [ ] Run focused interpreter tests, full Go suite, race detector, vet, and Windows Automation matrix on a runner with actual execution steps.
+- Test: `internal/interpreter/argument_parameter_validation_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_BYVAL_ARRAY_REGISTRATION_ATOMICITY.md`.
+- Validation pending; no test pass is claimed.
