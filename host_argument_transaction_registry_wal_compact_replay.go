@@ -1,0 +1,131 @@
+package govba
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"hash/crc32"
+	"io"
+	"reflect"
+)
+
+// replayCompactSnapshotTail handles both crash windows around publishing a
+// compact snapshot: the old WAL may still contain the complete original
+// history, only the prior compact tail, or may already be truncated.
+func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
+	info, err := w.file.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: stat compact transaction WAL: %w", err)
+	}
+	size := info.Size()
+	var offset int64
+	var diskEntries []HostArgumentTransactionRegistryWALEntry
+	var expected uint64
+	for offset < size {
+		remaining := size - offset
+		if remaining < 4 {
+			if err := w.truncateTail(offset); err != nil { return err }
+			break
+		}
+		var header [4]byte
+		if _, err := w.file.ReadAt(header[:], offset); err != nil {
+			return fmt.Errorf("govba: read compact WAL header: %w", err)
+		}
+		length := binary.BigEndian.Uint32(header[:])
+		if length == 0 || length > hostArgumentTransactionRegistryWALMaxFrame {
+			return fmt.Errorf("%w: invalid compact WAL frame length %d at offset %d", ErrHostArgumentTransactionWALCorrupt, length, offset)
+		}
+		frameSize := int64(4) + int64(length) + 4
+		if remaining < frameSize {
+			if err := w.truncateTail(offset); err != nil { return err }
+			break
+		}
+		payload := make([]byte, int(length))
+		if _, err := w.file.ReadAt(payload, offset+4); err != nil {
+			return fmt.Errorf("govba: read compact WAL payload: %w", err)
+		}
+		var checksum [4]byte
+		if _, err := w.file.ReadAt(checksum[:], offset+4+int64(length)); err != nil {
+			return fmt.Errorf("govba: read compact WAL checksum: %w", err)
+		}
+		if binary.BigEndian.Uint32(checksum[:]) != crc32.ChecksumIEEE(payload) {
+			return fmt.Errorf("%w: compact WAL checksum mismatch at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
+		}
+		var event hostArgumentTransactionRegistryWALEvent
+		decoder := json.NewDecoder(bytes.NewReader(payload))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&event); err != nil {
+			return fmt.Errorf("%w: decode compact WAL event at offset %d: %v", ErrHostArgumentTransactionWALCorrupt, offset, err)
+		}
+		var trailing any
+		if err := decoder.Decode(&trailing); err != io.EOF {
+			return fmt.Errorf("%w: trailing compact WAL event data at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
+		}
+		if event.Version != hostArgumentTransactionRegistryWALVersion {
+			return fmt.Errorf("%w: unexpected compact WAL event version at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
+		}
+		if expected == 0 { expected = event.Sequence }
+		if event.Sequence != expected {
+			return fmt.Errorf("%w: compact WAL expected sequence %d, got %d", ErrHostArgumentTransactionWALCorrupt, expected, event.Sequence)
+		}
+		if err := ValidateHostArgumentTransactionRegistryRecord(event.Record); err != nil {
+			return fmt.Errorf("%w: invalid compact WAL record at sequence %d: %v", ErrHostArgumentTransactionWALCorrupt, event.Sequence, err)
+		}
+		diskEntries = append(diskEntries, HostArgumentTransactionRegistryWALEntry{Sequence:event.Sequence, Record:event.Record})
+		if expected == ^uint64(0) && offset+frameSize < size {
+			return fmt.Errorf("%w: compact WAL sequence exhausted before end of file", ErrHostArgumentTransactionWALCorrupt)
+		}
+		expected++
+		offset += frameSize
+	}
+
+	snapshot := w.snapshotV2Payload
+	baselineSequence := snapshot.Baseline.LastSequence
+	var postBaseline []HostArgumentTransactionRegistryWALEntry
+	switch {
+	case len(diskEntries) == 0:
+		// Snapshot was published and WAL truncation completed.
+	case diskEntries[0].Sequence == 1:
+		if uint64(len(diskEntries)) < baselineSequence {
+			return fmt.Errorf("%w: incomplete pre-compaction WAL overlap", ErrHostArgumentTransactionWALCorrupt)
+		}
+		if baselineSequence > 0 {
+			if err := validateHostArgumentTransactionRegistryWALSnapshotV2Overlap(snapshot, diskEntries[:int(baselineSequence)]); err != nil { return err }
+		}
+		postBaseline = diskEntries[int(baselineSequence):]
+	case snapshot.PreviousSequence < baselineSequence &&
+		diskEntries[0].Sequence == snapshot.PreviousSequence+1:
+		required := baselineSequence - snapshot.PreviousSequence
+		if uint64(len(diskEntries)) < required {
+			return fmt.Errorf("%w: incomplete prior-baseline WAL overlap", ErrHostArgumentTransactionWALCorrupt)
+		}
+		priorTail := diskEntries[:int(required)]
+		if err := ValidateHostArgumentTransactionRegistryWALTail(snapshot.PreviousBaseline, priorTail); err != nil { return err }
+		digest, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest(snapshot.PreviousDigest, snapshot.PreviousSequence, priorTail)
+		if err != nil { return err }
+		if digest != snapshot.PrefixDigest {
+			return fmt.Errorf("%w: prior-baseline WAL overlap digest mismatch", ErrHostArgumentTransactionWALCorrupt)
+		}
+		rebuilt, err := ExtendHostArgumentTransactionRegistryWALBaseline(snapshot.PreviousBaseline, priorTail)
+		if err != nil { return err }
+		if !reflect.DeepEqual(rebuilt, snapshot.Baseline) {
+			return fmt.Errorf("%w: compact snapshot baseline does not match prior-baseline WAL overlap", ErrHostArgumentTransactionWALCorrupt)
+		}
+		postBaseline = diskEntries[int(required):]
+	case baselineSequence < ^uint64(0) && diskEntries[0].Sequence == baselineSequence+1:
+		postBaseline = diskEntries
+	default:
+		return fmt.Errorf("%w: compact WAL does not begin at a recognized snapshot boundary", ErrHostArgumentTransactionWALCorrupt)
+	}
+
+	if err := ValidateHostArgumentTransactionRegistryWALTail(snapshot.Baseline, postBaseline); err != nil { return err }
+	w.entries = append([]HostArgumentTransactionRegistryWALEntry(nil), postBaseline...)
+	w.sequence = baselineSequence
+	for _, entry := range postBaseline {
+		key := hostArgumentTransactionRegistryWALBaselineKey{domain:entry.Record.DomainIdentity, id:entry.Record.Resolution.OperationID}
+		w.currentRecords[key] = entry.Record
+		w.sequence = entry.Sequence
+	}
+	return nil
+}
