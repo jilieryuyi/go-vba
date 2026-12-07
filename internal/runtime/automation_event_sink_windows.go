@@ -26,6 +26,7 @@ const (
 	nativeCOMEInvalidArg = uintptr(0x80070057)
 	nativeCOMDispETypeMismatch = uintptr(0x80020005)
 	nativeCOMDispEUnknownName = uintptr(0x80020006)
+	nativeCOMDispEParamNotFound = uintptr(0x80020004)
 	nativeCOMMemCommitReserve = 0x3000
 	nativeCOMPageReadWrite = 0x04
 	nativeCOMMemRelease = 0x8000
@@ -134,6 +135,33 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 		argumentIndex := assigned[i]
 		if argumentIndex >= 0 {
 			argument := call.Arguments[argumentIndex]
+			// Automation represents an omitted optional argument in an
+			// otherwise-present argument list as VT_ERROR/DISP_E_PARAMNOTFOUND.
+			// Normalize it to VBA's Missing sentinel just like a trailing
+			// argument omitted from DISPPARAMS entirely.
+			if argument.VARTYPE == AutomationVTError &&
+				int32(binary.LittleEndian.Uint32(argument.Scalar[:4])) == int32(uint32(nativeCOMDispEParamNotFound)) {
+				if !metadata.Optional {
+					return nil, fmt.Errorf("event DISPID %d marked required parameter %q as missing", call.DISPID, metadata.Name)
+				}
+				value := Missing()
+				missing := true
+				if metadata.HasDefault {
+					value = metadata.Default.Clone()
+					missing = false
+				}
+				result[i] = AutomationEventArgument{
+					Name: metadata.Name,
+					Value: value,
+					Missing: missing,
+					Direction: direction,
+					Optional: true,
+					ParameterType: metadata.ParameterType,
+					HasDefault: metadata.HasDefault,
+					Default: metadata.Default.Clone(),
+				}
+				continue
+			}
 			if metadata.Direction == "" && argument.ByReference { direction = "inout" }
 			argumentValue := argument.Value
 			if !argument.ByReference { argumentValue = argument.Value.Clone() }
