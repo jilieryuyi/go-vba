@@ -82,6 +82,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Automation panic payload preservation](docs/DEVLOG_2026-12-08_AUTOMATION_PANIC_PAYLOAD_PRESERVATION.md) | Preserve structured non-error panic payloads through clone rollback and retry |
 | [Automation panic(nil) handling](docs/DEVLOG_2026-12-08_AUTOMATION_PANIC_NIL.md) | Detect nil panic payloads even with legacy GODEBUG=panicnil=1 behavior |
 | [Automation cleanup panic(nil)](docs/DEVLOG_2026-12-08_AUTOMATION_CLEANUP_PANIC_NIL.md) | Preserve cleanup callback panic payloads and stable error classification |
+| [DispatchReference callback panic handling](docs/DEVLOG_2026-12-08_DISPATCH_REFERENCE_PANIC.md) | Preserve identity/lifecycle callback panic payloads, including nil |
 | [Automation panic payload status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-08_AUTOMATION_PANIC_PAYLOAD.md) | Implementation checklist and explicit CI validation state |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
 | [Automation partial clone ownership fix](docs/DEVLOG_2026-12-07_AUTOMATION_PARTIAL_CLONE_FIX.md) | Roll back non-nil Automation clones returned alongside provider errors |
