@@ -4860,3 +4860,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This verifies the uncertain on-disk state cannot be followed by a write from a stale in-memory projection; recovery remains an explicit close/reopen operation, and the existing test continues to verify restart recovery.
 - Commit: `73f563d6`.
 - Validation remains unverified pending usable CI logs or a local Go test run.
+
+
+## 2026-12-07 continuation — ordinary checkpoint partial-truncate fault
+
+- Added `TestHostArgumentTransactionRegistryWALCheckpointPartialTruncateFailurePoisonsHandleAndRecovers`, mirroring the compact-checkpoint failure boundary for the history-preserving checkpoint path.
+- The injected truncate callback removes one complete WAL frame and then returns an error after the full-history snapshot has been published. The test requires the live handle to reject further Append calls with `ErrHostArgumentTransactionWALPoisoned`.
+- After closing and reopening, the test verifies the snapshot plus overlapping WAL prefix reconstruct both original history entries and that the next append resumes at sequence 3.
+- Commit: `7d43a6a8`.
+- Validation remains unverified: no local Go execution and no usable GitHub Actions job logs are available in this session.
