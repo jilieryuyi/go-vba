@@ -29,3 +29,8 @@ Source changes are committed but not executed. No gofmt, test, race, vet, or Win
 - Obtain an actual runner and resolve CI runner provisioning failures.
 - Exercise reentrant registration when the newly registered owner's Release itself fails once, ensuring the next retry retains it exactly once.
 - Audit the analogous ownership-aware transaction cleanup path for the same late-enqueue and simultaneous-retry guarantees.
+
+
+## CI follow-up
+
+Push workflows for the test and documentation commits completed with failure, but both Linux and Windows jobs expose no step summaries and no downloadable job logs (job logs endpoint returned 404 BlobNotFound). Therefore no formatting or Go command execution can be confirmed; this remains runner/CI infrastructure failure evidence, not a test result.
