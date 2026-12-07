@@ -1,3 +1,14 @@
+## Latest continuation — aliased IUnknown ByRef cleanup retry
+
+- Added `TestBuildNativeDISPPARAMSUnknownAliasRetriesPendingReleaseAfterWritebackFailure` in `internal/runtime/automation_dispatch_windows_test.go`.
+- Combines same-storage VT_UNKNOWN aliasing, non-NULL COM result adoption, first caller writeback failure, pending wrapper Release panic, and resource-scope cleanup retry.
+- Expected accounting: one AddRef; two Release callbacks before retry (cell clone and failed pending wrapper); three total after successful retry. The test also verifies the native allocation is not silently freed while the pending wrapper remains owned.
+- Commits: `793c2bb3` (test), `e71efd61` (assertion refinement); devlog: `docs/DEVLOG_2026-12-08_ALIASED_UNKNOWN_BYREF_RELEASE_RETRY.md`.
+- Verification: not executed. Windows/amd64 compile, gofmt, focused/full tests, race, and vet remain unverified because recent Actions jobs have failed before runner startup.
+- Next: obtain actual Windows execution, add equivalent VT_DISPATCH alias coverage, then exercise mixed alias cleanup and independent argument teardown failures.
+
+---
+
 ## Latest continuation — incompatible COM interface ByRef aliases
 
 - Added `TestBuildNativeDISPPARAMSRejectsAliasedUnknownAndDispatchByRef`, covering both argument orders when the same caller reference is declared as VT_UNKNOWN and VT_DISPATCH.
