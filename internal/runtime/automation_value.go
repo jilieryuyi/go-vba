@@ -92,6 +92,35 @@ func (err *AutomationPanicError) Unwrap() error {
 	return cause
 }
 
+// AutomationCloseError reports a failed close of an owned Automation value.
+// Cleanup retains every COM Release that failed or panicked, allowing callers
+// to retry without repeating successful releases.
+type AutomationCloseError struct {
+	Cause error
+	Cleanup *AutomationResourceScope
+}
+
+func (err *AutomationCloseError) Error() string {
+	if err == nil { return "<nil>" }
+	if err.Cleanup != nil { return fmt.Sprintf("%v (Automation cleanup remains pending)", err.Cause) }
+	if err.Cause == nil { return "Automation value close failed" }
+	return err.Cause.Error()
+}
+
+func (err *AutomationCloseError) Unwrap() error {
+	if err == nil { return nil }
+	return err.Cause
+}
+
+// RetryCleanup retries only native Release operations that did not complete.
+func (err *AutomationCloseError) RetryCleanup() error {
+	if err == nil || err.Cleanup == nil { return nil }
+	closeErr := err.Cleanup.Close()
+	waitErr := err.Cleanup.WaitForClose()
+	if waitErr != nil { return waitErr }
+	return closeErr
+}
+
 type AutomationCloneError struct {
 	Cause error
 	Cleanup *AutomationResourceScope
@@ -304,7 +333,14 @@ func automationOwnedReferenceKey(reference AutomationOwnedObjectReference) (auto
 // wrappers in this value. Repeated aliases to the same pointer-backed wrapper
 // are released once. Ordinary Host objects and VT_BYREF targets are untouched.
 func CloseOwnedAutomationValue(value AutomationValue) error {
-	return closeOwnedAutomationValue(value, make(map[automationOwnedReferenceIdentity]struct{}))
+	scope, _, err := automationValueCleanupScope(value)
+	if err != nil {
+		return fmt.Errorf("prepare Automation value cleanup: %w", err)
+	}
+	if err := scope.Close(); err != nil {
+		return &AutomationCloseError{Cause: err, Cleanup: scope}
+	}
+	return nil
 }
 
 func closeOwnedAutomationValue(value AutomationValue, seen map[automationOwnedReferenceIdentity]struct{}) error {
