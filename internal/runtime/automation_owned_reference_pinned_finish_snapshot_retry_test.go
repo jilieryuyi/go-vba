@@ -7,7 +7,7 @@ import (
 
 type beginPinnedCloseAutomationObject struct {
 	closeCalls *int
-	onClone func()
+	onClone    func()
 }
 
 func (o *beginPinnedCloseAutomationObject) CloneAutomationObjectReference() (Object, error) {
@@ -40,7 +40,7 @@ func TestAutomationOwnedReferenceBeginRetainsPinnedOwnerAfterFinishSnapshotFailu
 	var err error
 	cell, err = NewAutomationOwnedReferenceCell("com/transaction/pinned-finish-retry", AutomationValue{
 		VARTYPE: AutomationVTUnknown,
-		Value: object,
+		Value:   object,
 	})
 	if err != nil {
 		t.Fatal(err)
