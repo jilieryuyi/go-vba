@@ -228,3 +228,49 @@ func TestAsNewFieldPassedByRefCanBeClearedAndRecreated(t *testing.T) {
 		t.Fatal("context close did not release recreated As New child")
 	}
 }
+
+
+func TestAsNewObjectReferencesSurviveIndependentObjectAndVariantCopies(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerAsNewArgumentFixture(t, ctx)
+	parent := newAsNewParentForArgumentTest(t, ctx)
+
+	childValue, err := parent.fields.Get("Child")
+	if err != nil {
+		t.Fatalf("read As New child: %v", err)
+	}
+	childObject, err := childValue.Object()
+	if err != nil {
+		t.Fatalf("read As New child object: %v", err)
+	}
+	child := childObject.(*classInstance)
+
+	if err := ctx.Variables.Declare("objectCopy", childValue, false); err != nil {
+		t.Fatalf("declare Object copy: %v", err)
+	}
+	if err := ctx.Variables.DeclareVariant("variantCopy", childValue, false); err != nil {
+		t.Fatalf("declare Variant copy: %v", err)
+	}
+
+	if err := parent.fields.Assign("Child", runtime.Nothing(), ast.SetAssignment); err != nil {
+		t.Fatalf("clear As New field: %v", err)
+	}
+	if child.isDisposed() {
+		t.Fatal("clearing As New field disposed an object retained by independent variables")
+	}
+	if err := ctx.Variables.Assign("objectCopy", runtime.Nothing(), ast.SetAssignment); err != nil {
+		t.Fatalf("clear Object copy: %v", err)
+	}
+	if child.isDisposed() {
+		t.Fatal("clearing Object copy disposed an object still retained by Variant")
+	}
+	if err := ctx.Variables.Assign("variantCopy", runtime.Nothing(), ast.SetAssignment); err != nil {
+		t.Fatalf("clear Variant copy: %v", err)
+	}
+	if !child.isDisposed() {
+		t.Fatal("clearing the final Variant copy did not dispose the As New child")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
