@@ -11,6 +11,7 @@ type automationDispatchReferenceStub struct {
 	value *Variant
 	reads int
 	writes int
+	revision uint64
 	failWrite bool
 	failWriteAt int
 	mutateBeforeFailure bool
@@ -26,15 +27,21 @@ func (r *automationDispatchReferenceStub) Write(value Variant) error {
 	if r.failWrite || r.failWriteAt == r.writes {
 		if r.mutateBeforeFailure {
 			*r.value = value.Clone()
+			r.revision++
 		}
 		return errors.New("write rejected")
 	}
 	*r.value = value.Clone()
+	r.revision++
 	return nil
 }
 
 func (r *automationDispatchReferenceStub) DispatchReferenceIdentity() any {
 	return r.identity
+}
+
+func (r *automationDispatchReferenceStub) DispatchReferenceVersion() (uint64, error) {
+	return r.revision, nil
 }
 
 func TestBindAutomationDispatchReferencesSharesAliasedCell(t *testing.T) {
@@ -813,5 +820,39 @@ func TestAutomationDispatchReferenceSetStagesAllValuesBeforeCallerWriteback(t *t
 	}
 	if got, _ := secondValue.Int64(); got != 101 {
 		t.Fatalf("second caller value after retry = %d, want 101", got)
+	}
+}
+
+
+func TestAutomationDispatchReferenceSetRejectsCallerRevisionChangedDuringInvoke(t *testing.T) {
+	value := Long(5)
+	reference := &automationDispatchReferenceStub{identity: "revision-protected", value: &value}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "value", ByReference: true, Reference: reference}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(99)}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate another host-side writer changing the caller variable after
+	// the COM argument snapshot but before Invoke result publication.
+	value = Long(42)
+	reference.revision++
+	if err := set.WriteBack(); err == nil || !strings.Contains(err.Error(), "changed during Invoke") {
+		t.Fatalf("WriteBack error = %v, want optimistic-concurrency conflict", err)
+	}
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("concurrent caller value = %d, want preserved value 42", got)
+	}
+	if reference.writes != 0 {
+		t.Fatalf("caller write callbacks = %d, want zero after revision conflict", reference.writes)
+	}
+	status := set.Status()
+	if status.Outcome != AutomationDispatchReferenceSetBound || status.PendingCompensations != 0 {
+		t.Fatalf("status after revision conflict = %+v, want open bound set without compensation", status)
 	}
 }
