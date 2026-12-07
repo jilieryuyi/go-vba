@@ -75,3 +75,26 @@ func TestAutomationAdoptionErrorRetriesRollbackScope(t *testing.T) {
 		t.Fatalf("Release calls = %d, want 2", object.closeCalls)
 	}
 }
+
+
+func TestAutomationAdoptionErrorNilReceiverAndCauseUnwrap(t *testing.T) {
+	var nilErr *AutomationAdoptionError
+	if got := nilErr.Error(); got != "<nil>" {
+		t.Fatalf("Error() = %q, want %q", got, "<nil>")
+	}
+	if got := nilErr.Unwrap(); got != nil {
+		t.Fatalf("Unwrap() = %v, want nil", got)
+	}
+	if err := nilErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup() = %v, want nil", err)
+	}
+
+	cause := errors.New("adoption provider failed")
+	adoptionErr := &AutomationAdoptionError{Cause: cause}
+	if got := adoptionErr.Unwrap(); got != cause {
+		t.Fatalf("Unwrap() = %v, want original cause %v", got, cause)
+	}
+	if !errors.Is(adoptionErr, cause) {
+		t.Fatal("errors.Is did not find the original adoption cause")
+	}
+}
