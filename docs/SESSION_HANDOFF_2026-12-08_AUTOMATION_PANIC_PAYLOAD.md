@@ -18,3 +18,16 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 2. Audit all recover boundaries around provider-supplied Clone, Retain, Close, and event callbacks for consistent typed panic preservation and retryable ownership cleanup.
 3. Add focused tests for panic(nil), non-error panic payloads in nested SAFEARRAY/UDT branches, and concurrent RetryCleanup observation where a release callback panics.
 4. Once the ownership boundary is stable, return to VBA language compatibility work; do not expand Office document-engine functionality in the language runtime.
+
+## Follow-up completed after this handoff was written
+
+- Replaced the clone panic detector with an explicit completion flag, so a panic is detected even when recover returns nil under GODEBUG=panicnil=1.
+- Extended the test double to panic with arbitrary payloads.
+- Added a subprocess test that explicitly runs with GODEBUG=panicnil=1 and verifies the original nil payload is exposed.
+- Added a structured non-error payload rollback regression and retained the reflect import required by its DeepEqual assertion.
+- Commits: 597fb99e6ae8229698d5275d596cfae846075c76, 4acd7a062d7e6728286f263d96f6c9f87b2c1e19, 1fe7b64d15906af13a974c68efd0da2c50bf51e4, 68c653a3c58ceecc863ca531165c10f851755f44.
+
+## Next
+
+- Confirm Go test and race test execution once GitHub Actions can allocate runners.
+- Continue auditing panic boundaries in native Retain/Close and UDT/SAFEARRAY cleanup paths.
