@@ -345,9 +345,9 @@ func (err *DispatchReferenceCallbackPanicError) Error() string {
 		return "DispatchReference callback panicked"
 	}
 	if err.Operation == "" {
-		return fmt.Sprintf("DispatchReference callback panicked: %v", err.Value)
+		return fmt.Sprintf("DispatchReference callback panicked: %s", describeAutomationPanicValue(err.Value))
 	}
-	return fmt.Sprintf("%s panicked: %v", err.Operation, err.Value)
+	return fmt.Sprintf("%s panicked: %s", err.Operation, describeAutomationPanicValue(err.Value))
 }
 
 func (err *DispatchReferenceCallbackPanicError) Unwrap() error {
