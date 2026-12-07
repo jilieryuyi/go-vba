@@ -16106,3 +16106,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - It verifies the new element remains committed, the previous lease remains queued, and closing the Array retries the old lease while releasing the replacement exactly once.
 - Test commit: `7eaa5a86330f59221e00667e61f34809f9e05a2f`.
 - The workflow-run lookup returned no runs for this commit at query time. No local Go test or gofmt execution is claimed; validation remains pending.
+
+## 2026-12-08 continuation — multiple Array Release failures
+
+- Added `TestCloseOwnedObjectReferencesAggregatesAndRetriesMultipleArrayReleaseFailures` in `internal/runtime/array_object_cleanup_multiple_release_failures_test.go`.
+- The test injects independent first-attempt Release errors for two Array elements while a third element releases successfully.
+- It verifies `errors.Is` can identify both causes from the aggregated close error, teardown continues across siblings in reverse element order, retry touches only the two failed elements, and a subsequent close is idempotent.
+- Test commit: `9dd42a54301dde8250bd832cb565196efafb0045`.
+- The workflow-run lookup returned no runs for this commit at query time. No local Go test or gofmt execution is claimed; validation remains pending.
