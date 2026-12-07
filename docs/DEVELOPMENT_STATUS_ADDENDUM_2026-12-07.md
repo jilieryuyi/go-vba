@@ -55,3 +55,8 @@ Updated `AutomationOwnedReferenceCell.Write` so a failed Release of the supersed
 ### Rejected Write cleanup after Close — 2026-12-07
 
 Unified rejected candidate cleanup through `retainRejectedOwner`. Closed-cell and declared-type rejection now retain failed candidate releases and immediately retry when teardown has already closed the cell. Added `automation_owned_reference_rejected_write_close_test.go` covering a failed Release from a candidate submitted after Close completed.
+
+
+### StageBatch partial-construction failure coverage — 2026-12-07
+
+Added `TestAutomationOwnedReferenceStageBatchPartialConstructionFailureRetainsCleanup`. It verifies a later invalid batch member does not publish earlier candidates, a prior candidate's failed Release is retained and retried, and source cell values remain unchanged.
