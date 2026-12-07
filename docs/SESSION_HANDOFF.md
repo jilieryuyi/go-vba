@@ -1,3 +1,14 @@
+## Latest continuation — Err.Source project identity fallback
+
+- Added `TestErrRaiseUsesProjectIdentityOnlyWhenSourceIsOmitted`: omitted source falls back to `SetProjectIdentity`; explicit empty source remains empty; explicit non-empty source overrides the fallback.
+- Added `TestHostRuntimeErrorWithoutSourceUsesProjectIdentity`: Host errors without source metadata expose the configured project identity.
+- Tests: `internal/interpreter/err_object_test.go`.
+- Commits: `b7019384` (tests), `2f27e977` (public VBA execution path); docs: `8dd951aa`, `f5f4c6c9`, `a21569a3`.
+- Committed but unexecuted. No gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Compatibility detail: do not treat an explicitly supplied empty Source as omitted; only a missing argument triggers project-identity fallback.
+
+---
+
 ## Latest continuation — successful Host Commit after GoTo handler recovery
 
 - Added `TestHostTransactionCommitsAfterCalleeGoToHandlerResumeNext` to `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
