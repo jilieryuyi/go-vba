@@ -1076,3 +1076,79 @@ func TestNativeAutomationSafeArrayElementPanicReleasesReadPin(t *testing.T) {
 		t.Fatalf("destroy calls=%d pointer=%#x, want 1 and 0", destroyCalls, array.Pointer())
 	}
 }
+
+
+func TestNativeAutomationSafeArrayCloseRetainsOwnershipAfterDestroyPanic(t *testing.T) {
+	original := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = original }()
+	const pointer = uintptr(0x123456)
+	calls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		calls++
+		if calls == 1 {
+			panic(errors.New("injected SafeArrayDestroy panic"))
+		}
+		return 0
+	}
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	err := array.Close()
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("first Close error = %v, want NativeAutomationCallbackPanicError", err)
+	}
+	if array.pointer != pointer || array.closed || array.closing {
+		t.Fatalf("ownership after panic: pointer=%#x closed=%v closing=%v", array.pointer, array.closed, array.closing)
+	}
+	if err := array.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if calls != 2 || array.pointer != 0 || !array.closed {
+		t.Fatalf("after retry: calls=%d pointer=%#x closed=%v", calls, array.pointer, array.closed)
+	}
+	if err := array.Close(); err != nil || calls != 2 {
+		t.Fatalf("Close after success: err=%v calls=%d", err, calls)
+	}
+}
+
+func TestBuildNativeAutomationSafeArrayPutPanicCleansTemporaryAndRetainsArrayForScope(t *testing.T) {
+	originalPut, originalClear, originalDestroy := safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayPutElementCall, variantClearCall, safeArrayDestroyCall = originalPut, originalClear, originalDestroy
+	}()
+	putCalls, clearCalls, destroyCalls := 0, 0, 0
+	safeArrayPutElementCall = func(uintptr, uintptr, uintptr) uintptr {
+		putCalls++
+		panic(errors.New("injected SafeArrayPutElement panic"))
+	}
+	variantClearCall = func(uintptr) uintptr {
+		clearCalls++
+		return 0
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		destroyCalls++
+		return originalDestroy(pointer)
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+		Value:   []AutomationValue{{VARTYPE: AutomationVTBSTR, Value: "temporary element"}},
+	}
+	var scope AutomationResourceScope
+	_, err := BuildNativeAutomationSafeArray(value, &scope)
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("Build error = %v, want NativeAutomationCallbackPanicError", err)
+	}
+	if putCalls != 1 || clearCalls != 1 || destroyCalls != 0 {
+		t.Fatalf("after Build panic: put=%d clear=%d destroy=%d; want 1, 1, 0", putCalls, clearCalls, destroyCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close should destroy retained parent SAFEARRAY: %v", err)
+	}
+	if destroyCalls != 1 {
+		t.Fatalf("SafeArrayDestroy calls=%d, want 1 after scope cleanup", destroyCalls)
+	}
+}
