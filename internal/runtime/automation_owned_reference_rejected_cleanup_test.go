@@ -59,3 +59,78 @@ func TestAutomationOwnedReferenceTransactionRejectedStageCleanupCanBeRetried(t *
 	if wrapper.closed != 2 { t.Fatalf("release attempts = %d, want 2", wrapper.closed) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceStageBatchPartialConstructionFailureRetainsCleanup(t *testing.T) {
+	left, err := NewAutomationOwnedReferenceCell("com/batch/partial-left", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, err := NewAutomationOwnedReferenceCell("com/batch/partial-right", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(2),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	source := &automationOwnedObjectFixture{failClose: true}
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		left:  {VARTYPE: AutomationVTUnknown, Value: source},
+		right: {VARTYPE: AutomationVTI4, Value: "invalid int32"},
+	})
+	if err == nil {
+		t.Fatal("StageBatch accepted a batch with an invalid later member")
+	}
+	if len(tx.staged) != 0 {
+		t.Fatalf("staged entries after failed batch = %d, want 0", len(tx.staged))
+	}
+	if len(tx.pending) != 1 {
+		t.Fatalf("retained cleanup owners = %d, want 1", len(tx.pending))
+	}
+	wrapper := source.lastClone
+	if wrapper == nil || wrapper.closed != 1 {
+		t.Fatal("partially constructed owner was not released exactly once")
+	}
+
+	wrapper.failClose = false
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if wrapper.closed != 2 {
+		t.Fatalf("partial owner Release attempts = %d, want 2", wrapper.closed)
+	}
+	if len(tx.pending) != 0 {
+		t.Fatalf("pending owners after retry = %d, want 0", len(tx.pending))
+	}
+
+	for _, item := range []struct {
+		cell *AutomationOwnedReferenceCell
+		want int32
+	}{{left, 1}, {right, 2}} {
+		value, _, readErr := item.cell.Read()
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if value.Value != item.want {
+			t.Fatalf("cell %q changed after rejected StageBatch: got %v, want %d", item.cell.Identity(), value.Value, item.want)
+		}
+		if closeErr := CloseOwnedAutomationValue(value); closeErr != nil {
+			t.Fatal(closeErr)
+		}
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := left.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := right.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
