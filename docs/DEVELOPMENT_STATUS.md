@@ -14913,3 +14913,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - CI status for these commits is pending/unknown at the time of this note. No local Go test run is claimed.
 - Test refinement: the regression uses a procedure-local `Dim i As Integer`, not an untyped module Variant, so the upper-bound assignment exercises the actual VBA Integer overflow path. Commit: `eb541777`.
 - CI follow-up: run 12750 (runtime commit), 12751 (initial test commit), and 12752 (status commit) completed with failure; both jobs again expose `steps: null`. Run 12753 for the typed-counter regression test is queued. No successful CI or local test run is claimed.
+
+
+## 2026-12-07 — nested For counter advancement with Resume Next
+
+- Added `TestForCounterAdvanceResumeNextSkipsFailedNextAndContinuesOuterLoop` in `internal/interpreter/for_counter_advance_resume_next_test.go`.
+- The regression uses a typed inner `Integer` counter at its upper bound. It verifies that Resume Next skips the failed implicit Next increment, does not replay the completed inner body, continues after the inner loop, and allows the enclosing For loop to advance and run its next iteration.
+- The test also checks exact body/handler/outer-tail counts and that loop-continuation and active-handler state are cleared.
+- Test commit: `4c9a2e78`; devlog commit: `c84dda35`.
+- Validation is pending. No local Go commands were run, and no CI execution result is claimed. Recent Actions failures occurred before job steps were assigned; require an actual Linux and Windows runner result before marking this coverage verified.
