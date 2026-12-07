@@ -236,7 +236,7 @@ func (r *automationEventNthWriteFailureReference) Write(value runtime.Variant) e
 }
 
 func TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue(t *testing.T) {
-	reference := &automationEventNthWriteFailureReference{value: runtime.Long(10), failAt: 2}
+	reference := &automationEventNthWriteFailureReference{value: runtime.Long(10), failAt: 1}
 	parameters := []*ast.Parameter{
 		{Name: "first", Passing: ast.ByRef},
 		{Name: "second", Passing: ast.ByRef},
@@ -251,10 +251,10 @@ func TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue(t *testing.
 	}
 	err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated)
 	if err == nil {
-		t.Fatal("expected aliased second write to fail")
+		t.Fatal("expected unique aliased host write to fail")
 	}
-	if reference.writes != 3 {
-		t.Fatalf("aliased reference writes including rollback = %d; want 3", reference.writes)
+	if reference.writes != 2 {
+		t.Fatalf("aliased reference writes including rollback = %d; want 2", reference.writes)
 	}
 	got, readErr := reference.Read()
 	if readErr != nil {
@@ -266,6 +266,67 @@ func TestAutomationEventByRefAliasedArgumentsRollbackToOriginalValue(t *testing.
 	}
 }
 
+
+func TestAutomationEventByRefAliasesShareOneVBAStorageCell(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "AutomationEventAliasSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Handle",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = second + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register alias sink: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New AutomationEventAliasSink"))
+	if err != nil {
+		t.Fatalf("create alias sink: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sink := object.(*classInstance)
+	handler := sink.findProcedure("Handle", ast.SubProcedure)
+	reference := &automationEventCountingReference{value: runtime.Long(10)}
+	source := []runtime.AutomationEventArgument{
+		{Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference},
+		{Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference},
+	}
+	staged := automationEventStagedReferences(handler.Parameters, source)
+	supplied := []HostCallArgument{
+		{Value: runtime.Long(10), Reference: staged[0]},
+		{Value: runtime.Long(10), Reference: staged[1]},
+	}
+	_, updated, err := sink.invokeNamedProcedure(handler, supplied)
+	if err != nil {
+		t.Fatalf("invoke aliased event handler: %v", err)
+	}
+	for i := range updated {
+		number, convErr := updated[i].Value.Int64()
+		if convErr != nil || number != 12 {
+			t.Fatalf("updated aliased parameter %d = %v, %v; want 12", i+1, updated[i].Value, convErr)
+		}
+	}
+	if err := writeBackAutomationEventArguments("widget", "Changed", handler.Parameters, source, updated); err != nil {
+		t.Fatalf("write back aliased event arguments: %v", err)
+	}
+	number, convErr := reference.value.Int64()
+	if convErr != nil || number != 12 {
+		t.Fatalf("host alias value = %v, %v; want 12", reference.value, convErr)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("host alias accesses = reads %d, writes %d; want one snapshot and one write", reference.reads, reference.writes)
+	}
+}
 
 func TestAutomationEventByRefAliasedArgumentsUseParameterOrder(t *testing.T) {
 	reference := &automationEventTestReference{value: runtime.Long(10)}
