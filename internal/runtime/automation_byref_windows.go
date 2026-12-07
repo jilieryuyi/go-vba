@@ -463,8 +463,13 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		arrayPointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if arrayPointer != 0 {
 			if err := procSafeArrayDestroy.Find(); err != nil { return err }
-			hr, _, _ := procSafeArrayDestroy.Call(arrayPointer)
-			if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy ByRef failed with HRESULT %#x", uint32(hr)) }
+			var destroyErr error
+			callbackErr := runNativeAutomationCallback("SafeArrayDestroy ByRef", func() error {
+				hr := safeArrayDestroyCall(arrayPointer)
+				if int32(uint32(hr)) < 0 { destroyErr = fmt.Errorf("SafeArrayDestroy ByRef failed with HRESULT %#x", uint32(hr)) }
+				return nil
+			})
+			if err := errors.Join(destroyErr, callbackErr); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	}
@@ -472,7 +477,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		unknown := uintptr(binary.LittleEndian.Uint64(bytes))
 		if unknown != 0 {
-			if err := releaseNativeAutomationByRefUnknownCall(unknown); err != nil { return err }
+			if err := runNativeAutomationCallback("IUnknown::Release ByRef", func() error { return releaseNativeAutomationByRefUnknownCall(unknown) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	}
@@ -480,7 +485,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		dispatch := uintptr(binary.LittleEndian.Uint64(bytes))
 		if dispatch != 0 {
-			if err := releaseNativeAutomationDispatch(dispatch); err != nil { return err }
+			if err := runNativeAutomationCallback("IDispatch::Release ByRef", func() error { return releaseNativeAutomationDispatch(dispatch) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	}
@@ -490,7 +495,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		if bstr != 0 {
 			// Keep the pointer in the cell until SysFreeString has actually
 			// been invoked. A failed lookup must leave Close retryable.
-			if err := freeNativeAutomationBSTRCall(bstr); err != nil { return err }
+			if err := runNativeAutomationCallback("SysFreeString ByRef", func() error { return freeNativeAutomationBSTRCall(bstr) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	}
@@ -520,21 +525,21 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer != 0 {
-			if err := freeNativeAutomationBSTRCall(pointer); err != nil { return err }
+			if err := runNativeAutomationCallback("SysFreeString ByRef output", func() error { return freeNativeAutomationBSTRCall(pointer) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	case AutomationVTUnknown:
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer != 0 {
-			if err := releaseNativeAutomationByRefUnknownCall(pointer); err != nil { return err }
+			if err := runNativeAutomationCallback("IUnknown::Release ByRef output", func() error { return releaseNativeAutomationByRefUnknownCall(pointer) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	case AutomationVTDispatch:
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8)
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer != 0 {
-			if err := releaseNativeAutomationByRefDispatchCall(pointer); err != nil { return err }
+			if err := runNativeAutomationCallback("IDispatch::Release ByRef output", func() error { return releaseNativeAutomationByRefDispatchCall(pointer) }); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	case AutomationVTArray | AutomationVTVariant:
@@ -542,8 +547,13 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 		pointer := uintptr(binary.LittleEndian.Uint64(bytes))
 		if pointer != 0 {
 			if err := procSafeArrayDestroy.Find(); err != nil { return err }
-			hr := safeArrayDestroyCall(pointer)
-			if int32(uint32(hr)) < 0 { return fmt.Errorf("SafeArrayDestroy pure [out] value failed with HRESULT %#x", uint32(hr)) }
+			var destroyErr error
+			callbackErr := runNativeAutomationCallback("SafeArrayDestroy pure ByRef output", func() error {
+				hr := safeArrayDestroyCall(pointer)
+				if int32(uint32(hr)) < 0 { destroyErr = fmt.Errorf("SafeArrayDestroy pure [out] value failed with HRESULT %#x", uint32(hr)) }
+				return nil
+			})
+			if err := errors.Join(destroyErr, callbackErr); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
 	default:
