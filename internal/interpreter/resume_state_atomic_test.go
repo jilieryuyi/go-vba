@@ -19,6 +19,8 @@ func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 	ctx.resumeState.retryContinuation = []ast.Statement{pending}
 	ctx.resumeState.goSubFrames = []goSubReturnFrame{{statements: []ast.Statement{pending}, labels: map[string]int{"worker": 0}, pc: 1}}
 	ctx.resumeState.withStack = []runtime.Variant{runtime.Long(42)}
+	withCell := &variable{}
+	ctx.resumeState.withCellStack = []*variable{withCell}
 	loopContinuationCalled := false
 	ctx.resumeState.loopContinuation = func(bool, *goSubFrameCursor) error {
 		loopContinuationCalled = true
@@ -47,6 +49,9 @@ func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 	if len(ctx.resumeState.withStack) != 1 {
 		t.Fatal("invalid Resume label consumed the saved With receiver stack")
 	}
+	if len(ctx.resumeState.withCellStack) != 1 || ctx.resumeState.withCellStack[0] != withCell {
+		t.Fatal("invalid Resume label consumed the saved With receiver cell stack")
+	}
 }
 
 func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
@@ -59,6 +64,7 @@ func TestValidResumeLabelDiscardsPendingLoopRecoveryState(t *testing.T) {
 	ctx.resumeState.retryContinuation = []ast.Statement{pending}
 	ctx.resumeState.goSubFrames = []goSubReturnFrame{{statements: []ast.Statement{pending}, labels: map[string]int{"worker": 0}, pc: 1}}
 	ctx.resumeState.withStack = []runtime.Variant{runtime.Long(42)}
+	ctx.resumeState.withCellStack = []*variable{{}}
 	loopContinuationCalled := false
 	ctx.resumeState.loopContinuation = func(bool, *goSubFrameCursor) error {
 		loopContinuationCalled = true
