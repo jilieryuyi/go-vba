@@ -186,3 +186,27 @@ func TestNativeAutomationMarshaledInterfacePreservesCustomIID(t *testing.T) {
 	if err := target.Do(func() error { return result.Close() }); err != nil { t.Fatal(err) }
 	if err := source.Do(func() error { return inputRef.Close() }); err != nil { t.Fatal(err) }
 }
+
+func TestNativeAutomationDispatchUnmarshalRejectsCustomIIDWithoutConsuming(t *testing.T) {
+	target, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer target.Close()
+	stream, keepStream := newMarshaledTestCOMPointer()
+	defer keepStream()
+	lease := &NativeAutomationMarshaledInterface{
+		stream: stream,
+		iid: NativeAutomationInterfaceID{Data1: 0x87654321},
+	}
+	if _, err := target.UnmarshalDispatchReference(lease); err == nil {
+		t.Fatal("expected IID mismatch error")
+	}
+	if lease.Consumed() {
+		t.Fatal("IID mismatch must not consume the marshaling lease")
+	}
+	originalRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	releases := 0
+	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == stream { releases++ } }
+	if err := target.CloseMarshaledInterface(lease); err != nil { t.Fatal(err) }
+	if releases != 1 { t.Fatalf("abandoned stream Release count=%d want=1", releases) }
+}
