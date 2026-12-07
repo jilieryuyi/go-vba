@@ -74,3 +74,17 @@ Commits: bd85453994e142e309bd16e9cd7bbc265971f103, d8f3a9da76f3f3c535071126dd57c
 
 - Compatibility follow-up: the IDispatch::Invoke wrapper retains the pre-existing EXCEPINFO panic description format while keeping the typed internal panic boundary (commit d84eda3cd0e34e0046980be052986cc18c1d5594).
 - Latest CI run 47871368836 targets this follow-up and is queued; no job has executed yet.
+
+## Follow-up — COM interface reference and IDispatch ABI panic containment
+
+- [x] Routed IUnknown::AddRef, Release, and QueryInterface through NativeAutomationCallbackPanicError; panic payloads remain discoverable with errors.Is/errors.As.
+- [x] QueryInterface now compensates for a non-NULL output pointer written before callback panic. If compensating Release also panics, NativeAutomationQueryInterfaceError retains the cleanup scope for RetryCleanup.
+- [x] Unified failed-HRESULT and panic-path QueryInterface output cleanup.
+- [x] Wrapped the event sink's native IDispatch::QueryInterface, AddRef, Release, GetTypeInfoCount, GetTypeInfo, and GetIDsOfNames entrypoints with HRESULT/refcount-safe panic boundaries.
+- [x] Changed event sink registry lock handling to defer unlock during QueryInterface/AddRef and to release the lock safely before final native memory free during Release.
+- [x] Added AddRef panic and partial QueryInterface output/Release-retry regression tests.
+- [ ] Execute Windows native tests, Linux tests/race/vet, and gofmt once Actions runners are available.
+
+Commits: f3c71d8d591235450815ea3d1a16373ccab87cd5, 37b8dfcaa6310607f2a0c6d7be316b2b9e8ba394, 27742466f3972231f85b2a0aa709571af11c8d2a, 4355278c0c18537f17bf66ed7d52df79ec212bc1, 578ff29bb65261c075c2d86f2c8aec58814fde7d, 5160f6d458454a6781a52777e563f1b9aef68b4c.
+
+Latest Actions run 47872237828 failed before runner allocation (runner_id=0, steps=0); this is infrastructure failure, not a test result.
