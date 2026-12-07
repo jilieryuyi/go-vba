@@ -3,6 +3,7 @@ package interpreter
 import (
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -10,7 +11,6 @@ import (
 func TestForCounterAdvanceCanResumeWithoutReplayingCompletedBody(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
-		"i":            runtime.Integer(0),
 		"count":        runtime.Long(0),
 		"handlerCount": runtime.Long(0),
 		"result":       runtime.Long(0),
@@ -20,21 +20,26 @@ func TestForCounterAdvanceCanResumeWithoutReplayingCompletedBody(t *testing.T) {
 		}
 	}
 
-	program := parseStatementsForContext(
-		"On Error GoTo Handler\n" +
-			"For i = 32767 To 32767\n" +
-			"  count = count + 1\n" +
-			"Next i\n" +
-			"GoTo Done\n" +
-			"Handler:\n" +
-			"  handlerCount = handlerCount + 1\n" +
-			"  i = 32766\n" +
-			"  If handlerCount = 1 Then Resume\n" +
-			"  Resume Next\n" +
-			"Done:\n" +
-			"result = 42",
-	)
-	if err := ctx.Execute(program); err != nil {
+	module := &ast.Module{Name: "ForAdvanceRecovery", Declarations: []ast.Declaration{
+		procedure("Run", ast.SubProcedure, nil, nil,
+			"Dim i As Integer\n"+
+				"On Error GoTo Handler\n"+
+				"For i = 32767 To 32767\n"+
+				"  count = count + 1\n"+
+				"Next i\n"+
+				"GoTo Done\n"+
+				"Handler:\n"+
+				"  handlerCount = handlerCount + 1\n"+
+				"  i = 32766\n"+
+				"  If handlerCount = 1 Then Resume\n"+
+				"  Resume Next\n"+
+				"Done:\n"+
+				"result = 42"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Run")); err != nil {
 		t.Fatalf("execute For with counter overflow recovery: %v", err)
 	}
 
