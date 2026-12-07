@@ -29,3 +29,5 @@ This also distinguishes a definite adapter Commit rejection from an unknown publ
 
 - Add the corresponding `On Error GoTo` + `Resume Next` procedure-level test with a Host Commit failure.
 - Validate on Go 1.23 and Windows runners that publish actionable logs.
+
+Added a second regression, `TestHostCommitFailureIsNotSwallowedAfterGoToResumeNextHandler`, covering `On Error GoTo Handler` followed by `Resume Next`. It confirms the same post-procedure Commit boundary: the handled VBA error is not returned, while the Host Commit failure remains visible. Code commit: `5ce379f6`.
