@@ -107,3 +107,22 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversInitialFullH
 		t.Fatalf("append after overlap recovery: seq=%d err=%v", seq, err)
 	}
 }
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointIsGatedByDefault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-gated.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	defer wal.Close()
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-gated")
+	if _, err := wal.Append(record); err != nil { t.Fatal(err) }
+	if _, err := wal.CompactCheckpoint(); !errors.Is(err, ErrHostArgumentTransactionWALCompactCheckpointUnverified) {
+		t.Fatalf("ungated compact checkpoint error = %v", err)
+	}
+	entries, err := wal.Entries()
+	if err != nil || len(entries) != 1 || entries[0].Record != record {
+		t.Fatalf("history changed after gated compact attempt: entries=%+v err=%v", entries, err)
+	}
+	info, err := os.Stat(path)
+	if err != nil { t.Fatal(err) }
+	if info.Size() == 0 { t.Fatal("gated compact attempt truncated the WAL") }
+}
