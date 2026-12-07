@@ -16138,3 +16138,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - It requires the overlapping assignment to return `ErrObjectReferenceReleaseInProgress`, allows the first assignment to finish, and verifies the first value remains committed.
 - Test commit: `647c68331ca9c98496df022070d626f8ee7f7048`.
 - GitHub Actions run `47924978885` completed with both Go 1.23 and Windows native Automation jobs failing. The jobs API returned no step details or logs URL, so the cause remains undiagnosed. No local test execution is claimed.
+
+## 2026-12-08 continuation — Array and object-slot mutation exclusion
+
+- Extended `internal/runtime/object_reference_concurrent_mutation_test.go` with:
+  - `TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing`
+  - `TestSetObjectReferenceRejectsConcurrentMutationWhilePreviousReferenceIsReleasing`
+- Both tests hold the replaced object's Release callback open, attempt a second assignment against the same owning container/slot, require `ErrObjectReferenceReleaseInProgress`, and verify the first committed assignment remains authoritative.
+- Test implementation commit: `c54d55fe2d4dc1c5acf178d4ab088558b59553f1`.
+- Follow-up correction to use the actual `ArrayWithBounds([]ArrayBound, Variant) (Variant, error)` constructor: `3aa781bf67d5cca58d66cd4484c34604fae2c3f3`.
+- No workflow run was returned for the corrected commit at the time of inspection. The previous run's job-log download endpoint returned BlobNotFound, so the earlier CI failures remain undiagnosed. No local test execution is claimed.
