@@ -15381,3 +15381,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added a Windows/amd64 nested SAFEARRAY regression. A nested VT_ARRAY|VT_VARIANT is decoded into Go-owned values; closing the temporary decode scope destroys the source nested SAFEARRAY, after which the copied scalar value is asserted unchanged. Test commit: `5e9677c7e559b844eff94b8704dbc6b537da4bfa`.
 - Added a scope-driven reentrant teardown regression. Scope.Close is called from inside SafeArrayGetElement while the descriptor is pinned; the deferred SafeArrayDestroy fails once, the error is surfaced, the original pointer remains owned, and a subsequent Scope.Close retries successfully and idempotently. Test commits: `59047a8507c35521aa9ccc7619b4ab40202dfd55`, assertion refinement `7f543591e1b636645e987a09abf8bd9d8a1ba2aa`.
 - Plan tasks for nested SAFEARRAY copy lifetime and deferred destroy retry are now checked complete. This is source-level test coverage only; Windows execution remains unverified.
+
+## 项目累计进度快照（2026-12-07 SAFEARRAY 后续批次）
+
+- `docs/DEVELOPMENT_PLAN.md` 当前登记任务：**1342 / 2175** 项完成，完成率 **61.70%**（按 `[x]` ÷ `([x]+[ ])` 统计）。本批次将嵌套 SAFEARRAY 生命周期和延迟销毁失败后的 Scope 重试两项任务标记完成。
+- 该比例仅表示计划清单交付勾选率，不代表 VBA/Office 兼容率。
+- 最新 README 索引提交 `8ec0115bae5c7e89c2b9a6d94f650d4c2f55a4a4` 对应 Actions run `47849959486`：Go 1.23 与 Windows native Automation 两个 Job 均为 Failure，GitHub 未提供 steps/logs。无法判断失败原因；没有可用的编译或测试成功证据。
