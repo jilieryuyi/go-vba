@@ -16002,3 +16002,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Covers a root → middle → leaf chain plus an independent resource. A transient root failure must leave descendants untouched while independent cleanup proceeds; retry must release the chain in prerequisite order.
 - Test commit: `f6caa7a52e595823f83fd2c4abc6962c4f08af83`.
 - Validation is pending; CI runner allocation has prevented source-level test logs in recent runs.
+
+## 2026-12-08 continuation — property setter argument validation
+
+- Hardened `BuildAutomationDispatchParameters`: the synthetic `DISPID_PROPERTYPUT` value slot must be one positional value. It cannot simultaneously be named, ByRef, carry a reference, be a ParamArray, or contain variadic elements.
+- A property-value slot cannot also claim the reserved LCID or retval role; previously those flags caused the slot to be silently skipped before setter validation.
+- Added table-driven regression `TestBuildAutomationDispatchParametersRejectsInvalidPropertyValueSlotShapes`.
+- Implementation commit: `28eb9eaf8eb2caa116fdede2d84212702fd50cf0`.
+- Test commit: `3978bec6fcc85a59ff48a2e2ea39ef9c93b05267`.
+- Validation is pending CI runner allocation.
