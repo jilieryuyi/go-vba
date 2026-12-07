@@ -16021,3 +16021,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation commits: `63caa60a169a0be812dbb88aedb88b24e36ac5b4`, `bb54b893557a36296c62f743a954b1fc61023a44`.
 - Test commit: `789baf9195a6c1ddf7e242547f3fd1172501f313`.
 - CI validation is pending; runner allocation failures in recent runs mean no test result can yet be claimed.
+
+## 2026-12-08 continuation — reserved dispatch metadata slots
+
+- Hardened `BuildAutomationDispatchParameters` so LCID and retval are treated as reserved metadata roles, not ordinary source arguments.
+- Rejects LCID/retval role collision, duplicate slots of either role, and metadata slots carrying named, ByRef, reference, ParamArray, or variadic semantics.
+- A single LCID and a single retval remain valid and are omitted from `DISPPARAMS` caller arguments.
+- Regression tests cover eight malformed shapes and the valid metadata-only case.
+- Implementation commit: `9f6be0975c6f5a9ed6e106a3417beb6078a85768`.
+- Test commit: `d300dd631744059df0c5a57df1bab96e197c906f`.
+- CI validation remains pending actual runner allocation.
