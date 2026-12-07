@@ -1050,3 +1050,63 @@ func TestBuildNativeDISPPARAMSInterfaceAliasBalancesNonNullObjectReferences(t *t
 		})
 	}
 }
+
+
+func TestBuildNativeDISPPARAMSNonNullInterfaceAliasRetriesWritebackWithoutExtraAddRef(t *testing.T) {
+	for _, baseType := range []AutomationVARTYPE{AutomationVTUnknown, AutomationVTDispatch} {
+		t.Run(fmt.Sprintf("VARTYPE_%#x", baseType), func(t *testing.T) {
+			reference := &nativeDispatchPartialSyncReference{
+				value: Nothing(), identity: fmt.Sprintf("writeback-retry-interface-alias-%#x", baseType),
+				failuresRemaining: 1,
+			}
+			call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+				Arguments: []DispatchArgument{
+					{Name: "first", Value: Nothing(), ByReference: true, Reference: reference, AutomationType: baseType, Direction: "inout"},
+					{Name: "second", Value: Nothing(), ByReference: true, Reference: reference, AutomationType: baseType, Direction: "inout"},
+				},
+			}}
+			var scope AutomationResourceScope
+			native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+			if err != nil { t.Fatal(err) }
+
+			vtable := [3]uintptr{1, 2, 3}
+			object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+			pointer := uintptr(unsafe.Pointer(&object[0]))
+			cellPointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[0].unionBytes()))
+			if cellPointer == 0 { t.Fatal("shared interface cell pointer is NULL") }
+			binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)), 8), uint64(pointer))
+
+			originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+			addRefs, releases := 0, 0
+			nativeCOMAddRefCall = func(uintptr, uintptr) uintptr { addRefs++; return 2 }
+			nativeCOMReleaseCall = func(uintptr, uintptr) { releases++ }
+			defer func() { nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease }()
+
+			if err := native.SyncByReferences(); err == nil {
+				t.Fatal("first caller writeback unexpectedly succeeded")
+			}
+			if addRefs != 1 || reference.writes != 1 {
+				t.Fatalf("after failed writeback: AddRef=%d writes=%d, want 1 and 1", addRefs, reference.writes)
+			}
+			if err := native.SyncByReferences(); err != nil {
+				t.Fatalf("retry caller writeback: %v", err)
+			}
+			if addRefs != 1 || reference.writes != 2 {
+				t.Fatalf("after writeback retry: AddRef=%d writes=%d, want 1 and 2", addRefs, reference.writes)
+			}
+
+			if err := scope.Close(); err != nil { t.Fatalf("close native scope: %v", err) }
+			if releases != 1 {
+				t.Fatalf("staging cell Release calls = %d, want 1", releases)
+			}
+			callerObject, err := reference.value.Object()
+			if err != nil { t.Fatalf("caller object value: %v", err) }
+			callerReference, ok := callerObject.(interface{ Close() error })
+			if !ok { t.Fatalf("caller object %T does not expose owned Close", callerObject) }
+			if err := callerReference.Close(); err != nil { t.Fatalf("close caller-owned interface: %v", err) }
+			if releases != 2 {
+				t.Fatalf("total interface Release calls = %d, want 2", releases)
+			}
+		})
+	}
+}
