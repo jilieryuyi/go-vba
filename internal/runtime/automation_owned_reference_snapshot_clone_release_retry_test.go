@@ -7,7 +7,7 @@ import (
 
 type beginDoubleReleaseFailureObject struct {
 	closeCalls *int
-	onClone func()
+	onClone    func()
 }
 
 func (o *beginDoubleReleaseFailureObject) CloneAutomationObjectReference() (Object, error) {
@@ -40,7 +40,7 @@ func TestAutomationOwnedReferenceBeginRetainsSnapshotCloneReleaseFailure(t *test
 	var err error
 	cell, err = NewAutomationOwnedReferenceCell("com/transaction/snapshot-clone-release-retry", AutomationValue{
 		VARTYPE: AutomationVTUnknown,
-		Value: object,
+		Value:   object,
 	})
 	if err != nil {
 		t.Fatal(err)
