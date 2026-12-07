@@ -729,6 +729,11 @@ func (p *Parser) parseNextClause(variable token.Token, diagnosticCode, message s
 			// but the following counter can still close an enclosing loop.
 			comma := p.advance()
 			p.errorAt(comma, diagnosticCode, "expected loop variable before comma in Next clause")
+			if p.peek().Kind == token.Identifier {
+				nextCounter := p.advance()
+				p.pendingNext = append(p.pendingNext, nextCounter)
+				end = nextCounter.Span.End
+			}
 		}
 		for p.peek().Kind == token.Comma {
 			comma := p.advance()
