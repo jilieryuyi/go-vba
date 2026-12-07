@@ -3,9 +3,9 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
-	"sort"
 )
 
 // AutomationOwnedReferenceCell is an ownership-aware counterpart to
