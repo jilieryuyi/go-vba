@@ -15008,3 +15008,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestVariableRetryObjectCleanupPreservesReentrantRegistration` to verify a callback can enqueue a second object cleanup without losing either obligation.
 - Commit: implementation `8ea2eb40`; regression `88b2284f`.
 - CI run 13068 reports failure for both Linux and Windows jobs, but GitHub's job log endpoint returns BlobNotFound; no Go test result can be attributed to the source changes from the available evidence.
+
+
+## 2026-12-07 — Panic-safe nested Variant cleanup queues
+
+- Fixed `objectReferenceCleanupState.drainPending`: it now restores the detached pending Variant batch and clears `draining` before propagating a panic from a nested Host Release callback.
+- The restored batch is safe to retry because each successfully released owned leaf retains its idempotent close state; failed and not-yet-visited leaves remain available for the next cleanup attempt.
+- Added `TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic` to verify panic propagation, queue restoration, retry success, and no duplicate Release after completion.
+- Commits: `fc3903c1` (runtime fix), `2e0ecd56` (regression test).
+- No workflow run was returned for the test commit at the time of this update; validation remains pending.
