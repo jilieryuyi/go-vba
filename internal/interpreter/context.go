@@ -4752,7 +4752,7 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 					retry := append([]ast.Statement(nil), nested.retry...)
 					remaining := append([]ast.Statement(nil), nested.remaining...)
 					c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
-						return c.resumeLoopStatementTail(retry, remaining, cursor, ast.ExitFor, nil, func() error {
+						return c.resumeLoopStatementTail(retry, remaining, skipFault, cursor, ast.ExitFor, nil, func() error {
 							if advanceErr := advance(); advanceErr != nil {
 								return advanceErr
 							}
@@ -4919,7 +4919,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			retry := append([]ast.Statement(nil), nested.retry...)
 			remaining := append([]ast.Statement(nil), nested.remaining...)
 			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
-				return c.resumeLoopStatementTail(retry, remaining, cursor, ast.ExitFor, finishEnumerator, func() error {
+				return c.resumeLoopStatementTail(retry, remaining, skipFault, cursor, ast.ExitFor, finishEnumerator, func() error {
 					return runRemaining(cursor)
 				})
 			})
@@ -5031,9 +5031,9 @@ func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault boo
 // resumeLoopStatementTail resumes a suspended statement tail inside a
 // loop. If replay faults again with another nested continuation, that inner
 // tail is scheduled before onDone, so the loop cannot advance prematurely.
-func (c *EvaluationContext) resumeLoopStatementTail(retry, remaining []ast.Statement, cursor *goSubFrameCursor, exitTarget ast.ExitTarget, onExit, onDone func() error) error {
+func (c *EvaluationContext) resumeLoopStatementTail(retry, remaining []ast.Statement, skipFault bool, cursor *goSubFrameCursor, exitTarget ast.ExitTarget, onExit, onDone func() error) error {
 	continuation := retry
-	if len(continuation) == 0 {
+	if skipFault {
 		continuation = remaining
 	}
 	if len(continuation) > 0 {
@@ -5049,11 +5049,7 @@ func (c *EvaluationContext) resumeLoopStatementTail(retry, remaining []ast.State
 			nested := snapshotResumeContinuationError(err)
 			if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
 				c.pushLoopContinuation(func(skipFault bool, nextCursor *goSubFrameCursor) error {
-					nextRetry := nested.retry
-					if skipFault {
-						nextRetry = nested.remaining
-					}
-					return c.resumeLoopStatementTail(nextRetry, nil, nextCursor, exitTarget, onExit, onDone)
+					return c.resumeLoopStatementTail(nested.retry, nested.remaining, skipFault, nextCursor, exitTarget, onExit, onDone)
 				})
 			}
 			return err
