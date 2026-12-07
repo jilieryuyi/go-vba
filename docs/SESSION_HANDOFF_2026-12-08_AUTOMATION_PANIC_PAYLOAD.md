@@ -92,3 +92,20 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 - Audit remaining native IDispatch entrypoints (QueryInterface, AddRef, Release, GetTypeInfo, GetIDsOfNames) for panic containment and HRESULT guarantees.
 - Inspect SAFEARRAY and event ByRef cleanup ownership paths.
 - Validate gofmt, Linux tests/race/vet, and Windows native tests when a runner is available.
+
+## Follow-up — COM interface reference and IDispatch ABI panic containment
+
+- IUnknown AddRef/Release/QueryInterface use the shared callback panic converter.
+- QueryInterface cleans up a partially written output pointer on panic; a failed compensating Release is retained for explicit RetryCleanup.
+- The event sink's six IDispatch/IUnknown ABI callbacks (QueryInterface, AddRef, Release, GetTypeInfoCount, GetTypeInfo, GetIDsOfNames) now have panic containment and failure return values.
+- Event sink QueryInterface/AddRef use deferred registry unlock; Release updates the registry under lock and frees the final allocation after leaving the critical section.
+- Added regressions for AddRef panic and QueryInterface panic after writing a pointer, including retry after compensating Release panic.
+- Commits: f3c71d8d591235450815ea3d1a16373ccab87cd5, 37b8dfcaa6310607f2a0c6d7be316b2b9e8ba394, 27742466f3972231f85b2a0aa709571af11c8d2a, 4355278c0c18537f17bf66ed7d52df79ec212bc1, 578ff29bb65261c075c2d86f2c8aec58814fde7d, 5160f6d458454a6781a52777e563f1b9aef68b4c.
+- CI run 47872237828: Linux and Windows jobs failed before runner allocation (runner_id=0, zero steps); validation remains pending.
+
+## Next work
+
+- Audit native SAFEARRAY access/creation/destruction for partial allocation rollback and panic-safe cleanup.
+- Audit event ByRef output writeback, including partial multi-argument commit and retryable cleanup.
+- Revisit IDispatch Invoke HRESULT/EXCEPINFO edge cases after native callback tests execute.
+- Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
