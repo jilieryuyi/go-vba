@@ -372,6 +372,26 @@ func (owned *AutomationOwnedValue) finishSnapshot() error {
 	return result
 }
 
+// retainSnapshotCleanup releases a failed conversion snapshot without
+// discarding cleanup obligations when native Release itself fails.
+func (owned *AutomationOwnedValue) retainSnapshotCleanup(snapshot AutomationValue) error {
+	if owned == nil {
+		return CloseOwnedAutomationValue(snapshot)
+	}
+	scope, _, err := automationValueCleanupScope(snapshot)
+	if err != nil {
+		return err
+	}
+	closeErr := scope.Close()
+	if closeErr == nil {
+		return nil
+	}
+	owned.mu.Lock()
+	owned.pendingCleanup = append(owned.pendingCleanup, scope)
+	owned.mu.Unlock()
+	return closeErr
+}
+
 // AdoptAutomationVariantResult transfers the object references represented by
 // a returned VBA Variant into an explicit Automation owner. The caller must
 // keep the owner alive for as long as the result is used and Close it when done.
@@ -397,7 +417,7 @@ func SnapshotAutomationVariantResult(owner *AutomationOwnedValue) (Variant, erro
 	if err != nil { return Variant{}, err }
 	value, err := AutomationValueToVariant(snapshot)
 	if err != nil {
-		return Variant{}, errors.Join(err, CloseOwnedAutomationValue(snapshot))
+		return Variant{}, errors.Join(err, owned.retainSnapshotCleanup(snapshot))
 	}
 	return value, nil
 }
