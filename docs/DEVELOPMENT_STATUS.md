@@ -15788,3 +15788,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This verifies that panic unwinding does not strand a scope lease or prevent deterministic cleanup of native call temporaries.
 - Commits: test `bf9e9e6f`, assertion refinement `5fb68316`, plan `2a0eef95`.
 - No local Windows Go execution was available. GitHub Actions results have not yet provided an allocated runner with executable job steps; compilation and test outcome remain unverified.
+
+
+## 2026-12-08 continuation — Invoke panic cleanup exact-once assertion
+
+- Strengthened `TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics`: the test now replaces the native VARIANT-clear seam, verifies the result VARIANT is cleared exactly once after the panic, and verifies repeated scope Close does not clear it again.
+- This closes the gap between proving lease release and proving deterministic native temporary cleanup.
+- Commits: regression strengthening `02143b0d`, plan `5d5cb764`.
+- Test execution remains unverified; no Windows runner result with executed job steps is available.
