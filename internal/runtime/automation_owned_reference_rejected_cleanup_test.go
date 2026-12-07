@@ -707,3 +707,85 @@ func TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner(t *t
 	if err := tx.Rollback(); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-concurrent-reentrant-pending", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	ordinaryErr := errors.New("detached owner transient failure")
+	reentrantQueued := make(chan struct{})
+	resumeFirst := make(chan struct{})
+	var eventMu sync.Mutex
+	var events []string
+	addEvent := func(name string) { eventMu.Lock(); events = append(events, name); eventMu.Unlock() }
+	var nestedStageErr error
+	outerScope := &AutomationResourceScope{}
+	outerResource, err := outerScope.Own(func() error {
+		addEvent("B")
+		nestedStageErr = tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &reentrantAutomationOwnedValueObject{
+			failFirst: true,
+			onClose: func() error { addEvent("N"); return nil },
+		}})
+		close(reentrantQueued)
+		<-resumeFirst
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+
+	oldAttempts := 0
+	oldScope := &AutomationResourceScope{}
+	oldResource, err := oldScope.Own(func() error {
+		oldAttempts++
+		addEvent("A")
+		if oldAttempts == 1 { return ordinaryErr }
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	oldOwner := &AutomationOwnedValue{value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(4)}, cleanup: oldScope, resources: []*AutomationResource{oldResource}}
+	outerOwner := &AutomationOwnedValue{value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(5)}, cleanup: outerScope, resources: []*AutomationResource{outerResource}}
+	tx.pending = []*AutomationOwnedValue{oldOwner, outerOwner}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- tx.RetryCleanup() }()
+	select {
+	case <-reentrantQueued:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first RetryCleanup did not queue reentrant cleanup owner")
+	}
+	if nestedStageErr == nil { t.Fatal("reentrant Stage should report failed cleanup for incompatible value") }
+	if len(tx.pending) != 1 { t.Fatalf("pending while first callback is blocked = %d, want newly queued owner only", len(tx.pending)) }
+	newOwner := tx.pending[0]
+
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- tx.RetryCleanup() }()
+	select {
+	case err := <-secondDone:
+		if err != nil { t.Fatalf("concurrent RetryCleanup: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("concurrent RetryCleanup blocked behind first pass external callback")
+	}
+	if len(tx.pending) != 0 { t.Fatalf("pending after concurrent retry = %d, want 0", len(tx.pending)) }
+	if !reflect.DeepEqual(events, []string{"B", "N"}) { t.Fatalf("events before releasing first callback = %v, want [B N]", events) }
+
+	close(resumeFirst)
+	select {
+	case err := <-firstDone:
+		if !errors.Is(err, ordinaryErr) { t.Fatalf("first RetryCleanup error = %v, want detached owner's transient failure", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("first RetryCleanup did not finish after callback resumed")
+	}
+	if len(tx.pending) != 1 || tx.pending[0] != oldOwner { t.Fatalf("pending after first pass merge = %#v, want only original failed owner", tx.pending) }
+	if newOwner == oldOwner { t.Fatal("reentrant owner aliases detached owner") }
+	if !reflect.DeepEqual(events, []string{"B", "N", "A"}) { t.Fatalf("events after first pass = %v, want [B N A]", events) }
+
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("final RetryCleanup: %v", err) }
+	if len(tx.pending) != 0 { t.Fatalf("pending after final retry = %d, want 0", len(tx.pending)) }
+	if oldAttempts != 2 { t.Fatalf("detached owner cleanup attempts = %d, want 2", oldAttempts) }
+	if !reflect.DeepEqual(events, []string{"B", "N", "A", "A"}) { t.Fatalf("final cleanup events = %v, want [B N A A]", events) }
+	if !outerResource.isDone() || !oldResource.isDone() { t.Fatal("resources remain undisposed after retries") }
+	if err := tx.Rollback(); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
