@@ -1425,3 +1425,68 @@ func TestOnErrorGoToMinusOneResetsActiveErrorAndRetainsPolicy(t *testing.T) {
 		t.Fatalf("handlerCount = %d, want 2 (configured handler should remain available)", got)
 	}
 }
+
+
+func TestErrClearInsideResumeNextHandlerPreservesLastRaisedError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"handlerNumber": runtime.Long(0),
+		"handlerDescription": runtime.String(""),
+		"handlerLastError": runtime.String(""),
+		"afterResume": runtime.Long(0),
+		"publicNumberAfterResume": runtime.Long(-1),
+		"lastErrorAfterResume": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n"+
+			"missing = 1 / 0\n"+
+			"afterResume = 1\n"+
+			"GoTo Finished\n"+
+			"Handler:\n"+
+			"handlerNumber = Err.Number\n"+
+			"handlerDescription = Err.Description\n"+
+			"handlerLastError = Error()\n"+
+			"Err.Clear\n"+
+			"Resume Next\n"+
+			"Finished:\n"+
+			"publicNumberAfterResume = Err.Number\n"+
+			"lastErrorAfterResume = Error()",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Execute Err.Clear/Resume Next flow: %v", err)
+	}
+
+	for name, want := range map[string]string{
+		"handlerNumber": "11",
+		"handlerDescription": "Division by zero",
+		"handlerLastError": "Division by zero",
+		"afterResume": "1",
+		"publicNumberAfterResume": "0",
+		"lastErrorAfterResume": "Division by zero",
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", name, err)
+		}
+		if name == "handlerDescription" || name == "handlerLastError" ||
+			name == "lastErrorAfterResume" {
+			got, textErr := value.Text()
+			if textErr != nil || got != want {
+				t.Errorf("%s = %q, %v; want %q", name, got, textErr, want)
+			}
+			continue
+		}
+		got, numberErr := value.Int64()
+		if numberErr != nil || fmt.Sprint(got) != want {
+			t.Errorf("%s = %d, %v; want %s", name, got, numberErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatal("Resume Next left the procedure error handler active")
+	}
+}
