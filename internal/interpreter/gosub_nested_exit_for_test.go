@@ -228,3 +228,77 @@ func TestExitForFromGoSubClosesOnlyNestedHostEnumerator(t *testing.T) {
 		t.Errorf("Resume/GoSub state leaked: %+v", ctx.resumeState)
 	}
 }
+
+
+// Resume Next inside a GoSub target must return to the GoSub continuation
+// without replacing or restarting the Host-backed For Each enumerator.
+func TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	module := &ast.Module{Name: "GoSubResumeNextForEach", Declarations: []ast.Declaration{
+		procedure("RunWorker", ast.SubProcedure, nil, nil,
+			"On Error GoTo Handler\\n"+
+				"For Each item In items\\n"+
+				"  GoSub Worker\\n"+
+				"  afterWorker = afterWorker + 1\\n"+
+				"Next item\\n"+
+				"GoTo Done\\n"+
+				"Worker:\\n"+
+				"  visits = visits + 1\\n"+
+				"  total = total + item / divisor\\n"+
+				"  workerTail = workerTail + 1\\n"+
+				"  Return\\n"+
+				"Handler:\\n"+
+				"  divisor = 1\\n"+
+				"  Resume Next\\n"+
+				"Done:\\n"+
+				"  finished = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Empty(),
+		"divisor": runtime.Long(0),
+		"visits": runtime.Long(0),
+		"total": runtime.Long(0),
+		"workerTail": runtime.Long(0),
+		"afterWorker": runtime.Long(0),
+		"finished": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("RunWorker")); err != nil {
+		t.Fatalf("Resume Next in GoSub target: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"visits": 3,
+		"total": 6,
+		"workerTail": 3,
+		"afterWorker": 3,
+		"finished": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 1 {
+		t.Errorf("VBAForEach calls = %d, want 1", collection.calls)
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.loopContinuation != nil {
+		t.Errorf("Resume/GoSub continuation leaked: %+v", ctx.resumeState)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Errorf("procedure activation leaked: depth=%d execute=%d stack=%#v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
