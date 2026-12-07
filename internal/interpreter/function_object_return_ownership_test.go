@@ -431,3 +431,76 @@ func TestFunctionReturnIsReleasedWhenActivationCleanupFails(t *testing.T) {
 		t.Fatalf("final context state: pending frames=%d closed=%v, want 0/true", len(ctx.pendingFrameCleanup), ctx.closed)
 	}
 }
+
+
+// Property Get shares the Function return ownership boundary. Its result must
+// be discarded and retried independently when activation cleanup fails.
+func TestPropertyGetReturnIsReleasedWhenActivationCleanupFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	getter := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyGetProcedure,
+		Name: "Value",
+		Parameters: []*ast.Parameter{{Name: "values", Type: variantType, Passing: ast.ByVal}},
+		ReturnType: variantType,
+		Body: parseStatementsForContext("Value = values"),
+	}
+	module := &ast.Module{
+		Name: "PropertyGetReturnFrameCleanupFailureProbe",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{getter},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := &functionReturnFrameCleanupState{
+		cloneCalls: make(map[string]int),
+		closeCalls: make(map[string]map[int]int),
+	}
+	array := runtime.ArrayWithLowerBound([]runtime.Variant{
+		runtime.ObjectValue(&functionReturnFrameCleanupObject{name: "first", state: state}),
+		runtime.ObjectValue(&functionReturnFrameCleanupObject{name: "second", state: state}),
+	}, 1)
+	if err := ctx.DeclareVariable("sourceValues", array); err != nil {
+		t.Fatalf("declare source array: %v", err)
+	}
+	source, err := ctx.Resolve("sourceValues")
+	if err != nil {
+		t.Fatalf("resolve source array: %v", err)
+	}
+
+	moduleState := ctx.modules[normalizeIdentifier(module.Name)]
+	returned, err := ctx.invokeProcedureDeclaration(getter, moduleState, []procedureArgument{{value: source}})
+	if err == nil {
+		t.Fatal("Property Get should report its activation cleanup failure")
+	}
+	if returned.Kind() == runtime.ObjectKind || returned.IsArrayAllocated() {
+		t.Fatalf("failed Property Get exposed an unusable result: kind=%s", returned.Kind())
+	}
+	if state.cloneCalls["first"] != 4 || state.cloneCalls["second"] != 4 {
+		t.Fatalf("Property Get clone calls = %#v, want four ownership boundaries per object", state.cloneCalls)
+	}
+	if got := state.closeCalls["first"][4]; got != 1 {
+		t.Fatalf("detached Property Get result Release attempts = %d, want 1 before retry", got)
+	}
+	if got := state.closeCalls["first"][3]; got != 1 {
+		t.Fatalf("Property Get result-cell Release attempts = %d, want 1 before retry", got)
+	}
+	if len(ctx.pendingFrameCleanup) != 1 || len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending cleanup: frames=%d discarded results=%d, want 1/1", len(ctx.pendingFrameCleanup), len(ctx.pendingVariantCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context and retry Property Get cleanup: %v", err)
+	}
+	if got := state.closeCalls["first"][4]; got != 2 {
+		t.Fatalf("detached Property Get result Release attempts after retry = %d, want 2", got)
+	}
+	if got := state.closeCalls["first"][3]; got != 2 {
+		t.Fatalf("Property Get result-cell Release attempts after retry = %d, want 2", got)
+	}
+	if len(ctx.pendingFrameCleanup) != 0 || len(ctx.pendingVariantCleanup) != 0 || !ctx.closed {
+		t.Fatalf("final context state: frames=%d variants=%d closed=%v, want 0/0/true",
+			len(ctx.pendingFrameCleanup), len(ctx.pendingVariantCleanup), ctx.closed)
+	}
+}
