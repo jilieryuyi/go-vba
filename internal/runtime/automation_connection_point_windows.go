@@ -177,11 +177,15 @@ func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutom
 	// release the connection point while Advise is inside COM.
 	point.activeSubscriptions++
 	point.mu.Unlock()
+	reservationActive := true
 	rollbackReservation := func() {
+		if !reservationActive { return }
 		point.mu.Lock()
 		if point.activeSubscriptions > 0 { point.activeSubscriptions-- }
 		point.mu.Unlock()
+		reservationActive = false
 	}
+	defer rollbackReservation()
 	vtable := *(*uintptr)(unsafe.Pointer(pointer))
 	if vtable == 0 { rollbackReservation(); return nil, errors.New("IConnectionPoint vtable is NULL") }
 	// IConnectionPoint: IUnknown[0..2], GetConnectionInterface[3],
@@ -195,6 +199,7 @@ func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutom
 	if int32(uint32(hr)) < 0 {
 		cause := fmt.Errorf("IConnectionPoint::Advise failed: HRESULT %#x", uint32(hr))
 		if cookie != 0 {
+			reservationActive = false // The returned cleanup subscription now owns the reservation.
 			return nil, &NativeAutomationAdviseError{
 				Cause: cause,
 				Subscription: &NativeAutomationEventSubscription{connectionPoint: point, cookie: cookie},
@@ -204,6 +209,7 @@ func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutom
 		return nil, cause
 	}
 	if cookie == 0 { rollbackReservation(); return nil, errors.New("IConnectionPoint::Advise succeeded with zero cookie") }
+	reservationActive = false // Transfer the reservation to the live subscription.
 	return &NativeAutomationEventSubscription{connectionPoint: point, cookie: cookie}, nil
 }
 
