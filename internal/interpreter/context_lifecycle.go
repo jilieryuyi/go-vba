@@ -55,32 +55,30 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 }
 
 func retryContextCleanup(release func() error) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("context cleanup callback panicked: %w", cause)
-				return
-			}
-			err = fmt.Errorf("context cleanup callback panicked: %v", recovered)
+		if !completed {
+			err = interpreterCallbackPanic("context cleanup callback panicked", recover())
 		}
 	}()
-	return release()
+	err = release()
+	completed = true
+	return err
 }
 
 // drainContextCleanupBatch executes a detached cleanup batch and returns only
 // obligations that still need retrying. Callers must detach the live queue
 // before invoking it, so callbacks can safely register new obligations.
 func invokeContextCleanup[T any](item T, cleanup func(T) error) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("cleanup callback panicked: %w", cause)
-				return
-			}
-			err = fmt.Errorf("cleanup callback panicked: %v", recovered)
+		if !completed {
+			err = interpreterCallbackPanic("cleanup callback panicked", recover())
 		}
 	}()
-	return cleanup(item)
+	err = cleanup(item)
+	completed = true
+	return err
 }
 
 func drainContextCleanupBatch[T any](pending []T, cleanup func(T) error) (remaining []T, result error) {
