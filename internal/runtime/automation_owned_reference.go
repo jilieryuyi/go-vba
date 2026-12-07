@@ -299,10 +299,18 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 		cell.mu.Lock()
 		pending := cell.pending
 		scopes := cell.pendingCleanup
+		activeOwner := cell.owner
 		cell.pending = nil
 		cell.pendingCleanup = nil
 		cell.mu.Unlock()
 
+		// Snapshot cloning can fail after acquiring nested COM references.
+		// snapshotPinned retains that rollback scope on the still-active
+		// source owner because no detached cell owner exists to receive it.
+		// Make the cell-level retry API drain that obligation as well.
+		if activeOwner != nil {
+			result = errors.Join(result, activeOwner.RetryPendingCleanup())
+		}
 		batchFailed, batchErr := closeOwnedValueList(pending)
 		result = errors.Join(result, batchErr)
 		failed = append(failed, batchFailed...)
