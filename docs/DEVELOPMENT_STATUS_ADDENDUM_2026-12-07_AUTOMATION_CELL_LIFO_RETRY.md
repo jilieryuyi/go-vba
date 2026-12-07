@@ -1,3 +1,10 @@
+## 2026-12-07 — Active cell owner snapshot rollback retry
+
+- [x] Extend cell-level RetryCleanup to drain pending nested-clone rollback scopes retained by the still-active owner.
+- [x] Add regression for Read clone failure after partial nested AddRef/Clone acquisition and one injected rollback Release failure.
+- [ ] Verify Go tests, race detector, vet, and Windows Automation on a runner.
+- Commits: runtime `8c889777`, test `67fe27a4`, devlog `cbed1ec4`.
+
 # Development status addendum — Automation ByRef cell LIFO retry (2026-12-07)
 
 - Runtime change: pending AutomationOwnedReferenceCell values are now released in reverse acquisition order; failed entries are restored to acquisition order before reentrant queue merging.
