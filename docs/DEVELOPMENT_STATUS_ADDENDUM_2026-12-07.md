@@ -287,3 +287,11 @@ Hardened the native connection-point calls in `internal/runtime/automation_conne
 
 Added Windows/amd64 regression tests for both panic paths, including the difficult Advise case where the native call writes a cookie before panicking. These tests use injected native-call functions; they do not replace live COM/Office integration testing. Windows runner execution remains unconfirmed.
 
+### Native event sink QueryInterface reference acquisition — 2026-12-07
+
+Updated `nativeEventQueryInterface` in `internal/runtime/automation_event_sink_windows.go` so registry lookup, outgoing-IID validation, and reference acquisition occur under one registry lock. This prevents a successful QueryInterface result from being published after the sink has disappeared from the registry, and follows the same lifetime rule already enforced by AddRef/Release.
+
+The acquisition also rejects zero (already-dead) and saturated reference counts rather than resurrecting a dead state or wrapping the ULONG count. Regression coverage now verifies that unsupported IIDs and QueryInterface after final Release both return `E_NOINTERFACE` and leave the output pointer NULL, while the existing successful QueryInterface reference-count path remains covered.
+
+This is a Windows/amd64 COM sink unit-test change. No Windows Actions run has yet been observed for these commits; test execution remains unverified.
+
