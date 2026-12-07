@@ -89,6 +89,11 @@ type HostArgumentTransactionCoordinator interface {
 // as terminal and never retries or automatically rolls it back.
 // Rollback discards staged changes before Commit. Close releases resources
 // after a terminal operation and must not change the established outcome.
+// When an idempotent Begin response is rejected by GoVBA, a Close error keeps
+// the handle attached to HostArgumentTransactionRejectedCleanupError; in that
+// case Close must leave unreleased resources owned by the handle and permit a
+// later Close retry. A Close implementation that cannot provide this guarantee
+// must not return a partially initialized handle from idempotent Begin.
 type HostArgumentTransaction interface {
 	Read(ctx context.Context, location HostArgumentLocation) (Value, error)
 	Stage(ctx context.Context, location HostArgumentLocation, value Value) error
