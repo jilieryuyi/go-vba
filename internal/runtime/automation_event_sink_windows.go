@@ -235,7 +235,7 @@ func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVART
 		AutomationVTI4, AutomationVTUI4, AutomationVTI8, AutomationVTUI8,
 		AutomationVTR4, AutomationVTR8, AutomationVTError, AutomationVTCurrency,
 		AutomationVTDate, AutomationVTDecimal, AutomationVTBSTR, AutomationVTVariant,
-		AutomationVTArray | AutomationVTVariant:
+		AutomationVTArray | AutomationVTVariant, AutomationVTDispatch, AutomationVTUnknown:
 	default:
 		return nil, fmt.Errorf("event VT_BYREF base VARTYPE %#x is not yet supported", base)
 	}
@@ -257,6 +257,34 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 	defer nativeAutomationEventByRefMemoryMu.RUnlock()
 	var value AutomationValue
 	switch reference.base {
+	case AutomationVTDispatch, AutomationVTUnknown:
+		var replacement uintptr
+		if encoded.Value != nil {
+			if reference.base == AutomationVTDispatch {
+				if encoded.VARTYPE != AutomationVTDispatch { return fmt.Errorf("event ByRef target requires VT_DISPATCH, got %#x", encoded.VARTYPE) }
+				source, ok := encoded.Value.(*NativeAutomationDispatchReference)
+				if !ok { return fmt.Errorf("VT_DISPATCH event ByRef requires *NativeAutomationDispatchReference, got %T", encoded.Value) }
+				replacement, err = source.AddRefPointer()
+			} else {
+				if encoded.VARTYPE != AutomationVTUnknown { return fmt.Errorf("event ByRef target requires VT_UNKNOWN, got %#x", encoded.VARTYPE) }
+				source, ok := encoded.Value.(*NativeAutomationUnknownReference)
+				if !ok { return fmt.Errorf("VT_UNKNOWN event ByRef requires *NativeAutomationUnknownReference, got %T", encoded.Value) }
+				replacement, err = source.AddRefPointer()
+			}
+			if err != nil { return err }
+		} else if encoded.VARTYPE != reference.base && !(reference.base == AutomationVTUnknown && encoded.VARTYPE == AutomationVTDispatch) {
+			return fmt.Errorf("event ByRef target requires VARTYPE %#x, got %#x", reference.base, encoded.VARTYPE)
+		}
+		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		if current != 0 {
+			var releaseErr error
+			if reference.base == AutomationVTDispatch { releaseErr = releaseNativeAutomationDispatchCall(current) } else { releaseErr = releaseNativeAutomationByRefUnknownCall(current) }
+			if releaseErr != nil {
+				if replacement != 0 { return cleanupNativeAutomationReferenceAfterFailure(replacement, fmt.Errorf("release previous event ByRef interface: %w", releaseErr)) }
+				return fmt.Errorf("release previous event ByRef interface: %w", releaseErr)
+			}
+		}
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), uint64(replacement))
 	case AutomationVTArray | AutomationVTVariant:
 		if encoded.VARTYPE != (AutomationVTArray | AutomationVTVariant) {
 			return fmt.Errorf("event ByRef target requires SAFEARRAY(VARIANT), got VARTYPE %#x", encoded.VARTYPE)
@@ -310,6 +338,21 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		decimal, err := readNativeAutomationDecimal(reference.pointer)
 		if err != nil { return Variant{}, err }
 		value = AutomationValue{VARTYPE: AutomationVTDecimal, Value: decimal}
+	case AutomationVTDispatch, AutomationVTUnknown:
+		interfacePointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		if interfacePointer == 0 { return Nothing(), nil }
+		scope := &AutomationResourceScope{}
+		reference.scopes = append(reference.scopes, scope)
+		if reference.base == AutomationVTDispatch {
+			owned, err := NewNativeAutomationDispatchReference(interfacePointer)
+			if err != nil { return Variant{}, err }
+			if _, err := scope.Own(owned.Close); err != nil { return Variant{}, err }
+			return ObjectValue(owned), nil
+		}
+		owned, err := NewNativeAutomationUnknownReference(interfacePointer)
+		if err != nil { return Variant{}, err }
+		if _, err := scope.Own(owned.Close); err != nil { return Variant{}, err }
+		return ObjectValue(owned), nil
 	case AutomationVTArray | AutomationVTVariant:
 		arrayPointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
 		scope := &AutomationResourceScope{}
