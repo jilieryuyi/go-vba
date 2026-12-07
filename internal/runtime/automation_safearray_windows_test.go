@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -1019,5 +1020,59 @@ func TestNativeAutomationSafeArrayDoesNotDestroyBeforeTemporaryCleanupRetry(t *t
 	}
 	if array.Pointer() != 0 {
 		t.Fatalf("successful close retained pointer %#x", array.Pointer())
+	}
+}
+
+func TestNativeAutomationSafeArrayElementPanicReleasesReadPin(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
+	}()
+
+	const pointer = uintptr(0x8899)
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	cause := fmt.Errorf("injected SafeArrayGetElement panic")
+	safeArrayGetElementCall = func(_, _, output uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout.vt = uint16(AutomationVTI4)
+		panic(cause)
+	}
+	clearCalls, destroyCalls := 0, 0
+	variantClearCall = func(uintptr) uintptr { clearCalls++; return 0 }
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	array := &NativeAutomationSafeArray{pointer: pointer}
+	_, err := array.Element(0)
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("Element error %T %v; want NativeAutomationCallbackPanicError", err, err)
+	}
+	if !errors.Is(err, cause) {
+		t.Fatalf("Element error %v does not unwrap panic cause", err)
+	}
+	if clearCalls != 1 {
+		t.Fatalf("VariantClear calls=%d, want 1 for partial output", clearCalls)
+	}
+	if err := array.Close(); err != nil {
+		t.Fatalf("Close after GetElement panic: %v", err)
+	}
+	if destroyCalls != 1 || array.Pointer() != 0 {
+		t.Fatalf("destroy calls=%d pointer=%#x, want 1 and 0", destroyCalls, array.Pointer())
 	}
 }
