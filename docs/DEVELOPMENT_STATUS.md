@@ -16080,3 +16080,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Validation remains pending; no Go execution or formatting result is claimed.
 
 - CI observation for test commit `74fcb4ce07dd3c5a7b5512c3d86bebcc1a27bb64`: Actions run [47922796682](https://github.com/jilieryuyi/go-vba/actions/runs/47922796682) completed with failure for both Go 1.23 and Windows native Automation jobs. The jobs endpoint exposed no steps or logs URL; no diagnostic evidence is available to attribute the failure to source code or runner setup. Keep validation marked pending.
+
+## 2026-12-08 continuation — nested Array/UDT clone rollback
+
+- Added `TestCloneOwnedObjectReferencesRollsBackNestedArrayUDTInReverseAcquisitionOrder` in `internal/runtime/object_reference_transaction_nested_udt_test.go`.
+- The test places a typed UDT inside a Variant Array; two fields reference the same Host owner. It verifies deterministic ascending field acquisition, then reverse-order rollback when the second retain returns a partial lease and an error.
+- The partial lease's first Release is also made to fail. The test verifies the failed obligation is exposed through `PendingObjectReferenceCleanup`, retry releases only that lease, and the earlier successful field lease is not released twice.
+- Test commit: `aaa74d4892d2e198c09d6b228e87d90f42856305` (initial test commit: `761a66897277569e4685c36bc2386dbfad408577`).
+- Validation is pending; no local Go test or gofmt execution is claimed.
