@@ -439,6 +439,10 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 	next, err := NewAutomationOwnedValue(value)
 	if err != nil { return err }
 	tx.mu.Lock()
+	// Record the candidate's sequence at acquisition, not only if a later
+	// cleanup path happens to run. Rejected candidates and staged replacements
+	// must retain their place relative to reentrant cleanup obligations.
+	tx.assignPendingOrderLocked(next)
 	if tx.closed {
 		tx.mu.Unlock()
 		return tx.closeRejectedStage(next, fmt.Errorf("owned Automation transaction is closed"))
@@ -566,6 +570,9 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			cleanupErr := tx.closeOwners(owners)
 			return errors.Join(fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err), cleanupErr)
 		}
+		tx.mu.Lock()
+		tx.assignPendingOrderLocked(owner)
+		tx.mu.Unlock()
 		next[cell] = owner
 	}
 
@@ -659,6 +666,9 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 		if old := cell.owner; old != nil { ownersToClose = append(ownersToClose, old) }
 		cell.owner = next
 		cell.version++
+		// Ownership has moved from the transaction to the cell. It is no
+		// longer a transaction cleanup candidate, so discard its sequence.
+		delete(tx.pendingOrder, next)
 		tx.staged[cell] = nil
 	}
 	for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
