@@ -449,11 +449,27 @@ func (array *NativeAutomationSafeArray) Close() error {
 // finishClose performs all potentially reentrant native cleanup without
 // holding closeMu. closing reserves the pointer until the attempt commits.
 func (array *NativeAutomationSafeArray) finishClose(pointer uintptr) error {
-	result := array.retryVariantCleanups()
-	hr := safeArrayDestroyCall(pointer)
+	// A temporary VARIANT may still own nested SAFEARRAY/interface references.
+	// Do not destroy the parent descriptor until every such temporary has been
+	// cleared successfully; otherwise a failed clear can leave ownership split
+	// across a destroyed parent and a retryable temporary.
+	if cleanupErr := array.retryVariantCleanups(); cleanupErr != nil {
+		array.closeMu.Lock()
+		array.closing = false
+		array.closeMu.Unlock()
+		return cleanupErr
+	}
+
 	var destroyErr error
-	if int32(uint32(hr)) < 0 {
-		destroyErr = fmt.Errorf("SafeArrayDestroy failed with HRESULT %#x", uint32(hr))
+	callbackErr := runNativeAutomationCallback("SafeArrayDestroy", func() error {
+		hr := safeArrayDestroyCall(pointer)
+		if int32(uint32(hr)) < 0 {
+			destroyErr = fmt.Errorf("SafeArrayDestroy failed with HRESULT %#x", uint32(hr))
+		}
+		return nil
+	})
+	if callbackErr != nil {
+		destroyErr = errors.Join(destroyErr, callbackErr)
 	}
 
 	array.closeMu.Lock()
@@ -463,7 +479,7 @@ func (array *NativeAutomationSafeArray) finishClose(pointer uintptr) error {
 	}
 	array.closing = false
 	array.closeMu.Unlock()
-	return errors.Join(result, destroyErr)
+	return destroyErr
 }
 
 // NativeSAFEARRAYBoundSize reports the Windows SAFEARRAYBOUND ABI size.
