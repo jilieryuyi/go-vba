@@ -40,7 +40,7 @@ func TestEvaluationContextCloseContinuesAfterClassTerminatePanicAndRetriesInstan
 	if err := ctx.RegisterClassModule(&ast.Module{
 		Name: "PanicTeardownProbe",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.ProcedureDeclaration{
+		Declarations: []ast.Declaration{
 			{
 				Kind: ast.SubProcedure, Name: "Class_Terminate",
 				Body: parseStatementsForContext("PanicTerminate()"),
