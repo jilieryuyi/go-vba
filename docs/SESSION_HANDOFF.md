@@ -1,3 +1,13 @@
+## Latest continuation — panicking clone rollback cleanup
+
+- Added `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable`: a nested clone rollback callback panics on its first attempt; the panic must be classified and retained, then the scope succeeds on RetryCleanup.
+- The test asserts the successful candidate owner is still cleaned during unwind and the clone scope alone is retried.
+- Commit: `4b2f6f77`; devlog: `docs/DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md`.
+- Test execution and gofmt remain unverified.
+- Next: obtain actionable CI logs or a local checkout, then inspect StageBatch clone cleanup when callbacks enqueue additional cleanup during panic recovery.
+
+---
+
 ## Latest continuation — cross-class cleanup order assertion
 
 - Strengthened the mixed StageBatch clone rollback test to assert exact callback order: clone-scope initial failure, candidate-owner initial failure, clone-scope retry, candidate-owner retry.
