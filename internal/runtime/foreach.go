@@ -13,3 +13,11 @@ type Enumerator interface {
 type ForEachProvider interface {
 	VBAForEach() (Enumerator, error)
 }
+
+// EnumeratorCloser is an optional lifecycle capability for Host-backed
+// enumerators that own external resources. Implementations should make Close
+// idempotent; callers may retry it after an error. The minimal Enumerator
+// contract remains unchanged for arrays and existing Host adapters.
+type EnumeratorCloser interface {
+	Close() error
+}
