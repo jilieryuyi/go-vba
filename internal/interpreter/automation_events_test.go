@@ -24,6 +24,43 @@ func (r *automationEventTestReference) Write(value runtime.Variant) error {
 	return nil
 }
 
+type automationEventCountingReference struct {
+	value  runtime.Variant
+	reads  int
+	writes int
+}
+
+func (r *automationEventCountingReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventCountingReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func TestAutomationEventMissingByRefArgumentDoesNotReadOrWriteReference(t *testing.T) {
+	reference := &automationEventCountingReference{value: runtime.Long(31)}
+	parameters := []*ast.Parameter{{Name: "value", Passing: ast.ByRef, Optional: true}}
+	source := []runtime.AutomationEventArgument{{
+		Value: runtime.Missing(), Missing: true, Optional: true,
+		ByReference: true, Direction: "inout", Reference: reference,
+	}}
+	updated := []HostCallArgument{{Value: runtime.Long(99)}}
+
+	if err := writeBackAutomationEventArguments("widget", "Changed", parameters, source, updated); err != nil {
+		t.Fatalf("write back Missing Optional argument: %v", err)
+	}
+	if reference.reads != 0 || reference.writes != 0 {
+		t.Fatalf("Missing Optional reference accessed: reads=%d writes=%d; want neither", reference.reads, reference.writes)
+	}
+	if got, err := reference.value.Int64(); err != nil || got != 31 {
+		t.Fatalf("Missing Optional reference value = %v, %v; want unchanged 31", reference.value, err)
+	}
+}
+
 type automationEventTestSource struct {
 	handler func([]runtime.AutomationEventArgument) error
 }
