@@ -17,6 +17,8 @@ type AutomationDispatchReferenceBinding struct {
 	Cell          *AutomationReferenceCell
 	Descriptor    AutomationValue
 	initial       Variant
+	initialVersion uint64
+	hasVersion bool
 }
 
 // DispatchReferenceLifecycle is an optional capability for references whose
@@ -26,6 +28,16 @@ type AutomationDispatchReferenceBinding struct {
 // invoking Write, so expired references remain pending without unsafe access.
 type DispatchReferenceLifecycle interface {
 	ValidateDispatchReference() error
+}
+
+// DispatchReferenceVersion is an optional optimistic-concurrency capability.
+// Implementations must return a monotonically increasing revision for the
+// caller storage location. Bind captures the revision after reading the
+// initial value; WriteBack rejects a changed revision before publishing any
+// caller values. This is a preflight guard, not a multi-location atomic commit:
+// hosts requiring race-free publication should serialize access around Invoke.
+type DispatchReferenceVersion interface {
+	DispatchReferenceVersion() (uint64, error)
 }
 
 // AutomationDispatchReferenceSetOutcome describes the dispatch write-back phase.
@@ -118,6 +130,10 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 		if err != nil {
 			return nil, fmt.Errorf("read Automation dispatch ByRef argument %d (%q): %w", index, argument.Name, err)
 		}
+		initialVersion, hasVersion, err := dispatchReferenceVersion(argument.Reference)
+		if err != nil {
+			return nil, fmt.Errorf("read Automation dispatch ByRef argument %d (%q) revision: %w", index, argument.Name, err)
+		}
 		encoded, err := VariantToAutomationValue(initial)
 		if err != nil {
 			return nil, fmt.Errorf("encode Automation dispatch ByRef argument %d (%q): %w", index, argument.Name, err)
@@ -137,6 +153,8 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 			Cell: cell,
 			Descriptor: descriptor,
 			initial: initial.Clone(),
+			initialVersion: initialVersion,
+			hasVersion: hasVersion,
 		}
 		byIdentity[identity] = binding
 		result.bindings = append(result.bindings, binding)
@@ -184,6 +202,18 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	for _, binding := range s.bindings {
 		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
 			return fmt.Errorf("preflight Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err)
+		}
+	}
+	for _, binding := range s.bindings {
+		if !binding.hasVersion {
+			continue
+		}
+		current, _, err := dispatchReferenceVersion(binding.Reference)
+		if err != nil {
+			return fmt.Errorf("preflight Automation ByRef argument %d revision: %w", binding.ArgumentIndex, err)
+		}
+		if current != binding.initialVersion {
+			return fmt.Errorf("Automation ByRef argument %d changed during Invoke (revision %d, expected %d)", binding.ArgumentIndex, current, binding.initialVersion)
 		}
 	}
 	// Stage and convert every final value before publishing any caller
@@ -352,6 +382,23 @@ func writeDispatchReference(reference DispatchReference, value Variant) (err err
 	err = reference.Write(value)
 	completed = true
 	return err
+}
+
+func dispatchReferenceVersion(reference DispatchReference) (version uint64, supported bool, err error) {
+	versioned, ok := reference.(DispatchReferenceVersion)
+	if !ok {
+		return 0, false, nil
+	}
+	completed := false
+	defer func() {
+		if !completed {
+			version = 0
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference version callback", Value: recover()}
+		}
+	}()
+	version, err = versioned.DispatchReferenceVersion()
+	completed = true
+	return version, true, err
 }
 
 func dispatchReferenceIdentity(reference DispatchReference) (identity any, err error) {
