@@ -7,7 +7,6 @@ import (
 	"errors"
 	"math"
 	"strconv"
-	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 	"fmt"
@@ -279,6 +278,10 @@ type nativeAutomationFuncDescLayout struct {
 	VTableOffset int16
 	SCodesCount int16
 	Parameters uintptr
+	FunctionKind int32
+	InvokeKind int32
+	CallingConvention int32
+	Parameters uintptr
 	FunctionFlags uint16
 	_2 [6]byte
 }
@@ -381,8 +384,6 @@ func nativeAutomationVariantDefault(value nativeAutomationVariantLayout) (typeli
 	}
 }
 
-func nativeAutomationInvokeKind(value int16) int16 { return value }
-
 // Functions reads all FUNCDESC entries and copies names, flags, VARTYPEs and
 // supported scalar PARAMDESCEX defaults before releasing each descriptor.
 func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMetadata, error) {
@@ -418,8 +419,8 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			return nil, fmt.Errorf("FUNCDESC %d has invalid parameter count %d", index, desc.ParameterCount)
 		}
 		entry := NativeAutomationFunctionMetadata{
-			MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
-			InvokeKind: desc.InvokeKind, CallingConvention: desc.CallingConvention,
+			MemberID: desc.MemberID, FunctionKind: int16(desc.FunctionKind),
+			InvokeKind: int16(desc.InvokeKind), CallingConvention: int16(desc.CallingConvention),
 			FunctionFlags: desc.FunctionFlags,
 			OptionalParameterCount: desc.OptionalParameterCount,
 			VTableOffset: desc.VTableOffset,
