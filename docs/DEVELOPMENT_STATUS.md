@@ -16068,3 +16068,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - It asserts the complete order across the initial pass and retry is `4, 3, 2, 1, 1`, and that another close is idempotent.
 - Test commit: `730bd71f438fffa2b7dd25b1b79b8ce80d238018`.
 - Validation is pending. No local Go test or gofmt execution is claimed; recent Actions jobs have failed without runner allocation or usable logs.
+
+
+## 2026-12-08 continuation — partial retain failure during composite clone
+
+- Added `TestCloneOwnedObjectReferencesRollsBackPartialRetainAndPreservesFailedRelease` in `internal/runtime/object_reference_transaction_partial_retain_test.go`.
+- The test constructs a two-element Array containing the same Host owner. The second retain returns both a non-nil lease and an error, exercising the partially-acquired-resource contract.
+- Rollback must release the partial second lease first, continue to release the first successful lease even when the second lease's first Release returns an error, and expose the failed cleanup through `PendingObjectReferenceCleanup`.
+- Retrying the pending handle must release only the failed second lease. A further retry must be idempotent.
+- Test commit: `74fcb4ce07dd3c5a7b5512c3d86bebcc1a27bb64`.
+- Validation remains pending; no Go execution or formatting result is claimed.
