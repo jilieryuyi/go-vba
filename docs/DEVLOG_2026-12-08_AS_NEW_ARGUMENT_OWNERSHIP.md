@@ -36,3 +36,9 @@ Go tests remain unexecuted in this session; the new test must be run with the in
 - `TestAsNewObjectSurvivesWholeArrayCopyIntoUDTField` stores an As New child in a typed dynamic array, copies the entire array into a UDT array field, then clears the original As New field and erases the source array. The object must remain alive while the UDT field owns its copied array and must be released when that destination field is erased.
 
 This adds an interpreter-level regression for nested ownership across whole-array assignment, rather than testing only individual element writes or low-level Variant cloning.
+
+## ByVal Variant containing a nested As New object
+
+- `TestByValVariantUDTReleasesOnlyItsNestedAsNewReference` places an As New class instance inside a Variant-held UDT, passes that aggregate ByVal, and clears the nested field in the callee. The caller's Variant and the original As New field must continue to own the object independently; clearing each owner must not dispose the object until the final reference is released.
+
+- The test explicitly closes the intermediate value snapshots so its disposal assertions measure the intended variable/field owners rather than test-local copies.
