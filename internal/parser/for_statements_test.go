@@ -59,10 +59,22 @@ func TestParseForEachNextLoop(t *testing.T) {
 }
 
 func TestForNextMismatchedVariableReportsDiagnostic(t *testing.T) {
-	tokens, _ := lexer.New("For i = 1 To 3\nNext j").Scan()
+	tokens, lexDiagnostics := lexer.New("For i = 1 To 3\nNext j").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
 	_, diagnostics := New(tokens).ParseStatements()
-	if len(diagnostics) == 0 {
-		t.Fatal("expected mismatched Next variable diagnostic")
+	found := false
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR123" {
+			found = true
+			if !diagnostic.IsValid() {
+				t.Errorf("invalid Next-variable diagnostic: %+v", diagnostic)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("diagnostics=%+v, want PAR123", diagnostics)
 	}
 }
 
