@@ -44,6 +44,11 @@ func (r *automationDispatchReferenceStub) DispatchReferenceVersion() (uint64, er
 	return r.revision, nil
 }
 
+func (r *automationDispatchReferenceStub) ReadDispatchReferenceSnapshot() (Variant, uint64, error) {
+	r.reads++
+	return r.value.Clone(), r.revision, nil
+}
+
 func TestBindAutomationDispatchReferencesSharesAliasedCell(t *testing.T) {
 	storage := Long(10)
 	first := &automationDispatchReferenceStub{identity: "sheet/A1", value: &storage}
@@ -854,5 +859,28 @@ func TestAutomationDispatchReferenceSetRejectsCallerRevisionChangedDuringInvoke(
 	status := set.Status()
 	if status.Outcome != AutomationDispatchReferenceSetBound || status.PendingCompensations != 0 {
 		t.Fatalf("status after revision conflict = %+v, want open bound set without compensation", status)
+	}
+}
+
+
+func TestBindAutomationDispatchReferencesUsesAtomicCallerSnapshot(t *testing.T) {
+	value := Long(17)
+	reference := &automationDispatchReferenceStub{identity: "atomic-snapshot", value: &value, revision: 8}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "value", ByReference: true, Reference: reference}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding := set.ByArgument[0]
+	if !binding.hasVersion || binding.initialVersion != 8 {
+		t.Fatalf("captured revision = (%d, %v), want (8, true)", binding.initialVersion, binding.hasVersion)
+	}
+	if reference.reads != 1 {
+		t.Fatalf("snapshot reads = %d, want exactly one atomic read", reference.reads)
+	}
+	if got, _ := binding.initial.Int64(); got != 17 {
+		t.Fatalf("captured initial value = %d, want 17", got)
 	}
 }
