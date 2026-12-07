@@ -83,3 +83,12 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 
 - Review remaining native IDispatch entrypoints (QueryInterface, AddRef, Release, GetTypeInfo, GetIDsOfNames) for panic containment and HRESULT guarantees.
 - Then inspect SAFEARRAY and event ByRef cleanup ownership paths.
+
+- Compatibility follow-up: the IDispatch::Invoke wrapper retains the pre-existing EXCEPINFO panic description format while keeping the typed internal panic boundary (commit d84eda3cd0e34e0046980be052986cc18c1d5594).
+- Latest CI run 47871368836 targets this follow-up and is queued; no job has executed yet.
+
+## Next work
+
+- Audit remaining native IDispatch entrypoints (QueryInterface, AddRef, Release, GetTypeInfo, GetIDsOfNames) for panic containment and HRESULT guarantees.
+- Inspect SAFEARRAY and event ByRef cleanup ownership paths.
+- Validate gofmt, Linux tests/race/vet, and Windows native tests when a runner is available.
