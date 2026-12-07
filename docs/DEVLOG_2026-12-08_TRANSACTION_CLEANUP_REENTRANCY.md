@@ -126,3 +126,19 @@ Commit:
 Validation:
 - Local Go 1.23.2 is available, but the repository is not present in the local container and outbound GitHub access is unavailable.
 - CI run `47908715619` has no job steps, downloadable logs, or diagnostic artifacts; it therefore provides no source-level result.
+
+
+## Panicking nested clone rollback callback
+
+Added `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable`.
+
+The nested clone rollback scope now has a cleanup callback that panics on its first attempt and succeeds on retry. The test verifies:
+- the panic is converted to `ErrAutomationResourceCleanupPanicked` rather than escaping the StageBatch call;
+- the successfully cloned candidate owner is still cleaned during unwind;
+- RetryCleanup retries only the failed clone scope;
+- the exact callback sequence is `clone-scope, candidate-owner, clone-scope`.
+
+Commit:
+- `4b2f6f77` — cover panicking StageBatch clone rollback retry.
+
+The test has not yet been executed locally or by an actionable CI job.
