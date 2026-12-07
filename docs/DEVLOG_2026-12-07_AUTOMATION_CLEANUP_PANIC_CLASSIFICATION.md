@@ -21,3 +21,8 @@ Added tests for:
 ## Validation status
 
 The tests are committed but have not been executed locally in this session. The latest observed Actions run before this change failed before runner allocation: both Linux and Windows jobs reported runner ID zero and contained no test steps. A fresh Actions result for this commit is required before claiming test success.
+
+
+## Follow-up regression: dependency ordering across a panic retry
+
+Added `automation_resources_panic_dependency_retry_test.go`. It exercises a prerequisite whose first cleanup panics and whose retry succeeds, with a dependent resource registered through `OwnAfter`. The first close pass must retain the prerequisite and skip the dependent; the second pass retries the prerequisite before releasing the dependent. The test also verifies that both the panic classification and original error cause remain discoverable.
