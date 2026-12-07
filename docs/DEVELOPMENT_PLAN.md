@@ -5117,3 +5117,13 @@ The UDT ownership invariant is now deterministic across map iteration, teardown,
 - [ ] Audit all ownership-lease implementations and additional multi-array branches for equivalent rollback ordering; run focused tests, full suite, race detector, vet, and Windows Automation on a runner that executes actual steps.
 
 Acceptance: rollback order is the exact reverse of successful/partial lease acquisition, independent of nested Array/UDT boundaries; a later panic remains inspectable and no acquired lease is lost or released twice.
+
+
+## 2026-12-08 continuation — Multiple Array branches rollback
+
+- [x] Add an outer UDT containing multiple Array elements, each holding a nested UDT with independently acquired object-reference leases.
+- [x] Inject a retain panic in a later Array branch after earlier branches acquired leases; assert the subsequent Array element is not visited.
+- [x] Assert global reverse-acquisition rollback order across outer UDT and Array elements, retained cleanup obligations, original panic discoverability, retry order, and idempotence.
+- [ ] Extend to multiple nested arrays and mixed error/panic failures in separate branches; execute focused tests, full suite, race detector, vet, and Windows Automation on a functioning runner.
+
+Acceptance: resource rollback is globally LIFO across all visited nested branches; later branches are not evaluated after a panic; every acquired lease remains represented by either successful cleanup or a retryable pending obligation.
