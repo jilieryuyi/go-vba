@@ -263,3 +263,18 @@ func TestHostArgumentTransactionOperationRequestBeginRequiresAbortEvidence(t *te
 		t.Fatalf("abort evidence not preserved: %+v", result.Resolution)
 	}
 }
+
+
+func TestHostArgumentTransactionOperationRequestBeginSkipsCanceledContext(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	coordinator := &idempotentRequestTestCoordinator{identity: "test-coordinator"}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := request.Begin(ctx, coordinator); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled Begin error = %v, want context.Canceled", err)
+	}
+	if coordinator.calls != 0 {
+		t.Fatalf("idempotent Begin calls = %d, want 0 for an already-canceled context", coordinator.calls)
+	}
+}
