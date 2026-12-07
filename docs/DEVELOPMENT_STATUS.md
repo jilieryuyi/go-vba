@@ -14901,3 +14901,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: `b8e2b4e8` (runtime helper and integration), `09fe71f8` (honor Resume Next selection), `18fdb3f4` (tests).
 - CI runs 12745 and 12746 for intermediate commits completed with failure; their job-step diagnostics were not available. The new test commit's CI status is pending/unknown at the time of this note. No local test run is claimed.
 - CI follow-up for the regression-test commit: run 12747 completed with failure. Both jobs expose no step details (`steps: null`), so the cause remains unclassified; the new tests are not confirmed passing.
+
+
+## 2026-12-07 — resumable For counter advancement
+
+- The normal `For` path previously returned a counter-increment/assignment error without registering a loop continuation. A fault in the implicit `Next` phase could therefore lose the exact loop phase during error handling, even though the body had already completed.
+- Added an advancement recovery phase: `Resume` retries only the increment/assignment, repeated failures re-arm the same phase, and `Resume Next` skips the failed `Next` operation and exits the current loop rather than replaying the body or looping forever on the unchanged counter.
+- The resumed-body completion path now uses the same advancement phase, so normal execution and recovery converge on one state transition.
+- Added `for_counter_advance_resume_test.go`: an Integer control variable overflows at the upper bound, the handler repairs it once and resumes the increment, then skips a second overflow. The test asserts the completed body is not replayed by the retry and the loop continuation/handler state is cleared.
+- Commits: `65235b0c` (runtime state transition), `08c10feb` (regression test).
+- CI status for these commits is pending/unknown at the time of this note. No local Go test run is claimed.
