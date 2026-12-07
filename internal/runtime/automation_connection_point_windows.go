@@ -201,9 +201,17 @@ func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutom
 	advise := *(*uintptr)(unsafe.Pointer(vtable + 5*unsafe.Sizeof(uintptr(0))))
 	if advise == 0 { rollbackReservation(); return nil, errors.New("IConnectionPoint::Advise entry is NULL") }
 	var cookie uint32
-	hr := nativeCOMAdviseCall(advise, pointer, sink, uintptr(unsafe.Pointer(&cookie)))
+	var hr uintptr
+	var callPanic any
+	func() {
+		defer func() { callPanic = recover() }()
+		hr = nativeCOMAdviseCall(advise, pointer, sink, uintptr(unsafe.Pointer(&cookie)))
+	}()
 	runtime.KeepAlive(point)
 	runtime.KeepAlive(sink)
+	if callPanic != nil {
+		return nil, fmt.Errorf("IConnectionPoint::Advise panicked: %v", callPanic)
+	}
 	if int32(uint32(hr)) < 0 {
 		cause := fmt.Errorf("IConnectionPoint::Advise failed: HRESULT %#x", uint32(hr))
 		if cookie != 0 {
@@ -276,8 +284,16 @@ func (subscription *NativeAutomationEventSubscription) Unadvise() error {
 		subscription.mu.Unlock()
 		return errors.New("IConnectionPoint::Unadvise entry is NULL")
 	}
-	hr := nativeCOMUnadviseCall(unadvise, pointer, uintptr(cookie))
+	var hr uintptr
+	var callPanic any
+	func() {
+		defer func() { callPanic = recover() }()
+		hr = nativeCOMUnadviseCall(unadvise, pointer, uintptr(cookie))
+	}()
 	runtime.KeepAlive(subscription)
+	if callPanic != nil {
+		return fmt.Errorf("IConnectionPoint::Unadvise panicked: %v", callPanic)
+	}
 	if int32(uint32(hr)) < 0 {
 		subscription.mu.Lock()
 		subscription.unadvising = false
