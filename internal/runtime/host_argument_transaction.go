@@ -74,7 +74,11 @@ type HostArgumentTransactionCoordinator interface {
 // attempt: the caller will not invoke Rollback, even when Commit returns an
 // error or panics. Rollback is only for failures before Commit is attempted.
 // Close releases resources after the terminal operation and must not alter the
-// transaction's established outcome.
+// transaction's established outcome. If Close returns an error or panics, the
+// same transaction handle remains valid for a later Close retry and must retain
+// ownership of every resource not yet released. The interpreter transfers a
+// failed Close obligation to EvaluationContext teardown; adapters must not
+// invalidate or discard the handle while reporting an unsuccessful Close.
 type HostArgumentTransaction interface {
 	Read(context.Context, HostArgumentTransactionLocation) (Variant, error)
 	Stage(context.Context, HostArgumentTransactionLocation, Variant) error
