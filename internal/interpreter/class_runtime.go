@@ -2713,6 +2713,7 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	detachErr := o.detachWithEvents()
 	o.eventMu.Lock()
 	activeCallbacks := o.activeEventCallbacks
+	pendingUnsubscribers := len(o.withEventsUnsubs) > 0
 	if activeCallbacks == 0 {
 		o.listeners = nil
 	}
@@ -2747,7 +2748,8 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	if len(o.staticLocals) == 0 {
 		o.staticLocals = nil
 	}
-	disposed := o.fields == nil && len(o.staticLocals) == 0 && len(o.pendingArgumentCells) == 0
+	disposed := o.fields == nil && len(o.staticLocals) == 0 &&
+		len(o.pendingArgumentCells) == 0 && !pendingUnsubscribers
 	o.referenceMu.Lock()
 	o.disposed = disposed
 	o.referenceMu.Unlock()
