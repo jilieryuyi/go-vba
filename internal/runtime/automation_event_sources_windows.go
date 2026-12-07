@@ -15,6 +15,7 @@ type NativeAutomationEventSources struct {
 	byInterface map[string]*NativeAutomationEventSource
 	byEvent map[string]*NativeAutomationEventSource
 	ambiguous map[string][]string
+	defaultCandidates map[string][]*NativeAutomationEventSource
 }
 
 // NewNativeAutomationEventSources builds a unified event source from the
@@ -28,6 +29,7 @@ func NewNativeAutomationEventSources(apartment *NativeAutomationSTA, source *Nat
 		byInterface: make(map[string]*NativeAutomationEventSource, len(interfaces)),
 		byEvent: make(map[string]*NativeAutomationEventSource),
 		ambiguous: make(map[string][]string),
+		defaultCandidates: make(map[string][]*NativeAutomationEventSource),
 	}
 	seenIID := make(map[NativeAutomationInterfaceID]string, len(interfaces))
 	for _, metadata := range interfaces {
@@ -42,12 +44,22 @@ func NewNativeAutomationEventSources(apartment *NativeAutomationSTA, source *Nat
 		seenIID[metadata.IID] = name
 		for _, member := range metadata.Members {
 			eventKey := strings.ToLower(strings.TrimSpace(member.Name))
-			if previous, exists := result.byEvent[eventKey]; exists {
-				_ = previous
+			if metadata.DefaultSource {
+				result.defaultCandidates[eventKey] = append(result.defaultCandidates[eventKey], eventSource)
+			}
+			if _, exists := result.byEvent[eventKey]; exists {
 				result.ambiguous[eventKey] = append(result.ambiguous[eventKey], name)
 				continue
 			}
 			result.byEvent[eventKey] = eventSource
+		}
+	}
+	for eventName, candidates := range result.defaultCandidates {
+		if len(candidates) == 1 {
+			result.byEvent[eventName] = candidates[0]
+			delete(result.ambiguous, eventName)
+		} else if len(candidates) > 1 {
+			result.ambiguous[eventName] = append(result.ambiguous[eventName], "multiple default source interfaces")
 		}
 	}
 	return result, nil
