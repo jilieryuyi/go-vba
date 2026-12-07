@@ -15467,3 +15467,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added lifecycle/GUID tests. This is the native handle acquisition layer only; TYPEATTR/FUNCDESC/PARAMDESCEX decoding is still pending.
 - Commits: acquisition `c5cec0b7`; tests `ddf70bc5`; synchronized lifetime fix `dbc2c84b`; devlog: pending.
 - Windows build/test execution remains unverified; no CI result is available.
+
+
+## 2026-12-07 continuation — native ITypeInfo metadata
+
+- Added Windows/amd64 TYPEATTR ABI layout and `NativeAutomationTypeInfo.Metadata()`, calling `GetTypeAttr` / `ReleaseTypeAttr` and copying the type identity, TYPEKIND, member counts, flags and version metadata.
+- Added `GetDocumentation(MEMBERID_NIL)` extraction for name, documentation, help context and help-file BSTRs. Returned BSTRs are copied and freed; TYPEATTR is released through its matching COM method.
+- Added tests for TYPEATTR's expected 96-byte x64 layout and nil/closed ITypeInfo guards.
+- Commits: metadata reader `db29ec51`; ABI/lifecycle tests `c1f4a3a0`; devlog: `adb7054a`.
+- Still pending: FUNCDESC/ELEMDESC/PARAMDESCEX decoding and integration into the portable typelib importer.
+- Windows/amd64 execution remains unverified; no CI run was returned.
