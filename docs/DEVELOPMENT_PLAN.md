@@ -4624,3 +4624,15 @@ Acceptance: a cache hit performs no snapshot reload or WAL frame replay; any obs
 - [ ] Run focused baseline/WAL tests and benchmarks, full Go 1.23 test suite, race detector, and vet on an allocated Linux and Windows runner.
 
 Acceptance: parity tests cover Prepared → CommitDecided → Committed and Prepared → Unknown → Aborted, and compare both validators for every structurally valid candidate state at each prefix. Benchmarks must report history size and avoid including seed-history construction in the timed region.
+
+
+## 2026-12-07 continuation — snapshot publication durability and v2 API contract
+
+- [ ] Sync the containing directory after atomic WAL snapshot rename on Unix before Checkpoint may truncate the WAL.
+- [ ] Keep a documented platform fallback where portable Go APIs cannot provide directory fsync; add a native Windows durability implementation before claiming equivalent directory-entry guarantees.
+- [ ] Add fault-injection coverage for snapshot publication/directory-sync failure proving the original WAL remains available and retry/reopen is safe.
+- [ ] Implement Snapshot v2 behind an explicit compact-checkpoint API; preserve the existing full-history semantics of `Checkpoint()` and `Entries()` unless callers explicitly opt into compaction.
+- [ ] Expose compact baseline and retained tail clearly; after compaction, never let `Entries()` return a partial history as though it were complete.
+- [ ] Complete v1/v2 recovery, digest overlap, crash-window, rollback, and Linux/Windows validation before enabling any WAL truncation based on compact v2 state.
+
+Acceptance: directory metadata is durably synced on Unix before destructive WAL truncation. Compact checkpointing is opt-in and API-compatible by construction; recovery accepts only a verified snapshot/WAL overlap or a fully truncated WAL, and never discards history based only on an unverified high-watermark.
