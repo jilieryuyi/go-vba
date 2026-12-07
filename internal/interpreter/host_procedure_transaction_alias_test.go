@@ -136,3 +136,73 @@ func TestRecoverableHostTransactionFingerprintReusesPreflightCoordinatorIdentity
 		t.Fatalf("finish transaction: %v", err)
 	}
 }
+
+
+// Host transaction aliases must remain live when forwarded through multiple
+// VBA procedure frames. The coordinator receives one storage location and
+// publishes one final value, not an intermediate write per alias or frame.
+func TestHostProcedureTransactionPreservesForwardedScalarAliasesAcrossFrames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostForwardedTransactionalAliases",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "IncrementAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = first + second"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ForwardAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "left", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "right", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("IncrementAliases left, right"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(5)},
+		versions: map[string]uint64{"cell-A1": 7},
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"HostForwardedTransactionalAliases",
+		"ForwardAliases",
+		[]HostCallArgument{
+			{Value: runtime.Empty(), Reference: reference},
+			{Value: runtime.Empty(), Reference: reference},
+		},
+	)
+	if err != nil {
+		t.Fatalf("invoke forwarded transactional aliases: %v", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 12 {
+		t.Fatalf("Host value = %d, want 12 after nested alias writes", got)
+	}
+	if got := coordinator.versions["cell-A1"]; got != 8 {
+		t.Fatalf("Host version = %d, want exactly one publication (8)", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if len(coordinator.lastLocations) != 1 || coordinator.lastLocations[0] != "cell-A1" {
+		t.Fatalf("transaction locations = %#v, want one canonical alias location", coordinator.lastLocations)
+	}
+}
