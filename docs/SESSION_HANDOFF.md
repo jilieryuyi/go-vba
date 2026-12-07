@@ -1,3 +1,12 @@
+## CI runner diagnosis — 2026-12-08
+
+- Inspected workflow `.github/workflows/ci.yml`: both jobs run checkout, Go 1.23 setup, formatting, tests, and upload diagnostics with `if: always()`.
+- Run `47881981318` created both jobs but GitHub reports `runner_id: 0`, empty `runner_name`, `steps: []`, and a roughly 2–3 second job lifetime. No runner ever appears to have been assigned, so the reported failures do not establish a source compile/test failure.
+- The diagnostics artifact list is empty because no runner executed the upload step. The most recent five runs show the same pattern; exact account billing/Actions policy cause is not exposed by these API responses.
+- Container has Go 1.23.2 installed, but cannot resolve `github.com`, so repository clone/local test execution was blocked. Need restore a working GitHub Actions runner or provide a reachable source mirror before treating CI as a code signal.
+
+---
+
 ## 2026-12-08 continuation — Panic-safe reentrant native VARIANT cleanup
 
 - `NativeAutomationVariantArg.Clear` and `NativeAutomationVariantArgBuffer.Clear` now call `VariantClear` through `runNativeAutomationCallback`; panics become retryable errors. Buffer teardown continues clearing other initialized elements and retries only failed/panicked slots.
