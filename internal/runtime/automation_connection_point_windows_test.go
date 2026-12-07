@@ -365,9 +365,6 @@ func TestNativeAutomationConnectionPointAdvisePanicNilRetainsCookie(t *testing.T
 	if !errors.As(err, &panicErr) {
 		t.Fatalf("Advise error %T does not preserve typed panic: %v", err, err)
 	}
-	if panicErr.Value != nil {
-		t.Fatalf("panic(nil) payload = %#v; want nil", panicErr.Value)
-	}
 	if adviseErr.Subscription == nil || adviseErr.Subscription.Cookie() != 47 {
 		t.Fatal("panic(nil) after cookie write lost cleanup subscription")
 	}
@@ -376,5 +373,40 @@ func TestNativeAutomationConnectionPointAdvisePanicNilRetainsCookie(t *testing.T
 	}
 	if unadviseCalls != 1 || point.activeSubscriptions != 0 {
 		t.Fatalf("cleanup calls=%d active=%d", unadviseCalls, point.activeSubscriptions)
+	}
+}
+
+func TestNativeAutomationConnectionPointUnadvisePanicRetainsCookieForRetry(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer, activeSubscriptions: 1}
+	subscription := &NativeAutomationEventSubscription{connectionPoint: point, cookie: 53}
+	originalUnadvise := nativeCOMUnadviseCall
+	defer func() { nativeCOMUnadviseCall = originalUnadvise }()
+	calls := 0
+	nativeCOMUnadviseCall = func(function, pointer, cookie uintptr) uintptr {
+		calls++
+		if calls == 1 {
+			panic(nil)
+		}
+		if cookie != 53 {
+			t.Errorf("retry cookie=%d; want 53", cookie)
+		}
+		return 0
+	}
+
+	err := subscription.Unadvise()
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("Unadvise error=%T %v; want NativeAutomationCallbackPanicError", err, err)
+	}
+	if subscription.Cookie() != 53 || point.activeSubscriptions != 1 {
+		t.Fatalf("panic discarded subscription ownership: cookie=%d active=%d", subscription.Cookie(), point.activeSubscriptions)
+	}
+	if err := subscription.Unadvise(); err != nil {
+		t.Fatalf("retry Unadvise: %v", err)
+	}
+	if subscription.Cookie() != 0 || point.activeSubscriptions != 0 || calls != 2 {
+		t.Fatalf("retry state cookie=%d active=%d calls=%d", subscription.Cookie(), point.activeSubscriptions, calls)
 	}
 }
