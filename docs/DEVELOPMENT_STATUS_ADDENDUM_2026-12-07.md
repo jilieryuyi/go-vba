@@ -70,3 +70,6 @@ Added a regression test that rolls back a transaction, then attempts a two-cell 
 ### Empty StageBatch terminal-state consistency — 2026-12-07
 
 `AutomationOwnedReferenceTransaction.StageBatch` now checks the transaction state even when the supplied batch is empty. Empty batches remain valid no-ops while the transaction is active, but return the same terminal-state error after Commit or Rollback as non-empty batches. Added a table-driven regression covering nil and explicitly empty maps after both terminal operations. The implementation and regression are committed; execution remains unverified until CI actually runs Go steps.
+
+
+CI follow-up for the empty-batch terminal-state fix: Actions run `47756625202` created Linux and Windows jobs, but both completed before runner assignment (`runner_id=0`, `steps=[]`). No formatting, compilation, or tests executed. The implementation and regression remain unverified; this is an infrastructure startup failure, not a code-level test failure or pass.
