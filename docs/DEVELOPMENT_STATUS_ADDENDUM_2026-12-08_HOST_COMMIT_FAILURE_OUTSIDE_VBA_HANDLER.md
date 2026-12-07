@@ -10,3 +10,7 @@
 - [ ] Run Windows/amd64 integration matrix.
 
 Commit: `b80fcb1c`. Verification pending.
+
+- [x] Cover both `On Error Resume Next` and `On Error GoTo Handler` + `Resume Next`.
+
+Additional test commit: `5ce379f6`.
