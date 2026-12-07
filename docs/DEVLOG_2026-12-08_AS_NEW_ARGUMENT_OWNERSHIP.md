@@ -21,3 +21,11 @@ Run after Actions runner execution is restored:
 - `go test ./...`
 - `go test -race ./...`
 - `go vet ./...`
+
+## Array ownership regression
+
+- `TestAsNewObjectStoredInArrayOutlivesItsDeclaringField` stores a lazily instantiated class-field object in a typed dynamic object array, clears the original As New field, and verifies the array keeps the object alive until `Erase` releases the final array reference.
+
+This complements the lower-level array ReDim/Erase reference-balance tests with an end-to-end interpreter scenario connecting As New field reads, typed array element assignment, and dynamic-array teardown.
+
+Go tests remain unexecuted in this session; the new test must be run with the interpreter package and full repository suite when a runner is available.
