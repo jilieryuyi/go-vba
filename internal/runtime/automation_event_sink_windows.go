@@ -259,7 +259,8 @@ func nativeEventQueryInterface(this, iidPointer, resultPointer uintptr) uintptr 
 		nativeAutomationEventSinks.Unlock()
 		return nativeCOMENoInterface
 	}
-	if state.refs.Load() == ^uint32(0) {
+	currentRefs := state.refs.Load()
+	if currentRefs == 0 || currentRefs == ^uint32(0) {
 		nativeAutomationEventSinks.Unlock()
 		return nativeCOMEFail
 	}
