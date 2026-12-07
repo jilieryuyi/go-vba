@@ -126,7 +126,19 @@ Commits: 71a02725672b0c769571226c43adce62d5aa8ccf, 284518e158be12e14e82c3d0da9d0
 - [x] Distinguishes an owned commit cleanup error (publication already happened) from a version conflict (publication did not happen).
 - [x] Ordinary and owned version conflicts are terminal for the current native Invoke. Repeated SyncByReferences returns the original conflict instead of taking a fresh snapshot and replaying stale native memory over a concurrent runtime write.
 - [x] Added regression coverage that repeats SyncByReferences after an ordinary-cell version conflict and verifies the conflict remains terminal.
-- [ ] Build a true cross-family prepare/validate/publish transaction. Current owned and ordinary cell families still do not share one atomic commit boundary; a failure after one family publishes can leave partial family publication. This remains an explicit limitation, not a solved issue.
+- [x] Built a cross-family prepare/validate/publish coordinator for concrete owned and ordinary cells; see the mixed ByRef atomic publication follow-up below.
 - [ ] Run gofmt and Windows native tests when a runner is available.
 
 Commits: bc6a757eb2d6c3c371fd7964b0d8752d578beca2, 203346748611fc4a54a31cce4225326f1d0ee47e, 851cb3ce6d8c678c67905ab45ec7a8a773817b70.
+
+## Follow-up — mixed owned/ordinary ByRef atomic publication
+
+- [x] Added `commitAutomationByRefTransactions`, coordinating `AutomationOwnedReferenceTransaction` and `AutomationReferenceTransaction`.
+- [x] Acquires both family commit locks in fixed order, locks participating cells in stable per-family identity order, validates all captured versions and declared types before mutating either family, then publishes both families before releasing cell locks.
+- [x] Owned-value Release callbacks and transaction-private snapshot cleanup run after commit/cell locks are released. Post-publication cleanup failure retains the owned transaction and reports the typed committed-cleanup outcome.
+- [x] Native DISPPARAMS sync prepares both transaction families before publication. Ordinary transaction creation/staging failures roll back staged owned values and retain cleanup obligations.
+- [x] Added three Windows regressions: mixed success; ordinary conflict blocks owned publication; owned conflict blocks ordinary publication.
+- [ ] Run gofmt, Windows native tests, Linux full/race/vet when a functioning runner is available.
+- [ ] Consider an optional prepare/commit protocol for custom AutomationReference implementations; they and caller-storage callbacks remain external side effects outside the internal atomic boundary.
+
+Commits: 1c8c544efe0023c411cb335b18012a4298d5661c, dba41869edf301bb068dfdf72ea9f5aef80badeb, b4c74d3428a89ed03f6b0c45fe3c3234932b1444, fa7e28c02f30096cb81ca2bb5e90202d486686ee, 50e5b39131c4e6682689aca364f46c73c6dece40, da7d4c5250158c8c4315e349ef7b93cea4b9db10.
