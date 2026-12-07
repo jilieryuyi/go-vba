@@ -22,8 +22,14 @@ func TestAutomationOwnedReferenceCommitOutcomeSurvivesCleanupRetry(t *testing.T)
 
 	// Fail only the superseded cell owner; begin-time snapshot cleanup remains
 	// successful, so this isolates the post-publication cleanup contract.
-	initial.failFirst = true
-	initial.onClose = func() error { return transient }
+	closeCalls := 0
+	initial.onClose = func() error {
+		closeCalls++
+		if closeCalls == 1 {
+			return transient
+		}
+		return nil
+	}
 	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)}); err != nil {
 		t.Fatal(err)
 	}
@@ -62,6 +68,9 @@ func TestAutomationOwnedReferenceCommitOutcomeSurvivesCleanupRetry(t *testing.T)
 	state, complete = tx.LifecycleStatus()
 	if state != AutomationOwnedReferenceTransactionCommitted || !complete {
 		t.Fatalf("status after cleanup retry = (%v, %t), want (Committed, true)", state, complete)
+	}
+	if closeCalls != 2 {
+		t.Fatalf("old-owner cleanup callback calls = %d, want 2", closeCalls)
 	}
 	if len(tx.pending) != 0 || len(tx.pendingOrder) != 0 {
 		t.Fatalf("pending tracking after retry: owners=%d order=%d, want empty", len(tx.pending), len(tx.pendingOrder))
