@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — malformed multi-counter Next recovery
+
+- Hardened `parseNextClause` recovery for malformed counter lists: consecutive commas no longer strand later valid outer counters; an omitted first counter in `Next ,outer` is diagnosed while preserving the outer counter.
+- Added source-level parser regressions for `Next inner,,outer` and `Next ,outer`, asserting the nested AST and following statement survive recovery and exactly one `PAR123` is produced.
+- Commits: `b204725c5a556d26f745dee657daa6267f06c160`, `f9bed714c3946cc6804db80a15125c5a8184ecfe`, `5ace1d8a70d2833762b7590ebe2019e56b4f611d`.
+- Verification: no local Go commands executed; no push workflow run was returned for the final test commit. gofmt, focused/full tests, race, vet, and Windows Automation remain unverified.
+- Follow-up: add recovery cases for comments/colon separators and mixed For/For Each nesting; then obtain actionable Linux and Windows runner results before marking the parser work complete.
+
+---
+
 
 
 ## 2026-12-07 continuation — Host transaction Begin panic ownership
