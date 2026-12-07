@@ -32,6 +32,9 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - Added `internal/interpreter/caller_resume_recursive_byref_retry_test.go` (commit `e7f46d9c`): a caller-level bare Resume retries a three-level recursive ByRef procedure after the deepest activation raises. The test asserts that first-traversal ByRef mutations are retained, the same caller cell is forwarded through all six fresh activations, per-activation locals reset, and continuation/frame state is fully restored.
 - Added `internal/interpreter/caller_resume_recursive_byref_gosub_test.go` (commit `199444f4`): a deepest-level failure inside a recursive GoSub target propagates to the caller, whose bare Resume replays the entire recursive call. The test checks preservation of six ByRef mutations across both traversals, fresh activation locals, one failed plus three successful GoSub entries, correct Return/continuation drainage, and final Err metadata.
 - Added `internal/interpreter/recursive_resume_next_gosub_test.go` (commit `6333e076`): three recursive activations each enter their own GoSub target under `On Error Resume Next`; a division-by-zero in the deepest target must skip only the failing statement, execute the target tail, Return through the correct GoSub frame, and continue each caller's post-GoSub statements. Checks Err.Number=11 and complete frame/continuation cleanup.
+
+- Added `internal/interpreter/resume_next_gosub_callee_failure_test.go` (commit `ec605c20`): a recursive caller enters a GoSub target, invokes a callee whose active handler raises a secondary error, and must Resume Next after that call while preserving the GoSub Return frame, continuing target/caller tails, and retaining the secondary Err metadata. Validation remains unconfirmed.
+
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
