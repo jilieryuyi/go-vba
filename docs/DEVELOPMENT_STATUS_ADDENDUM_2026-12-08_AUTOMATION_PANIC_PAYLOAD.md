@@ -61,3 +61,13 @@ Commits: 3403672397df0f3e0ab7cdb943fe78890617253d, 9a9123b760cf94d2d24341fd52175
 - [ ] Run gofmt, Linux tests/race/vet, and Windows native tests. CI runner allocation remains the outstanding validation dependency.
 
 Commits: 258bdda094a630354a6586bcbfae852f72045c59, 9310faf337b01a3c8c207acc9f9550afd83214f5, 0e78fb2696511576450f66da155ea6713d36fcab, 22540907087ccc147d899f8536ef4bbb8c414f2e, 4064b938a91f2ce133f0b9afcfbe00316a5a2f53, 631ebedddb0175d162865fbe62e2dd7d8c3bd0c1.
+
+## Follow-up — Windows event sink and EXCEPINFO panic containment
+
+- [x] Routed native IDispatch::Invoke through runNativeAutomationCallback; a panic(nil) can no longer return S_OK accidentally.
+- [x] Split Invoke's core implementation from its panic boundary so callback-scoped ByRef cleanup and sink Release still run during unwinding.
+- [x] Routed EXCEPINFO conversion through the same typed callback boundary; an error's Error() method or metadata conversion panic now maps to E_FAIL.
+- [x] Added a native event handler panic(nil) HRESULT regression.
+- [ ] Execute Windows tests and Linux full/race/vet suites when Actions runners are available.
+
+Commits: bd85453994e142e309bd16e9cd7bbc265971f103, d8f3a9da76f3f3c535071126dd57ce91ec749920.
