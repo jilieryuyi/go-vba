@@ -1276,3 +1276,43 @@ func TestNativeDISPPARAMSContainsCallerWritebackPanic(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+type panickingNativeExternalByRefCell struct {
+	value AutomationValue
+}
+
+func (cell *panickingNativeExternalByRefCell) Identity() string { return "panicking-native-external-cell" }
+func (cell *panickingNativeExternalByRefCell) Read() (AutomationValue, uint64, error) {
+	return cell.value.Clone(), 0, nil
+}
+func (cell *panickingNativeExternalByRefCell) Write(AutomationValue) error {
+	panic(errors.New("external ByRef cell write exploded"))
+}
+
+func TestNativeDISPPARAMSContainsExternalCellWritePanic(t *testing.T) {
+	cell := &panickingNativeExternalByRefCell{value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)}}
+	descriptor := AutomationValue{
+		VARTYPE: AutomationVTI4 | AutomationVTByRef,
+		Reference: cell,
+	}
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := argument.writeNative(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)}); err != nil {
+		t.Fatal(err)
+	}
+	parameters := &NativeAutomationDispatchParameters{
+		byReferences: []*NativeAutomationByRefArgument{argument},
+	}
+	err = parameters.SyncByReferences()
+	var panicErr *AutomationReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "AutomationReference.Write" {
+		t.Fatalf("SyncByReferences error = %T %v, want contained external cell Write panic", err, err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
