@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -84,7 +85,8 @@ func (r *automationEventIdentifiedReference) AutomationEventReferenceIdentity() 
 }
 
 type automationEventTestSource struct {
-	handler func([]runtime.AutomationEventArgument) error
+	handler      func([]runtime.AutomationEventArgument) error
+	afterHandler func() error
 }
 
 func (*automationEventTestSource) VBATypeName() string { return "WidgetClass" }
@@ -95,10 +97,15 @@ func (s *automationEventTestSource) SubscribeAutomationEvent(_ string, handler f
 }
 
 func (s *automationEventTestSource) fire(arguments []runtime.AutomationEventArgument) error {
-	if s.handler == nil {
-		return nil
+	if s.handler != nil {
+		if err := s.handler(arguments); err != nil {
+			return err
+		}
 	}
-	return s.handler(arguments)
+	if s.afterHandler != nil {
+		return s.afterHandler()
+	}
+	return nil
 }
 
 
@@ -205,6 +212,18 @@ func TestWithEventsAutomationEventWritesBackByRefArgument(t *testing.T) {
 		t.Fatalf("bind Automation event source: %v", err)
 	}
 	reference := &automationEventTestReference{value: runtime.Long(10)}
+	// The source's post-handler hook runs before fire returns. It observes
+	// caller storage directly, proving ByRef write-back is synchronous.
+	source.afterHandler = func() error {
+		number, err := reference.value.Int64()
+		if err != nil {
+			return err
+		}
+		if number != 15 {
+			return fmt.Errorf("caller storage at callback return = %d, want 15", number)
+		}
+		return nil
+	}
 	if err := source.fire([]runtime.AutomationEventArgument{{
 		Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference,
 	}}); err != nil {
