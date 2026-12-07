@@ -86,6 +86,40 @@ type HostArgumentTransactionRecovery interface {
 // ValidateHostArgumentTransactionRecoveryRequest validates the stable
 // operation ID, domain, and canonical SHA-256 fingerprint before an adapter
 // resolver is called.
+
+func validateHostArgumentTransactionResolution(
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+	resolution HostArgumentTransactionResolution,
+) error {
+	if resolution.OperationID != operationID || resolution.Fingerprint != requestFingerprint {
+		return fmt.Errorf("%w: recovery returned a resolution for a different operation", ErrInvalidHostArgumentTransaction)
+	}
+	switch resolution.State {
+	case HostArgumentTransactionResolutionPrepared:
+		if resolution.CommitDecisionRecorded {
+			return fmt.Errorf("%w: Prepared resolution cannot record a commit decision", ErrInvalidHostArgumentTransactionState)
+		}
+	case HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted:
+		if !resolution.CommitDecisionRecorded {
+			return fmt.Errorf("%w: %s resolution must record the commit decision", ErrInvalidHostArgumentTransactionState, resolution.State)
+		}
+	case HostArgumentTransactionResolutionAborted:
+		if resolution.CommitDecisionRecorded ||
+			strings.TrimSpace(resolution.AbortEvidenceAuthority) == "" ||
+			strings.TrimSpace(resolution.AbortEvidenceReference) == "" {
+			return fmt.Errorf("%w: Aborted resolution requires authoritative evidence and no commit decision", ErrInvalidHostArgumentTransactionState)
+		}
+	case HostArgumentTransactionResolutionUnknown:
+		// Unknown may follow either a pre-decision failure or a durable
+		// CommitDecided record. The monotonic decision bit must be preserved.
+	default:
+		return fmt.Errorf("%w: recovery returned invalid state %q", ErrInvalidHostArgumentTransactionState, resolution.State)
+	}
+	return nil
+}
+
 func ValidateHostArgumentTransactionRecoveryRequest(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) error {
 	if strings.TrimSpace(domainIdentity) == "" {
 		return fmt.Errorf("%w: domain identity is required", ErrInvalidHostArgumentOperationID)
