@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — multi-owner cleanup failure ordering
+
+- Added `TestAutomationOwnedReferenceRetryCleanupContinuesAndPreservesFailureOrder` with four owners (A/B/C/D), where C panics and B returns an ordinary error on the first pass while A/D succeed.
+- Verified the first pass attempts all owners in reverse acquisition order (D/C/B/A), preserves both error causes, and does not retry successful owners.
+- The test exposed a real ordering defect: failed owners were accumulated in reverse traversal order and then traversed in reverse again on retry. `RetryCleanup` now reverses the failed slice before merging it back, so the next pass retries C/B in the same reverse-release order.
+- Commits: test `3d9275a4bdad6c1944402d0bf6c9d8d89a1afebe`; fix `120e9ae6129b2ea2aec50e67cb5004824a5b6a81`; test import correction `177206c7dce62b63b66ad8f9bfa5cc6153f562f5`.
+- CI has not run Go tests successfully; observed failures occur before runner allocation. Do not interpret workflow failure as a test failure or pass.
+- Next: test reentrant additions to the pending queue during a multi-owner retry, and confirm the merge preserves both existing failed owners and newly queued cleanup obligations without reordering either group.
+
+---
+
 ## 2026-12-07 continuation — transaction cleanup panic recovery
 
 - Added `TestAutomationOwnedReferenceTransactionRetryCleanupRetainsPanickingOwner`: the first cleanup callback panics, the resource layer classifies it, the transaction retains the exact owner in pending, and a later retry succeeds.
