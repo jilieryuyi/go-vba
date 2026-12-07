@@ -153,10 +153,7 @@ type nativeAutomationEventByRefReference struct {
 	pointer uintptr
 	base AutomationVARTYPE
 	active atomic.Bool
-	identity uint64
 }
-
-var nativeAutomationEventReferenceSequence atomic.Uint64
 
 func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
 	if pointer == 0 { return nil, errors.New("NULL VT_BYREF target") }
@@ -165,7 +162,7 @@ func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVART
 	default:
 		return nil, fmt.Errorf("event VT_BYREF base VARTYPE %#x is not yet supported", base)
 	}
-	reference := &nativeAutomationEventByRefReference{pointer:pointer, base:base, identity:nativeAutomationEventReferenceSequence.Add(1)}
+	reference := &nativeAutomationEventByRefReference{pointer:pointer, base:base}
 	reference.active.Store(true)
 	return reference, nil
 }
@@ -196,12 +193,14 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 	if encoded.VARTYPE != reference.base {
 		return fmt.Errorf("event ByRef target requires VARTYPE %#x, got %#x", reference.base, encoded.VARTYPE)
 	}
-	bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)
-	clear(bytes)
 	switch reference.base {
 	case AutomationVTBool:
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)
+		clear(bytes)
 		if encoded.Value.(bool) { binary.LittleEndian.PutUint16(bytes, 0xffff) }
 	case AutomationVTI4:
+		bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4)
+		clear(bytes)
 		binary.LittleEndian.PutUint32(bytes, uint32(encoded.Value.(int32)))
 	default:
 		return fmt.Errorf("unsupported event ByRef VARTYPE %#x", reference.base)
@@ -342,6 +341,8 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 				if err == nil {
 					if payload, supported := automationEventArgumentPayload(argument); supported {
 						argument.Value, err = AutomationValueToVariant(AutomationValue{VARTYPE:argument.VARTYPE,Value:payload})
+					} else {
+						err = fmt.Errorf("event argument VARTYPE %#x cannot yet be converted to a VBA Variant", argument.VARTYPE)
 					}
 				}
 			}
