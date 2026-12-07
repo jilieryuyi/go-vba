@@ -53,3 +53,15 @@ Additional commits: temporary pin `2752b5d3`; Advise handoff integration `3e71fa
 The first sink version only answered QueryInterface for IID_IUnknown and IID_IDispatch. Connection points for Office events query the sink for their own outgoing dispinterface IID, so that behavior would prevent a real event subscription. Added `NewNativeAutomationEventSinkForInterface`, which accepts the same custom IID supplied to `FindConnectionPoint`; the sink now answers QueryInterface for that IID as well. The connection-point wrapper retains its outgoing IID, and STA/MTA `AdviseEventSink` verifies that the sink advertises the matching IID before calling Advise. IID_NULL is explicitly rejected by QueryInterface.
 
 Regression tests cover custom outgoing IID support, reserved-IID rejection, and IID_NULL rejection. Commits: outgoing IID implementation `31ee0f40`; tests `a725e071`; connection-point IID validation `67f60e3c`; capability query `708ee6cb`; IID_NULL correction `db7c6ce3`; IID_NULL test `e9be981e`.
+
+## Callback-scoped scalar VT_BYREF support
+
+The Invoke path now recognizes `VT_BYREF | VT_BOOL` and `VT_BYREF | VT_I4`. It creates a callback-scoped `DispatchReference` proxy over the borrowed caller address. Reads decode the current native scalar; writes update only the exact two-byte VARIANT_BOOL or four-byte LONG storage width. The proxy is invalidated when Invoke returns and refuses later reads/writes. Its event-reference identity is the physical caller address within the single synchronous Invoke, allowing repeated aliases to be grouped by the existing interpreter event binder.
+
+Added `NativeAutomationEventCall.AutomationArguments`, which adapts the sink's copied values and borrowed references to the existing metadata-aware `AutomationEventArgument` contract. Callers supply typelib-derived parameter names, direction, optionality, and declared type; when direction metadata is omitted, a BYREF argument defaults to inout. This keeps VBA procedure execution and WithEvents ByRef alias/writeback semantics in the existing interpreter instead of creating a parallel runtime path.
+
+Regression tests cover Boolean Cancel-style writeback, LONG writeback, alias identity, post-Invoke invalidation, exact caller storage width, and adaptation to the runtime event argument contract.
+
+Current limitation: callback-scoped native ByRef proxies support only VT_BOOL* and VT_I4*. Other ByRef base types, including VT_VARIANT*, BSTR*, interface**, and SAFEARRAY**, remain explicitly rejected. Non-ByRef values are converted to VBA Variant for Empty, Null, integer, floating-point, Boolean, Error, and BSTR types; unsupported payload types fail Invoke rather than appearing as Empty.
+
+Commits: ByRef proxy `5fc9e547`; scalar decoding and alias identity `b0c63d55`; exact-width write fix `333c3080`; runtime event argument adapter `29a9894b`; tests `bf110621` and `509d85e6`.
