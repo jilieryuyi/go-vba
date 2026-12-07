@@ -236,12 +236,18 @@ func (v *variable) retryObjectCleanup() error {
 	// Older failed entries retain FIFO priority over work registered by a
 	// reentrant callback while this batch was being drained.
 	v.pendingCloneCleanup = append(pendingClone, v.pendingCloneCleanup...)
-	if len(v.pendingObjectCleanup) == 0 { return result }
-	remaining := make([]runtime.Variant, 0, len(v.pendingObjectCleanup))
+	// Detach object cleanup entries as well: a Release callback can re-enter
+	// this variable and append another pending object obligation.
+	objectBatch := v.pendingObjectCleanup
+	v.pendingObjectCleanup = nil
+	if len(objectBatch) == 0 {
+		return result
+	}
+	remaining := make([]runtime.Variant, 0, len(objectBatch))
 	// Release in reverse acquisition order, matching composite Variant cleanup.
-	for i := len(v.pendingObjectCleanup) - 1; i >= 0; i-- {
-		pending := v.pendingObjectCleanup[i]
-		if err := runtime.CloseOwnedObjectReferences(pending); err != nil {
+	for i := len(objectBatch) - 1; i >= 0; i-- {
+		pending := objectBatch[i]
+		if err := closeOwnedObjectReferencesSafely(pending); err != nil {
 			remaining = append(remaining, pending)
 			result = errors.Join(result, err)
 		}
@@ -250,7 +256,7 @@ func (v *variable) retryObjectCleanup() error {
 	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
 		remaining[left], remaining[right] = remaining[right], remaining[left]
 	}
-	v.pendingObjectCleanup = remaining
+	v.pendingObjectCleanup = append(remaining, v.pendingObjectCleanup...)
 	return result
 }
 
@@ -583,7 +589,7 @@ func (e *Environment) Close() error {
 	}
 	for _, cell := range cells {
 		if cell.ownsObjectReferences {
-			if err := runtime.CloseOwnedObjectReferences(cell.value); err != nil {
+			if err := closeOwnedObjectReferencesSafely(cell.value); err != nil {
 				result = errors.Join(result, fmt.Errorf("release variable %s: %w", cell.name, err))
 			} else {
 				cell.value = runtime.Empty()
@@ -620,9 +626,11 @@ func (e *Environment) Close() error {
 	// iterating it backwards can overwrite entries that have not yet been
 	// visited, causing successful snapshots to be skipped or failed ones
 	// to be retried twice in the same Close call.
-	pendingLValues := make([]runtime.Variant, 0, len(e.lvalueCleanup))
-	for i := len(e.lvalueCleanup) - 1; i >= 0; i-- {
-		value := e.lvalueCleanup[i]
+	lvalueBatch := e.lvalueCleanup
+	e.lvalueCleanup = nil
+	pendingLValues := make([]runtime.Variant, 0, len(lvalueBatch))
+	for i := len(lvalueBatch) - 1; i >= 0; i-- {
+		value := lvalueBatch[i]
 		if err := closeOwnedObjectReferencesSafely(value); err != nil {
 			pendingLValues = append(pendingLValues, value)
 			result = errors.Join(result, fmt.Errorf("release indexed l-value snapshot: %w", err))
@@ -634,7 +642,7 @@ func (e *Environment) Close() error {
 	for left, right := 0, len(pendingLValues)-1; left < right; left, right = left+1, right-1 {
 		pendingLValues[left], pendingLValues[right] = pendingLValues[right], pendingLValues[left]
 	}
-	e.lvalueCleanup = pendingLValues
+	e.lvalueCleanup = append(pendingLValues, e.lvalueCleanup...)
 	return result
 }
 
