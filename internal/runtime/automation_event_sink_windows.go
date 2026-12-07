@@ -971,7 +971,7 @@ func nativeEventSetExceptionInfoFromError(pointer uintptr, err error) (hr uintpt
 	return nativeCOMSOK
 
 allocationFailed:
-	for _, bstr := range allocated { nativeEventSysFreeString.Call(bstr) }
+	for _, bstr := range allocated { nativeEventFreeBSTRForException(bstr) }
 	*info = nativeEventEXCEPINFO{Scode: int32(uint32(nativeCOMEOutOfMemory))}
 	return nativeCOMEOutOfMemory
 }
@@ -979,6 +979,7 @@ allocationFailed:
 // nativeEventAllocateBSTR returns a COM-owned BSTR, or zero if allocation
 // fails. Empty strings are represented by a NULL BSTR.
 var nativeEventAllocateBSTRForException = nativeEventAllocateBSTR
+var nativeEventFreeBSTRForException = func(pointer uintptr) { nativeEventSysFreeString.Call(pointer) }
 
 func nativeEventAllocateBSTR(value string) uintptr {
 	if value == "" {
