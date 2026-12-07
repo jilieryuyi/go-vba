@@ -115,3 +115,34 @@ func TestOmittedCallArgumentsPreserveEveryPlaceholder(t *testing.T) {
 		}
 	}
 }
+
+func TestNamedOptionalArgumentCanBeExplicitlyOmitted(t *testing.T) {
+	for _, source := range []string{
+		"CallTarget(first:=, second:=7)",
+		"CallTarget(first:=)",
+	} {
+		expression := parseSource(t, source)
+		call, ok := expression.(*ast.CallExpression)
+		if !ok {
+			t.Fatalf("%s: expression = %T, want CallExpression", source, expression)
+		}
+		if len(call.Arguments) == 0 {
+			t.Fatalf("%s: expected named argument", source)
+		}
+		first := call.Arguments[0]
+		if first.Name != "first" {
+			t.Fatalf("%s: first argument name = %q, want first", source, first.Name)
+		}
+		if _, ok := first.Value.(*ast.MissingExpression); !ok {
+			t.Fatalf("%s: first argument value = %T, want MissingExpression", source, first.Value)
+		}
+	}
+	expression := parseSource(t, "CallTarget(first:=, second:=7)")
+	call := expression.(*ast.CallExpression)
+	if len(call.Arguments) != 2 || call.Arguments[1].Name != "second" {
+		t.Fatalf("named arguments after omitted placeholder = %#v", call.Arguments)
+	}
+	if _, ok := call.Arguments[1].Value.(*ast.LiteralExpression); !ok {
+		t.Fatalf("second argument value = %T, want LiteralExpression", call.Arguments[1].Value)
+	}
+}
