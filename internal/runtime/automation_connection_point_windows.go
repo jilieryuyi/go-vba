@@ -374,6 +374,22 @@ func (apartment *NativeAutomationMTA) AdviseConnectionPoint(point *NativeAutomat
 	return subscription, nil
 }
 
+// AdviseEventSink registers a native IDispatch event sink on this STA.
+func (apartment *NativeAutomationSTA) AdviseEventSink(point *NativeAutomationConnectionPoint, sink *NativeAutomationEventSink) (*NativeAutomationEventSubscription, error) {
+	if sink == nil { return nil, errors.New("nil COM event sink") }
+	pointer := sink.Pointer()
+	if pointer == 0 { return nil, errors.New("COM event sink is closed") }
+	return apartment.AdviseConnectionPoint(point, pointer)
+}
+
+// AdviseEventSink registers a native IDispatch event sink on this MTA.
+func (apartment *NativeAutomationMTA) AdviseEventSink(point *NativeAutomationConnectionPoint, sink *NativeAutomationEventSink) (*NativeAutomationEventSubscription, error) {
+	if sink == nil { return nil, errors.New("nil COM event sink") }
+	pointer := sink.Pointer()
+	if pointer == 0 { return nil, errors.New("COM event sink is closed") }
+	return apartment.AdviseConnectionPoint(point, pointer)
+}
+
 // UnadviseEventSubscription removes a sink on this STA.
 func (apartment *NativeAutomationSTA) UnadviseEventSubscription(subscription *NativeAutomationEventSubscription) error {
 	if apartment == nil { return errors.New("nil source STA") }
