@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — Rollback terminal cleanup re-enters Stage
+
+- Added `TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup`.
+- Rollback marks the transaction closed before releasing staged owners. The staged owner's Release callback re-enters `Stage`; the new candidate is rejected and its cleanup fails, while the original staged owner also fails cleanup.
+- Verified both obligations remain pending and retry in reverse acquisition order (new rejected candidate, then original staged owner). No production fix was required.
+- Commit: `33ab8f5dbb0f6d57b7a4a56d9478faa5e8c0d63c`.
+- Next: add equivalent coverage for Commit's post-publication cleanup path, including whether cleanup failure from the previous cell owner and reentrant rejected Stage remain recoverable after the new value has been published.
+- Test execution is unverified until CI obtains a runner.
+
+---
+
 ## 2026-12-07 continuation — concurrent RetryCleanup and reentrant pending work
 
 - Added `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`.
