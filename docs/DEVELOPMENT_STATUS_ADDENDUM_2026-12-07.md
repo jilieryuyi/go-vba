@@ -259,3 +259,9 @@ Added Windows/amd64 regression tests for the validation boundary in `NewNativeAu
 
 These tests pin the constructor's identity invariants independently of live COM activation. They do not claim that Windows COM connection-point integration has been exercised. The tests are committed in `2593a2d1`; validation remains pending an Actions runner that actually executes the Windows test job.
 
+### COM outgoing event routing: per-event default-source regression — 2026-12-07
+
+Added `TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent`. The fixture contains three outgoing interfaces: one default source and two non-default sources. It verifies that a duplicate event name resolves to the sole default source, while unique event names continue routing to whichever interface declares them—including unique members on non-default interfaces. This guards against accidentally treating the default-source flag as a global interface preference rather than a per-event ambiguity rule.
+
+The regression is committed in `428c1c26`. It is a metadata/routing unit test and does not exercise a live COM server. Windows execution remains pending runner-backed CI.
+
