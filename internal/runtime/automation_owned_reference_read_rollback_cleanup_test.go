@@ -48,6 +48,10 @@ func TestAutomationOwnedReferenceReadRetainsOwnerWhenRollbackFinalReleaseFails(t
 	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
 
+	tx.mu.Lock()
+	snapshotOwner := tx.snapshots[cell].owner
+	tx.mu.Unlock()
+
 	gate.mu.Lock()
 	gate.blockClone = true
 	gate.cloneStarted = make(chan struct{})
@@ -79,12 +83,12 @@ func TestAutomationOwnedReferenceReadRetainsOwnerWhenRollbackFinalReleaseFails(t
 
 	tx.mu.Lock()
 	pending := len(tx.pending)
-	owner := tx.snapshots[cell].owner
+	retained := pending == 1 && tx.pending[0] == snapshotOwner
 	tx.mu.Unlock()
 	if pending != 1 {
 		t.Fatalf("transaction pending owners = %d, want 1", pending)
 	}
-	if owner == nil { t.Fatal("expected transaction snapshot owner to remain identifiable") }
+	if !retained { t.Fatal("transaction did not retain the pinned snapshot owner") }
 	if err := tx.RetryCleanup(); err != nil {
 		t.Fatalf("RetryCleanup: %v", err)
 	}
