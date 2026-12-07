@@ -319,7 +319,25 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, p
 // ByRef entry point. The caller's context is propagated through Begin, Read,
 // Stage and Commit. Rollback uses a cancellation-detached context so a
 // canceled invocation can still discard staged writes before Close.
-func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx context.Context, moduleName, procedureName string, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
+func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx context.Context, moduleName, procedureName string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	return c.invokePublicProcedureWithHostArgumentsContext(ctx, "", moduleName, procedureName, supplied)
+}
+
+// InvokePublicProcedureWithHostArgumentsOperationContext invokes a Host ByRef
+// procedure with a caller-supplied stable operation ID. Every participating
+// transaction coordinator must implement HostArgumentOperationCoordinator;
+// ordinary coordinators are rejected rather than silently falling back to a
+// non-recoverable Begin. Reuse operationID only when retrying the same logical
+// invocation with the same arguments and target locations.
+func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsOperationContext(ctx context.Context, operationID, moduleName, procedureName string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	operationID = strings.TrimSpace(operationID)
+	if operationID == "" {
+		return runtime.Variant{}, cloneHostCallArguments(supplied), fmt.Errorf("%w: stable operation ID is required", ErrUnsupportedArgument)
+	}
+	return c.invokePublicProcedureWithHostArgumentsContext(ctx, operationID, moduleName, procedureName, supplied)
+}
+
+func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx context.Context, operationID, moduleName, procedureName string, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
 	if ctx == nil { ctx = context.Background() }
 	updated = cloneHostCallArguments(supplied)
 	if contextErr := ctx.Err(); contextErr != nil {
@@ -552,7 +570,16 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 		}
 	}
 
-	transactionScope, transactionBeginErr := beginHostArgumentTransaction(c, ctx, transactionDescriptors)
+	var operation *runtime.HostArgumentTransactionOperation
+	if operationID != "" {
+		operation = &runtime.HostArgumentTransactionOperation{
+			OperationID: operationID,
+			OperationKind: "vba-procedure-call",
+			ModuleName: normalizeIdentifier(moduleName),
+			ProcedureName: normalizeIdentifier(procedureName),
+		}
+	}
+	transactionScope, transactionBeginErr := beginHostArgumentTransaction(c, ctx, transactionDescriptors, operation)
 	if transactionBeginErr != nil {
 		return runtime.Variant{}, updated, transactionBeginErr
 	}
