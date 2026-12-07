@@ -37,3 +37,12 @@ Commits: `e6db7acd` (fix), `f31bac87` (regression test). CI validation is pendin
 The single-owner cleanup serialization changes callback re-entry semantics intentionally: when a Release callback re-enters Stage and that Stage candidate must be rejected/closed, `closeOneOwned` cannot invoke a second Release concurrently. It queues the new owner in the transaction cleanup queue and lets the outer cleanup pass finish. Updated `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup` to assert only the outer callback runs during Commit cleanup; the subsequent retry releases queued owners in reverse acquisition order (`N`, then `O`).
 
 Regression expectation update: `49a46711`.
+
+
+## Transaction lifecycle is distinct from cleanup completion
+
+Added the exported `AutomationOwnedReferenceTransactionState` values `Active`, `Committed`, `RolledBack`, and `Conflicted`, plus `LifecycleStatus() (state, cleanupComplete)`. The transaction's existing `closed` guard remains for source/internal compatibility; the explicit state records the terminal business outcome. Commit sets `Committed` at publication, before external Release callbacks run; a post-publication cleanup failure therefore reports `(Committed, false)` until `RetryCleanupStatus` drains the outstanding work. Conflict and Rollback receive distinct terminal states. LifecycleStatus is non-blocking with respect to active cleanup callbacks.
+
+Regression coverage verifies Active, Committed-with-pending-cleanup, Committed-after-retry, RolledBack, Conflicted, and lifecycle observation during an in-flight Commit Release callback. Commits: `18e6d8de` (API), `f89edd63` (state tests), `3a70e00a` (assertion cleanup), `ead85f90` (in-flight status test).
+
+CI has not yet executed these tests; recent workflow jobs have failed before runner allocation.
