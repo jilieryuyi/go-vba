@@ -4729,3 +4729,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added a regression test that constructs a complete WAL frame with a valid CRC32 but a duplicated `version` key, then verifies compact replay rejects it as WAL corruption.
 - Commits: replay hardening `3a37ea61`; regression test `483c69d6`; assertion strengthening `4fc8b956`.
 - Verification remains outstanding: no local Go compile/test run. Do not infer CI success without runner step logs. Compact checkpoint remains disabled by default.
+
+
+## 2026-12-07 continuation — strict JSON parity for ordinary WAL replay
+
+- Extended the strict single-value JSON decoder to the ordinary (non-Snapshot-V2) WAL replay path. The previous hardening covered snapshot payloads and compact WAL overlap replay, but the legacy/full-history replay branch still used a direct `json.Decoder` and therefore accepted duplicate object keys.
+- Added a regression that writes a complete, CRC32-valid ordinary WAL frame containing duplicate `version` keys and asserts opening/replay rejects it.
+- Commits: normal replay decoder hardening `21a429b9`; regression test `7cd5eacc`.
+- All three persisted JSON entry points now share the same strict rules: Snapshot decode, ordinary WAL replay, and Snapshot-V2 compact WAL replay.
+- No local Go compile/test/gofmt/race/vet execution is available in this environment. Do not treat the source changes as verified until a runner produces usable logs. Compact checkpoint remains disabled by default.
