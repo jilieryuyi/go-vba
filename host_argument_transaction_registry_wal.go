@@ -27,6 +27,7 @@ var (
 	ErrHostArgumentTransactionWALClosed  = errors.New("govba: Host argument transaction WAL is closed")
 	ErrHostArgumentTransactionWALPoisoned = errors.New("govba: Host argument transaction WAL requires reopen after uncertain append")
 	ErrHostArgumentTransactionWALHistoryUnavailable = errors.New("govba: complete WAL history is unavailable after compact checkpoint")
+	ErrHostArgumentTransactionWALCompactCheckpointUnverified = errors.New("govba: compact checkpoint is gated until recovery tests pass on supported platforms")
 )
 
 type hostArgumentTransactionRegistryWALEvent struct {
@@ -57,6 +58,7 @@ type HostArgumentTransactionRegistryWAL struct {
 	entries []HostArgumentTransactionRegistryWALEntry
 	snapshotV2 bool
 	snapshotV2Payload hostArgumentTransactionRegistryWALSnapshotV2Payload
+	compactCheckpointEnabled bool
 	historyAvailable bool
 	currentRecords map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord
 	loaded bool
