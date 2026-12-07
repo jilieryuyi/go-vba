@@ -1494,3 +1494,38 @@ func TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller(t *testing
 		})
 	}
 }
+
+
+func TestNativeAutomationDecimalByRefInitializeOutputClearsFullStructure(t *testing.T) {
+	cell, err := NewAutomationReferenceCell(
+		"byref-decimal-output",
+		AutomationValue{VARTYPE: AutomationVTDecimal, Value: "17.25"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor, err := AutomationByRefValue(cell, AutomationVTDecimal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 16)
+	for i := range storage {
+		storage[i] = 0xa5
+	}
+	if err := argument.InitializeOutput(); err != nil {
+		t.Fatalf("InitializeOutput: %v", err)
+	}
+	for i, value := range storage {
+		if value != 0 {
+			t.Fatalf("DECIMAL byte %d = %#x after InitializeOutput, want zero", i, value)
+		}
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope Close: %v", err)
+	}
+}
