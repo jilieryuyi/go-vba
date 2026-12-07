@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — lease entire borrowed SAFEARRAY decode
+
+- `automationValueFromNativeSafeArray` now acquires a `scope.BeginUse()` lease before reading bounds and holds it across the full element loop, validation, and cleanup registration. This protects the source SAFEARRAY held by a scope-owned VARIANT, including gaps between individual `SafeArrayGetElement` calls.
+- Standalone `ElementWithScope` calls acquire their own scope lease. The bulk decoder uses the private `elementWithScope(..., false)` path because its outer lease already protects the complete traversal; nested per-element lease acquisition would be rejected if Close began between elements.
+- Added `TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements`: blocks the first element read, starts scope.Close, confirms source and temporary cleanup have not run, then lets both elements decode before cleanup proceeds.
+- Implementation commits: `5e4399bd`, `ecb53e52`, `6c4a19a4`, `b12e9bd4`, `8f97cb39`; test `268385bb` (import fix `a8da7900`, close-between-elements coverage `b71f9f76`); devlog `083f2637`.
+- Tests remain unexecuted. Next audit: verify all borrowed native pointers used by decoding are covered by a scope lease, especially direct native VARIANT decoding paths outside Invoke and any nested SAFEARRAY decode paths.
+
+---
 ## Latest CI observation — 2026-12-08 durable decode-scope cleanup
 
 - Latest main head `c4cf98196f8917fe2a6e5b1b6617b1d537c1b004` triggered Actions run `47886075032`.
