@@ -4685,3 +4685,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestValidateHostArgumentTransactionRegistryWALTailRejectsSequenceWraparound`, using a baseline at `MaxUint64-1` and tail entries at `MaxUint64` and zero.
 - Commits: `a3f70bd5` (guard), `2c176634` (regression test).
 - No full local checkout; compile, gofmt, unit tests, race, and vet remain unverified.
+
+
+## 2026-12-07 continuation — canonical WAL digest encoding
+
+- Audited Snapshot V2 digest validation and found an encoding inconsistency: hex.DecodeString accepts uppercase and lowercase hex, but digest equality and emitted digest values use the canonical lowercase form produced by hex.EncodeToString. This allowed multiple textual encodings of the same digest to pass some validation paths while failing later boundary comparisons.
+- Updated all six prior/prefix digest decode sites in host_argument_transaction_registry_wal_digest.go to require round-trip canonical lowercase encoding (hex.EncodeToString(decoded) == input).
+- Added TestHostArgumentTransactionWALPrefixDigestRejectsNonCanonicalHex to cover both incremental digest extension and Snapshot V2 payload validation.
+- Commits: d2eb09da (canonical validation), 774d5f17 (regression test).
+- No full local checkout; compile, gofmt, unit tests, race, and vet remain unverified.
