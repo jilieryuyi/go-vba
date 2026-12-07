@@ -22,3 +22,7 @@ Devlog: `docs/DEVLOG_2026-12-08_HOST_COMMIT_FAILURE_OUTSIDE_VBA_HANDLER.md`
 Commit: `b80fcb1c`.
 
 Checked items record committed regression coverage, not verified runtime execution.
+
+- [x] Cover both procedure-local `On Error Resume Next` and `On Error GoTo Handler` + `Resume Next`.
+
+Additional test commit: `5ce379f6`.
