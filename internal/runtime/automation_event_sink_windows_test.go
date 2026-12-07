@@ -954,3 +954,24 @@ func TestNativeAutomationEventSinkInvokePinsSinkUntilHandlerReturns(t *testing.T
 		t.Fatalf("sink remained registered after Invoke released its final reference: refs=%d", state.refs.Load())
 	}
 }
+
+func TestNativeAutomationEventGetIDsOfNamesMarksUnknownEntries(t *testing.T) {
+	iid := NativeAutomationInterfaceID{Data1: 0x10203050, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{8,7,6,5,4,3,2,1}}
+	sink, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{
+		{Name: "BeforeSave", DISPID: 17, Parameters: []NativeAutomationEventParameter{{Name: "Cancel", DISPID: 1}}},
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	member := append(utf16.Encode([]rune("BeforeSave")), 0)
+	unknown := append(utf16.Encode([]rune("NotAParameter")), 0)
+	names := []uintptr{uintptr(unsafe.Pointer(&member[0])), uintptr(unsafe.Pointer(&unknown[0]))}
+	ids := []int32{12345, 67890}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)),
+		uintptr(unsafe.Pointer(&names[0])), uintptr(len(names)), 0, uintptr(unsafe.Pointer(&ids[0])))
+	if hr != nativeCOMDispEUnknownName { t.Fatalf("GetIDsOfNames HRESULT=%#x want=%#x", hr, nativeCOMDispEUnknownName) }
+	if ids[0] != 17 || ids[1] != -1 {
+		t.Fatalf("partial name resolution DISPIDs=%v, want [17 -1]", ids)
+	}
+}
