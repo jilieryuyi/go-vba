@@ -5467,3 +5467,21 @@ Detailed scope and evidence: [development plan addendum](DEVELOPMENT_PLAN_ADDEND
 - [ ] Run Windows/amd64 Automation tests on a runner that exposes job steps and logs.
 
 The test is committed but not executed; the checked items above describe delivered regression code, not verified behavior.
+
+
+---
+
+## P10-RC-05 — StageBatch cleanup panic during callback re-entry (2026-12-08)
+
+Detailed scope and evidence: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_STAGEBATCH_REENTRANT_CLEANUP_PANIC.md).
+
+- [x] Re-enter StageBatch from a rejected candidate's Release callback while cleanup is active.
+- [x] Replace an existing staged owner and verify its release is deferred.
+- [x] Panic after re-entry and preserve panic cause/classification.
+- [x] Retry the rejected candidate and displaced owner in reverse acquisition order.
+- [x] Roll back the replacement installed by the reentrant StageBatch.
+- [ ] Run gofmt and the focused test on Go 1.23.
+- [ ] Run full tests, race detector, and vet.
+- [ ] Run Windows/amd64 native Automation tests.
+
+Commit: `94d7f6c4`. Regression code is committed; execution is pending.
