@@ -4720,3 +4720,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added regression coverage for duplicate envelope fields, nested payload fields, duplicate keys inside array elements, and a valid nested object.
 - Commits: implementation `d3d5be5a`; tests `d135c77c`.
 - Verification: no local Go toolchain execution was performed. GitHub Actions runner step logs have been unavailable in prior runs; compile, gofmt, unit, race, and vet are not claimed as passing. Compact checkpoint remains fail-closed by default.
+
+
+## 2026-12-07 continuation — strict JSON parity for compact WAL replay
+
+- Follow-up audit found Snapshot V2 compact WAL overlap replay still used a separate `json.Decoder` path. It rejected unknown fields and trailing values, but did not reject duplicate object keys, bypassing the strict duplicate-key scanner added to snapshot decoding.
+- Replaced that decoder with `decodeSingleWALSnapshotJSON`, so compact WAL replay now applies the same recursive duplicate-key, unknown-field, and single-value rules as snapshot envelopes and payloads.
+- Added a regression test that constructs a complete WAL frame with a valid CRC32 but a duplicated `version` key, then verifies compact replay rejects it as WAL corruption.
+- Commits: replay hardening `3a37ea61`; regression test `483c69d6`; assertion strengthening `4fc8b956`.
+- Verification remains outstanding: no local Go compile/test run. Do not infer CI success without runner step logs. Compact checkpoint remains disabled by default.
