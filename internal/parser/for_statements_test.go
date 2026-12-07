@@ -124,3 +124,19 @@ func TestNestedForEachInsideForLoop(t *testing.T) {
 		t.Fatalf("unexpected inner For Each AST: %#v", outer.Body[0])
 	}
 }
+
+func TestParseNestedForLoopsWithCommaSeparatedNextCounters(t *testing.T) {
+	source := "For i = 1 To 2\n    For j = 1 To 3\n        total = total + 1\n    Next j, i"
+	stmts := parseStatements(t, source)
+	if len(stmts) != 1 {
+		t.Fatalf("got %d statements, want 1", len(stmts))
+	}
+	outer, ok := stmts[0].(*ast.ForStatement)
+	if !ok || outer.Variable != "i" || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer loop: %#v", stmts[0])
+	}
+	inner, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok || inner.Variable != "j" || len(inner.Body) != 1 {
+		t.Fatalf("unexpected inner loop: %#v", outer.Body[0])
+	}
+}
