@@ -1143,10 +1143,13 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	return runtime.ObjectValue(instance), nil
 }
 
+var ErrClassInstanceReleaseInProgress = errors.New("VBA class instance reference release is already in progress")
+
 type classInstanceReferenceLease struct {
 	instance    *classInstance
 	mu          sync.Mutex
 	decremented bool
+	closing     bool
 	closed      bool
 }
 
@@ -1176,12 +1179,22 @@ func (lease *classInstanceReferenceLease) Close() error {
 		lease.mu.Unlock()
 		return nil
 	}
+	if lease.closing {
+		lease.mu.Unlock()
+		return ErrClassInstanceReleaseInProgress
+	}
+	// Serialize the entire release attempt without holding this mutex while
+	// running Class_Terminate or closing fields. Those callbacks may release
+	// this same lease; reentrant/concurrent callers receive a stable sentinel
+	// instead of entering classInstance.dispose concurrently.
+	lease.closing = true
 	instance := lease.instance
 	shouldDispose := false
 	if !lease.decremented {
 		instance.referenceMu.Lock()
 		if instance.references <= 0 {
 			instance.referenceMu.Unlock()
+			lease.closing = false
 			lease.mu.Unlock()
 			return fmt.Errorf("class instance %s reference count underflow", instance.className())
 		}
@@ -1199,22 +1212,20 @@ func (lease *classInstanceReferenceLease) Close() error {
 	}
 	lease.mu.Unlock()
 
-	if !shouldDispose {
-		lease.mu.Lock()
-		lease.closed = true
-		lease.mu.Unlock()
-		return nil
-	}
-	if err := instance.dispose(); err != nil {
-		// The reference decrement is committed. Keep the lease retryable so
-		// failed Environment cleanup can retry disposal without decrementing
-		// the count a second time. Do not hold the lease lock while executing
-		// Class_Terminate or closing fields: those operations can release this
-		// very lease through a self-reference.
-		return err
+	if shouldDispose {
+		if err := instance.dispose(); err != nil {
+			lease.mu.Lock()
+			lease.closing = false
+			lease.mu.Unlock()
+			// The reference decrement is committed. Keep the lease retryable so
+			// failed Environment cleanup can retry disposal without decrementing
+			// the count a second time.
+			return err
+		}
 	}
 	lease.mu.Lock()
 	lease.closed = true
+	lease.closing = false
 	lease.mu.Unlock()
 	return nil
 }
