@@ -1269,3 +1269,51 @@ func TestReadNativeSafeArrayBoundsRejectsDimensionCountBeyondUSHORT(t *testing.T
 		t.Fatalf("bounds error=%v, want invalid dimension count", err)
 	}
 }
+
+
+func TestReadNativeSafeArrayBoundsRecoversDimensionCallbackPanics(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+	}()
+	cases := []struct {
+		name  string
+		setup func()
+	}{
+		{
+			name: "get dimension",
+			setup: func() {
+				safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { panic("get dim panic") }
+			},
+		},
+		{
+			name: "get lower bound",
+			setup: func() {
+				safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+				safeArrayGetLBoundCall = func(uintptr, uintptr, uintptr) uintptr { panic("get lower panic") }
+			},
+		},
+		{
+			name: "get upper bound",
+			setup: func() {
+				safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+				safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+					*(*int32)(unsafe.Pointer(output)) = 0
+					return 0
+				}
+				safeArrayGetUBoundCall = func(uintptr, uintptr, uintptr) uintptr { panic("get upper panic") }
+			},
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+			test.setup()
+			_, err := readNativeSafeArrayBounds(0x88)
+			var panicErr *NativeAutomationCallbackPanicError
+			if !errors.As(err, &panicErr) {
+				t.Fatalf("bounds error=%v, want NativeAutomationCallbackPanicError", err)
+			}
+		})
+	}
+}
