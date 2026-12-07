@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — nested Array/UDT transaction rollback
+
+- Added `TestCloneOwnedObjectReferencesRollsBackNestedArrayUDTInReverseAcquisitionOrder` in `internal/runtime/object_reference_transaction_nested_rollback_test.go`.
+- Scenario: outer UDT Alpha lease; nested Array → inner UDT Beta returns a lease plus error; Gamma then panics in Retain. Beta and Alpha each fail their first rollback Release.
+- Regression asserts reverse global acquisition order (Beta, Alpha), preservation of the original panic and `PendingObjectReferenceCleanup`, ordered retry, and idempotent completion.
+- Commits: test `16e6787db758a68973374ca79b0cadd73be5ada0`; devlog and plan/status updates follow in main history.
+- No local Go command was run and no workflow run was returned for the test commit. Do not claim compilation/tests/race/vet/Windows validation.
+- Next: expand to multiple nested array entries and failures in separate branches; audit lease implementations that return partial leases or panic; obtain a functioning runner for focused/full/race/vet and Windows Automation checks.
+
+---
+
 ## 2026-12-07 continuation — pointer-backed TypeLib defaults
 
 - Refactored Windows event TypeLib default conversion to accept both `typelib.AutomationValue` and `*typelib.AutomationValue`; the pointer form is validated and follows the same subtype mapping.
