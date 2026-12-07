@@ -102,6 +102,16 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 	if len(call.NamedArgumentDispIDs) > len(call.Arguments) {
 		return nil, fmt.Errorf("event DISPID %d has %d named DISPIDs for %d arguments", call.DISPID, len(call.NamedArgumentDispIDs), len(call.Arguments))
 	}
+	// ITypeInfo::GetIDsOfNames assigns parameter DISPIDs by formal
+	// argument ordinal: first parameter is 0, second is 1, and so on. Reject
+	// ambiguous metadata before resolving any caller-supplied named arguments.
+	parameterIndexes := make(map[int32]int, len(parameters))
+	for index, parameter := range parameters {
+		if previous, exists := parameterIndexes[parameter.DISPID]; exists {
+			return nil, fmt.Errorf("event DISPID %d metadata assigns parameter DISPID %d to both %q (index %d) and %q (index %d)", call.DISPID, parameter.DISPID, parameters[previous].Name, previous, parameter.Name, index)
+		}
+		parameterIndexes[parameter.DISPID] = index
+	}
 	assigned := make([]int, len(parameters))
 	for i := range assigned { assigned[i] = -1 }
 	for argumentIndex, dispid := range call.NamedArgumentDispIDs {
