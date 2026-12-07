@@ -55,8 +55,8 @@ func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *t
 	if nestedStageErr == nil {
 		t.Fatal("Stage re-entered after Commit should report rejection and cleanup failure")
 	}
-	if !reflect.DeepEqual(events, []string{"O", "N"}) {
-		t.Fatalf("terminal cleanup events = %v, want [O N]", events)
+	if !reflect.DeepEqual(events, []string{"O"}) {
+		t.Fatalf("terminal cleanup events = %v, want [O] before queued re-entrant cleanup retry", events)
 	}
 	if len(tx.pending) != 2 {
 		t.Fatalf("pending after Commit = %d, want original and reentrant owners", len(tx.pending))
