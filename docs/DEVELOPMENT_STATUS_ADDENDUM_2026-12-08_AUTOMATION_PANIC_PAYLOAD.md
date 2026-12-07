@@ -71,3 +71,6 @@ Commits: 258bdda094a630354a6586bcbfae852f72045c59, 9310faf337b01a3c8c207acc9f955
 - [ ] Execute Windows tests and Linux full/race/vet suites when Actions runners are available.
 
 Commits: bd85453994e142e309bd16e9cd7bbc265971f103, d8f3a9da76f3f3c535071126dd57ce91ec749920.
+
+- Compatibility follow-up: the IDispatch::Invoke wrapper retains the pre-existing EXCEPINFO panic description format while keeping the typed internal panic boundary (commit d84eda3cd0e34e0046980be052986cc18c1d5594).
+- Latest CI run 47871368836 targets this follow-up and is queued; no job has executed yet.
