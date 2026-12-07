@@ -210,7 +210,6 @@ func TestNativeAutomationMTAWithDispatchReferenceReleasesAfterCallbackError(t *t
 func TestNativeAutomationCallbackPreservesPanicNil(t *testing.T) {
 	const helperEnv = "GOVBA_NATIVE_CALLBACK_PANICNIL_HELPER"
 	if os.Getenv(helperEnv) == "1" {
-		cause := errors.New("callback panic cause")
 		err := runNativeAutomationCallback("test native callback", func() error {
 			panic(nil)
 		})
@@ -224,7 +223,6 @@ func TestNativeAutomationCallbackPreservesPanicNil(t *testing.T) {
 		if panicErr.Operation != "test native callback" {
 			t.Fatalf("operation = %q", panicErr.Operation)
 		}
-		_ = cause
 		return
 	}
 
