@@ -15796,3 +15796,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This closes the gap between proving lease release and proving deterministic native temporary cleanup.
 - Commits: regression strengthening `02143b0d`, plan `5d5cb764`.
 - Test execution remains unverified; no Windows runner result with executed job steps is available.
+
+
+## 2026-12-08 continuation — Complete Automation exception mapping
+
+- Expanded `AutomationExceptionInfo` so the cross-platform runtime can retain all fields consumed by native Invoke: WCode, SCODE, Invoke HRESULT, HelpContext, and raw argument-index metadata.
+- Added `AutomationExceptionError` and `NewAutomationExceptionHostError`. The wrapper preserves the copied EXCEPINFO payload while exposing HostError/HRESULTError through `Unwrap`, so existing `MapError` and `Err` integration can classify it without losing typed diagnostics.
+- Corrected precedence: a nonzero SCODE is classified first; with no SCODE, WCode/legacy Code takes precedence over the generic Invoke HRESULT; the Invoke HRESULT is the final fallback. This prevents DISP_E_EXCEPTION (440) from masking a server-provided WCode such as 91.
+- Added portable tests for metadata round-trip, raw `puArgErr` inspection through wrapping, HRESULT discoverability, and SCODE-over-WCode precedence.
+- Commits: exception model `62395ba6`, native metadata type alignment `cee99354`, mapping tests `cc401c7b`, WCode precedence `d08ed1a2`, precedence assertion `d137e54c`.
+- Test execution is not yet verified; CI has not supplied a runner result with executed steps.
