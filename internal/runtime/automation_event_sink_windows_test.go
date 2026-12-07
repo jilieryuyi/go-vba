@@ -209,6 +209,53 @@ func TestNativeAutomationEventSinkByRefBooleanWritesBackBeforeInvokeReturns(t *t
 	if _, err := retained.Read(); err == nil { t.Fatal("ByRef reference remained usable after Invoke returned") }
 }
 
+func TestNativeAutomationEventByRefSafeArrayReadsAndWritesBack(t *testing.T) {
+	makeArray := func(first Variant, second Variant) AutomationValue {
+		value, err := ArrayWithBounds([]ArrayBound{{Lower: -1, Upper: 0}}, Empty())
+		if err != nil { t.Fatal(err) }
+		if err := value.SetArrayAt([]int64{-1}, first); err != nil { t.Fatal(err) }
+		if err := value.SetArrayAt([]int64{0}, second); err != nil { t.Fatal(err) }
+		encoded, err := VariantToAutomationValue(value)
+		if err != nil { t.Fatal(err) }
+		return encoded
+	}
+
+	initialScope := &AutomationResourceScope{}
+	initial, err := BuildNativeAutomationSafeArray(makeArray(String("old"), Long(10)), initialScope)
+	if err != nil { t.Fatal(err) }
+	initialPointer, err := initial.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	if err := initialScope.Close(); err != nil { t.Fatal(err) }
+	defer func() {
+		if initialPointer != 0 {
+			if hr := safeArrayDestroyCall(initialPointer); int32(uint32(hr)) < 0 { t.Errorf("SafeArrayDestroy initial HRESULT=%#x", uint32(hr)) }
+		}
+	}()
+
+	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&initialPointer)), AutomationVTArray|AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	defer reference.close()
+
+	read, err := reference.Read()
+	if err != nil { t.Fatal(err) }
+	items, err := read.Elements()
+	if err != nil { t.Fatal(err) }
+	if len(items) != 2 { t.Fatalf("initial array length=%d want=2", len(items)) }
+	if got, _ := items[0].Text(); got != "old" { t.Fatalf("initial array[0]=%q want=old", got) }
+	if got, _ := items[1].Int64(); got != 10 { t.Fatalf("initial array[1]=%d want=10", got) }
+
+	replacement := makeArray(String("new"), Long(20))
+	converted, err := AutomationValueToVariant(replacement)
+	if err != nil { t.Fatal(err) }
+	if err := reference.Write(converted); err != nil { t.Fatal(err) }
+	updated, err := reference.Read()
+	if err != nil { t.Fatal(err) }
+	items, err = updated.Elements()
+	if err != nil { t.Fatal(err) }
+	if got, _ := items[0].Text(); got != "new" { t.Fatalf("updated array[0]=%q want=new", got) }
+	if got, _ := items[1].Int64(); got != 20 { t.Fatalf("updated array[1]=%d want=20", got) }
+}
+
 func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.T) {
 	var caller nativeVARIANTARGLayout
 	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "variant-before"}, &caller); err != nil { t.Fatal(err) }
