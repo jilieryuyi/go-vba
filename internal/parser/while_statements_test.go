@@ -195,3 +195,22 @@ func TestSameKindNestedWhileBindsWendToNearestBlock(t *testing.T) {
 		t.Fatalf("inner = %#v, want nearest matching Wend to close inner block", outer.Body[0])
 	}
 }
+
+func TestNestedForEachMissingNextPreservesOuterWend(t *testing.T) {
+	source := "While outerReady\n    For Each item In items\n        value = item\nWend"
+	statements, diagnosticCount := parseWhileSource(t, source)
+	if diagnosticCount == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d, want outer While and missing Next diagnostic", statements, diagnosticCount)
+	}
+	outer, ok := statements[0].(*ast.WhileStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("outer statement = %#v", statements[0])
+	}
+	inner, ok := outer.Body[0].(*ast.ForEachStatement)
+	if !ok || inner.Variable != "item" || len(inner.Body) != 1 {
+		t.Fatalf("nested statement = %#v, want recovered For Each statement", outer.Body[0])
+	}
+	if inner.GetSpan().End.Line != 3 || outer.GetSpan().End.Line != 4 {
+		t.Fatalf("recovered spans: inner=%+v outer=%+v", inner.GetSpan(), outer.GetSpan())
+	}
+}
