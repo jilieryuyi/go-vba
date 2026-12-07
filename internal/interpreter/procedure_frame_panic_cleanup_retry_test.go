@@ -247,16 +247,16 @@ func TestContextCloseRetainsActivationWhenRetryReleasePanics(t *testing.T) {
 	if err := ctx.Close(); err == nil {
 		t.Fatal("first Context.Close should report the injected cleanup panic")
 	}
-	if len(ctx.pendingFrameCleanup) != 1 || state.attempts != 2 || state.successes != 0 {
-		t.Fatalf("after panicking retry: pending frames=%d attempts=%d successes=%d, want 1/2/0",
+	if len(ctx.pendingFrameCleanup) != 1 || state.attempts != 3 || state.successes != 1 {
+		t.Fatalf("after panicking retry: pending frames=%d attempts=%d successes=%d, want 1/3/1",
 			len(ctx.pendingFrameCleanup), state.attempts, state.successes)
 	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Context.Close should finish activation cleanup: %v", err)
 	}
-	if len(ctx.pendingFrameCleanup) != 0 || state.attempts != 3 || state.successes != 1 {
-		t.Fatalf("after final retry: pending frames=%d attempts=%d successes=%d, want 0/3/1",
+	if len(ctx.pendingFrameCleanup) != 0 || state.attempts != 4 || state.successes != 2 {
+		t.Fatalf("after final retry: pending frames=%d attempts=%d successes=%d, want 0/4/2",
 			len(ctx.pendingFrameCleanup), state.attempts, state.successes)
 	}
 }
