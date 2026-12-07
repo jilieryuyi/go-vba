@@ -1,9 +1,9 @@
 ## 2026-12-08 continuation — Retryable direct Automation value teardown
 
-- Changed `CloseOwnedAutomationValue` to build an `AutomationResourceScope` and return `AutomationCloseError` when any provider Release remains pending.
+- Changed `CloseOwnedAutomationValue` to build an `AutomationResourceScope` and return `AutomationCloseError` when any provider Release remains pending; removed the superseded recursive walker that called provider `Close` directly.
 - Cleanup continues across array siblings when a Release panics; successful leaves remain discharged and only failed/panicked callbacks are retried by `RetryCleanup`.
 - Added `TestCloseOwnedAutomationValueRetainsReleaseErrorForRetry` and `TestCloseOwnedAutomationValueContinuesAfterReleasePanicAndRetries`.
-- Commits: production `e7e4d3fb`; tests `b02bd654`; devlog `e015a7ab`; README index updated.
+- Commits: production `e7e4d3fb`, `7d3c7ba9`; tests `b02bd654`; devlog `e015a7ab` (amended); README index updated.
 - No local Go execution. Compilation, focused/full tests, race, vet, and Windows Automation validation remain unverified.
 - Next: audit every other direct provider `Close`/`Release` call in Automation conversion, partial clone, nested-array, and Variant teardown paths; convert only ownership-bearing paths to retryable cleanup scopes, preserving borrowed `VT_BYREF` semantics.
 
