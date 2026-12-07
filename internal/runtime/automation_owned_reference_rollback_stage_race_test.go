@@ -67,6 +67,9 @@ func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidat
 	if err := tx.Rollback(); err != nil {
 		t.Fatalf("Rollback while Stage clone is in flight: %v", err)
 	}
+	gate.mu.Lock()
+	releasesAfterRollback := gate.releases
+	gate.mu.Unlock()
 	close(release)
 	select {
 	case err := <-stageDone:
@@ -78,8 +81,8 @@ func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidat
 	gate.mu.Lock()
 	releases := gate.releases
 	gate.mu.Unlock()
-	if releases != 1 {
-		t.Fatalf("candidate clone Release count = %d, want 1", releases)
+	if releases != releasesAfterRollback+1 {
+		t.Fatalf("Release count after rejected Stage = %d, want Rollback baseline %d plus one candidate", releases, releasesAfterRollback)
 	}
 	tx.mu.Lock()
 	pending, staged, snapshots := len(tx.pending), len(tx.staged), len(tx.snapshots)
