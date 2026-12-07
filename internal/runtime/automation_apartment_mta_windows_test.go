@@ -149,3 +149,57 @@ func TestNativeAutomationMTAReleasesCOMReferenceThroughResourceScope(t *testing.
         t.Fatalf("COM Release thread = %d, MTA thread = %d", releaseThread, apartment.threadID)
     }
 }
+func TestNativeAutomationMTAWithDispatchReferenceAcquiresUsesAndReleasesOnApartment(t *testing.T) {
+	apartment, err := NewNativeAutomationMTA()
+	if err != nil { t.Fatal(err) }
+	defer apartment.Close()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	originalRelease := nativeCOMReleaseCall
+	var acquireThread, useThread, releaseThread uint32
+	var releaseCount int
+	nativeCOMReleaseCall = func(function, released uintptr) {
+		if released != pointer { t.Errorf("Release pointer = %#x, want %#x", released, pointer) }
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		releaseThread = uint32(id)
+		releaseCount++
+	}
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	err = apartment.WithDispatchReference(
+		func() (*NativeAutomationDispatchReference, error) {
+			id, _, _ := nativeCOMGetCurrentThreadID.Call()
+			acquireThread = uint32(id)
+			return AdoptNativeAutomationDispatchReference(pointer)
+		},
+		func(reference *NativeAutomationDispatchReference) error {
+			id, _, _ := nativeCOMGetCurrentThreadID.Call()
+			useThread = uint32(id)
+			if reference.Pointer() != pointer { t.Fatalf("callback pointer = %#x, want %#x", reference.Pointer(), pointer) }
+			return nil
+		},
+	)
+	if err != nil { t.Fatal(err) }
+	if acquireThread == 0 || acquireThread != apartment.threadID || useThread != apartment.threadID || releaseThread != apartment.threadID {
+		t.Fatalf("thread IDs: acquire=%d use=%d release=%d executor=%d", acquireThread, useThread, releaseThread, apartment.threadID)
+	}
+	if releaseCount != 1 { t.Fatalf("Release count = %d, want 1", releaseCount) }
+}
+
+func TestNativeAutomationMTAWithDispatchReferenceReleasesAfterCallbackError(t *testing.T) {
+	apartment, err := NewNativeAutomationMTA()
+	if err != nil { t.Fatal(err) }
+	defer apartment.Close()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	originalRelease := nativeCOMReleaseCall
+	releaseCount := 0
+	nativeCOMReleaseCall = func(function, released uintptr) { releaseCount++ }
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	callbackErr := errors.New("dispatch callback failed")
+	err = apartment.WithDispatchReference(
+		func() (*NativeAutomationDispatchReference, error) { return AdoptNativeAutomationDispatchReference(pointer) },
+		func(*NativeAutomationDispatchReference) error { return callbackErr },
+	)
+	if !errors.Is(err, callbackErr) { t.Fatalf("WithDispatchReference error = %v, want callback error", err) }
+	if releaseCount != 1 { t.Fatalf("Release count = %d, want 1", releaseCount) }
+}
