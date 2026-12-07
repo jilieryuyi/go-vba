@@ -101,6 +101,10 @@ type resumeExecutionState struct {
 // cloneWithReceiverStack snapshots the mutable Variant payloads held by a
 // suspended With context. Variant.Clone preserves Host object identity while
 // detaching arrays and UDT storage from the active execution stack.
+// cloneWithReceiverStack snapshots mutable Variant value storage, not Host
+// reference ownership. Object identity is preserved without AddRef/Release;
+// callers must keep the owning Environment/frame alive for the full lifetime
+// of any continuation that retains this stack.
 func cloneWithReceiverStack(values []runtime.Variant) []runtime.Variant {
 	if len(values) == 0 {
 		return nil
@@ -4926,6 +4930,10 @@ func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, erro
 // withWithContext appends a saved With scope and restores the complete
 // caller stacks on every exit path. Nested execution can unwind or mutate
 // stack entries, so restoring only the previous lengths is insufficient.
+// withWithContext installs borrowed receiver snapshots. It deliberately does
+// not acquire or release Host references: a suspended Resume continuation may
+// retain these snapshots after this lexical helper returns. Ownership transfer
+// must happen at the continuation-frame boundary, not at this temporary scope.
 func (c *EvaluationContext) withWithContext(withStack []runtime.Variant, withCellStack []*variable, run func() error) error {
 	if c == nil || run == nil {
 		return ErrUnsupportedStatement
