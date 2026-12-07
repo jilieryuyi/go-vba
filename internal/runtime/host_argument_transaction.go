@@ -32,6 +32,30 @@ type HostArgumentTransactionReference interface {
 	HostArgumentTransactionDescriptor() (HostArgumentTransactionDescriptor, error)
 }
 
+// HostArgumentTransactionOperation is the stable identity envelope for an
+// explicitly recoverable VBA Host invocation. OperationID is supplied by the
+// caller and must be reused for retries of the same logical invocation.
+// Fingerprint is computed by GoVBA from the canonical invocation identity;
+// opaque handles and mutable argument values are excluded.
+type HostArgumentTransactionOperation struct {
+	OperationID string
+	Fingerprint string
+	OperationKind string
+	ModuleName string
+	ProcedureName string
+}
+
+// HostArgumentOperationCoordinator is an opt-in extension for adapters that
+// durably bind an invocation identity to a transaction before exposing its
+// snapshot. Implementations must atomically reject reuse of an OperationID
+// with a different Fingerprint and must not create a second execution owner
+// for an already-reserved operation. Ordinary coordinators remain supported
+// by the legacy invocation API but cannot be used with the explicit
+// recoverable-invocation API.
+type HostArgumentOperationCoordinator interface {
+	BeginOperation(context.Context, string, HostArgumentTransactionOperation, []HostArgumentTransactionLocation) (HostArgumentTransaction, error)
+}
+
 // HostArgumentTransactionCoordinator begins one transaction over the complete
 // location set. Identity must return a non-empty, stable identifier for the
 // coordinator instance; it must not vary between calls during one invocation.
