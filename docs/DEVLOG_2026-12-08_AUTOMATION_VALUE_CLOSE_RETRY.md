@@ -88,3 +88,11 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added `TestBuildNativeAutomationSafeArrayPutPanicCleansTemporaryAndRetainsArrayForScope`: a panicking `SafeArrayPutElement` is contained, the temporary element VARIANT is cleared, and the parent SAFEARRAY remains owned by the resource scope until scope cleanup destroys it.
 - Test commit: `ddd622bae117a46789aa7fbba3a718715cce4a1c`.
 - Windows amd64 tests are not executed in this environment. The latest known Actions runner issue remains unresolved; these regression tests are committed but unverified.
+
+## Follow-up — serialize deferred SAFEARRAY element cleanup retries
+
+- Found a concurrency gap in `retryVariantCleanups`: it detached the pending-scope queue before running callbacks, so a concurrent retry could observe an empty queue and report success while another goroutine was still releasing temporary VARIANT resources. A cleanup retained during an active retry could also remain queued after the active pass returned success.
+- Added `cleanupRetrying` serialization. Concurrent retry attempts now return `ErrAutomationResourceCleanupInProgress`; the active retry drains scopes retained during its pass before reporting success, and failed scopes remain queued in their original cleanup order.
+- Added `TestNativeAutomationSafeArraySerializesConcurrentTemporaryVariantRetries`, covering concurrent retry rejection, a late-arriving cleanup obligation, complete draining, and idempotence.
+- Commits: implementation `23dde082198d293d29ff5fe87ccae9feb5ce01dd`; regression `cedc5f8215539243cfd3f7837e31a9ce386c6331`.
+- Tests remain unexecuted pending a working Windows runner; no pass is claimed.
