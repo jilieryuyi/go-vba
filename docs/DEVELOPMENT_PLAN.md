@@ -4708,3 +4708,13 @@ Safety boundary: only a contiguous, structurally valid prefix at a recognized ol
 - [x] Validate every complete frame in a sequence-one partial overlap before discarding it as a compact-truncate residue.
 - [x] Add regression coverage for checksum-valid but transition-invalid partial history.
 - [ ] Execute the compact recovery regression and full WAL suite on supported Linux and Windows runners.
+
+
+## 2026-12-07 continuation — rejected transaction cleanup single-owner handoff
+
+- [ ] Execute the root-package single-owner transfer regression and real EvaluationContext multi-Close retry integration test on supported Go 1.23 CI runners.
+- [ ] Trace every production call site that can receive `HostArgumentTransactionRejectedCleanupError`; determine whether it is interpreter-owned or caller-owned before adding automatic EvaluationContext adoption.
+- [ ] If a production interpreter-owned call path exists, transfer cleanup to its active EvaluationContext at the narrowest lifecycle boundary and test normal return, VBA error propagation, panic unwind, and failed transfer.
+- [ ] Preserve the current public contract for callers outside an EvaluationContext; never silently discard cleanup ownership when no context is available.
+
+Acceptance: a rejected transaction handle has exactly one cleanup owner at every point; failed cleanup survives context teardown retries; ownership transfer cannot duplicate callbacks; caller-owned APIs remain explicit where no interpreter lifecycle exists.
