@@ -15867,3 +15867,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Assert exactly one AddRef and the expected two Release attempts before retry / three total after retry.
 - [ ] Execute the focused Windows/amd64 regression, gofmt, full tests, race, and vet on a runner that actually starts. The new test is committed but unverified.
 - Test commits: `793c2bb3`, `e71efd61`; devlog: [Aliased IUnknown ByRef cleanup retry](DEVLOG_2026-12-08_ALIASED_UNKNOWN_BYREF_RELEASE_RETRY.md).
+
+
+## 2026-12-08 continuation — reentrant active-cleanup status
+
+- [x] Extend the active owned-reference cleanup concurrency regression with a Release-callback re-entry into `RetryCleanupStatus`.
+- [x] Assert external status inspection during an active blocked Release returns `complete=false` without blocking.
+- [x] Preserve exact LIFO release order B → A → source and final complete/idempotent state.
+- [ ] Execute focused test, full suite, race, vet, and Windows native Automation tests on an actual runner.
+- Commits: `ecf80b04`, `642974da`, `39fed993`; devlog: [Reentrant cleanup status](DEVLOG_2026-12-08_REENTRANT_CLEANUP_STATUS.md).
