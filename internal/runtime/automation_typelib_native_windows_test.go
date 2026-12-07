@@ -68,7 +68,8 @@ func TestNativeAutomationTypeLibDescriptorABISizes(t *testing.T) {
 func TestNativeAutomationVariantDefaultScalars(t *testing.T) {
 	var i4 nativeAutomationVariantLayout
 	i4.VARTYPE = 3
-	binary.LittleEndian.PutUint32(i4.Data[:4], uint32(int32(-42)))
+	negative := int32(-42)
+	binary.LittleEndian.PutUint32(i4.Data[:4], uint32(negative))
 	got, err := nativeAutomationVariantDefault(i4)
 	if err != nil { t.Fatal(err) }
 	if got.Kind != typelib.VariantI4 || got.Int64 != -42 { t.Fatalf("I4 default = %#v", got) }
