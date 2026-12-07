@@ -14739,3 +14739,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Actions runs `47745990301` (implementation), `47746012166` (test), and `47746067074` (documentation) completed with both Linux Go 1.23 and Windows native Automation jobs marked failed.
 - The Jobs API returned job IDs but no actionable step details; downloading all six job logs returned `BlobNotFound`. No evidence is available that gofmt, compilation, or tests actually ran.
 - Local verification was also unavailable because the environment could not resolve github.com for a repository clone. Treat the implementation and regression test as committed but unverified.
+
+
+### 2026-12-07 follow-up — composite With receiver isolation
+
+- Tightened `resumeExecutionState.clone()`: saved With receiver Variants are now cloned individually via `Variant.Clone()`, rather than only copying the outer slice. This prevents array and UDT receiver internals from aliasing between the saved caller state and a nested procedure activation.
+- Extended `TestResumeExecutionStateCloneOwnsMutableRecoveryStorage` with a composite array receiver; mutating the source array after snapshot must not mutate the saved recovery snapshot.
+- Commits: `fa4ee67e` (fix), `b31c5908` (test).
+- CI status is pending lookup; no local test execution was available.
