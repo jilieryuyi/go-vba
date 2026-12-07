@@ -167,7 +167,7 @@ func validateHostArgumentRecoveryText(value, label string, maxBytes int) error {
 }
 
 func ValidateHostArgumentTransactionRecoveryRequest(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) error {
-	if err := validateHostArgumentRecoveryText(domainIdentity, "domain identity", maxHostArgumentTransactionDomainIdentityBytes); err != nil {
+	if err := validateHostArgumentRecoveryText(strings.TrimSpace(domainIdentity), "domain identity", maxHostArgumentTransactionDomainIdentityBytes); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidHostArgumentOperationID, err)
 	}
 	normalizedID, err := NewHostArgumentTransactionOperationID(string(operationID))
