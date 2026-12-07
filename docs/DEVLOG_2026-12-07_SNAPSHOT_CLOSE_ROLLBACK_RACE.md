@@ -61,3 +61,8 @@ Regression: `internal/interpreter/class_instance_reference_lease_concurrency_tes
 A follow-up audit found that per-lease serialization alone was insufficient: a second lease or explicit `EvaluationContext.ReleaseObject` could enter `classInstance.dispose` while the first teardown was blocked. The previous `disposing` fast path returned nil, which could cause the second caller's lease to be marked closed even though the first cleanup had not finished. The instance-wide guard now uses `referenceMu`, returns `ErrClassInstanceDisposalInProgress` on overlapping or reentrant disposal, and prevents new reference leases once disposal starts. The guard is released after failed cleanup so the original lease can retry.
 
 Extended regression in `internal/interpreter/class_instance_reference_lease_concurrency_test.go`: while the first lease is blocked inside owned-object Release, a second direct disposal attempt must receive the sentinel and must not report the instance disposed prematurely. Commits: `de0b49f1c1fa15de3a4640e726ce99718dc23673` (implementation), `eda7df2be7213dfd9c30b05f3e3a7a0226b33b44` (regression). CI execution remains unverified; no test pass claimed.
+
+
+### Disposal state synchronization follow-up
+
+The instance-wide disposal guard also requires the completion flag to share the same synchronization domain: `finishDispose` now publishes `disposed` under `referenceMu`, and `dispose` reads it under that mutex. This keeps `RetainObjectReference`'s disposed/disposal checks synchronized with teardown completion. Commit: `34884926491c09c260768445efd5c69ad5cc89a8`.
