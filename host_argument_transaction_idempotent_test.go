@@ -129,6 +129,7 @@ func TestHostArgumentTransactionOperationRequestBeginContainsIdentityPanic(t *te
 type idempotentRequestTrackedTransaction struct {
 	closeCalls int
 	closeErr error
+	closeErrs []error
 }
 
 func (*idempotentRequestTrackedTransaction) Read(context.Context, HostArgumentLocation) (Value, error) {
@@ -141,6 +142,13 @@ func (*idempotentRequestTrackedTransaction) Commit(context.Context) error { retu
 func (*idempotentRequestTrackedTransaction) Rollback(context.Context) error { return nil }
 func (tx *idempotentRequestTrackedTransaction) Close() error {
 	tx.closeCalls++
+	if len(tx.closeErrs) > 0 {
+		index := tx.closeCalls - 1
+		if index >= len(tx.closeErrs) {
+			return nil
+		}
+		return tx.closeErrs[index]
+	}
 	return tx.closeErr
 }
 
@@ -277,4 +285,48 @@ func TestHostArgumentTransactionOperationRequestBeginSkipsCanceledContext(t *tes
 	if coordinator.calls != 0 {
 		t.Fatalf("idempotent Begin calls = %d, want 0 for an already-canceled context", coordinator.calls)
 	}
+}
+
+
+func TestHostArgumentTransactionOperationRequestBeginRetainsRejectedHandleForCleanupRetry(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	beginErr := errors.New("invalid coordinator response")
+	closeErr := errors.New("temporary Close failure")
+	tx := &idempotentRequestTrackedTransaction{closeErrs: []error{closeErr, nil}}
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{
+			Transaction: tx,
+			Resolution: HostArgumentTransactionResolution{
+				State: HostArgumentTransactionResolutionCommitted,
+				OperationID: request.OperationID,
+				Fingerprint: request.Fingerprint,
+			},
+		},
+	}
+
+	_, err := request.Begin(context.Background(), coordinator)
+	if !errors.Is(err, ErrInvalidHostArgumentTransaction) || !errors.Is(err, closeErr) {
+		t.Fatalf("Begin error must preserve validation and cleanup failures: %v", err)
+	}
+	var cleanupErr *HostArgumentTransactionRejectedCleanupError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("Begin error type = %T, want *HostArgumentTransactionRejectedCleanupError", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("initial Close calls = %d, want 1", tx.closeCalls)
+	}
+	if retryErr := cleanupErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("RetryCleanup() error = %v", retryErr)
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Close calls after retry = %d, want 2", tx.closeCalls)
+	}
+	if retryErr := cleanupErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("second RetryCleanup() error = %v", retryErr)
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Close calls after discharged retry = %d, want 2", tx.closeCalls)
+	}
+	_ = beginErr
 }
