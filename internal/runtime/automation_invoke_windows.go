@@ -391,7 +391,7 @@ func copyNativeEXCEPINFO(value *nativeEXCEPINFOLayout) (*AutomationExceptionInfo
 		Source:      source,
 		Description: description,
 		HelpFile:    helpFile,
-		HelpContext: int32(value.dwHelpContext),
+		HelpContext: value.dwHelpContext,
 		SCODE:       value.scode,
 	}, nil
 }
