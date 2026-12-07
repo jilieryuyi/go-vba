@@ -94,8 +94,10 @@ type HostArgumentTransactionOperation struct {
 // HostArgumentOperationCoordinator is an optional extension implemented by
 // adapters that durably reserve a logical invocation before returning its
 // transaction snapshot. Reusing an OperationID with a different fingerprint
-// must be rejected, and an already-reserved operation must never acquire a
-// second execution owner.
+// must return ErrHostArgumentTransactionFingerprintMismatch. An already
+// reserved/in-progress/completed operation must return
+// ErrHostArgumentTransactionOperationAlreadyReserved; the caller must resolve
+// that operation and must not execute the VBA procedure a second time.
 type HostArgumentOperationCoordinator interface {
 	BeginOperation(ctx context.Context, domainIdentity string, operation HostArgumentTransactionOperation, locations []HostArgumentLocation) (HostArgumentTransaction, error)
 }
