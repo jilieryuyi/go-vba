@@ -438,3 +438,54 @@ func TestHostTransactionRollsBackWhenNestedCalleeHandlerErrorIsUnhandled(t *test
 		t.Errorf("afterCall = %v, %v; want 0 because caller did not resume", afterCall, valueErr)
 	}
 }
+
+
+func TestHostTransactionCommitsAfterResumeRetriesOnlyFailingStatement(t *testing.T) {
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionResumeRetry",
+		"On Error GoTo Handler\n"+
+			"value = value + 1\n"+
+			"quotient = 10 / divisor\n"+
+			"GoTo Done\n"+
+			"Handler:\n"+
+			"divisor = 2\n"+
+			"Resume\n"+
+			"Done:",
+	)
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"quotient": runtime.Long(0),
+	} {
+		if err := evaluation.DeclareVariable(name, initial); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionResumeRetry",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("Resume should retry the failing division and allow Host Commit: %v", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+		t.Fatalf("Host value = %d, want 11; preceding ByRef mutation must not run twice", got)
+	}
+	quotient, err := evaluation.Resolve("quotient")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := quotient.Float64(); valueErr != nil || got != 5 {
+		t.Fatalf("quotient = %v, %v; want 5 after Resume retry", quotient, valueErr)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if evaluation.resumeState.handlerActive {
+		t.Fatal("error handler remained active after successful Resume retry")
+	}
+}
