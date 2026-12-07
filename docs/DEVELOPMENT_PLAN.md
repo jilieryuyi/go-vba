@@ -1,3 +1,5 @@
+- [x] Route `Nothing` yielded by a For Each enumerator through object (`Set`) assignment semantics.
+- [ ] Execute For Each assignment and Resume recovery regression suites on Linux and Windows runners; CI has not yet provided executable job logs.
 - [x] Ensure a successful `Resume` retry of a yielded For Each control-variable assignment continues with the remaining elements instead of terminating the loop continuation.
 - [x] Preserve the active For Each enumerator across `Enumerator.Next()` errors during `Resume` / `Resume Next`; retain an already-yielded element across loop-variable assignment recovery.
 - [ ] Add assignment-failure recovery tests and obtain actual Go 1.23 Linux/Windows runner results for the For Each recovery changes.
