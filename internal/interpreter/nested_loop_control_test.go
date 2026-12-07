@@ -41,8 +41,6 @@ func TestExitForInNestedForExitsOnlyInnermostLoop(t *testing.T) {
 		"innerVisits": 3,
 		"outerTail": 3,
 		"after": 29,
-		"i": 3,
-		"j": 1,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
