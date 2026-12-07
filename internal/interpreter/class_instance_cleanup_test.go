@@ -258,3 +258,71 @@ func TestFinishDisposeRejectsConcurrentDisposalOwner(t *testing.T) {
 		t.Fatal("finishDispose marked an instance disposed without owning the disposal guard")
 	}
 }
+
+
+func TestClassTerminateRunsOnceWhenStaticLocalReleaseMustBeRetried(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "StaticTerminateRetryProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mCount", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "KeepObject",
+				Parameters: []*ast.Parameter{{Name: "item", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Static held As Object\nSet held = item"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Class_Terminate",
+				Body: parseStatementsForContext("mCount = mCount + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New StaticTerminateRetryProbe"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("instance", value); err != nil { t.Fatal(err) }
+
+	state := &environmentOwnedObjectState{failNext: 1}
+	if err := ctx.DeclareVariable("source", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("instance.KeepObject source")); err != nil {
+		t.Fatalf("populate instance Static local: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance := object.(*classInstance)
+	staticEnvironment := instance.staticLocals[normalizeIdentifier("KeepObject")]
+	if staticEnvironment == nil { t.Fatal("method Static environment was not created") }
+	if state.clones != 2 {
+		t.Fatalf("object AddRef count = %d, want 2 (caller and Static local)", state.clones)
+	}
+
+	if err := ctx.ReleaseObject(value); err == nil {
+		t.Fatal("expected Static-local COM Release failure")
+	}
+	if instance.disposed { t.Fatal("instance marked disposed while Static local still owns a reference") }
+	if instance.staticLocals[normalizeIdentifier("KeepObject")] != staticEnvironment {
+		t.Fatal("failed Static environment was discarded instead of retained for retry")
+	}
+	countCell := instance.fields.values["mCount"]
+	if countCell == nil { t.Fatal("Class_Terminate counter field disappeared") }
+	if count, _ := countCell.value.Int64(); count != 1 {
+		t.Fatalf("Class_Terminate count after first release = %d, want 1", count)
+	}
+
+	if err := ctx.ReleaseObject(value); err != nil { t.Fatalf("retry instance release: %v", err) }
+	if !instance.disposed || instance.staticLocals != nil {
+		t.Fatal("successful retry did not release the retained Static environment")
+	}
+	if count, _ := countCell.value.Int64(); count != 1 {
+		t.Fatalf("Class_Terminate ran again during Static cleanup retry: %d", count)
+	}
+	if state.releases != 1 {
+		t.Fatalf("successful COM releases = %d, want 1", state.releases)
+	}
+	if err := ctx.Variables.Close(); err != nil { t.Fatal(err) }
+	if state.releases != 2 {
+		t.Fatalf("final COM releases including caller variable = %d, want 2", state.releases)
+	}
+}
