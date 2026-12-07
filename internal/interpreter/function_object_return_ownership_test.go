@@ -82,3 +82,72 @@ func TestFunctionObjectReturnTransfersIndependentOwnershipBeforeFrameClose(t *te
 		t.Fatalf("final Release count = %d, want 4", state.releases)
 	}
 }
+
+
+// Nested Function returns must create a fresh caller-owned reference at each
+// activation boundary. The inner frame may close before the outer Function
+// assigns and returns its own result; neither frame may invalidate the value
+// observed by the final caller.
+func TestNestedFunctionObjectReturnTransfersOwnershipAcrossEachFrame(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	module := &ast.Module{
+		Name: "NestedObjectReturnOwnershipProbe",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "EchoObject",
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set EchoObject = value"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "ForwardObject",
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set ForwardObject = EchoObject(value)"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	state := &environmentOwnedObjectState{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+
+	returned, err := ctx.Evaluate(parseExpressionForContext("ForwardObject(sourceObject)"))
+	if err != nil {
+		t.Fatalf("invoke nested object-returning Functions: %v", err)
+	}
+	if returned.Kind() != runtime.ObjectKind {
+		t.Fatalf("nested Function result kind = %s, want Object", returned.Kind())
+	}
+	object, err := returned.Object()
+	if err != nil {
+		t.Fatalf("read nested Function result: %v", err)
+	}
+	if _, ok := object.(*environmentOwnedObject); !ok {
+		t.Fatalf("nested Function returned %T, want *environmentOwnedObject", object)
+	}
+	// At this point only the source variable and final caller result should
+	// remain alive. Both activation frames and the inner call temporary have
+	// already completed their ownership cleanup.
+	if live := state.clones - state.releases; live != 2 {
+		t.Fatalf("live references after nested return = %d (AddRef=%d Release=%d), want source + caller result", live, state.clones, state.releases)
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
+		t.Fatalf("release final caller result: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("nested Function object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
