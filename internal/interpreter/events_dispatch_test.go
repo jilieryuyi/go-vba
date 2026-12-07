@@ -323,3 +323,12 @@ func TestRaiseEventConvertsHandlerPanicToError(t *testing.T) {
 	}
 }
 
+func TestInvokeEventHandlerPreservesPanickedErrorIdentity(t *testing.T) {
+	sentinel := errors.New("host callback sentinel")
+	err := invokeEventHandler(func([]runtime.Variant) error {
+		panic(sentinel)
+	}, nil)
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("panic conversion error = %v; want errors.Is(sentinel)", err)
+	}
+}
