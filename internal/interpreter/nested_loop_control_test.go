@@ -1,0 +1,55 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+// Exit For targets the innermost active For/For Each loop only. The outer
+// loop must continue and execute its tail once for every outer iteration.
+func TestExitForInNestedForExitsOnlyInnermostLoop(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"i": runtime.Long(0),
+		"j": runtime.Long(0),
+		"innerVisits": runtime.Long(0),
+		"outerTail": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For i = 1 To 3\n" +
+			"  For j = 1 To 5\n" +
+			"    innerVisits = innerVisits + 1\n" +
+			"    Exit For\n" +
+			"  Next j\n" +
+			"  outerTail = outerTail + 1\n" +
+			"Next i\n" +
+			"after = 29",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("nested Exit For: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"innerVisits": 3,
+		"outerTail": 3,
+		"after": 29,
+		"i": 3,
+		"j": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
