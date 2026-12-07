@@ -598,6 +598,80 @@ func (info *NativeAutomationTypeInfo) FunctionMembers() ([]typelib.Member, error
 	return members, nil
 }
 
+
+type NativeAutomationImplementedTypeMetadata struct {
+	Flags int32
+	Type NativeAutomationTypeInfoMetadata
+}
+
+// ImplementedTypes resolves ITypeInfo implemented-type references, including
+// their IMPLTYPEFLAGS and copied type-level metadata.
+func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImplementedTypeMetadata, error) {
+	if info == nil { return nil, errors.New("ITypeInfo is nil") }
+	info.mu.Lock()
+	defer info.mu.Unlock()
+	if info.pointer == 0 { return nil, errors.New("ITypeInfo is closed") }
+	pointer := info.pointer
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
+	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
+	var attrPointer uintptr
+	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
+	if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
+	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
+	count := attr.ImplementedTypeCount
+	syscall.SyscallN(releaseAttr, pointer, attrPointer)
+
+	getRefTypeOfImpl := *(*uintptr)(unsafe.Pointer(vtable + 8*unsafe.Sizeof(uintptr(0))))
+	getImplTypeFlags := *(*uintptr)(unsafe.Pointer(vtable + 9*unsafe.Sizeof(uintptr(0))))
+	getRefTypeInfo := *(*uintptr)(unsafe.Pointer(vtable + 14*unsafe.Sizeof(uintptr(0))))
+	result := make([]NativeAutomationImplementedTypeMetadata, 0, count)
+	for index := uint16(0); index < count; index++ {
+		var reference uintptr
+		hr, _, _ = syscall.SyscallN(getRefTypeOfImpl, pointer, uintptr(index), uintptr(unsafe.Pointer(&reference)))
+		if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetRefTypeOfImplType(%d) failed: HRESULT 0x%08X", index, uint32(hr)) }
+		var flags int32
+		hr, _, _ = syscall.SyscallN(getImplTypeFlags, pointer, uintptr(index), uintptr(unsafe.Pointer(&flags)))
+		if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetImplTypeFlags(%d) failed: HRESULT 0x%08X", index, uint32(hr)) }
+		var childPointer uintptr
+		hr, _, _ = syscall.SyscallN(getRefTypeInfo, pointer, reference, uintptr(unsafe.Pointer(&childPointer)))
+		if int32(hr) < 0 {
+			if childPointer != 0 { nativeAutomationReleaseCOMPointer(childPointer) }
+			return nil, fmt.Errorf("ITypeInfo.GetRefTypeInfo(%d) failed: HRESULT 0x%08X", index, uint32(hr))
+		}
+		if childPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetRefTypeInfo(%d) returned nil", index) }
+		child := &NativeAutomationTypeInfo{pointer: childPointer}
+		metadata, metadataErr := child.Metadata()
+		closeErr := child.Close()
+		if metadataErr != nil { return nil, fmt.Errorf("implemented type %d metadata: %w", index, metadataErr) }
+		if closeErr != nil { return nil, fmt.Errorf("implemented type %d release: %w", index, closeErr) }
+		result = append(result, NativeAutomationImplementedTypeMetadata{Flags: flags, Type: metadata})
+	}
+	runtime.KeepAlive(info)
+	return result, nil
+}
+
+func nativeAutomationImplementedInterface(value NativeAutomationImplementedTypeMetadata) typelib.ImplementedInterface {
+	return typelib.ImplementedInterface{
+		Reference: typelib.TypeReference{Name: value.Type.Name},
+		Default: value.Flags&0x1 != 0,
+		Source: value.Flags&0x2 != 0,
+		Restricted: value.Flags&0x4 != 0,
+		DefaultVTable: value.Flags&0x8 != 0,
+	}
+}
+
+// PortableImplementedInterfaces adapts native implemented-type metadata to
+// the repository's portable CoClass/interface relationship model.
+func (info *NativeAutomationTypeInfo) PortableImplementedInterfaces() ([]typelib.ImplementedInterface, error) {
+	implemented, err := info.ImplementedTypes()
+	if err != nil { return nil, err }
+	result := make([]typelib.ImplementedInterface, len(implemented))
+	for i, value := range implemented { result[i] = nativeAutomationImplementedInterface(value) }
+	return result, nil
+}
+
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
 	mu sync.Mutex
