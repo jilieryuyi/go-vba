@@ -401,6 +401,15 @@ func (o *classInstance) snapshotEventHandlers(eventName string) []EventHandler {
 	for _, id := range ids { if handler := listeners[id]; handler != nil { handlers = append(handlers, handler) } }
 	return handlers
 }
+func invokeEventHandler(handler EventHandler, arguments []runtime.Variant) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("event handler panic: %v", recovered)
+		}
+	}()
+	return handler(arguments)
+}
+
 func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement) error {
 	if statement == nil || c.currentObject.Kind() != runtime.ObjectKind {
 		return fmt.Errorf("%w: RaiseEvent requires a class instance procedure", ErrUnsupportedStatement)
@@ -487,7 +496,7 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 		for i := range arguments {
 			copied[i] = arguments[i].Clone()
 		}
-		if err := handler(copied); err != nil {
+		if err := invokeEventHandler(handler, copied); err != nil {
 			return fmt.Errorf("event %s handler: %w", event.Name, err)
 		}
 	}
