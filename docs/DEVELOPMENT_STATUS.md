@@ -1,3 +1,10 @@
+## 2026-12-07 continuation — Read/Close final-pin cleanup
+
+- Added Read/Close regression coverage: a pinned Read survives until clone resumes after cell Close; the source owner's final-pin Release fails once, then the closed-cell retry path succeeds. The test checks the error is surfaced, no owner remains pending, and retry is idempotent.
+- Helper fixture now limits fail-first behavior to the original source owner, isolating snapshot cleanup.
+- Commits: helper correction `c6987d800c3e1ae995c651ec04454f926307dd2f`; missing fmt import correction `08134126dfa3527ad91919203d797145cb2cebd9`; Read/Close regression `ffcca6a6ccbee9156bf07ac5af0f9f3b26587851`.
+- CI verification is pending: latest commit lookup returned no workflow run.
+
 ## 2026-12-07 continuation — Concurrent snapshot Release failure
 
 - Added a regression test for Read pinned during Write where final-pin Release of the detached old owner fails; it asserts the old owner remains pending, the new value/version survive, and explicit RetryCleanup succeeds.
