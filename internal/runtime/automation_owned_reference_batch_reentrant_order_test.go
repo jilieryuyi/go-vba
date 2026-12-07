@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"errors"
 	"reflect"
 	"sync"
 	"testing"
@@ -65,7 +64,4 @@ func TestAutomationOwnedReferenceBatchReservesAllOwnersBeforeReentrantRelease(t 
 	}
 	if len(tx.pending) != 0 { t.Fatalf("pending after retry = %d, want 0", len(tx.pending)) }
 
-	// Ensure the initial cleanup error is a real joined cleanup error rather
-	// than an unrelated nil/error inversion.
-	if !errors.Is(err, nil) && err == nil { t.Fatal("unreachable") }
 }
