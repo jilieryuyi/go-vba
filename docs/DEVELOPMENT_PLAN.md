@@ -4,7 +4,8 @@
 - [x] Add Windows regressions for Close re-entry from SafeArrayGetElement and SafeArrayDestroy; assert the descriptor is destroyed exactly once.
 - [x] Add a fake-COM reference-count regression proving a VT_DISPATCH element copied from a SAFEARRAY remains valid after the source array is destroyed and the temporary copied VARIANT is cleared.
 - [ ] Run gofmt, focused Windows SAFEARRAY tests, the full Windows native Automation suite, Go tests, race tests, and vet on actual runners; current Actions run 47848282704 failed without steps/logs.
-- [ ] Add equivalent VT_UNKNOWN and nested SAFEARRAY lifetime coverage.
+- [x] Add equivalent VT_UNKNOWN copied-interface lifetime coverage using the same fake-COM reference accounting.
+- [ ] Add nested SAFEARRAY lifetime coverage, including source descriptor destruction before copied nested elements are decoded.
 - [ ] Inject SafeArrayDestroy failure after the final active read pin exits; verify the original owning AutomationResource retains the exact pointer and a later scope retry succeeds.
 - [ ] Verify partial element-decode failure retains cleanup obligations for all previously copied native VARIANT elements and decoded COM references.
 
