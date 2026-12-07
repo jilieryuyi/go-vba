@@ -386,8 +386,8 @@ func TestIndexedPropertyGetReorderedNamedArgumentsKeepSourceEvaluationOrder(t *t
 	module := &ast.Module{
 		Name: "ReorderedNamedPropertyGet",
 		Kind: ast.ClassModule,
-		Declarations: []*ast.ProcedureDeclaration{
-			{
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
 				Kind: ast.PropertyGetProcedure, Name: "Value",
 				Parameters: []*ast.Parameter{
 					{Name: "first", Type: longType, Passing: ast.ByVal},
