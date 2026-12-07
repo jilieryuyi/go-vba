@@ -15,3 +15,12 @@ Commits: production 48e493d9f5eab1389b5758eead01e297da4c58d9; regression b230bce
 ## CI observation
 
 The push workflow for the production commit (run 47868134279) failed before runner allocation. Both Linux and Windows jobs reported runner_id=0 and steps=[]. No Go formatting, compilation, tests, race detector, vet, or native Automation checks executed. This is an infrastructure startup failure and must not be represented as a source-level failure or a passing validation.
+
+## Follow-up — nil-panic detection and regression coverage
+
+- [x] Replace recover-value nil checking with an explicit normal-completion flag, so panic(nil) is recognized even under GODEBUG=panicnil=1.
+- [x] Extend the test provider to emit arbitrary panic payloads, including nil and structured non-error values.
+- [x] Add a subprocess regression that starts with GODEBUG=panicnil=1 and asserts the nil payload is retained in AutomationPanicError.
+- [ ] Execute focused and full Go tests; CI has continued to fail before runner allocation (runner_id=0, no steps), so this batch remains unverified.
+
+Commits: 597fb99e6ae8229698d5275d596cfae846075c76, 4acd7a062d7e6728286f263d96f6c9f87b2c1e19, 1fe7b64d15906af13a974c68efd0da2c50bf51e4, 68c653a3c58ceecc863ca531165c10f851755f44.
