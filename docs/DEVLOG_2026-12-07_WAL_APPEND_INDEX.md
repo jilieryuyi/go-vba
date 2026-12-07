@@ -44,3 +44,12 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Added `BenchmarkHostArgumentTransactionRegistryWALAppendWithExistingHistory`, with 100, 1,000, and 10,000 pre-seeded records. Seed construction is outside the timed region; measured operations append unique Prepared records.
 - Commits: `8a9f538d` (validator parity test), `3ec08042` (benchmark), `9e608aa3` (benchmark record construction).
 - No test or benchmark result is claimed: no Actions workflow run was returned for the latest commit, and the previously observed runner-allocation failures remain unresolved.
+
+
+## Follow-up: checkpoint snapshot publication durability
+
+- Added Unix directory synchronization after the snapshot temp file is synced and atomically renamed. Checkpoint therefore does not proceed to truncate the WAL until the directory entry has also been synced on Unix.
+- Added a non-Unix fallback because Go's portable `os.File` API does not provide a portable directory-fsync guarantee on all non-Unix targets. This fallback does not claim Windows directory-entry durability; a native Windows implementation remains a separate requirement.
+- Added [the Snapshot v2 integration contract](WAL_SNAPSHOT_V2_INTEGRATION.md). It explicitly preserves the existing full-history semantics of `Checkpoint()` and `Entries()`, and requires compact checkpointing to be opt-in with an explicit unavailable-history signal after compaction.
+- Commits: `e4dfc757` (Unix directory sync), `9066a7f8` (non-Unix fallback), `e6c4f126` (checkpoint ordering), `3dbe1a8a` (v2 integration contract), `e14e7342` (plan).
+- Validation is not yet claimed. The earlier Actions runs failed before job steps because runners were not allocated; this change still requires Linux and Windows execution, including checkpoint fault tests and the race suite.
