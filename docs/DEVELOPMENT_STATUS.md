@@ -14963,3 +14963,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Updated all four queues to detach the active batch before invoking Release/Close/Retry operations, then re-attach only failed entries. Re-entrant cleanup can no longer overwrite the active batch.
 - Expanded the final retryability guard so newly registered obligations in any of the seven cleanup queues prevent the context from being marked closed.
 - Implementation commit: `c88ce385`. Validation remains pending; CI execution must be confirmed from actual job steps before claiming success.
+
+
+## 2026-12-07 — Shared retryable cleanup batch primitive
+
+- Extracted generic `drainContextCleanupBatch[T]` for the seven detached cleanup queues in `EvaluationContext.Close`.
+- The helper attempts every entry, joins all failures, and returns only entries whose cleanup failed. Queue detachment and re-attachment remain explicit at each resource boundary, preserving the established resource dependency order and allowing callbacks to register new work safely.
+- Corrected the helper integrations to use the actual retained resource types: `runtime.PendingObjectReferenceCleanup` and `*Environment`.
+- Added `TestDrainContextCleanupBatchContinuesAndRetainsFailedEntries` to verify continue-on-error behavior, joined errors, and stable retention order.
+- Implementation/refactor commits: `d662443c`, `5c67b57a`; regression test commit: `2113eeff`. Test execution has not yet been confirmed.
