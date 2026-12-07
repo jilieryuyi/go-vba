@@ -332,3 +332,39 @@ func TestInvokeEventHandlerPreservesPanickedErrorIdentity(t *testing.T) {
 		t.Fatalf("panic conversion error = %v; want errors.Is(sentinel)", err)
 	}
 }
+
+
+type directHostEventSource struct {
+	handler func([]runtime.Variant) error
+}
+
+func (s *directHostEventSource) SubscribeEvent(_ string, handler func([]runtime.Variant) error) (func(), error) {
+	s.handler = handler
+	return func() { s.handler = nil }, nil
+}
+
+func (s *directHostEventSource) fire(arguments []runtime.Variant) error {
+	if s.handler == nil {
+		return nil
+	}
+	return s.handler(arguments)
+}
+
+func TestPublicSubscribeEventConvertsHostCallbackPanicToError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	source := &directHostEventSource{}
+	panicCause := errors.New("external source callback panic")
+	_, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		panic(panicCause)
+	})
+	if err != nil {
+		t.Fatalf("subscribe host event: %v", err)
+	}
+	err = source.fire([]runtime.Variant{runtime.Long(7)})
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("host event callback error = %v; want original panic cause", err)
+	}
+	if !strings.Contains(err.Error(), "WithEvents callback panic") {
+		t.Fatalf("host event callback error = %v; want callback-boundary context", err)
+	}
+}
