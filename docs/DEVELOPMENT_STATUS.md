@@ -16011,3 +16011,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation commit: `28eb9eaf8eb2caa116fdede2d84212702fd50cf0`.
 - Test commit: `3978bec6fcc85a59ff48a2e2ea39ef9c93b05267`.
 - Validation is pending CI runner allocation.
+
+## 2026-12-08 continuation — optional Missing argument contract
+
+- `BuildAutomationDispatchParameters` now enforces that `DispatchArgument.Missing` and `Value.Kind() == MissingKind` agree.
+- Missing sentinels are accepted only for optional formal parameters. Required parameters cannot be silently marshaled as omitted arguments.
+- Property Put / Property PutRef assigned-value slots reject the Missing sentinel even if the explicit flag was not set.
+- Regression tests cover inconsistent flag/value pairs, required-parameter omission, property-value omission, and a valid optional Missing argument.
+- Implementation commits: `63caa60a169a0be812dbb88aedb88b24e36ac5b4`, `bb54b893557a36296c62f743a954b1fc61023a44`.
+- Test commit: `789baf9195a6c1ddf7e242547f3fd1172501f313`.
+- CI validation is pending; runner allocation failures in recent runs mean no test result can yet be claimed.
