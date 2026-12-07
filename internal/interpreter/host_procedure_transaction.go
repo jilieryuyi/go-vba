@@ -137,7 +137,6 @@ type hostArgumentTransactionScope struct {
 	rollbackErr error
 	closeSucceeded bool
 	closeErr error
-	closeRetryRegistered bool
 }
 
 func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int, argumentIdentity map[int]string) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
@@ -267,7 +266,6 @@ func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context,
 				} else if retainErr := owner.RetainHostArgumentTransactionCleanup(cleanup); retainErr != nil {
 					err = errors.Join(err, fmt.Errorf("retain partial Host transaction cleanup: %w", retainErr))
 				} else {
-					partialScope.closeRetryRegistered = true
 				}
 			}
 		}
