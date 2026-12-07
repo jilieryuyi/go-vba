@@ -5389,3 +5389,13 @@ Acceptance: clone rollback order is deterministic across composite Array/UDT bou
 - [ ] Execute focused and full Go tests, race detector, vet, and Windows native Automation checks on CI runners.
 
 Acceptance: UDT field replacement preserves assignment atomicity while retaining recoverable cleanup obligations for the displaced value.
+
+## 2026-12-08 continuation — Array element replacement lifecycle
+
+- [x] Verify SetArrayAt retains the replacement before publishing it.
+- [x] Verify a failed Release of the displaced element does not undo the committed element assignment.
+- [x] Verify the displaced lease remains pending and is retried during Array close.
+- [x] Verify the replacement lease is released exactly once.
+- [ ] Execute focused and full Go tests, race detector, vet, and Windows native Automation checks on CI runners.
+
+Acceptance: Array element assignment and UDT field assignment follow the same commit-first, retryable-cleanup ownership contract.
