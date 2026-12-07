@@ -236,3 +236,11 @@ Scope boundary: this batch remains in the VBA runtime and its generic Host/Autom
 - [x] Added an interpreter-level regression test for the full lifecycle: a procedure panics, its ByVal activation cleanup fails, the first `EvaluationContext.Close` retry panics inside Host Release, and a later `Close` completes the retained activation.
 - [x] The test checks that the failed activation remains queued after the panic, the caller-owned reference is still independently released, and the activation reference succeeds exactly once on the subsequent retry.
 - [ ] Test execution remains pending; the GitHub Actions workflow has not yet reported a run for these commits.
+
+
+## Follow-up regression coverage — cleanup batch isolation
+
+- [x] Added a multi-callback teardown test proving a panic in one rejected Host transaction cleanup does not prevent later independent callbacks in the detached batch from running.
+- [x] Verified only the failed callback remains queued; the successful sibling is not invoked again on the next `EvaluationContext.Close`.
+- [x] Added explicit `panic(nil)` coverage for the context cleanup callback boundary, including retry to successful closure.
+- [ ] Execute `go test ./internal/interpreter`, `go test ./...`, `go test -race ./...`, and `go vet ./...` in a Go-enabled environment; no test execution is claimed by these commits.
