@@ -66,3 +66,16 @@ These are regression additions only; no runtime behavior change was made. Tests 
 ## CI observation — StageBatch regressions
 
 - Push workflow `47907397712` for commit `648e6802` completed with failure. Both Go 1.23 jobs expose no steps and no job log URLs. It is not possible to determine from this result whether source commands ran. StageBatch regressions remain unverified.
+
+
+## StageBatch callback re-entry and failed Release recovery
+
+Added:
+- `TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterStageBatch`: an old staged owner's Release callback re-enters StageBatch while the outer batch cleanup owns the cleanup lock. The nested batch replaces the current staged set; displaced owners must be queued and drained on a later RetryCleanup in deterministic reverse order.
+- `TestAutomationOwnedReferenceTransactionStageBatchReleaseFailureIsRetryable`: when releasing a replaced staged owner fails, StageBatch reports a cleanup error, retains the owner, and RetryCleanup completes the release on the next attempt.
+
+Commits:
+- `78848772` — initial StageBatch re-entry and retry coverage.
+- `dd87f145` — corrected re-entry trigger to occur from the active old-owner Release callback, so the test exercises the intended lock/re-entry path.
+
+No source implementation changes were needed based on inspection; execution is still pending.
