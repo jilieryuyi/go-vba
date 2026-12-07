@@ -3,12 +3,12 @@ package govba
 import (
 	"encoding/binary"
 	"encoding/json"
-	"hash/crc32"
-	"fmt"
-	"sync"
 	"errors"
+	"fmt"
+	"hash/crc32"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
