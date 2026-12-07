@@ -1579,11 +1579,20 @@ type atomicHostTransactionCoordinator struct {
 	closeCalls int
 	lastLocations []string
 	lastHandles []any
+	operationCalls int
+	lastOperation runtime.HostArgumentTransactionOperation
 }
 
 type hostTransactionContextKey struct{}
 
 func (c *atomicHostTransactionCoordinator) Identity() string { return "atomic-host-coordinator" }
+func (c *atomicHostTransactionCoordinator) BeginOperation(ctx context.Context, domain string, operation runtime.HostArgumentTransactionOperation, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+	c.operationCalls++
+	operation.Metadata = append([]byte(nil), operation.Metadata...)
+	c.lastOperation = operation
+	return c.Begin(ctx, domain, locations)
+}
+
 func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
 	if domain != "workbook-1" { return nil, fmt.Errorf("unexpected domain %q", domain) }
 	c.contextValues = append(c.contextValues, ctx.Value(hostTransactionContextKey{}))
@@ -4403,6 +4412,79 @@ func TestHostProcedureRetainsPanickingTransactionCloseForContextRetry(t *testing
 	}
 	if coordinator.closeCalls != 2 {
 		t.Fatalf("Close calls = %d, want initial panic plus successful context retry", coordinator.closeCalls)
+	}
+}
+
+
+func TestHostProcedurePassesCallerOperationIdentityToRecoverableCoordinator(t *testing.T) {
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(4)},
+		versions: map[string]uint64{"cell-A1": 1},
+	}
+	location := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:A1"}
+	reference := &atomicHostTransactionReference{coordinator: coordinator, domain: "workbook-1", location: location}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(&ast.Module{
+		Name: "RecoverableOperation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	metadata := []byte("request-version=7;business-key=invoice-42")
+	_, _, err := ctx.InvokePublicProcedureWithHostArgumentsOperationMetadataContext(
+		context.Background(), "operation-2026-00042", metadata, "RecoverableOperation", "Increment",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("recoverable invocation: %v", err)
+	}
+	if coordinator.operationCalls != 1 || coordinator.beginCalls != 1 {
+		t.Fatalf("operation Begin calls = %d, legacy Begin calls = %d, want 1/1", coordinator.operationCalls, coordinator.beginCalls)
+	}
+	got := coordinator.lastOperation
+	if got.OperationID != "operation-2026-00042" {
+		t.Fatalf("operation ID = %q", got.OperationID)
+	}
+	if got.OperationKind != "vba-procedure-call" || got.ModuleName != "recoverableoperation" || got.ProcedureName != "increment" {
+		t.Fatalf("operation descriptor = %+v", got)
+	}
+	if got.Fingerprint == "" || len(got.Fingerprint) != 64 {
+		t.Fatalf("fingerprint = %q, want SHA-256 hex", got.Fingerprint)
+	}
+	if string(got.Metadata) != string(metadata) {
+		t.Fatalf("operation metadata = %q, want %q", got.Metadata, metadata)
+	}
+	metadata[0] = 'X'
+	if got.Metadata[0] == 'X' {
+		t.Fatal("coordinator operation metadata aliases caller memory")
+	}
+}
+
+func TestHostProcedureInvocationFingerprintBindsMetadataAndTargetLocations(t *testing.T) {
+	locations := []runtime.HostArgumentTransactionLocation{
+		{Identity: "cell-A1", Handle: "handle-a"},
+		{Identity: "cell-B2", Handle: "handle-b"},
+	}
+	base := fingerprintHostArgumentInvocation("coordinator", "workbook", "vba-procedure-call", "module", "procedure", locations, []byte("payload-a"))
+	if base == "" {
+		t.Fatal("fingerprint is empty")
+	}
+	same := fingerprintHostArgumentInvocation("coordinator", "workbook", "vba-procedure-call", "module", "procedure", locations, []byte("payload-a"))
+	if same != base {
+		t.Fatalf("same invocation fingerprint changed: %q != %q", same, base)
+	}
+	differentMetadata := fingerprintHostArgumentInvocation("coordinator", "workbook", "vba-procedure-call", "module", "procedure", locations, []byte("payload-b"))
+	if differentMetadata == base {
+		t.Fatal("different canonical metadata produced the same fingerprint")
+	}
+	differentLocation := fingerprintHostArgumentInvocation("coordinator", "workbook", "vba-procedure-call", "module", "procedure", locations[:1], []byte("payload-a"))
+	if differentLocation == base {
+		t.Fatal("different target locations produced the same fingerprint")
 	}
 }
 
