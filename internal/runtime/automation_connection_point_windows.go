@@ -53,6 +53,23 @@ type NativeAutomationConnectionPoint struct {
 	activeSubscriptions int
 }
 
+// NativeAutomationAdviseError retains a cookie returned alongside a failed
+// Advise HRESULT. RetryCleanup must run in the source apartment.
+type NativeAutomationAdviseError struct {
+	Cause error
+	Subscription *NativeAutomationEventSubscription
+}
+
+func (err *NativeAutomationAdviseError) Error() string {
+	if err == nil { return "<nil>" }
+	return fmt.Sprintf("%v (failed Advise returned a cleanup cookie)", err.Cause)
+}
+func (err *NativeAutomationAdviseError) Unwrap() error { if err == nil { return nil }; return err.Cause }
+func (err *NativeAutomationAdviseError) RetryCleanup() error {
+	if err == nil || err.Subscription == nil { return nil }
+	return err.Subscription.Unadvise()
+}
+
 // NativeAutomationEventSubscription owns one successful Advise cookie.
 // The connection point keeps its sink alive until Unadvise succeeds.
 type NativeAutomationEventSubscription struct {
@@ -69,27 +86,45 @@ func findNativeAutomationConnectionPoint(source *NativeAutomationInterfaceRefere
 	if source == nil { return nil, errors.New("nil COM event source reference") }
 	container, err := source.QueryInterface(NativeAutomationIIDConnectionPointContainer)
 	if err != nil { return nil, fmt.Errorf("query IConnectionPointContainer: %w", err) }
-	defer func() { _ = container.Close() }()
 	pointer := container.Pointer()
-	if pointer == 0 { return nil, errors.New("IConnectionPointContainer reference is closed") }
+	if pointer == 0 {
+		return nil, errors.Join(errors.New("IConnectionPointContainer reference is closed"), container.Close())
+	}
 	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	if vtable == 0 { return nil, errors.New("IConnectionPointContainer vtable is NULL") }
+	if vtable == 0 {
+		return nil, errors.Join(errors.New("IConnectionPointContainer vtable is NULL"), container.Close())
+	}
 	// IConnectionPointContainer: IUnknown[0..2], EnumConnectionPoints[3],
 	// FindConnectionPoint[4].
 	find := *(*uintptr)(unsafe.Pointer(vtable + 4*unsafe.Sizeof(uintptr(0))))
-	if find == 0 { return nil, errors.New("IConnectionPointContainer::FindConnectionPoint entry is NULL") }
+	if find == 0 {
+		return nil, errors.Join(errors.New("IConnectionPointContainer::FindConnectionPoint entry is NULL"), container.Close())
+	}
 	iid := nativeCOMGUID(outgoingIID)
 	var result uintptr
 	hr := nativeCOMFindConnectionPointCall(find, pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result)))
 	runtime.KeepAlive(source)
 	runtime.KeepAlive(container)
 	runtime.KeepAlive(iid)
+	var operationErr error
 	if int32(uint32(hr)) < 0 {
-		cause := fmt.Errorf("IConnectionPointContainer::FindConnectionPoint failed: HRESULT %#x", uint32(hr))
-		if result != 0 { return nil, cleanupNativeAutomationReferenceAfterFailure(result, cause) }
-		return nil, cause
+		operationErr = fmt.Errorf("IConnectionPointContainer::FindConnectionPoint failed: HRESULT %#x", uint32(hr))
+	} else if result == 0 {
+		operationErr = errors.New("FindConnectionPoint succeeded with NULL IConnectionPoint")
 	}
-	if result == 0 { return nil, errors.New("FindConnectionPoint succeeded with NULL IConnectionPoint") }
+	closeErr := container.Close()
+	if operationErr != nil {
+		if result != 0 { operationErr = errors.Join(operationErr, releaseNativeAutomationInterface(result)) }
+		return nil, errors.Join(operationErr, closeErr)
+	}
+	if closeErr != nil {
+		var cleanup AutomationResourceScope
+		_, ownContainerErr := cleanup.Own(container.Close)
+		if ownContainerErr != nil { closeErr = errors.Join(closeErr, ownContainerErr) }
+		_, ownPointErr := cleanup.Own(func() error { return releaseNativeAutomationInterface(result) })
+		if ownPointErr != nil { closeErr = errors.Join(closeErr, ownPointErr) }
+		return nil, &NativeAutomationReferenceCleanupError{Cause: closeErr, Cleanup: &cleanup}
+	}
 	return &NativeAutomationConnectionPoint{pointer: result}, nil
 }
 
@@ -150,8 +185,15 @@ func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutom
 	runtime.KeepAlive(point)
 	runtime.KeepAlive(sink)
 	if int32(uint32(hr)) < 0 {
+		cause := fmt.Errorf("IConnectionPoint::Advise failed: HRESULT %#x", uint32(hr))
+		if cookie != 0 {
+			return nil, &NativeAutomationAdviseError{
+				Cause: cause,
+				Subscription: &NativeAutomationEventSubscription{connectionPoint: point, cookie: cookie},
+			}
+		}
 		rollbackReservation()
-		return nil, fmt.Errorf("IConnectionPoint::Advise failed: HRESULT %#x", uint32(hr))
+		return nil, cause
 	}
 	if cookie == 0 { rollbackReservation(); return nil, errors.New("IConnectionPoint::Advise succeeded with zero cookie") }
 	return &NativeAutomationEventSubscription{connectionPoint: point, cookie: cookie}, nil
