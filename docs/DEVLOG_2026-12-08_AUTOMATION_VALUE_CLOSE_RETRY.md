@@ -55,3 +55,6 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added `TestAutomationValueToVariantRollsBackEarlierNestedByRefSnapshotsOnLaterFailure` and `TestAutomationValueToVariantTransfersNestedByRefSnapshotsOnSuccess`.
 - Commits: implementation `b0edba4cc280dd9d56dec0b50b70e190c54361fd`; tests `8ad28f3793b90e7ea4fb8c7b1ce16d16dc1b8a57`.
 - No local Go execution; compile, gofmt, focused/full tests, race, vet, and Windows Automation remain unverified.
+
+- Added `TestAutomationValueToVariantRetainsNestedByRefRollbackFailure`: a later array conversion error triggers rollback, the nested snapshot Release fails once, the originating reference cell retains the obligation, and `RetryCleanup` succeeds without repeating completed releases.
+- Test commit: `42298b2e522c0ee18b5c0e9c5cd6b9afd6b39fde`.
