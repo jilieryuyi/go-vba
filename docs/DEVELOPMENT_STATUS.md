@@ -15582,3 +15582,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 开发计划当前登记 **1353 / 2188** 项已完成，清单完成率 **61.84%**。该比例仅表示计划勾选率，不代表 VBA 语言或 Office 对象模型兼容率。
 - 本批次完成 4 项计划任务：克隆提供者 Panic 转错误、原始 error cause 保留、失败回滚资源可重试、Begin 快照 pin 平衡；验证任务仍未完成。
 - GitHub Actions run `47864618089` 的 Go 与 Windows Automation 两个 Job 均失败，仍无 steps 和 logs。不能据此判断源代码编译失败，也不能宣称测试通过。
+
+
+## 2026-12-08 continuation — Rollback Release panic containment
+
+- Updated `CloneOwnedAutomationValue` to execute immediate rollback Close callbacks through `runAutomationResourceCleanup`. This converts a Release panic to `ErrAutomationResourceCleanupPanicked` while preserving an error-valued panic cause.
+- The same protection now covers cleanup of malformed partial clone results that implement `Close` but not the full ownership interface.
+- Added `TestCloneOwnedAutomationValueRetainsRollbackReleasePanicForRetry`: later clone panic plus earlier rollback Release panic; both causes remain discoverable; pending cleanup retries successfully and is idempotent.
+- Production commit: `863d1d81`; test commits: `14219c7d`, `404d4e1f`, `5462ce8b`, `e8ccd66c`.
+- No local Go toolchain execution. CI verification is pending; do not claim tests passed.
