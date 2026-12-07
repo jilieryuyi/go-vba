@@ -51,3 +51,8 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 - Identity and lifecycle callbacks now use an explicit completion flag, so panic(nil) cannot be mistaken for a normal return even under legacy panicnil behavior.
 - Added nil-identity-panic regression coverage.
 - Commits: 3403672397df0f3e0ab7cdb943fe78890617253d, 9a9123b760cf94d2d24341fd521757938a74ca73.
+
+## Latest CI retry
+
+- Run 47870002778 attempt 2 was requested after the first attempt failed before runner allocation.
+- At handoff time, both Linux and Windows jobs are queued with no runner assigned; no test result exists yet.
