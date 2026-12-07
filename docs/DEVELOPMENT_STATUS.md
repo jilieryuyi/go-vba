@@ -15994,3 +15994,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Code/test run `47911472361` reports both Go 1.23 jobs failed with `runner_id=0` and zero steps.
 - There is no compiler output or test log; the new regression remains unverified, not failed at source level.
 - Documentation run `47911559967` was queued when inspected.
+
+
+## 2026-12-08 continuation — multi-level dependency graph
+
+- Added `TestAutomationResourceScopeMultiLevelDependenciesBlockDescendantsAndRetry` in `internal/runtime/automation_resources_dependency_test.go`.
+- Covers a root → middle → leaf chain plus an independent resource. A transient root failure must leave descendants untouched while independent cleanup proceeds; retry must release the chain in prerequisite order.
+- Test commit: `f6caa7a52e595823f83fd2c4abc6962c4f08af83`.
+- Validation is pending; CI runner allocation has prevented source-level test logs in recent runs.
