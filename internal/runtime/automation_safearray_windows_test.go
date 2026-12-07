@@ -1378,3 +1378,69 @@ func TestNativeAutomationSafeArrayPanickedElementClearsBeforeDeferredDestroy(t *
 		t.Fatalf("pending cleanup scopes=%d, want 0", len(array.pendingScopes))
 	}
 }
+
+
+func TestNativeAutomationSafeArrayElementClearsTemporaryBeforeDeferredDestroyFailure(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	array := &NativeAutomationSafeArray{pointer: 0x778899}
+	var clearCalls, destroyCalls int
+	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout.vt = uint16(AutomationVTI4)
+		binary.LittleEndian.PutUint32(layout.unionBytes()[:4], 7)
+		if err := array.Close(); !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
+			t.Fatalf("reentrant Close error=%v, want cleanup-in-progress", err)
+		}
+		return 0
+	}
+	variantClearCall = func(pointer uintptr) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		if layout.vt != uint16(AutomationVTI4) {
+			t.Fatalf("temporary VARTYPE=%#x, want VT_I4", layout.vt)
+		}
+		*layout = nativeVARIANTARGLayout{}
+		return 0
+	}
+	safeArrayDestroyCall = func(uintptr) uintptr {
+		destroyCalls++
+		if destroyCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		return 0
+	}
+
+	value, err := array.Element(0)
+	if err == nil || !strings.Contains(err.Error(), "SafeArrayDestroy failed") {
+		t.Fatalf("Element error=%v, want deferred SafeArrayDestroy failure", err)
+	}
+	if value.VARTYPE != AutomationVTI4 || value.Value != int32(7) {
+		t.Fatalf("decoded value=%#v, want VT_I4(7)", value)
+	}
+	if clearCalls != 1 || destroyCalls != 1 {
+		t.Fatalf("initial cleanup counts: VariantClear=%d SafeArrayDestroy=%d, want 1 and 1", clearCalls, destroyCalls)
+	}
+	if array.pointer != 0x778899 || array.closed || array.activeReads != 0 {
+		t.Fatalf("state after failed destroy: pointer=%#x closed=%v activeReads=%d", array.pointer, array.closed, array.activeReads)
+	}
+	if err := array.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if clearCalls != 1 || destroyCalls != 2 || array.pointer != 0 || !array.closed {
+		t.Fatalf("final cleanup counts/state: clear=%d destroy=%d pointer=%#x closed=%v", clearCalls, destroyCalls, array.pointer, array.closed)
+	}
+}
