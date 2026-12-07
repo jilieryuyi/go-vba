@@ -102,23 +102,23 @@ func validateHostArgumentTransactionResolution(
 	switch resolution.State {
 	case HostArgumentTransactionResolutionPrepared:
 		if resolution.CommitDecisionRecorded {
-			return fmt.Errorf("%w: Prepared resolution cannot record a commit decision", ErrInvalidHostArgumentTransactionState)
+			return fmt.Errorf("%w: %w: Prepared resolution cannot record a commit decision", ErrInvalidHostArgumentTransaction, ErrInvalidHostArgumentTransactionState)
 		}
 	case HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted:
 		if !resolution.CommitDecisionRecorded {
-			return fmt.Errorf("%w: %s resolution must record the commit decision", ErrInvalidHostArgumentTransactionState, resolution.State)
+			return fmt.Errorf("%w: %w: %s resolution must record the commit decision", ErrInvalidHostArgumentTransaction, ErrInvalidHostArgumentTransactionState, resolution.State)
 		}
 	case HostArgumentTransactionResolutionAborted:
 		if resolution.CommitDecisionRecorded ||
 			strings.TrimSpace(resolution.AbortEvidenceAuthority) == "" ||
 			strings.TrimSpace(resolution.AbortEvidenceReference) == "" {
-			return fmt.Errorf("%w: Aborted resolution requires authoritative evidence and no commit decision", ErrInvalidHostArgumentTransactionState)
+			return fmt.Errorf("%w: %w: Aborted resolution requires authoritative evidence and no commit decision", ErrInvalidHostArgumentTransaction, ErrInvalidHostArgumentTransactionState)
 		}
 	case HostArgumentTransactionResolutionUnknown:
 		// Unknown may follow either a pre-decision failure or a durable
 		// CommitDecided record. The monotonic decision bit must be preserved.
 	default:
-		return fmt.Errorf("%w: recovery returned invalid state %q", ErrInvalidHostArgumentTransactionState, resolution.State)
+		return fmt.Errorf("%w: %w: recovery returned invalid state %q", ErrInvalidHostArgumentTransaction, ErrInvalidHostArgumentTransactionState, resolution.State)
 	}
 	return nil
 }
