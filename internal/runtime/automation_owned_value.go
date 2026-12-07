@@ -16,6 +16,7 @@ type AutomationOwnedValue struct {
 	resources []*AutomationResource
 	closed bool
 	closing bool
+	closeRequested bool
 	activeSnapshots int
 	cleanupPending bool
 	pendingCleanup []*AutomationResourceScope
@@ -234,7 +235,12 @@ func (owned *AutomationOwnedValue) RetryPendingCleanup() error {
 	owned.mu.Lock()
 	owned.pendingCleanup = append(failed, owned.pendingCleanup...)
 	owned.closing = false
+	closeRequested := owned.closeRequested
+	owned.closeRequested = false
 	owned.mu.Unlock()
+	if closeRequested {
+		result = errors.Join(result, owned.Close())
+	}
 	return result
 }
 
@@ -246,9 +252,10 @@ func (owned *AutomationOwnedValue) Close() error {
 	}
 	owned.mu.Lock()
 	if owned.closing {
-		// A Release callback may recursively close its owner. Treat that
-		// recursive request as already in progress rather than waiting on
-		// the callback that is currently executing.
+		// Do not wait here: the active cleanup may be executing this very
+		// callback. Remember the request so a concurrent Close is not lost;
+		// the active cleanup drains it after leaving the callback.
+		owned.closeRequested = true
 		owned.mu.Unlock()
 		return nil
 	}
@@ -286,7 +293,12 @@ func (owned *AutomationOwnedValue) Close() error {
 	owned.mu.Lock()
 	owned.pendingCleanup = append(failed, owned.pendingCleanup...)
 	owned.closing = false
+	closeRequested := owned.closeRequested
+	owned.closeRequested = false
 	owned.mu.Unlock()
+	if closeRequested {
+		result = errors.Join(result, owned.Close())
+	}
 	return result
 }
 
@@ -325,7 +337,12 @@ func (owned *AutomationOwnedValue) finishSnapshot() error {
 	owned.mu.Lock()
 	owned.pendingCleanup = append(failed, owned.pendingCleanup...)
 	owned.closing = false
+	closeRequested := owned.closeRequested
+	owned.closeRequested = false
 	owned.mu.Unlock()
+	if closeRequested {
+		result = errors.Join(result, owned.Close())
+	}
 	return result
 }
 
