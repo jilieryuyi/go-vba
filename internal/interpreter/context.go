@@ -4758,7 +4758,10 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 				if skipFault {
 					return runRemaining(cursor)
 				}
-				return processElement(element, cursor)
+				if retryErr := processElement(element, cursor); retryErr != nil {
+					return retryErr
+				}
+				return runRemaining(cursor)
 			})
 			return assignErr
 		}
