@@ -1,3 +1,12 @@
+## Next handoff — For Each Nothing assignment
+
+- `assignForEachValue` now selects `SetAssignment` for both `runtime.ObjectKind` and `runtime.NothingKind`; scalar values continue to use `LetAssignment`.
+- Added direct tests in `internal/interpreter/foreach_assignment_test.go` for both object and Nothing assignment.
+- Commits: runtime `bfac4f03`; tests `23554b09`; devlog `30ddf051`.
+- No local Go test result is claimed. Check latest Actions run and ensure jobs actually start before treating this slice as validated.
+
+---
+
 ## Latest CI observation — For Each recovery
 
 - Run `47740476046` has both Go 1.23 jobs failed with no steps or logs. No source compilation or test execution was observed.
