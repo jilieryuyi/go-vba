@@ -79,3 +79,8 @@ Commits:
 - `dd87f145` — corrected re-entry trigger to occur from the active old-owner Release callback, so the test exercises the intended lock/re-entry path.
 
 No source implementation changes were needed based on inspection; execution is still pending.
+
+
+## CI observation — StageBatch re-entry and retry
+
+- Push workflow `47907916067` for `dd87f145` completed with failure. Both Go 1.23 jobs expose no steps and no job log URLs. The result does not establish whether Go commands ran; new tests remain unverified.
