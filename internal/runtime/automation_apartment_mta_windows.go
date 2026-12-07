@@ -92,6 +92,39 @@ func (apartment *NativeAutomationMTA) WithResourceScope(fn func(*AutomationResou
         return fn(scope)
     })
 }
+// WithDispatchReference acquires and uses one owned IDispatch reference entirely
+// inside this MTA. acquire must return a wrapper owning exactly one reference;
+// it is called on the apartment thread, as is the callback and the final Release.
+// This avoids transferring raw interface pointers or Go wrappers between
+// apartments. Cross-apartment acquisition still requires COM marshaling.
+func (apartment *NativeAutomationMTA) WithDispatchReference(
+	acquire func() (*NativeAutomationDispatchReference, error),
+	fn func(*NativeAutomationDispatchReference) error,
+) error {
+	if acquire == nil {
+		return errors.New("nil IDispatch reference acquisition callback")
+	}
+	if fn == nil {
+		return errors.New("nil IDispatch reference callback")
+	}
+	return apartment.WithResourceScope(func(scope *AutomationResourceScope) error {
+		reference, err := acquire()
+		if err != nil {
+			if reference != nil {
+				err = errors.Join(err, reference.Close())
+			}
+			return err
+		}
+		if reference == nil {
+			return errors.New("IDispatch acquisition returned a nil reference")
+		}
+		if err := reference.Register(scope); err != nil {
+			return err
+		}
+		return fn(reference)
+	})
+}
+
 // Close stops accepting work, drains queued tasks, and calls CoUninitialize
 // on the same OS thread that called CoInitializeEx. It is safe to call twice.
 func (apartment *NativeAutomationMTA) Close() error {
