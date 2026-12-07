@@ -315,17 +315,8 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 			return fmt.Errorf("%w: checksum mismatch at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
 		}
 		var event hostArgumentTransactionRegistryWALEvent
-		decoder := json.NewDecoder(bytes.NewReader(payload))
-		decoder.DisallowUnknownFields()
-		decoderErr := decoder.Decode(&event)
-		if decoderErr == nil {
-			var trailing any
-			if err := decoder.Decode(&trailing); err != io.EOF {
-				decoderErr = fmt.Errorf("trailing JSON value")
-			}
-		}
-		if decoderErr != nil {
-			return fmt.Errorf("%w: decode event at offset %d: %v", ErrHostArgumentTransactionWALCorrupt, offset, decoderErr)
+		if err := decodeSingleWALSnapshotJSON(payload, &event); err != nil {
+			return fmt.Errorf("%w: decode event at offset %d: %v", ErrHostArgumentTransactionWALCorrupt, offset, err)
 		}
 		if event.Version != hostArgumentTransactionRegistryWALVersion {
 			return fmt.Errorf("%w: unexpected version at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
