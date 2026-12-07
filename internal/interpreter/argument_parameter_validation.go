@@ -18,13 +18,15 @@ func validateProcedureParameters(parameters []*ast.Parameter, allowParamArray bo
 		if parameter == nil {
 			return 0, -1, fmt.Errorf("%w: nil parameter at position %d", ErrUnsupportedArgument, i+1)
 		}
-		nameKey := strings.ToLower(strings.TrimSpace(parameter.Name))
-		if nameKey != "" {
-			if _, exists := seenNames[nameKey]; exists {
-				return 0, -1, fmt.Errorf("%w: duplicate parameter name %q", ErrUnsupportedArgument, parameter.Name)
-			}
-			seenNames[nameKey] = struct{}{}
+		name := strings.TrimSpace(parameter.Name)
+		if name == "" {
+			return 0, -1, fmt.Errorf("%w: parameter %d has an empty name", ErrUnsupportedArgument, i+1)
 		}
+		nameKey := strings.ToLower(name)
+		if _, exists := seenNames[nameKey]; exists {
+			return 0, -1, fmt.Errorf("%w: duplicate parameter name %q", ErrUnsupportedArgument, parameter.Name)
+		}
+		seenNames[nameKey] = struct{}{}
 		if parameter.ParamArray {
 			if !allowParamArray || optionalSeen || paramArrayIndex >= 0 ||
 				i != len(parameters)-1 || parameter.Optional || parameter.Default != nil ||
