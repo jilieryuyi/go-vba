@@ -1,0 +1,289 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"errors"
+	"fmt"
+	"runtime"
+	"sync"
+	"syscall"
+	"unsafe"
+)
+
+var (
+	nativeCOMFindConnectionPointCall = func(function, container, iid, result uintptr) uintptr {
+		hr, _, _ := syscall.SyscallN(function, container, iid, result)
+		return hr
+	}
+	nativeCOMAdviseCall = func(function, connectionPoint, sink, cookieOut uintptr) uintptr {
+		hr, _, _ := syscall.SyscallN(function, connectionPoint, sink, cookieOut)
+		return hr
+	}
+	nativeCOMUnadviseCall = func(function, connectionPoint, cookie uintptr) uintptr {
+		hr, _, _ := syscall.SyscallN(function, connectionPoint, cookie)
+		return hr
+	}
+)
+
+var (
+	NativeAutomationIIDConnectionPointContainer = NativeAutomationInterfaceID{
+		Data1: 0xB196B284, Data2: 0xBAB4, Data3: 0x101A,
+		Data4: [8]byte{0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07},
+	}
+	NativeAutomationIIDConnectionPoint = NativeAutomationInterfaceID{
+		Data1: 0xB196B286, Data2: 0xBAB4, Data3: 0x101A,
+		Data4: [8]byte{0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07},
+	}
+)
+
+var (
+	ErrNativeAutomationConnectionPointClosed = errors.New("COM connection point is closed")
+	ErrNativeAutomationConnectionPointHasSubscriptions = errors.New("COM connection point still has active event subscriptions")
+	ErrNativeAutomationEventSubscriptionClosed = errors.New("COM event subscription is closed")
+)
+
+// NativeAutomationConnectionPoint owns an IConnectionPoint reference.
+// All native methods and Close must run in an apartment permitted by COM.
+type NativeAutomationConnectionPoint struct {
+	mu sync.Mutex
+	pointer uintptr
+	closed bool
+	closing bool
+	activeSubscriptions int
+}
+
+// NativeAutomationEventSubscription owns one successful Advise cookie.
+// The connection point keeps its sink alive until Unadvise succeeds.
+type NativeAutomationEventSubscription struct {
+	mu sync.Mutex
+	connectionPoint *NativeAutomationConnectionPoint
+	cookie uint32
+	closed bool
+	unadvising bool
+}
+
+// FindConnectionPoint queries IConnectionPointContainer and requests the
+// outgoing event IID. The returned connection point owns its COM reference.
+func findNativeAutomationConnectionPoint(source *NativeAutomationInterfaceReference, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
+	if source == nil { return nil, errors.New("nil COM event source reference") }
+	container, err := source.QueryInterface(NativeAutomationIIDConnectionPointContainer)
+	if err != nil { return nil, fmt.Errorf("query IConnectionPointContainer: %w", err) }
+	defer func() { _ = container.Close() }()
+	pointer := container.Pointer()
+	if pointer == 0 { return nil, errors.New("IConnectionPointContainer reference is closed") }
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	if vtable == 0 { return nil, errors.New("IConnectionPointContainer vtable is NULL") }
+	// IConnectionPointContainer: IUnknown[0..2], EnumConnectionPoints[3],
+	// FindConnectionPoint[4].
+	find := *(*uintptr)(unsafe.Pointer(vtable + 4*unsafe.Sizeof(uintptr(0))))
+	if find == 0 { return nil, errors.New("IConnectionPointContainer::FindConnectionPoint entry is NULL") }
+	iid := nativeCOMGUID(outgoingIID)
+	var result uintptr
+	hr := nativeCOMFindConnectionPointCall(find, pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result)))
+	runtime.KeepAlive(source)
+	runtime.KeepAlive(container)
+	runtime.KeepAlive(iid)
+	if int32(uint32(hr)) < 0 {
+		cause := fmt.Errorf("IConnectionPointContainer::FindConnectionPoint failed: HRESULT %#x", uint32(hr))
+		if result != 0 { return nil, cleanupNativeAutomationReferenceAfterFailure(result, cause) }
+		return nil, cause
+	}
+	if result == 0 { return nil, errors.New("FindConnectionPoint succeeded with NULL IConnectionPoint") }
+	return &NativeAutomationConnectionPoint{pointer: result}, nil
+}
+
+// FindConnectionPoint runs lookup on this STA.
+func (apartment *NativeAutomationSTA) FindConnectionPoint(source *NativeAutomationInterfaceReference, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
+	if apartment == nil { return nil, errors.New("nil source STA") }
+	var result *NativeAutomationConnectionPoint
+	err := apartment.Do(func() error {
+		var err error
+		result, err = findNativeAutomationConnectionPoint(source, outgoingIID)
+		return err
+	})
+	if err != nil { return nil, err }
+	return result, nil
+}
+
+// FindConnectionPoint runs lookup on this MTA.
+func (apartment *NativeAutomationMTA) FindConnectionPoint(source *NativeAutomationInterfaceReference, outgoingIID NativeAutomationInterfaceID) (*NativeAutomationConnectionPoint, error) {
+	if apartment == nil { return nil, errors.New("nil source MTA") }
+	var result *NativeAutomationConnectionPoint
+	err := apartment.Do(func() error {
+		var err error
+		result, err = findNativeAutomationConnectionPoint(source, outgoingIID)
+		return err
+	})
+	if err != nil { return nil, err }
+	return result, nil
+}
+
+// Advise registers sink for the outgoing event interface. COM takes its own
+// reference to sink when Advise succeeds; the caller retains its initial ref.
+func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutomationEventSubscription, error) {
+	if point == nil { return nil, errors.New("nil IConnectionPoint") }
+	if sink == 0 { return nil, errors.New("nil COM event sink") }
+	point.mu.Lock()
+	if point.closed || point.closing || point.pointer == 0 {
+		point.mu.Unlock()
+		return nil, ErrNativeAutomationConnectionPointClosed
+	}
+	pointer := point.pointer
+	point.mu.Unlock()
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	if vtable == 0 { return nil, errors.New("IConnectionPoint vtable is NULL") }
+	// IConnectionPoint: IUnknown[0..2], GetConnectionInterface[3],
+	// GetConnectionPointContainer[4], Advise[5], Unadvise[6].
+	advise := *(*uintptr)(unsafe.Pointer(vtable + 5*unsafe.Sizeof(uintptr(0))))
+	if advise == 0 { return nil, errors.New("IConnectionPoint::Advise entry is NULL") }
+	var cookie uint32
+	hr := nativeCOMAdviseCall(advise, pointer, sink, uintptr(unsafe.Pointer(&cookie)))
+	runtime.KeepAlive(point)
+	runtime.KeepAlive(sink)
+	if int32(uint32(hr)) < 0 {
+		return nil, fmt.Errorf("IConnectionPoint::Advise failed: HRESULT %#x", uint32(hr))
+	}
+	if cookie == 0 { return nil, errors.New("IConnectionPoint::Advise succeeded with zero cookie") }
+	point.mu.Lock()
+	if point.closed || point.closing || point.pointer != pointer {
+		point.mu.Unlock()
+		// The connection point was closed concurrently after native Advise.
+		// Preserve the cookie in a subscription so the caller can still unadvise.
+		return &NativeAutomationEventSubscription{connectionPoint: point, cookie: cookie}, ErrNativeAutomationConnectionPointClosed
+	}
+	point.activeSubscriptions++
+	point.mu.Unlock()
+	return &NativeAutomationEventSubscription{connectionPoint: point, cookie: cookie}, nil
+}
+
+// Unadvise removes the event sink. A failing HRESULT leaves the cookie active
+// so the same operation can be retried without losing the COM ownership edge.
+func (subscription *NativeAutomationEventSubscription) Unadvise() error {
+	if subscription == nil { return nil }
+	subscription.mu.Lock()
+	if subscription.closed {
+		subscription.mu.Unlock()
+		return nil
+	}
+	if subscription.unadvising {
+		subscription.mu.Unlock()
+		return errors.New("COM event subscription Unadvise is already in progress")
+	}
+	point := subscription.connectionPoint
+	cookie := subscription.cookie
+	if point == nil || cookie == 0 {
+		subscription.closed = true
+		subscription.mu.Unlock()
+		return nil
+	}
+	subscription.unadvising = true
+	subscription.mu.Unlock()
+
+	point.mu.Lock()
+	if point.closed || point.closing || point.pointer == 0 {
+		point.mu.Unlock()
+		subscription.mu.Lock()
+		subscription.unadvising = false
+		subscription.mu.Unlock()
+		return ErrNativeAutomationConnectionPointClosed
+	}
+	pointer := point.pointer
+	point.mu.Unlock()
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	if vtable == 0 {
+		subscription.mu.Lock()
+		subscription.unadvising = false
+		subscription.mu.Unlock()
+		return errors.New("IConnectionPoint vtable is NULL")
+	}
+	unadvise := *(*uintptr)(unsafe.Pointer(vtable + 6*unsafe.Sizeof(uintptr(0))))
+	if unadvise == 0 {
+		subscription.mu.Lock()
+		subscription.unadvising = false
+		subscription.mu.Unlock()
+		return errors.New("IConnectionPoint::Unadvise entry is NULL")
+	}
+	hr := nativeCOMUnadviseCall(unadvise, pointer, uintptr(cookie))
+	runtime.KeepAlive(subscription)
+	if int32(uint32(hr)) < 0 {
+		subscription.mu.Lock()
+		subscription.unadvising = false
+		subscription.mu.Unlock()
+		return fmt.Errorf("IConnectionPoint::Unadvise failed: HRESULT %#x", uint32(hr))
+	}
+	point.mu.Lock()
+	if point.activeSubscriptions > 0 { point.activeSubscriptions-- }
+	point.mu.Unlock()
+	subscription.mu.Lock()
+	subscription.closed = true
+	subscription.cookie = 0
+	subscription.connectionPoint = nil
+	subscription.unadvising = false
+	subscription.mu.Unlock()
+	return nil
+}
+
+// Close is an alias for Unadvise.
+func (subscription *NativeAutomationEventSubscription) Close() error {
+	return subscription.Unadvise()
+}
+
+// Cookie returns the current Advise cookie, or zero after successful Unadvise.
+func (subscription *NativeAutomationEventSubscription) Cookie() uint32 {
+	if subscription == nil { return 0 }
+	subscription.mu.Lock()
+	defer subscription.mu.Unlock()
+	return subscription.cookie
+}
+
+// Close releases the connection point reference after every subscription has
+// been removed. It is retryable when the native Release call fails.
+func (point *NativeAutomationConnectionPoint) Close() error {
+	if point == nil { return nil }
+	point.mu.Lock()
+	if point.closed { point.mu.Unlock(); return nil }
+	if point.activeSubscriptions != 0 {
+		point.mu.Unlock()
+		return ErrNativeAutomationConnectionPointHasSubscriptions
+	}
+	if point.closing { point.mu.Unlock(); return errors.New("IConnectionPoint Close is already in progress") }
+	pointer := point.pointer
+	if pointer == 0 { point.closed = true; point.mu.Unlock(); return nil }
+	point.closing = true
+	point.mu.Unlock()
+	err := releaseNativeAutomationInterface(pointer)
+	point.mu.Lock()
+	if err == nil {
+		point.pointer = 0
+		point.closed = true
+	}
+	point.closing = false
+	point.mu.Unlock()
+	runtime.KeepAlive(point)
+	return err
+}
+
+// CloseConnectionPoint closes the reference on this STA.
+func (apartment *NativeAutomationSTA) CloseConnectionPoint(point *NativeAutomationConnectionPoint) error {
+	if apartment == nil { return errors.New("nil source STA") }
+	return apartment.Do(func() error { return point.Close() })
+}
+
+// CloseConnectionPoint closes the reference on this MTA.
+func (apartment *NativeAutomationMTA) CloseConnectionPoint(point *NativeAutomationConnectionPoint) error {
+	if apartment == nil { return errors.New("nil source MTA") }
+	return apartment.Do(func() error { return point.Close() })
+}
+
+// UnadviseEventSubscription removes a sink on this STA.
+func (apartment *NativeAutomationSTA) UnadviseEventSubscription(subscription *NativeAutomationEventSubscription) error {
+	if apartment == nil { return errors.New("nil source STA") }
+	return apartment.Do(func() error { return subscription.Unadvise() })
+}
+
+// UnadviseEventSubscription removes a sink on this MTA.
+func (apartment *NativeAutomationMTA) UnadviseEventSubscription(subscription *NativeAutomationEventSubscription) error {
+	if apartment == nil { return errors.New("nil source MTA") }
+	return apartment.Do(func() error { return subscription.Unadvise() })
+}
