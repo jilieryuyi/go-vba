@@ -23,3 +23,8 @@ The regression is committed, but it has not been executed in this session. No cl
 ## Next
 
 Run the focused interpreter test and full Go 1.23 suite on a usable Linux runner, then add the corresponding native Windows verification. If the regression exposes a failure, fix the continuation ownership at the narrowest interpreter boundary and preserve the existing enumerator rather than restarting it.
+
+
+## Follow-up correction
+
+Commit `72476e49` corrects the Go test fixture's escaped newline sequences. The test now passes actual line breaks to the VBA source parser. The earlier failed Actions run was triggered by the pre-correction commit and is not evidence about this corrected revision. A fresh workflow run was not yet visible when this record was updated.
