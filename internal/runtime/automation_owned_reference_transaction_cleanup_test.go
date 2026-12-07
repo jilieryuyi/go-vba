@@ -486,3 +486,96 @@ func TestAutomationOwnedReferenceTransactionStageBatchReleaseFailureIsRetryable(
 		t.Fatalf("Close cell: %v", err)
 	}
 }
+
+
+type stageBatchRollbackFailureReference struct {
+	closeDuringRetryReference
+}
+
+func (reference *stageBatchRollbackFailureReference) CloneAutomationObjectReference() (Object, error) {
+	return nil, errors.New("injected nested clone failure")
+}
+
+func TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup(t *testing.T) {
+	var mu sync.Mutex
+	ownerReleaseAttempts := 0
+	rollbackReleaseAttempts := 0
+	ownerValue := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+		onClose: func() error {
+			mu.Lock()
+			defer mu.Unlock()
+			ownerReleaseAttempts++
+			if ownerReleaseAttempts == 1 {
+				return errors.New("injected staged candidate cleanup failure")
+			}
+			return nil
+		},
+	}}
+	rollbackValue := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+				onClose: func() error {
+					mu.Lock()
+					defer mu.Unlock()
+					rollbackReleaseAttempts++
+					if rollbackReleaseAttempts == 1 {
+						return errors.New("injected clone rollback Release failure")
+					}
+					return nil
+				},
+			}},
+			{VARTYPE: AutomationVTUnknown, Value: &stageBatchRollbackFailureReference{}},
+		},
+	}
+	cellA, err := NewAutomationOwnedReferenceCell("com/transaction/mixed-cleanup/a", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cellB, err := NewAutomationOwnedReferenceCell("com/transaction/mixed-cleanup/b", AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: ownerValue,
+		cellB: rollbackValue,
+	})
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) {
+		t.Fatalf("StageBatch error = %v, want nested AutomationCloneError", err)
+	}
+	mu.Lock()
+	ownerAfterStage, rollbackAfterStage := ownerReleaseAttempts, rollbackReleaseAttempts
+	mu.Unlock()
+	if ownerAfterStage != 1 || rollbackAfterStage != 1 {
+		t.Fatalf("first cleanup attempts = owner:%d rollback:%d, want 1 each", ownerAfterStage, rollbackAfterStage)
+	}
+
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup mixed clone rollback and candidate owner: %v", err)
+	}
+	mu.Lock()
+	ownerFinal, rollbackFinal := ownerReleaseAttempts, rollbackReleaseAttempts
+	mu.Unlock()
+	if ownerFinal != 2 || rollbackFinal != 2 {
+		t.Fatalf("final cleanup attempts = owner:%d rollback:%d, want 2 each (one failure + one retry)", ownerFinal, rollbackFinal)
+	}
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || complete {
+		t.Fatalf("status after retry = (%v, %v), want (active, false)", state, complete)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if err := cellA.Close(); err != nil {
+		t.Fatalf("Close cell A: %v", err)
+	}
+	if err := cellB.Close(); err != nil {
+		t.Fatalf("Close cell B: %v", err)
+	}
+}
