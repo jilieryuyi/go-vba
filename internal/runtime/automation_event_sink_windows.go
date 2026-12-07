@@ -30,6 +30,7 @@ const (
 	nativeCOMMemCommitReserve = 0x3000
 	nativeCOMPageReadWrite = 0x04
 	nativeCOMMemRelease = 0x8000
+	nativeCOMEOutOfMemory = uintptr(0x8007000E)
 )
 
 var (
@@ -918,49 +919,67 @@ func nativeEventSetExceptionInfo(pointer uintptr, description string) {
 // nativeEventSetExceptionInfoFromError exports the VBA-facing error
 // metadata through COM EXCEPINFO. The caller owns the EXCEPINFO storage and
 // COM owns any BSTRs transferred into it.
-func nativeEventSetExceptionInfoFromError(pointer uintptr, err error) {
+func nativeEventSetExceptionInfoFromError(pointer uintptr, err error) (hr uintptr) {
 	if pointer == 0 {
-		return
+		return nativeCOMEInvalidArg
 	}
-	defer func() { _ = recover() }()
-	if err == nil {
-		nativeEventSetExceptionInfo(pointer, "")
-		return
-	}
-	mapped := MapError(err)
+	defer func() {
+		if recover() != nil {
+			hr = nativeCOMEFail
+		}
+	}()
 	info := (*nativeEventEXCEPINFO)(unsafe.Pointer(pointer))
 	*info = nativeEventEXCEPINFO{Scode: int32(uint32(nativeCOMEFail))}
+	if err == nil {
+		return nativeCOMSOK
+	}
+
+	mapped := MapError(err)
 	description := err.Error()
+	var source, helpFile string
+	var helpContext uint32
 	if mapped != nil {
-		if mapped.Description != "" {
-			description = mapped.Description
-		}
-		if mapped.Source != "" {
-			info.Source = nativeEventAllocateBSTR(mapped.Source)
-		}
-		if mapped.HelpFile != "" {
-			info.HelpFile = nativeEventAllocateBSTR(mapped.HelpFile)
-		}
-		if mapped.HelpContext > 0 {
-			info.HelpContext = uint32(mapped.HelpContext)
-		}
+		if mapped.Description != "" { description = mapped.Description }
+		source, helpFile = mapped.Source, mapped.HelpFile
+		if mapped.HelpContext > 0 { helpContext = uint32(mapped.HelpContext) }
 	}
 	var automationError *AutomationExceptionError
 	if errors.As(err, &automationError) && automationError != nil {
-		if automationError.Info.WCode != 0 {
-			info.WCode = automationError.Info.WCode
-		}
+		if automationError.Info.WCode != 0 { info.WCode = automationError.Info.WCode }
 		if automationError.Info.SCODE != 0 {
 			info.Scode = automationError.Info.SCODE
 		} else if automationError.Info.InvokeHRESULT != 0 {
 			info.Scode = automationError.Info.InvokeHRESULT
 		}
 	}
-	info.Description = nativeEventAllocateBSTR(description)
+	info.HelpContext = helpContext
+
+	// Allocate into locals first. EXCEPINFO owns none of these strings until
+	// the complete set has been allocated and transferred atomically.
+	allocated := make([]uintptr, 0, 3)
+	allocate := func(value string) (uintptr, bool) {
+		if value == "" { return 0, true }
+		pointer := nativeEventAllocateBSTRForException(value)
+		if pointer == 0 { return 0, false }
+		allocated = append(allocated, pointer)
+		return pointer, true
+	}
+	var ok bool
+	if info.Source, ok = allocate(source); !ok { goto allocationFailed }
+	if info.HelpFile, ok = allocate(helpFile); !ok { goto allocationFailed }
+	if info.Description, ok = allocate(description); !ok { goto allocationFailed }
+	return nativeCOMSOK
+
+allocationFailed:
+	for _, bstr := range allocated { nativeEventSysFreeString.Call(bstr) }
+	*info = nativeEventEXCEPINFO{Scode: int32(uint32(nativeCOMEOutOfMemory))}
+	return nativeCOMEOutOfMemory
 }
 
 // nativeEventAllocateBSTR returns a COM-owned BSTR, or zero if allocation
 // fails. Empty strings are represented by a NULL BSTR.
+var nativeEventAllocateBSTRForException = nativeEventAllocateBSTR
+
 func nativeEventAllocateBSTR(value string) uintptr {
 	if value == "" {
 		return 0
@@ -1040,7 +1059,7 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 		}
 	}
 	if err := state.handler(call); err != nil {
-		nativeEventSetExceptionInfoFromError(exception, err)
+		if exceptionHR := nativeEventSetExceptionInfoFromError(exception, err); exceptionHR != nativeCOMSOK { return exceptionHR }
 		return nativeCOMEFail
 	}
 	runtime.KeepAlive(state)
