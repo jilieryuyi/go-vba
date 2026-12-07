@@ -244,3 +244,11 @@ Scope boundary: this batch remains in the VBA runtime and its generic Host/Autom
 - [x] Verified only the failed callback remains queued; the successful sibling is not invoked again on the next `EvaluationContext.Close`.
 - [x] Added explicit `panic(nil)` coverage for the context cleanup callback boundary, including retry to successful closure.
 - [ ] Execute `go test ./internal/interpreter`, `go test ./...`, `go test -race ./...`, and `go vet ./...` in a Go-enabled environment; no test execution is claimed by these commits.
+
+
+## Follow-up regression coverage — ByVal argument batch binding
+
+- [x] Added a two-parameter procedure invocation test where the first ByVal object snapshot is acquired successfully and cloning the second parameter fails.
+- [x] Verified activation teardown still attempts to release the first parameter snapshot even though binding aborts before procedure execution.
+- [x] Injected a transient Release failure and verified the activation frame remains queued for `EvaluationContext.Close`, then releases successfully on retry.
+- [ ] Run the focused interpreter test and full Go test/race/vet suites in a Go-enabled environment; execution remains pending.
