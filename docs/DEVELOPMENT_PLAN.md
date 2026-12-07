@@ -5286,3 +5286,12 @@ Acceptance: the test proves typed panic-payload preservation, retryability, and 
 - [ ] Execute the focused regression, full Go suite, race detector, vet, and Windows Automation on runners that actually start.
 
 Acceptance: one cleanup panic must not prevent another independent cleanup obligation from being attempted or retained for retry.
+
+## 2026-12-08 continuation — independent resource-scope cleanup panics
+
+- [x] Add regression for two independent resource cleanup callbacks panicking in one Scope.Close pass.
+- [x] Assert both panic causes and the shared panic classification survive errors.Join aggregation.
+- [x] Assert reverse-registration cleanup order, both pending resources, and deterministic retry of both obligations.
+- [ ] Execute the focused test, full Go suite, race detector, vet, and Windows Automation suite on allocated runners.
+
+Acceptance: independent cleanup failures are aggregated without short-circuiting later cleanup, and every failed obligation remains retryable.
