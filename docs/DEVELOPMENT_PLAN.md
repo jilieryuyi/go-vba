@@ -1,3 +1,13 @@
+## 2026-12-07 — SAFEARRAY reentrant close and copied interface lifetime
+
+- [x] Keep COM-capable SafeArrayGetElement/SafeArrayDestroy/temporary VariantClear operations outside the SAFEARRAY mutex; pin active native reads and defer destruction requested by a reentrant Close until the final pin exits.
+- [x] Add Windows regressions for Close re-entry from SafeArrayGetElement and SafeArrayDestroy; assert the descriptor is destroyed exactly once.
+- [x] Add a fake-COM reference-count regression proving a VT_DISPATCH element copied from a SAFEARRAY remains valid after the source array is destroyed and the temporary copied VARIANT is cleared.
+- [ ] Run gofmt, focused Windows SAFEARRAY tests, the full Windows native Automation suite, Go tests, race tests, and vet on actual runners; current Actions run 47848282704 failed without steps/logs.
+- [ ] Add equivalent VT_UNKNOWN and nested SAFEARRAY lifetime coverage.
+- [ ] Inject SafeArrayDestroy failure after the final active read pin exits; verify the original owning AutomationResource retains the exact pointer and a later scope retry succeeds.
+- [ ] Verify partial element-decode failure retains cleanup obligations for all previously copied native VARIANT elements and decoded COM references.
+
 ## 2026-12-07 — Read/Close snapshot finalization
 
 - [x] Add Read/Close final-pin Release failure regression; verify failure is surfaced and automatic retry drains the detached owner.
