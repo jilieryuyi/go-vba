@@ -4756,3 +4756,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added boundary regression coverage: a root object with 255 nested arrays (depth 256) is accepted by the structural scanner; 256 nested arrays (depth 257) is rejected.
 - Commits: depth guard `0b519be5`; boundary test `ffaacef5`.
 - No local Go toolchain verification is available in this session. Do not claim gofmt, compilation, unit, race, or vet success until CI has assigned runners and exposed executed steps.
+
+
+## 2026-12-07 continuation — WAL JSON scanner recursion and replaced-path guard
+
+- Fixed a compile error introduced by the JSON nesting-depth hardening: the array branch still called `scanWALSnapshotJSONValue` with the old two-argument signature. Both object and array recursion now pass `depth+1`. A source-wide call-site inspection confirms all invocations use the three-argument signature. This compile issue is a likely explanation for recent Go CI failures, but cannot be confirmed without job logs.
+- Hardened refresh against an open-file/path split-brain condition. `refreshFromDiskIfChanged` now compares the opened WAL descriptor's FileInfo with `os.Stat(w.path)` using `os.SameFile`. If the pathname has been atomically replaced while this handle still references the old inode, refresh returns `ErrHostArgumentTransactionWALPathReplaced`; normal Entries/Append callers poison the stale handle rather than silently reading or writing an unlinked file.
+- Added lifecycle regression coverage: replace the pathname while the WAL handle remains open, require Entries to report the replacement sentinel, and require subsequent Append to reject the poisoned handle.
+- Commits: recursion compile fix `eee8a343`; path replacement guard `1a39fa3b`; lifecycle test `6d965972`.
+- Verification is still pending: no local Go toolchain. Recent CI jobs expose no step logs; re-run CI after this fix and inspect executed steps before claiming tests pass. Cross-process concurrent writers remain unsupported.
