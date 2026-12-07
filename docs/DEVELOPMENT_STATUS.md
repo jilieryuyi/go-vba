@@ -15034,3 +15034,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The regression verifies the panic is propagated, untouched sibling fields remain owned, the failed field can be retried, successful siblings are released exactly once, and a subsequent close is idempotent.
 - Commit: `62501b82`.
 - No GitHub Actions run was returned for this commit at the time of inspection. This test has not been executed in CI or locally; validation remains pending.
+
+
+## 2026-12-07 — Array element and default cleanup panic retry
+
+- Added `internal/runtime/array_object_cleanup_panic_retry_test.go` with two regressions: `TestCloseOwnedObjectReferencesRetriesArrayElementsAfterReleasePanic` and `TestCloseOwnedObjectReferencesRetriesUnallocatedArrayDefaultAfterReleasePanic`.
+- The allocated-array test injects a panic at the last element visited by reverse-order teardown, verifies lower-index siblings remain untouched, retries cleanup, checks exact release order, and confirms idempotence.
+- The unallocated-array test injects a panic while releasing its declared element default and verifies retry/idempotence.
+- Commit: `393e355e`.
+- CI run 13086 reports both Go 1.23 test and Windows native Automation jobs as failed. The jobs endpoint exposes neither steps nor logs (`steps:null`, `logs_url:null`), so the cause is unknown and no test pass is claimed.
