@@ -147,11 +147,8 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 	if len(payload) > hostArgumentTransactionRegistryWALMaxFrame {
 		return 0, fmt.Errorf("%w: frame exceeds maximum size", ErrHostArgumentTransactionWALCorrupt)
 	}
-	candidate := make([]HostArgumentTransactionRegistryWALEntry, len(w.entries)+1)
-	copy(candidate, w.entries)
-	candidate[len(w.entries)] = HostArgumentTransactionRegistryWALEntry{Sequence:event.Sequence, Record:record}
-	if err := ValidateHostArgumentTransactionRegistryWALEntries(candidate); err != nil {
-		return 0, err
+	if err := validateHostArgumentTransactionWALNextRecord(w.currentRecords, record); err != nil {
+		return 0, fmt.Errorf("%w: invalid next WAL record: %v", ErrHostArgumentTransactionWALCorrupt, err)
 	}
 	frame := make([]byte, 4+len(payload)+4)
 	binary.BigEndian.PutUint32(frame[:4], uint32(len(payload)))
