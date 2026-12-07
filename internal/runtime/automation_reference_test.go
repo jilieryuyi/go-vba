@@ -296,3 +296,41 @@ func TestAutomationReferenceTransactionStageBatchCommitsMultipleCells(t *testing
 		}
 	}
 }
+
+
+func TestAutomationReferenceTransactionStatusTracksTerminalOutcome(t *testing.T) {
+	newCell := func(identity string) *AutomationReferenceCell {
+		cell, err := NewAutomationReferenceCell(identity, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+		if err != nil { t.Fatal(err) }
+		return cell
+	}
+
+	committedCell := newCell("status/ordinary/committed")
+	committed, err := BeginAutomationReferenceTransaction(committedCell)
+	if err != nil { t.Fatal(err) }
+	if status := committed.Status(); status.Outcome != AutomationByRefTransactionActive || status.CleanupComplete {
+		t.Fatalf("active status = %+v", status)
+	}
+	if err := committed.Stage(committedCell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)}); err != nil { t.Fatal(err) }
+	if err := committed.Commit(); err != nil { t.Fatal(err) }
+	if status := committed.Status(); status.Outcome != AutomationByRefTransactionCommitted || !status.CleanupComplete {
+		t.Fatalf("committed status = %+v", status)
+	}
+
+	rolledBackCell := newCell("status/ordinary/rolled-back")
+	rolledBack, err := BeginAutomationReferenceTransaction(rolledBackCell)
+	if err != nil { t.Fatal(err) }
+	if err := rolledBack.Rollback(); err != nil { t.Fatal(err) }
+	if status := rolledBack.Status(); status.Outcome != AutomationByRefTransactionRolledBack || !status.CleanupComplete {
+		t.Fatalf("rolled-back status = %+v", status)
+	}
+
+	conflictedCell := newCell("status/ordinary/conflicted")
+	conflicted, err := BeginAutomationReferenceTransaction(conflictedCell)
+	if err != nil { t.Fatal(err) }
+	if err := conflictedCell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(3)}); err != nil { t.Fatal(err) }
+	if err := conflicted.Commit(); err == nil { t.Fatal("Commit succeeded with stale snapshot") }
+	if status := conflicted.Status(); status.Outcome != AutomationByRefTransactionConflicted || !status.CleanupComplete {
+		t.Fatalf("conflicted status = %+v", status)
+	}
+}
