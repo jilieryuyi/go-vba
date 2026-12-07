@@ -16,7 +16,7 @@ The Automation event callback retained source references for final write-back, b
 
 ## Regression coverage
 
-TestAutomationEventByRefAliasesShareOneVBAStorageCell verifies that two ByRef event parameters referencing the same location both observe each increment and produce a final value of 12 from an initial value of 10. It also checks exactly one host snapshot and one host write.
+TestAutomationEventByRefAliasesShareOneVBAStorageCell verifies that two ByRef event parameters referencing the same location both observe each increment and produce a final value of 12 from an initial value of 10. It uses two distinct adapter wrapper objects with the same stable identity and checks exactly one host snapshot and one host write.
 
 The rollback regression now injects failure on the single unique aliased write and verifies restoration of the original value.
 
