@@ -210,7 +210,15 @@ func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutom
 	runtime.KeepAlive(point)
 	runtime.KeepAlive(sink)
 	if callPanic != nil {
-		return nil, fmt.Errorf("IConnectionPoint::Advise panicked: %v", callPanic)
+		cause := fmt.Errorf("IConnectionPoint::Advise panicked: %v", callPanic)
+		if cookie != 0 {
+			reservationActive = false
+			return nil, &NativeAutomationAdviseError{
+				Cause: cause,
+				Subscription: &NativeAutomationEventSubscription{connectionPoint: point, cookie: cookie},
+			}
+		}
+		return nil, cause
 	}
 	if int32(uint32(hr)) < 0 {
 		cause := fmt.Errorf("IConnectionPoint::Advise failed: HRESULT %#x", uint32(hr))
