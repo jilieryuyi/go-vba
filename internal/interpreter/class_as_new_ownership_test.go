@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -72,5 +71,4 @@ func TestClassAsNewFieldIsOwnedByParentEnvironment(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 
-	_ = runtime.Nothing()
 }
