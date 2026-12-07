@@ -4657,3 +4657,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 
 - Follow-up fault-injection coverage added for Snapshot v2 `CompactCheckpoint`: publication failure must leave the full WAL history readable and permit retry; truncation failure must poison the current instance, then reopening must recover the already-published compact snapshot and expose current records while correctly reporting that complete history is unavailable. Commit: `cf5a62dc`. The commit workflow lookup returned no run, so these new tests remain unexecuted/unverified.
+
+
+## 2026-12-07 continuation — atomic snapshot publication failure boundaries
+
+- Refactored `writeAtomicWALSnapshot` through an internal `hostArgumentTransactionWALSnapshotFileOps` seam. The production defaults preserve the original sequence: create temp -> chmod -> write -> file Sync -> close -> rename -> directory Sync. The seam is private and exists for deterministic fault injection; public APIs are unchanged.
+- Hardened temp cleanup so failures before rename attempt to close and remove the temp file. A directory-sync error occurs after rename, so the new snapshot may already be visible; the helper reports the error and deliberately does not roll back. Checkpoint therefore must not truncate WAL after this error.
+- Added `TestWriteAtomicWALSnapshotFailureBoundaries` for chmod, write, file-sync, close, rename, and directory-sync failures. It verifies the prior snapshot remains intact before rename, the new snapshot is visible after a directory-sync failure, and no temp file is leaked.
+- Added `TestWALCheckpointDirectorySyncFailureDoesNotTruncateJournal`: inject directory-sync failure after rename, assert WAL remains nonempty, then reopen the snapshot/WAL overlap and verify the original record is recovered exactly once.
+- Commits: `ff41d0d0` (injectable stages), `cdee3b83` (cleanup hardening), `029f6e8a` (fault-boundary tests).
+- Workflow lookup for `029f6e8a` returned no run. No local full checkout or Go test execution is available; gofmt/compile/test/race/vet remain unverified. The helper now has explicit failure boundaries, but platform-specific directory durability still depends on the existing Unix implementation and documented non-Unix no-op fallback.
