@@ -294,3 +294,39 @@ func TestNamedOmittedOptionalArgumentUsesDeclarationDefault(t *testing.T) {
 		t.Fatalf("NamedOptionalPair(first:=, second:=7) = %v (%v), want 18", value, convErr)
 	}
 }
+
+func TestNamedOmittedOptionalDefaultBindsAfterExplicitArgumentEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("NextNamedValue", ast.FunctionProcedure, nil, longType,
+			"sequence = sequence + 1\nNextNamedValue = sequence"),
+		procedure("NamedDefaultOrder", ast.FunctionProcedure, []*ast.Parameter{
+			{Name: "first", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("11"), Type: longType},
+			{Name: "second", Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("22"), Type: longType},
+		}, longType, "NamedDefaultOrder = first + second"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("NamedDefaultOrder(first:=, second:=NextNamedValue())"))
+	if err != nil {
+		t.Fatalf("evaluate named omission with explicit side effect: %v", err)
+	}
+	if got, convErr := runtime.Convert(value, runtime.LongKind); convErr != nil {
+		t.Fatal(convErr)
+	} else if number, _ := got.Int64(); number != 12 {
+		t.Fatalf("NamedDefaultOrder result = %v, want 12 (default 11 + explicit result 1)", value)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := sequence.Int64(); convErr != nil || got != 1 {
+		t.Fatalf("explicit argument side effect = %v, %v; want 1", sequence, convErr)
+	}
+}
