@@ -216,6 +216,31 @@ func TestNativeAutomationEventSinkReportsArgumentErrorIndex(t *testing.T) {
 	if argErr != 0 { t.Fatalf("argument error index=%d want=0", argErr) }
 }
 
+func TestNativeAutomationEventSinkResolvesNamesCaseInsensitively(t *testing.T) {
+	sink, err := NewNativeAutomationEventSinkWithNameIDs(NativeAutomationInterfaceID{}, func(NativeAutomationEventCall) error { return nil }, map[string]int32{
+		"Workbook_Open": 17,
+		"Cancel": 1,
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	member := utf16.Encode([]rune("workbook_open"))
+	member = append(member, 0)
+	parameter := utf16.Encode([]rune("CANCEL"))
+	parameter = append(parameter, 0)
+	names := []uintptr{uintptr(unsafe.Pointer(&member[0])), uintptr(unsafe.Pointer(&parameter[0]))}
+	ids := []int32{-1, -1}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)),
+		uintptr(unsafe.Pointer(&names[0])), uintptr(len(names)), 0, uintptr(unsafe.Pointer(&ids[0])))
+	if hr != nativeCOMSOK { t.Fatalf("GetIDsOfNames HRESULT=%#x", hr) }
+	if ids[0] != 17 || ids[1] != 1 { t.Fatalf("DISPID mapping=%v want [17 1]", ids) }
+	unknown := utf16.Encode([]rune("Missing"))
+	unknown = append(unknown, 0)
+	unknownPointer := uintptr(unsafe.Pointer(&unknown[0]))
+	hr = nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)), uintptr(unsafe.Pointer(&unknownPointer)), 1, 0, uintptr(unsafe.Pointer(&ids[0])))
+	if hr != nativeCOMDispEUnknownName { t.Fatalf("unknown name HRESULT=%#x want=%#x", hr, nativeCOMDispEUnknownName) }
+}
+
 func TestNativeAutomationEventSinkRejectsMissingArgumentStorage(t *testing.T) {
 	called := false
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
