@@ -1,0 +1,34 @@
+# For Each enumerator Next-error recovery
+
+Date: 2026-12-07
+
+## Defect
+
+The interpreter preserved a host `For Each` enumerator when an error occurred in the loop body, but a failure returned directly by `Enumerator.Next()` escaped without installing a loop continuation. A subsequent `Resume` could therefore replay the For Each statement and call `VBAForEach` again, losing the original enumerator position.
+
+The same gap existed when assigning a yielded element to the loop variable: the enumerator had advanced, but the yielded value was not retained for a retry.
+
+## Implementation
+
+- Refactored the host/array For Each iteration into an explicit element-processing phase.
+- A failed `Next()` now registers a continuation that retains and resumes the exact enumerator instance.
+- A failed loop-variable assignment retains the already-yielded element. `Resume` retries the assignment; `Resume Next` abandons that element and advances the same enumerator.
+- Existing body-level Resume/Resume Next composition and Exit For handling remain in the element-processing phase.
+
+## Regression tests
+
+Added `internal/interpreter/foreach_resume_next_error_test.go`:
+
+- `TestForEachResumeRetriesTransientEnumeratorNextWithoutRestart`
+- `TestForEachResumeNextSkipsTransientEnumeratorNextWithoutRestart`
+
+Both inject a one-shot failure from the first `Next()`, then assert all three values are visited, the total is correct, the handler runs once, and `VBAForEach` is called exactly once.
+
+## Commits
+
+- Runtime continuation fix: `4bc3f3a8a835569a46c314ad4924107d2adb9bfa`
+- Regression tests: `e700e9ba770998d18b976cb042b29c81b94fd234`
+
+## Verification
+
+No local Go commands were run. No push workflow run or combined status was returned for the test commit at the time of this update. Formatting, compilation, focused tests, full tests, race, vet, and Windows native Automation remain unverified.
