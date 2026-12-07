@@ -5183,3 +5183,11 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Inject independent Release panics for both earlier snapshots and verify rollback attempts B then A.
 - [x] Verify each failed snapshot owner is retained by its own source cell, can be retried independently, and does not consume the original source values.
 - [ ] Run gofmt, focused Begin/owned-reference tests, full Go suite, race detector, vet, and Windows Automation on actual runners.
+
+
+## 2026-12-08 continuation — Cell.Close during active cleanup retry
+
+- [x] Add a deterministic barrier-based race regression where RetryCleanup is blocked in the newest pending owner's Release callback while Cell.Close runs concurrently.
+- [x] Verify Close does not block behind the external callback and the already-active retry drains the source owner registered by Close before returning.
+- [x] Assert reverse acquisition Release order, final RetryCleanupStatus completion, and idempotent Close without duplicate Release callbacks.
+- [ ] Run focused owned-reference tests, full Go 1.23 suite, race detector, vet, and Windows native Automation on a functioning runner.
