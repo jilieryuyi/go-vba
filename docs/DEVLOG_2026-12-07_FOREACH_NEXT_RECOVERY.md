@@ -59,3 +59,7 @@ No local Go commands were run. No push workflow run or combined status was retur
 - Tests have not been executed locally; CI result is pending.
 
 - Added an integration regression that iterates an array containing `Nothing` followed by an object, confirming both elements are accepted and the final object reference is preserved. Test commit: `20efb3047abca52765323d97cf3a1dbdea11e442`.
+
+## CI follow-up — latest run
+
+- Run `47741064727` for the latest documentation push failed both Linux Go 1.23 and Windows native Automation jobs before any steps/logs (`steps: null`, `logs_url: null`). This is the same runner-startup failure pattern; no code-level result was produced.
