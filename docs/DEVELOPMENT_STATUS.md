@@ -1,3 +1,10 @@
+## 2026-12-07 continuation — Reentrant Write and cross-Cell callback coverage
+
+- Added same-Cell `Write` reentry coverage during an external Release callback. It verifies the new value survives, version increments once, and cleanup finishes without deadlock.
+- Added cross-Cell close callback cycle coverage (A.Release -> B.Close -> B.Release -> A.Close), asserting both cells close and both cleanup queues drain.
+- Commits: `6afa59e0396b6ff38b34097b0cb27106df2a83a7`, `f2233f933b5ec61b441cf392cea8994aaacaf11e`.
+- No Actions run was returned for the latest test commit; execution remains unverified.
+
 ## 2026-12-07 continuation — Reentrant Cell.Close cleanup draining
 
 - `AutomationOwnedReferenceCell.RetryCleanup` now drains work enqueued by a Release callback that re-enters `Cell.Close()`. This closes the gap where non-blocking nested cleanup avoided deadlock but could leave the just-detached cell owner pending after `Close()` returned.
