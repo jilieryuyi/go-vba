@@ -105,3 +105,6 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 - Tests added for initial and repeated partial truncation, snapshot publish failure, partial truncate failure, and WAL Sync failure after truncation.
 - Commits: `c1a3e35d`, `958051fd`, `f6b5edbf`, `e908ffe7`, `9e3c1798`.
 - Production compact gate remains closed until supported-platform test execution passes. The latest Actions run must be checked; do not infer test success from commits.
+
+
+- Additional hardening `bc0a4ddb`: partial initial prefixes are transition-validated from genesis; partial prior-baseline tails are transition-validated against `PreviousBaseline` before being discarded. Latest Actions run `47722599942` still had `runner_id=0` and empty steps for both platforms.
