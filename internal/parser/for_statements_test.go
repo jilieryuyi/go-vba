@@ -283,3 +283,49 @@ func TestNextTrailingCommaReportsMissingCounter(t *testing.T) {
 		t.Fatalf("diagnostics=%+v, want PAR123 for missing counter after comma", diagnostics)
 	}
 }
+
+
+func TestMalformedNextCounterListRecoversLaterEnclosingCounter(t *testing.T) {
+	tests := []struct {
+		name   string
+		clause string
+	}{
+		{name: "missing middle counter", clause: "Next j,,i"},
+		{name: "missing innermost counter", clause: "Next ,i"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			source := "For i = 1 To 2\n    For j = 1 To 3\n        value = i + j\n    " + tt.clause + "\nafter = True"
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 2 {
+				t.Fatalf("got %d top-level statements, want nested loop and following assignment: %#v", len(statements), statements)
+			}
+			outer, ok := statements[0].(*ast.ForStatement)
+			if !ok || outer.Variable != "i" || len(outer.Body) != 1 {
+				t.Fatalf("unexpected outer loop: %#v", statements[0])
+			}
+			if _, ok := outer.Body[0].(*ast.ForStatement); !ok {
+				t.Fatalf("outer body = %#v, want nested For", outer.Body[0])
+			}
+			if _, ok := statements[1].(*ast.AssignmentStatement); !ok {
+				t.Fatalf("following statement = %T, want AssignmentStatement", statements[1])
+			}
+			count := 0
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == "PAR123" {
+					count++
+					if !diagnostic.IsValid() {
+						t.Errorf("invalid Next diagnostic: %+v", diagnostic)
+					}
+				}
+			}
+			if count != 1 {
+				t.Fatalf("got %d PAR123 diagnostics, want exactly one: %+v", count, diagnostics)
+			}
+		})
+	}
+}
