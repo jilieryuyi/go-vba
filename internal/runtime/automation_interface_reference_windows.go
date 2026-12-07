@@ -115,23 +115,7 @@ func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr
 		if result == 0 {
 			return 0, queryErr
 		}
-		var cleanup AutomationResourceScope
-		_, ownErr := cleanup.Own(func() error {
-			return releaseNativeAutomationInterface(result)
-		})
-		if ownErr != nil {
-			return 0, &NativeAutomationQueryInterfaceError{
-				Cause: errors.Join(queryErr, fmt.Errorf("retain unexpected QueryInterface output: %w", ownErr)),
-				Cleanup: &cleanup,
-			}
-		}
-		if cleanupErr := cleanup.Close(); cleanupErr != nil {
-			return 0, &NativeAutomationQueryInterfaceError{
-				Cause: errors.Join(queryErr, fmt.Errorf("release unexpected QueryInterface output: %w", cleanupErr)),
-				Cleanup: &cleanup,
-			}
-		}
-		return 0, queryErr
+		return 0, cleanupNativeAutomationQueryInterfaceOutput(result, queryErr)
 	}
 	if result == 0 {
 		return 0, fmt.Errorf("IUnknown::QueryInterface succeeded with NULL interface")
