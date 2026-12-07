@@ -552,6 +552,18 @@ func TestAutomationEventByRefHandlerFailureDoesNotWriteBack(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected VBA event handler error")
 	}
+	// Host-entered callbacks must leave the failed VBA procedure's error
+	// visible through the owning EvaluationContext after control returns.
+	errNumber, numberErr := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if numberErr != nil { t.Fatalf("read Err.Number after event failure: %v", numberErr) }
+	if number, numberErr := errNumber.Int64(); numberErr != nil || number != 5 {
+		t.Fatalf("Err.Number after event failure = %v, %v; want 5", errNumber, numberErr)
+	}
+	errDescription, descriptionErr := ctx.Evaluate(parseExpressionForContext("Err.Description"))
+	if descriptionErr != nil { t.Fatalf("read Err.Description after event failure: %v", descriptionErr) }
+	if description, textErr := errDescription.Text(); textErr != nil || description == "" {
+		t.Fatalf("Err.Description after event failure = %v, %v; want non-empty", errDescription, textErr)
+	}
 	got, readErr := reference.Read()
 	if readErr != nil {
 		t.Fatal(readErr)
