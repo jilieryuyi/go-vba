@@ -4580,3 +4580,4 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Next: add direct integration coverage using a real EvaluationContext as the cleanup owner, then inspect API export surface and ensure close-time callbacks cannot be registered after teardown's transaction-cleanup pass has already completed.
 
 - Follow-up integration regression `fb1b488` now exercises the public transaction request/error API against a real `internal/interpreter.EvaluationContext`: failed initial Close is adopted, context Close retries it, and repeated context Close does not re-close the handle. Devlog updated in `6bceffb`.
+- CI follow-up for run `47724888970`: both Go 1.23 and Windows native Automation jobs report failure, but job steps are null and log downloads return `BlobNotFound` (404). No code-test result can be inferred; local Go commands were not run. Devlog records this limitation in `a33808f`.
