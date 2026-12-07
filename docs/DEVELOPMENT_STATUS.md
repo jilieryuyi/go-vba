@@ -15876,3 +15876,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Preserve exact LIFO release order B → A → source and final complete/idempotent state.
 - [ ] Execute focused test, full suite, race, vet, and Windows native Automation tests on an actual runner.
 - Commits: `ecf80b04`, `642974da`, `39fed993`; devlog: [Reentrant cleanup status](DEVLOG_2026-12-08_REENTRANT_CLEANUP_STATUS.md).
+
+
+## 2026-12-08 continuation — concurrent and reentrant cleanup callers
+
+- [x] Add a second simultaneous RetryCleanup caller while an external Release callback is blocked; assert prompt return and incomplete status.
+- [x] Add Release-callback re-entry that registers a new owned value after concurrent Close has returned; assert the active drain consumes the late obligation.
+- [x] Assert exactly-once release and deterministic active → reentrant → source cleanup order.
+- [ ] Execute gofmt, focused tests, full suite, race, vet, and Windows/amd64 native tests on an actual runner.
+- Commits: `b99ef4ac`, `7de4faaf`; devlog: [Concurrent and reentrant cleanup](DEVLOG_2026-12-08_CONCURRENT_REENTRANT_CELL_CLEANUP.md).
