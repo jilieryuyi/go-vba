@@ -38,3 +38,6 @@ GitHub Actions run `47783860589` (#13254) concluded `failure` in both Go Test an
 
 Added `TestOnErrorResumeNextMapsHostAutomationFailureIntoErrObject` to `internal/interpreter/host_member_test.go`. A test host object's `Fail` member returns a HostError carrying `DISP_E_TYPEMISMATCH`; VBA code invokes it under `On Error Resume Next` and then reads `Err.Number`, `Err.Description`, `Err.Source`, `Err.HelpFile`, and `Err.HelpContext`. The assertions require error 13 / Type mismatch and preservation of all host metadata. This exercises the actual statement execution and Err-object path, rather than only calling the mapping helper. Commit: `1302f43fb2771b2f0b24c5dcb117dfd7e8313f22`.
 
+## CI result for Resume Next integration test
+
+GitHub Actions run `47784129490` (#13259) failed in both Go Test and Windows native Automation jobs. The jobs API returned `steps: null` and no usable logs, so the cause remains unknown. Failed-job rerun request response: `{"success":true}`; acceptance is not a passing result. No local Go test/race run was performed.
