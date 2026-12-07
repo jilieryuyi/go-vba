@@ -135,3 +135,10 @@ Commits: test `3d9275a4bdad6c1944402d0bf6c9d8d89a1afebe`; implementation `120e9a
 
 
 Follow-up correction: the initial ordering patch matched the shared `closeOwners` merge block, not the separate public `RetryCleanup` implementation. The same failed-slice reversal is now applied directly inside `RetryCleanup` as well (commit `450258583795429f347ab7a3b5a3262fb04c0c9f`). Both cleanup paths now restore acquisition order before re-queueing failed owners.
+
+
+### Reentrant pending additions during RetryCleanup — 2026-12-07
+
+Added `TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner`. The detached cleanup batch contains A then B; B's external cleanup callback re-enters `tx.Stage` with an incompatible value, causing a new cleanup owner N to be retained in `tx.pending`. During the same pass, A returns a transient cleanup error. The test verifies the pass completes B/N/A callbacks, preserves both A and N, and the next reverse-release pass runs N then A. This establishes that failures from the detached batch are merged ahead of obligations queued reentrantly, without dropping either group or changing the intended LIFO cleanup order.
+
+Commits: initial test `2c53f914905852c700cfbcc92712ec2c5c4a7d9f`; callback isolation correction `f44ffd71ddf174a0c47c7fba3cbba7d72a3162cf`; expanded ordering assertions `32d0ea7ab995d4fab09ecbb6caa63c998556facf`. CI for this batch has not yet been confirmed.
