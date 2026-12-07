@@ -1150,3 +1150,48 @@ func TestAutomationOwnedReferenceCellCloseDrainsReentrantCloseWork(t *testing.T)
 	if !resource.isDone() { t.Fatal("reentrant resource was not discharged") }
 	if err := cell.Close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceCellWriteCanReenterDuringRelease(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/cell/write-reentrant", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+
+	var writeErr error
+	scope := &AutomationResourceScope{}
+	resource, err := scope.Own(func() error {
+		writeErr = cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(9)})
+		return writeErr
+	})
+	if err != nil { t.Fatal(err) }
+	owner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)},
+		cleanup: scope,
+		resources: []*AutomationResource{resource},
+	}
+	cell.mu.Lock()
+	cell.pending = append(cell.pending, owner)
+	cell.mu.Unlock()
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- cell.RetryCleanup() }()
+	select {
+	case retryErr := <-retryDone:
+		if retryErr != nil { t.Fatalf("RetryCleanup: %v", retryErr) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("Release callback deadlocked while re-entering cell Write")
+	}
+	if writeErr != nil { t.Fatalf("reentrant Write: %v", writeErr) }
+	value, version, err := cell.Read()
+	if err != nil { t.Fatalf("Read after reentrant Write: %v", err) }
+	if got := value.Value.(int32); got != 9 { t.Fatalf("cell value = %d, want 9", got) }
+	if version != 2 { t.Fatalf("cell version = %d, want 2", version) }
+	if err := CloseOwnedAutomationValue(value); err != nil { t.Fatalf("close read snapshot: %v", err) }
+	cell.mu.Lock()
+	pending := len(cell.pending)
+	cell.mu.Unlock()
+	if pending != 0 { t.Fatalf("pending owners after cleanup = %d, want 0", pending) }
+	if !resource.isDone() { t.Fatal("reentrant Release resource was not discharged") }
+	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
+}
