@@ -445,3 +445,96 @@ func TestAutomationOwnedReferenceCommitAndRollbackHaveSingleWinner(t *testing.T)
 	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after terminal race: %v", err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceRetryCleanupReleaseCanReenterTransaction(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-reentrant", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	if _, err := AutomationOwnedByRefValue(cell, AutomationVTI4); err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	var callbackCalls int
+	var callbackErr error
+	source := &reentrantAutomationOwnedValueObject{failFirst: true}
+	source.onClose = func() error {
+		callbackCalls++
+		if callbackCalls == 1 { return nil }
+		callbackErr = tx.RetryCleanup()
+		return callbackErr
+	}
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: source}); err == nil {
+		t.Fatal("Stage accepted a value with the wrong declared type")
+	}
+	if len(tx.pending) != 1 { t.Fatalf("pending owners = %d, want 1", len(tx.pending)) }
+	if callbackCalls != 1 { t.Fatalf("initial Release calls = %d, want 1", callbackCalls) }
+
+	done := make(chan error, 1)
+	go func() { done <- tx.RetryCleanup() }()
+	select {
+	case err := <-done:
+		if err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("RetryCleanup deadlocked when Release re-entered transaction")
+	}
+	if callbackErr != nil { t.Fatalf("reentrant RetryCleanup: %v", callbackErr) }
+	if callbackCalls != 2 { t.Fatalf("Release calls = %d, want 2", callbackCalls) }
+	if len(tx.pending) != 0 { t.Fatalf("pending owners after retry = %d, want 0", len(tx.pending)) }
+	if err := tx.Rollback(); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestAutomationOwnedReferenceConcurrentRetryCleanupDoesNotDoubleRelease(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-concurrent", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	if _, err := AutomationOwnedByRefValue(cell, AutomationVTI4); err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	var callbackCalls int
+	source := &reentrantAutomationOwnedValueObject{onClose: func() error {
+		callbackCalls++
+		close(entered)
+		<-resume
+		return nil
+	}}
+	// The first failed Release creates the pending cleanup obligation.
+	source.failFirst = true
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: source}); err == nil {
+		t.Fatal("Stage accepted a value with the wrong declared type")
+	}
+	if callbackCalls != 1 { t.Fatalf("initial Release calls = %d, want 1", callbackCalls) }
+
+	// Let the retry callback block after the owner has been detached from
+	// pending. A concurrent retry must return without invoking Release again.
+	source.failFirst = false
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- tx.RetryCleanup() }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first RetryCleanup did not enter Release callback")
+	}
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- tx.RetryCleanup() }()
+	select {
+	case err := <-secondDone:
+		if err != nil { t.Fatalf("concurrent RetryCleanup: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("concurrent RetryCleanup blocked behind external Release callback")
+	}
+	if callbackCalls != 2 { t.Fatalf("Release calls during concurrent retry = %d, want 2", callbackCalls) }
+	close(resume)
+	select {
+	case err := <-firstDone:
+		if err != nil { t.Fatalf("first RetryCleanup: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("first RetryCleanup did not finish")
+	}
+	if callbackCalls != 2 { t.Fatalf("Release calls after retry = %d, want 2", callbackCalls) }
+	if len(tx.pending) != 0 { t.Fatalf("pending owners after cleanup = %d, want 0", len(tx.pending)) }
+	if err := tx.Rollback(); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
