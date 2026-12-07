@@ -16,6 +16,7 @@ type beginMultiSnapshotReleasePanicReference struct {
     label string
     clonePanic bool
     releasePanic error
+    cloneReleasePanic error
     releaseCalls *int
     events *[]string
 }
@@ -27,7 +28,7 @@ func (reference *beginMultiSnapshotReleasePanicReference) CloneAutomationObjectR
     calls := new(int)
     return &beginMultiSnapshotReleasePanicReference{
         label: "snapshot-" + reference.label,
-        releasePanic: reference.releasePanic,
+        releasePanic: reference.cloneReleasePanic,
         releaseCalls: calls,
         events: reference.events,
     }, nil
@@ -55,7 +56,7 @@ func TestAutomationOwnedReferenceBeginRetainsMultipleSnapshotReleasePanicsIndepe
             Value: &beginMultiSnapshotReleasePanicReference{
                 label: label,
                 clonePanic: clonePanic,
-                releasePanic: releasePanic,
+                cloneReleasePanic: releasePanic,
                 events: &events,
             },
         })
