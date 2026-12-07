@@ -77,3 +77,15 @@ A second regression makes the inner enumerator's first Close fail. The outer
 loop then unwinds with its own cleanup obligation retained. Context teardown
 retries in acquisition-stack order (inner before outer), and removes both
 obligations after successful release.
+
+## GoSub boundary and adapter contract
+
+Added a procedure-level regression in which a nested GoSub issues Exit For
+from an inner Host-backed loop. The test verifies that only the inner
+enumerator is closed for each outer iteration, the outer enumerator continues
+to exhaustion, and GoSub/resume state does not leak.
+
+The Host Adapter guide now documents the internal For Each provider contract:
+per-loop enumerator ownership, stable exhaustion, optional retry-safe Close,
+Resume preservation, nested release order, and the distinction between this
+internal protocol and the root package's public API.
