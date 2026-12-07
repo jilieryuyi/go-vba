@@ -876,7 +876,7 @@ func TestWithEventsAutomationMissingArgumentUsesHandlerOptionalDefault(t *testin
 	if err != nil {
 		t.Fatalf("read handler default: %v", err)
 	}
-	if got, convErr := seen.StringValue(); convErr != nil || got != "handler default" {
+	if got, convErr := seen.Text(); convErr != nil || got != "handler default" {
 		t.Fatalf("handler Optional default = %q, %v; want handler default", got, convErr)
 	}
 	if err := ctx.ReleaseObject(sinkValue); err != nil {
