@@ -24,7 +24,9 @@ func TestHostArgumentTransactionRegistryConformance(t *testing.T) {
 			name: "file",
 			open: func(t *testing.T) (HostArgumentTransactionOperationRegistry, func()) {
 				registry, err := OpenFileHostArgumentTransactionOperationRegistry(filepath.Join(t.TempDir(), "registry.json"))
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				return registry, func() {}
 			},
 		},
@@ -32,9 +34,13 @@ func TestHostArgumentTransactionRegistryConformance(t *testing.T) {
 			name: "wal",
 			open: func(t *testing.T) (HostArgumentTransactionOperationRegistry, func()) {
 				registry, err := OpenWALHostArgumentTransactionOperationRegistry(filepath.Join(t.TempDir(), "registry.wal"))
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				return registry, func() {
-					if err := registry.Close(); err != nil { t.Errorf("close WAL: %v", err) }
+					if err := registry.Close(); err != nil {
+						t.Errorf("close WAL: %v", err)
+					}
 				}
 			},
 		},
@@ -57,7 +63,7 @@ func TestHostArgumentTransactionRegistryConformance(t *testing.T) {
 				t.Fatalf("fingerprint mismatch error = %v", err)
 			}
 			if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
-				HostArgumentTransactionResolutionCommitDecided, ""); !errors.Is(err, ErrHostArgumentTransactionStateConflict) {
+				HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); !errors.Is(err, ErrHostArgumentTransactionStateConflict) {
 				t.Fatalf("wrong expected state error = %v", err)
 			}
 			unknown, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
@@ -66,7 +72,9 @@ func TestHostArgumentTransactionRegistryConformance(t *testing.T) {
 				t.Fatalf("Prepared -> Unknown = (%+v, %v)", unknown, err)
 			}
 			resolver, ok := registry.(HostArgumentTransactionUnknownAbortResolver)
-			if !ok { t.Fatal("registry does not implement unknown abort resolver") }
+			if !ok {
+				t.Fatal("registry does not implement unknown abort resolver")
+			}
 			aborted, err := resolver.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint,
 				HostArgumentTransactionAbortEvidence{Authority: "host-wal", Reference: "conformance-record-1"})
 			if err != nil || aborted.State != HostArgumentTransactionResolutionAborted ||
@@ -78,7 +86,9 @@ func TestHostArgumentTransactionRegistryConformance(t *testing.T) {
 				t.Fatalf("repeated abort resolution error = %v", err)
 			}
 			got, err := registry.Get("workbook", id, registryTestFingerprint)
-			if err != nil || got != aborted { t.Fatalf("Get = (%+v, %v), want %+v", got, err, aborted) }
+			if err != nil || got != aborted {
+				t.Fatalf("Get = (%+v, %v), want %+v", got, err, aborted)
+			}
 		})
 	}
 }
