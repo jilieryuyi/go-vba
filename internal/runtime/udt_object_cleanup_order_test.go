@@ -6,7 +6,8 @@ import (
 )
 
 type udtCleanupOrderState struct {
-	order []string
+	acquired []string
+	order    []string
 }
 
 type udtCleanupOrderObject struct {
@@ -15,6 +16,7 @@ type udtCleanupOrderObject struct {
 }
 
 func (o *udtCleanupOrderObject) CloneAutomationObjectReference() (Object, error) {
+	o.state.acquired = append(o.state.acquired, o.name)
 	return &udtCleanupOrderObject{state: o.state, name: o.name}, nil
 }
 
@@ -34,6 +36,9 @@ func TestCloseOwnedObjectReferencesUsesDeterministicReverseUDTFieldOrder(t *test
 	owned, err := CloneOwnedObjectReferences(source)
 	if err != nil {
 		t.Fatalf("clone owned UDT references: %v", err)
+	}
+	if want := []string{"Alpha", "Bravo", "Charlie"}; !reflect.DeepEqual(state.acquired, want) {
+		t.Fatalf("UDT field acquisition order = %v, want %v", state.acquired, want)
 	}
 	if err := CloseOwnedObjectReferences(owned); err != nil {
 		t.Fatalf("close owned UDT references: %v", err)
