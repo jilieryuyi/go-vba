@@ -15375,3 +15375,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 最新文档索引提交 `8426299412f9bc3910b1d45e705d96d91b85cd2b` 对应 Actions run `47849034715`：Go 1.23 与 Windows native Automation 两个 Job 均失败，且没有 steps/logs。不能将其解释为源码测试失败，也不能视为通过；格式、编译、全量测试、race 和 vet 均未得到可用执行证据。
 
 - Follow-up: expanded the copied-interface lifetime regression to cover both VT_DISPATCH and VT_UNKNOWN, with explicit AddRef/Release accounting and exactly-once wrapper teardown. Test commit `aca74563b953069de7556b7233893acfddff54d3`; VT_UNKNOWN coverage is now complete, while nested SAFEARRAY lifetime remains open.
+
+## 2026-12-07 continuation — nested SAFEARRAY and deferred destroy retry
+
+- Added a Windows/amd64 nested SAFEARRAY regression. A nested VT_ARRAY|VT_VARIANT is decoded into Go-owned values; closing the temporary decode scope destroys the source nested SAFEARRAY, after which the copied scalar value is asserted unchanged. Test commit: `5e9677c7e559b844eff94b8704dbc6b537da4bfa`.
+- Added a scope-driven reentrant teardown regression. Scope.Close is called from inside SafeArrayGetElement while the descriptor is pinned; the deferred SafeArrayDestroy fails once, the error is surfaced, the original pointer remains owned, and a subsequent Scope.Close retries successfully and idempotently. Test commits: `59047a8507c35521aa9ccc7619b4ab40202dfd55`, assertion refinement `7f543591e1b636645e987a09abf8bd9d8a1ba2aa`.
+- Plan tasks for nested SAFEARRAY copy lifetime and deferred destroy retry are now checked complete. This is source-level test coverage only; Windows execution remains unverified.
