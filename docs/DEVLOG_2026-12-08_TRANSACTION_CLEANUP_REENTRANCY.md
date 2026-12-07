@@ -192,3 +192,11 @@ The test exercises a three-level prerequisite chain alongside an independent res
 Test commit: `f6caa7a52e595823f83fd2c4abc6962c4f08af83`.
 
 Validation remains pending until CI allocates a runner and exposes test logs.
+
+## Property setter dispatch-slot validation
+
+The dispatch parameter builder previously handled the synthetic property value before validating its shape. Consequently, contradictory metadata (for example, a property value also marked ByRef or ParamArray) could pass through unchecked, while an LCID/retval collision could be silently skipped by the earlier metadata branch.
+
+The builder now rejects these contradictory shapes and retains the COM-specific rule that the assigned value is emitted through the reserved `DISPID_PROPERTYPUT` slot. A table-driven regression covers named, ByRef, reference-bearing, ParamArray, variadic, LCID, and retval collisions.
+
+Implementation commit: `28eb9eaf8eb2caa116fdede2d84212702fd50cf0`; test commit: `3978bec6fcc85a59ff48a2e2ea39ef9c93b05267`. CI validation remains pending.
