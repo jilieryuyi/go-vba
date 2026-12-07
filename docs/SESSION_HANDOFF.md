@@ -1,3 +1,12 @@
+## Follow-up — Host Commit failure after GoTo / Resume Next
+
+- Added `TestHostCommitFailureIsNotSwallowedAfterGoToResumeNextHandler` alongside the Resume Next-mode regression.
+- Covers `On Error GoTo Handler`, handler execution, `Resume Next`, successful VBA return, and a subsequent Host Commit rejection.
+- Confirms handled VBA runtime error does not escape and the post-procedure Commit failure remains a definite `commit-failed` outcome.
+- Commit: `5ce379f6`. Verification remains pending; no test pass is claimed.
+
+---
+
 ## Latest continuation — Host Commit failure outside procedure-local On Error
 
 - Added `TestHostCommitFailureIsNotSwallowedByCalleeResumeNext` to `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
