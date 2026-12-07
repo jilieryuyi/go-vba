@@ -402,3 +402,22 @@ type nilPanicAutomationReference struct{}
 func (*nilPanicAutomationReference) Identity() string { return "nil-panic-reference" }
 func (*nilPanicAutomationReference) Read() (AutomationValue, uint64, error) { panic(nil) }
 func (*nilPanicAutomationReference) Write(AutomationValue) error { panic(nil) }
+
+
+func TestAutomationValueByRefContainsHostReadCallbackPanic(t *testing.T) {
+	cause := errors.New("host reference read failed")
+	reference := &panickingAutomationReference{readPanic: cause}
+	value := AutomationValue{VARTYPE: AutomationVTI4 | AutomationVTByRef, Reference: reference}
+
+	if err := value.Validate(); !errors.Is(err, cause) {
+		t.Fatalf("ByRef Validate error = %v, want wrapped host callback panic", err)
+	}
+	var panicErr *AutomationReferenceCallbackPanicError
+	if err := value.Validate(); !errors.As(err, &panicErr) || panicErr.Operation != "AutomationReference.Read" {
+		t.Fatalf("ByRef Validate error = %#v, want typed callback panic", err)
+	}
+
+	if _, err := AutomationValueToVariant(value); !errors.Is(err, cause) {
+		t.Fatalf("ByRef conversion error = %v, want wrapped host callback panic", err)
+	}
+}
