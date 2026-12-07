@@ -173,3 +173,21 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 3. Add mixed-family tests for owned-first success followed by ordinary conflict, and ordinary-first success followed by owned conflict, to define and then eliminate partial publication.
 4. Add interface and SAFEARRAY panic-injection tests for the event ByRef replacement paths.
 5. Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
+
+## Follow-up — mixed owned/ordinary ByRef atomic publication
+
+- Added `commitAutomationByRefTransactions`: both internal cell families are locked and validated before either is published. The coordinator uses a fixed global-lock order and stable cell ordering.
+- Cleanup/Release callbacks run after internal locks are released. Post-publication cleanup failure preserves the committed outcome and retryable owned transaction.
+- DISPPARAMS sync stages both families before commit; failures while beginning/staging ordinary cells roll back already staged owned values.
+- Three regressions cover mixed success and both conflict directions, proving neither family publishes when the other conflicts.
+- Boundary: custom `AutomationReference` implementations and caller-storage writeback callbacks remain external side effects after internal publication; no atomicity is claimed across arbitrary external code.
+- Commits: 1c8c544efe0023c411cb335b18012a4298d5661c, dba41869edf301bb068dfdf72ea9f5aef80badeb, b4c74d3428a89ed03f6b0c45fe3c3234932b1444, fa7e28c02f30096cb81ca2bb5e90202d486686ee, 50e5b39131c4e6682689aca364f46c73c6dece40, da7d4c5250158c8c4315e349ef7b93cea4b9db10.
+- Validation not executed; runner allocation remains unavailable.
+
+## Next work
+
+1. Audit coordinator lock ordering against every Begin/Read/Write/Close path; add concurrency stress/race tests.
+2. Inject owned cleanup failure after successful mixed publication and verify both cell families are marked written exactly once while cleanup retries.
+3. Add cross-family duplicate identity/alias tests and decide whether identity namespace must be global.
+4. Consider an optional staged-write protocol for custom AutomationReference adapters without breaking existing implementations.
+5. Run gofmt, Windows native tests, Linux full/race/vet when runners are available.
