@@ -12,8 +12,13 @@ import (
 
 // NativeAutomationDispatchReference owns one IDispatch interface reference.
 // Active native calls are pinned against Close so the pointer cannot be
-// released while Invoke, QueryInterface, or AddRef is using it. COM apartment
-// initialization and thread affinity remain the caller's responsibility.
+// released while Invoke, QueryInterface, or AddRef is using it. This pin and
+// the wrapper mutex protect Go-side lifetime only: they do not initialize COM,
+// marshal an interface between apartments, or make an apartment-threaded
+// object agile. The caller must initialize/use/release the interface in a
+// permitted apartment context (or marshal it through COM before crossing
+// threads). AutomationResourceScope cleanup runs on the thread that closes
+// the scope; callers must therefore close apartment-bound references there.
 var nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
 	count, _, _ := syscall.SyscallN(function, pointer)
 	return count
@@ -62,8 +67,10 @@ func AdoptNativeAutomationDispatchReference(owned uintptr) (*NativeAutomationDis
 	return &NativeAutomationDispatchReference{pointer: owned}, nil
 }
 
-// Invoke executes one synchronous IDispatch call while retaining the interface
-// lock. The supplied resource scope remains owned by the caller.
+// Invoke executes one synchronous IDispatch call while pinning the interface
+// against concurrent Close. The supplied resource scope remains owned by the
+// caller. The caller must invoke this on a thread/apartment permitted by COM;
+// the pin does not provide cross-apartment marshaling.
 func (reference *NativeAutomationDispatchReference) Invoke(call AutomationInvokeCall, scope *AutomationResourceScope) (Variant, error) {
 	if reference == nil {
 		return Variant{}, fmt.Errorf("nil IDispatch reference")
@@ -150,6 +157,8 @@ func (reference *NativeAutomationDispatchReference) AddRefPointer() (uintptr, er
 
 // Pointer returns the currently owned pointer for diagnostics only. The
 // pointer must not be retained across Close or used for unsynchronized calls.
+// It is not an apartment-neutral handle and does not grant permission to use
+// the interface from another OS thread.
 func (reference *NativeAutomationDispatchReference) Pointer() uintptr {
 	if reference == nil {
 		return 0
@@ -162,7 +171,10 @@ func (reference *NativeAutomationDispatchReference) Pointer() uintptr {
 	return reference.pointer
 }
 
-// Close releases the owned COM reference with IUnknown::Release. A failed
+// Close releases the owned COM reference with IUnknown::Release on the
+// calling thread. For apartment-bound objects, the caller must arrange for
+// Close (including resource-scope cleanup) to run in a permitted apartment.
+// A failed
 // Release lookup leaves the reference retryable. Registration in progress
 // returns ErrNativeAutomationReferenceRegistrationInProgress; concurrent or
 // re-entrant calls return ErrNativeAutomationReferenceCloseInProgress.
