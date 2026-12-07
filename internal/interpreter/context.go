@@ -4734,6 +4734,16 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 		err := retryContextCleanup(closeEnumerator)
 		if err != nil {
 			registerEnumeratorCleanup()
+			// The loop has already reached a terminal state. Resume retries
+			// only the failed release, never recreates the enumerator or
+			// replays the For Each body. Resume Next may skip this error while
+			// the context retains the release obligation.
+			c.pushLoopContinuation(func(skipFault bool, _ *goSubFrameCursor) error {
+				if skipFault {
+					return nil
+				}
+				return finishEnumerator()
+			})
 			return fmt.Errorf("close For Each enumerator: %w", err)
 		}
 		closed = true
