@@ -933,3 +933,48 @@ func TestNativeAutomationVariantArgClearRetainsPanicForRetry(t *testing.T) {
 		t.Fatalf("initialized = %v, calls = %d; want false and 2", variant.initialized, calls)
 	}
 }
+
+
+func TestNativeAutomationVariantArgClearAllowsReentrantCleanupWithoutDeadlock(t *testing.T) {
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	variant := &NativeAutomationVariantArg{initialized: true}
+	var reentrantErr error
+	variantClearCall = func(pointer uintptr) uintptr {
+		reentrantErr = variant.Clear()
+		return 0
+	}
+	if err := variant.Clear(); err != nil {
+		t.Fatalf("outer Clear: %v", err)
+	}
+	if !errors.Is(reentrantErr, ErrAutomationResourceCleanupInProgress) {
+		t.Fatalf("reentrant Clear error = %v, want cleanup-in-progress", reentrantErr)
+	}
+	if variant.initialized {
+		t.Fatal("outer Clear did not complete after reentrant call returned")
+	}
+}
+
+func TestNativeAutomationVariantArgBufferAllowsReentrantCleanupWithoutDeadlock(t *testing.T) {
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	buffer := &NativeAutomationVariantArgBuffer{
+		layouts:            make([]nativeVARIANTARGLayout, 1),
+		elementInitialized: []bool{true},
+		initialized:        true,
+	}
+	var reentrantErr error
+	variantClearCall = func(pointer uintptr) uintptr {
+		reentrantErr = buffer.Clear()
+		return 0
+	}
+	if err := buffer.Clear(); err != nil {
+		t.Fatalf("outer Clear: %v", err)
+	}
+	if !errors.Is(reentrantErr, ErrAutomationResourceCleanupInProgress) {
+		t.Fatalf("reentrant Clear error = %v, want cleanup-in-progress", reentrantErr)
+	}
+	if buffer.initialized {
+		t.Fatal("outer Clear did not complete after reentrant call returned")
+	}
+}
