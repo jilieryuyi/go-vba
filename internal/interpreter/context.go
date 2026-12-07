@@ -5527,18 +5527,13 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 					return fmt.Errorf("resume label not found: %s", resume.label)
 				}
 			}
-			continuation := frame.resumeState.continuation
-			retryContinuation := frame.resumeState.retryContinuation
-			savedGoSubFrames := cloneGoSubReturnFrames(frame.resumeState.goSubFrames)
-			frame.resumeState.continuation = nil
-			frame.resumeState.retryContinuation = nil
-			frame.resumeState.goSubFrames = nil
-			loopContinuation := frame.resumeState.loopContinuation
-			frame.resumeState.loopContinuation = nil
-			savedWithStack := frame.resumeState.withStack
-			savedWithCellStack := frame.resumeState.withCellStack
-			frame.resumeState.withStack = nil
-			frame.resumeState.withCellStack = nil
+			recovery := frame.resumeState.takeRecovery()
+			continuation := recovery.continuation
+			retryContinuation := recovery.retryContinuation
+			savedGoSubFrames := cloneGoSubReturnFrames(recovery.goSubFrames)
+			loopContinuation := recovery.loopContinuation
+			savedWithStack := recovery.withStack
+			savedWithCellStack := recovery.withCellStack
 			resumeFailed := false
 			if resume.label != "" {
 				frame.goSubReturnStack = cloneGoSubReturnFrames(savedGoSubFrames)
