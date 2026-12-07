@@ -872,3 +872,69 @@ func TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup(t *
 	}
 	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *testing.T) {
+	var events []string
+	reentered := false
+	var nestedStageErr error
+	var tx *AutomationOwnedReferenceTransaction
+	original := &reentrantAutomationOwnedValueObject{
+		failFirst: true,
+		onClose: func() error {
+			events = append(events, "O")
+			if !reentered {
+				reentered = true
+				nestedStageErr = tx.Stage(cellForReentrantCommit, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &reentrantAutomationOwnedValueObject{
+					failFirst: true,
+					onClose: func() error { events = append(events, "N"); return nil },
+				}})
+			}
+			return nil
+		},
+	}
+	cellForReentrantCommit, err := NewAutomationOwnedReferenceCell("com/transaction/commit-reentrant-stage", AutomationValue{VARTYPE: AutomationVTUnknown, Value: original})
+	if err != nil { t.Fatal(err) }
+	defer func() { _ = cellForReentrantCommit.Close() }()
+	tx, err = BeginAutomationOwnedReferenceTransaction(cellForReentrantCommit)
+	if err != nil { t.Fatal(err) }
+
+	replacement := &reentrantAutomationOwnedValueObject{}
+	if err := tx.Stage(cellForReentrantCommit, AutomationValue{VARTYPE: AutomationVTUnknown, Value: replacement}); err != nil {
+		t.Fatalf("Stage replacement: %v", err)
+	}
+	var commitCleanupErr *AutomationOwnedReferenceCommitCleanupError
+	err = tx.Commit()
+	if !errors.As(err, &commitCleanupErr) {
+		t.Fatalf("Commit error = %v, want committed-with-cleanup-failure", err)
+	}
+	if nestedStageErr == nil {
+		t.Fatal("Release callback re-entering Stage after Commit should receive terminal-state rejection")
+	}
+	if !reflect.DeepEqual(events, []string{"O", "N", "O"}) {
+		t.Fatalf("Commit cleanup events = %v, want [O N O]", events)
+	}
+	if len(tx.pending) != 3 {
+		t.Fatalf("pending after Commit = %d, want snapshot, original cell owner, and rejected candidate", len(tx.pending))
+	}
+	if len(tx.staged) != 0 || len(tx.snapshots) != 0 {
+		t.Fatalf("terminal transaction retained private state: staged=%d snapshots=%d", len(tx.staged), len(tx.snapshots))
+	}
+
+	// Publication is final even though old-owner cleanup failed.
+	published, version, readErr := cellForReentrantCommit.Read()
+	if readErr != nil { t.Fatalf("Read committed cell: %v", readErr) }
+	if published.VARTYPE != AutomationVTUnknown || published.Value != replacement {
+		t.Fatalf("published value = %#v, want replacement object", published)
+	}
+	if err := CloseOwnedAutomationValue(published); err != nil { t.Fatalf("close read snapshot: %v", err) }
+	if version != 1 { t.Fatalf("committed version = %d, want 1", version) }
+
+	events = nil
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after Commit: %v", err) }
+	if !reflect.DeepEqual(events, []string{"N", "O", "O"}) {
+		t.Fatalf("retry events = %v, want rejected candidate then both superseded owners in reverse acquisition order", events)
+	}
+	if len(tx.pending) != 0 { t.Fatalf("pending after retry = %d, want 0", len(tx.pending)) }
+	if err := cellForReentrantCommit.Close(); err != nil { t.Fatalf("close committed cell: %v", err) }
+}
