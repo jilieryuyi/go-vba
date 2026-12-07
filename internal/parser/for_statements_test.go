@@ -408,3 +408,84 @@ func TestMalformedNextCounterRecoveryReportsDiagnosticInMixedNesting(t *testing.
 		t.Fatalf("got %d PAR123 diagnostics, want exactly one: %+v", count, diagnostics)
 	}
 }
+
+
+func TestMalformedMultiCounterNextRecoversThreeNestedForLoops(t *testing.T) {
+	tests := []struct {
+		name, clause string
+	}{
+		{name: "missing middle counter", clause: "Next c,,b,a"},
+		{name: "missing innermost counter", clause: "Next ,b,a"},
+		{name: "missing middle with trailing comment", clause: "Next c,,b,a ' recovered counters"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			source := "For a = 1 To 2\nFor b = 1 To 3\nFor c = 1 To 4\nvalue = a + b + c\n" + tt.clause
+			tokens, lexDiagnostics := lexer.New(source).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 1 {
+				t.Fatalf("got %d top-level statements, want one recovered outer loop: %#v", len(statements), statements)
+			}
+			outer, ok := statements[0].(*ast.ForStatement)
+			if !ok || outer.Variable != "a" || len(outer.Body) != 1 {
+				t.Fatalf("unexpected outer For: %#v", statements[0])
+			}
+			middle, ok := outer.Body[0].(*ast.ForStatement)
+			if !ok || middle.Variable != "b" || len(middle.Body) != 1 {
+				t.Fatalf("unexpected middle For: %#v", outer.Body[0])
+			}
+			inner, ok := middle.Body[0].(*ast.ForStatement)
+			if !ok || inner.Variable != "c" || len(inner.Body) != 1 {
+				t.Fatalf("unexpected inner For: %#v", middle.Body[0])
+			}
+			count := 0
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == "PAR123" {
+					count++
+					if !diagnostic.IsValid() {
+						t.Errorf("invalid PAR123 diagnostic: %+v", diagnostic)
+					}
+				}
+			}
+			if count != 1 {
+				t.Fatalf("got %d PAR123 diagnostics, want exactly one for omitted counter: %+v", count, diagnostics)
+			}
+		})
+	}
+}
+
+func TestMalformedMultiCounterNextAtEOFDoesNotLoseEnclosingLoopCounters(t *testing.T) {
+	source := "For outer = 1 To 2\nFor middle = 1 To 3\nFor inner = 1 To 4\nNext inner,,middle,outer"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, diagnostics := New(tokens).ParseStatements()
+	if len(statements) != 1 {
+		t.Fatalf("got %d top-level statements, want one outer loop: %#v", len(statements), statements)
+	}
+	outer, ok := statements[0].(*ast.ForStatement)
+	if !ok || outer.Variable != "outer" || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer loop: %#v", statements[0])
+	}
+	middle, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok || middle.Variable != "middle" || len(middle.Body) != 1 {
+		t.Fatalf("unexpected middle loop: %#v", outer.Body[0])
+	}
+	inner, ok := middle.Body[0].(*ast.ForStatement)
+	if !ok || inner.Variable != "inner" {
+		t.Fatalf("unexpected inner loop: %#v", middle.Body[0])
+	}
+	count := 0
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR123" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("got %d PAR123 diagnostics, want exactly one: %+v", count, diagnostics)
+	}
+}
