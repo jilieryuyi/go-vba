@@ -101,3 +101,145 @@ func TestResumeNextInsideGoSubPreservesNestedForEachEnumerators(t *testing.T) {
 			ctx.callStack, ctx.callDepth, ctx.executeDepth)
 	}
 }
+
+
+// Resume Next from a caller-level handler must skip a failed nested
+// Property Get/Let assignment in a GoSub worker without losing either
+// active For Each enumerator or the suspended GoSub Return address.
+func TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault(t *testing.T) {
+	outer := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	inner := &testForEachCollection{values: []runtime.Variant{runtime.Long(10), runtime.Long(20)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+
+	sourceModule := &ast.Module{
+		Name: "NestedForEachGoSubPropertySource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "getAttempts", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: longType,
+				Body: parseStatementsForContext("getAttempts = getAttempts + 1\nValue = getAttempts"),
+			},
+		},
+	}
+	sinkModule := &ast.Module{
+		Name: "NestedForEachGoSubPropertySink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "setAttempts", Type: longType},
+				{Name: "storedValue", Type: longType},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext(
+					"setAttempts = setAttempts + 1\n"+
+						"If setAttempts = 1 Then Err.Raise 756, \"nested.foreach.property\", \"first setter attempt fails\"\n"+
+						"storedValue = newValue",
+				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "StoredValue", ReturnType: longType,
+				Body: parseStatementsForContext("StoredValue = storedValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{sourceModule, sinkModule}); err != nil {
+		t.Fatalf("register property classes: %v", err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New NestedForEachGoSubPropertySource"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sink, err := ctx.Evaluate(parseExpressionForContext("New NestedForEachGoSubPropertySink"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	module := &ast.Module{Name: "NestedForEachGoSubPropertyResumeNext", Declarations: []ast.Declaration{
+		procedure("RunNestedForEachGoSubPropertyResumeNext", ast.SubProcedure, nil, nil,
+			"On Error GoTo Failed\n"+
+				"For Each outerItem In outerItems\n"+
+				"  For Each innerItem In innerItems\n"+
+				"    GoSub Worker\n"+
+				"    afterReturn = afterReturn + 1\n"+
+				"  Next innerItem\n"+
+				"  outerTail = outerTail + 1\n"+
+				"Next outerItem\n"+
+				"GoTo Finished\n"+
+				"Worker:\n"+
+				"  workerVisits = workerVisits + 1\n"+
+				"  sink.Value = source.Value\n"+
+				"  workerTail = workerTail + 1\n"+
+				"  Return\n"+
+				"Failed:\n"+
+				"  handlerVisits = handlerVisits + 1\n"+
+				"  Resume Next\n"+
+				"Finished:\n"+
+				"  completed = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register caller module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"outerItems": runtime.ObjectValue(outer),
+		"innerItems": runtime.ObjectValue(inner),
+		"outerItem": runtime.Empty(),
+		"innerItem": runtime.Empty(),
+		"source": source,
+		"sink": sink,
+		"workerVisits": runtime.Long(0),
+		"workerTail": runtime.Long(0),
+		"handlerVisits": runtime.Long(0),
+		"afterReturn": runtime.Long(0),
+		"outerTail": runtime.Long(0),
+		"completed": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("RunNestedForEachGoSubPropertyResumeNext")); err != nil {
+		t.Fatalf("Resume Next around nested GoSub Property Let fault: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"workerVisits": 4,
+		"workerTail": 3,
+		"handlerVisits": 1,
+		"afterReturn": 4,
+		"outerTail": 2,
+		"completed": 1,
+		"source.getAttempts": 4,
+		"sink.setAttempts": 4,
+		"sink.StoredValue": 4,
+	} {
+		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
+		if evalErr != nil {
+			t.Fatalf("read %s: %v", name, evalErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	assertErrMetadata(t, ctx, 756, "first setter attempt fails", "nested.foreach.property")
+	if outer.calls != 1 {
+		t.Errorf("outer VBAForEach calls = %d, want 1", outer.calls)
+	}
+	if inner.calls != 2 {
+		t.Errorf("inner VBAForEach calls = %d, want 2", inner.calls)
+	}
+	assertProcedureFrameRestored(t, ctx)
+	if ctx.handlerActive || ctx.resumeState.handlerActive {
+		t.Fatal("handler state leaked after nested GoSub Property Let Resume Next")
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 ||
+		len(ctx.resumeState.continuation) != 0 ||
+		len(ctx.resumeState.retryContinuation) != 0 ||
+		ctx.resumeState.loopContinuation != nil {
+		t.Fatalf("stale recovery state: %+v", ctx.resumeState)
+	}
+}
