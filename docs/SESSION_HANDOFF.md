@@ -1,3 +1,14 @@
+## Latest continuation — nested callee error recovered by caller across Host transaction
+
+- Added `TestHostTransactionCallerHandlerCommitsAfterNestedCalleeError` to `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Public Host-backed ByRef invocation enters a VBA caller procedure; caller invokes a nested callee that increments the ByRef value then raises an unknown-identifier error. The caller's `On Error GoTo` handler captures Err.Number/Description and executes `Resume Next`.
+- The regression asserts caller continuation, successful Host Commit, final Host value 11, Begin/Commit/Close exactly once, and no Rollback. It intentionally checks a non-zero error number rather than hard-coding an implementation-specific catalog value.
+- Test commit: `bed3b9e49b0dd07a92fe66a13f509cdd5d3d5dcd`.
+- Verification is pending; no gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Next: add the inverse nested-call case where the callee's own active handler raises a second error and the caller handler receives that second error; verify Host transaction rollback/commit boundary according to whether caller recovers.
+
+---
+
 ## Latest continuation — complete Err metadata reset assertions
 
 - Extended the automatic On Error reset regression to include Err.HelpFile and Err.HelpContext, ensuring all six exposed metadata properties are checked across GoTo label, Resume Next, and GoTo 0.
