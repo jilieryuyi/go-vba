@@ -15533,3 +15533,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Corrected ARRAYDESC's flexible-bound ABI layout: the first SAFEARRAYBOUND follows the 16-byte TYPEDESC and 16-bit dimension count with 2-byte alignment padding; x64 structure size is asserted as 32 bytes.
 - Treated HREFTYPE as an opaque token (rather than assuming zero is a null pointer), avoided reading unused flexible-array bounds, and release any partial ITypeLib reference returned alongside a failed GetContainingTypeLib HRESULT.
 - GitHub Actions check runs for commit `c76f9d1b` report both jobs failed in approximately three seconds, with empty step lists, `runner_id=0`, and no job logs. This indicates the jobs did not reach runner execution; it is not evidence of a Go compile/test failure. The Windows build remains unverified.
+
+
+- Follow-up: TKIND_MODULE VARDESC entries are now promoted into `typelib.Library.Variables` instead of being left as fields on the module type. External type-library identities used by those globals are included in the library reference table. Added a focused module/global-vs-record-field mapping test.
