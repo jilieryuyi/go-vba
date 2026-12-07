@@ -1394,3 +1394,47 @@ func TestNativeAutomationUnknownByRefCloseDisposesPendingAfterWritebackFailure(t
 	if writebacks != 1 { t.Fatalf("writeback calls = %d, want 1", writebacks) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-unknown-pending-release-retry", AutomationValue{VARTYPE: AutomationVTUnknown})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTUnknown)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() { nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease }()
+	addRefs, releases := 0, 0
+	nativeCOMAddRefCall = func(uintptr, uintptr) uintptr { addRefs++; return 2 }
+	nativeCOMReleaseCall = func(uintptr, uintptr) {
+		releases++
+		if releases == 2 { panic("injected pending IUnknown Release failure") }
+	}
+
+	argument.SetWriteback(func(Variant) error { return fmt.Errorf("injected caller writeback failure") })
+	if err := argument.Sync(); err == nil { t.Fatal("Sync succeeded despite injected writeback failure") }
+	if argument.pendingValue == nil || !argument.pendingCellWritten { t.Fatal("pending IUnknown was not retained") }
+
+	if err := argument.Close(); err == nil { t.Fatal("Close succeeded despite injected pending Release panic") }
+	if argument.pendingValue == nil { t.Fatal("pending IUnknown was discarded after failed Release") }
+	pending, ok := argument.pendingValue.Value.(*NativeAutomationUnknownReference)
+	if !ok || pending.Pointer() != pointer { t.Fatalf("pending IUnknown after failed Release = %#v", argument.pendingValue.Value) }
+	if argument.Pointer() == 0 { t.Fatal("native ByRef storage was freed while pending Release failed") }
+	if argument.pendingCellWritten { t.Fatal("shared cell was not reset before pending Release retry") }
+
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close retry: %v", err) }
+	if argument.pendingValue != nil { t.Fatal("pending IUnknown retained after successful Release retry") }
+	if pending.Pointer() != 0 { t.Fatalf("pending IUnknown pointer after retry = %#x, want NULL", pending.Pointer()) }
+	if argument.Pointer() != 0 { t.Fatal("native ByRef storage remains allocated after successful retry") }
+	if addRefs != 1 { t.Fatalf("AddRef calls = %d, want 1", addRefs) }
+	if releases != 3 { t.Fatalf("Release calls = %d, want 3 (cell clone, failed pending, retry)", releases) }
+}
