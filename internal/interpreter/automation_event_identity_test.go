@@ -86,3 +86,24 @@ func TestAutomationEventStagedReferenceIdentityDoesNotUseFormattedHostIdentity(t
 		t.Fatalf("distinct reference sees %v; want independent value 1", gotDistinct)
 	}
 }
+
+
+type typedNilAutomationIdentity struct{}
+
+func TestAutomationEventReferenceKeyRejectsTypedNilStableIdentity(t *testing.T) {
+	var nilIdentity *typedNilAutomationIdentity
+	first := &automationEventIdentityCollisionReference{identity: nilIdentity}
+	second := &automationEventIdentityCollisionReference{identity: nilIdentity}
+
+	firstKey, firstOK := automationEventReferenceKeyFor(first)
+	secondKey, secondOK := automationEventReferenceKeyFor(second)
+	if !firstOK || !secondOK {
+		t.Fatal("comparable reference handles should remain usable as fallback identities")
+	}
+	if firstKey.kind != 2 || secondKey.kind != 2 {
+		t.Fatalf("typed-nil stable identity was accepted: kinds %d and %d", firstKey.kind, secondKey.kind)
+	}
+	if firstKey == secondKey {
+		t.Fatal("distinct reference handles with typed-nil stable identities were merged")
+	}
+}
