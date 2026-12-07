@@ -4800,3 +4800,11 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [x] Verify Exit For crosses an inner Do and targets the enclosing For Each.
 - [x] Verify the abandoned Do tail is skipped, no further enumerator item is fetched, and the enumerator is closed exactly once.
 - [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows validation on runners that execute actual steps.
+
+
+## 2026-12-07 continuation — Exit For cleanup failure
+
+- [x] Cover a failing Host enumerator Close triggered by Exit For.
+- [x] Verify Resume Next skips the cleanup error without replaying the loop body or fetching another item.
+- [x] Verify the failed Close obligation survives in context teardown and is retried exactly once.
+- [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows validation on runners that execute actual steps.
