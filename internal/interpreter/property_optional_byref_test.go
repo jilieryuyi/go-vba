@@ -114,3 +114,49 @@ func TestPropertySetOptionalIndexAndByRefObjectValueParameter(t *testing.T) {
 		t.Fatalf("sourceObject kind = %s; want Nothing after ByRef Property Set write-back", source.Kind())
 	}
 }
+
+// Named omission of the index must leave the implicit Property Let RHS bound
+// to the final ByRef parameter, preserving caller storage write-back.
+func TestPropertyLetNamedOmittedOptionalIndexPreservesImplicitByRefValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "NamedOptionalByRefPropertyLet",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Optional: true, Default: parseExpressionForContext("4"), Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("newValue = newValue + index\nstored = newValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Stored",
+				ReturnType: longType, Body: parseStatementsForContext("Stored = stored"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	instance, err := ctx.Evaluate(parseExpressionForContext("New NamedOptionalByRefPropertyLet"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("item", instance); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sourceValue", runtime.Long(10)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("item.Value(index:=) = sourceValue")); err != nil {
+		t.Fatalf("named omitted Optional Property Let with ByRef RHS: %v", err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("sourceValue"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := source.Int64(); valueErr != nil || got != 14 {
+		t.Fatalf("sourceValue = %v, %v; want 14 after ByRef write-back", source, valueErr)
+	}
+	stored, err := ctx.Evaluate(parseExpressionForContext("item.Stored"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := stored.Int64(); valueErr != nil || got != 14 {
+		t.Fatalf("stored = %v, %v; want 14", stored, valueErr)
+	}
+}
