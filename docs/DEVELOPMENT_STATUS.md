@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — Automation event reference borrowing contract
+
+- Clarified that `AutomationEventArgument.Reference` is a callback-scoped borrow. The source owns the native COM reference and apartment/thread affinity and must keep it valid/accessibile until the synchronous handler returns.
+- Clarified that the interpreter does not retain borrowed event references for asynchronous work or post-callback retry. Failed rollback is reported to the source; any later recovery must remain source/adapter-owned and marshaled to the owning apartment.
+- Extended `TestWithEventsAutomationEventWritesBackByRefArgument` with a source-side post-handler assertion proving the updated caller storage is visible before the event dispatch method returns.
+- Commits: contract `7a1e6891`; synchronous write-back test `023bea1f`; devlog `18ecf091`; README index `7eea0988`.
+- No local gofmt, Go tests, race tests, vet, or Windows COM tests were executed. The prior checked CI query had no run record; this continuation's commits have not yet been verified by CI.
+- Architectural decision: do not add an interpreter-global retry registry for borrowed COM event references. The adapter/source is the only safe owner for recovery beyond callback return because it controls native lifetime and apartment dispatch.
+- Next: inspect native Windows Automation event sink implementations to ensure they honor the documented callback-scoped borrow and preserve the original COM apartment when invoking the interpreter handler.
+
+---
+
 ## 2026-12-07 continuation — Automation event reference lifetime validation
 
 - Applied `DispatchReferenceLifecycle` checks to WithEvents Automation ByRef snapshot, forward write, and rollback boundaries.
