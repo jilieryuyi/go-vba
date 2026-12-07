@@ -1,3 +1,13 @@
+## Latest continuation — concurrent and reentrant owned-reference cleanup
+
+- Added `TestAutomationOwnedReferenceCellConcurrentRetryCleanupIsNonBlocking`: a second RetryCleanup caller must return promptly while the first pass is blocked in Release; status reports incomplete, and the Release callback executes once.
+- Added `TestAutomationOwnedReferenceCellReentrantRegistrationAfterCloseIsDrained`: Close runs during an active callback, then that callback registers a new owner after Close returns. The active drain must consume active → reentrant → source in order without stranding work.
+- Commits: `b99ef4ac`, `7de4faaf`; devlog: `docs/DEVLOG_2026-12-08_CONCURRENT_REENTRANT_CELL_CLEANUP.md`.
+- Verification has not run. No gofmt, tests, race, vet, or Windows build is claimed.
+- Next: make the reentrantly registered owner's Release fail once and verify retry retention; then audit the owned transaction cleanup path for matching concurrent/reentrant guarantees.
+
+---
+
 ## Latest continuation — reentrant cleanup status while a Release callback is active
 
 - Strengthened `TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner` in `internal/runtime/automation_owned_reference_cell_close_during_retry_test.go`.
