@@ -499,6 +499,76 @@ func TestAutomationEventByRefSnapshotFailurePreventsAllWrites(t *testing.T) {
 	}
 }
 
+func TestWithEventsAutomationCallbackPreservesTypedAutomationException(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION-EVENT-TYPED-FAILURE}", Version: "1.0", LCID: "0"},
+		Name: "AutomationEventTypedFailure",
+		Types: []typelib.Type{
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+				{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+					{Name: "value", Type: "LONG", Direction: typelib.DirectionInOut, ByReference: true},
+				}},
+			}},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}},
+		},
+	}
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatalf("register Type Library: %v", err) }
+	sinkModule := &ast.Module{
+		Name: "AutomationTypedFailureSink", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "widget", Type: &ast.TypeReference{Name: "WidgetClass", IsObject: true}}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "widget_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("value = value + 1")},
+		},
+	}
+	if err := ctx.RegisterClassModule(sinkModule); err != nil { t.Fatalf("register sink class: %v", err) }
+	sinkValue, err := ctx.Evaluate(parseExpressionForContext("New AutomationTypedFailureSink"))
+	if err != nil { t.Fatalf("create sink: %v", err) }
+	object, err := sinkValue.Object()
+	if err != nil { t.Fatal(err) }
+	sink := object.(*classInstance)
+	source := &automationEventTestSource{}
+	if err := sink.bindWithEvents("widget", sink.fields.values["widget"], runtime.ObjectValue(source), ast.SetAssignment); err != nil {
+		t.Fatalf("bind source: %v", err)
+	}
+	hostErr := runtime.NewAutomationExceptionHostError(runtime.AutomationExceptionInfo{
+		WCode: 438, InvokeHRESULT: int32(0x80020009),
+		Description: "typed Automation callback failure", Source: "WidgetHost",
+		HelpFile: "widget.chm", HelpContext: 42,
+	})
+	reference := &automationEventFailingReference{value: runtime.Long(10), err: hostErr}
+	err = source.fire([]runtime.AutomationEventArgument{{
+		Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference,
+	}})
+	if err == nil { t.Fatal("expected host ByRef write-back failure") }
+	var automationErr *runtime.AutomationExceptionError
+	if !errors.As(err, &automationErr) {
+		t.Fatalf("callback error %T (%v) does not preserve AutomationExceptionError", err, err)
+	}
+	if automationErr.Info.WCode != 438 || automationErr.Info.Source != "WidgetHost" ||
+		automationErr.Info.HelpFile != "widget.chm" || automationErr.Info.HelpContext != 42 {
+		t.Fatalf("Automation exception metadata lost: %+v", automationErr.Info)
+	}
+	numberValue, numberErr := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if numberErr != nil { t.Fatalf("read Err.Number: %v", numberErr) }
+	if number, convErr := numberValue.Int64(); convErr != nil || number != 438 {
+		t.Fatalf("Err.Number = %v, %v; want 438", numberValue, convErr)
+	}
+	descriptionValue, descriptionErr := ctx.Evaluate(parseExpressionForContext("Err.Description"))
+	if descriptionErr != nil { t.Fatalf("read Err.Description: %v", descriptionErr) }
+	if description, convErr := descriptionValue.Text(); convErr != nil || description != "typed Automation callback failure" {
+		t.Fatalf("Err.Description = %q, %v; want typed Automation description", description, convErr)
+	}
+	sourceValue, sourceErr := ctx.Evaluate(parseExpressionForContext("Err.Source"))
+	if sourceErr != nil { t.Fatalf("read Err.Source: %v", sourceErr) }
+	if sourceName, convErr := sourceValue.Text(); convErr != nil || sourceName != "WidgetHost" {
+		t.Fatalf("Err.Source = %q, %v; want WidgetHost", sourceName, convErr)
+	}
+}
+
 func TestAutomationEventByRefHandlerFailureDoesNotWriteBack(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
