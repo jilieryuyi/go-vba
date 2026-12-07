@@ -28,6 +28,9 @@ func (p *Parser) parseStatementList(stop map[string]bool) []ast.Statement {
 	var statements []ast.Statement
 	p.skipSeparators()
 	for p.peek().Kind != token.EOF {
+		if stop != nil && len(p.pendingNext) > 0 {
+			break
+		}
 		if stop != nil && (stop[strings.ToLower(p.peek().Lexeme)] || p.isBlockTerminator()) {
 			break
 		}
