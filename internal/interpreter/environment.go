@@ -198,20 +198,44 @@ func (v *variable) retainPendingCloneCleanup(err error) {
 	}
 }
 
+// retryPendingCloneCleanupSafely converts a panic from a Host Release callback
+// into a retryable cleanup error. The pending handle retains any reference
+// whose release did not complete.
+func retryPendingCloneCleanupSafely(cleanup *runtime.PendingObjectReferenceCleanup) (result error) {
+	if cleanup == nil {
+		return nil
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			result = fmt.Errorf("pending object-reference cleanup panicked: %v", recovered)
+		}
+	}()
+	return cleanup.Retry()
+}
+
 func (v *variable) retryObjectCleanup() error {
 	if v == nil {
 		return nil
 	}
 	var result error
-	pendingClone := v.pendingCloneCleanup[:0]
-	for _, cleanup := range v.pendingCloneCleanup {
-		if cleanup == nil { continue }
-		if err := cleanup.Retry(); err != nil {
+	// Detach before invoking Host Release callbacks. A callback may register
+	// another failed clone cleanup on this variable; it must not overwrite the
+	// active batch or be erased when the older batch is committed.
+	batch := v.pendingCloneCleanup
+	v.pendingCloneCleanup = nil
+	pendingClone := make([]*runtime.PendingObjectReferenceCleanup, 0, len(batch))
+	for _, cleanup := range batch {
+		if cleanup == nil {
+			continue
+		}
+		if err := retryPendingCloneCleanupSafely(cleanup); err != nil {
 			pendingClone = append(pendingClone, cleanup)
 			result = errors.Join(result, err)
 		}
 	}
-	v.pendingCloneCleanup = pendingClone
+	// Older failed entries retain FIFO priority over work registered by a
+	// reentrant callback while this batch was being drained.
+	v.pendingCloneCleanup = append(pendingClone, v.pendingCloneCleanup...)
 	if len(v.pendingObjectCleanup) == 0 { return result }
 	remaining := make([]runtime.Variant, 0, len(v.pendingObjectCleanup))
 	// Release in reverse acquisition order, matching composite Variant cleanup.
@@ -571,15 +595,23 @@ func (e *Environment) Close() error {
 		}
 	}
 	// Retry failed clone-transaction rollback handles owned by this scope.
-	pendingCloneCleanup := e.pendingCloneCleanup[:0]
-	for _, cleanup := range e.pendingCloneCleanup {
-		if cleanup == nil { continue }
-		if err := cleanup.Retry(); err != nil {
+	// Detach the active batch because Release callbacks may re-enter this
+	// Environment and register additional rollback obligations.
+	cloneBatch := e.pendingCloneCleanup
+	e.pendingCloneCleanup = nil
+	pendingCloneCleanup := make([]*runtime.PendingObjectReferenceCleanup, 0, len(cloneBatch))
+	for _, cleanup := range cloneBatch {
+		if cleanup == nil {
+			continue
+		}
+		if err := retryPendingCloneCleanupSafely(cleanup); err != nil {
 			pendingCloneCleanup = append(pendingCloneCleanup, cleanup)
 			result = errors.Join(result, fmt.Errorf("retry failed clone transaction cleanup: %w", err))
 		}
 	}
-	e.pendingCloneCleanup = pendingCloneCleanup
+	// Preserve older retry obligations ahead of anything registered by a
+	// callback during this pass.
+	e.pendingCloneCleanup = append(pendingCloneCleanup, e.pendingCloneCleanup...)
 
 	// Persistent indexed l-value proxies belong to the activation/environment
 	// in which they were created. Release them after local cells so a proxy
