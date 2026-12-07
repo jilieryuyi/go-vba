@@ -181,3 +181,6 @@ Validation follow-up commits: `9dc0d94af7390494b9e3f5d6ecbbd5bf356de2ba`, `fc3c0
 
 - [x] Hardened Automation and DispatchReference panic error formatting against hostile Stringer/error payloads that panic while being formatted.
 - [x] Added regression tests for panic(nil) in Write and secondary panic during diagnostic formatting.
+
+- [x] Extended safe panic-payload formatting to Automation clone failures and native resource cleanup failures.
+- [x] Added hostile Stringer regression tests for AutomationPanicError and AutomationResourceCleanupPanicError.
