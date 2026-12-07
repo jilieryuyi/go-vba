@@ -1441,7 +1441,7 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 		value:                  runtime.Nothing(),
 		declaredObjectType:     declaration.Type.Name,
 		declaredObjectIdentity: c.declaredObjectIdentity(declaration.Type),
-		ownerEnvironment:      environment,
+		ownerEnvironment:       environment,
 		ownsObjectReferences:  true,
 	}
 	cell.readValue = func() (runtime.Variant, error) {
