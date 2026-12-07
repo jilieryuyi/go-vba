@@ -74,3 +74,64 @@ func TestAutomationOwnedReferenceTransactionLifecycleReportsConflict(t *testing.
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
 
+
+
+func TestAutomationOwnedReferenceTransactionLifecyclePreservesRollbackWithPendingCleanup(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell(
+		"com/transaction/lifecycle/rollback-cleanup",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: &reentrantAutomationOwnedValueObject{failFirst: true}},
+	)
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	rollbackErr := tx.Rollback()
+	if rollbackErr == nil { t.Fatal("Rollback should report injected snapshot Release failure") }
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || complete {
+		t.Fatalf("after failed Rollback lifecycle = (%s, %v), want (rolled_back, false)", state, complete)
+	}
+
+	complete, err = tx.RetryCleanupStatus()
+	if err != nil || !complete {
+		t.Fatalf("RetryCleanupStatus = (%v, %v), want (true, nil)", complete, err)
+	}
+	state, complete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || !complete {
+		t.Fatalf("after retry lifecycle = (%s, %v), want (rolled_back, true)", state, complete)
+	}
+	if err := cell.Close(); err != nil { t.Fatalf("cell Close: %v", err) }
+	if complete, err := cell.RetryCleanupStatus(); err != nil || !complete {
+		t.Fatalf("cell RetryCleanupStatus = (%v, %v), want (true, nil)", complete, err)
+	}
+}
+
+func TestAutomationOwnedReferenceTransactionLifecyclePreservesConflictWithPendingCleanup(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell(
+		"com/transaction/lifecycle/conflict-cleanup",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: &reentrantAutomationOwnedValueObject{failFirst: true}},
+	)
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)}); err != nil {
+		t.Fatalf("concurrent Write: %v", err)
+	}
+	commitErr := tx.Commit()
+	if commitErr == nil { t.Fatal("Commit should report conflict and snapshot cleanup failure") }
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionConflicted || complete {
+		t.Fatalf("after conflicted Commit lifecycle = (%s, %v), want (conflicted, false)", state, complete)
+	}
+
+	complete, err = tx.RetryCleanupStatus()
+	if err != nil || !complete {
+		t.Fatalf("RetryCleanupStatus = (%v, %v), want (true, nil)", complete, err)
+	}
+	state, complete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionConflicted || !complete {
+		t.Fatalf("after retry lifecycle = (%s, %v), want (conflicted, true)", state, complete)
+	}
+	if err := cell.Close(); err != nil { t.Fatalf("cell Close: %v", err) }
+}
