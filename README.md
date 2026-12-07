@@ -59,6 +59,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | Document | Purpose |
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
+| [Reentrant owner cleanup retry](docs/DEVLOG_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md) | Retain and retry owners registered reentrantly after Close when multiple Release attempts fail |
+| [Reentrant cleanup status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md) | Regression coverage, verification status, and remaining validation |
+| [Reentrant cleanup plan addendum](docs/DEVELOPMENT_PLAN_ADDENDUM_REENTRANT_OWNER_FAILURE_RETRY.md) | P10-RC-04 scope and acceptance criteria |
 | [Native TypeLib acquisition](docs/DEVLOG_2026-12-07_NATIVE_TYPELIB_ACQUISITION.md) | Load registered OLE Automation type libraries and manage ITypeLib/ITypeInfo references |
 | [Native ITypeInfo metadata](docs/DEVLOG_2026-12-07_NATIVE_TYPEINFO_TYPEATTR.md) | Read TYPEATTR and type-level documentation with COM-safe cleanup |
 | [Native FUNCDESC and parameters](docs/DEVLOG_2026-12-07_NATIVE_FUNCDESC_PARAMETERS.md) | Enumerate native functions, parameter flags and supported scalar defaults |
