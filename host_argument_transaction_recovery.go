@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 // ErrInvalidHostArgumentOperationID reports an empty or malformed stable
@@ -30,13 +31,27 @@ var ErrHostArgumentTransactionOperationAlreadyReserved = errors.New("govba: Host
 // operation. It must have sufficient entropy for the adapter's retention scope.
 type HostArgumentTransactionOperationID string
 
+// maxHostArgumentTransactionOperationIDBytes bounds registry keys and prevents
+// oversized caller-controlled IDs from being persisted by adapters.
+const maxHostArgumentTransactionOperationIDBytes = 256
+
 // NewHostArgumentTransactionOperationID validates and normalizes a caller
 // supplied operation ID. It does not generate an ID; callers must provide a
-// stable, high-entropy value.
+// stable, high-entropy value. IDs are limited to 256 bytes and may not contain
+// Unicode control characters so they remain safe as durable registry keys and
+// in operational logs.
 func NewHostArgumentTransactionOperationID(value string) (HostArgumentTransactionOperationID, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return "", fmt.Errorf("%w: value must not be empty", ErrInvalidHostArgumentOperationID)
+	}
+	if len(value) > maxHostArgumentTransactionOperationIDBytes {
+		return "", fmt.Errorf("%w: value exceeds %d bytes", ErrInvalidHostArgumentOperationID, maxHostArgumentTransactionOperationIDBytes)
+	}
+	for _, r := range value {
+		if unicode.IsControl(r) {
+			return "", fmt.Errorf("%w: value must not contain control characters", ErrInvalidHostArgumentOperationID)
+		}
 	}
 	return HostArgumentTransactionOperationID(value), nil
 }
