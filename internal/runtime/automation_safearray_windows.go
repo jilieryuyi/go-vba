@@ -74,12 +74,16 @@ func clearTemporaryNativeVariant(value *nativeVARIANTARGLayout, label string) er
 	if value == nil {
 		return nil
 	}
-	hr := variantClearCall(uintptr(unsafe.Pointer(value)))
+	var clearErr error
+	callbackErr := runNativeAutomationCallback("VariantClear "+label, func() error {
+		hr := variantClearCall(uintptr(unsafe.Pointer(value)))
+		if int32(uint32(hr)) < 0 {
+			clearErr = fmt.Errorf("VariantClear %s failed with HRESULT %#x", label, uint32(hr))
+		}
+		return nil
+	})
 	runtime.KeepAlive(value)
-	if int32(uint32(hr)) < 0 {
-		return fmt.Errorf("VariantClear %s failed with HRESULT %#x", label, uint32(hr))
-	}
-	return nil
+	return errors.Join(clearErr, callbackErr)
 }
 
 func (array *NativeAutomationSafeArray) retainVariantCleanup(scope *AutomationResourceScope) {
