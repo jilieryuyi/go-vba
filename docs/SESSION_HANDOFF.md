@@ -4676,3 +4676,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: `08d1a810` (same-boundary metadata validation), `b27df270` (regression test).
 - This is a structural consistency check, not cryptographic authentication: the snapshot checksum and prefix digest detect accidental corruption and overlap inconsistency, not a malicious party able to rewrite the snapshot and recompute checksums.
 - No local full checkout is available; compile, gofmt, unit tests, race, and vet remain unverified.
+
+
+## 2026-12-07 continuation — reject WAL tail sequence wraparound
+
+- Found an integer-boundary gap in `ValidateHostArgumentTransactionRegistryWALTail`: after accepting a tail entry at sequence `math.MaxUint64`, the expected sequence increment could wrap to zero, allowing a following sequence-zero entry to match. This is not reachable in ordinary files but must be rejected as corrupt input.
+- Added a pre-increment exhaustion guard: if the maximum sequence appears before the final tail entry, validation returns `ErrHostArgumentTransactionWALCorrupt`.
+- Added `TestValidateHostArgumentTransactionRegistryWALTailRejectsSequenceWraparound`, using a baseline at `MaxUint64-1` and tail entries at `MaxUint64` and zero.
+- Commits: `a3f70bd5` (guard), `2c176634` (regression test).
+- No full local checkout; compile, gofmt, unit tests, race, and vet remain unverified.
