@@ -603,6 +603,7 @@ func TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetrya
 	var mu sync.Mutex
 	attempts := 0
 	var order []string
+	cleanupPanic := errors.New("injected clone rollback panic")
 	cloneFailure := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &stageBatchNestedCloneErrorReference{
 		onCleanup: func() error {
 			mu.Lock()
@@ -610,7 +611,7 @@ func TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetrya
 			attempts++
 			order = append(order, "clone-scope")
 			if attempts == 1 {
-				panic(errors.New("injected clone rollback panic"))
+				panic(cleanupPanic)
 			}
 			return nil
 		},
@@ -646,6 +647,17 @@ func TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetrya
 	if !errors.Is(err, ErrAutomationResourceCleanupPanicked) {
 		t.Fatalf("StageBatch error = %v, want cleanup panic classification", err)
 	}
+	if !errors.Is(err, cleanupPanic) {
+		t.Fatalf("StageBatch error = %v, want original cleanup panic cause", err)
+	}
+	var cleanupPanicErr *AutomationResourceCleanupPanicError
+	if !errors.As(err, &cleanupPanicErr) || cleanupPanicErr.Value != cleanupPanic {
+		t.Fatalf("StageBatch error does not retain typed cleanup panic payload: %#v", cleanupPanicErr)
+	}
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || complete {
+		t.Fatalf("status with pending clone rollback = (%v, %v), want (active, false)", state, complete)
+	}
 	if err := tx.RetryCleanup(); err != nil {
 		t.Fatalf("RetryCleanup after clone rollback panic: %v", err)
 	}
@@ -655,6 +667,10 @@ func TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetrya
 	mu.Unlock()
 	if gotAttempts != 2 {
 		t.Fatalf("clone rollback cleanup attempts = %d, want 2", gotAttempts)
+	}
+	state, complete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || complete {
+		t.Fatalf("status after clone cleanup retry = (%v, %v), want (active, false) while transaction remains open", state, complete)
 	}
 	wantOrder := []string{"clone-scope", "candidate-owner", "clone-scope"}
 	if len(gotOrder) != len(wantOrder) {
