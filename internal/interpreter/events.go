@@ -181,6 +181,35 @@ func (o *classInstance) validateExternalWithEventsHandler(fieldName, eventName s
 	return nil
 }
 
+func (o *classInstance) rollbackWithEventsSubscriptions(key string, subscriptions []func()) error {
+	if o == nil || len(subscriptions) == 0 {
+		return nil
+	}
+	var result error
+	failed := make([]func(), 0, len(subscriptions))
+	for _, unsubscribe := range subscriptions {
+		if unsubscribe == nil {
+			continue
+		}
+		if err := invokeContextCleanup(unsubscribe, func(remove func()) error {
+			remove()
+			return nil
+		}); err != nil {
+			failed = append(failed, unsubscribe)
+			result = errors.Join(result, fmt.Errorf("rollback WithEvents field %s: %w", key, err))
+		}
+	}
+	if len(failed) > 0 {
+		// A failed rollback remains an owned cleanup obligation. The next
+		// bind or instance disposal can retry it; successful callbacks are
+		// deliberately not retained.
+		o.eventMu.Lock()
+		o.withEventsUnsubs[key] = append(o.withEventsUnsubs[key], failed...)
+		o.eventMu.Unlock()
+	}
+	return result
+}
+
 func (o *classInstance) bindWithEvents(fieldName string, storage *variable, value runtime.Variant, kind ast.AssignmentKind) error {
 	if kind != ast.SetAssignment {
 		return fmt.Errorf("%w: WithEvents field %s requires Set assignment", ErrInvalidAssignment, fieldName)
@@ -223,10 +252,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			eventName := procedureName[len(prefix):]
 			handler := procedure
 			if err := o.validateExternalWithEventsHandler(fieldName, eventName, handler); err != nil {
-				for _, remove := range nextUnsubs {
-					remove()
-				}
-				return err
+				return errors.Join(err, o.rollbackWithEventsSubscriptions(key, nextUnsubs))
 			}
 			generation := nextGeneration
 			var unsubscribe func()
@@ -267,36 +293,25 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 				})
 			}
 			if err != nil {
-				for _, remove := range nextUnsubs {
-					remove()
-				}
-				return fmt.Errorf("WithEvents %s.%s: %w", fieldName, eventName, err)
+				return errors.Join(fmt.Errorf("WithEvents %s.%s: %w", fieldName, eventName, err),
+					o.rollbackWithEventsSubscriptions(key, nextUnsubs))
 			}
 			nextUnsubs = append(nextUnsubs, unsubscribe)
 		}
 	}
 	if err := storage.assignValue(value, ast.SetAssignment); err != nil {
-		for _, remove := range nextUnsubs {
-			remove()
-		}
-		return err
+		return errors.Join(err, o.rollbackWithEventsSubscriptions(key, nextUnsubs))
 	}
 	o.eventMu.Lock()
 	if o.eventClosed {
 		o.eventMu.Unlock()
-		for _, remove := range nextUnsubs {
-			if remove != nil { remove() }
-		}
-		return ErrObjectDisposed
+		return errors.Join(ErrObjectDisposed, o.rollbackWithEventsSubscriptions(key, nextUnsubs))
 	}
 	oldUnsubs := o.withEventsUnsubs[key]
 	o.withEventsGeneration[key] = nextGeneration
 	o.withEventsUnsubs[key] = nextUnsubs
 	o.eventMu.Unlock()
-	for _, remove := range oldUnsubs {
-		if remove != nil { remove() }
-	}
-	return nil
+	return o.rollbackWithEventsSubscriptions(key, oldUnsubs)
 }
 
 func (o *classInstance) withEventsGenerationMatches(key string, generation uint64) bool {
