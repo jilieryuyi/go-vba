@@ -238,3 +238,75 @@ func TestNativeAutomationEventSubscriptionRejectsConcurrentUnadviseAndRemainsRet
 		t.Fatalf("Close after Unadvise: %v", err)
 	}
 }
+
+
+func TestNativeAutomationEventSubscriptionUnadvisePanicIsRetryable(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer, activeSubscriptions: 1}
+	subscription := &NativeAutomationEventSubscription{connectionPoint: point, cookie: 41}
+	originalUnadvise := nativeCOMUnadviseCall
+	defer func() { nativeCOMUnadviseCall = originalUnadvise }()
+	calls := 0
+	nativeCOMUnadviseCall = func(function, pointer, cookie uintptr) uintptr {
+		calls++
+		if calls == 1 {
+			panic("simulated Unadvise panic")
+		}
+		return 0
+	}
+
+	if err := subscription.Unadvise(); err == nil || !strings.Contains(err.Error(), "panicked") {
+		t.Fatalf("first Unadvise error=%v; want recovered panic error", err)
+	}
+	if subscription.Cookie() != 41 || point.activeSubscriptions != 1 {
+		t.Fatalf("panic discarded ownership: cookie=%d active=%d", subscription.Cookie(), point.activeSubscriptions)
+	}
+	if err := subscription.Unadvise(); err != nil {
+		t.Fatalf("retry Unadvise: %v", err)
+	}
+	if subscription.Cookie() != 0 || point.activeSubscriptions != 0 || calls != 2 {
+		t.Fatalf("retry state cookie=%d active=%d calls=%d", subscription.Cookie(), point.activeSubscriptions, calls)
+	}
+}
+
+func TestNativeAutomationConnectionPointAdvisePanicRetainsReturnedCookie(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	originalAdvise, originalUnadvise := nativeCOMAdviseCall, nativeCOMUnadviseCall
+	defer func() {
+		nativeCOMAdviseCall = originalAdvise
+		nativeCOMUnadviseCall = originalUnadvise
+	}()
+	nativeCOMAdviseCall = func(function, pointer, sink, cookie uintptr) uintptr {
+		*(*uint32)(unsafe.Pointer(cookie)) = 43
+		panic("simulated Advise panic after cookie write")
+	}
+	unadviseCalls := 0
+	nativeCOMUnadviseCall = func(function, pointer, cookie uintptr) uintptr {
+		unadviseCalls++
+		if cookie != 43 {
+			t.Errorf("cleanup cookie=%d; want 43", cookie)
+		}
+		return 0
+	}
+
+	_, err := point.Advise(0x1234)
+	var adviseErr *NativeAutomationAdviseError
+	if !errors.As(err, &adviseErr) {
+		t.Fatalf("Advise error=%v; want NativeAutomationAdviseError", err)
+	}
+	if adviseErr.Subscription == nil || adviseErr.Subscription.Cookie() != 43 {
+		t.Fatal("panic after cookie write lost cleanup subscription")
+	}
+	if point.activeSubscriptions != 1 {
+		t.Fatalf("active subscriptions=%d; want 1", point.activeSubscriptions)
+	}
+	if err := adviseErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if unadviseCalls != 1 || point.activeSubscriptions != 0 {
+		t.Fatalf("cleanup calls=%d active=%d", unadviseCalls, point.activeSubscriptions)
+	}
+}
