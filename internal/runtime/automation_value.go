@@ -581,7 +581,7 @@ func (err *AutomationValueConversionPanicError) Error() string {
 	if err == nil {
 		return "Automation value conversion panicked"
 	}
-	return fmt.Sprintf("Automation value conversion panicked: %v", err.Value)
+	return fmt.Sprintf("Automation value conversion panicked: %s", describeAutomationPanicValue(err.Value))
 }
 
 func (err *AutomationValueConversionPanicError) Unwrap() error {
