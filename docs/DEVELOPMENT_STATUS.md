@@ -15815,3 +15815,7 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestAutomationDispatchReferenceSetStagesAllValuesBeforeCallerWriteback`, which forces the later binding's cell read to fail, asserts both caller write counts remain zero and the set remains bound/open, then restores the cell and verifies a successful retry publishes each value once.
 - Commits: implementation `1a77904c`, regression test `0bb66b51`.
 - Test execution is not verified; no allocated CI runner result is available.
+
+
+- Follow-up ownership hardening: if a later cell read or Variant conversion fails after earlier results were staged, the preparation path now closes those staged Variant object snapshots in reverse order before returning. This prevents the new two-phase preflight from trading partial caller writes for leaked temporary COM object references.
+- Commit: staged snapshot cleanup `1a8e4a3a`.
