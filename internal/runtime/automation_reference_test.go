@@ -455,3 +455,44 @@ func TestAutomationReferenceWriteContainsPanicNil(t *testing.T) {
 		t.Fatalf("panic(nil) Write error = %#v; want typed callback panic", err)
 	}
 }
+
+
+func TestAutomationReferenceCellSnapshotsContainersButBorrowsNestedObjects(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	initial := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: -2, Upper: -2}},
+		Value: []AutomationValue{{VARTYPE: AutomationVTUnknown, Value: object}},
+	}
+	cell, err := NewAutomationReferenceCell("borrowed/nested-object", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	snapshot, _, err := cell.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, ok := snapshot.Value.([]AutomationValue)
+	if !ok || len(items) != 1 {
+		t.Fatalf("snapshot payload = %#v, want one-element AutomationValue array", snapshot.Value)
+	}
+	sourceItems := initial.Value.([]AutomationValue)
+	if &items[0] == &sourceItems[0] {
+		t.Fatal("Read reused the source array container")
+	}
+	if items[0].Value != object {
+		t.Fatal("Read did not preserve borrowed COM object identity")
+	}
+	if object.closed != 0 {
+		t.Fatalf("Read released borrowed object %d times", object.closed)
+	}
+
+	replacement := AutomationValue{VARTYPE: AutomationVTI4, Value: int32(9)}
+	if err := cell.Write(replacement); err != nil {
+		t.Fatal(err)
+	}
+	if object.closed != 0 {
+		t.Fatalf("replacing non-owning cell released borrowed object %d times", object.closed)
+	}
+}
