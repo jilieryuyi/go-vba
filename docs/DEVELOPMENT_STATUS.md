@@ -1,3 +1,11 @@
+## CI follow-up — Actions jobs failed before startup
+
+- Run `47739068504` was created for the latest push. Both Linux and Windows jobs failed before executing any step; GitHub returned empty step lists, no assigned runner, and no downloadable job logs.
+- Retried failed jobs (attempt 2); both failed again before steps. This is an Actions startup/runner failure, not a Go test failure and not a passing validation result.
+- New mixed-loop tests remain unverified. Retry CI when Actions runners are available.
+
+---
+
 ## 2026-12-07 continuation — mixed three-level loop control
 
 - Added interpreter execution regressions for `Exit Do` crossing an inner `For` while preserving an outer `For`, and `Exit For` targeting the nearest loop in `For -> Do While -> For` nesting.
