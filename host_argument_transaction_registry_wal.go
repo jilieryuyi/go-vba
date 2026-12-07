@@ -294,10 +294,14 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 	size := info.Size()
 	var offset int64
 	var expected uint64
+	var repairTailOffset int64
+	var repairTail bool
 	for offset < size {
 		remaining := size - offset
 		if remaining < 4 {
-			return w.truncateTail(offset)
+			repairTailOffset = offset
+			repairTail = true
+			break
 		}
 		var header [4]byte
 		if _, err := w.file.ReadAt(header[:], offset); err != nil {
@@ -309,7 +313,9 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 		}
 		frameSize := int64(4) + int64(length) + 4
 		if remaining < frameSize {
-			return w.truncateTail(offset)
+			repairTailOffset = offset
+			repairTail = true
+			break
 		}
 		payload := make([]byte, int(length))
 		if _, err := w.file.ReadAt(payload, offset+4); err != nil {
@@ -365,6 +371,11 @@ func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
 	}
 	if err := ValidateHostArgumentTransactionRegistryWALEntries(w.entries); err != nil {
 		return err
+	}
+	if repairTail {
+		if err := w.truncateTail(repairTailOffset); err != nil {
+			return err
+		}
 	}
 	return nil
 }
