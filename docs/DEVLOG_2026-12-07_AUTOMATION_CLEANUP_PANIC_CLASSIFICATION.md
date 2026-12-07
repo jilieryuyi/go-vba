@@ -45,3 +45,8 @@ Regression coverage verifies repeated failure retention, successful retry idempo
 A concurrency review found that `AutomationOwnedValue.Close` returned immediately whenever another cleanup operation had set `closing`. That is necessary for callback reentrancy (waiting would deadlock), but it could silently lose a genuinely concurrent Close invoked while `RetryPendingCleanup` was running: the active retry would finish without releasing the owner's current value.
 
 Added a deferred close-request flag. Calls arriving during cleanup still return without waiting, but the active cleanup drains the request after its callbacks complete. The same handoff is applied to snapshot-finalization cleanup. Added a channel-coordinated regression that blocks a rejected replacement's pending cleanup, calls Close concurrently, and verifies the currently owned value is released exactly once after the retry completes.
+
+
+### Re-entrant Close versus concurrent Close distinction
+
+Refined the deferred-close handoff to avoid turning a same-call-stack Release callback re-entry into an immediate recursive retry. A Close arriving while `RetryPendingCleanup` is running and the owner remains active is deferred and drained after the pending cleanup callback returns. A Close re-entering an already-started owner Close (the owner is already marked closed) remains a non-blocking no-op, preserving the existing retry-on-next-explicit-Close contract when Release fails. This distinction is covered by the existing re-entrant cleanup regression plus the new concurrent pending-retry regression.
