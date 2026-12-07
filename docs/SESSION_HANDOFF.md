@@ -5926,3 +5926,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 ---
 
+## CI observation — StageBatch regressions
+
+- Workflow `47907397712` for `648e6802` failed in both Go 1.23 jobs; both have no steps and no log URLs. No source-level test result is available.
+
+---
+
