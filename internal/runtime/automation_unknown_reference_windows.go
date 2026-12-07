@@ -10,6 +10,9 @@ import (
 )
 
 // NativeAutomationUnknownReference owns one IUnknown interface reference.
+// Wrapper pins prevent Release from racing active calls, but do not provide COM
+// apartment marshaling or make the underlying object agile. Callers must use
+// and close the reference in a COM-permitted apartment context.
 // It intentionally exposes no Invoke method: IUnknown and IDispatch have
 // different vtable contracts even though they share QueryInterface/AddRef/Release.
 type NativeAutomationUnknownReference struct {
