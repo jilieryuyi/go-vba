@@ -212,3 +212,13 @@ The panic-restoration regressions now cover caller execution metadata and nested
 - [ ] Run focused interpreter tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows native Automation tests. Do not mark validation complete until a runner actually executes test steps.
 
 Scope boundary: this batch remains in the VBA runtime and its generic Host/Automation boundary. It must not introduce an Office object model or duplicate the separate Go Office kernel.
+
+
+## Implementation — procedure activation teardown panic boundary
+
+- [x] Added `closeProcedureActivation` as a final panic boundary around activation Environment.Close.
+- [x] Convert an unexpected teardown panic, including `panic(nil)`, into `InterpreterCallbackPanicError` using completion-state detection.
+- [x] Preserve error-valued panic payloads through `Unwrap`, so `errors.Is` and `errors.As` remain useful.
+- [x] Updated procedure invocation cleanup to retain the activation whenever teardown returns an error. This prevents an unexpected cleanup panic from replacing the primary procedure panic during unwinding.
+- [x] Added focused unit coverage for ordinary cleanup errors, error-valued panic payloads, `panic(nil)`, and nil cleanup callbacks.
+- [ ] Run `gofmt`, `go test ./internal/interpreter`, `go test ./...`, race detector, and vet. Local execution was unavailable because the environment could not resolve github.com; no test pass is claimed.
