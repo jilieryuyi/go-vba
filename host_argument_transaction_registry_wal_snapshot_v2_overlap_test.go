@@ -28,7 +28,7 @@ func TestHostArgumentTransactionRegistryWALSnapshotV2ValidatesCompleteOverlap(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Overlap(payload, entries); err != nil {
+	if err := validateHostArgumentTransactionRegistryWALSnapshotV2Overlap(payload, entries); err != nil {
 		t.Fatalf("complete pre-truncation overlap rejected: %v", err)
 	}
 }
@@ -48,12 +48,12 @@ func TestHostArgumentTransactionRegistryWALSnapshotV2RejectsIncompleteOrChangedO
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Overlap(payload, entries[:1]); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+	if err := validateHostArgumentTransactionRegistryWALSnapshotV2Overlap(payload, entries[:1]); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
 		t.Fatalf("truncated overlap error = %v, want corruption", err)
 	}
 	changed := append([]HostArgumentTransactionRegistryWALEntry(nil), entries...)
 	changed[1].Record = newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "v2-overlap-replaced")
-	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Overlap(payload, changed); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+	if err := validateHostArgumentTransactionRegistryWALSnapshotV2Overlap(payload, changed); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
 		t.Fatalf("changed overlap error = %v, want corruption (original digest %s)", err, digest)
 	}
 }
