@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — Windows COM STA executor
+
+- Added Windows/amd64 `NativeAutomationSTA`: a dedicated locked OS thread initialized with `COINIT_APARTMENTTHREADED`, an actual Win32 message pump, synchronous callback dispatch, inline reentrancy, panic isolation, accepted-task draining, and same-thread `CoUninitialize`.
+- Added STA `WithResourceScope` and `WithDispatchReference` helpers. Regression tests cover stable thread identity, reentrancy, cleanup affinity, shutdown/drain behavior, panic isolation, and exactly-once IDispatch Release.
+- Implementation: `internal/runtime/automation_apartment_sta_windows.go`; tests: `internal/runtime/automation_apartment_sta_windows_test.go`; design/limitations: `docs/DEVLOG_2026-12-07_WINDOWS_STA_EXECUTOR.md`.
+- Important limitation: STA/MTA interface marshaling is not implemented yet. Raw interface pointers must not cross apartments. The STA pump is a native message pump; it does not yet implement connection-point event sinks or a COM marshaling lease.
+- Commits: STA executor `22b48673`; bounded shutdown wait `e0ac30ce`; STA dispatch ownership helper `70403382`; tests `04575af4` and `2cc1ad62`; devlog `7fc7902f`.
+- No local Go commands or Windows CI results are available for these changes. Windows/amd64 formatting, focused tests, full tests, race tests, and vet remain required.
+- Next: implement one-shot COM interface transport using `CoMarshalInterThreadInterfaceInStream` and `CoGetInterfaceAndReleaseStream`, with explicit ownership and failure cleanup.
+
+---
+
 ## 2026-12-07 continuation — Windows COM MTA executor
 
 - Added Windows/amd64 `NativeAutomationMTA`: a dedicated goroutine locked to one OS thread, initialized with `CoInitializeEx(COINIT_MULTITHREADED)`, serial callback queue, inline reentrant dispatch, panic-to-error isolation, graceful queue drain, and same-thread `CoUninitialize`.
