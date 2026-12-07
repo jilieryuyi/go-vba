@@ -15432,3 +15432,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `ea9800af4dc1f4539627f7e8541a9076731296d5`; devlog commit: pending.
 - This is source-level regression coverage only. No Windows compile/test result is available; do not claim the test passes until a real runner executes it.
 - Next: continue EXCEPINFO coverage for typed `AutomationExceptionError` metadata (WCode/SCODE/InvokeHRESULT, Source, HelpFile, HelpContext), then audit BSTR allocation-failure behavior and `puArgErr` indexing. Separately implement the native Windows TypeLib reader for `PARAMDESCEX` defaults while keeping COM calls outside `internal/typelib`.
+
+
+## 2026-12-07 continuation — typed COM event exception metadata
+
+- Added Windows/amd64 regression `TestNativeAutomationEventExceptionInfoPreservesTypedMetadata` for exporting `AutomationExceptionError` into COM EXCEPINFO. It checks WCode, SCODE precedence, Description/Source/HelpFile BSTR contents, HelpContext, and frees all transferred BSTRs in the test.
+- Test commit: `5ac78d6f6875650428c3b85eeead77dc61961dfc`; devlog commit: pending.
+- Runtime verification is pending; no Windows workflow result was returned for this commit. Do not claim compilation or test success.
+- Next: test HRESULT-only and WCode-only metadata, BSTR allocation failure behavior, and ensure partially allocated EXCEPINFO BSTRs are not leaked if a later allocation fails. Then continue native TypeLib import coverage for parameter defaults and event metadata.
