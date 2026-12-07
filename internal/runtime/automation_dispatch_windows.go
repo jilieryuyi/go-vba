@@ -418,7 +418,16 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		var err error
 		if tx == nil {
 			tx, err = BeginAutomationReferenceTransaction(cells...)
-			if err != nil { return fmt.Errorf("begin ordinary ByRef result transaction: %w", err) }
+			if err != nil {
+				if value.ownedByRefTransaction != nil {
+					ownedTx := value.ownedByRefTransaction
+					rollbackErr := ownedTx.Rollback()
+					value.pendingByRefTransaction = ownedTx
+					value.ownedByRefTransaction = nil
+					return errors.Join(fmt.Errorf("begin ordinary ByRef result transaction: %w", err), rollbackErr)
+				}
+				return fmt.Errorf("begin ordinary ByRef result transaction: %w", err)
+			}
 			value.ordinaryByRefTransaction = tx
 		}
 		if err := tx.StageBatch(ordinary); err != nil {
