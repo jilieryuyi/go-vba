@@ -66,3 +66,10 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Actions runs `47880302586` and `47880342351` both report failure for the Go 1.23 and Windows native Automation jobs.
 - Job step summaries are empty, job log URLs are unavailable, log downloads return `BlobNotFound`, and no artifacts are published. The failure cause cannot be classified from available metadata.
 - No local Go execution is available. Do not treat this as a passing verification or attribute the CI failure to this change without logs.
+
+## Follow-up — provider panic during conversion
+
+- Added `AutomationValueConversionPanicError` and a panic boundary around the full `AutomationValueToVariant` transaction. If a provider reference callback panics after earlier ByRef snapshots have been acquired, the conversion now returns a typed error and rolls back all snapshots already registered with the scope.
+- Added `TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots`, using a second reference that panics on its conversion-time read after the first ByRef snapshot has been acquired.
+- Commits: panic-safe conversion `9fe0dd14d830816355a68313df100edbe5359050`; regression `694a034bd0b461af6b6122ff5e01e384c815954c`.
+- The new regression commit currently has no workflow run or combined status reported by GitHub. Earlier related runs remain failed with unavailable step logs; no Go tests are verified.
