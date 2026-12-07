@@ -831,16 +831,6 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 		}
 	}
 	tx.mergePendingLocked(failed)
-	seenCloneCleanup := make(map[*AutomationCloneError]struct{}, len(tx.pendingCloneCleanup)+len(failedCloneCleanup))
-	for _, cloneErr := range tx.pendingCloneCleanup {
-		if cloneErr != nil { seenCloneCleanup[cloneErr] = struct{}{} }
-	}
-	for _, cloneErr := range failedCloneCleanup {
-		if cloneErr == nil { continue }
-		if _, exists := seenCloneCleanup[cloneErr]; exists { continue }
-		tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
-		seenCloneCleanup[cloneErr] = struct{}{}
-	}
 	tx.mu.Unlock()
 	return result
 }
