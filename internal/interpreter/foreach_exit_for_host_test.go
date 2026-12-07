@@ -546,3 +546,79 @@ func TestNestedHostForEachFailedCleanupRetriesInnerBeforeOuter(t *testing.T) {
 		t.Errorf("pending enumerator cleanup leaked: %d", len(ctx.pendingEnumeratorCleanup))
 	}
 }
+
+
+func TestHostForEachExitForCloseFailureResumeNextRetainsCleanup(t *testing.T) {
+	closeFailure := errors.New("Exit For enumerator close failure")
+	collection := &closeTrackingForEachCollection{
+		values: []runtime.Variant{runtime.Long(7), runtime.Long(8), runtime.Long(9)},
+		closeErr: closeFailure,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Empty(),
+		"visited": runtime.Long(0),
+		"afterLoop": runtime.Long(0),
+		"handlerCount": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n"+
+			"For Each item In items\n"+
+			"  visited = visited + 1\n"+
+			"  Exit For\n"+
+			"Next item\n"+
+			"afterLoop = 1\n"+
+			"GoTo Done\n"+
+			"Handler:\n"+
+			"  handlerCount = handlerCount + 1\n"+
+			"  Resume Next\n"+
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next after Exit For cleanup failure: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"visited": 1,
+		"afterLoop": 1,
+		"handlerCount": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.providerCalls != 1 {
+		t.Fatalf("VBAForEach calls = %d, want 1", collection.providerCalls)
+	}
+	if collection.enumerator == nil || collection.enumerator.nextCalls != 1 || collection.enumerator.index != 1 {
+		t.Fatalf("enumerator state = %+v, want one fetched item and no further Next", collection.enumerator)
+	}
+	if collection.enumerator.closeCalls != 1 {
+		t.Fatalf("Close calls before context teardown = %d, want one failed attempt", collection.enumerator.closeCalls)
+	}
+	if len(ctx.pendingEnumeratorCleanup) != 1 {
+		t.Fatalf("pending enumerator cleanup = %d, want one retained obligation", len(ctx.pendingEnumeratorCleanup))
+	}
+	if ctx.resumeState.loopContinuation != nil {
+		t.Fatal("loop cleanup continuation leaked after Resume Next")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context teardown retry: %v", err)
+	}
+	if collection.enumerator.closeCalls != 2 {
+		t.Errorf("Close calls after context teardown = %d, want exactly one retry", collection.enumerator.closeCalls)
+	}
+	if len(ctx.pendingEnumeratorCleanup) != 0 {
+		t.Errorf("pending enumerator cleanup leaked after successful retry: %d", len(ctx.pendingEnumeratorCleanup))
+	}
+}
