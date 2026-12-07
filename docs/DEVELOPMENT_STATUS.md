@@ -1,3 +1,11 @@
+## 2026-12-08 continuation — nested Callee Resume isolation
+
+- Added `TestHostTransactionNestedCalleeResumeKeepsCallerHandlerAndContinuation` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- A nested Callee increments a Host-backed ByRef argument, fails a division, repairs its divisor in its own GoTo handler, and executes bare `Resume`. The Caller then continues and raises a separate error handled by its own still-enabled handler.
+- Assertions cover the successful retry (quotient 5), Caller continuation, Caller Err.Number 723, single Host ByRef increment (11), one Commit, no Rollback, and no leaked active handler state.
+- Test commit: `9ed0708668ac034917a701aededbf1b38125232f`.
+- Test execution and formatting remain unverified; no pass is claimed.
+
 ## 2026-12-08 continuation — Resume Next and Resume label with Host ByRef transactions
 
 - Added `TestHostTransactionCommitsAfterResumeNextSkipsOnlyFailingStatement`: verifies Resume Next skips division-by-zero, continues with the following assignment, does not repeat the earlier Host ByRef mutation, and commits once.
