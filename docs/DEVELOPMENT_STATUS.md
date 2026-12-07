@@ -14722,3 +14722,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The regression checks both GoSub tails, both Return continuations, one handler invocation, one enumerator acquisition, and complete execution-frame cleanup.
 - Commits: `a71f3034` (corrected Resume Next expectations and Err assertion), `e0292ae7` (nested GoSub regression).
 - CI for these commits is not yet visible through the workflow-run lookup. No local Go execution was available in this session; formatting, compilation, tests, race, and vet remain unverified.
+
+
+## 2026-12-07 continuation — procedure recovery-state snapshots
+
+- Added `resumeExecutionState.clone()` to isolate continuation/retry slices, GoSub return frames and label maps, and saved With stacks across procedure boundaries.
+- Procedure activation now snapshots the caller's recovery state through this clone before installing the callee's fresh state. Continuation callbacks remain shared intentionally; With-cell pointers preserve variable identity.
+- Added `TestResumeExecutionStateCloneOwnsMutableRecoveryStorage`.
+- Commits: `db6325af` (implementation), `1b0bfdc0` (regression test).
+- CI is not confirmed and no local Go test execution was available. Formatting, compilation, tests, race, and vet remain unverified.
