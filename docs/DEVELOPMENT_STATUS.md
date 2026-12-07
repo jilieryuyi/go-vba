@@ -14712,3 +14712,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Validation is pending: this session did not run Go commands, and recent Actions jobs have not exposed usable step logs. Do not claim gofmt, compilation, tests, race, or vet passed.
 
 - Follow-up source correction: `72476e49` fixes the Go string newline escapes in the new regression fixture so the test supplies actual multi-line VBA source to the parser. The earlier Actions failure belongs to the pre-correction commit and cannot validate this corrected revision; a fresh Actions run has not yet appeared in the workflow-run lookup.
+
+
+## 2026-12-07 continuation — nested GoSub Resume Next coverage
+
+- Corrected the earlier Resume Next fixture's expected arithmetic: the first failing division is skipped, while the next two values are processed, so the accumulated result is 5 rather than 6.
+- Added an assertion that `Err.Number` is cleared when execution resumes after the failed statement.
+- Added `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames`, covering procedure-level error handling while execution is inside the inner of two nested GoSub targets and a Host-backed For Each loop.
+- The regression checks both GoSub tails, both Return continuations, one handler invocation, one enumerator acquisition, and complete execution-frame cleanup.
+- Commits: `a71f3034` (corrected Resume Next expectations and Err assertion), `e0292ae7` (nested GoSub regression).
+- CI for these commits is not yet visible through the workflow-run lookup. No local Go execution was available in this session; formatting, compilation, tests, race, and vet remain unverified.
