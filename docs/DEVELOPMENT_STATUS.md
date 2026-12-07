@@ -15920,3 +15920,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Add failed Release recovery coverage: StageBatch returns a cleanup error, then RetryCleanup retries the retained owner.
 - [ ] Run gofmt, focused tests, full suite, race, vet, and Windows/amd64 tests on a functioning runner.
 - Commits: `78848772`, `dd87f145`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
+
+
+## 2026-12-08 continuation — mixed StageBatch cleanup obligations
+
+- [x] Add regression combining a partially prepared OwnedValue candidate and a nested AutomationCloneError rollback scope, both with an injected first Release failure.
+- [x] Assert RetryCleanup retries both retained obligations exactly once without closing the active transaction.
+- [ ] Execute focused tests and the full validation matrix; CI diagnostics have not yet provided actionable logs.
+- Commit: `f22f326c`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
