@@ -5520,3 +5520,21 @@ Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_HOST_STAGE
 - [ ] Run Windows/amd64 integration matrix.
 
 Commit: `8b6c0cb7`. Regression execution pending.
+
+
+---
+
+## P10-HA-03 — Rollback + Close panic aggregation at public invocation (2026-12-08)
+
+Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_HOST_ROLLBACK_CLOSE_PANIC_AGGREGATION.md).
+
+- [x] Invoke public VBA procedure with transactional Host ByRef.
+- [x] Cause an unhandled VBA error after local ByRef mutation.
+- [x] Inject Rollback and Close panics.
+- [x] Preserve the primary VBA error and both adapter panic causes.
+- [x] Assert structured rollback-failed outcome; Commit=0, Rollback=1, Close=1.
+- [ ] Run gofmt and focused Go 1.23 test.
+- [ ] Run full tests, race detector, and vet.
+- [ ] Run Windows/amd64 integration matrix.
+
+Commit: `a0dbf31f`. Regression execution pending.
