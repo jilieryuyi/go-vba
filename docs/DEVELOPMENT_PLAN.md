@@ -5249,3 +5249,12 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Prefer the atomic snapshot capability during dispatch binding; retain the separate Read plus Version fallback for existing adapters.
 - [x] Add regression coverage proving the binder captures the initial value and revision with one snapshot callback.
 - [ ] Run portable runtime tests and Windows Automation tests on an allocated runner.
+
+
+## 2026-12-08 continuation — VBA Set object-variable assignment
+
+- [x] Add a dedicated object-variable assignment operation that accepts only Object/Nothing sources and Object/Nothing targets.
+- [x] Retain the incoming object before publishing the replacement, including self-assignment.
+- [x] Release the previous owned reference after publication; preserve failed Release obligations for retry without rolling back the new assignment.
+- [x] Add tests for replacement cleanup retry, self-assignment reference ordering, and rejection of scalar assignment without mutation.
+- [ ] Run focused and full portable tests, race detector, and Windows Automation tests on an allocated runner.
