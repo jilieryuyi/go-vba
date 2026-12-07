@@ -84,3 +84,10 @@ The temporary With scope was examined as a possible AddRef/Release boundary. Tha
 The short-lived AddRef implementation and its test were therefore reverted. `withWithContext` continues to install borrowed snapshots. Comments now make the distinction explicit: `cloneWithReceiverStack` detaches mutable Array/UDT storage but does not acquire Host object ownership. The next correct implementation must add explicit ownership transfer and cleanup to the continuation frame lifecycle, not the lexical With helper.
 
 Commit: `aa1ad888`. No runtime behavior change is claimed from this audit.
+
+
+## Nested UDT recovery snapshot regression test
+
+Extended `TestResumeExecutionStateCloneOwnsMutableRecoveryStorage` with a UDT receiver whose `Items` field is an Array. The source array is mutated after the recovery state is cloned; the cloned With receiver must still expose the original element. This covers the nested UDT → Array value-storage isolation path without changing Host reference ownership semantics.
+
+Commit: `a73df35b`. CI run `47747881282` failed and its logs were unavailable; local Go tests were not run. The result is therefore unverified.
