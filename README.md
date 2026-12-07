@@ -74,6 +74,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Automation partial clone ownership fix](docs/DEVLOG_2026-12-07_AUTOMATION_PARTIAL_CLONE_FIX.md) | Roll back non-nil Automation clones returned alongside provider errors |
 | [Automation partial clone status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07_AUTOMATION_PARTIAL_CLONE_FIX.md) | Implementation and validation status |
 | [Automation partial clone handoff](docs/SESSION_HANDOFF_2026-12-07_AUTOMATION_PARTIAL_CLONE_FIX.md) | Next adapter ownership audit tasks |
+| [Malformed partial clone cleanup](docs/DEVLOG_2026-12-07_MALFORMED_PARTIAL_CLONE_CLEANUP.md) | Regression for invalid-but-closeable partial clone results |
+| [Malformed partial clone handoff](docs/SESSION_HANDOFF_2026-12-07_MALFORMED_PARTIAL_CLONE_CLEANUP.md) | Next Windows VARIANT/SAFEARRAY re-entrancy audit |
 | [Partial Automation clone rollback](docs/DEVLOG_2026-12-07_PARTIAL_AUTOMATION_CLONE_RETRY.md) | Retryable cleanup when Automation clone returns both a non-nil clone and an error |
 | [Partial Automation clone status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07_PARTIAL_AUTOMATION_CLONE.md) | Regression and outstanding validation status |
 | [Partial Automation clone handoff](docs/SESSION_HANDOFF_2026-12-07_PARTIAL_AUTOMATION_CLONE.md) | Next ownership-boundary audit tasks |
