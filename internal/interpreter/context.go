@@ -188,6 +188,27 @@ func (e *resumeContinuationError) clone() *resumeContinuationError {
 }
 
 
+
+ // cloneResumeContinuationError detaches a nested recovery payload from an
+ // arbitrary error chain before the caller mutates or transfers its cursors.
+ // A typed-nil continuation is not a usable payload and must remain an ordinary
+ // error instead of becoming a nil-pointer dereference during error unwinding.
+func cloneResumeContinuationError(err error) (*resumeContinuationError, error) {
+	var continuation *resumeContinuationError
+	if !errors.As(err, &continuation) || continuation == nil {
+		return nil, err
+	}
+	snapshot := continuation.clone()
+	if snapshot == nil {
+		return nil, err
+	}
+	if snapshot.cause != nil {
+		return snapshot, snapshot.cause
+	}
+	return snapshot, err
+}
+
+
 func (s *jumpSignal) Error() string {
 	return fmt.Sprintf("VBA jump to label: %s", s.label)
 }
@@ -5538,13 +5559,9 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				continue
 			}
 		}
-		var nestedContinuation *resumeContinuationError
-		if errors.As(err, &nestedContinuation) {
-			// Detach the nested recovery payload before the outer handler mutates
-			// its cursor or transfers the continuation into procedure state.
-			nestedContinuation = nestedContinuation.clone()
-			err = nestedContinuation.cause
-		}
+		// Detach a nested recovery payload before the outer handler mutates
+		// its cursor or transfers the continuation into procedure state.
+		nestedContinuation, err := cloneResumeContinuationError(err)
 		err = MapExecutionError(err)
 		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.projectExecution.snapshot())
 		line := 0
