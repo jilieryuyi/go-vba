@@ -137,3 +137,55 @@ func ValidateHostArgumentTransactionRegistryWALTail(
 	}
 	return nil
 }
+
+
+// ExtendHostArgumentTransactionRegistryWALBaseline applies a validated WAL
+// tail to a compact baseline and returns the next compact baseline. It allows
+// repeated compaction without reconstructing discarded historical entries.
+func ExtendHostArgumentTransactionRegistryWALBaseline(
+	baseline HostArgumentTransactionRegistryWALBaseline,
+	tail []HostArgumentTransactionRegistryWALEntry,
+) (HostArgumentTransactionRegistryWALBaseline, error) {
+	if err := ValidateHostArgumentTransactionRegistryWALTail(baseline, tail); err != nil {
+		return HostArgumentTransactionRegistryWALBaseline{}, err
+	}
+	latest := make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryWALBaselineRecord, len(baseline.Records)+len(tail))
+	for _, item := range baseline.Records {
+		key := hostArgumentTransactionRegistryWALBaselineKey{
+			domain: item.Record.DomainIdentity,
+			id:     item.Record.Resolution.OperationID,
+		}
+		latest[key] = item
+	}
+	for _, entry := range tail {
+		key := hostArgumentTransactionRegistryWALBaselineKey{
+			domain: entry.Record.DomainIdentity,
+			id:     entry.Record.Resolution.OperationID,
+		}
+		latest[key] = HostArgumentTransactionRegistryWALBaselineRecord{
+			LastSequence: entry.Sequence,
+			Record:       entry.Record,
+		}
+	}
+	result := HostArgumentTransactionRegistryWALBaseline{
+		LastSequence: baseline.LastSequence,
+		Records:      make([]HostArgumentTransactionRegistryWALBaselineRecord, 0, len(latest)),
+	}
+	if len(tail) > 0 {
+		result.LastSequence = tail[len(tail)-1].Sequence
+	}
+	for _, item := range latest {
+		result.Records = append(result.Records, item)
+	}
+	sort.Slice(result.Records, func(i, j int) bool {
+		left, right := result.Records[i].Record, result.Records[j].Record
+		if left.DomainIdentity != right.DomainIdentity {
+			return left.DomainIdentity < right.DomainIdentity
+		}
+		return left.Resolution.OperationID < right.Resolution.OperationID
+	})
+	if err := ValidateHostArgumentTransactionRegistryWALTail(result, nil); err != nil {
+		return HostArgumentTransactionRegistryWALBaseline{}, err
+	}
+	return result, nil
+}
