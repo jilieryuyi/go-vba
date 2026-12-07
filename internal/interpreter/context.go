@@ -4708,6 +4708,37 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 	}
 
 	var next func() (runtime.Variant, bool, error)
+	var closeEnumerator func() error
+	cleanupRegistered := false
+	closed := false
+	registerEnumeratorCleanup := func() {
+		if closeEnumerator == nil || cleanupRegistered || closed {
+			return
+		}
+		cleanupRegistered = true
+		c.retainPendingHostLeaseCleanup(func() error {
+			if closed {
+				return nil
+			}
+			if err := retryContextCleanup(closeEnumerator); err != nil {
+				return err
+			}
+			closed = true
+			return nil
+		})
+	}
+	finishEnumerator := func() error {
+		if closeEnumerator == nil || closed {
+			return nil
+		}
+		err := retryContextCleanup(closeEnumerator)
+		if err != nil {
+			registerEnumeratorCleanup()
+			return fmt.Errorf("close For Each enumerator: %w", err)
+		}
+		closed = true
+		return nil
+	}
 	if collection.Kind() == runtime.ArrayKind {
 		elements, elementsErr := collection.Elements()
 		if elementsErr != nil {
@@ -4744,6 +4775,9 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 		// Keep this exact enumerator alive across Resume. Calling VBAForEach
 		// again would restart enumeration and repeat already completed items.
 		next = enumerator.Next
+		if closer, ok := enumerator.(runtime.EnumeratorCloser); ok {
+			closeEnumerator = closer.Close
+		}
 	}
 
 	var runRemaining func(*goSubFrameCursor) error
@@ -4804,6 +4838,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 				return runRemaining(cursor)
 			})
 		}
+		registerEnumeratorCleanup()
 		return false, bodyErr
 	}
 
@@ -4817,17 +4852,18 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 				c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 					return runRemaining(cursor)
 				})
+				registerEnumeratorCleanup()
 				return nextErr
 			}
 			if !more {
-				return nil
+				return finishEnumerator()
 			}
 			stop, elementErr := processElement(element, cursor)
 			if elementErr != nil {
 				return elementErr
 			}
 			if stop {
-				return nil
+				return finishEnumerator()
 			}
 		}
 	}
