@@ -115,6 +115,39 @@ func TestHostArgumentTransactionRegistryWALCheckpointRecoversCrashBeforeTruncate
 }
 
 
+
+func TestHostArgumentTransactionRegistryWALCheckpointPublishFailureIsRetryable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "checkpoint-publish-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	defer wal.Close()
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-publish-failure")
+	if _, err := wal.Append(record); err != nil { t.Fatal(err) }
+	before, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+
+	injected := errors.New("injected checkpoint snapshot publication failure")
+	wal.publishSnapshot = func(string, []byte) error { return injected }
+	if _, err := wal.Checkpoint(); !errors.Is(err, injected) {
+		t.Fatalf("Checkpoint error = %v, want injected publication failure", err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	if string(after) != string(before) { t.Fatal("WAL changed after snapshot publication failure") }
+	entries, err := wal.Entries()
+	if err != nil || len(entries) != 1 || entries[0].Record != record {
+		t.Fatalf("history after publication failure = (%+v, %v), want original record", entries, err)
+	}
+
+	wal.publishSnapshot = nil
+	if sequence, err := wal.Checkpoint(); err != nil || sequence != 1 {
+		t.Fatalf("retry Checkpoint sequence=%d err=%v, want 1", sequence, err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Size() != 0 {
+		t.Fatalf("WAL after successful retry: info=%v err=%v, want empty WAL", info, err)
+	}
+}
+
 func TestHostArgumentTransactionRegistryWALCheckpointPartialTruncateFailurePoisonsHandleAndRecovers(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "checkpoint-partial-truncate.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
