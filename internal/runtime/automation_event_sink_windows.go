@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -45,6 +46,7 @@ type NativeAutomationEventArgument struct {
 	VARTYPE AutomationVARTYPE
 	Scalar [16]byte
 	String AutomationBSTR
+	Decimal string
 	Value Variant
 	ByReference bool
 	Reference DispatchReference
@@ -369,6 +371,22 @@ func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEv
 	return result,reference,nil
 }
 
+// automationOLEDateToTime reverses the wall-clock OLE DATE encoding used
+// by automationTimeToOLEDate. Negative values use a negative day component
+// and a positive fractional magnitude.
+func automationOLEDateToTime(value float64) (time.Time, error) {
+	if math.IsNaN(value) || math.IsInf(value, 0) || value < float64(minOLEDateDay)-1 || value > float64(maxOLEDateDay) {
+		return time.Time{}, fmt.Errorf("OLE DATE %v is outside the supported range", value)
+	}
+	day := math.Trunc(value)
+	if value < 0 && value != day { day = math.Ceil(value) }
+	fraction := math.Abs(value - day)
+	epoch := time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
+	result := epoch.AddDate(0, 0, int(day))
+	result = result.Add(time.Duration(math.Round(fraction * float64(24*time.Hour))))
+	return result, nil
+}
+
 func automationEventArgumentPayload(argument NativeAutomationEventArgument) (any, bool) {
 	switch argument.VARTYPE {
 	case AutomationVTEmpty, AutomationVTNull:
@@ -395,6 +413,11 @@ func automationEventArgumentPayload(argument NativeAutomationEventArgument) (any
 		return math.Float32frombits(binary.LittleEndian.Uint32(argument.Scalar[:4])), true
 	case AutomationVTR8:
 		return math.Float64frombits(binary.LittleEndian.Uint64(argument.Scalar[:8])), true
+	case AutomationVTDate:
+		value, err := automationOLEDateToTime(math.Float64frombits(binary.LittleEndian.Uint64(argument.Scalar[:8])))
+		return value, err == nil
+	case AutomationVTDecimal:
+		return argument.Decimal, argument.Decimal != ""
 	case AutomationVTError:
 		return int32(binary.LittleEndian.Uint32(argument.Scalar[:4])), true
 	case AutomationVTBSTR:
@@ -419,6 +442,9 @@ func copyNativeAutomationEventArgument(pointer uintptr) (NativeAutomationEventAr
 		// DECIMAL overlays the full VARIANT, including the leading reserved
 		// and scale/sign fields; it does not use the ordinary union offset.
 		copy(result.Scalar[:], bytes[:16])
+		decimal, err := readNativeAutomationDecimal(pointer)
+		if err != nil { return result, err }
+		result.Decimal = decimal
 	case AutomationVTBSTR:
 		bstr := uintptr(binary.LittleEndian.Uint64(bytes[8:16]))
 		if bstr != 0 {
