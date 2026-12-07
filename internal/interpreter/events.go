@@ -564,8 +564,22 @@ type automationEventReferenceKey struct {
 	value any
 }
 
-func automationEventReferenceKeyFor(reference runtime.DispatchReference) (automationEventReferenceKey, bool) {
+func isNilAutomationDispatchReference(reference runtime.DispatchReference) bool {
 	if reference == nil {
+		return true
+	}
+	value := reflect.ValueOf(reference)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map,
+		reflect.Ptr, reflect.Slice, reflect.UnsafePointer:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
+
+func automationEventReferenceKeyFor(reference runtime.DispatchReference) (automationEventReferenceKey, bool) {
+	if isNilAutomationDispatchReference(reference) {
 		return automationEventReferenceKey{}, false
 	}
 	if identified, ok := reference.(runtime.AutomationEventReferenceIdentity); ok {
@@ -619,7 +633,7 @@ func automationEventStagedReferences(parameters []*ast.Parameter, source []runti
 			parameters[i].Passing != ast.ByRef || argument.Missing ||
 			!argument.ByReference ||
 			(argument.Direction != "out" && argument.Direction != "inout") ||
-			argument.Reference == nil {
+			isNilAutomationDispatchReference(argument.Reference) {
 			continue
 		}
 		key, ok := automationEventReferenceKeyFor(argument.Reference)
@@ -664,6 +678,9 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 			continue
 		}
 		reference := source[i].Reference
+		if isNilAutomationDispatchReference(reference) {
+			return fmt.Errorf("WithEvents %s.%s ByRef parameter %s has a nil Automation reference", fieldName, eventName, parameter.Name)
+		}
 		key, hasKey := automationEventReferenceKeyFor(reference)
 		before, hasSnapshot := runtime.Variant{}, false
 		if hasKey {
