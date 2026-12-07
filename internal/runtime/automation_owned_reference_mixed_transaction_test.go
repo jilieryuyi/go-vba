@@ -7,7 +7,6 @@ import (
 )
 
 func TestAutomationMixedByRefCommitCleanupFailureDoesNotRepublish(t *testing.T) {
-	transient := errors.New("mixed transaction old-owner Release failed")
 	initial := &automationOwnedObjectFixture{}
 	ownedCell, err := NewAutomationOwnedReferenceCell(
 		"mixed/cleanup/owned",
@@ -40,7 +39,7 @@ func TestAutomationMixedByRefCommitCleanupFailureDoesNotRepublish(t *testing.T) 
 		// checked below through its stable text because each Close creates it.
 		t.Fatalf("coordinated commit error = %T (%v), want committed cleanup error", commitErr, commitErr)
 	}
-	if commitErr == nil || !containsAutomationTestText(commitErr.Error(), "fixture close failure") {
+	if commitErr == nil || !strings.Contains(commitErr.Error(), "fixture close failure") {
 		t.Fatalf("coordinated commit error = %v, want fixture cleanup failure", commitErr)
 	}
 	state, complete := ownedTx.LifecycleStatus()
@@ -80,8 +79,3 @@ func TestAutomationMixedByRefCommitCleanupFailureDoesNotRepublish(t *testing.T) 
 	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
 }
 
-// containsAutomationTestText keeps this test independent of a particular
-// wrapper chain while still checking the fixture's deterministic failure.
-func containsAutomationTestText(value, fragment string) bool {
-	return len(value) >= len(fragment) && strings.Contains(value, fragment)
-}
