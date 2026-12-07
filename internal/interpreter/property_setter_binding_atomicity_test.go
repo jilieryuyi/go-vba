@@ -290,3 +290,45 @@ func TestIndexedPropertySetterInvalidArgumentOrderingDoesNotEvaluateExpressions(
 		})
 	}
 }
+
+// The final setter value parameter is supplied only by the assignment RHS;
+// even a matching named argument must not expose that internal slot.
+func TestPropertySetterRejectsNamedImplicitValueBeforeEvaluatingAnything(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("NextSetterValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+			"sequence = sequence + 1\nNextSetterValue = sequence"),
+	}}); err != nil { t.Fatal(err) }
+
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "ImplicitSetterValueNotNamed",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil { t.Fatal(err) }
+	holder, err := ctx.Evaluate(parseExpressionForContext("New ImplicitSetterValueNotNamed"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("holder", holder); err != nil { t.Fatal(err) }
+
+	err = ctx.Execute(parseStatementsForContext("holder.Item(newValue:=NextSetterValue()) = NextSetterValue()"))
+	if err == nil { t.Fatal("expected implicit setter value parameter to be rejected as a named index") }
+	if !errors.Is(err, runtime.ErrNamedArgumentNotFound) {
+		t.Fatalf("error = %v, want ErrNamedArgumentNotFound", err)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil { t.Fatal(err) }
+	if got, _ := sequence.Int64(); got != 0 {
+		t.Fatalf("invalid named setter value evaluated an expression: sequence = %d, want 0", got)
+	}
+}
