@@ -46,3 +46,15 @@ Added the exported `AutomationOwnedReferenceTransactionState` values `Active`, `
 Regression coverage verifies Active, Committed-with-pending-cleanup, Committed-after-retry, RolledBack, Conflicted, and lifecycle observation during an in-flight Commit Release callback. Commits: `18e6d8de` (API), `f89edd63` (state tests), `3a70e00a` (assertion cleanup), `ead85f90` (in-flight status test).
 
 CI has not yet executed these tests; recent workflow jobs have failed before runner allocation.
+
+
+## Multi-cell commit atomicity regression coverage
+
+Added `automation_owned_reference_multicell_atomicity_test.go` with two transaction-level regressions:
+
+- A successful two-cell `StageBatch`/Commit publishes both staged values and advances both cell versions exactly once.
+- A version conflict in the later identity-sorted cell prevents publication to every staged cell; the earlier cell retains its original value/version while the independently written conflicting cell retains its external update.
+
+Both tests also assert the terminal transaction lifecycle and cleanup completion. Commit: `96f6bf2d`.
+
+The tests are committed but have not run in CI: the latest Actions jobs continue to terminate with `runner_id=0` and zero steps, before Go test execution.
