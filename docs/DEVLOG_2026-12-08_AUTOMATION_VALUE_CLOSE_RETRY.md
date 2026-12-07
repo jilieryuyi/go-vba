@@ -60,3 +60,9 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Test commit: `42298b2e522c0ee18b5c0e9c5cd6b9afd6b39fde`.
 
 - Refined the rollback-retry regression so the validation-time snapshot Release succeeds and the subsequent conversion-time snapshot Release fails. This proves the new conversion transaction—not only pre-conversion validation—retains and retries the exact failed snapshot obligation. Test commit: `423839d7d8ed1fd786d5c7533b746a3bebb18efd`.
+
+## CI status
+
+- Actions runs `47880302586` and `47880342351` both report failure for the Go 1.23 and Windows native Automation jobs.
+- Job step summaries are empty, job log URLs are unavailable, log downloads return `BlobNotFound`, and no artifacts are published. The failure cause cannot be classified from available metadata.
+- No local Go execution is available. Do not treat this as a passing verification or attribute the CI failure to this change without logs.
