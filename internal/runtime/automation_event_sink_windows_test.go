@@ -198,6 +198,24 @@ func TestNativeAutomationEventSinkPopulatesEXCEPINFOForHandlerFailures(t *testin
 	}
 }
 
+func TestNativeAutomationEventSinkReportsArgumentErrorIndex(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		t.Fatal("handler must not run for an unsupported argument")
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	var argument nativeVARIANTARGLayout
+	argument.vt = 0xffff
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&argument)), ArgCount: 1}
+	nullIID := nativeCOMGUID{}
+	var argErr uint32
+	hr := nativeEventInvoke(sink.Pointer(), 8, uintptr(unsafe.Pointer(&nullIID)), 0, 1,
+		uintptr(unsafe.Pointer(&params)), 0, 0, uintptr(unsafe.Pointer(&argErr)))
+	if hr != nativeCOMDispETypeMismatch { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMDispETypeMismatch) }
+	if argErr != 0 { t.Fatalf("argument error index=%d want=0", argErr) }
+}
+
 func TestNativeAutomationEventSinkRejectsMissingArgumentStorage(t *testing.T) {
 	called := false
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
