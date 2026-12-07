@@ -569,7 +569,12 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	}
 
 	ownersToClose := make([]*AutomationOwnedValue, 0, len(tx.staged)+len(tx.snapshots))
-	for cell, next := range tx.staged {
+	// Use the already identity-sorted cell list rather than ranging over maps.
+	// Release callbacks are observable external code, so cleanup order must not
+	// vary with Go's randomized map iteration.
+	for _, cell := range cells {
+		next := tx.staged[cell]
+		if next == nil { continue }
 		if old := cell.owner; old != nil { ownersToClose = append(ownersToClose, old) }
 		cell.owner = next
 		cell.version++
@@ -591,12 +596,19 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 // included; only staged values not transferred and begin-time snapshots remain.
 func (tx *AutomationOwnedReferenceTransaction) detachPrivateOwnersLocked() []*AutomationOwnedValue {
 	owners := make([]*AutomationOwnedValue, 0, len(tx.staged)+len(tx.snapshots))
-	for cell, owner := range tx.staged {
-		if owner != nil { owners = append(owners, owner) }
+	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.staged)+len(tx.snapshots))
+	seen := make(map[*AutomationOwnedReferenceCell]struct{}, len(tx.staged)+len(tx.snapshots))
+	for cell := range tx.staged { cells = append(cells, cell); seen[cell] = struct{}{} }
+	for cell := range tx.snapshots {
+		if _, ok := seen[cell]; !ok { cells = append(cells, cell) }
+	}
+	sortAutomationOwnedReferenceCells(cells)
+	for _, cell := range cells {
+		if owner := tx.staged[cell]; owner != nil { owners = append(owners, owner) }
 		delete(tx.staged, cell)
 	}
-	for cell, snapshot := range tx.snapshots {
-		if snapshot.owner != nil { owners = append(owners, snapshot.owner) }
+	for _, cell := range cells {
+		if snapshot := tx.snapshots[cell]; snapshot.owner != nil { owners = append(owners, snapshot.owner) }
 		delete(tx.snapshots, cell)
 	}
 	return owners
