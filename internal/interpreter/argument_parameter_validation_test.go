@@ -212,3 +212,41 @@ func TestValidateProcedureParametersRejectsDefaultedParamArray(t *testing.T) {
 		t.Fatalf("error = %v, want ErrUnsupportedArgument for a defaulted ParamArray", err)
 	}
 }
+
+
+func TestValidateProcedureParametersRejectsByValArrayDeclarations(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	tests := []struct {
+		name      string
+		parameter *ast.Parameter
+	}{
+		{
+			name: "array marker",
+			parameter: &ast.Parameter{Name: "values", Type: longType, Passing: ast.ByVal, IsArray: true},
+		},
+		{
+			name: "explicit dimensions",
+			parameter: &ast.Parameter{Name: "values", Type: longType, Passing: ast.ByVal, Dimensions: []ast.ArrayDimension{{}}},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, _, err := validateProcedureParameters([]*ast.Parameter{tc.parameter}, true); !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("validation error = %v, want ErrUnsupportedArgument", err)
+			}
+		})
+	}
+}
+
+func TestValidateProcedureParametersKeepsByRefArraysAndParamArrayValid(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	for _, parameter := range []*ast.Parameter{
+		{Name: "values", Type: longType, Passing: ast.ByRef, IsArray: true},
+		{Name: "values", Type: variantType, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+	} {
+		if _, _, err := validateProcedureParameters([]*ast.Parameter{parameter}, true); err != nil {
+			t.Fatalf("valid array parameter %s rejected: %v", parameter.Name, err)
+		}
+	}
+}
