@@ -14558,3 +14558,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Updated transaction cleanup devlog and session handoff. Planning entry records remaining production-call-site tracing and runner validation.
 - CI for code commit `fbe3c64e0879065c523fe44b5986516938ef7b06`: run `47725554140` completed with both Go 1.23 and Windows native Automation jobs failed; job records still expose `steps: null`. Failed jobs were re-run; no successful execution evidence is available. No local Go command was run. Do not claim formatting, compile, tests, race, or vet passed.
 - Current plan checklist count after adding the follow-up tasks: 1204 checked / 1965 total = 61.27%. This is the registered task checklist completion ratio only, not VBA compatibility or product readiness.
+
+## 2026-12-07 continuation — interpreter-owned Host transaction Close cleanup
+
+- Closed a production-path gap: Host ByRef procedure invocation uses internal/runtime.HostArgumentTransactionCoordinator, not the separate public idempotent request API. The runtime scope previously attempted Close once and lost the retry handle on failure.
+- beginHostArgumentTransaction now receives its owning EvaluationContext. A failed or panicking Close after terminal invocation cleanup is retained as a callback and retried during context teardown. The callback retries Close only; it never repeats Commit or Rollback.
+- Partially initialized Begin handles are also retained when their initial Close fails. Such handles are not Rolled Back because Begin never succeeded.
+- Added regressions for two consecutive Close failures followed by success, a Close panic followed by successful context retry, and failed cleanup of a partial Begin handle.
+- Adapter contract in internal/runtime/host_argument_transaction.go now requires the same handle to remain valid and retain unreleased resources after unsuccessful Close.
+- Commits: runtime ownership 22e2689d; invocation integration c0bac36c; lifecycle tests 415e4821, partial Begin retry 950e4a24, redundant state removal c68222fb / af4c3affe; panic regression e268c01a; adapter contract 0378a972; devlog 2d478186; plan 7d0ab01d; README index c79715d6.
+- CI run 47726170412 for test commit e268c01a completed with both Go 1.23 and Windows native Automation jobs failed; both still have steps: null. No test process evidence or logs are available. No local Go commands were executed; formatting, compile, tests, race, and vet remain unverified.
+- Current task checklist: 1208 checked / 1970 total = 61.32%. This measures registered plan items only, not VBA compatibility or release readiness.
