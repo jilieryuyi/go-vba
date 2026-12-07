@@ -127,3 +127,13 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Added concurrent compact-checkpoint coverage across two handles to verify path-lock serialization and final projection consistency.
 - Commits: `b29fd1f7` (partial-overlap transition validation), `6de19cbd` (multi-instance and concurrent compact tests).
 - Latest Actions run `47722874599` failed before runner allocation (`runner_id=0`, empty steps for Linux and Windows). No tests executed in CI.
+
+
+## Canonical WAL path locking
+
+- Found that `filepath.Abs` alone does not canonicalize symlinked parent directories. Two handles could therefore refer to the same journal while receiving different process-local locks.
+- Added `canonicalHostArgumentTransactionWALPath`: resolve the existing WAL symlink when present; otherwise resolve its parent directory and retain the new filename.
+- `OpenHostArgumentTransactionRegistryWAL` now uses the canonical path for file locking and snapshot naming. The WAL registry adapter uses `wal.path` for its higher-level read/modify/write lock, preventing symlink aliases from bypassing reservation serialization.
+- Added tests that open the same WAL through real and symlinked directory paths and assert both low-level and registry-level locks are shared. Symlink tests skip where the OS/user cannot create directory symlinks.
+- Commits: `7da3f337` (canonical WAL path), `753e4b24` (adapter lock identity), `5f0b245e` (symlink alias tests).
+- This does not add cross-process locking. CI still needs to execute the tests on Linux and Windows before compact checkpoint is enabled.
