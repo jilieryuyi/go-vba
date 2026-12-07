@@ -193,6 +193,25 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 			}
 			clone, err := owned.CloneAutomationObjectReference()
 			if err != nil {
+				// A provider may have acquired a native reference before it
+				// discovered an error. A non-nil owned clone is therefore part of
+				// this operation's rollback set even when the provider also
+				// returns an error.
+				if partial, ok := clone.(AutomationOwnedObjectReference); ok {
+					*acquired = append(*acquired, partial)
+				} else if closer, canClose := clone.(interface{ Close() error }); canClose {
+					// A malformed partial clone cannot participate in the normal
+					// typed rollback slice, but it still must not be abandoned.
+					if closeErr := closer.Close(); closeErr != nil {
+						contractErr := fmt.Errorf("clone COM object reference: %w", err)
+						contractErr = errors.Join(contractErr, fmt.Errorf("release partial COM clone: %w", closeErr))
+						var cleanup AutomationResourceScope
+						if _, ownErr := cleanup.Own(closer.Close); ownErr != nil {
+							contractErr = errors.Join(contractErr, fmt.Errorf("retain partial COM clone cleanup: %w", ownErr))
+						}
+						return AutomationValue{}, &AutomationCloneError{Cause: contractErr, Cleanup: &cleanup}
+					}
+				}
 				return AutomationValue{}, fmt.Errorf("clone COM object reference: %w", err)
 			}
 			ownedClone, ok := clone.(AutomationOwnedObjectReference)
