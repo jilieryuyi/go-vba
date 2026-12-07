@@ -96,3 +96,12 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added `TestNativeAutomationSafeArraySerializesConcurrentTemporaryVariantRetries`, covering concurrent retry rejection, a late-arriving cleanup obligation, complete draining, and idempotence.
 - Commits: implementation `23dde082198d293d29ff5fe87ccae9feb5ce01dd`; regression `cedc5f8215539243cfd3f7837e31a9ce386c6331`.
 - Tests remain unexecuted pending a working Windows runner; no pass is claimed.
+
+## Follow-up — SAFEARRAY bounds reads and Len descriptor pinning
+
+- `Len` previously held `closeMu` while calling native SAFEARRAY dimension/bounds APIs. It now increments the same descriptor read pin used by element reads, releases the mutex before native calls, and drops the pin through `releaseRead`; a reentrant `Close` is deferred until the read finishes rather than deadlocking.
+- `SafeArrayGetDim`, `SafeArrayGetLBound`, and `SafeArrayGetUBound` are now individually wrapped with `runNativeAutomationCallback`, so a panic from a native-call seam becomes a typed callback error instead of escaping the runtime.
+- Dimension count is validated against SAFEARRAY's `USHORT cDims` ABI limit before allocation/iteration.
+- Added tests for Len panic cleanup, reentrant Close during Len, over-limit dimension count, and panic recovery from all three bounds callbacks.
+- Commits: implementation `1383418f`, ABI guard `2e5e9507`; tests `94644e36`, `6a833edf`, `7c2c7497`.
+- Windows tests remain unexecuted while GitHub Actions jobs fail before runner assignment; no passing result is claimed.
