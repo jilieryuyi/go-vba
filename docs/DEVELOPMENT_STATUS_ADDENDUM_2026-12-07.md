@@ -165,3 +165,6 @@ Fixed a late cleanup-registration gap in `AutomationOwnedValue`. A nested SAFEAR
 Regression: `TestAutomationOwnedValueSnapshotRetainsRollbackAfterConcurrentClose` blocks nested cloning, closes the owner during the active snapshot, then injects clone and rollback-Release failures. It asserts automatic retry, an empty pending queue, and idempotent subsequent Close.
 
 Commits: `24bbb89a458a6458cc94296f3850e14a0518b773` (fix), `749e47726b38f6a0fdf2d7e15036789703a099f7` (regression). CI execution remains pending; no Go test/race/vet/Windows pass is claimed.
+
+
+Follow-up implementation audit: the final helper was added in `10173960b4d49c1429feb7b17690069200e13249`, and the regression fixture was corrected in `546acbfe4a6a5f43055f78ba92d838dceac20631` to count only rollback-object releases. The change remains unverified until CI executes Go steps.
