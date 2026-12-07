@@ -124,3 +124,28 @@ func TestNativeAutomationMTAWithResourceScopePreservesPanicAndCleanupError(t *te
         t.Fatalf("executor did not recover after scoped panic: %v", err)
     }
 }
+func TestNativeAutomationMTAReleasesCOMReferenceThroughResourceScope(t *testing.T) {
+    apartment, err := NewNativeAutomationMTA()
+    if err != nil { t.Fatal(err) }
+    defer apartment.Close()
+    pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+    defer keepAlive()
+    originalRelease := nativeCOMReleaseCall
+    var releaseThread uint32
+    nativeCOMReleaseCall = func(function, released uintptr) {
+        if released != pointer { t.Errorf("Release pointer = %#x, want %#x", released, pointer) }
+        id, _, _ := nativeCOMGetCurrentThreadID.Call()
+        releaseThread = uint32(id)
+    }
+    defer func() { nativeCOMReleaseCall = originalRelease }()
+    reference := &NativeAutomationDispatchReference{pointer: pointer}
+    err = apartment.WithResourceScope(func(scope *AutomationResourceScope) error {
+        _, ownErr := scope.Own(reference.Close)
+        return ownErr
+    })
+    if err != nil { t.Fatal(err) }
+    if got := reference.Pointer(); got != 0 { t.Fatalf("reference pointer after scoped cleanup = %#x, want zero", got) }
+    if releaseThread == 0 || releaseThread != apartment.threadID {
+        t.Fatalf("COM Release thread = %d, MTA thread = %d", releaseThread, apartment.threadID)
+    }
+}
