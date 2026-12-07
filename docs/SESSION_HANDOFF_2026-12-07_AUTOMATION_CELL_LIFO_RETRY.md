@@ -9,7 +9,7 @@
 
 ## Verification status
 
-Not verified. Actions run `47777263769` also failed both Go 1.23 and Windows native Automation jobs with `steps: null`, `logs_url: null`; fetching both job logs returned GitHub `BlobNotFound`. The earlier run `47776166846` attempt 2 likewise had no executed steps or artifacts. The available evidence points to a failure before usable runner logs were produced, not a diagnosed Go test failure. Do not infer code correctness from these failures. Do not claim gofmt, compilation, focused tests, full tests, race, vet, or Windows Automation passed.
+Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native Automation jobs with `steps: null`, `logs_url: null`; fetching both job logs returned GitHub `BlobNotFound`. The earlier run `47776166846` attempt 2 likewise had no executed steps or artifacts. The available evidence points to a failure before usable runner logs were produced, not a diagnosed Go test failure. Do not infer code correctness from these failures. Do not claim gofmt, compilation, focused tests, full tests, race, vet, or Windows Automation passed.
 
 ## Latest interpreter coverage
 
@@ -23,11 +23,12 @@ Not verified. Actions run `47777263769` also failed both Go 1.23 and Windows nat
 - Added `TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub` (commit `cd934acf`) in the same test file: two consecutive Property Let faults are handled by bare Resume; the full assignment is re-evaluated while prior worker statements and both enumerators are preserved.
 - Added `TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGoSub` (commits `f0fd1623`, `6addcdc9`, `8b1a00de`): first failure uses bare Resume, second uses Resume Next, verifying the retry and skip paths compose across nested loops and GoSub.
 - Refactored procedure-level Resume dispatch to transfer all one-shot recovery fields with `resumeExecutionState.takeRecovery()` (`f6ba185b`, `c79f97f0`) and added an ownership/policy regression test (`a17886aa`).
+- Added `internal/interpreter/err_clear_recovery_lifecycle_test.go` (commit `c14215fb`): verifies that Err.Clear resets public Err.Number while Error() retains the prior description, and that a subsequent handled error replaces the retained Error() description and publishes its own Err metadata.
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
 
-1. Obtain a CI run that actually allocates Linux and Windows runners; the latest failed run had no executed steps or logs.
-2. Review and validate the atomic `takeRecovery()` transfer in `execution_frame.go` and procedure-level Resume dispatch; then extend nested GoSub/property recovery to other statement forms, including Err state across handler re-entry.
-3. Broaden Err object compatibility and procedure-local error state behavior; specifically verify public Err.Clear state separately from the last-raised Error() description.
+1. Obtain a CI run that actually allocates Linux and Windows runners; inspect the new run rather than treating infrastructure failures as test results.
+2. Validate atomic `takeRecovery()` ownership under nested handler re-entry and ensure Err metadata and Error() last-raised state remain distinct across Resume, Resume Next, and Err.Clear.
+3. Extend recovery coverage to other statement forms that suspend continuations, including With/property calls and enumerator writeback, without restarting already-active execution state.
 4. Keep Office-specific object models behind the existing Host Adapter boundary; do not rebuild the existing Go Office kernel.
