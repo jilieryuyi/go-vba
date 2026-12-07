@@ -2706,10 +2706,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	// ownerEnvironment is this frame. A returned object is cloned into a
 	// separate owner before this deferred cleanup runs.
 	defer func() {
-		if closeErr := frame.Close(); closeErr != nil {
+		if closeErr := closeProcedureActivation(frame); closeErr != nil {
 			// A panic bypasses the named return value, so retain failed cleanup
 			// scopes on the context for a later Close retry instead of losing
-			// their only references during stack unwinding.
+			// their only references during stack unwinding. The wrapper also
+			// converts an unexpected panic from the frame teardown machinery into
+			// a retryable cleanup error, preventing it from replacing the primary
+			// procedure panic currently unwinding.
 			c.pendingFrameCleanup = append(c.pendingFrameCleanup, frame)
 			resultErr = errors.Join(resultErr, closeErr)
 		}
