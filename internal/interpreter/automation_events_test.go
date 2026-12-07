@@ -878,6 +878,24 @@ func TestWithEventsHandlerMayOmitTrailingOptionalAutomationArguments(t *testing.
 	if got, convErr := seen.Int64(); convErr != nil || got != 42 {
 		t.Fatalf("handler received value = %v, %v; want 42", seen, convErr)
 	}
+
+	// Runtime metadata is checked too: if an adapter marks an undeclared
+	// extra argument as required, never silently discard it merely because
+	// the registered Type Library described that position as Optional.
+	err = source.fire([]runtime.AutomationEventArgument{
+		{Value: runtime.Long(99)},
+		{Name: "caption", Value: runtime.String("required at runtime"), Optional: false},
+	})
+	if err == nil || !strings.Contains(err.Error(), "undeclared non-Optional Automation argument") {
+		t.Fatalf("dispatch with undeclared required argument error = %v; want explicit argument error", err)
+	}
+	seen, err = sink.fields.values["seen"].read()
+	if err != nil {
+		t.Fatalf("read handler side effect after rejected dispatch: %v", err)
+	}
+	if got, convErr := seen.Int64(); convErr != nil || got != 42 {
+		t.Fatalf("handler ran despite rejected extra required argument: %v, %v; want 42", seen, convErr)
+	}
 	if err := ctx.ReleaseObject(sinkValue); err != nil {
 		t.Fatalf("release sink: %v", err)
 	}
