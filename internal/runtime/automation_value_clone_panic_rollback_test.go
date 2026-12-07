@@ -29,7 +29,8 @@ func (reference *panicCloneAutomationReference) Close() error {
 	if reference.panicClose {
 		reference.panicClose = false
 		panic(reference.closePanic)
-	}\n\tif reference.failFirstClose && reference.state.closeCalls == 1 {
+	}
+	if reference.failFirstClose && reference.state.closeCalls == 1 {
 		return errors.New("injected rollback Release failure after clone panic")
 	}
 	return nil
