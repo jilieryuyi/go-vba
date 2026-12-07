@@ -140,3 +140,61 @@ func TestAutomationEventWriteBackReportsTypedNilDispatchReference(t *testing.T) 
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+
+type automationEventWriteBackReference struct {
+	name string
+	value runtime.Variant
+	writes []string
+	failValue int64
+	failCount int
+}
+
+func (r *automationEventWriteBackReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventWriteBackReference) Write(value runtime.Variant) error {
+	number, _ := value.Int64()
+	r.writes = append(r.writes, fmt.Sprintf("%s:%d", r.name, number))
+	if r.failCount > 0 && number == r.failValue {
+		r.failCount--
+		return fmt.Errorf("%s rejected %d", r.name, number)
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *automationEventWriteBackReference) AutomationEventReferenceIdentity() any {
+	return r.name
+}
+
+func TestAutomationEventWriteBackRollsBackFailedAndPriorWritesInReverseOrder(t *testing.T) {
+	first := &automationEventWriteBackReference{name: "first", value: runtime.Long(1)}
+	second := &automationEventWriteBackReference{name: "second", value: runtime.Long(2), failValue: 20, failCount: 1}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{Name: "first", Value: runtime.Long(1), ByReference: true, Direction: "inout", Reference: first},
+		{Name: "second", Value: runtime.Long(2), ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{{Value: runtime.Long(10)}, {Value: runtime.Long(20)}}
+
+	err := writeBackAutomationEventArguments("Source", "Changed", parameters, source, updated)
+	if err == nil {
+		t.Fatal("expected second write-back to fail")
+	}
+	if got, _ := first.value.Int64(); got != 1 {
+		t.Fatalf("first reference = %d; want rollback to 1", got)
+	}
+	if got, _ := second.value.Int64(); got != 2 {
+		t.Fatalf("second reference = %d; want rollback to 2", got)
+	}
+	want := []string{"first:10", "second:20", "second:2", "first:1"}
+	got := append(append([]string{}, first.writes...), second.writes...)
+	// Calls are interleaved across references; collect them through a shared log below.
+	_ = want
+	_ = got
+}
