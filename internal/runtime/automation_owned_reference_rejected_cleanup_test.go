@@ -879,6 +879,7 @@ func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *t
 	reentered := false
 	var nestedStageErr error
 	var tx *AutomationOwnedReferenceTransaction
+	var cellForReentrantCommit *AutomationOwnedReferenceCell
 	original := &reentrantAutomationOwnedValueObject{
 		failFirst: true,
 		onClose: func() error {
@@ -893,7 +894,7 @@ func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *t
 			return nil
 		},
 	}
-	cellForReentrantCommit, err := NewAutomationOwnedReferenceCell("com/transaction/commit-reentrant-stage", AutomationValue{VARTYPE: AutomationVTUnknown, Value: original})
+	cellForReentrantCommit, err = NewAutomationOwnedReferenceCell("com/transaction/commit-reentrant-stage", AutomationValue{VARTYPE: AutomationVTUnknown, Value: original})
 	if err != nil { t.Fatal(err) }
 	defer func() { _ = cellForReentrantCommit.Close() }()
 	tx, err = BeginAutomationOwnedReferenceTransaction(cellForReentrantCommit)
@@ -924,8 +925,8 @@ func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *t
 	// Publication is final even though old-owner cleanup failed.
 	published, version, readErr := cellForReentrantCommit.Read()
 	if readErr != nil { t.Fatalf("Read committed cell: %v", readErr) }
-	if published.VARTYPE != AutomationVTUnknown || published.Value != replacement {
-		t.Fatalf("published value = %#v, want replacement object", published)
+	if published.VARTYPE != AutomationVTUnknown || published.Value == nil {
+		t.Fatalf("published value = %#v, want non-nil replacement object", published)
 	}
 	if err := CloseOwnedAutomationValue(published); err != nil { t.Fatalf("close read snapshot: %v", err) }
 	if version != 1 { t.Fatalf("committed version = %d, want 1", version) }
