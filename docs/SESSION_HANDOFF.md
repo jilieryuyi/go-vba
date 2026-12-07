@@ -1,3 +1,14 @@
+## Latest continuation — Resume Next and Resume label transaction coverage
+
+- Added two Host-backed ByRef regression tests in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Resume Next case: division-by-zero statement is skipped; following assignment executes; earlier Host ByRef increment remains exactly once; transaction commits.
+- Resume label case: handler transfers to a named recovery label; following recovery assignment executes; earlier Host ByRef increment remains exactly once; transaction commits.
+- Commit: `40ccdaaaf284e548f3091ff16ac31a723ddb7f37`.
+- Tests have not been executed; GitHub status checks are not available for this commit.
+- Next: strengthen nested-procedure recovery tests for Resume/Resume Next scope boundaries and ensure transaction commit/rollback follows the caller's final error outcome.
+
+---
+
 ## Latest continuation — Resume retries only the failing statement within Host transaction
 
 - Added `TestHostTransactionCommitsAfterResumeRetriesOnlyFailingStatement` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
