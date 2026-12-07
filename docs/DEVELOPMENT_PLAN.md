@@ -5333,3 +5333,11 @@ Acceptance: independent cleanup failures are aggregated without short-circuiting
 - [x] Keep unused base-type entries for ByVal arguments semantically irrelevant.
 - [x] Add regression coverage for pre-callback rejection of nested VT_BYREF and unsupported typed-array base types.
 - [ ] Run focused dispatch tests, full Go suite, race detector, vet, and Windows Automation suite on allocated CI runners.
+
+## 2026-12-08 continuation — native ByRef descriptor preflight
+
+- [x] Validate the native ByRef descriptor shape before reading caller storage.
+- [x] Reject missing VT_BYREF, payload-bearing descriptors, unsupported typed-array base types, and unsupported native base types before invoking reference callbacks.
+- [x] Share the same preflight validation between initialized and uninitialized native ByRef allocation paths.
+- [x] Add Windows regression coverage asserting invalid descriptors perform zero caller reads.
+- [ ] Run Windows amd64 native Automation tests and the cross-platform Go suite on allocated CI runners.
