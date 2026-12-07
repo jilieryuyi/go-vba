@@ -15539,3 +15539,16 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 
 - CI retry verification: rerunning both failed jobs for run #14106 (attempt 2) reproduced the same pre-step failure: both jobs completed in about two seconds, `runner_id=0`, `steps=[]`, and no downloadable logs. This further confirms the current CI failure is before runner execution; source compilation remains unverified rather than failed by a reported compiler diagnostic.
+
+
+## 2026-12-08 continuation — Nested Array/UDT transaction rollback
+
+- Added `TestCloneOwnedObjectReferencesRollsBackNestedArrayUDTInReverseAcquisitionOrder` in `internal/runtime/object_reference_transaction_nested_rollback_test.go`. The outer UDT first acquires Alpha; a nested Array/inner UDT then returns Beta's non-nil lease together with an error, followed by a Gamma retain panic.
+- Both Beta and Alpha fail their first rollback Release attempt. The regression verifies reverse acquisition order across the nested container boundary, preserves the original panic and `PendingObjectReferenceCleanup`, retries both obligations in order, and confirms idempotent completion.
+- Test commit: `16e6787db758a68973374ca79b0cadd73be5ada0`; devlog commit: recorded in the adjacent commit history.
+- No local Go command was run and no workflow run was returned for the test commit. Compilation and test execution remain unverified.
+
+## 项目累计进度快照（2026-12-08 nested rollback batch）
+
+- 本批次将一项新的回归测试交付任务加入计划并完成。按上一快照 `1344 / 2176` 作为基线，当前登记任务为 **1345 / 2177**，清单完成率 **61.78%**。该比例只表示计划任务勾选率，不代表 VBA 或 Office 兼容率。
+- 代码验证：无本地 Go 执行结果；本提交尚无可用 Actions 运行记录。不得标记为测试通过。
