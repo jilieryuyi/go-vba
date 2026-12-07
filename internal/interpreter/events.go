@@ -605,6 +605,7 @@ func (r *automationEventStagedReference) ArgumentReferenceIdentity() string {
 func automationEventStagedReferences(parameters []*ast.Parameter, source []runtime.AutomationEventArgument) []runtime.ArgumentReference {
 	result := make([]runtime.ArgumentReference, len(source))
 	groups := make(map[automationEventReferenceKey]*runtime.Variant)
+	identities := make(map[automationEventReferenceKey]string)
 	for i, argument := range source {
 		if i >= len(parameters) || parameters[i] == nil ||
 			parameters[i].Passing != ast.ByRef || argument.Missing ||
@@ -622,9 +623,12 @@ func automationEventStagedReferences(parameters []*ast.Parameter, source []runti
 			initial := argument.Value.Clone()
 			value = &initial
 			groups[key] = value
+			// The identity is invocation-local. Derive it from the first
+			// argument position rather than formatting adapter-owned identity
+			// values, whose String/Formatter methods need not be injective.
+			identities[key] = fmt.Sprintf("automation-event:%d", i)
 		}
-		identity := fmt.Sprintf("automation-event:%d:%T:%#v", key.kind, key.value, key.value)
-		result[i] = &automationEventStagedReference{value: value, identity: identity}
+		result[i] = &automationEventStagedReference{value: value, identity: identities[key]}
 	}
 	return result
 }
