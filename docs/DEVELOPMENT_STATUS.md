@@ -14549,3 +14549,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - 修复此前 WAL 文件头重复导入 `io` 的编译问题。
 - 提交：`66855fab`（重复导入修复）、`d335a865`（历史校验器）、`926d659a`（接入 Append/Replay）、`7c34e0d3`（回归测试）、`8e29b91e`（协议文档）。
 - 本轮仍未执行本地 gofmt / go test / race / vet；CI runner 分配情况需以最新 run 的 Jobs API 为准。
+
+
+## 2026-12-07 continuation — rejected transaction cleanup single-owner handoff
+
+- Added `TestHostArgumentTransactionRejectedCleanupCannotTransferToTwoOwners` (`fbe3c64`). After the first owner adopts the callback, a second owner receives `ErrHostArgumentTransactionCleanupTransferred` and cannot register a duplicate callback. The first owner can still discharge the handle exactly once.
+- Strengthened the real cross-package `EvaluationContext` integration regression (`9c8e9d4`): adapter Close fails during rejected Begin and again during the first context Close; the second context Close succeeds; a third Close does not invoke the released handle.
+- Updated transaction cleanup devlog and session handoff. Planning entry records remaining production-call-site tracing and runner validation.
+- CI for code commit `fbe3c64e0879065c523fe44b5986516938ef7b06`: run `47725554140` completed with both Go 1.23 and Windows native Automation jobs failed; job records still expose `steps: null`. Failed jobs were re-run; no successful execution evidence is available. No local Go command was run. Do not claim formatting, compile, tests, race, or vet passed.
+- Current plan checklist count after adding the follow-up tasks: 1204 checked / 1962 total = 61.37%. This is the registered task checklist completion ratio only, not VBA compatibility or product readiness.
