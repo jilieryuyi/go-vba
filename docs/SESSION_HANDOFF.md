@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — malformed multi-counter Next recovery
+
+- Latest parser work hardens malformed Next counter-list recovery. `Next inner,,outer` now diagnoses the missing middle slot and preserves `outer`; `Next ,outer` diagnoses the missing innermost slot and preserves the enclosing counter.
+- Added source-level regressions asserting nested loop structure, following-statement recovery, and exactly one valid `PAR123` diagnostic.
+- Commits: parser `b204725c5a556d26f745dee657daa6267f06c160`; leading omitted counter `f9bed714c3946cc6804db80a15125c5a8184ecfe`; tests `5ace1d8a70d2833762b7590ebe2019e56b4f611d`; devlog `9d93a8ebb38db2eda1ce7a783ee8685ade2e8088`; status `47b0e93fe2094cd2650ef634fe07b7eeae56d8a4`; plan `53aa6ed3d33b1f93ecbc2c7ca5d2a6e72904f8b7`.
+- Verification is not established: no local Go commands ran, and no push workflow run was returned for the final test commit. Do not report formatting, compilation, tests, race, vet, or Windows Automation as passed.
+- Next: test malformed Next recovery with comments and colon separators, then mixed For / For Each nesting; obtain actual Linux and Windows runner execution before considering this parser slice complete.
+
+---
+
 
 
 ## 2026-12-07 continuation — Host transaction Begin panic ownership
