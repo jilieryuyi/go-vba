@@ -226,7 +226,7 @@ func TestValidateProcedureParametersRejectsByValArrayDeclarations(t *testing.T) 
 		},
 		{
 			name: "explicit dimensions",
-			parameter: &ast.Parameter{Name: "values", Type: longType, Passing: ast.ByVal, Dimensions: []ast.ArrayDimension{{}}},
+			parameter: &ast.Parameter{Name: "values", Type: longType, Passing: ast.ByVal, Dimensions: []*ast.ArrayBound{{}}},
 		},
 	}
 	for _, tc := range tests {
