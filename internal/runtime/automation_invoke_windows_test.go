@@ -970,3 +970,32 @@ func TestAutomationValueFromNativeSafeArrayRollsBackNestedMixedCOMReferences(t *
 		t.Fatalf("cleanup repeated: dispatch=%d unknown=%d clears=%d", releases[dispatchPointer], releases[unknownPointer], clearCalls)
 	}
 }
+
+
+func TestNativeAutomationInvokeStatusSeparatesHRESULTFromByRefSync(t *testing.T) {
+	parameters := &NativeAutomationDispatchParameters{}
+	if status := parameters.InvokeStatus(); status.Attempted || status.Succeeded || status.HRESULT != 0 {
+		t.Fatalf("unattempted Invoke status = %+v", status)
+	}
+
+	parameters.invokeAttempted = true
+	parameters.invokeHRESULT = int32(uint32(0x80020009))
+	status := parameters.InvokeStatus()
+	if !status.Attempted || status.Succeeded || uint32(status.HRESULT) != 0x80020009 {
+		t.Fatalf("failed HRESULT status = %+v", status)
+	}
+
+	// The invocation outcome is independent of ByRef publication progress.
+	parameters.byRefSyncAttempted = true
+	parameters.lastByRefSyncError = errors.New("caller ByRef writeback failed")
+	byRef := parameters.ByRefStatus()
+	if status.Succeeded || byRef.Outcome != NativeAutomationByRefSyncRetryPending || !byRef.Retryable {
+		t.Fatalf("Invoke and ByRef statuses were conflated: invoke=%+v byref=%+v", status, byRef)
+	}
+
+	parameters.invokeHRESULT = 0
+	status = parameters.InvokeStatus()
+	if !status.Attempted || !status.Succeeded || status.HRESULT != 0 {
+		t.Fatalf("successful HRESULT status = %+v", status)
+	}
+}
