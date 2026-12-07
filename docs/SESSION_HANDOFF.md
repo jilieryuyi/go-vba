@@ -1,3 +1,9 @@
+## Follow-up source hygiene
+
+- Corrected the literal import separator in `ba7e8db8`; aligned the new test's map literal in `ff8bf7ed`.
+- CI for `ba7e8db8` still reports both jobs failed, but GitHub's job-log endpoint returns BlobNotFound and the jobs endpoint exposes no steps. No reliable failure cause can be stated.
+- Recheck CI after `ff8bf7ed`; do not mark formatting or tests passed without readable output.
+
 ## Err.Erl test import correction
 
 - Static source review found the new test's ast/runtime import separator had been inserted as literal backslash-n text. Corrected in `ba7e8db8`.
