@@ -1281,3 +1281,48 @@ func TestHostMemberCallSupportsNestedReentryWithIndependentResultOwnership(t *te
 			innerState.releases, outerState.releases)
 	}
 }
+
+
+func TestNestedHostMemberPanicPreservesCauseAndRetriesBothArgumentCleanups(t *testing.T) {
+	outerState := &panicReleaseState{panicNext: true}
+	innerState := &panicReleaseState{panicNext: true}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	outerArgument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&panicReleaseObject{state: outerState}))
+	if err != nil {
+		t.Fatalf("clone outer argument: %v", err)
+	}
+	innerArgument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&panicReleaseObject{state: innerState}))
+	if err != nil {
+		t.Fatalf("clone inner argument: %v", err)
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = ctx.invokeHostMemberCall([]runtime.Variant{outerArgument}, func() (runtime.Variant, error) {
+			return ctx.invokeHostMemberCall([]runtime.Variant{innerArgument}, func() (runtime.Variant, error) {
+				panic("nested Host callback panic")
+			})
+		})
+	}()
+	if recovered != "nested Host callback panic" {
+		t.Fatalf("recovered panic = %v, want original nested Host callback panic", recovered)
+	}
+	if len(ctx.pendingVariantCleanup) != 2 {
+		t.Fatalf("pending Variant cleanups = %d, want inner and outer arguments", len(ctx.pendingVariantCleanup))
+	}
+	if innerState.releases != 0 || outerState.releases != 0 {
+		t.Fatalf("successful Releases before retry: inner=%d outer=%d, want 0", innerState.releases, outerState.releases)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close retries nested argument cleanup: %v", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("pending Variant cleanups after retry = %d, want 0", len(ctx.pendingVariantCleanup))
+	}
+	if innerState.releases != 1 || outerState.releases != 1 {
+		t.Fatalf("successful Releases after retry: inner=%d outer=%d, want 1 each", innerState.releases, outerState.releases)
+	}
+}
