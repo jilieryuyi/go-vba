@@ -31,6 +31,7 @@ var (
 	nativeEventVirtualFree = nativeEventKernel32.NewProc("VirtualFree")
 	nativeEventSOKernel32 = syscall.NewLazyDLL("oleaut32.dll")
 	nativeEventSysStringLen = nativeEventSOKernel32.NewProc("SysStringLen")
+	nativeEventSysReAllocStringLen = nativeEventSOKernel32.NewProc("SysReAllocStringLen")
 )
 
 type nativeEventDISPPARAMS struct {
@@ -226,7 +227,7 @@ type nativeAutomationEventByRefReference struct {
 func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
 	if pointer == 0 { return nil, errors.New("NULL VT_BYREF target") }
 	switch base {
-	case AutomationVTBool, AutomationVTI4:
+	case AutomationVTBool, AutomationVTI4, AutomationVTBSTR:
 	default:
 		return nil, fmt.Errorf("event VT_BYREF base VARTYPE %#x is not yet supported", base)
 	}
@@ -252,6 +253,13 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		value = AutomationValue{VARTYPE:AutomationVTBool, Value:binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)),2)) != 0}
 	case AutomationVTI4:
 		value = AutomationValue{VARTYPE:AutomationVTI4, Value:int32(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)),4)))}
+	case AutomationVTBSTR:
+		bstr := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		length, _, _ := nativeEventSysStringLen.Call(bstr)
+		if length > uintptr(^uint(0)>>1) { return Variant{}, errors.New("event ByRef BSTR exceeds Go int limit") }
+		units := make([]uint16, int(length))
+		if length != 0 { copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(bstr)), int(length))) }
+		value = AutomationValue{VARTYPE: AutomationVTBSTR, Value: AutomationBSTR{Units: units}.String()}
 	default:
 		return Variant{}, fmt.Errorf("unsupported event ByRef VARTYPE %#x", reference.base)
 	}
@@ -279,6 +287,18 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4)
 		clear(bytes)
 		binary.LittleEndian.PutUint32(bytes, uint32(encoded.Value.(int32)))
+	case AutomationVTBSTR:
+		bstr, err := VariantToAutomationBSTR(value)
+		if err != nil { return err }
+		if err := nativeEventSysReAllocStringLen.Find(); err != nil { return err }
+		var source uintptr
+		if len(bstr.Units) != 0 { source = uintptr(unsafe.Pointer(&bstr.Units[0])) }
+		result, _, callErr := nativeEventSysReAllocStringLen.Call(reference.pointer, source, uintptr(uint32(len(bstr.Units))))
+		runtime.KeepAlive(bstr.Units)
+		if result == 0 {
+			if callErr != syscall.Errno(0) { return fmt.Errorf("SysReAllocStringLen: %w", callErr) }
+			return errors.New("SysReAllocStringLen failed")
+		}
 	default:
 		return fmt.Errorf("unsupported event ByRef VARTYPE %#x", reference.base)
 	}
