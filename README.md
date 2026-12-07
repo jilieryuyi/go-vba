@@ -64,6 +64,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [WithEvents Err handoff](docs/DEVLOG_2026-12-07_WITH_EVENTS_ERR_HANDOFF.md) | Preserve callback failures in the interpreter's Err state while returning the original error to COM |
 | [Typed Automation event errors](docs/DEVLOG_2026-12-07_TYPED_AUTOMATION_EVENT_ERROR.md) | Verify typed EXCEPINFO errors survive WithEvents callbacks and populate VBA Err |
 | [WithEvents binding failures](docs/DEVLOG_2026-12-07_WITH_EVENTS_BINDING_FAILURE.md) | Cover event argument conversion failures, Err state, and suppression of ByRef write-back |
+| [Event binding validation](docs/DEVLOG_2026-12-07_EVENT_BINDING_VALIDATION.md) | Cover named DISPID rejection and COM positional-argument normalization at the event boundary |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
 | [GoSub nested Property Get/Let Resume retry](docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md) | Full assignment re-evaluation and one-time GoSub Return restoration across nested accessor failure |
 | [GoSub For Each writeback Resume and Resume Next](docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md) | Retry the yielded element or skip it while preserving the enumerator and GoSub Return frame |
