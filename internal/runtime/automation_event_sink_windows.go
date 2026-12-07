@@ -241,6 +241,26 @@ func nativeEventState(this uintptr) *nativeAutomationEventSinkState {
 	return state
 }
 
+// nativeEventAcquireState pins the sink while a COM entry point is using its
+// Go metadata or invoking user code. The temporary reference prevents a
+// concurrent final Release from unregistering and freeing the native object.
+func nativeEventAcquireState(this uintptr) *nativeAutomationEventSinkState {
+	nativeAutomationEventSinks.Lock()
+	state := nativeAutomationEventSinks.items[this]
+	if state == nil {
+		nativeAutomationEventSinks.Unlock()
+		return nil
+	}
+	currentRefs := state.refs.Load()
+	if currentRefs == 0 || currentRefs == ^uint32(0) {
+		nativeAutomationEventSinks.Unlock()
+		return nil
+	}
+	state.refs.Add(1)
+	nativeAutomationEventSinks.Unlock()
+	return state
+}
+
 func nativeEventQueryInterface(this, iidPointer, resultPointer uintptr) uintptr {
 	if resultPointer == 0 { return nativeCOMEFail }
 	*(*uintptr)(unsafe.Pointer(resultPointer)) = 0
@@ -330,8 +350,9 @@ func nativeEventGetTypeInfo(this, index, lcid, result uintptr) uintptr {
 func nativeEventGetIDsOfNames(this, iid, names, count, lcid, dispids uintptr) uintptr {
 	if count == 0 || count > 1<<16 || names == 0 || dispids == 0 { return nativeCOMEInvalidArg }
 	if iid != 0 && *(*nativeCOMGUID)(unsafe.Pointer(iid)) != (nativeCOMGUID{}) { return nativeCOMENoInterface }
-	state := nativeEventState(this)
+	state := nativeEventAcquireState(this)
 	if state == nil { return nativeCOMEFail }
+	defer nativeEventRelease(this)
 	namePointers := unsafe.Slice((*uintptr)(unsafe.Pointer(names)), int(count))
 	ids := unsafe.Slice((*int32)(unsafe.Pointer(dispids)), int(count))
 	for index, namePointer := range namePointers {
@@ -860,8 +881,10 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 			hr = nativeCOMEFail
 		}
 	}()
-	state := nativeEventState(this)
-	if state == nil || state.handler == nil { return nativeCOMEFail }
+	state := nativeEventAcquireState(this)
+	if state == nil { return nativeCOMEFail }
+	defer nativeEventRelease(this)
+	if state.handler == nil { return nativeCOMEFail }
 	if iid != 0 {
 		requested := *(*nativeCOMGUID)(unsafe.Pointer(iid))
 		if requested != (nativeCOMGUID{}) { return nativeCOMENoInterface }
