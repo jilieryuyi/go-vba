@@ -676,3 +676,115 @@ func TestHostTransactionNestedCalleeResumeKeepsCallerHandlerAndContinuation(t *t
 		t.Fatal("callee or caller handler state leaked after nested Resume recovery")
 	}
 }
+
+
+func TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler(t *testing.T) {
+	tests := []struct {
+		name          string
+		calleeBody    string
+		wantRecovered int64
+	}{
+		{
+			name: "ResumeNext",
+			calleeBody: "On Error GoTo CalleeFailed\n" +
+				"value = value + 1\n" +
+				"missingInCallee = 42\n" +
+				"calleeRecovered = 1\n" +
+				"Exit Sub\n" +
+				"CalleeFailed:\n" +
+				"Resume Next",
+			wantRecovered: 1,
+		},
+		{
+			name: "ResumeLabel",
+			calleeBody: "On Error GoTo CalleeFailed\n" +
+				"value = value + 1\n" +
+				"missingInCallee = 42\n" +
+				"Exit Sub\n" +
+				"CalleeFailed:\n" +
+				"Resume Recovery\n" +
+				"Recovery:\n" +
+				"calleeRecovered = 2",
+			wantRecovered: 2,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: "HostNestedCallee" + test.name,
+				Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					procedure("RecoveringCallee", ast.SubProcedure, []*ast.Parameter{
+						{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					}, nil, test.calleeBody),
+					procedure("CallerOwnsIndependentHandler", ast.SubProcedure, []*ast.Parameter{
+						{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					}, nil,
+						"On Error GoTo CallerFailed\n"+
+							"RecoveringCallee value\n"+
+							"afterCall = 1\n"+
+							"Err.Raise 724, \"caller.after.recovery\", \"caller handler remains enabled\"\n"+
+							"Exit Sub\n"+
+							"CallerFailed:\n"+
+							"callerErrorNumber = Err.Number\n"+
+							"Resume Next"),
+				},
+			}
+			if err := evaluation.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			for name, initial := range map[string]runtime.Variant{
+				"calleeRecovered": runtime.Long(0),
+				"afterCall": runtime.Long(0),
+				"callerErrorNumber": runtime.Long(0),
+			} {
+				if err := evaluation.DeclareVariable(name, initial); err != nil {
+					t.Fatalf("declare %s: %v", name, err)
+				}
+			}
+			coordinator := &atomicHostTransactionCoordinator{
+				values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+			}
+			reference := &atomicHostTransactionReference{
+				coordinator: coordinator,
+				domain: "workbook-1",
+				location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+			}
+
+			_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+				"HostNestedCallee"+test.name,
+				"CallerOwnsIndependentHandler",
+				[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+			)
+			if err != nil {
+				t.Fatalf("nested %s recovery and caller handler should complete: %v", test.name, err)
+			}
+			if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+				t.Errorf("Host value = %d, want 11; nested recovery must not replay ByRef mutation", got)
+			}
+			for name, want := range map[string]int64{
+				"calleeRecovered": test.wantRecovered,
+				"afterCall": 1,
+				"callerErrorNumber": 724,
+			} {
+				value, resolveErr := evaluation.Resolve(name)
+				if resolveErr != nil {
+					t.Fatalf("resolve %s: %v", name, resolveErr)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+			if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+				coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+				t.Errorf("Host transaction Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+					coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+			}
+			if evaluation.resumeState.handlerActive {
+				t.Error("handler-active state leaked after nested recovery")
+			}
+		})
+	}
+}
