@@ -835,7 +835,10 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 			call.Arguments[i] = argument
 		}
 	}
-	if err := state.handler(call); err != nil {\n\t\tnativeEventSetExceptionInfo(exception, err.Error())\n\t\treturn nativeCOMEFail\n\t}
+	if err := state.handler(call); err != nil {
+		nativeEventSetExceptionInfo(exception, err.Error())
+		return nativeCOMEFail
+	}
 	runtime.KeepAlive(state)
 	return nativeCOMSOK
 }
