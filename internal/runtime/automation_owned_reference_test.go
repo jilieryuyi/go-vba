@@ -246,7 +246,7 @@ func (o *reentrantOwnedReferenceObject) CloneAutomationObjectReference() (Object
 	if o.onClone != nil {
 		if err := o.onClone(); err != nil { return nil, err }
 	}
-	clone := &reentrantOwnedReferenceObject{failFirst: o.failFirst, onClose: o.onClose}
+	clone := &reentrantOwnedReferenceObject{onClose: o.onClose}
 	o.lastClone = clone
 	return clone, nil
 }
