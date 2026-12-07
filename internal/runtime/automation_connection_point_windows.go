@@ -130,30 +130,30 @@ func (point *NativeAutomationConnectionPoint) Advise(sink uintptr) (*NativeAutom
 		return nil, ErrNativeAutomationConnectionPointClosed
 	}
 	pointer := point.pointer
+	// Reserve an active operation before dropping the lock. Close must not
+	// release the connection point while Advise is inside COM.
+	point.activeSubscriptions++
 	point.mu.Unlock()
+	rollbackReservation := func() {
+		point.mu.Lock()
+		if point.activeSubscriptions > 0 { point.activeSubscriptions-- }
+		point.mu.Unlock()
+	}
 	vtable := *(*uintptr)(unsafe.Pointer(pointer))
-	if vtable == 0 { return nil, errors.New("IConnectionPoint vtable is NULL") }
+	if vtable == 0 { rollbackReservation(); return nil, errors.New("IConnectionPoint vtable is NULL") }
 	// IConnectionPoint: IUnknown[0..2], GetConnectionInterface[3],
 	// GetConnectionPointContainer[4], Advise[5], Unadvise[6].
 	advise := *(*uintptr)(unsafe.Pointer(vtable + 5*unsafe.Sizeof(uintptr(0))))
-	if advise == 0 { return nil, errors.New("IConnectionPoint::Advise entry is NULL") }
+	if advise == 0 { rollbackReservation(); return nil, errors.New("IConnectionPoint::Advise entry is NULL") }
 	var cookie uint32
 	hr := nativeCOMAdviseCall(advise, pointer, sink, uintptr(unsafe.Pointer(&cookie)))
 	runtime.KeepAlive(point)
 	runtime.KeepAlive(sink)
 	if int32(uint32(hr)) < 0 {
+		rollbackReservation()
 		return nil, fmt.Errorf("IConnectionPoint::Advise failed: HRESULT %#x", uint32(hr))
 	}
-	if cookie == 0 { return nil, errors.New("IConnectionPoint::Advise succeeded with zero cookie") }
-	point.mu.Lock()
-	if point.closed || point.closing || point.pointer != pointer {
-		point.mu.Unlock()
-		// The connection point was closed concurrently after native Advise.
-		// Preserve the cookie in a subscription so the caller can still unadvise.
-		return &NativeAutomationEventSubscription{connectionPoint: point, cookie: cookie}, ErrNativeAutomationConnectionPointClosed
-	}
-	point.activeSubscriptions++
-	point.mu.Unlock()
+	if cookie == 0 { rollbackReservation(); return nil, errors.New("IConnectionPoint::Advise succeeded with zero cookie") }
 	return &NativeAutomationEventSubscription{connectionPoint: point, cookie: cookie}, nil
 }
 
