@@ -1,0 +1,39 @@
+# 2026-12-07 — EvaluationContext ownership for rejected transaction cleanup
+
+## Problem
+
+An idempotent Begin response can contain a transaction handle that GoVBA rejects. If the immediate Close attempt fails, `HostArgumentTransactionRejectedCleanupError` retains the handle and offers `RetryCleanup`. That is safe only while the caller keeps the error object alive. Dropping it would also drop the only retry reference.
+
+EvaluationContext already owns retryable cleanup registries for Host leases, temporary values, procedure frames, and clone transactions. Rejected idempotent Begin handles need the same lifecycle guarantee without creating an independent resource manager.
+
+## Change
+
+- Added `EvaluationContext.RetainHostArgumentTransactionCleanup(func() error)`. It queues the callback for context teardown and never invokes it inline.
+- Added a dedicated `pendingTransactionCleanup` registry. Close retries these obligations after Host lease release and before class termination or dependent object teardown. Failed callbacks remain registered; successful callbacks are removed.
+- The registration method rejects nil callbacks, completed contexts, and a context whose Close is currently active. A context that remains sealed after an earlier failed Close may accept additional obligations for the next Close retry.
+- Context cleanup callback panics are converted to errors and the callback remains registered for a later retry.
+- Added `HostArgumentTransactionCleanupOwner` and `HostArgumentTransactionRejectedCleanupError.TransferCleanupTo`. A successful transfer makes manual RetryCleanup return `ErrHostArgumentTransactionCleanupTransferred`; the context callback becomes the sole supported retry path. Failed transfer leaves caller ownership unchanged.
+- The transfer callback and manual retry share the same mutex-protected error state, so the transaction handle cannot be closed concurrently through both paths.
+
+## Regression coverage
+
+- Root package: successful transfer, manual retry rejection after transfer, repeated owner callback idempotency, preservation of the original Close error, and failed-transfer caller retry.
+- Interpreter package: Close retries a failed transaction cleanup; a closed context rejects late adoption; a context left in retryable teardown can accept another cleanup obligation and discharge both on the next Close.
+
+## Ordering and ownership contract
+
+The rejected transaction cleanup is retried before class termination and parent environment cleanup. The adapter's Close retry contract remains unchanged: a failed Close must leave unreleased resources attached to the same handle and allow a later Close retry.
+
+Callers should invoke `TransferCleanupTo` only after receiving the typed rejected-cleanup error. If transfer fails, the caller retains the error and must continue using `RetryCleanup` or transfer to another valid owner. After transfer succeeds, callers must not manually retry.
+
+## Validation
+
+The files and targeted tests are committed, but this session did not execute local `gofmt`, `go test ./...`, `go test -race ./...`, or `go vet ./...`. GitHub Actions must be checked for actual runner assignment and executed steps before claiming verification.
+
+## Commits
+
+- Context cleanup registry: `d034aa4`, `aa3487a`
+- Transaction error transfer API: `fbdaf02`
+- Root transfer tests: `4624bf8`
+- Context lifecycle tests: `a78a021`
+- Shared panic guard: `4184e9e`, `9445d40`
