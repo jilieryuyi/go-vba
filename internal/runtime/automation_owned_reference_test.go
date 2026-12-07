@@ -792,3 +792,74 @@ func TestAutomationOwnedReferenceStageBatchReplacementCleanupFailureKeepsNewBatc
 	if err := left.Close(); err != nil { t.Fatal(err) }
 	if err := right.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease(t *testing.T) {
+	var tx *AutomationOwnedReferenceTransaction
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var blockOnce sync.Once
+	var callbackRetryErr error
+
+	initial := &reentrantOwnedReferenceObject{
+		onClose: func() error {
+			blockOnce.Do(func() {
+				// Re-entry must be non-blocking while Commit owns the cleanup
+				// pass. The pending owner must remain queued for a later retry.
+				callbackRetryErr = tx.RetryCleanup()
+				close(started)
+				<-release
+			})
+			return nil
+		},
+	}
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/concurrent-retry", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: initial,
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err = BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{}}); err != nil {
+		t.Fatal(err)
+	}
+
+	pendingObject := &reentrantOwnedReferenceObject{}
+	pendingOwner, err := NewAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: pendingObject})
+	if err != nil { t.Fatal(err) }
+	tx.mu.Lock()
+	tx.assignPendingOrderLocked(pendingOwner)
+	tx.pending = append(tx.pending, pendingOwner)
+	tx.mu.Unlock()
+
+	commitResult := make(chan error, 1)
+	go func() { commitResult <- tx.Commit() }()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Commit did not enter its Release callback")
+	}
+
+	if pendingObject.closeCalls != 0 {
+		t.Fatalf("concurrent RetryCleanup released a later owner during Commit: close calls=%d", pendingObject.closeCalls)
+	}
+	if callbackRetryErr != nil {
+		t.Fatalf("re-entrant RetryCleanup: %v", callbackRetryErr)
+	}
+	close(release)
+
+	select {
+	case err := <-commitResult:
+		if err != nil { t.Fatalf("Commit: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("Commit did not finish after the Release callback was unblocked")
+	}
+
+	if pendingObject.closeCalls != 0 {
+		t.Fatalf("Commit unexpectedly consumed separately queued cleanup: close calls=%d", pendingObject.closeCalls)
+	}
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after Commit: %v", err) }
+	if pendingObject.closeCalls != 1 {
+		t.Fatalf("queued owner close calls=%d, want 1", pendingObject.closeCalls)
+	}
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
