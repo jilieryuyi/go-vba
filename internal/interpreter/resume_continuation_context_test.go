@@ -114,3 +114,47 @@ func TestWithWithContextRestoresCompleteStacksAfterPanic(t *testing.T) {
 		t.Fatalf("caller With stacks not restored after panic: values=%#v cells=%#v", ctx.withStack, ctx.withCellStack)
 	}
 }
+
+
+func TestWithWithContextClonesIncomingCompositeReceiverStack(t *testing.T) {
+	arrayReceiver := runtime.Array([]runtime.Variant{runtime.Long(10)})
+	udtReceiver := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Items": runtime.Array([]runtime.Variant{runtime.Long(20)}),
+	})
+	ctx := &EvaluationContext{}
+
+	err := ctx.withWithContext([]runtime.Variant{arrayReceiver, udtReceiver}, nil, func() error {
+		if err := ctx.withStack[0].SetArrayAt([]int64{0}, runtime.Long(11)); err != nil {
+			return err
+		}
+		items, err := ctx.withStack[1].Field("Items")
+		if err != nil {
+			return err
+		}
+		if err := items.SetArrayAt([]int64{0}, runtime.Long(21)); err != nil {
+			return err
+		}
+		return ctx.withStack[1].SetField("Items", items)
+	})
+	if err != nil {
+		t.Fatalf("withWithContext: %v", err)
+	}
+
+	if got, err := arrayReceiver.ArrayAt([]int64{0}); err != nil {
+		t.Fatalf("read source array receiver: %v", err)
+	} else if value, valueErr := got.Int64(); valueErr != nil || value != 10 {
+		t.Fatalf("source array receiver changed to %v, %v; want 10", got, valueErr)
+	}
+	originalItems, err := udtReceiver.Field("Items")
+	if err != nil {
+		t.Fatalf("read source UDT field: %v", err)
+	}
+	if got, err := originalItems.ArrayAt([]int64{0}); err != nil {
+		t.Fatalf("read source UDT array: %v", err)
+	} else if value, valueErr := got.Int64(); valueErr != nil || value != 20 {
+		t.Fatalf("source UDT receiver changed to %v, %v; want 20", got, valueErr)
+	}
+	if len(ctx.withStack) != 0 {
+		t.Fatalf("With stack after return = %d, want 0", len(ctx.withStack))
+	}
+}
