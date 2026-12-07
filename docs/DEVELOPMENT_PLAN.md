@@ -4860,3 +4860,11 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [ ] Execute the focused Interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually allocate and execute steps.
 
 Acceptance: cleanup registered into an already-drained queue during teardown is not processed against a stale detached batch or silently discarded; the first Close remains sealed/retryable and a subsequent Close discharges the late obligation exactly once.
+
+
+## 2026-12-07 continuation — Environment.Close reentrant Release guard
+
+- [x] Add an explicit Environment closing state before invoking host object Release callbacks.
+- [x] Reject recursive Close on the same Environment with ErrEnvironmentClosing while the outer teardown owns the resource walk.
+- [x] Add a regression where an owned host object's Close callback re-enters its Environment.Close; assert one Release, a deterministic sentinel error, and idempotent later Close.
+- [ ] Execute focused interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually execute steps.
