@@ -5341,3 +5341,10 @@ Acceptance: independent cleanup failures are aggregated without short-circuiting
 - [x] Share the same preflight validation between initialized and uninitialized native ByRef allocation paths.
 - [x] Add Windows regression coverage asserting invalid descriptors perform zero caller reads.
 - [ ] Run Windows amd64 native Automation tests and the cross-platform Go suite on allocated CI runners.
+
+## 2026-12-08 continuation — DECIMAL ByRef output initialization
+
+- [x] Clear the complete 16-byte native DECIMAL structure when initializing a pure [out] ByRef argument.
+- [x] Keep the eight-byte zeroing path for scalar cells only.
+- [x] Add Windows regression coverage that seeds all DECIMAL bytes with nonzero data and verifies all 16 bytes are reset.
+- [ ] Execute Windows amd64 native Automation tests and the cross-platform Go suite on allocated CI runners.
