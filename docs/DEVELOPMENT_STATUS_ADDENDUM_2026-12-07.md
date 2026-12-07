@@ -132,3 +132,6 @@ Added `TestAutomationOwnedReferenceRetryCleanupContinuesAndPreservesFailureOrder
 The test exposed a retry-order defect: RetryCleanup traversed pending in reverse order but stored failed owners in traversal order, causing the next reverse pass to invert their intended order. Fixed by reversing the failed slice before merging it back. The next retry now visits C/B, preserving the original reverse-release order among outstanding owners.
 
 Commits: test `3d9275a4bdad6c1944402d0bf6c9d8d89a1afebe`; implementation `120e9ae6129b2ea2aec50e67cb5004824a5b6a81`; missing test import correction `177206c7dce62b63b66ad8f9bfa5cc6153f562f5`. CI runs observed so far fail before runner allocation; no Go test pass is claimed.
+
+
+Follow-up correction: the initial ordering patch matched the shared `closeOwners` merge block, not the separate public `RetryCleanup` implementation. The same failed-slice reversal is now applied directly inside `RetryCleanup` as well (commit `450258583795429f347ab7a3b5a3262fb04c0c9f`). Both cleanup paths now restore acquisition order before re-queueing failed owners.
