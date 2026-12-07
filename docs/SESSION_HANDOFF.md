@@ -1,3 +1,13 @@
+## Latest continuation — StageBatch callback re-entry and Release retry
+
+- Added `TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterStageBatch`: re-entry occurs directly from the old staged owner's active Release callback; nested StageBatch must queue displaced owners for later cleanup.
+- Added `TestAutomationOwnedReferenceTransactionStageBatchReleaseFailureIsRetryable`: a failed old-owner Release remains retryable after StageBatch returns a cleanup error.
+- Commits: `78848772`, `dd87f145`; devlog: `docs/DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md`.
+- No gofmt or tests have been run; these tests remain unverified.
+- Next: inspect StageBatch + clone rollback scope interactions and obtain an actionable CI/local Go test run.
+
+---
+
 ## Latest continuation — StageBatch atomicity and cleanup ordering
 
 - Added `TestAutomationOwnedReferenceTransactionStageBatchReleasesReplacedOwnersInReverseCellOrder`: two-cell replacement verifies reverse stable cell cleanup order.
