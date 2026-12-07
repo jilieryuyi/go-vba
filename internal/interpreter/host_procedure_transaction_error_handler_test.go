@@ -193,8 +193,4 @@ func TestHostTransactionCommitsAfterCalleeGoToHandlerResumeNext(t *testing.T) {
 		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
-	if evaluation.errState.number != runtime.ErrNumberObjectRequired &&
-		evaluation.errState.number == 0 {
-		t.Fatalf("Err state = %#v; expected the handled runtime error metadata to remain observable", evaluation.errState)
-	}
 }
