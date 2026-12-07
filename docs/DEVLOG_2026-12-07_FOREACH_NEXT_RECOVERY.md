@@ -57,3 +57,5 @@ No local Go commands were run. No push workflow run or combined status was retur
 - Added direct regression coverage for assigning both an object and `Nothing` to a For Each control variable.
 - Commits: tests `23554b09de38ba0c8faee5586e5c7608f299f1fe`; runtime `bfac4f035e0e162d3ffcbfb7bae3735cb491eee8`.
 - Tests have not been executed locally; CI result is pending.
+
+- Added an integration regression that iterates an array containing `Nothing` followed by an object, confirming both elements are accepted and the final object reference is preserved. Test commit: `20efb3047abca52765323d97cf3a1dbdea11e442`.
