@@ -912,3 +912,45 @@ func TestNativeAutomationEventSinkAddRefRejectsReferenceCountOverflow(t *testing
 	if err := sink.Close(); err != nil { t.Fatalf("Close after overflow check: %v", err) }
 	if nativeEventState(pointer) != nil { t.Fatal("event sink remains registered after Close") }
 }
+
+func TestNativeAutomationEventSinkInvokePinsSinkUntilHandlerReturns(t *testing.T) {
+	started := make(chan struct{})
+	releaseHandler := make(chan struct{})
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		close(started)
+		<-releaseHandler
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	pointer := sink.Pointer()
+
+	invokeDone := make(chan uintptr, 1)
+	go func() {
+		invokeDone <- nativeEventInvoke(pointer, 1, 0, 0, 1, 0, 0, 0, 0)
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Invoke handler did not start")
+	}
+
+	if err := sink.Close(); err != nil { t.Fatalf("Close during Invoke: %v", err) }
+	state := nativeEventState(pointer)
+	if state == nil {
+		t.Fatal("sink was removed while Invoke still held its temporary reference")
+	}
+	if got := state.refs.Load(); got != 1 {
+		t.Fatalf("references during in-flight Invoke = %d, want 1 temporary reference", got)
+	}
+
+	close(releaseHandler)
+	select {
+	case hr := <-invokeDone:
+		if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x, want S_OK", hr) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("Invoke did not return after handler was released")
+	}
+	if state := nativeEventState(pointer); state != nil {
+		t.Fatalf("sink remained registered after Invoke released its final reference: refs=%d", state.refs.Load())
+	}
+}
