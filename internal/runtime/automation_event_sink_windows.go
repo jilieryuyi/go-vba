@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 )
 
@@ -34,8 +35,21 @@ var (
 	nativeEventVirtualFree = nativeEventKernel32.NewProc("VirtualFree")
 	nativeEventSOKernel32 = syscall.NewLazyDLL("oleaut32.dll")
 	nativeEventSysStringLen = nativeEventSOKernel32.NewProc("SysStringLen")
+	nativeEventSysAllocStringLen = nativeEventSOKernel32.NewProc("SysAllocStringLen")
 	nativeEventSysReAllocStringLen = nativeEventSOKernel32.NewProc("SysReAllocStringLen")
 )
+
+type nativeEventEXCEPINFO struct {
+	WCode uint16
+	Reserved uint16
+	Source uintptr
+	Description uintptr
+	HelpFile uintptr
+	HelpContext uint32
+	ReservedPointer uintptr
+	DeferredFillIn uintptr
+	Scode int32
+}
 
 type nativeEventDISPPARAMS struct {
 	Args uintptr
@@ -748,6 +762,21 @@ func copyNativeAutomationEventArgument(pointer uintptr) (NativeAutomationEventAr
 	return result, nil
 }
 
+// nativeEventSetExceptionInfo fills caller-owned EXCEPINFO fields. The BSTR
+// description is transferred to COM, which is responsible for freeing it.
+func nativeEventSetExceptionInfo(pointer uintptr, description string) {
+	if pointer == 0 { return }
+	defer func() { _ = recover() }()
+	info := (*nativeEventEXCEPINFO)(unsafe.Pointer(pointer))
+	*info = nativeEventEXCEPINFO{Scode: int32(uint32(nativeCOMEFail))}
+	if description == "" { description = "GoVBA event handler failed" }
+	units := utf16.Encode([]rune(description))
+	if len(units) == 0 { return }
+	bstr, _, _ := nativeEventSysAllocStringLen.Call(uintptr(unsafe.Pointer(&units[0])), uintptr(len(units)))
+	if bstr != 0 { info.Description = bstr }
+	runtime.KeepAlive(units)
+}
+
 func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception, argErr uintptr) (hr uintptr) {
 	defer func() {
 		if recover() != nil { hr = nativeCOMEFail }
@@ -805,7 +834,7 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 			call.Arguments[i] = argument
 		}
 	}
-	if err := state.handler(call); err != nil { return nativeCOMEFail }
+	if err := state.handler(call); err != nil {\n\t\tnativeEventSetExceptionInfo(exception, err.Error())\n\t\treturn nativeCOMEFail\n\t}
 	runtime.KeepAlive(state)
 	return nativeCOMSOK
 }
