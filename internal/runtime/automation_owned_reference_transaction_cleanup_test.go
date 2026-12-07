@@ -691,3 +691,109 @@ func TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetrya
 		t.Fatalf("Close cell B: %v", err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceTransactionStageBatchRetainsMultipleCleanupPanics(t *testing.T) {
+	var mu sync.Mutex
+	cloneAttempts := 0
+	ownerAttempts := 0
+	var cleanupOrder []string
+	clonePanic := errors.New("injected clone rollback panic")
+	ownerPanic := errors.New("injected candidate owner cleanup panic")
+
+	cloneFailure := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &stageBatchNestedCloneErrorReference{
+		onCleanup: func() error {
+			mu.Lock()
+			defer mu.Unlock()
+			cloneAttempts++
+			cleanupOrder = append(cleanupOrder, "clone-scope")
+			if cloneAttempts == 1 {
+				panic(clonePanic)
+			}
+			return nil
+		},
+	}}
+	candidate := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+		onClose: func() error {
+			mu.Lock()
+			defer mu.Unlock()
+			ownerAttempts++
+			cleanupOrder = append(cleanupOrder, "candidate-owner")
+			if ownerAttempts == 1 {
+				panic(ownerPanic)
+			}
+			return nil
+		},
+	}}
+
+	cellA, err := NewAutomationOwnedReferenceCell("com/transaction/multiple-panics/a", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cellB, err := NewAutomationOwnedReferenceCell("com/transaction/multiple-panics/b", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: candidate,
+		cellB: cloneFailure,
+	})
+	if err == nil {
+		t.Fatal("StageBatch unexpectedly succeeded after nested clone failure")
+	}
+	if !errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+		t.Fatalf("StageBatch error = %v, want cleanup panic classification", err)
+	}
+	if !errors.Is(err, clonePanic) {
+		t.Fatalf("StageBatch error = %v, want clone rollback panic cause", err)
+	}
+	if !errors.Is(err, ownerPanic) {
+		t.Fatalf("StageBatch error = %v, want candidate owner panic cause", err)
+	}
+
+	mu.Lock()
+	gotAttempts := []int{cloneAttempts, ownerAttempts}
+	gotOrder := append([]string(nil), cleanupOrder...)
+	mu.Unlock()
+	if gotAttempts[0] != 1 || gotAttempts[1] != 1 {
+		t.Fatalf("initial cleanup attempts = clone:%d owner:%d, want 1 each", gotAttempts[0], gotAttempts[1])
+	}
+	wantFirstOrder := []string{"clone-scope", "candidate-owner"}
+	if !reflect.DeepEqual(gotOrder, wantFirstOrder) {
+		t.Fatalf("initial cleanup order = %v, want %v", gotOrder, wantFirstOrder)
+	}
+
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after independent cleanup panics: %v", err)
+	}
+	mu.Lock()
+	gotAttempts = []int{cloneAttempts, ownerAttempts}
+	gotOrder = append([]string(nil), cleanupOrder...)
+	mu.Unlock()
+	if gotAttempts[0] != 2 || gotAttempts[1] != 2 {
+		t.Fatalf("final cleanup attempts = clone:%d owner:%d, want 2 each", gotAttempts[0], gotAttempts[1])
+	}
+	wantOrder := []string{"clone-scope", "candidate-owner", "clone-scope", "candidate-owner"}
+	if !reflect.DeepEqual(gotOrder, wantOrder) {
+		t.Fatalf("cleanup order across retry = %v, want %v", gotOrder, wantOrder)
+	}
+
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || complete {
+		t.Fatalf("status after cleanup retry = (%v, %v), want (active, false) while transaction remains open", state, complete)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if err := cellA.Close(); err != nil {
+		t.Fatalf("Close cell A: %v", err)
+	}
+	if err := cellB.Close(); err != nil {
+		t.Fatalf("Close cell B: %v", err)
+	}
+}
