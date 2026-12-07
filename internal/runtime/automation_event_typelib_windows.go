@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -106,13 +107,21 @@ func nativeAutomationEventDefault(value any) (Variant, error) {
 	switch item := value.(type) {
 	case nil: return Empty(), nil
 	case bool: return Boolean(item), nil
-	case int: return Long(int32(item)), nil
+	case int:
+		if int64(item) < math.MinInt32 || int64(item) > math.MaxInt32 { return Variant{}, fmt.Errorf("integer default %d is outside VBA Long range", item) }
+		return Long(int32(item)), nil
 	case int8: return Integer(int16(item)), nil
 	case int16: return Integer(item), nil
 	case int32: return Long(item), nil
 	case int64: return LongLong(item), nil
 	case uint8: return Byte(item), nil
-	case float32: return Double(float64(item)), nil
+	case uint16:
+		if item > math.MaxInt16 { return Variant{}, fmt.Errorf("unsigned 16-bit default %d is outside VBA Integer range", item) }
+		return Integer(int16(item)), nil
+	case uint32:
+		if item > math.MaxInt32 { return Variant{}, fmt.Errorf("unsigned 32-bit default %d is outside VBA Long range", item) }
+		return Long(int32(item)), nil
+	case float32: return Single(item), nil
 	case float64: return Double(item), nil
 	case string: return String(item), nil
 	case Variant: return item.Clone(), nil
