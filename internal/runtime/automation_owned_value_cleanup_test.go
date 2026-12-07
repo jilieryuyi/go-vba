@@ -436,3 +436,25 @@ func TestDisownAutomationResourcesRejectsDuplicateWithoutDeadlock(t *testing.T) 
 	if wasDone { t.Fatal("duplicate rejection changed resource ownership") }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestCloseOwnedAutomationValueHandlesCyclicArrayPayload(t *testing.T) {
+	owned := &automationOwnedObjectFixture{}
+	items := make([]AutomationValue, 2)
+	items[0] = AutomationValue{VARTYPE: AutomationVTUnknown, Value: owned}
+	// A malformed nested Variant points back to the same backing slice. Close
+	// must remain safe even though Validate would reject this cyclic graph.
+	items[1] = AutomationValue{VARTYPE: AutomationVTVariant, Value: items}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value:   items,
+	}
+
+	if err := CloseOwnedAutomationValue(value); err != nil {
+		t.Fatalf("CloseOwnedAutomationValue on cyclic payload: %v", err)
+	}
+	if owned.closed != 1 {
+		t.Fatalf("owned object Release calls = %d, want 1", owned.closed)
+	}
+}
