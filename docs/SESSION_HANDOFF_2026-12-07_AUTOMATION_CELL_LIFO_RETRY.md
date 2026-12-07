@@ -45,6 +45,7 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 
 - Latest Actions run `47780459482` (commit `de1f6043`) again failed before executing either job: Linux Go 1.23 and Windows native Automation both report `runner_id: 0`, empty runner names, and empty `steps`. This is not evidence of a Go test failure and does not validate the new Class_Terminate panic regression.
 - Hardened `WithEvents` teardown: `detachWithEvents` now invalidates generations once, runs every unsubscribe independently, preserves panic `error` causes, and reattaches only failed unsubscribe callbacks for the next disposal retry. `finishDisposeUnderGuard` aggregates detach errors while continuing field/Static cleanup. Added `events_detach_retry_test.go` to prove later unsubscriptions run after a panic, only failed callbacks retry, and successful callbacks/generation invalidation are not repeated (commits `beccd9d6`, `51a8ba62`, `3160de56`, `a0c5d87a`, `539b9a50`). The disposed predicate also now requires the WithEvents unsubscribe queue to be empty; otherwise the instance remains registered so `EvaluationContext.Close` can retry it..
+- Latest Actions run `47781011983` for commit `9107ea6c` again ended before executing either job: both Linux Go 1.23 and Windows native Automation report `runner_id: 0`, empty runner names, and no steps. No compile/test result is available for the WithEvents changes.
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
