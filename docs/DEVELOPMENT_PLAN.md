@@ -5348,3 +5348,12 @@ Acceptance: independent cleanup failures are aggregated without short-circuiting
 - [x] Keep the eight-byte zeroing path for scalar cells only.
 - [x] Add Windows regression coverage that seeds all DECIMAL bytes with nonzero data and verifies all 16 bytes are reset.
 - [ ] Execute Windows amd64 native Automation tests and the cross-platform Go suite on allocated CI runners.
+
+## 2026-12-08 continuation — allocated Array default cleanup retry
+
+- [x] Cover an allocated Array whose declared element default and stored elements each hold distinct leases for the same Host object identity.
+- [x] Inject a first-attempt Release panic specifically at the default lease, after all element leases have been released.
+- [x] Verify retry re-attempts only the failed default lease, never double-releases successful element leases, and remains idempotent.
+- [ ] Run the focused runtime test, full Go suite, race detector, vet, and Windows native Automation suite on an allocated runner.
+
+Acceptance: ownership is tracked per Array storage position rather than deduplicated by Host identity; a failed default cleanup remains retryable without repeating successful element cleanup.
