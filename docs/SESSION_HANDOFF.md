@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — CI runner availability and workstream reset
+
+- Inspected the current `main` head at `5f6a6c0078d7c320745395d388407acd17e31724` and its push workflow run `47838275942`.
+- Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` completed with failure, but GitHub returned `steps: null` and `logs_url: null`. The jobs therefore provide no evidence that a Go compiler or test command actually ran; do not classify this as either a source regression or a passing validation.
+- This confirms the current runner/log visibility blocker. No local Go toolchain execution is available in this session, so `gofmt`, focused tests, `go test ./...`, race, vet, and native Windows behavior remain unverified.
+- The Read/Close final-pin cleanup regression is committed; stop expanding cleanup-only coverage until a runner can execute it.
+- Next workstream: return to VBA compatibility. Prioritize completing the native Automation EXCEPINFO / puArgErr to structured Err mapping and the interpreter-facing WithEvents callback path, then resume Type Library metadata binding. Keep COM-specific code behind the host adapter and preserve the independent interpreter/runtime boundary.
+
+---
+
 ## 2026-12-07 continuation — Read/Close final-pin Release failure
 
 - Added `TestAutomationOwnedReferenceCellReadCloseRetriesFinalReleaseFailure`. It blocks Read inside the clone callback after the snapshot pin is acquired, closes the cell while pinned, then resumes cloning so final-pin cleanup hits an injected one-time source-owner Release failure.
