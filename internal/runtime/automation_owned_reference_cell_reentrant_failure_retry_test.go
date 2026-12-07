@@ -56,7 +56,7 @@ func TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable(t *
 				mu.Lock()
 				defer mu.Unlock()
 				reentrantCalls++
-				if reentrantCalls == 1 {
+				if reentrantCalls <= 2 {
 					return errors.New("injected reentrant Release failure")
 				}
 				return nil
@@ -135,12 +135,12 @@ func TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable(t *
 	got = append([]string(nil), events...)
 	gotActiveCalls, gotReentrantCalls := activeCalls, reentrantCalls
 	mu.Unlock()
-	want = []string{"active", "reentrant", "source", "reentrant", "active"}
+	want = []string{"active", "reentrant", "source", "reentrant", "reentrant", "active"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Release callbacks after retries = %v, want %v", got, want)
 	}
-	if gotActiveCalls != 2 || gotReentrantCalls != 2 {
-		t.Fatalf("Release attempts = active:%d reentrant:%d, want active:2 reentrant:2", gotActiveCalls, gotReentrantCalls)
+	if gotActiveCalls != 2 || gotReentrantCalls != 3 {
+		t.Fatalf("Release attempts = active:%d reentrant:%d, want active:2 reentrant:3", gotActiveCalls, gotReentrantCalls)
 	}
 	complete, err = cell.RetryCleanupStatus()
 	if err != nil || !complete {
