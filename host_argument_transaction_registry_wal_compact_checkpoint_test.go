@@ -198,3 +198,69 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPartialRepea
 		t.Fatalf("append after partial repeated truncation recovery: seq=%d err=%v", seq, err)
 	}
 }
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointPublishFailurePreservesHistory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-publish-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	defer wal.Close()
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-publish-failure")
+	if _, err := wal.Append(record); err != nil { t.Fatal(err) }
+	before, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
+	wal.publishSnapshot = func(string, []byte) error { return errors.New("injected snapshot publish failure") }
+	if _, err := wal.CompactCheckpoint(); err == nil { t.Fatal("expected snapshot publish failure") }
+	after, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	if string(after) != string(before) { t.Fatal("WAL changed after snapshot publication failure") }
+	entries, err := wal.Entries()
+	if err != nil || len(entries) != 1 || entries[0].Record != record {
+		t.Fatalf("history after publish failure: entries=%+v err=%v", entries, err)
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointPartialTruncateFailureRecovers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-truncate-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-truncate-failure-a")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-truncate-failure-b")
+	if _, err := wal.Append(first); err != nil { t.Fatal(err) }
+	if _, err := wal.Append(second); err != nil { t.Fatal(err) }
+	oldHistory, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
+	wal.truncateFile = func(int64) error {
+		if err := wal.file.Truncate(int64(firstWALFrameSize(t, oldHistory))); err != nil { return err }
+		return errors.New("injected partial truncate failure")
+	}
+	if _, err := wal.CompactCheckpoint(); err == nil { t.Fatal("expected truncate failure") }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	recovered, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("recover partial truncate failure: %v", err) }
+	defer recovered.Close()
+	current, err := recovered.CurrentRecords()
+	if err != nil || len(current) != 2 { t.Fatalf("recovered current records=%d err=%v", len(current), err) }
+}
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointSyncFailureRecovers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-sync-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-sync-failure")
+	if _, err := wal.Append(record); err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
+	wal.syncFile = func() error { return errors.New("injected WAL sync failure") }
+	if _, err := wal.CompactCheckpoint(); err == nil { t.Fatal("expected WAL sync failure") }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	recovered, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("recover after WAL sync failure: %v", err) }
+	defer recovered.Close()
+	current, err := recovered.CurrentRecords()
+	if err != nil || len(current) != 1 || current[0] != record {
+		t.Fatalf("recovered current records=%+v err=%v", current, err)
+	}
+}
