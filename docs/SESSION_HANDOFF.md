@@ -1,3 +1,14 @@
+## Latest continuation — error raised inside nested callee handler
+
+- Added `TestHostTransactionCallerHandlerReceivesErrorRaisedInsideCalleeHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Scenario: nested callee enables `On Error GoTo`, mutates a Host-backed ByRef argument, raises an initial error, then raises a second unknown-identifier error inside its active handler. The caller's independent handler should receive the second error, capture Err.Number/Description, and resume after the failed call.
+- Assertions cover caller continuation, Host value 11, successful transaction Commit, and exactly one Begin/Commit/Close with no Rollback.
+- Test commit: `3f5a8b9446cdf6ccfd405c8afa16fcf57dd321d0`.
+- The push has no associated GitHub Actions workflow run; test execution and Windows/amd64 behavior remain unverified.
+- Next: verify this regression on a working runner. If it exposes an interpreter defect, fix the procedure error-handler activation/propagation path; then add the complementary unhandled-second-error case to ensure the Host transaction rolls back when the caller has no recovery handler.
+
+---
+
 ## Latest continuation — nested callee error recovered by caller across Host transaction
 
 - Added `TestHostTransactionCallerHandlerCommitsAfterNestedCalleeError` to `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
