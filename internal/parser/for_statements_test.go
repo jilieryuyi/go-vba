@@ -140,3 +140,38 @@ func TestParseNestedForLoopsWithCommaSeparatedNextCounters(t *testing.T) {
 		t.Fatalf("unexpected inner loop: %#v", outer.Body[0])
 	}
 }
+
+func TestMultiCounterNextClosesAllNestedLoopsBeforeFollowingStatement(t *testing.T) {
+	source := "For i = 1 To 2\n    For j = 1 To 3\n        total = total + 1\n    Next j, i\nafter = True"
+	stmts := parseStatements(t, source)
+	if len(stmts) != 2 {
+		t.Fatalf("got %d top-level statements, want loop and following assignment", len(stmts))
+	}
+	outer, ok := stmts[0].(*ast.ForStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer loop: %#v", stmts[0])
+	}
+	if _, ok := outer.Body[0].(*ast.ForStatement); !ok {
+		t.Fatalf("outer body = %#v, want nested For", outer.Body[0])
+	}
+	if _, ok := stmts[1].(*ast.AssignmentStatement); !ok {
+		t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
+	}
+}
+
+func TestMultiCounterNextRejectsCountersWithoutEnclosingFor(t *testing.T) {
+	tokens, lexDiagnostics := lexer.New("For j = 1 To 2\n    value = j\nNext j, i").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	_, diagnostics := New(tokens).ParseStatements()
+	found := false
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR123" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("diagnostics=%+v, want PAR123 for unmatched Next counter", diagnostics)
+	}
+}
