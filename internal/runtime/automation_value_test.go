@@ -1107,3 +1107,66 @@ func TestAutomationValueToVariantRetainsNestedByRefRollbackFailure(t *testing.T)
 		t.Fatalf("source object Release calls = %d, want 1", object.closed)
 	}
 }
+
+
+type panicOnReadAutomationReference struct {
+	identity string
+	value    AutomationValue
+	reads    int
+	panicAt  int
+}
+
+func (reference *panicOnReadAutomationReference) Identity() string { return reference.identity }
+
+func (reference *panicOnReadAutomationReference) Read() (AutomationValue, uint64, error) {
+	reference.reads++
+	if reference.reads == reference.panicAt {
+		panic(errors.New("injected Automation reference Read panic"))
+	}
+	return cloneAutomationValue(reference.value), uint64(reference.reads), nil
+}
+
+func (reference *panicOnReadAutomationReference) Write(value AutomationValue) error {
+	reference.value = cloneAutomationValue(value)
+	return nil
+}
+
+func TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/provider-panic-snapshot",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := AutomationByRefValue(cell, AutomationVTUnknown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondReference := &panicOnReadAutomationReference{
+		identity: "convert/provider-panic",
+		value:    AutomationValue{VARTYPE: AutomationVTI4, Value: int32(42)},
+		panicAt:  3,
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			first,
+			{VARTYPE: AutomationVTI4 | AutomationVTByRef, Reference: secondReference},
+		},
+	}
+
+	_, err = AutomationValueToVariant(value)
+	var panicErr *AutomationValueConversionPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("conversion error = %v, want AutomationValueConversionPanicError", err)
+	}
+	if object.lastClone == nil || object.lastClone.closed != 1 {
+		t.Fatalf("last acquired snapshot = %v, want one Release during panic rollback", object.lastClone)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+}
