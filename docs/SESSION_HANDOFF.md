@@ -1,3 +1,12 @@
+## Latest continuation — mixed clone rollback cleanup
+
+- Added `TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup` to cover a nested clone rollback scope and a partially prepared candidate owner failing cleanup in the same StageBatch.
+- Both failed obligations must survive in transaction cleanup state and succeed on one later retry each.
+- Commit: `f22f326c`; devlog: `docs/DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md`.
+- Test execution and formatting remain unverified.
+
+---
+
 ## Latest continuation — StageBatch callback re-entry and Release retry
 
 - Added `TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterStageBatch`: re-entry occurs directly from the old staged owner's active Release callback; nested StageBatch must queue displaced owners for later cleanup.
