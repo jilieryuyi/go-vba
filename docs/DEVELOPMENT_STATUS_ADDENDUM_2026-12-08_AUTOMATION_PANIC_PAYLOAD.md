@@ -195,3 +195,5 @@ Validation follow-up commits: `9dc0d94af7390494b9e3f5d6ecbbd5bf356de2ba`, `fc3c0
 - [x] Added end-to-end procedure activation regression for ByVal Release `panic(nil)` during propagation of an unrelated Host panic; verifies original panic preservation, frame-state restoration, retained activation ownership, and context-close retry.
 
 - [x] Added a dedicated procedure-activation integration regression for a ByVal Release callback that executes `panic(nil)` while an unrelated Host panic is unwinding; verifies the original panic, retained frame, restored call state, and ordered context-close retry.
+
+- [x] Added procedure-panic restoration coverage for caller Resume Next continuation metadata, Static-local activation state, module options/scope, variable environment, and project/call/execute depths after a callee installs its own error handler and panics.
