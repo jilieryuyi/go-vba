@@ -15971,3 +15971,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - It asserts both callbacks run in initial cleanup, both are retried in deterministic order, and the open transaction remains Active until explicit Rollback.
 - Test commits: `81a19bb00390658ce36e1959db90aac799ac21c7` and `6f6a01fb673a9ba7fa884997d124b5a1395cf358`.
 - Validation is pending; no Go test execution is claimed.
+
+## CI observation — independent cleanup panic regression
+
+- Latest code/test run `47911066037` completed as failure for both Go 1.23 jobs, but each job reports `runner_id=0` and zero steps.
+- This provides no compiler or test output and cannot validate or invalidate the new regression.
+- Follow-up documentation run `47911164516` is queued at the time of inspection.
+- The next meaningful validation remains an actual Linux/Windows runner execution with step logs.
