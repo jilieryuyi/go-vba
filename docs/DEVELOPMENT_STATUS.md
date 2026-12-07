@@ -1,3 +1,11 @@
+## 2026-12-08 continuation — caller handler recovers nested callee error through Host transaction
+
+- Added `TestHostTransactionCallerHandlerCommitsAfterNestedCalleeError` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- A public procedure receives a transactional Host ByRef argument, calls a nested VBA procedure that mutates the argument and then raises an unknown-identifier error, catches that error in the caller with `On Error GoTo`, captures Err.Number/Description, and continues with `Resume Next`.
+- Assertions cover successful Host Commit, persisted ByRef value 11, exactly one Begin/Commit/Close and no Rollback, caller continuation, non-zero captured error number, and non-empty description.
+- Test commit: `bed3b9e49b0dd07a92fe66a13f509cdd5d3d5dcd`.
+- [ ] Run gofmt, focused test, full `go test ./...`, race, vet, and Windows/amd64 validation on an actionable runner. No execution pass is claimed.
+
 ## 2026-12-08 continuation — complete Err metadata reset assertions
 
 - Extended `TestOnErrorStatementsAutomaticallyClearErrProperties` to seed and verify `Err.HelpFile` and `Err.HelpContext` in addition to Number, Description, Source, and Erl.
