@@ -1,3 +1,11 @@
+## 2026-12-07 — Multi-cell transaction atomicity regressions
+
+- [x] Cover successful publication across multiple cells.
+- [x] Cover conflict in a later sorted cell and assert no partial staged publication.
+- [x] Assert final cell versions and transaction lifecycle status.
+- [ ] Execute Go tests and race detector once GitHub Actions runners are available.
+- Commit: `96f6bf2d8d5c3fe8e5391405677e9b65857d9b37`.
+
 ## 2026-12-07 — Explicit transaction lifecycle status
 
 - [x] Add explicit Active/Committed/RolledBack/Conflicted transaction outcomes.
