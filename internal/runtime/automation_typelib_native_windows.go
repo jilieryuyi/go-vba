@@ -467,8 +467,6 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			}
 		}
 		for _, bstr := range namePointers { nativeAutomationFreeBSTR(bstr) }
-		if entry.Name == "" { entry.Name = fmt.Sprintf("member_%d", desc.MemberID) }
-
 		var memberName, help, helpFile uintptr
 		var helpContext uint32
 		hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
@@ -478,6 +476,7 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
 			entry.HelpString = nativeAutomationCopyBSTR(help)
 		}
+		if entry.Name == "" { entry.Name = fmt.Sprintf("member_%d", desc.MemberID) }
 		nativeAutomationFreeBSTR(memberName)
 		nativeAutomationFreeBSTR(help)
 		nativeAutomationFreeBSTR(helpFile)
@@ -584,7 +583,7 @@ func (info *NativeAutomationTypeInfo) FunctionMembers() ([]typelib.Member, error
 				Name: parameter.Name, Type: nativeAutomationVARTYPEName(parameter.VARTYPE),
 				Direction: direction, ParamFlags: flags, HasParamFlags: true,
 				Optional: flags&typelib.ParamFlagOptional != 0,
-				ByReference: flags&typelib.ParamFlagOut != 0,
+				ByReference: flags&typelib.ParamFlagOut != 0 || parameter.VARTYPE&0x0fff == 26,
 				HasDefault: parameter.HasDefault, IsRetval: flags&typelib.ParamFlagRetval != 0,
 				IsLCID: flags&typelib.ParamFlagLCID != 0,
 			}
