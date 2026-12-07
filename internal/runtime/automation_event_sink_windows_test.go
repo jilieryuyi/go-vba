@@ -52,6 +52,30 @@ func TestNativeAutomationEventSinkMapsNativeNamedAndPositionalSlots(t *testing.T
 	}
 }
 
+func TestNativeAutomationEventCallKeepsBorrowedByRefObjectUncloned(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	value := ObjectValue(object)
+	call := NativeAutomationEventCall{
+		Arguments: []NativeAutomationEventArgument{
+			{Value: value, ByReference: true},
+			{Value: value},
+		},
+	}
+	arguments, err := call.AutomationArguments([]NativeAutomationEventParameter{
+		{Name: "Borrowed", Direction: "inout"},
+		{Name: "OwnedCopy", Direction: "in"},
+	})
+	if err != nil { t.Fatal(err) }
+	borrowed, err := arguments[0].Value.Object()
+	if err != nil { t.Fatal(err) }
+	if borrowed != object { t.Fatal("ByRef event argument did not preserve the borrowed object wrapper") }
+	if object.clones != 1 { t.Fatalf("object clone count=%d want=1 for the by-value argument only", object.clones) }
+	ownedCopy, err := arguments[1].Value.Object()
+	if err != nil { t.Fatal(err) }
+	if ownedCopy == object { t.Fatal("by-value event argument reused the borrowed object wrapper") }
+	if err := CloseAutomationVariantObjects(arguments[1].Value); err != nil { t.Fatal(err) }
+}
+
 func TestNativeAutomationEventCallMapsNamedArgumentsByDISPID(t *testing.T) {
 	call := NativeAutomationEventCall{
 		DISPID: 92,
