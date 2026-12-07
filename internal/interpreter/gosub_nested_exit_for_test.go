@@ -151,3 +151,80 @@ func TestExitForFromNestedGoSubStopsHostForEachEnumerator(t *testing.T) {
 			ctx.callStack, ctx.callDepth, ctx.executeDepth)
 	}
 }
+
+func TestExitForFromGoSubClosesOnlyNestedHostEnumerator(t *testing.T) {
+	inner := &closeTrackingForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	outer := &closeTrackingForEachCollection{values: []runtime.Variant{
+		runtime.Long(10), runtime.Long(20),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "NestedGoSubInnerHostExitFor", Declarations: []ast.Declaration{
+		procedure("RunWorker", ast.SubProcedure, nil, nil,
+			"For Each outerItem In outerItems\n"+
+				"  For Each innerItem In innerItems\n"+
+				"    GoSub Worker\n"+
+				"    afterWorker = afterWorker + 1\n"+
+				"  Next innerItem\n"+
+				"  afterInner = afterInner + 1\n"+
+				"Next outerItem\n"+
+				"afterLoop = 97\n"+
+				"Exit Sub\n"+
+				"Worker:\n"+
+				"  workerVisits = workerVisits + 1\n"+
+				"  Exit For\n"+
+				"  workerTail = workerTail + 1\n"+
+				"  Return"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"outerItems": runtime.ObjectValue(outer),
+		"innerItems": runtime.ObjectValue(inner),
+		"outerItem": runtime.Empty(),
+		"innerItem": runtime.Empty(),
+		"workerVisits": runtime.Long(0),
+		"workerTail": runtime.Long(0),
+		"afterWorker": runtime.Long(0),
+		"afterInner": runtime.Long(0),
+		"afterLoop": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("RunWorker")); err != nil {
+		t.Fatalf("nested GoSub Exit For: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"workerVisits": 2,
+		"workerTail": 0,
+		"afterWorker": 0,
+		"afterInner": 2,
+		"afterLoop": 97,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if len(inner.enumerators) != 2 {
+		t.Fatalf("inner enumerator count = %d, want 2", len(inner.enumerators))
+	}
+	for i, enumerator := range inner.enumerators {
+		if enumerator.nextCalls != 1 || enumerator.closeCalls != 1 {
+			t.Errorf("inner enumerator %d = %+v; want one Next and one Close", i, enumerator)
+		}
+	}
+	if outer.enumerator == nil || outer.enumerator.nextCalls != 3 || outer.enumerator.closeCalls != 1 {
+		t.Errorf("outer enumerator = %+v; want full outer traversal and one Close", outer.enumerator)
+	}
+	if ctx.resumeState.loopContinuation != nil || len(ctx.resumeState.goSubFrames) != 0 {
+		t.Errorf("Resume/GoSub state leaked: %+v", ctx.resumeState)
+	}
+}
