@@ -12,6 +12,26 @@ import (
 	"unsafe"
 )
 
+func TestNativeAutomationEventCallMapsNamedArgumentsByDISPID(t *testing.T) {
+	call := NativeAutomationEventCall{
+		DISPID: 92,
+		NamedArgumentDispIDs: []int32{42},
+		Arguments: []NativeAutomationEventArgument{
+			{Value: Long(200)},
+			{Value: Long(100)},
+		},
+	}
+	parameters := []NativeAutomationEventParameter{
+		{Name: "First", DISPID: 10},
+		{Name: "NamedSecond", DISPID: 42},
+	}
+	arguments, err := call.AutomationArguments(parameters)
+	if err != nil { t.Fatal(err) }
+	if len(arguments) != 2 { t.Fatalf("argument count=%d want=2", len(arguments)) }
+	if got, _ := arguments[0].Value.Int64(); got != 100 { t.Fatalf("First=%d want=100", got) }
+	if got, _ := arguments[1].Value.Int64(); got != 200 { t.Fatalf("NamedSecond=%d want=200", got) }
+}
+
 func TestNativeAutomationEventCallMaterializesOmittedOptionalParameters(t *testing.T) {
 	call := NativeAutomationEventCall{DISPID: 91}
 	parameters := []NativeAutomationEventParameter{
