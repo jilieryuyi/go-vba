@@ -1,3 +1,9 @@
+## 2026-12-07 — Source-cell cleanup after rollback retry
+
+- [x] Assert the source owner retains an independent Release failure after transaction snapshot cleanup.
+- [x] Assert Cell.Close surfaces the late failure and Cell.RetryCleanupStatus drains it.
+- Commit: `8fe073ed4098c17c75b495d881913825525b0e47`.
+
 ## 2026-12-07 — Rollback/conflict cleanup lifecycle regressions
 
 - [x] Verify Rollback terminal state survives failed snapshot Release and cleanup retry.
