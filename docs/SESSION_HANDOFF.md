@@ -1,3 +1,11 @@
+## Latest CI observation — 2026-12-08 GetElement cleanup ordering
+
+- Latest main head `f07e00204f188550ed71f9d32e1855192b8320ab` triggered Actions run `47884723157`.
+- Both Go 1.23 jobs again failed before execution: `runner_id: 0`, no runner name, no steps, and completion within two seconds. This provides no source-level compile/test signal.
+- SAFEARRAY GetElement panic cleanup ordering fix and its Windows regression test are committed but unexecuted. Local GitHub clone remains unavailable because this environment cannot resolve `github.com`.
+
+---
+
 ## 2026-12-08 continuation — SAFEARRAY GetElement panic cleanup ordering
 
 - Fixed a parent/temporary ownership ordering hazard in `ElementWithScope`: on a `SafeArrayGetElement` panic, the output VARIANT is now cleared (or its failed cleanup scope retained) before `releaseRead` can complete a reentrant/deferred parent `Close`.
