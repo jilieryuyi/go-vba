@@ -1,3 +1,4 @@
+- [x] Add end-to-end For Each array coverage for a `Nothing` element followed by a live object reference.
 - [x] Route `Nothing` yielded by a For Each enumerator through object (`Set`) assignment semantics.
 - [ ] Execute For Each assignment and Resume recovery regression suites on Linux and Windows runners; CI has not yet provided executable job logs.
 - [x] Ensure a successful `Resume` retry of a yielded For Each control-variable assignment continues with the remaining elements instead of terminating the loop continuation.
