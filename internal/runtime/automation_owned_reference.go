@@ -150,24 +150,12 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 	cell.mu.Lock()
 	if cell.closed {
 		cell.mu.Unlock()
-		if closeErr := next.Close(); closeErr != nil {
-			cell.mu.Lock()
-			cell.pending = append(cell.pending, next)
-			cell.mu.Unlock()
-			return errors.Join(fmt.Errorf("owned Automation reference cell is closed"), closeErr)
-		}
-		return fmt.Errorf("owned Automation reference cell is closed")
+		return cell.retainRejectedOwner(next, fmt.Errorf("owned Automation reference cell is closed"))
 	}
 	if cell.hasDeclaredType && cell.declaredType != AutomationVTVariant && next.value.VARTYPE != cell.declaredType {
 		expected := cell.declaredType
 		cell.mu.Unlock()
-		if closeErr := next.Close(); closeErr != nil {
-			cell.mu.Lock()
-			cell.pending = append(cell.pending, next)
-			cell.mu.Unlock()
-			return errors.Join(fmt.Errorf("owned Automation reference cell %q requires VARTYPE %#x", cell.identity, expected), closeErr)
-		}
-		return fmt.Errorf("owned Automation reference cell %q requires VARTYPE %#x", cell.identity, expected)
+		return cell.retainRejectedOwner(next, fmt.Errorf("owned Automation reference cell %q requires VARTYPE %#x", cell.identity, expected))
 	}
 	old := cell.owner
 	cell.owner = next
@@ -189,6 +177,23 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 		return err
 	}
 	return nil
+}
+
+// retainRejectedOwner releases a candidate rejected by Write. If the cell
+// has already closed, a failed release must not be stranded after Close's
+// final drain; immediately run the serialized retry path in that case.
+func (cell *AutomationOwnedReferenceCell) retainRejectedOwner(owner *AutomationOwnedValue, cause error) error {
+	if closeErr := owner.Close(); closeErr != nil {
+		cell.mu.Lock()
+		cell.pending = append(cell.pending, owner)
+		closed := cell.closed
+		cell.mu.Unlock()
+		if closed {
+			return errors.Join(cause, closeErr, cell.RetryCleanup())
+		}
+		return errors.Join(cause, closeErr)
+	}
+	return cause
 }
 
 // Close releases the cell's currently owned value.
