@@ -27,3 +27,8 @@ Committed to `main`. GitHub Actions jobs continue to fail before runner allocati
 - `go test ./internal/interpreter -run 'TestFunctionReturn(IsReleasedWhenActivationCleanupFails|PartialCloneReleaseFailureIsRetriedByContextClose)$'`
 - `go test ./...`
 - `go test -race ./...`
+
+
+## Property Get coverage extension
+
+Added `TestPropertyGetReturnIsReleasedWhenActivationCleanupFails`. It exercises the same post-return activation failure through a Property Get declaration with a Variant array containing two Automation objects. The test checks that the detached Property Get result and the failed activation frame remain separate cleanup obligations, and that context teardown retries both exactly once.
