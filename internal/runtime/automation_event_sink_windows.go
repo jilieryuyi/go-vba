@@ -1011,7 +1011,12 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 		return nil
 	})
 	if callbackErr != nil {
-		nativeEventSetExceptionInfo(exception, fmt.Sprintf("GoVBA event sink panic: %v", callbackErr))
+		var panicErr *NativeAutomationCallbackPanicError
+		if errors.As(callbackErr, &panicErr) {
+			nativeEventSetExceptionInfo(exception, fmt.Sprintf("GoVBA event sink panic: %v", panicErr.Value))
+		} else {
+			nativeEventSetExceptionInfo(exception, fmt.Sprintf("GoVBA event sink panic: %v", callbackErr))
+		}
 		return nativeCOMEFail
 	}
 	return hr
