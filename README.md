@@ -194,6 +194,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Qualified project type runtime autoload devlog](docs/DEVLOG_2026-12-06_QUALIFIED_PROJECT_TYPE_RUNTIME_AUTOLOAD.md) | Multi-hop dependency discovery, New-only Class autoload, canonical semantic type bindings, and runtime identity validation |
 | [Windows COM event sink](docs/DEVLOG_2026-12-07_WINDOWS_COM_EVENT_SINK.md) | Native IDispatch connection-point sink, named/optional argument mapping, and callback-scoped ByRef ownership |
 | [Type Library runtime binding](docs/TYPELIB_RUNTIME_BINDING.md) | External Automation member binding, invocation dispatch, and adapter acceptance contract |
+| [Rollback Release panic containment](docs/DEVLOG_2026-12-08_ROLLBACK_RELEASE_PANIC.md) | Preserve and retry cleanup when Release panics during clone rollback |
 | [Automation clone panic rollback](docs/DEVLOG_2026-12-08_AUTOMATION_CLONE_PANIC_ROLLBACK.md) | Provider panic recovery, reverse rollback, and Begin snapshot pin balancing |
 | [Multi-branch Array rollback](docs/DEVLOG_2026-12-08_MULTI_BRANCH_ARRAY_ROLLBACK.md) | Nested UDT resources, multiple Array branches, panic rollback order, and retryable cleanup |
 | [Compatibility](docs/COMPATIBILITY.md) | Compatibility levels, evidence, and test policy |
