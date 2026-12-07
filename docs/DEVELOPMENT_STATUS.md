@@ -15552,3 +15552,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - 本批次将一项新的回归测试交付任务加入计划并完成。按上一快照 `1344 / 2176` 作为基线，当前登记任务为 **1346 / 2179**，清单完成率 **61.77%**。该比例只表示计划任务勾选率，不代表 VBA 或 Office 兼容率。
 - 代码验证：无本地 Go 执行结果；本提交尚无可用 Actions 运行记录。不得标记为测试通过。
+
+
+## 2026-12-08 continuation — Multiple Array branches rollback
+
+- Added `TestCloneOwnedObjectReferencesRollsBackAcrossMultipleArrayBranches` in `internal/runtime/object_reference_transaction_multi_branch_rollback_test.go`. The outer UDT acquires Alpha; Array element 1 acquires Beta; Array element 2 acquires Gamma and then panics at Omega; element 3 must not be visited.
+- All three acquired leases fail their first rollback Release attempt. The test asserts global reverse order Gamma → Beta → Alpha, preserves the original panic and `PendingObjectReferenceCleanup`, retries in order, and verifies idempotence.
+- Test commit: `3c1d6aa2599e3ca84d24d14e8e7acb1d4d20527a`; devlog: `953f2ff2dc663135d670b86010258234b48a7c97`.
+- No local Go command was run; compilation and execution remain unverified. Prior Actions jobs exposed no step/log metadata.
