@@ -168,6 +168,22 @@ func TestNativeAutomationEventSinkInvokeSnapshotsReversedScalarAndBSTRArguments(
 	}
 }
 
+func TestNativeAutomationEventSinkRejectsMissingArgumentStorage(t *testing.T) {
+	called := false
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		called = true
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	params := nativeEventDISPPARAMS{ArgCount: 1}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventInvoke(sink.Pointer(), 3, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
+	if hr != nativeCOMEInvalidArg { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMEInvalidArg) }
+	if called { t.Fatal("handler called with missing DISPPARAMS argument storage") }
+}
+
 func TestNativeAutomationEventSinkRejectsUnsafeObjectArgument(t *testing.T) {
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
 		t.Fatal("handler called for unsupported object argument")
