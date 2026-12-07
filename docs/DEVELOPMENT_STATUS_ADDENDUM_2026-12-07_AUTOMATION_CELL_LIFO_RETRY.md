@@ -1,3 +1,12 @@
+## 2026-12-07 — Serialize single-owner transaction cleanup
+
+- [x] Include Stage replacement and rejected-stage single-owner Release callbacks in transaction cleanupMu serialization.
+- [x] Queue re-entrant/concurrent single-owner cleanup without blocking callbacks.
+- [x] Preserve stable cleanup ordering when queuing deferred owners.
+- [x] Add regression proving RetryCleanupStatus cannot report complete during a Stage replacement Release callback.
+- [ ] Verify Go tests, race detector, vet, and Windows Automation on an allocated runner.
+- Commits: `e6db7acd`, `f31bac87`.
+
 ## 2026-12-07 — Cell cleanup completion status API
 
 - [x] Add non-blocking `AutomationOwnedReferenceCell.RetryCleanupStatus` with explicit complete/incomplete result.
