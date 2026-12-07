@@ -18,7 +18,7 @@ Not verified. Actions run 47774351000 failed both Go 1.23 and Windows native Aut
 - Devlog: `docs/DEVLOG_2026-12-07_FOREACH_BYREF_ASSIGNMENT_RECOVERY.md`.
 - Added `internal/interpreter/gosub_nested_property_resume_retry_test.go` (commit `a8119320`): a caller-level bare Resume retries a nested Property Get/Let assignment inside a GoSub target; asserts getter/setter re-entry and one-time GoSub Return consumption.
 - Devlog: `docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md`.
-- Added `internal/interpreter/gosub_foreach_writeback_resume_test.go` (commit `7e9d7b72`): retries the same Host-backed For Each control-variable writeback inside a GoSub target and verifies the GoSub Return address is consumed exactly once.
+- Added `internal/interpreter/gosub_foreach_writeback_resume_test.go` (commits `7e9d7b72`, `1febb88e`): bare Resume retries the same Host-backed For Each control-variable writeback inside a GoSub target; Resume Next skips only the failed element and advances the same enumerator. Both assert GoSub Return is consumed exactly once.
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
