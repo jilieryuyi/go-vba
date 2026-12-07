@@ -316,7 +316,7 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		scope := &AutomationResourceScope{}
 		// Retain the scope before decoding so partially acquired interface
 		// references remain reachable if an element fails to decode.
-		reference.scopes = append(reference.scopes, scope)
+		reference.retainScope(scope)
 		array, err := automationValueFromNativeSafeArray(arrayPointer, scope)
 		if err != nil { return Variant{}, err }
 		return AutomationValueToVariant(array)
