@@ -15490,3 +15490,7 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Limitations: recursive TYPEDESC and VT_USERDEFINED resolution, DECIMAL/ARRAY/BYREF/nested VARIANT defaults, VARDESC and implemented-interface relationships remain outstanding.
 - Code commits: FUNCDESC reader `dbe0dd4a`, ABI correction `659f00fe`, scalar/model bridge `265151d8`, tests `57b2e493` and `eae3185a`; devlog: `058962ce`.
 - Windows/amd64 CI has not yet been confirmed for this slice.
+
+
+- Follow-up: extracted native function-to-`typelib.Member` mapping into a pure helper and added focused coverage for property-get, hidden flags, stdcall, optional defaults, by-reference retval and DISPID preservation. Commits: `9230d417`, `8b0e86b1`, `edd8a624`, `f31f0f77`, `f5cdd8fb`.
+- CI run `47857212755` (run #14059) reported both Linux and Windows jobs as failed almost immediately; job logs/artifacts were unavailable through the connector, so the failure cause is not established. No passing Windows result is claimed.
