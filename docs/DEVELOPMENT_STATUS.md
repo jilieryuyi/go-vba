@@ -1,3 +1,11 @@
+## For Each Nothing integration regression
+
+- Added an end-to-end array iteration test with `Nothing` followed by an object; it verifies both iterations complete and the final object reference is preserved.
+- Test commit `20efb304`; devlog update `58de6f28`. Runtime fix `bfac4f03` routes `NothingKind` through `SetAssignment`.
+- No local Go test execution; Actions runner jobs continue failing before steps.
+
+---
+
 ## 2026-12-07 — For Each Nothing assignment semantics
 
 - Fixed `assignForEachValue` so `NothingKind`, like `ObjectKind`, uses `SetAssignment`. `Nothing` is an object reference in VBA; Let assignment rejects it.
