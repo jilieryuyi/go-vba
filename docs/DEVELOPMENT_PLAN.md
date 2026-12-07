@@ -1,3 +1,10 @@
+## 2026-12-07 — Read/Close snapshot finalization
+
+- [x] Add Read/Close final-pin Release failure regression; verify failure is surfaced and automatic retry drains the detached owner.
+- [x] Correct fixture semantics so source-only failure injection does not contaminate the snapshot clone.
+- [ ] Re-run Go and Windows CI and inspect results; current commit has no workflow run record.
+- [ ] Resume VBA parser/interpreter compatibility work after this focused cleanup regression is validated.
+
 ## 2026-12-07 — Detached owner Release failure
 
 - [x] Add Read/Write concurrent final-pin Release failure test; verify detached owner remains reachable and explicit retry succeeds.
