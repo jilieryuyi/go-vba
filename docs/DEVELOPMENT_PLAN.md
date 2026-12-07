@@ -1,3 +1,6 @@
+- [x] Add mixed three-level loop regressions: `Exit Do` crossing an inner `For`, and nearest-loop `Exit For` in `For -> Do While -> For`.
+- [ ] Obtain Linux and Windows runner results; investigate and fix any loop-control or continuation defects revealed by execution.
+
 - [x] Add interpreter regressions proving `Exit For` exits only the innermost loop in nested For / For and For Each / For combinations.
 - [ ] Extend nearest-loop targeting coverage to mixed three-level nesting and Exit Do crossing an inner For; obtain Linux and Windows runner results for the new tests.
 
