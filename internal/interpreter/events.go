@@ -31,11 +31,11 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 		return nil, fmt.Errorf("%w: object does not expose event subscriptions", ErrUnsupportedMember)
 	}
 	return eventSource.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
-		copied := make([]runtime.Variant, len(arguments))
-		for i := range arguments {
-			copied[i] = arguments[i].Clone()
-		}
 		return invokeHostEventCallback(func() error {
+			copied := make([]runtime.Variant, len(arguments))
+			for i := range arguments {
+				copied[i] = arguments[i].Clone()
+			}
 			return handler(copied)
 		})
 	})
