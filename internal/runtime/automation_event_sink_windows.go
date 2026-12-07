@@ -377,6 +377,31 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		if err != nil { return Variant{}, err }
 		return AutomationValueToVariant(array)
 	case AutomationVTVariant:
+		payloadType := AutomationVARTYPE(binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)))
+		if payloadType == (AutomationVTArray | AutomationVTVariant) {
+			arrayPointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+			scope := &AutomationResourceScope{}
+			reference.retainScope(scope)
+			array, err := automationValueFromNativeSafeArray(arrayPointer, scope)
+			if err != nil { return Variant{}, err }
+			return AutomationValueToVariant(array)
+		}
+		if payloadType == AutomationVTDispatch || payloadType == AutomationVTUnknown {
+			interfacePointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+			if interfacePointer == 0 { return Nothing(), nil }
+			scope := &AutomationResourceScope{}
+			reference.retainScope(scope)
+			if payloadType == AutomationVTDispatch {
+				owned, err := NewNativeAutomationDispatchReference(interfacePointer)
+				if err != nil { return Variant{}, err }
+				if _, err := scope.Own(owned.Close); err != nil { return Variant{}, err }
+				return ObjectValue(owned), nil
+			}
+			owned, err := NewNativeAutomationUnknownReference(interfacePointer)
+			if err != nil { return Variant{}, err }
+			if _, err := scope.Own(owned.Close); err != nil { return Variant{}, err }
+			return ObjectValue(owned), nil
+		}
 		argument, err := copyNativeAutomationEventArgument(reference.pointer)
 		if err != nil { return Variant{}, err }
 		payload, ok := automationEventArgumentPayload(argument)
@@ -526,7 +551,22 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		if err := writeNativeAutomationDecimal(reference.pointer, encoded.Value.(string)); err != nil { return err }
 	case AutomationVTVariant:
 		var replacement nativeVARIANTARGLayout
-		if err := populateNativeAutomationVariantArg(encoded, &replacement); err != nil {
+		if encoded.VARTYPE&AutomationVTArray != 0 {
+			if encoded.VARTYPE != (AutomationVTArray | AutomationVTVariant) {
+				return fmt.Errorf("event ByRef VARIANT does not support array VARTYPE %#x", encoded.VARTYPE)
+			}
+			scope := &AutomationResourceScope{}
+			array, err := BuildNativeAutomationSafeArray(encoded, scope)
+			if err != nil { return errors.Join(err, scope.Close()) }
+			pointer, err := array.TransferToVariant()
+			if err != nil { return errors.Join(err, scope.Close()) }
+			replacement.vt = uint16(encoded.VARTYPE)
+			binary.LittleEndian.PutUint64(replacement.unionBytes(), uint64(pointer))
+			if err := scope.Close(); err != nil {
+				temporary := &NativeAutomationVariantArg{layout: replacement, initialized: true}
+				return errors.Join(err, temporary.Clear())
+			}
+		} else if err := populateNativeAutomationVariantArg(encoded, &replacement); err != nil {
 			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
 			return errors.Join(err, temporary.Clear())
 		}
