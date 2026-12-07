@@ -5001,3 +5001,12 @@ The UDT ownership invariant is now deterministic across map iteration, teardown,
 - [ ] Diagnose CI run 13086; both Go 1.23 and Windows Automation jobs failed without accessible job logs.
 - [ ] Add mixed nested Array/UDT panic and retry coverage, including nested container boundaries.
 - [ ] Execute focused tests, complete Go 1.23 suite, race detector, vet, and Windows native Automation on a runner with accessible logs.
+
+
+## 2026-12-07 continuation — Mixed nested cleanup
+
+- [x] Add mixed Outer UDT → Array → Inner UDT → Object panic/retry regression.
+- [x] Assert deterministic reverse cleanup across nested container boundaries and idempotent repeated close.
+- [ ] Obtain CI execution for commit `5e1fde9f`; the commit query returned no workflow run.
+- [ ] Diagnose the recurring Go/Windows workflow failures using uploaded diagnostic artifacts or a workflow run with accessible job logs.
+- [ ] Extend mixed nesting to multiple array entries and failures in different nested branches; execute focused tests, full suite, race detector, vet, and Windows Automation.
