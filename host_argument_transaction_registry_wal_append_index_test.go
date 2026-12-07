@@ -2,6 +2,7 @@ package govba
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 )
@@ -112,4 +113,37 @@ func TestHostArgumentTransactionRegistryWALRefreshesOnlyWhenSharedPathChanges(t 
 	if sequence, err := first.Append(recordC); err != nil || sequence != 3 {
 		t.Fatalf("append after peer checkpoint: sequence=%d err=%v", sequence, err)
 	}
+}
+
+func BenchmarkHostArgumentTransactionRegistryWALAppendWithExistingHistory(b *testing.B) {
+	for _, historySize := range []int{100, 1000, 10000} {
+		b.Run(fmt.Sprintf("history-%d", historySize), func(b *testing.B) {
+			path := filepath.Join(b.TempDir(), "append-benchmark.wal")
+			wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+			if err != nil {
+				b.Fatal(err)
+			}
+			defer wal.Close()
+			for index := 0; index < historySize; index++ {
+				record := newWALBenchmarkRecord(b, fmt.Sprintf("benchmark-existing-%d", index))
+				if _, err := wal.Append(record); err != nil {
+					b.Fatalf("seed history at %d: %v", index, err)
+				}
+			}
+			b.ResetTimer()
+			for index := 0; index < b.N; index++ {
+				record := newWALBenchmarkRecord(b, fmt.Sprintf("benchmark-appended-%d", index))
+				if _, err := wal.Append(record); err != nil {
+					b.Fatalf("append at %d: %v", index, err)
+				}
+			}
+			b.StopTimer()
+		})
+	}
+}
+
+func newWALBenchmarkRecord(b *testing.B, operationID string) HostArgumentTransactionRegistryRecord {
+	b.Helper()
+	record := newWALTestRecordForBenchmark(operationID)
+	return record
 }
