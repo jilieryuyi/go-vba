@@ -147,3 +147,17 @@ The test has not yet been executed locally or by an actionable CI job.
 ## CI observation — clone rollback panic regression
 
 - Push workflow `47909870878` for `4b2f6f77` completed with failure. Both Go 1.23 jobs have no step records and no job log URLs. No source-level failure can be inferred; the new panic-retry test remains unverified.
+
+
+## Clone rollback panic payload and lifecycle assertions
+
+Strengthened `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable`:
+
+- Named the injected cleanup panic cause and asserted it remains discoverable through `errors.Is`.
+- Asserted the typed `AutomationResourceCleanupPanicError` is present and retains the exact panic payload in `Value`.
+- Asserted the transaction is Active with cleanup incomplete after the initial panic, then Active with cleanup complete after RetryCleanup. The transaction remains open until explicit Rollback.
+- Retained the exact cleanup callback sequence `clone-scope, candidate-owner, clone-scope`.
+
+Test commit: `8671306790423db917470ddd38d7bcb314af646d`.
+
+Verification has not been run. The next validation step is to execute the focused StageBatch test and the full Go/race/vet/Windows matrix on runners that actually allocate and publish step logs.
