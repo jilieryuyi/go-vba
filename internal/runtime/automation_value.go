@@ -69,6 +69,29 @@ func automationValueHasOwnedObjectReference(value AutomationValue) bool {
 // AutomationCloneError reports a clone failure and retains any native
 // references whose rollback Release also failed. Call RetryCleanup to retry
 // those releases; the cleanup scope remains attached to this error.
+// AutomationPanicError preserves the original value passed to panic when
+// external Automation providers panic during cloning. Error-valued payloads
+// remain discoverable through errors.Is/errors.As; non-error payloads remain
+// available through the Value field and errors.As.
+type AutomationPanicError struct {
+	Value any
+}
+
+func (err *AutomationPanicError) Error() string {
+	if err == nil {
+		return "panic while cloning Automation value"
+	}
+	return fmt.Sprintf("panic while cloning Automation value: %v", err.Value)
+}
+
+func (err *AutomationPanicError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	cause, _ := err.Value.(error)
+	return cause
+}
+
 type AutomationCloneError struct {
 	Cause error
 	Cleanup *AutomationResourceScope
@@ -124,11 +147,7 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				clone = AutomationValue{}
-				if panicErr, ok := recovered.(error); ok {
-					err = fmt.Errorf("panic while cloning Automation value: %w", panicErr)
-				} else {
-					err = fmt.Errorf("panic while cloning Automation value: %v", recovered)
-				}
+				err = &AutomationPanicError{Value: recovered}
 			}
 		}()
 		clone, err = cloneOwnedAutomationValue(value, 0, &acquired, clonedAliases)
