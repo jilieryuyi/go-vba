@@ -383,6 +383,47 @@ func TestNativeAutomationEventSinkHandlerErrorAndPanicBecomeHRESULT(t *testing.T
 	}
 }
 
+
+func TestNativeAutomationEventSinkExportsStructuredErrThroughEXCEPINFO(t *testing.T) {
+	cause := NewAutomationExceptionHostError(AutomationExceptionInfo{
+		WCode: 23,
+		SCODE: int32(-2147352571),
+		InvokeHRESULT: int32(-2147352567),
+		Description: "Invalid event property value",
+		Source: "Example.EventHandler",
+		HelpFile: "example.chm",
+		HelpContext: 73,
+	})
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return cause })
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	var exception nativeEventEXCEPINFO
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventInvoke(sink.Pointer(), 7, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(&exception)), 0)
+	if hr != nativeCOMEFail { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMEFail) }
+	if exception.WCode != 23 { t.Fatalf("EXCEPINFO wCode=%d want=23", exception.WCode) }
+	if exception.Scode != int32(-2147352571) { t.Fatalf("EXCEPINFO scode=%#x", uint32(exception.Scode)) }
+	readBSTR := func(pointer uintptr) string {
+		if pointer == 0 { return "" }
+		length, _, _ := nativeEventSysStringLen.Call(pointer)
+		return string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(pointer)), int(length))))
+	}
+	if got := readBSTR(exception.Description); got != "Invalid event property value" {
+		t.Fatalf("EXCEPINFO description=%q", got)
+	}
+	if got := readBSTR(exception.Source); got != "Example.EventHandler" {
+		t.Fatalf("EXCEPINFO source=%q", got)
+	}
+	if got := readBSTR(exception.HelpFile); got != "example.chm" {
+		t.Fatalf("EXCEPINFO help file=%q", got)
+	}
+	if exception.HelpContext != 73 { t.Fatalf("EXCEPINFO help context=%d want=73", exception.HelpContext) }
+	for _, pointer := range []uintptr{exception.Description, exception.Source, exception.HelpFile} {
+		if pointer != 0 { nativeEventSysFreeString.Call(pointer) }
+	}
+}
+
 func TestNativeAutomationEventSinkConcurrentAddRefReleaseKeepsBaseReference(t *testing.T) {
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
 	if err != nil { t.Fatal(err) }
