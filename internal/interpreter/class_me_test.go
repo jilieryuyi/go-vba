@@ -193,3 +193,106 @@ func TestClassMethodHandlesNestedPropertyGetErrorWithoutLeakingHandler(t *testin
 		t.Fatal("method-local recovery did not restore caller variable environment")
 	}
 }
+
+
+func TestNestedClassMethodPanicRestoresEnclosingMe(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	innerClass := &ast.Module{
+		Name: "InnerPanicProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Crash",
+				Body: parseStatementsForContext("PanicNow()"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(innerClass); err != nil {
+		t.Fatalf("register inner class: %v", err)
+	}
+	innerValue, err := ctx.Evaluate(parseExpressionForContext("New InnerPanicProbe"))
+	if err != nil {
+		t.Fatalf("create inner instance: %v", err)
+	}
+	innerObject, err := innerValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner := innerObject.(*classInstance)
+
+	outerClass := &ast.Module{
+		Name: "OuterPanicProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "mValue", Type: longType,
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure, Name: "ReadAfterNestedPanic",
+				ReturnType: longType,
+				Body: parseStatementsForContext("InvokeNestedAndRecover()\nReadAfterNestedPanic = Me.mValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(outerClass); err != nil {
+		t.Fatalf("register outer class: %v", err)
+	}
+	outerValue, err := ctx.Evaluate(parseExpressionForContext("New OuterPanicProbe"))
+	if err != nil {
+		t.Fatalf("create outer instance: %v", err)
+	}
+	outerObject, err := outerValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer := outerObject.(*classInstance)
+	if err := outer.fields.Assign("mValue", runtime.Long(42), ast.LetAssignment); err != nil {
+		t.Fatalf("initialize outer field: %v", err)
+	}
+
+	if err := ctx.RegisterBuiltinFunction("PanicNow", func([]runtime.Variant) (runtime.Variant, error) {
+		panic("nested class method panic")
+	}); err != nil {
+		t.Fatalf("register panic function: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("InvokeNestedAndRecover", func([]runtime.Variant) (runtime.Variant, error) {
+		procedure := inner.findProcedure("Crash", ast.SubProcedure)
+		if procedure == nil {
+			return runtime.Variant{}, ErrUnknownProcedure
+		}
+		func() {
+			defer func() {
+				if recovered := recover(); recovered != "nested class method panic" {
+					panic(recovered)
+				}
+			}()
+			_, _ = inner.invokeBound(procedure, nil)
+		}()
+		current, objectErr := ctx.currentObject.Object()
+		if objectErr != nil || current != outer {
+			return runtime.Variant{}, fmt.Errorf("nested panic did not restore enclosing Me: current=%T err=%v", current, objectErr)
+		}
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register nested invocation function: %v", err)
+	}
+
+	if err := ctx.DeclareVariable("probe", outerValue); err != nil {
+		t.Fatalf("declare outer instance: %v", err)
+	}
+	result, err := ctx.Evaluate(parseExpressionForContext("probe.ReadAfterNestedPanic()"))
+	if err != nil {
+		t.Fatalf("outer method after recovered nested panic: %v", err)
+	}
+	if got, convErr := result.Int64(); convErr != nil || got != 42 {
+		t.Fatalf("outer method result = %v, %v; want 42", result, convErr)
+	}
+	if ctx.currentObject.Kind() != runtime.EmptyKind {
+		t.Fatalf("top-level current object leaked after nested invocation: %s", ctx.currentObject.Kind())
+	}
+	if ctx.Variables != ctx.rootVariables || ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("nested class invocation leaked context state: variablesRestored=%t callDepth=%d executeDepth=%d callStack=%d",
+			ctx.Variables == ctx.rootVariables, ctx.callDepth, ctx.executeDepth, len(ctx.callStack))
+	}
+}
