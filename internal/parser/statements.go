@@ -650,8 +650,8 @@ func (p *Parser) parseIfStatement() ast.Statement {
 }
 
 // parseSingleLineIfBody parses the colon-separated statements in one
-// single-line If branch. The Else keyword terminates the Then branch but
-// remains an ordinary identifier-like token in the Else branch.
+// single-line If branch. An Else keyword is left for the nearest enclosing
+// single-line If parser, which gives nested If statements the usual dangling-Else binding.
 func (p *Parser) parseSingleLineIfBody() []ast.Statement {
 	var body []ast.Statement
 	for p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
