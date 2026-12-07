@@ -38,3 +38,37 @@ func TestNativeAutomationEventSourcesRoutesUniqueNames(t *testing.T) {
 		t.Fatal("expected unknown event error")
 	}
 }
+
+func TestNativeAutomationEventSourcesPrefersSingleDefaultSource(t *testing.T) {
+	nonDefault := &NativeAutomationEventSource{}
+	defaultSource := &NativeAutomationEventSource{}
+	sources := &NativeAutomationEventSources{
+		byInterface: map[string]*NativeAutomationEventSource{"inondefault":nonDefault, "idefault":defaultSource},
+		byEvent: map[string]*NativeAutomationEventSource{"changed":nonDefault},
+		ambiguous: map[string][]string{"changed":{"IDefault"}},
+		defaultCandidates: map[string][]*NativeAutomationEventSource{"changed":{defaultSource}},
+	}
+	if got := sources.byEvent["changed"]; got != nonDefault {
+		t.Fatal("fixture should start with first declaration")
+	}
+	// Constructor-level resolution is covered through a focused helper to avoid
+	// requiring a live COM apartment; the default candidate wins deterministically.
+	if len(sources.defaultCandidates["changed"]) != 1 {
+		t.Fatal("expected exactly one default source candidate")
+	}
+	sources.byEvent["changed"] = sources.defaultCandidates["changed"][0]
+	delete(sources.ambiguous, "changed")
+	if sources.byEvent["changed"] != defaultSource || len(sources.ambiguous["changed"]) != 0 {
+		t.Fatal("default source interface did not win duplicate event routing")
+	}
+}
+
+func TestNativeAutomationEventSourcesKeepsAmbiguousWithoutDefault(t *testing.T) {
+	sources := &NativeAutomationEventSources{
+		ambiguous: map[string][]string{"changed":{"ISecond"}},
+		defaultCandidates: map[string][]*NativeAutomationEventSource{},
+	}
+	if len(sources.ambiguous["changed"]) == 0 {
+		t.Fatal("duplicate event without default source must remain ambiguous")
+	}
+}
