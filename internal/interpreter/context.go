@@ -4926,17 +4926,29 @@ func (c *EvaluationContext) executeForEachBody(body []ast.Statement) (bool, erro
 // withWithContext appends a saved With scope and restores the complete
 // caller stacks on every exit path. Nested execution can unwind or mutate
 // stack entries, so restoring only the previous lengths is insufficient.
-func (c *EvaluationContext) withWithContext(withStack []runtime.Variant, withCellStack []*variable, run func() error) error {
+func (c *EvaluationContext) withWithContext(withStack []runtime.Variant, withCellStack []*variable, run func() error) (resultErr error) {
 	if c == nil || run == nil {
 		return ErrUnsupportedStatement
 	}
 	previousWithStack := cloneWithReceiverStack(c.withStack)
 	previousWithCellStack := append([]*variable(nil), c.withCellStack...)
-	c.withStack = append(c.withStack, cloneWithReceiverStack(withStack)...)
+	ownedReceivers := make([]runtime.Variant, 0, len(withStack))
+	for index, receiver := range withStack {
+		owned, err := c.cloneOwnedObjectReferences(receiver)
+		if err != nil {
+			return errors.Join(
+				fmt.Errorf("retain With receiver %d: %w", index+1, err),
+				c.closeTemporaryVariants(ownedReceivers),
+			)
+		}
+		ownedReceivers = append(ownedReceivers, owned)
+	}
+	c.withStack = append(c.withStack, ownedReceivers...)
 	c.withCellStack = append(c.withCellStack, withCellStack...)
 	defer func() {
 		c.withStack = previousWithStack
 		c.withCellStack = previousWithCellStack
+		resultErr = errors.Join(resultErr, c.closeTemporaryVariants(ownedReceivers))
 	}()
 	return run()
 }
