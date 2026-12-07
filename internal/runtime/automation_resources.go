@@ -24,6 +24,40 @@ type AutomationResourceScope struct {
 	useCond      *sync.Cond
 }
 
+// AutomationResourceScopeStatus is a concurrency-safe snapshot of resource
+// ownership and the most recent cleanup pass. OwnedResources are not leaks:
+// they remain the caller's responsibility until Close is requested.
+type AutomationResourceScopeStatus struct {
+	CloseRequested bool
+	Closing bool
+	ActiveUses int
+	OwnedResources int
+	PendingResources int
+	CleanupComplete bool
+	LastCloseError error
+}
+
+// Status snapshots scope state without holding the scope lock while inspecting
+// individual resources, avoiding lock-order inversion with resource detach.
+func (s *AutomationResourceScope) Status() AutomationResourceScopeStatus {
+	if s == nil { return AutomationResourceScopeStatus{CleanupComplete: true} }
+	s.mu.Lock()
+	resources := append([]*AutomationResource(nil), s.resources...)
+	status := AutomationResourceScopeStatus{
+		CloseRequested: s.closed,
+		Closing: s.closing,
+		ActiveUses: s.activeUses,
+		OwnedResources: len(resources),
+		LastCloseError: s.closeErr,
+	}
+	s.mu.Unlock()
+	for _, resource := range resources {
+		if !resource.isDone() { status.PendingResources++ }
+	}
+	status.CleanupComplete = status.CloseRequested && !status.Closing && status.ActiveUses == 0 && status.OwnedResources == 0 && status.PendingResources == 0
+	return status
+}
+
 // automationResourceScopeCloseAttempt records one immutable close-pass result.
 type automationResourceScopeCloseAttempt struct {
 	done chan struct{}
