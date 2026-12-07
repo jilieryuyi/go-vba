@@ -12,6 +12,26 @@ import (
 	"unsafe"
 )
 
+func TestNativeAutomationEventCallMaterializesOmittedOptionalParameters(t *testing.T) {
+	call := NativeAutomationEventCall{DISPID: 91}
+	parameters := []NativeAutomationEventParameter{
+		{Name: "Required", Direction: "in"},
+		{Name: "OptionalMissing", Direction: "in", Optional: true},
+		{Name: "OptionalDefault", Direction: "in", Optional: true, HasDefault: true, Default: Long(7)},
+	}
+	arguments, err := call.AutomationArguments(parameters)
+	if err != nil { t.Fatal(err) }
+	if len(arguments) != 3 { t.Fatalf("argument count=%d want=3", len(arguments)) }
+	if !arguments[1].Missing || arguments[1].Value.Kind() != MissingKind {
+		t.Fatalf("omitted optional argument=%+v, want Missing", arguments[1])
+	}
+	if arguments[2].Missing { t.Fatal("optional parameter with a default was marked Missing") }
+	if got, _ := arguments[2].Value.Int64(); got != 7 { t.Fatalf("default value=%d want=7", got) }
+	if _, err := call.AutomationArguments([]NativeAutomationEventParameter{{Name: "Required"}}); err == nil {
+		t.Fatal("expected omitted required parameter to be rejected")
+	}
+}
+
 func TestNativeAutomationEventSinkQueryInterfaceAndReferenceCount(t *testing.T) {
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
 	if err != nil { t.Fatal(err) }
