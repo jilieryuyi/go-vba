@@ -12,6 +12,7 @@ func TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesClea
 	stageResult := make(chan error, 1)
 	var tx *AutomationOwnedReferenceTransaction
 	var cell *AutomationOwnedReferenceCell
+	var err error
 	var startOnce sync.Once
 	var reenterOnce sync.Once
 	var lateMu sync.Mutex
