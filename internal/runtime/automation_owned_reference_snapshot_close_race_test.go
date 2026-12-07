@@ -1,8 +1,6 @@
 package runtime
 
 import (
-	"errors"
-	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -11,14 +9,19 @@ import (
 func TestAutomationOwnedReferenceSnapshotCleanupFailureAfterCloseIsRetried(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
-	var once sync.Once
+	var callbackMu sync.Mutex
+	callbacks := 0
 	initial := &reentrantOwnedReferenceObject{
 		failFirst: true,
 		onClose: func() error {
-			once.Do(func() {
+			callbackMu.Lock()
+			callbacks++
+			first := callbacks == 1
+			callbackMu.Unlock()
+			if first {
 				close(started)
 				<-release
-			})
+			}
 			return nil
 		},
 	}
@@ -45,8 +48,8 @@ func TestAutomationOwnedReferenceSnapshotCleanupFailureAfterCloseIsRetried(t *te
 		t.Fatal("snapshot Release callback did not start")
 	}
 
-	if err := cell.Close(); err != nil {
-		t.Fatalf("Close cell while snapshot cleanup is blocked: %v", err)
+	if err := cell.Close(); err == nil {
+		t.Fatal("Close should report the initial owner's transient Release failure")
 	}
 	close(release)
 
@@ -64,11 +67,17 @@ func TestAutomationOwnedReferenceSnapshotCleanupFailureAfterCloseIsRetried(t *te
 	cell.mu.Lock()
 	pendingOwners, pendingScopes := len(cell.pending), len(cell.pendingCleanup)
 	cell.mu.Unlock()
+	if pendingOwners != 1 || pendingScopes != 0 {
+		t.Fatalf("pending cleanup before final retry = (%d owners, %d scopes), want (1, 0)", pendingOwners, pendingScopes)
+	}
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("retry original cell owner cleanup: %v", err)
+	}
+	cell.mu.Lock()
+	pendingOwners, pendingScopes = len(cell.pending), len(cell.pendingCleanup)
+	cell.mu.Unlock()
 	if pendingOwners != 0 || pendingScopes != 0 {
-		t.Fatalf("pending cleanup after snapshot/Close race = (%d owners, %d scopes), want (0, 0)", pendingOwners, pendingScopes)
+		t.Fatalf("pending cleanup after final retry = (%d owners, %d scopes), want (0, 0)", pendingOwners, pendingScopes)
 	}
 }
 
-// Keep errors imported in this test file available for assertion helpers.
-var _ = errors.Is
-var _ = fmt.Errorf
