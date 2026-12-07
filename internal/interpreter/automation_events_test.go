@@ -499,6 +499,66 @@ func TestAutomationEventByRefSnapshotFailurePreventsAllWrites(t *testing.T) {
 	}
 }
 
+func TestWithEventsAutomationArgumentBindingFailureUpdatesErrWithoutWriteBack(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION-EVENT-BIND-FAILURE}", Version: "1.0", LCID: "0"},
+		Name: "AutomationEventBindingFailure",
+		Types: []typelib.Type{
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+				{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+					{Name: "value", Type: "LONG", Direction: typelib.DirectionInOut, ByReference: true},
+				}},
+			}},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}},
+		},
+	}
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil { t.Fatalf("register Type Library: %v", err) }
+	sinkModule := &ast.Module{
+		Name: "AutomationBindingFailureSink", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "widget", Type: &ast.TypeReference{Name: "WidgetClass", IsObject: true}}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "widget_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("value = 99")},
+		},
+	}
+	if err := ctx.RegisterClassModule(sinkModule); err != nil { t.Fatalf("register sink class: %v", err) }
+	sinkValue, err := ctx.Evaluate(parseExpressionForContext("New AutomationBindingFailureSink"))
+	if err != nil { t.Fatalf("create sink: %v", err) }
+	object, err := sinkValue.Object()
+	if err != nil { t.Fatal(err) }
+	sink := object.(*classInstance)
+	source := &automationEventTestSource{}
+	if err := sink.bindWithEvents("widget", sink.fields.values["widget"], runtime.ObjectValue(source), ast.SetAssignment); err != nil {
+		t.Fatalf("bind source: %v", err)
+	}
+	reference := &automationEventTestReference{value: runtime.String("not-a-number")}
+	err = source.fire([]runtime.AutomationEventArgument{{
+		Value: runtime.String("not-a-number"), ByReference: true, Direction: "inout", Reference: reference,
+	}})
+	if err == nil { t.Fatal("expected event argument binding/conversion failure") }
+	if !strings.Contains(strings.ToLower(err.Error()), "type") && !strings.Contains(strings.ToLower(err.Error()), "convert") {
+		t.Fatalf("unexpected argument binding error: %v", err)
+	}
+	if got, readErr := reference.Read(); readErr != nil {
+		t.Fatalf("read host reference: %v", readErr)
+	} else if value, textErr := got.Text(); textErr != nil || value != "not-a-number" {
+		t.Fatalf("host reference after binding failure = %v, %v; want original string", got, textErr)
+	}
+	numberValue, numberErr := ctx.Evaluate(parseExpressionForContext("Err.Number"))
+	if numberErr != nil { t.Fatalf("read Err.Number: %v", numberErr) }
+	if number, convErr := numberValue.Int64(); convErr != nil || number == 0 {
+		t.Fatalf("Err.Number = %v, %v; want a recorded non-zero runtime error", numberValue, convErr)
+	}
+	descriptionValue, descriptionErr := ctx.Evaluate(parseExpressionForContext("Err.Description"))
+	if descriptionErr != nil { t.Fatalf("read Err.Description: %v", descriptionErr) }
+	if description, convErr := descriptionValue.Text(); convErr != nil || description == "" {
+		t.Fatalf("Err.Description = %q, %v; want a recorded binding error", description, convErr)
+	}
+}
+
 func TestWithEventsAutomationCallbackPreservesTypedAutomationException(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	library := &typelib.Library{
