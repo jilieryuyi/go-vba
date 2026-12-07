@@ -146,3 +146,57 @@ func TestNativeAutomationEventSinkRejectsIIDNullQueryInterface(t *testing.T) {
 	if hr != nativeCOMENoInterface { t.Fatalf("IID_NULL QueryInterface HRESULT=%#x want=%#x", hr, nativeCOMENoInterface) }
 	if queried != 0 { t.Fatalf("IID_NULL QueryInterface returned pointer %#x", queried) }
 }
+
+func TestNativeAutomationEventSinkByRefBooleanWritesBackBeforeInvokeReturns(t *testing.T) {
+	var callerValue int16
+	var retained DispatchReference
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		if len(call.Arguments) != 1 { t.Fatalf("argument count=%d want=1",len(call.Arguments)) }
+		argument := call.Arguments[0]
+		if !argument.ByReference || argument.Reference == nil { t.Fatal("expected callback-scoped ByRef reference") }
+		encoded, err := VariantToAutomationValue(argument.Value)
+		if err != nil { return err }
+		if encoded.VARTYPE != AutomationVTBool || encoded.Value.(bool) { t.Fatalf("initial value=%+v want False",encoded) }
+		retained = argument.Reference
+		return argument.Reference.Write(Boolean(true))
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	var native nativeVARIANTARGLayout
+	native.vt = uint16(AutomationVTBool|AutomationVTByRef)
+	binary.LittleEndian.PutUint64(native.unionBytes()[:8],uint64(uintptr(unsafe.Pointer(&callerValue))))
+	params := nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(&native)),ArgCount:1}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventInvoke(sink.Pointer(),11,uintptr(unsafe.Pointer(&nullIID)),0,1,uintptr(unsafe.Pointer(&params)),0,0,0)
+	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
+	if callerValue != -1 { t.Fatalf("caller VARIANT_BOOL=%d want -1",callerValue) }
+	if _, err := retained.Read(); err == nil { t.Fatal("ByRef reference remained usable after Invoke returned") }
+}
+
+func TestNativeAutomationEventSinkByRefI4AndAliasIdentity(t *testing.T) {
+	var callerValue int32 = 41
+	var identities []any
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		if len(call.Arguments)!=2 { t.Fatalf("argument count=%d want=2",len(call.Arguments)) }
+		for _, argument := range call.Arguments {
+			if !argument.ByReference || argument.Reference==nil { t.Fatal("expected ByRef argument") }
+			identities=append(identities,argument.Reference.(DispatchReferenceIdentity).DispatchReferenceIdentity())
+		}
+		return call.Arguments[0].Reference.Write(Long(42))
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	var first,second nativeVARIANTARGLayout
+	first.vt=uint16(AutomationVTI4|AutomationVTByRef)
+	second.vt=uint16(AutomationVTI4|AutomationVTByRef)
+	target:=uintptr(unsafe.Pointer(&callerValue))
+	binary.LittleEndian.PutUint64(first.unionBytes()[:8],uint64(target))
+	binary.LittleEndian.PutUint64(second.unionBytes()[:8],uint64(target))
+	args:=[]nativeVARIANTARGLayout{first,second}
+	params:=nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(&args[0])),ArgCount:2}
+	nullIID:=nativeCOMGUID{}
+	hr:=nativeEventInvoke(sink.Pointer(),12,uintptr(unsafe.Pointer(&nullIID)),0,1,uintptr(unsafe.Pointer(&params)),0,0,0)
+	if hr!=nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
+	if callerValue!=42 { t.Fatalf("caller LONG=%d want=42",callerValue) }
+	if len(identities)!=2 || identities[0]!=identities[1] { t.Fatalf("aliased ByRef identities=%v",identities) }
+}
