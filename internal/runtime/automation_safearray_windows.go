@@ -66,8 +66,9 @@ type NativeAutomationSafeArray struct {
 	activeReads   int
 	resource      *AutomationResource
 	closeMu       sync.Mutex
-	cleanupMu     sync.Mutex
-	pendingScopes []*AutomationResourceScope
+	cleanupMu       sync.Mutex
+	cleanupRetrying bool
+	pendingScopes   []*AutomationResourceScope
 }
 
 func clearTemporaryNativeVariant(value *nativeVARIANTARGLayout, label string) error {
@@ -100,27 +101,46 @@ func (array *NativeAutomationSafeArray) retryVariantCleanups() error {
 		return nil
 	}
 	array.cleanupMu.Lock()
+	if array.cleanupRetrying {
+		array.cleanupMu.Unlock()
+		return ErrAutomationResourceCleanupInProgress
+	}
+	array.cleanupRetrying = true
 	pending := array.pendingScopes
 	array.pendingScopes = nil
 	array.cleanupMu.Unlock()
 
-	var result error
-	var failed []*AutomationResourceScope
-	for i := len(pending) - 1; i >= 0; i-- {
-		if err := pending[i].Close(); err != nil {
-			result = errors.Join(result, fmt.Errorf("temporary VARIANT cleanup %d: %w", i, err))
-			failed = append(failed, pending[i])
+	for {
+		var result error
+		var failed []*AutomationResourceScope
+		for i := len(pending) - 1; i >= 0; i-- {
+			if err := pending[i].Close(); err != nil {
+				result = errors.Join(result, fmt.Errorf("temporary VARIANT cleanup %d: %w", i, err))
+				failed = append(failed, pending[i])
+			}
 		}
-	}
-	for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
-		failed[left], failed[right] = failed[right], failed[left]
-	}
-	if len(failed) != 0 {
+		for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
+			failed[left], failed[right] = failed[right], failed[left]
+		}
+
 		array.cleanupMu.Lock()
-		array.pendingScopes = append(failed, array.pendingScopes...)
+		if len(failed) != 0 {
+			array.pendingScopes = append(failed, array.pendingScopes...)
+		}
+		if result != nil {
+			array.cleanupRetrying = false
+			array.cleanupMu.Unlock()
+			return result
+		}
+		pending = array.pendingScopes
+		array.pendingScopes = nil
+		if len(pending) == 0 {
+			array.cleanupRetrying = false
+			array.cleanupMu.Unlock()
+			return nil
+		}
 		array.cleanupMu.Unlock()
 	}
-	return result
 }
 
 // nativeSafeArrayBounds converts portable bounds to the reversed
