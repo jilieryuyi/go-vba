@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — Next recovery separators and mixed nesting
+
+- Added source-level regression coverage for malformed multi-counter `Next` clauses followed by a colon-separated statement or trailing comment.
+- Added mixed `For Each` / `For` nesting coverage for `Next index,,item`, with an exact-one-valid-`PAR123` assertion.
+- Commits: tests `2cb18f33aaaca7ed7e07151ad1ee8154b5d969a6`, `819e205e8699f3481958394edeff3ab0f9d54efb`; devlog `143414cdafbdfb9ee2129d2e3682cf0d0ee9045f`; status `a38953f5df71c071d352c4fca701a3cd5478feaf`; plan `a314424effe57e2566771f4c3b8867389185d2de`.
+- Validation is still pending: no local Go test execution, and no push workflow run was returned. Do not claim gofmt, compilation, tests, race, vet, or Windows Automation passed.
+- Next: get the focused parser suite executed on a Go runner, then probe malformed counter lists at EOF and with three-or-more nested loops.
+
+---
+
 ## 2026-12-07 continuation — malformed multi-counter Next recovery
 
 - Latest parser work hardens malformed Next counter-list recovery. `Next inner,,outer` now diagnoses the missing middle slot and preserves `outer`; `Next ,outer` diagnoses the missing innermost slot and preserves the enclosing counter.
