@@ -1,3 +1,9 @@
+## 2026-12-07 continuation — Commit post-publication cleanup regression
+
+- Added a focused Commit-path regression for Release callback re-entry into terminal `Stage`. It checks committed-value visibility, version advancement, typed post-publication cleanup failure, private-state detachment, and retained cleanup retry ordering.
+- Source/test commit: `fe44d9601cd699698646f463c8da859d873af699`.
+- Verification is pending. No Actions run was returned for the current head, so this test is not yet verified.
+
 ## 2026-12-07 continuation — native IDispatch event sink
 
 - Added `NativeAutomationEventSink`, a native seven-slot IDispatch vtable (IUnknown + IDispatch) backed by VirtualAlloc object/vtable memory. Go heap objects are not exposed directly as COM interface storage.
