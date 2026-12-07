@@ -5,6 +5,8 @@
 - Invoke validates IID_NULL, copies scalar VARIANTARG data and counted BSTR payloads into Go-owned event snapshots, and reverses COM rgvarg into formal parameter order. Unsupported object, SAFEARRAY, and BYREF arguments are rejected instead of leaking borrowed pointers.
 - Handler errors and panics are contained and mapped to HRESULT. Added STA/MTA `AdviseEventSink` helpers to register the native sink with a connection point.
 - Closed a pointer-lifetime race in `AdviseEventSink`: it now takes a temporary native AddRef before handing the pointer to the apartment executor and releases that pin after Advise returns. A regression test verifies the sink remains callable after its initial wrapper is closed while the temporary pin is outstanding.
+- Corrected the DECIMAL snapshot layout: VT_DECIMAL overlays the leading 16 bytes of VARIANT rather than the normal union at offset 8.
+- CI for event sink commit `bfe78a5e` (run `47805769849`) failed in both Go 1.23 jobs. Job step metadata is empty and GitHub's job-log download returned BlobNotFound, so the compiler/test failure cannot yet be diagnosed from available CI data.
 - Tests cover QueryInterface/refcount lifetime, scalar+BSTR snapshots, argument order, unsupported object rejection, and handler error/panic containment.
 - Files: `internal/runtime/automation_event_sink_windows.go`, `internal/runtime/automation_event_sink_windows_test.go`, and `docs/DEVLOG_2026-12-07_WINDOWS_COM_EVENT_SINK.md`.
 - Not yet validated on Windows. Event callbacks execute synchronously on the COM caller's thread; VBA runtime dispatch/reentrancy policy, EXCEPINFO, argument error index, object/array/ByRef inbound conversion, and `WithEvents` integration remain pending.
