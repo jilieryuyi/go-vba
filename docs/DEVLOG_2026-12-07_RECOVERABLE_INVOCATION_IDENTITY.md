@@ -30,3 +30,7 @@ This is an opt-in protocol. Existing coordinators that only implement Begin rema
 ## Validation
 
 No local Go commands were executed. GitHub Actions must run the new interpreter and public integration tests before this work is considered verified. Do not claim formatting, compilation, race, or test success without runner evidence.
+
+## Recovery capability requirement
+
+Follow-up hardening makes the public `HostArgumentOperationCoordinator` interface embed `HostArgumentTransactionRecovery`. A coordinator cannot opt into the recoverable invocation API by implementing BeginOperation alone: it must also provide restart-time resolution. The public integration fixture now implements both capabilities. This prevents an adapter from accepting durable operation IDs while exposing no way to resolve them after process restart.
