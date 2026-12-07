@@ -177,8 +177,32 @@ func (cell *AutomationOwnedReferenceCell) Read() (AutomationValue, uint64, error
 	value, err := owner.beginSnapshot()
 	cell.mu.Unlock()
 	if err != nil { return AutomationValue{}, version, err }
-	snapshot, err := owner.snapshotPinned(value)
-	return snapshot, version, err
+	snapshot, snapshotErr := owner.snapshotPinned(value)
+	if snapshotErr != nil {
+		// A concurrent Write or Close may have detached this owner while the
+		// read's snapshot pin was active. If the deferred final Release fails,
+		// keep the owner reachable from the cell so RetryCleanup/Close can retry.
+		cell.mu.Lock()
+		detached := cell.owner != owner
+		if detached {
+			found := false
+			for _, pending := range cell.pending {
+				if pending == owner {
+					found = true
+					break
+				}
+			}
+			if !found {
+				cell.pending = append(cell.pending, owner)
+			}
+		}
+		closed := cell.closed
+		cell.mu.Unlock()
+		if detached && closed {
+			snapshotErr = errors.Join(snapshotErr, cell.RetryCleanup())
+		}
+	}
+	return snapshot, version, snapshotErr
 }
 
 // Write clones the incoming value before publishing it, then releases the
