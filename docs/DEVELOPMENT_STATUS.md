@@ -15819,3 +15819,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Follow-up ownership hardening: if a later cell read or Variant conversion fails after earlier results were staged, the preparation path now closes those staged Variant object snapshots in reverse order before returning. This prevents the new two-phase preflight from trading partial caller writes for leaked temporary COM object references.
 - Commit: staged snapshot cleanup `1a8e4a3a`.
+
+
+## 2026-12-08 continuation — Optimistic caller ByRef revision guard
+
+- Added optional `DispatchReferenceVersion`. A host-backed reference can expose a monotonically increasing revision; the dispatch binder captures it alongside the initial caller value.
+- Before preparing/publishing results, `WriteBack` rechecks every versioned destination. If any revision changed during Invoke, it returns a conflict while the set remains open and before any caller-storage Write callback runs.
+- The portable stub now tracks revisions, and `TestAutomationDispatchReferenceSetRejectsCallerRevisionChangedDuringInvoke` simulates an intervening host-side update, asserting the newer caller value is preserved and no writeback callback is issued.
+- Limitation: this is an optimistic preflight guard, not a cross-location atomic commit or a substitute for host serialization. Hosts that permit concurrent mutation during the short check-to-write window must serialize the invocation or provide a stronger host transaction capability.
+- Commit: implementation `654416d2`, regression test `740f06ce`.
+- Test execution is not verified; no allocated CI runner result is available.
