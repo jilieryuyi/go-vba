@@ -4960,3 +4960,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added table-driven parser regressions for duplicate Else and ordinary Case after Else.
 - Commits: parser validation `45140cd8`; regression tests `927f2e42`.
 - Validation pending; no local Go test run is available. Check CI job logs before attributing any failure to the source.
+
+- Latest continuation correction: after a yielded element assignment succeeds on `Resume`, explicitly call `runRemaining` so enumeration continues. Commit `ca7d05d7`.
