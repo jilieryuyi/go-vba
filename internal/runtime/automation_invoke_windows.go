@@ -38,6 +38,7 @@ type NativeAutomationInvokeResult struct {
 	Value Variant
 	Invoke NativeAutomationInvokeStatus
 	ByRef NativeAutomationByRefSyncStatus
+	Resources AutomationResourceScopeStatus
 }
 
 // InvokeNativeAutomationDispatch retains the legacy return shape.
@@ -52,6 +53,7 @@ func InvokeNativeAutomationDispatchDetailed(dispatch uintptr, call AutomationInv
 	var status NativeAutomationInvokeResult
 	value, err := invokeNativeAutomationDispatch(dispatch, call, scope, &status)
 	status.Value = value
+	status.Resources = scope.Status()
 	return status, err
 }
 
