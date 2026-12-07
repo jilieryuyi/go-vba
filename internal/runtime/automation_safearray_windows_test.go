@@ -1204,3 +1204,58 @@ func TestNativeAutomationSafeArraySerializesConcurrentTemporaryVariantRetries(t 
 		t.Fatalf("successful cleanup repeated: first=%d second=%d", firstCalls, secondCalls)
 	}
 }
+
+
+func TestNativeAutomationSafeArrayLenRecoversBoundsCallbackPanicAndReleasesPin(t *testing.T) {
+	oldDim := safeArrayGetDimCall
+	defer func() { safeArrayGetDimCall = oldDim }()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) {
+		panic(errors.New("injected SafeArrayGetDim panic"))
+	}
+	array := &NativeAutomationSafeArray{pointer: 0x4455}
+	if got := array.Len(); got != 0 {
+		t.Fatalf("Len=%d after bounds callback panic, want 0", got)
+	}
+	array.closeMu.Lock()
+	activeReads, closing := array.activeReads, array.closing
+	array.closeMu.Unlock()
+	if activeReads != 0 || closing {
+		t.Fatalf("read pin leaked after panic: activeReads=%d closing=%v", activeReads, closing)
+	}
+}
+
+func TestNativeAutomationSafeArrayLenAllowsReentrantCloseDuringBoundsRead(t *testing.T) {
+	oldDim, oldLower, oldUpper, oldDestroy := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall, safeArrayDestroyCall = oldDim, oldLower, oldUpper, oldDestroy
+	}()
+	array := &NativeAutomationSafeArray{pointer: 0x5566}
+	destroyCalls := 0
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		if pointer != 0x5566 {
+			t.Fatalf("destroy pointer=%#x, want 0x5566", pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) {
+		if err := array.Close(); !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
+			t.Fatalf("reentrant Close error=%v, want cleanup-in-progress", err)
+		}
+		return 1, 0
+	}
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = -1
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	if got := array.Len(); got != 2 {
+		t.Fatalf("Len=%d, want 2", got)
+	}
+	if destroyCalls != 1 || array.pointer != 0 || !array.closed {
+		t.Fatalf("after reentrant Close: destroyCalls=%d pointer=%#x closed=%v", destroyCalls, array.pointer, array.closed)
+	}
+}
