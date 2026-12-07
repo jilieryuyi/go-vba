@@ -2174,3 +2174,22 @@ func TestHostAutomationErrorHandlerErrClearRetainsLastErrorDescription(t *testin
 		}
 	}
 }
+
+
+func TestHostAutomationErrorHandlerFailureDoesNotReenterHandler(t *testing.T) {
+	host := &failingAutomationHostObject{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	source := "On Error GoTo Handler\n" +
+		"obj.Fail\n" +
+		"GoTo Done\n" +
+		"Handler:\n" +
+		"missingInsideHostErrorHandler = 1\n" +
+		"Done:"
+	err := ctx.Execute(parseStatementsForContext(source))
+	if !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("handler failure = %v, want ErrUnknownIdentifier (and no recursive handler entry)", err)
+	}
+}
