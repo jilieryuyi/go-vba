@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Multiple Array branches rollback
+
+- Added `internal/runtime/object_reference_transaction_multi_branch_rollback_test.go` with `TestCloneOwnedObjectReferencesRollsBackAcrossMultipleArrayBranches`.
+- Scenario: outer UDT Alpha; Array element 1 Beta; Array element 2 Gamma then Omega Retain panic; Array element 3 must not be visited. All acquired leases fail first Release.
+- Assertions: original panic is discoverable with `errors.Is`; pending cleanup with `errors.As`; global rollback order Gamma → Beta → Alpha; retry order preserved; repeated retry idempotent.
+- Test commit: `3c1d6aa2599e3ca84d24d14e8e7acb1d4d20527a`; devlog `953f2ff2dc663135d670b86010258234b48a7c97`.
+- No local Go command was run. Prior Actions jobs had no step/log metadata; do not claim compilation or tests passed.
+- Next: extend to multiple nested arrays and mixed returned errors/panics across separate branches; audit partial construction and concurrent cleanup retry; obtain an actual runner for focused/full/race/vet and Windows Automation.
+
+---
+
 ## 2026-12-08 continuation — nested Array/UDT transaction rollback
 
 - Added `TestCloneOwnedObjectReferencesRollsBackNestedArrayUDTInReverseAcquisitionOrder` in `internal/runtime/object_reference_transaction_nested_rollback_test.go`.
