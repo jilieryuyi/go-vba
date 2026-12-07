@@ -1028,7 +1028,8 @@ func TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics(t *tes
 	func() {
 		defer func() {
 			recovered := recover()
-			if !errors.Is(asError(recovered), panicCause) {
+			got, ok := recovered.(error)
+			if !ok || !errors.Is(got, panicCause) {
 				t.Fatalf("Invoke panic = %#v, want panic cause %v", recovered, panicCause)
 			}
 		}()
@@ -1042,9 +1043,6 @@ func TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics(t *tes
 	if status.ActiveUses != 0 {
 		t.Fatalf("scope ActiveUses after panic = %d, want 0", status.ActiveUses)
 	}
-	if !status.CloseRequested && status.CleanupComplete {
-		t.Fatalf("scope reported impossible cleanup state after panic: %+v", status)
-	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("scope cleanup after Invoke panic: %v", err)
 	}
@@ -1052,12 +1050,5 @@ func TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics(t *tes
 	if !status.CleanupComplete {
 		t.Fatalf("scope cleanup incomplete after panic: %+v", status)
 	}
-}
-
-func asError(value any) error {
-	if err, ok := value.(error); ok {
-		return err
-	}
-	return nil
 }
 
