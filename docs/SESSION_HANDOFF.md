@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — Reentrant Write and cross-Cell close callbacks
+
+- Added `TestAutomationOwnedReferenceCellWriteCanReenterDuringRelease` covering a pending owner's Release callback writing a new value into the same Cell. The test asserts bounded completion, the callback's value remains published, version advances exactly once, and the pending cleanup queue is drained.
+- Added `TestAutomationOwnedReferenceCellsCrossCloseReentryCompletes` covering A's Release callback closing B while B's Release callback closes A. The test asserts no deadlock, both cells become closed, no owners/scopes remain pending, and each callback runs once.
+- The implementation under test is the prior `RetryCleanup` drain loop: it drains newly enqueued batches without holding `cell.mu` across external callbacks and preserves failed obligations for later retry.
+- Regression commits: `6afa59e0396b6ff38b34097b0cb27106df2a83a7` (same-cell Write), `f2233f933b5ec61b441cf392cea8994aaacaf11e` (cross-Cell callback cycle).
+- GitHub Actions returned no workflow run for the latest regression commit. Formatting, compilation, focused/full tests, race, vet, and Windows native Automation remain unverified.
+- Next: inspect snapshot completion racing Close and add deterministic tests for active snapshot pin release failure; then run tests on a Go-capable CI runner.
+
+---
+
 ## 2026-12-07 continuation — Drain cleanup queued by reentrant Cell.Close
 
 - Follow-up audit found a lifecycle gap after switching cell cleanup to `TryLock`: a Release callback that re-entered `Cell.Close()` could detach the cell's current owner and enqueue it, while the nested retry returned immediately because the outer pass owned `cleanupMu`. Without another explicit retry, `Close()` could return before that newly queued owner was released.
