@@ -14911,3 +14911,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `for_counter_advance_resume_test.go`: an Integer control variable overflows at the upper bound, the handler repairs it once and resumes the increment, then skips a second overflow. The test asserts the completed body is not replayed by the retry and the loop continuation/handler state is cleared.
 - Commits: `65235b0c` (runtime state transition), `08c10feb` (regression test).
 - CI status for these commits is pending/unknown at the time of this note. No local Go test run is claimed.
+- Test refinement: the regression uses a procedure-local `Dim i As Integer`, not an untyped module Variant, so the upper-bound assignment exercises the actual VBA Integer overflow path. Commit: `eb541777`.
+- CI follow-up: run 12750 (runtime commit), 12751 (initial test commit), and 12752 (status commit) completed with failure; both jobs again expose `steps: null`. Run 12753 for the typed-counter regression test is queued. No successful CI or local test run is claimed.
