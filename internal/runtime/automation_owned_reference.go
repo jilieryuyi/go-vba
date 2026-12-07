@@ -710,6 +710,23 @@ func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOw
 	return err
 }
 
+// enqueueCloneCleanupLocked retains one cleanup obligation per clone error.
+// Clone rollback can be observed through multiple failing aliases or retried
+// while an earlier pass is restoring its queue; pointer identity is the
+// obligation identity, so duplicate entries must never invoke cleanup twice.
+// tx.mu must be held.
+func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupLocked(cloneErr *AutomationCloneError) {
+	if cloneErr == nil || cloneErr.Cleanup == nil {
+		return
+	}
+	for _, existing := range tx.pendingCloneCleanup {
+		if existing == cloneErr {
+			return
+		}
+	}
+	tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
+}
+
 func (tx *AutomationOwnedReferenceTransaction) retainPending(owner *AutomationOwnedValue) {
 	if tx == nil || owner == nil { return }
 	tx.mu.Lock()
@@ -781,7 +798,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			var cloneErr *AutomationCloneError
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
-				tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
+				tx.enqueueCloneCleanupLocked(cloneErr)
 				tx.mu.Unlock()
 			}
 			owners := ownedValueMapValues(cells, next)
@@ -1110,21 +1127,8 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 		}
 	}
 	tx.mergePendingLocked(failed)
-	seenCloneCleanup := make(map[*AutomationCloneError]struct{}, len(tx.pendingCloneCleanup)+len(failedCloneCleanup))
-	for _, pendingCloneErr := range tx.pendingCloneCleanup {
-		if pendingCloneErr != nil {
-			seenCloneCleanup[pendingCloneErr] = struct{}{}
-		}
-	}
 	for _, cloneErr := range failedCloneCleanup {
-		if cloneErr == nil {
-			continue
-		}
-		if _, exists := seenCloneCleanup[cloneErr]; exists {
-			continue
-		}
-		tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
-		seenCloneCleanup[cloneErr] = struct{}{}
+		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
 	complete = len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
 	tx.mu.Unlock()
