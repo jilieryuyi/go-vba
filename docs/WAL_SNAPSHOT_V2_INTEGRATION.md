@@ -71,3 +71,8 @@ The production compact-checkpoint gate remains closed until the Linux and Window
 ## Multi-instance compact checkpoint coverage
 
 Compact checkpoint operations and appends are serialized through the shared process-local path lock. Added regression coverage for a WAL handle opened before another handle compacts: the stale handle must observe the new v2 snapshot before assigning its next sequence. Also added concurrent compact-checkpoint coverage across two open handles. These are committed tests, not yet confirmed by CI execution.
+
+
+## WAL path identity and lock coordination
+
+WAL open now resolves existing file symlinks and resolves the parent directory for not-yet-created journals before obtaining the process-local path lock. This prevents two handles opened through different symlinked directory aliases from bypassing the same in-process serialization boundary. The WAL-backed operation-registry adapter also keys its read/modify/write lock from the resolved WAL path. This remains process-local coordination; cross-process writers are not supported.
