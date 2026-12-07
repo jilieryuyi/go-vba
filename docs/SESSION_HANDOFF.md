@@ -5,7 +5,7 @@
 - Error-number precedence: non-zero wCode is authoritative; otherwise scode is mapped; if scode is absent, the original Invoke HRESULT is mapped. Raw puArgErr remains in COM rgvarg order and is deliberately not guessed into formal VBA argument order.
 - Added interpreter tests for scode precedence, wCode precedence, Invoke-HRESULT fallback, preserved native metadata, raw puArgErr retention, and visibility through Err.Number / Description / Source / HelpFile / HelpContext. Devlog: `docs/DEVLOG_2026-12-07_EXCEPINFO_ERR_MAPPING.md`.
 - Commits: runtime type `292dde6d`; mapping tests `0e7cc594`; Err integration test `7920cf4e`; devlog `8c966f69`; README index `6748fef0`; formatting follow-ups `70ae361e`, `6236bd0e`, `5a757380`.
-- Verification remains pending. The prior Actions run `47838746691` failed in both jobs with `steps: null` and no job logs; no Go commands were observed. No test pass is claimed. The latest commit had no workflow run returned at inspection time.
+- Verification remains pending. Actions run `47838874625` for this handoff failed in both Go 1.23 and Windows native Automation jobs with `steps: null` and `logs_url: null`; no Go commands were observed. No test pass is claimed.
 - Next: wire the Windows native IDispatch event sink's EXCEPINFO and puArgErr outputs into `NewAutomationExceptionHostError`, then exercise the full native Invoke -> host adapter -> interpreter Err path on Windows. Keep callback panics and callback-scoped ByRef lifetime rules intact.
 
 ---
