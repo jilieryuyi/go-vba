@@ -14881,3 +14881,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - CI run `47750175395` (run 12737, for the regression-test commit) completed with failure; the diagnostic log endpoint has previously returned `BlobNotFound`. The final Do-loop integration commit has no workflow run visible yet. Compilation and tests remain unverified; no pass is claimed.
 
 - Follow-up CI run `47750222512` (run 12738, for the final Do-loop integration commit `c520e87e`) also completed with failure. Both jobs report `steps: null`; the available GitHub job-log endpoint returns `BlobNotFound`. The CI failure remains unclassified, not evidence that these specific tests failed.
+
+
+## 2026-12-07 — preserve suspended outer loop continuations
+
+- Fixed a continuation-stack loss case in `pushLoopContinuation`: when an inner loop continuation returned an error without re-arming itself, the suspended outer loop continuation was previously discarded. This could leave an outer loop unable to resume after an inner loop fault was handled by the procedure's error handler.
+- The outer continuation is now re-queued in all inner-error cases. If the inner callback re-armed a new continuation, that new callback remains ahead of the suspended outer callback; otherwise the outer callback is retained directly.
+- Added `loop_continuation_stack_test.go` covering both cases: retention when the inner callback does not re-arm, and execution order when it does re-arm.
+- Commits: `3427e9c7` (runtime fix), `cea080b8` (regression tests).
+- CI and local Go test results have not yet been verified for this change.
