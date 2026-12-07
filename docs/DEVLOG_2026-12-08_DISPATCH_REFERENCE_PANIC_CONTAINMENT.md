@@ -12,8 +12,9 @@ The error preserves an error-valued panic payload through `Unwrap`, so callers c
 
 - `TestBindAutomationDispatchReferencesContainsReadCallbackPanic`
 - `TestAutomationDispatchReferenceSetCompensatesWriteCallbackPanic`
+- `TestAutomationDispatchReferenceSetRetryCompensationContainsWritePanic`
 
-The write-panic test deliberately mutates caller storage before panicking and verifies compensation restores both the current and earlier destinations.
+The write-panic tests deliberately mutate caller storage before panicking and verify compensation restores the current and earlier destinations. A separate retry test verifies that a panic during compensation is retained as a pending obligation and can be retried after the callback recovers.
 
 ## Validation
 
