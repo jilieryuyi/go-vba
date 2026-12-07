@@ -100,6 +100,7 @@ func TestAutomationOwnedByRefValidationRetainsSnapshotReleaseFailure(t *testing.
 	if len(cell.pending) != 0 {
 		t.Fatalf("pending cleanup owners after retry = %d, want 0", len(cell.pending))
 	}
+	source.failClose = false
 	if err := cell.Close(); err != nil {
 		t.Fatalf("close reference cell: %v", err)
 	}
