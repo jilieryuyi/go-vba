@@ -62,3 +62,8 @@ Added a deterministic regression test that blocks the old owner's Release callba
 ### Rejected Write cleanup after cell teardown
 
 Extended the late-cleanup fix to both Write rejection paths. A Write can finish cloning its candidate after the cell has already closed, or can discover a declared-VARTYPE mismatch while teardown races with candidate release. In either case, a failed candidate Release is now retained and, when the cell is already closed, immediately passed through the serialized RetryCleanup path. This prevents rejected candidate owners from being stranded after Close has returned. Added a deterministic test for a Write attempted against an already-closed cell whose candidate Release fails once; the test verifies the immediate retry and empty pending queues.
+
+
+### StageBatch partial-construction cleanup regression coverage
+
+Added a regression test for a multi-cell StageBatch where the first candidate owner is successfully cloned but a later member fails construction. The earlier clone is configured to fail its first Release attempt. The test verifies that the batch publishes no staged entries, the failed cleanup obligation is retained in the transaction pending queue, RetryCleanup releases it on the next attempt, and both cells retain their original begin-time values. This exercises the all-or-nothing staging guarantee together with cleanup recovery for partially constructed batches.
