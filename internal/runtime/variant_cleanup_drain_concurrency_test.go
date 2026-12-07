@@ -2,9 +2,9 @@ package runtime
 
 import (
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
-	"strings"
 	"testing"
 	"time"
 )
