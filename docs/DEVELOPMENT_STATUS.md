@@ -14798,3 +14798,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added explicit ownership comments to `cloneWithReceiverStack` and `withWithContext`: value-storage cloning is not object-reference ownership, and ownership transfer must be implemented at the continuation-frame boundary.
 - Commits: `861ccc2f` (premature change), `ab2c8969` (test), `a34dfe00` and `4fcc9982` (reverted), `aa1ad888` (ownership contract comments).
 - No new runtime behavior is claimed from this audit. CI/local Go tests remain unavailable.
+
+
+## 2026-12-07 — nested UDT recovery snapshot coverage
+
+- Extended `TestResumeExecutionStateCloneOwnsMutableRecoveryStorage` to include a UDT With receiver containing a nested array.
+- The test mutates the source UDT's nested array after cloning the recovery state and asserts that the cloned recovery receiver retains its original value.
+- This specifically verifies the recursive Variant clone boundary for UDT → Array storage in suspended With state. It does not claim COM AddRef/Release ownership transfer; Host references remain governed by their owning Environment/frame.
+- Commit: `a73df35b`.
+- Validation: GitHub Actions run `47747881282` completed with failure; job logs are not currently retrievable. No local Go toolchain/test execution was available, so test pass status is unverified.
