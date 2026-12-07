@@ -274,3 +274,33 @@ func TestProcedureArgumentBindingSupportsPositionalThenNamedAndOmittedOptional(t
 		t.Fatalf("argument expressions evaluated %d times, want 3", got)
 	}
 }
+
+func TestMutatedByValArrayMarkerIsRejectedBeforeArgumentEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	next := procedure("NextValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+		"sequence = sequence + 1\nNextValue = sequence")
+	accept := procedure("Accept", ast.SubProcedure, []*ast.Parameter{{
+		Name: "values", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+	}}, nil, "")
+	module := &ast.Module{Declarations: []ast.Declaration{next, accept}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a stale/mutated declaration after registration. The call planner
+	// must enforce the same array restriction before evaluating any argument.
+	accept.Parameters[0].IsArray = true
+	if _, err := ctx.Evaluate(parseExpressionForContext("Accept(NextValue())")); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("call error = %v, want ErrUnsupportedArgument", err)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := sequence.Int64(); got != 0 {
+		t.Fatalf("argument side effect ran before invalid signature was rejected: sequence = %d, want 0", got)
+	}
+}
