@@ -32,7 +32,7 @@ Added `TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose`:
 - Invoke decoder lease reuse: `44fab3f1bb16c6f7478ff0a6e123174b3165eb40`.
 - SAFEARRAY decoder lease reuse: `5a28590bb6e247c566dd7a51ab26ac0b7c885027`.
 - Regression: `26f3766694cd2c4ad94e0c78386623fe4087cd6d`.
-- Test cleanup refinement: `7598dec16d4159a3f8a94164a98c42d2cdea16e4`.
+- Test cleanup refinement: `7598dec16d4159a3f8a94164a98c42d2cdea16e4`; Close synchronization correction: `0e9a14c1d20677d2a5e6992aed038b7eda1b68a9`.
 
 ## Verification
 
