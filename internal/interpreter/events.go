@@ -404,7 +404,11 @@ func (o *classInstance) snapshotEventHandlers(eventName string) []EventHandler {
 func invokeEventHandler(handler EventHandler, arguments []runtime.Variant) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("event handler panic: %v", recovered)
+			if panicErr, ok := recovered.(error); ok {
+				err = fmt.Errorf("event handler panic: %w", panicErr)
+			} else {
+				err = fmt.Errorf("event handler panic: %v", recovered)
+			}
 		}
 	}()
 	return handler(arguments)
