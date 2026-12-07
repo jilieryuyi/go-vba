@@ -12,7 +12,7 @@ Complete the ownership-container exclusion matrix for array elements, UDT fields
   - Object-variable assignment through `SetObjectReference`.
 - Each case blocks the replaced object's Release callback, invokes Close while the assignment owns the mutation reservation, and asserts `ErrObjectReferenceReleaseInProgress`.
 - Each case then lets assignment finish and verifies a subsequent Close succeeds.
-- Existing `TestSetArrayAtRejectsMutationWhileOwnedArrayIsClosing` and `TestSetFieldRejectsMutationWhileOwnedUDTIsClosing` continue to cover the inverse direction (assignment rejected while Close owns the container). The new matrix adds the missing object-slot direction and the Close-during-assignment direction for all three container kinds.
+- Existing array and UDT tests cover the inverse direction (assignment rejected while Close owns the container); added the corresponding object-slot case. The new table-driven test covers Close-during-assignment for all three container kinds.
 
 ## Validation
 
