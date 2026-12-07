@@ -5020,3 +5020,12 @@ The UDT ownership invariant is now deterministic across map iteration, teardown,
 - [ ] Obtain CI execution for commit `515e3b25`; verify Go tests, race detector, vet, and Windows Automation.
 - [ ] Add coverage for AddRef/Retain panic (not just returned retain error) after earlier successful acquisitions, and ensure original panic plus rollback cleanup errors remain inspectable.
 - [ ] Audit transaction rollback ordering for nested arrays/UDTs and ownership-lease implementations.
+
+
+## 2026-12-07 continuation — Retain panic rollback
+
+- [x] Cover a panic thrown directly by `RetainObjectReference` after an earlier successful acquisition.
+- [x] Inject a second panic while rollback releases the earlier acquisition.
+- [x] Assert the original Retain panic and `PendingObjectReferenceCleanup` remain discoverable from the propagated panic error.
+- [ ] Obtain CI execution for commits `515e3b25` and `afbcd37a`; verify Go tests, race detector, vet, and Windows Automation.
+- [ ] Continue auditing panic boundaries for nested transaction rollback and leases that return both a non-nil lease and an error.
