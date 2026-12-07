@@ -35,11 +35,13 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 
 - Added `internal/interpreter/resume_next_gosub_callee_failure_test.go` (commit `ec605c20`): a recursive caller enters a GoSub target, invokes a callee whose active handler raises a secondary error, and must Resume Next after that call while preserving the GoSub Return frame, continuing target/caller tails, and retaining the secondary Err metadata. Validation remains unconfirmed.
 
+- Added `internal/interpreter/recursive_resume_next_gosub_callee_with_foreach_test.go` (commits `548ee32f`, `f3722824`): three recursive activations each iterate the same Host-backed collection, enter a `With` scope and activation-local GoSub, then call a callee whose active handler raises a secondary error. Caller `Resume Next` must skip only the failed call, preserve the current enumerator/With receiver/GoSub Return, execute the worker tail, and drain all frame state. Expected aggregate member accumulation is 9 across three activations and two items each. Validation remains unconfirmed.
+
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
 
-1. Obtain a CI run that actually allocates Linux and Windows runners; inspect the new run rather than treating infrastructure failures as test results.
+1. Obtain a CI run that actually allocates Linux and Windows runners. The retry of run `47779368251` also failed before job steps: both jobs completed in about two seconds with `runner_id: 0`, empty `steps`, and no runner names. A later commit currently has no associated push run. Treat this as an Actions dispatch/runner infrastructure problem, not as a Go test result.
 2. Validate atomic `takeRecovery()` ownership under multi-level handler re-entry, including successive secondary Err.Raise propagation across three procedure activations; the regression is committed but still requires a runner-backed test result.
 3. Extend recovery coverage to other statement forms that suspend continuations, including With/property calls and enumerator writeback, without restarting already-active execution state.
 4. Keep Office-specific object models behind the existing Host Adapter boundary; do not rebuild the existing Go Office kernel.
