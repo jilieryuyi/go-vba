@@ -44,3 +44,5 @@ No local Go commands were run. No push workflow run or combined status was retur
 - Corrected the new regression test to inspect the procedure-scoped `resumeState.handlerActive` field only; `EvaluationContext` has no top-level `handlerActive` field.
 - Follow-up runtime commit: `f15853c9fa54a062c21515fc6188dcc5128ff705`; test assertion correction: `2a438c9b35307ca5c1ae960eada4fc471821e11d`.
 - Latest Actions run `47740258501` again failed before steps/logs were available on both Linux and Windows jobs. No code-level test result is available.
+
+- Follow-up continuation correction: when `Resume` successfully retries assignment of a previously yielded element, the continuation now advances through the rest of the enumerator. Without this, the loop could stop after the recovered element. Commit: `ca7d05d7101a89dfd206bd303fe100b16956c3e7`.
