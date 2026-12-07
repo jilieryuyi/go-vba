@@ -79,3 +79,68 @@ func TestErrClearThenLaterHandledErrorReplacesLastErrorDescription(t *testing.T)
 		t.Fatal("On Error Resume Next left the handler active")
 	}
 }
+
+
+// Clearing Err while executing a GoTo handler must not erase the historical
+// Error() description, and Resume Next must consume the handler activation.
+func TestErrClearInsideGoToHandlerPreservesErrorDescriptionAfterResumeNext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"result": runtime.Double(0),
+		"capturedNumber": runtime.Long(-1),
+		"capturedDescription": runtime.String(""),
+		"capturedLastError": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"result = 1 / 0\n" +
+			"capturedNumber = Err.Number\n" +
+			"capturedDescription = Err.Description\n" +
+			"capturedLastError = Error()\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"Err.Clear\n" +
+			"Resume Next\n" +
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute handler Err.Clear sequence: %v", err)
+	}
+
+	for name, want := range map[string]string{
+		"capturedNumber": "0",
+		"capturedDescription": "",
+		"capturedLastError": "Division by zero",
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if name == "capturedDescription" || name == "capturedLastError" {
+			got, valueErr := value.Text()
+			if valueErr != nil || got != want {
+				t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+			}
+			continue
+		}
+		got, valueErr := value.Int64()
+		if valueErr != nil || got != 0 {
+			t.Errorf("%s = %d, %v; want 0", name, got, valueErr)
+		}
+	}
+
+	if ctx.resumeState.handlerActive {
+		t.Fatal("Resume Next left the GoTo handler active")
+	}
+	if ctx.errState.number != 0 || ctx.errState.description != "" {
+		t.Fatalf("Err.Clear was undone after Resume Next: %#v", ctx.errState)
+	}
+	if ctx.errState.lastRaisedDescription != "Division by zero" {
+		t.Fatalf("last raised description = %q, want Division by zero", ctx.errState.lastRaisedDescription)
+	}
+}
