@@ -2,7 +2,10 @@
 
 package runtime
 
-import (\n "testing"\n "unsafe"\n)
+import (
+ "testing"
+ "unsafe"
+)
 
 func TestNativeAutomationTypeLibGUIDString(t *testing.T) {
 	guid := NativeAutomationTypeLibGUID{
