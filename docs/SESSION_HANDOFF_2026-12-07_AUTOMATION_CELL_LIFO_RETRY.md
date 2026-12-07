@@ -9,7 +9,7 @@
 
 ## Verification status
 
-Not verified. Actions run 47776166846 (attempt 2) failed both Go 1.23 and Windows native Automation jobs before any step ran: raw job payloads report `steps: []`, `runner_id: 0`, no runner name, and the run produced no artifacts. The log endpoint returned `BlobNotFound`. This is consistent with runner allocation/infrastructure failure, not evidence of a Go test failure. Do not claim gofmt, compilation, focused tests, full tests, race, vet, or Windows Automation passed.
+Not verified. Actions run `47777263769` also failed both Go 1.23 and Windows native Automation jobs with `steps: null`, `logs_url: null`; fetching both job logs returned GitHub `BlobNotFound`. The earlier run `47776166846` attempt 2 likewise had no executed steps or artifacts. The available evidence points to a failure before usable runner logs were produced, not a diagnosed Go test failure. Do not infer code correctness from these failures. Do not claim gofmt, compilation, focused tests, full tests, race, vet, or Windows Automation passed.
 
 ## Latest interpreter coverage
 
