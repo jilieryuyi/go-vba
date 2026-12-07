@@ -501,7 +501,7 @@ func (array *NativeAutomationSafeArray) elementWithScope(flatIndex int, scope *A
 		readErr := array.releaseRead()
 		return AutomationValue{}, errors.Join(ownErr, readErr)
 	}
-	value, decodeErr := automationValueFromNativeVariantWithScope(&native, cleanupScope)
+	value, decodeErr := automationValueFromNativeVariantWithScopeLease(&native, cleanupScope, false)
 	var clearErr error
 	if localScope {
 		clearErr = cleanupScope.Close()
