@@ -1,3 +1,9 @@
+## Latest CI observation — For Each recovery
+
+- Run `47740476046` has both Go 1.23 jobs failed with no steps or logs. No source compilation or test execution was observed.
+
+---
+
 ## Next handoff — For Each assignment and recovery
 
 - `executeForEachWithGoSubCursor` now preserves the active enumerator for `Next()` recovery and retains a yielded item if control-variable assignment fails.
