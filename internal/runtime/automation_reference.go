@@ -371,7 +371,6 @@ func sortAutomationReferenceCells(cells []*AutomationReferenceCell) {
 	}
 }
 
-
 // AutomationReferenceCallbackPanicError preserves a panic raised by a host
 // implementation of the AutomationReference storage contract.
 type AutomationReferenceCallbackPanicError struct {
