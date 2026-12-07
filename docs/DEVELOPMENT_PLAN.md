@@ -5127,3 +5127,14 @@ Acceptance: rollback order is the exact reverse of successful/partial lease acqu
 - [ ] Extend to multiple nested arrays and mixed error/panic failures in separate branches; execute focused tests, full suite, race detector, vet, and Windows Automation on a functioning runner.
 
 Acceptance: resource rollback is globally LIFO across all visited nested branches; later branches are not evaluated after a panic; every acquired lease remains represented by either successful cleanup or a retryable pending obligation.
+
+
+## 2026-12-08 continuation — Automation clone panic rollback
+
+- [x] Convert provider panics during `CloneAutomationObjectReference` into clone errors without bypassing the acquired-reference rollback path.
+- [x] Preserve error-valued panic identity and retain failed rollback Release operations in `AutomationCloneError.Cleanup` for retry.
+- [x] Cover a panic in a later nested Array element after an earlier successful clone, including failed rollback Release and idempotent retry.
+- [x] Cover Begin-time snapshot pin balancing when the nested native clone panics.
+- [ ] Run focused Automation value/owned-reference tests, full Go suite, race detector, vet, and Windows Automation on a functioning runner.
+
+Acceptance: a panic from a provider must not bypass rollback of references already acquired by the traversal or leave a Begin-time snapshot pin active; original error-valued panic cause remains discoverable.
