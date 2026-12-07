@@ -21,3 +21,12 @@ Added `AutomationOwnedReferenceCell.RetryCleanupStatus() (complete bool, err err
 Regression: `TestAutomationOwnedReferenceCellRetryCleanupStatusReportsReentrantPassIncomplete` forces a nested clone rollback Release failure, retries it, and checks that a callback re-entering the status API sees an incomplete pass while the outer pass eventually reports complete. Commits: `b1674c0d` (API), `c9d214e0` (test), `8c5ef2f4` (conservative completion result).
 
 Validation: the latest test and API Actions runs failed before runner allocation (`runner_id=0`, zero steps). No Go test, race, vet, or Windows native test has been executed by those runs.
+
+
+## Serialize single-owner transaction cleanup with status queries
+
+Fixed a status-observability race in `AutomationOwnedReferenceTransaction.closeOneOwned`. Stage replacement and rejected-stage cleanup previously called `owner.Close()` without acquiring the transaction `cleanupMu`, unlike batch cleanup and `RetryCleanupStatus`. A concurrent status query could therefore acquire the mutex, observe empty pending queues, and report completion while the single-owner Release callback was still running.
+
+Single-owner cleanup now uses `cleanupMu.TryLock`. If another cleanup pass is active (including callback re-entry), it reserves the owner's stable cleanup order and queues the owner under `tx.mu` instead of blocking or invoking Release concurrently. Otherwise it holds the cleanup mutex across the external callback and pending-state update. Added `TestAutomationOwnedReferenceRetryCleanupStatusObservesStageReplacementRelease`, which blocks a superseded staged owner's Release and asserts the status query reports incomplete until the callback returns.
+
+Commits: `e6db7acd` (fix), `f31bac87` (regression test). CI validation is pending; runner allocation failures have prevented the recent Go and Windows jobs from executing.
