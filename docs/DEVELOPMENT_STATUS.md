@@ -14955,3 +14955,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - If callbacks register new obligations during teardown, Close leaves the context sealed but retryable and returns an error rather than marking it closed with pending resources.
 - Added `TestEvaluationContextClosePreservesCleanupRegisteredByCleanupCallbacks`, which verifies all three queues preserve newly transferred work and a second Close drains it in deterministic category order.
 - Implementation commit: `4dc1c1bc`; regression test commit: `67ea693b`. Validation pending; no local test or successful CI run is claimed.
+
+
+## 2026-12-07 — Extend teardown queue isolation to retained runtime values
+
+- Follow-up inspection found the same slice-reuse hazard in the remaining retry queues: failed AddRef clone transactions, temporary Host Variants, procedure activation environments, and persistent l-value snapshots.
+- Updated all four queues to detach the active batch before invoking Release/Close/Retry operations, then re-attach only failed entries. Re-entrant cleanup can no longer overwrite the active batch.
+- Expanded the final retryability guard so newly registered obligations in any of the seven cleanup queues prevent the context from being marked closed.
+- Implementation commit: `c88ce385`. Validation remains pending; CI execution must be confirmed from actual job steps before claiming success.
