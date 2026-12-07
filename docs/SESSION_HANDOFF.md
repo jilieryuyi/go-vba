@@ -1,3 +1,13 @@
+## Latest continuation — stale ByRef dispatch cleanup field
+
+- Fixed a Windows/amd64 compile-time stale identifier in `NativeAutomationByRefArgument.Close`: the cleanup path referenced removed field `initialDispatch`, while the current struct stores `initialDispatchPointer uintptr`.
+- Removed the obsolete preserve-wrapper parameter from `closeNativeAutomationDispatchValue`. The pending dispatch value is an independently adopted wrapper; `initialDispatchPointer` remains used by `readNative` to distinguish the initial native pointer from COM replacements.
+- Production commit: `92cf326a687efbc87686e6e27360f957cc02e55d`; devlog: `docs/DEVLOG_2026-12-08_BYREF_DISPATCH_CLEANUP_FIELD_FIX.md`.
+- No Go command was run. Windows/amd64 compilation and tests remain unverified; prior runner allocation failures do not establish a successful build.
+- Next: get a real Windows/amd64 compile and continue auditing ByRef interface AddRef -> native storage -> read/adopt -> cell publication -> caller writeback -> cleanup retry.
+
+---
+
 ## Latest continuation — nested Automation scope lease reuse
 
 - Fixed nested native VARIANT decoding so callers that already hold an outer scope lease do not attempt a second `BeginUse()` after concurrent `Close()` has started.
