@@ -40,6 +40,7 @@ type NativeAutomationVariantArg struct {
 	layout      nativeVARIANTARGLayout
 	mu          sync.Mutex
 	initialized bool
+	closing     bool
 }
 
 // BuildNativeAutomationVariantArg converts a validated scalar, BSTR, or native COM reference.
@@ -171,27 +172,38 @@ func (value *NativeAutomationVariantArg) Clear() error {
 		return nil
 	}
 	value.mu.Lock()
-	defer value.mu.Unlock()
 	if !value.initialized {
+		value.mu.Unlock()
 		return nil
 	}
+	if value.closing {
+		value.mu.Unlock()
+		return ErrAutomationResourceCleanupInProgress
+	}
+	value.closing = true
+	value.mu.Unlock()
+
+	var clearErr error
 	if err := procVariantClear.Find(); err != nil {
-		return err
+		clearErr = err
+	} else {
+		var hr uintptr
+		clearErr = runNativeAutomationCallback("VariantClear", func() error {
+			hr = variantClearCall(uintptr(unsafe.Pointer(&value.layout)))
+			if int32(uint32(hr)) < 0 {
+				return fmt.Errorf("VariantClear failed with HRESULT %#x", uint32(hr))
+			}
+			return nil
+		})
 	}
-	var hr uintptr
-	clearErr := runNativeAutomationCallback("VariantClear", func() error {
-		hr = variantClearCall(uintptr(unsafe.Pointer(&value.layout)))
-		if int32(uint32(hr)) < 0 {
-			return fmt.Errorf("VariantClear failed with HRESULT %#x", uint32(hr))
-		}
-		return nil
-	})
 	runtime.KeepAlive(value)
-	if clearErr != nil {
-		return clearErr
+	value.mu.Lock()
+	if clearErr == nil {
+		value.initialized = false
 	}
-	value.initialized = false
-	return nil
+	value.closing = false
+	value.mu.Unlock()
+	return clearErr
 }
 
 // NativeAutomationVariantArgBuffer owns a contiguous rgvarg-compatible array.
@@ -200,6 +212,7 @@ type NativeAutomationVariantArgBuffer struct {
 	elementInitialized []bool
 	mu                sync.Mutex
 	initialized       bool
+	closing           bool
 }
 
 // BuildNativeAutomationVariantArgBuffer creates a contiguous native argument
@@ -275,36 +288,52 @@ func (buffer *NativeAutomationVariantArgBuffer) Clear() error {
 		return nil
 	}
 	buffer.mu.Lock()
-	defer buffer.mu.Unlock()
 	if !buffer.initialized {
+		buffer.mu.Unlock()
 		return nil
 	}
-	if err := procVariantClear.Find(); err != nil {
-		return err
+	if buffer.closing {
+		buffer.mu.Unlock()
+		return ErrAutomationResourceCleanupInProgress
 	}
+	buffer.closing = true
+	buffer.mu.Unlock()
+
 	var result error
-	for i := len(buffer.layouts) - 1; i >= 0; i-- {
-		if !buffer.elementInitialized[i] {
-			continue
-		}
-		var hr uintptr
-		clearErr := runNativeAutomationCallback(fmt.Sprintf("VariantClear argument %d", i), func() error {
-			hr = variantClearCall(uintptr(unsafe.Pointer(&buffer.layouts[i])))
-			if int32(uint32(hr)) < 0 {
-				return fmt.Errorf("VariantClear argument %d failed with HRESULT %#x", i, uint32(hr))
+	if err := procVariantClear.Find(); err != nil {
+		result = err
+	} else {
+		for i := len(buffer.layouts) - 1; i >= 0; i-- {
+			buffer.mu.Lock()
+			initialized := buffer.elementInitialized[i]
+			buffer.mu.Unlock()
+			if !initialized {
+				continue
 			}
-			return nil
-		})
-		runtime.KeepAlive(buffer)
-		if clearErr != nil {
-			result = errors.Join(result, clearErr)
-			continue
+			var hr uintptr
+			clearErr := runNativeAutomationCallback(fmt.Sprintf("VariantClear argument %d", i), func() error {
+				hr = variantClearCall(uintptr(unsafe.Pointer(&buffer.layouts[i])))
+				if int32(uint32(hr)) < 0 {
+					return fmt.Errorf("VariantClear argument %d failed with HRESULT %#x", i, uint32(hr))
+				}
+				return nil
+			})
+			runtime.KeepAlive(buffer)
+			if clearErr != nil {
+				result = errors.Join(result, clearErr)
+				continue
+			}
+			buffer.mu.Lock()
+			buffer.elementInitialized[i] = false
+			buffer.mu.Unlock()
 		}
-		buffer.elementInitialized[i] = false
 	}
+	buffer.mu.Lock()
 	if result == nil {
 		buffer.initialized = false
 	}
+	buffer.closing = false
+	buffer.mu.Unlock()
 	return result
 }
 
