@@ -74,6 +74,8 @@ func ValidateHostArgumentTransactionRegistryWALTail(
 	last := make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryWALBaselineRecord, len(baseline.Records))
 	seenSequences := make(map[uint64]struct{}, len(baseline.Records))
 	var maxSequence uint64
+	var previousKey hostArgumentTransactionRegistryWALBaselineKey
+	hasPreviousKey := false
 	for _, item := range baseline.Records {
 		if item.LastSequence == 0 || item.LastSequence > baseline.LastSequence {
 			return fmt.Errorf("%w: baseline record sequence is outside checkpoint boundary", ErrHostArgumentTransactionWALCorrupt)
@@ -95,19 +97,12 @@ func ValidateHostArgumentTransactionRegistryWALTail(
 		if _, exists := last[key]; exists {
 			return fmt.Errorf("%w: duplicate operation in WAL baseline", ErrHostArgumentTransactionWALCorrupt)
 		}
-		if len(last) > 0 {
-			previousDomain := ""
-			var previousID HostArgumentTransactionOperationID
-			for previous := range last {
-				if previousDomain == "" || previous.domain > previousDomain ||
-					(previous.domain == previousDomain && previous.id > previousID) {
-					previousDomain, previousID = previous.domain, previous.id
-				}
-			}
-			if key.domain < previousDomain || (key.domain == previousDomain && key.id < previousID) {
-				return fmt.Errorf("%w: WAL baseline records are not in canonical order", ErrHostArgumentTransactionWALCorrupt)
-			}
+		if hasPreviousKey && (key.domain < previousKey.domain ||
+			(key.domain == previousKey.domain && key.id <= previousKey.id)) {
+			return fmt.Errorf("%w: WAL baseline records are not in canonical order", ErrHostArgumentTransactionWALCorrupt)
 		}
+		previousKey = key
+		hasPreviousKey = true
 		last[key] = item
 	}
 	if maxSequence != baseline.LastSequence {
