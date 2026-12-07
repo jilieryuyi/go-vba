@@ -20,3 +20,9 @@ This increment adds regression tests only; no interpreter implementation was mod
 ## Verification
 
 The repository CI workflow is configured for Linux formatting, tests, race detection and vet, plus Windows tests. No local Go toolchain is available in this session and no Actions run has yet been confirmed for these commits. All new tests remain unverified until the runner reports results.
+
+## CI follow-up
+
+- Push workflow run `47739068504` was created for the documentation commit and failed on both Linux and Windows jobs before any job steps were reported (`steps: []`, no runner assigned, no downloadable job logs).
+- Re-ran failed jobs (attempt 2); the run failed again with no steps. This is an Actions runner/job-start failure, not evidence that Go tests failed or passed.
+- The code and formatting checks therefore remain unverified. Follow up by restoring Actions runner availability and rerunning CI.
