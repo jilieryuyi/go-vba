@@ -112,3 +112,11 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - Added `internal/runtime/automation_owned_reference_conflict_determinism_test.go` (commit `9b368c56`): two simultaneously conflicting cells, supplied in reverse order, must always report the lexicographically first identity.
 - Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_CONFLICT_DETERMINISM.md`.
 - This is an observable determinism fix; it does not change transaction conflict or rollback semantics.
+
+## Latest concurrent read/write coherence coverage
+
+- Added `internal/runtime/automation_owned_reference_concurrent_read_write_test.go` (commit `667a8461`).
+- One writer performs 500 sequential value/version publications while four readers repeatedly capture independent snapshots. Each snapshot must contain a value equal to its captured version, proving the value and version belong to the same publication.
+- The test closes every read snapshot and verifies the final value/version pair.
+- Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_READ_WRITE_COHERENCE.md`.
+- Test execution remains unverified until CI obtains a runner and executes Go steps.
