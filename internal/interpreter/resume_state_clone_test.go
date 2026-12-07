@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -103,5 +104,78 @@ func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 	}
 	if !clone.resumeNext || clone.errorLabel != "Handler" || !clone.handlerActive || clone.index != 7 {
 		t.Fatalf("scalar recovery policy was not preserved: %+v", clone)
+	}
+}
+
+
+func TestResumeContinuationErrorCloneOwnsRecoverySnapshots(t *testing.T) {
+	cause := errors.New("nested execution failed")
+	remaining := ast.Statement(&ast.LabelStatement{Name: "Remaining"})
+	retry := ast.Statement(&ast.LabelStatement{Name: "Retry"})
+	cell := &variable{}
+	udt := runtime.UserDefinedValue("ContinuationRecord", map[string]runtime.Variant{
+		"Values": runtime.Array([]runtime.Variant{runtime.Long(7)}),
+	})
+	original := &resumeContinuationError{
+		cause:     cause,
+		line:      23,
+		remaining: []ast.Statement{remaining},
+		retry:     []ast.Statement{retry},
+		goSubFrames: []goSubReturnFrame{{
+			statements: []ast.Statement{remaining, retry},
+			labels:     map[string]int{"worker": 1},
+			pc:         2,
+		}},
+		withStack:     []runtime.Variant{udt},
+		withCellStack: []*variable{cell},
+	}
+
+	clone := original.clone()
+	if clone == original || clone.cause != cause || clone.line != 23 {
+		t.Fatal("continuation clone did not preserve identity-independent metadata")
+	}
+	original.remaining[0] = &ast.LabelStatement{Name: "Mutated"}
+	original.retry[0] = &ast.LabelStatement{Name: "MutatedRetry"}
+	original.goSubFrames[0].statements[0] = &ast.LabelStatement{Name: "MutatedFrame"}
+	original.goSubFrames[0].labels["worker"] = 99
+	original.goSubFrames[0].pc = 99
+	original.withCellStack[0] = &variable{}
+	values, err := original.withStack[0].Field("Values")
+	if err != nil {
+		t.Fatalf("read original UDT field: %v", err)
+	}
+	if err := values.SetArrayAt([]int64{0}, runtime.Long(70)); err != nil {
+		t.Fatalf("mutate original nested array: %v", err)
+	}
+	if err := original.withStack[0].SetField("Values", values); err != nil {
+		t.Fatalf("write original UDT field: %v", err)
+	}
+
+	if got := clone.remaining[0].(*ast.LabelStatement).Name; got != "Remaining" {
+		t.Errorf("remaining continuation changed to %q", got)
+	}
+	if got := clone.retry[0].(*ast.LabelStatement).Name; got != "Retry" {
+		t.Errorf("retry continuation changed to %q", got)
+	}
+	if got := clone.goSubFrames[0].statements[0].(*ast.LabelStatement).Name; got != "Remaining" {
+		t.Errorf("GoSub frame statement changed to %q", got)
+	}
+	if clone.goSubFrames[0].labels["worker"] != 1 || clone.goSubFrames[0].pc != 2 {
+		t.Errorf("GoSub frame changed: labels=%v pc=%d", clone.goSubFrames[0].labels, clone.goSubFrames[0].pc)
+	}
+	clonedValues, err := clone.withStack[0].Field("Values")
+	if err != nil {
+		t.Fatalf("read cloned UDT field: %v", err)
+	}
+	if got, err := clonedValues.ArrayAt([]int64{0}); err != nil {
+		t.Fatalf("read cloned nested array: %v", err)
+	} else if number, numberErr := got.Int64(); numberErr != nil || number != 7 {
+		t.Errorf("cloned nested array changed to %v, %v", got, numberErr)
+	}
+	if clone.withCellStack[0] != cell {
+		t.Fatal("continuation clone changed its With cell reference")
+	}
+	if !errors.Is(clone, cause) {
+		t.Fatal("continuation clone lost its wrapped cause")
 	}
 }
