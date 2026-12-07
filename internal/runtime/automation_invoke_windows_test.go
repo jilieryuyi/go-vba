@@ -251,7 +251,7 @@ func TestCompleteNativeEXCEPINFOFailedDeferredFillRemainsCleanupOwned(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if copied.Source != "fixture.source" || copied.Description != "deferred failure" || copied.HelpFile != "fixture.chm" || copied.Code != 17 || copied.SCODE != -2147352567 {
+	if copied.Source != "fixture.source" || copied.Description != "deferred failure" || copied.HelpFile != "fixture.chm" || copied.WCode != 17 || copied.SCODE != -2147352567 {
 		t.Fatalf("copied deferred EXCEPINFO = %#v", copied)
 	}
 	if err := scope.Close(); err != nil {
