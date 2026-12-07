@@ -5800,3 +5800,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `81b579a0`; plan update: `73bb325c`.
 - No local Go toolchain was run. CI verification remains pending; do not treat this regression as passing until a runner executes the test.
 - Next: inspect the workflow job steps/logs and diagnostics artifacts for the recent failing run; then address the actual CI failure rather than inferring it from empty job metadata.
+
+
+## 2026-12-08 continuation — Actions runner allocation diagnosis
+
+- Inspected workflow run `47895182614` through the direct Jobs API rather than relying only on the summary wrapper.
+- Both Linux and Windows jobs completed in about one second with empty `steps`, `runner_id: 0`, and no runner name; the run has no artifacts.
+- Re-ran failed jobs. Attempt 2 reproduced the same no-runner condition.
+- This indicates the jobs did not reach an execution runner. It does not establish a source-code failure or test failure.
+- Diagnostic record commit: `20345d06`.
+- Next: keep verification explicitly open; investigate repository Actions/runner availability separately, and do not make code changes based solely on this infrastructure-level failure.
