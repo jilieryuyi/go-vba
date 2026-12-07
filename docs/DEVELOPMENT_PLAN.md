@@ -1,3 +1,10 @@
+## 2026-12-07 — Owned reference cell cleanup reentrancy
+
+- [x] Remove same-cell `RetryCleanup` self-deadlock from external Release callback re-entry by using non-blocking cleanup ownership.
+- [x] Add a bounded regression test proving callback re-entry and outer cleanup completion.
+- [ ] Audit every cell cleanup entry point for callbacks under locks and test Write/Close/RetryCleanup interleavings.
+- [ ] Execute focused, full, race, vet, and Windows native Automation suites on actual runners.
+
 - [x] Add deterministic reentrant cleanup enqueue coverage for `RetryCleanupStatus`; assert incomplete first pass and complete second pass.
 - [ ] Execute the cleanup/transaction regression group plus `go test ./...`, `go test -race ./...`, and `go vet ./...` on actual Linux and Windows runners.
 
