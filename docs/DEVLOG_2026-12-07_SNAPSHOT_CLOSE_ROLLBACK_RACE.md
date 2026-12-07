@@ -47,3 +47,10 @@ Test commit: `7eb95b3158f60925cf72c30cf4690e6e8e2630b0`. CI failed jobs were re-
 The ownership audit found a real reentrancy hole in `Environment.Close`: unlike the EvaluationContext and Automation owner teardown guards, it marked the scope closed but did not mark teardown in progress. A host Release callback could recursively enter Close and revisit the same variable ownership graph. Added an explicit in-progress state and deterministic `ErrEnvironmentClosing` rejection for recursive entry. Later calls remain allowed after the outer pass exits, preserving retry after partial Release failures.
 
 Regression `TestEnvironmentCloseRejectsReentrantCloseFromReleaseCallback` checks the nested sentinel, exactly-once Release, final lifecycle flags, and idempotent subsequent Close. Commits: `a32aeb0dd8acb9239108d4214491cb2624858269`, `365fe73f6cedda123f581ef49e004841499a62a3`.
+
+
+## Class reference lease concurrent Close — 2026-12-07
+
+A concurrency audit found that `classInstanceReferenceLease.Close` released its mutex after committing the reference decrement but before calling `classInstance.dispose`. A second goroutine calling Close on the same lease could observe the committed decrement and enter dispose concurrently. Added a per-lease `closing` guard and exported `ErrClassInstanceReleaseInProgress`; the mutex is not held while running lifecycle callbacks or field cleanup, avoiding callback deadlocks. Failed disposal clears the in-progress marker while preserving the one-time decrement, so a later call can retry; successful release remains idempotent.
+
+Regression: `internal/interpreter/class_instance_reference_lease_concurrency_test.go` blocks an owned object's Release, races a second Close, checks the sentinel and exactly-once Release, then verifies final state and idempotence. Production commit: `ee27f8b7e7011de77c005a6b444e8e53ed1953dd`; test commit: `13e8ecfceb22621ea1ba5286d53b03f779e4d6ed`. CI execution not yet verified; no Go test pass claimed.
