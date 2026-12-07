@@ -2691,17 +2691,23 @@ func (o *classInstance) finishDispose() error {
 		return nil
 	}
 	o.referenceMu.Lock()
-	ownsGuard := !o.disposing
-	if ownsGuard {
-		o.disposing = true
+	if o.disposing {
+		o.referenceMu.Unlock()
+		return ErrClassInstanceDisposalInProgress
 	}
+	o.disposing = true
 	o.referenceMu.Unlock()
-	if ownsGuard {
-		defer func() {
-			o.referenceMu.Lock()
-			o.disposing = false
-			o.referenceMu.Unlock()
-		}()
+	defer func() {
+		o.referenceMu.Lock()
+		o.disposing = false
+		o.referenceMu.Unlock()
+	}()
+	return o.finishDisposeUnderGuard()
+}
+
+func (o *classInstance) finishDisposeUnderGuard() error {
+	if o == nil {
+		return nil
 	}
 	o.terminating = false
 	o.detachWithEvents()
@@ -2779,7 +2785,7 @@ func (o *classInstance) dispose() error {
 	alreadyDisposed := o.disposed
 	o.referenceMu.Unlock()
 	if alreadyDisposed {
-		return o.finishDispose()
+		return o.finishDisposeUnderGuard()
 	}
 	var terminationErr error
 	if o.initialized && !o.terminationDone {
@@ -2802,7 +2808,7 @@ func (o *classInstance) dispose() error {
 			}
 		}
 	}
-	cleanupErr := o.finishDispose()
+	cleanupErr := o.finishDisposeUnderGuard()
 	if terminationErr != nil {
 		terminationErr = fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, terminationErr)
 	}
