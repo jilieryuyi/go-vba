@@ -25,11 +25,12 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - Refactored procedure-level Resume dispatch to transfer all one-shot recovery fields with `resumeExecutionState.takeRecovery()` (`f6ba185b`, `c79f97f0`) and added an ownership/policy regression test (`a17886aa`).
 - Added `internal/interpreter/err_clear_recovery_lifecycle_test.go` (commits `c14215fb`, `194319fb`): verifies Err.Clear versus Error() last-raised state, replacement by a later handled error, and clearing Err inside an active GoTo handler before Resume Next.
 - Added `internal/interpreter/error_handler_reentry_test.go` (commit `b855f056`): verifies an error raised inside an already-active GoTo handler propagates as the secondary error, does not recursively re-enter that handler, and prevents later handler statements from running.
+- Added `internal/interpreter/nested_handler_secondary_raise_test.go` (commit `2013af08`): verifies an explicit Err.Raise inside a callee's active handler unwinds to the caller handler with secondary Number/Source/Description and Error() metadata intact; caller Resume Next skips the failed call and resumes after it.
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
 
 1. Obtain a CI run that actually allocates Linux and Windows runners; inspect the new run rather than treating infrastructure failures as test results.
-2. Validate atomic `takeRecovery()` ownership under nested handler re-entry; the active-handler secondary-error regression is committed but still requires a runner-backed test result.
+2. Validate atomic `takeRecovery()` ownership under nested handler re-entry, including explicit secondary Err.Raise across callee/caller frames; the regression is committed but still requires a runner-backed test result.
 3. Extend recovery coverage to other statement forms that suspend continuations, including With/property calls and enumerator writeback, without restarting already-active execution state.
 4. Keep Office-specific object models behind the existing Host Adapter boundary; do not rebuild the existing Go Office kernel.
