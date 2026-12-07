@@ -216,13 +216,45 @@ func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatc
 	return fmt.Errorf("%w; compensation failures: %w", cause, errors.Join(rollbackErrors...))
 }
 
+// DispatchReferenceCallbackPanicError preserves a panic raised by optional
+// DispatchReference identity or lifecycle callbacks.
+type DispatchReferenceCallbackPanicError struct {
+	Operation string
+	Value any
+}
+
+func (err *DispatchReferenceCallbackPanicError) Error() string {
+	if err == nil {
+		return "DispatchReference callback panicked"
+	}
+	if err.Operation == "" {
+		return fmt.Sprintf("DispatchReference callback panicked: %v", err.Value)
+	}
+	return fmt.Sprintf("%s panicked: %v", err.Operation, err.Value)
+}
+
+func (err *DispatchReferenceCallbackPanicError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	cause, _ := err.Value.(error)
+	return cause
+}
+
 func dispatchReferenceIdentity(reference DispatchReference) (identity any, err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
 			identity = nil
-			err = fmt.Errorf("DispatchReference identity callback panicked: %v", recovered)
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference identity callback", Value: recover()}
 		}
 	}()
+	identity, err = dispatchReferenceIdentityWithoutPanic(reference)
+	completed = true
+	return identity, err
+}
+
+func dispatchReferenceIdentityWithoutPanic(reference DispatchReference) (any, error) {
 	if identified, ok := reference.(DispatchReferenceIdentity); ok {
 		identity := identified.DispatchReferenceIdentity()
 		if identity == nil {
@@ -267,10 +299,13 @@ func validateDispatchReferenceLifecycle(reference DispatchReference) (err error)
 	if !ok {
 		return nil
 	}
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("lifecycle validation panicked: %v", recovered)
+		if !completed {
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference lifecycle validation", Value: recover()}
 		}
 	}()
-	return lifecycle.ValidateDispatchReference()
+	err = lifecycle.ValidateDispatchReference()
+	completed = true
+	return err
 }
