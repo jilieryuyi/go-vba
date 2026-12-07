@@ -39,3 +39,24 @@ func TestValidateHostArgumentTransactionRegistryWALTailRejectsInconsistentBaseli
 		})
 	}
 }
+
+
+func TestValidateHostArgumentTransactionRegistryWALTailRejectsSequenceWraparound(t *testing.T) {
+	baselineRecord := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "baseline-before-sequence-exhaustion")
+	firstTailRecord := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "tail-at-maximum-sequence")
+	wrappedRecord := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "tail-after-sequence-wrap")
+	baseline := HostArgumentTransactionRegistryWALBaseline{
+		LastSequence: ^uint64(0) - 1,
+		Records: []HostArgumentTransactionRegistryWALBaselineRecord{{
+			LastSequence: ^uint64(0) - 1,
+			Record: baselineRecord,
+		}},
+	}
+	tail := []HostArgumentTransactionRegistryWALEntry{
+		{Sequence: ^uint64(0), Record: firstTailRecord},
+		{Sequence: 0, Record: wrappedRecord},
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALTail(baseline, tail); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("sequence wraparound error = %v, want WAL corruption", err)
+	}
+}
