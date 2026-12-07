@@ -8,10 +8,10 @@ Snapshot v2 stores a compact latest-record baseline, a global sequence high-wate
 
 ## Required API boundary
 
-Compact checkpointing is now explicit and opt-in through `CompactCheckpoint()`. The full-history `Checkpoint()` remains v1-only and returns `ErrHostArgumentTransactionWALHistoryUnavailable` after history has been compacted.
+The `CompactCheckpoint()` implementation and recovery path are present, but destructive execution is deliberately gated off by default until Linux and Windows run the recovery tests successfully. The full-history `Checkpoint()` remains v1-only and returns `ErrHostArgumentTransactionWALHistoryUnavailable` after history has been compacted.
 
 - Keep `Checkpoint()` as the history-preserving v1 operation until a separately versioned compatibility decision is made.
-- `CompactCheckpoint()` publishes v2 and truncates only after snapshot publication/directory sync; it can be repeated using the prior baseline plus the retained WAL tail.
+- When its internal validation gate is enabled, `CompactCheckpoint()` publishes v2 and truncates only after snapshot publication/directory sync; it can be repeated using the prior baseline plus retained WAL tail. The gate is currently disabled for normal callers.
 - `Checkpoint()` refuses to serialize a partial tail as if it were a complete v1 history.
 - Expose the compact baseline/high-watermark and the retained WAL tail through explicit APIs.
 - If full history has been compacted, `Entries()` returns `ErrHostArgumentTransactionWALHistoryUnavailable` (not a partial slice that looks complete). `CurrentRecords()` continues to expose the compact projection.
@@ -50,13 +50,13 @@ Before enabling compact checkpointing by default, add tests for:
 - corrupt, stale, rolled-back, same-sequence/different-digest, and truncated snapshots;
 - append and CurrentRecords after reopen from compact baseline plus tail.
 
-No WAL truncation may occur until these cases pass on Linux and Windows. Windows directory-entry durability needs a native implementation if stronger guarantees than the portable Go API can provide.
+The production gate remains closed: no compact WAL truncation is allowed until these cases pass on Linux and Windows. Windows directory-entry durability needs a native implementation if stronger guarantees than the portable Go API can provide.
 
 
 ## Implemented integration slice (2026-12-07)
 
 - `loadWALSnapshot()` dispatches v1 and v2 envelopes. V1 restores complete history; v2 restores the compact baseline and marks history enumeration unavailable.
 - `replayAndRepairTail()` delegates v2 recovery to `replayCompactSnapshotTail()`, which validates the original full overlap or the previous-baseline tail, checks the digest and rebuilt baseline, and then validates any post-baseline append tail.
-- `CompactCheckpoint()` is opt-in. `Entries()` returns the history-unavailable sentinel after compaction, while `CurrentRecords()` and append remain usable.
+- `CompactCheckpoint()` is implemented but fails closed by default with `ErrHostArgumentTransactionWALCompactCheckpointUnverified`. Tests can exercise the internal enabled path; the gate must not be opened for normal use until supported-platform validation succeeds. After compaction, `Entries()` returns the history-unavailable sentinel while `CurrentRecords()` and append remain usable.
 - `Checkpoint()` explicitly refuses to create a v1 snapshot from an incomplete v2 tail.
 - Automated tests were added for first/repeated compaction, reopen, history API semantics, and crash after publishing a repeated compact snapshot but before truncating its prior tail. These tests have not yet executed successfully in CI.
