@@ -28,3 +28,12 @@ Run the focused interpreter test and full Go 1.23 suite on a usable Linux runner
 ## Follow-up correction
 
 Commit `72476e49` corrects the Go test fixture's escaped newline sequences. The test now passes actual line breaks to the VBA source parser. The earlier failed Actions run was triggered by the pre-correction commit and is not evidence about this corrected revision. A fresh workflow run was not yet visible when this record was updated.
+
+
+## Nested GoSub follow-up
+
+The regression's arithmetic expectation was corrected: the first division fails and is skipped by Resume Next; the next two items contribute 2 and 3, yielding 5. The test now also observes `Err.Number` immediately after resumption and expects it to be cleared.
+
+A second test, `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames`, exercises the same recovery from the inner of two nested GoSub targets. It verifies that the inner and outer tails both execute, both Return frames are consumed, the outer loop advances without reacquiring the Host enumerator, and procedure execution state is cleaned up.
+
+Commits: `a71f3034`, `e0292ae7`. CI has not yet surfaced a run for these revisions, so the tests are committed but not reported as passing.
