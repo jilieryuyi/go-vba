@@ -1,0 +1,231 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"errors"
+	"fmt"
+	"runtime"
+	"sync"
+	"syscall"
+	"unsafe"
+)
+
+var (
+	nativeSTAUser32 = syscall.NewLazyDLL("user32.dll")
+	nativeSTAPeekMessage = nativeSTAUser32.NewProc("PeekMessageW")
+	nativeSTATranslateMessage = nativeSTAUser32.NewProc("TranslateMessage")
+	nativeSTADispatchMessage = nativeSTAUser32.NewProc("DispatchMessageW")
+	nativeSTAMsgWaitForMultipleObjectsEx = nativeSTAUser32.NewProc("MsgWaitForMultipleObjectsEx")
+	nativeSTAPostThreadMessage = nativeSTAUser32.NewProc("PostThreadMessageW")
+)
+
+const (
+	nativeSTAWMApp = 0x8000
+	nativeSTAWakeMessage = nativeSTAWMApp + 0x31
+	nativeSTAWMQuit = 0x0012
+	nativeSTAQSAIlInput = 0x04FF
+	nativeSTAMWMOInputAvailable = 0x0004
+	nativeSTAPMRemove = 0x0001
+	nativeSTAwaitObject0 = 0
+	nativeSTAwaitFailed = 0xFFFFFFFF
+)
+
+// nativeSTAMessage matches MSG on Windows/amd64.
+type nativeSTAMessage struct {
+	hwnd uintptr
+	message uint32
+	_padding uint32
+	wParam uintptr
+	lParam uintptr
+	time uint32
+	pointX int32
+	pointY int32
+	private uint32
+}
+
+var (
+	ErrNativeAutomationSTAPostFailed = errors.New("failed to post STA apartment wake message")
+)
+
+// NativeAutomationSTA owns a dedicated STA thread with a Windows message pump.
+// COM interface acquisition, use, and release must occur inside Do callbacks
+// unless the interface is explicitly marshaled through COM.
+type NativeAutomationSTA struct {
+	mu sync.Mutex
+	queue []nativeAutomationApartmentTask
+	closed bool
+	ready chan error
+	done chan struct{}
+	threadID uint32
+}
+
+// NewNativeAutomationSTA starts a locked OS thread, initializes COM as STA,
+// creates its Windows message queue, and starts pumping messages.
+func NewNativeAutomationSTA() (*NativeAutomationSTA, error) {
+	apartment := &NativeAutomationSTA{ready: make(chan error, 1), done: make(chan struct{})}
+	go apartment.loop()
+	if err := <-apartment.ready; err != nil {
+		<-apartment.done
+		return nil, err
+	}
+	return apartment, nil
+}
+
+// Do synchronously runs fn on the STA thread. Reentrant calls execute inline.
+func (apartment *NativeAutomationSTA) Do(fn func() error) error {
+	if apartment == nil {
+		return errors.New("nil native Automation STA")
+	}
+	if fn == nil {
+		return errors.New("nil native Automation STA task")
+	}
+	if apartment.currentThread() {
+		return runNativeAutomationApartmentTask(fn)
+	}
+	task := nativeAutomationApartmentTask{run: fn, done: make(chan error, 1)}
+	apartment.mu.Lock()
+	if apartment.closed {
+		apartment.mu.Unlock()
+		return ErrNativeAutomationApartmentClosed
+	}
+	apartment.queue = append(apartment.queue, task)
+	threadID := apartment.threadID
+	ok, _, callErr := nativeSTAPostThreadMessage.Call(uintptr(threadID), nativeSTAWakeMessage, 0, 0)
+	if ok == 0 {
+		// Keep the task in the queue only if a wakeup was successfully posted.
+		apartment.queue = apartment.queue[:len(apartment.queue)-1]
+		apartment.mu.Unlock()
+		return fmt.Errorf("%w: %v", ErrNativeAutomationSTAPostFailed, callErr)
+	}
+	apartment.mu.Unlock()
+	return <-task.done
+}
+
+// WithResourceScope binds all registered cleanup to this STA callback.
+func (apartment *NativeAutomationSTA) WithResourceScope(fn func(*AutomationResourceScope) error) error {
+	if fn == nil {
+		return errors.New("nil Automation resource scope callback")
+	}
+	return apartment.Do(func() (err error) {
+		scope := &AutomationResourceScope{}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				if cause, ok := recovered.(error); ok {
+					err = errors.Join(err, fmt.Errorf("native Automation STA callback panicked: %w", cause))
+				} else {
+					err = errors.Join(err, fmt.Errorf("native Automation STA callback panicked: %v", recovered))
+				}
+			}
+			err = errors.Join(err, scope.Close())
+		}()
+		return fn(scope)
+	})
+}
+
+// Close rejects new tasks, drains accepted tasks, and uninitializes COM on
+// the STA thread. It must not be called from inside a STA callback.
+func (apartment *NativeAutomationSTA) Close() error {
+	if apartment == nil {
+		return nil
+	}
+	if apartment.currentThread() {
+		return ErrNativeAutomationApartmentCloseFromWorker
+	}
+	apartment.mu.Lock()
+	if !apartment.closed {
+		apartment.closed = true
+		_, _, _ = nativeSTAPostThreadMessage.Call(uintptr(apartment.threadID), nativeSTAWakeMessage, 0, 0)
+	}
+	apartment.mu.Unlock()
+	<-apartment.done
+	return nil
+}
+
+func (apartment *NativeAutomationSTA) currentThread() bool {
+	if apartment == nil || apartment.threadID == 0 {
+		return false
+	}
+	id, _, _ := nativeCOMGetCurrentThreadID.Call()
+	return uint32(id) == apartment.threadID
+}
+
+func (apartment *NativeAutomationSTA) loop() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	defer close(apartment.done)
+
+	id, _, _ := nativeCOMGetCurrentThreadID.Call()
+	apartment.threadID = uint32(id)
+	hr, _, callErr := nativeCOMCoInitializeEx.Call(0, 0x2) // COINIT_APARTMENTTHREADED
+	if int32(uint32(hr)) < 0 {
+		apartment.ready <- fmt.Errorf("CoInitializeEx(COINIT_APARTMENTTHREADED) failed: HRESULT %#x: %v", uint32(hr), callErr)
+		return
+	}
+	defer nativeCOMCoUninitialize.Call()
+
+	// Force creation of this thread's message queue before publishing readiness.
+	var msg nativeSTAMessage
+	nativeSTAPeekMessage.Call(uintptr(syscallPointer(&msg)), 0, 0, 0, 0)
+	apartment.ready <- nil
+
+	for {
+		// Drain accepted callbacks before blocking. The queue is protected while
+		// detaching so Close and Do have a single, deterministic acceptance edge.
+		apartment.mu.Lock()
+		batch := apartment.queue
+		apartment.queue = nil
+		closed := apartment.closed
+		apartment.mu.Unlock()
+		for _, task := range batch {
+			task.done <- runNativeAutomationApartmentTask(task.run)
+		}
+		if closed {
+			// Do cannot enqueue after closed; all previously accepted tasks
+			// were detached above, so shutdown can now leave the pump.
+			return
+		}
+
+		result, _, waitErr := nativeSTAMsgWaitForMultipleObjectsEx.Call(
+			0, 0, ^uintptr(0), nativeSTAQSAIlInput, nativeSTAMWMOInputAvailable,
+		)
+		if uint32(result) == nativeSTAwaitFailed {
+			// A failed pump is terminal. Complete all accepted tasks rather
+			// than leaving callers blocked forever.
+			apartment.mu.Lock()
+			pending := apartment.queue
+			apartment.queue = nil
+			apartment.closed = true
+			apartment.mu.Unlock()
+			err := fmt.Errorf("MsgWaitForMultipleObjectsEx failed: %v", waitErr)
+			for _, task := range pending {
+				task.done <- err
+			}
+			return
+		}
+		for {
+			removed, _, _ := nativeSTAPeekMessage.Call(uintptr(syscallPointer(&msg)), 0, 0, 0, nativeSTAPMRemove)
+			if removed == 0 {
+				break
+			}
+			if msg.message == nativeSTAWMQuit {
+				apartment.mu.Lock()
+				pending := apartment.queue
+				apartment.queue = nil
+				apartment.closed = true
+				apartment.mu.Unlock()
+				for _, task := range pending {
+					task.done <- ErrNativeAutomationApartmentClosed
+				}
+				return
+			}
+			nativeSTATranslateMessage.Call(uintptr(syscallPointer(&msg)))
+			nativeSTADispatchMessage.Call(uintptr(syscallPointer(&msg)))
+		}
+	}
+}
+
+// syscallPointer keeps the Win32 MSG address conversion explicit.
+func syscallPointer(message *nativeSTAMessage) uintptr {
+	return uintptr(unsafe.Pointer(message))
+}
