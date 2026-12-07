@@ -239,21 +239,21 @@ func TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame(t *testin
 	}}
 	module := &ast.Module{Name: "GoSubResumeNextForEach", Declarations: []ast.Declaration{
 		procedure("RunWorker", ast.SubProcedure, nil, nil,
-			"On Error GoTo Handler\\n"+
-				"For Each item In items\\n"+
-				"  GoSub Worker\\n"+
-				"  afterWorker = afterWorker + 1\\n"+
-				"Next item\\n"+
-				"GoTo Done\\n"+
-				"Worker:\\n"+
-				"  visits = visits + 1\\n"+
-				"  total = total + item / divisor\\n"+
-				"  workerTail = workerTail + 1\\n"+
-				"  Return\\n"+
-				"Handler:\\n"+
-				"  divisor = 1\\n"+
-				"  Resume Next\\n"+
-				"Done:\\n"+
+			"On Error GoTo Handler\n"+
+				"For Each item In items\n"+
+				"  GoSub Worker\n"+
+				"  afterWorker = afterWorker + 1\n"+
+				"Next item\n"+
+				"GoTo Done\n"+
+				"Worker:\n"+
+				"  visits = visits + 1\n"+
+				"  total = total + item / divisor\n"+
+				"  workerTail = workerTail + 1\n"+
+				"  Return\n"+
+				"Handler:\n"+
+				"  divisor = 1\n"+
+				"  Resume Next\n"+
+				"Done:\n"+
 				"  finished = 1"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
