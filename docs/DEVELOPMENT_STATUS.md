@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Resume retry with transactional Host ByRef
+
+- Added `TestHostTransactionCommitsAfterResumeRetriesOnlyFailingStatement` to `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- The procedure increments a Host-backed ByRef value, then fails a division by zero. Its handler repairs the divisor and executes bare `Resume`.
+- The regression verifies that Resume retries the failed division statement rather than replaying the earlier ByRef mutation: Host value must be 11, not 12; quotient must be 5.
+- It also verifies one Begin/Commit/Close, no Rollback, and an inactive handler after successful retry.
+- Test commit: `1de39cb43b5cafaa6185bf080494ee72660272e6`.
+- Verification remains pending; no test pass is claimed.
+
 ## 2026-12-08 continuation — unhandled nested handler failure rollback
 
 - Added `TestHostTransactionRollsBackWhenNestedCalleeHandlerErrorIsUnhandled` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
