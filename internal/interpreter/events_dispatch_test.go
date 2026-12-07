@@ -213,3 +213,61 @@ func TestRaiseEventGivesEachSubscriberIndependentArgumentValues(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext("source.Fire(41)")); err != nil { t.Fatal(err) }
 	if secondObserved != 41 { t.Fatalf("second subscriber observed %d, want original value 41", secondObserved) }
 }
+
+func TestRaiseEventStopsSnapshotWhenEventIngressCloses(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	sourceClass := &ast.Module{
+		Name: "CloseIngressDuringDispatch",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed"},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+				Body: parseStatementsForContext("RaiseEvent Changed"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil {
+		t.Fatal(err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New CloseIngressDuringDispatch"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("source", source); err != nil {
+		t.Fatal(err)
+	}
+	object, err := source.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+
+	firstCalls, secondCalls := 0, 0
+	if _, err := ctx.SubscribeEvent(source, "Changed", func([]runtime.Variant) error {
+		firstCalls++
+		return instance.detachWithEvents()
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.SubscribeEvent(source, "Changed", func([]runtime.Variant) error {
+		secondCalls++
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("source.Fire()")); err != nil {
+		t.Fatalf("dispatch while closing event ingress: %v", err)
+	}
+	if firstCalls != 1 || secondCalls != 0 {
+		t.Fatalf("handler calls after ingress close = (%d,%d), want (1,0)", firstCalls, secondCalls)
+	}
+	if !instance.isEventClosed() {
+		t.Fatal("event ingress should remain closed after detach")
+	}
+	if instance.isDisposed() {
+		t.Fatal("closing event ingress alone must not dispose the source")
+	}
+}
+
