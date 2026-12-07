@@ -67,17 +67,8 @@ func TestAutomationOwnedReferenceSnapshotCleanupFailureAfterCloseIsRetried(t *te
 	cell.mu.Lock()
 	pendingOwners, pendingScopes := len(cell.pending), len(cell.pendingCleanup)
 	cell.mu.Unlock()
-	if pendingOwners != 1 || pendingScopes != 0 {
-		t.Fatalf("pending cleanup before final retry = (%d owners, %d scopes), want (1, 0)", pendingOwners, pendingScopes)
-	}
-	if err := cell.RetryCleanup(); err != nil {
-		t.Fatalf("retry original cell owner cleanup: %v", err)
-	}
-	cell.mu.Lock()
-	pendingOwners, pendingScopes = len(cell.pending), len(cell.pendingCleanup)
-	cell.mu.Unlock()
 	if pendingOwners != 0 || pendingScopes != 0 {
-		t.Fatalf("pending cleanup after final retry = (%d owners, %d scopes), want (0, 0)", pendingOwners, pendingScopes)
+		t.Fatalf("pending cleanup after snapshot-triggered retry = (%d owners, %d scopes), want (0, 0)", pendingOwners, pendingScopes)
 	}
 }
 
