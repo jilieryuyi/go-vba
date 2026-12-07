@@ -217,6 +217,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Nested Automation scope lease reuse](docs/DEVLOG_2026-12-08_NESTED_SCOPE_LEASE_REUSE.md) | Reuse an active outer lease during nested VARIANT decode while Close is pending |
 | [ByRef dispatch cleanup field fix](docs/DEVLOG_2026-12-08_BYREF_DISPATCH_CLEANUP_FIELD_FIX.md) | Remove a stale field reference that blocked Windows/amd64 compilation |
 | [IUnknown ByRef pending cleanup regression](docs/DEVLOG_2026-12-08_BYREF_UNKNOWN_PENDING_CLEANUP_TEST.md) | Cover independent IUnknown ownership cleanup after failed caller writeback |
+| [IUnknown ByRef Release retry](docs/DEVLOG_2026-12-08_BYREF_UNKNOWN_RELEASE_RETRY.md) | Verify pending reference ownership survives a failed Release and can be retried |
 | [Compatibility](docs/COMPATIBILITY.md) | Compatibility levels, evidence, and test policy |
 | [Roadmap](docs/ROADMAP.md) | Milestones and staged delivery |
 | [Decision log](docs/DECISIONS.md) | Durable architectural decisions and rationale |
