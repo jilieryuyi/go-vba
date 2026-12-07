@@ -28,10 +28,12 @@ A ByRef argument's `Value` can contain an object snapshot whose lifetime is borr
 - BSTR payload copied before the native call returns.
 - Unsupported object arguments rejected when they are not represented through a supported ByRef path.
 - Handler error and panic translated to HRESULT.
-- Named DISPID mapping, positional mapping, and omitted Optional parameter materialization.
-- Callback-scoped ByRef write-back and invalidation, including scalar, interface, and SAFEARRAY paths.
+- Named DISPID mapping alongside positional slots, including native DISPPARAMS ordering.
+- Omitted Optional parameters, Missing propagation, and typelib-provided defaults.
+- Callback-scoped ByRef read/write and expiry for scalar, BSTR, VARIANT, SAFEARRAY(VARIANT), IDispatch, and IUnknown paths.
+- Interface AddRef/Release balance and preservation of borrowed object snapshots during argument adaptation.
 
-The latest borrowed-object no-clone correction is source-reviewed but still needs a focused regression proving that an object-bearing ByRef snapshot retains its callback-scope ownership through event argument adaptation.
+A focused regression now verifies that adapting an object-bearing ByRef event argument preserves the borrowed wrapper without cloning it, while ordinary by-value object arguments still receive an independent clone.
 
 ## Deliberate limitations
 
