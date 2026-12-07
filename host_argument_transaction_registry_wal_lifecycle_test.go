@@ -1,7 +1,10 @@
 package govba
 
 import (
+	"encoding/binary"
+	"encoding/json"
 	"errors"
+	"hash/crc32"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -50,5 +53,81 @@ func TestHostArgumentTransactionRegistryWALDetectsReplacedPath(t *testing.T) {
 	}
 	if _, err := wal.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "wal-replaced-path")); !errors.Is(err, ErrHostArgumentTransactionWALPoisoned) {
 		t.Fatalf("Append after path replacement error = %v, want poisoned WAL", err)
+	}
+}
+
+
+func TestHostArgumentTransactionRegistryWALFailedRefreshCannotReusePartialState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wal.Close()
+
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "refresh-atomic-first")
+	if _, err := wal.Append(first); err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalModTime := wal.loadedWALModTime
+
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "refresh-atomic-second")
+	third := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "refresh-atomic-third")
+	encodeFrame := func(sequence uint64, record HostArgumentTransactionRegistryRecord, corruptChecksum bool) []byte {
+		t.Helper()
+		payload, err := json.Marshal(hostArgumentTransactionRegistryWALEvent{
+			Version: hostArgumentTransactionRegistryWALVersion,
+			Sequence: sequence,
+			Record: record,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var header [4]byte
+		binary.BigEndian.PutUint32(header[:], uint32(len(payload)))
+		var checksum [4]byte
+		sum := crc32.ChecksumIEEE(payload)
+		if corruptChecksum {
+			sum ^= 0xffffffff
+		}
+		binary.BigEndian.PutUint32(checksum[:], sum)
+		frame := append([]byte{}, header[:]...)
+		frame = append(frame, payload...)
+		frame = append(frame, checksum[:]...)
+		return frame
+	}
+
+	mutated := append([]byte{}, original...)
+	mutated = append(mutated, encodeFrame(2, second, false)...)
+	mutated = append(mutated, encodeFrame(3, third, true)...)
+	if err := os.WriteFile(path, mutated, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, originalModTime, originalModTime); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wal.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("refresh with corrupt later frame error = %v, want WAL corruption", err)
+	}
+
+	// Restore the exact prior disk generation and its cached timestamp. If a
+	// failed refresh left loaded=true, the next read could incorrectly skip
+	// replay and expose the partially applied sequence-2 projection.
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, originalModTime, originalModTime); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := wal.Entries()
+	if err != nil {
+		t.Fatalf("read after restoring prior disk generation: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != first {
+		t.Fatalf("entries after failed refresh = %+v, want only original sequence 1", entries)
 	}
 }
