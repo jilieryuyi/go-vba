@@ -173,10 +173,8 @@ func (o *classInstance) validateExternalWithEventsHandler(fieldName, eventName s
 			return fmt.Errorf("WithEvents handler %s.%s has nil parameter at position %d", fieldName, eventName, i+1)
 		}
 		expected := parameters[i]
-		if actual.Type == nil || normalizeExternalEventType(actual.Type.Name) == "variant" {
-			continue
-		}
-		if expected.Type != "" && normalizeExternalEventType(actual.Type.Name) != normalizeExternalEventType(expected.Type) {
+		if actual.Type != nil && normalizeExternalEventType(actual.Type.Name) != "variant" &&
+			expected.Type != "" && normalizeExternalEventType(actual.Type.Name) != normalizeExternalEventType(expected.Type) {
 			return fmt.Errorf("WithEvents handler %s.%s parameter %d (%s) has type %s; source interface %s declares %s",
 				fieldName, eventName, i+1, actual.Name, actual.Type.Name, sourceName, expected.Type)
 		}
