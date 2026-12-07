@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — Commit post-publication cleanup re-enters terminal Stage
+
+- Added `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup` in `internal/runtime/automation_owned_reference_rejected_cleanup_test.go`.
+- The test drives the Commit path rather than Rollback: a superseded cell owner's Release callback re-enters `Stage` after Commit has closed the transaction. The rejected candidate's cleanup and the old snapshot/cell-owner cleanup are expected to remain retryable.
+- It asserts the committed cell remains published at version 1 despite the typed `AutomationOwnedReferenceCommitCleanupError`, checks the transaction has detached its private maps, and retries retained cleanup in reverse acquisition order.
+- Test commit: `fe44d9601cd699698646f463c8da859d873af699` (fixture follow-up after initial test commit `0ea6697fc5d0d183457f55bae741b83b78aff527`).
+- Validation: no workflow run was returned for the current head; no gofmt, compile, focused test, full test, race, vet, or Windows Automation pass is claimed.
+- Next: execute this test on a real Go runner and correct any fixture/order assumptions exposed by execution; then cover Commit cleanup with concurrent RetryCleanup and reentrant Stage.
+
+---
+
 ## 2026-12-07 continuation — Rollback terminal cleanup re-enters Stage
 
 - Added `TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup`.
