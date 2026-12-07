@@ -1529,3 +1529,41 @@ func TestNativeAutomationDecimalByRefInitializeOutputClearsFullStructure(t *test
 		t.Fatalf("scope Close: %v", err)
 	}
 }
+
+
+func TestNativeAutomationByRefSyncContainsDirectWritebackPanic(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("direct-native-writeback-panic", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTI4)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	if err := argument.writeNative(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)}); err != nil { t.Fatal(err) }
+	argument.SetWriteback(func(Variant) error { panic("direct writeback exploded") })
+	err = argument.Sync()
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "NativeAutomationByRef.Writeback" {
+		t.Fatalf("Sync error = %T %v, want contained direct writeback panic", err, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestNativeAutomationByRefCoordinatorContainsDirectWritebackPanic(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("coordinator-native-writeback-panic", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTI4)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	if err := argument.writeNative(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)}); err != nil { t.Fatal(err) }
+	argument.SetWriteback(func(Variant) error { panic("coordinator writeback exploded") })
+	parameters := &NativeAutomationDispatchParameters{byReferences: []*NativeAutomationByRefArgument{argument}}
+	err = parameters.SyncByReferences()
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "NativeAutomationByRef.Writeback" {
+		t.Fatalf("SyncByReferences error = %T %v, want contained direct writeback panic", err, err)
+	}
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
