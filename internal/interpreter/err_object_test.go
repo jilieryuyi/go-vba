@@ -1527,22 +1527,22 @@ func TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog(t *testing.T) {
 func TestErrObjectReceivesAutomationExceptionMetadata(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	errInfo := runtime.AutomationExceptionInfo{
-		SCODE: int32(-2147352571), // DISP_E_TYPEMISMATCH
+		SCODE:         int32(-2147352571), // DISP_E_TYPEMISMATCH
 		InvokeHRESULT: int32(-2147352567), // DISP_E_EXCEPTION
-		Description: "The host rejected the property value",
-		Source: "Example.Range.Value",
-		HelpFile: "example.chm",
-		HelpContext: 73,
+		Description:   "The host rejected the property value",
+		Source:        "Example.Range.Value",
+		HelpFile:      "example.chm",
+		HelpContext:   73,
 		ArgumentIndex: 2,
 		HasArgumentIndex: true,
 	}
 	ctx.recordRuntimeError(runtime.NewAutomationExceptionHostError(errInfo))
 
 	for member, want := range map[string]string{
-		"Number": "13",
+		"Number":      "13",
 		"Description": errInfo.Description,
-		"Source": errInfo.Source,
-		"HelpFile": errInfo.HelpFile,
+		"Source":      errInfo.Source,
+		"HelpFile":    errInfo.HelpFile,
 		"HelpContext": "73",
 	} {
 		value, err := ctx.Evaluate(parseExpressionForContext("Err." + member))
