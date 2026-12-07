@@ -125,3 +125,106 @@ func testForEachEnumeratorNextRecovery(t *testing.T, resumeStatement string) {
 		t.Fatal("loop continuation remained after successful For Each recovery")
 	}
 }
+
+
+func TestForEachExitForClosesEnumeratorOnceAndContinuesAfterLoop(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &transientForEachCollection{values: []runtime.Variant{
+		runtime.Long(11), runtime.Long(13), runtime.Long(17),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Empty(),
+		"bodyCount": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For Each item In items\n"+
+			"  bodyCount = bodyCount + 1\n"+
+			"  Exit For\n"+
+			"Next item\n"+
+			"after = 47",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute For Each Exit For: %v", err)
+	}
+
+	for name, want := range map[string]int64{"bodyCount": 1, "after": 47} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach called %d times, want exactly once", collection.calls)
+	}
+	if collection.enum == nil || collection.enum.calls != 1 || collection.enum.index != 1 {
+		t.Fatalf("enumerator state = %+v, want one yielded item and one Next call", collection.enum)
+	}
+	if collection.enum.closeCalls != 1 || !collection.enum.closed {
+		t.Fatalf("enumerator closed %d times (closed=%v), want exactly once", collection.enum.closeCalls, collection.enum.closed)
+	}
+}
+
+func TestNestedForEachExitForReleasesInnerEnumeratorAndContinuesOuter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &transientForEachCollection{values: []runtime.Variant{
+		runtime.Long(2), runtime.Long(3), runtime.Long(5),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Empty(),
+		"innerIndex": runtime.Long(0),
+		"bodyCount": runtime.Long(0),
+		"outerTail": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For Each item In items\n"+
+			"  For innerIndex = 1 To 4\n"+
+			"    bodyCount = bodyCount + 1\n"+
+			"    Exit For\n"+
+			"  Next innerIndex\n"+
+			"  outerTail = outerTail + 1\n"+
+			"Next item\n"+
+			"after = 53",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute nested For Each / For Exit For: %v", err)
+	}
+
+	for name, want := range map[string]int64{"bodyCount": 3, "outerTail": 3, "after": 53} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach called %d times, want exactly once", collection.calls)
+	}
+	if collection.enum == nil || collection.enum.index != 3 || collection.enum.calls != 4 {
+		t.Fatalf("enumerator state = %+v, want index=3 and 4 Next calls", collection.enum)
+	}
+	if collection.enum.closeCalls != 1 || !collection.enum.closed {
+		t.Fatalf("enumerator closed %d times (closed=%v), want exactly once", collection.enum.closeCalls, collection.enum.closed)
+	}
+	if ctx.resumeState.loopContinuation != nil {
+		t.Fatal("loop continuation remained after nested Exit For")
+	}
+}
