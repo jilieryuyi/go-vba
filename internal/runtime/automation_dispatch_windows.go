@@ -133,6 +133,7 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				if encoded.VARTYPE == AutomationVTEmpty { baseType = AutomationVTVariant } else { baseType = encoded.VARTYPE }
 			}
 			var cell AutomationReference
+			createdCell := false
 			identity, identityErr := dispatchReferenceIdentity(argument.Reference)
 			if identityErr != nil {
 				return nil, fmt.Errorf("identify ByRef argument %d: %w", i, identityErr)
@@ -147,6 +148,7 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				}
 				if err != nil { return nil, err }
 				aliases[identity] = cell
+				createdCell = true
 			}
 			if cell == nil {
 				cell, err = NewAutomationReferenceCell(fmt.Sprintf("dispatch-arg:%d", i), encoded)
@@ -162,8 +164,10 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				// The owned cell is not attached to a native argument yet, so
 				// no scope resource can close it if descriptor validation fails.
 				// Retire it here and preserve any failed COM releases for retry.
-				if ownedCell, ok := cell.(*AutomationOwnedReferenceCell); ok {
-					err = errors.Join(err, ownedCell.Close(), ownedCell.RetryCleanup())
+				if createdCell {
+					if ownedCell, ok := cell.(*AutomationOwnedReferenceCell); ok {
+						err = errors.Join(err, ownedCell.Close(), ownedCell.RetryCleanup())
+					}
 				}
 				return nil, fmt.Errorf("prepare ByRef argument %d: %w", i, err)
 			}
