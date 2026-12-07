@@ -33,3 +33,10 @@ The implementation and deterministic regression are committed. CI must execute t
 The final implementation centralizes the helper itself and routes both nested-clone rollback and failed conversion/snapshot release through it. The regression fixture uses a distinct counter for the partially cloned object so source-owner teardown cannot accidentally satisfy the rollback-retry assertion.
 
 Additional commits: helper implementation `10173960b4d49c1429feb7b17690069200e13249`; regression fixture correction `546acbfe4a6a5f43055f78ba92d838dceac20631`.
+
+
+## Interpreter teardown queue integration follow-up
+
+Added two focused regressions for late queue registration during `EvaluationContext.Close`: Variant cleanup callback -> pending Variant cleanup, and procedure-frame cleanup callback -> pending frame cleanup. Both assert retryable sealed state after the first Close and exactly-once discharge after the second. This validates the shared detached-batch + final-obligation-guard behavior at the actual interpreter integration boundary; no production change was required.
+
+Test commit: `7eb95b3158f60925cf72c30cf4690e6e8e2630b0`. CI failed jobs were re-run after this commit; runner execution remains to be confirmed.
