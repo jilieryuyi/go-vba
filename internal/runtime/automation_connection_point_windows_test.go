@@ -333,3 +333,48 @@ func TestNativeAutomationAdviseEventSinkRejectsNilArguments(t *testing.T) {
 		t.Fatalf("nil MTA connection point error=%v, want nil IConnectionPoint", err)
 	}
 }
+
+func TestNativeAutomationConnectionPointAdvisePanicNilRetainsCookie(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	originalAdvise, originalUnadvise := nativeCOMAdviseCall, nativeCOMUnadviseCall
+	defer func() {
+		nativeCOMAdviseCall = originalAdvise
+		nativeCOMUnadviseCall = originalUnadvise
+	}()
+	nativeCOMAdviseCall = func(function, pointer, sink, cookie uintptr) uintptr {
+		*(*uint32)(unsafe.Pointer(cookie)) = 47
+		panic(nil)
+	}
+	unadviseCalls := 0
+	nativeCOMUnadviseCall = func(function, pointer, cookie uintptr) uintptr {
+		unadviseCalls++
+		if cookie != 47 {
+			t.Errorf("cleanup cookie=%d; want 47", cookie)
+		}
+		return 0
+	}
+
+	_, err := point.Advise(0x1234)
+	var adviseErr *NativeAutomationAdviseError
+	if !errors.As(err, &adviseErr) {
+		t.Fatalf("Advise error=%v; want NativeAutomationAdviseError", err)
+	}
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("Advise error %T does not preserve typed panic: %v", err, err)
+	}
+	if panicErr.Value != nil {
+		t.Fatalf("panic(nil) payload = %#v; want nil", panicErr.Value)
+	}
+	if adviseErr.Subscription == nil || adviseErr.Subscription.Cookie() != 47 {
+		t.Fatal("panic(nil) after cookie write lost cleanup subscription")
+	}
+	if err := adviseErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if unadviseCalls != 1 || point.activeSubscriptions != 0 {
+		t.Fatalf("cleanup calls=%d active=%d", unadviseCalls, point.activeSubscriptions)
+	}
+}
