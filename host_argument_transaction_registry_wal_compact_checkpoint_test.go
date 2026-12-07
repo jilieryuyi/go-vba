@@ -366,13 +366,7 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRejectsInvalidPartia
 
 	// Retain sequence one and the semantically invalid sequence two, but less
 	// than the three-event snapshot baseline.
-	originalFirst := firstWALFrameSize(t, func() []byte {
-		data, readErr := os.ReadFile(path)
-		if readErr != nil { t.Fatal(readErr) }
-		return data
-	}())
-	prefix := make([]byte, 0, originalFirst+len(frame))
-	prefix = append(prefix, make([]byte, 0)...)
+	prefix := make([]byte, 0, len(frame)*2)
 	// The original WAL was truncated by compaction; rebuild sequence one
 	// from the same deterministic event encoding.
 	firstPayload, err := json.Marshal(hostArgumentTransactionRegistryWALEvent{
@@ -385,7 +379,6 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRejectsInvalidPartia
 	binary.BigEndian.PutUint32(firstFrame[:4], uint32(len(firstPayload)))
 	copy(firstFrame[4:], firstPayload)
 	binary.BigEndian.PutUint32(firstFrame[4+len(firstPayload):], crc32.ChecksumIEEE(firstPayload))
-	if len(firstFrame) != originalFirst { t.Fatalf("rebuilt first frame size %d, original %d", len(firstFrame), originalFirst) }
 	prefix = append(prefix, firstFrame...)
 	prefix = append(prefix, frame...)
 	if err := os.WriteFile(path, prefix, 0600); err != nil { t.Fatal(err) }
