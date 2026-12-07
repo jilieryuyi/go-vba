@@ -488,12 +488,21 @@ func TestAutomationOwnedReferenceTransactionStageBatchReleaseFailureIsRetryable(
 }
 
 
-type stageBatchRollbackFailureReference struct {
+type stageBatchNestedCloneErrorReference struct {
 	closeDuringRetryReference
+	onCleanup func() error
 }
 
-func (reference *stageBatchRollbackFailureReference) CloneAutomationObjectReference() (Object, error) {
-	return nil, errors.New("injected nested clone failure")
+func (reference *stageBatchNestedCloneErrorReference) CloneAutomationObjectReference() (Object, error) {
+	var cleanup AutomationResourceScope
+	if _, err := cleanup.Own(reference.onCleanup); err != nil {
+		return nil, err
+	}
+	initialErr := cleanup.Close()
+	return nil, &AutomationCloneError{
+		Cause: errors.Join(errors.New("injected nested clone failure"), initialErr),
+		Cleanup: &cleanup,
+	}
 }
 
 func TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup(t *testing.T) {
@@ -511,23 +520,17 @@ func TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackA
 			return nil
 		},
 	}}
-	rollbackValue := AutomationValue{
-		VARTYPE: AutomationVTArray | AutomationVTVariant,
-		Value: []AutomationValue{
-			{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
-				onClose: func() error {
-					mu.Lock()
-					defer mu.Unlock()
-					rollbackReleaseAttempts++
-					if rollbackReleaseAttempts == 1 {
-						return errors.New("injected clone rollback Release failure")
-					}
-					return nil
-				},
-			}},
-			{VARTYPE: AutomationVTUnknown, Value: &stageBatchRollbackFailureReference{}},
+	rollbackValue := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &stageBatchNestedCloneErrorReference{
+		onCleanup: func() error {
+			mu.Lock()
+			defer mu.Unlock()
+			rollbackReleaseAttempts++
+			if rollbackReleaseAttempts == 1 {
+				return errors.New("injected nested clone rollback Release failure")
+			}
+			return nil
 		},
-	}
+	}}
 	cellA, err := NewAutomationOwnedReferenceCell("com/transaction/mixed-cleanup/a", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
 	if err != nil {
 		t.Fatal(err)
