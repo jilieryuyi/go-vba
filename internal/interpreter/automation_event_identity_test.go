@@ -145,7 +145,7 @@ func TestAutomationEventWriteBackReportsTypedNilDispatchReference(t *testing.T) 
 type automationEventWriteBackReference struct {
 	name string
 	value runtime.Variant
-	writes []string
+	writes *[]string
 	failValue int64
 	failCount int
 }
@@ -156,7 +156,7 @@ func (r *automationEventWriteBackReference) Read() (runtime.Variant, error) {
 
 func (r *automationEventWriteBackReference) Write(value runtime.Variant) error {
 	number, _ := value.Int64()
-	r.writes = append(r.writes, fmt.Sprintf("%s:%d", r.name, number))
+	*r.writes = append(*r.writes, fmt.Sprintf("%s:%d", r.name, number))
 	if r.failCount > 0 && number == r.failValue {
 		r.failCount--
 		return fmt.Errorf("%s rejected %d", r.name, number)
@@ -170,8 +170,9 @@ func (r *automationEventWriteBackReference) AutomationEventReferenceIdentity() a
 }
 
 func TestAutomationEventWriteBackRollsBackFailedAndPriorWritesInReverseOrder(t *testing.T) {
-	first := &automationEventWriteBackReference{name: "first", value: runtime.Long(1)}
-	second := &automationEventWriteBackReference{name: "second", value: runtime.Long(2), failValue: 20, failCount: 1}
+	var writes []string
+	first := &automationEventWriteBackReference{name: "first", value: runtime.Long(1), writes: &writes}
+	second := &automationEventWriteBackReference{name: "second", value: runtime.Long(2), writes: &writes, failValue: 20, failCount: 1}
 	parameters := []*ast.Parameter{
 		{Name: "first", Passing: ast.ByRef},
 		{Name: "second", Passing: ast.ByRef},
@@ -193,8 +194,12 @@ func TestAutomationEventWriteBackRollsBackFailedAndPriorWritesInReverseOrder(t *
 		t.Fatalf("second reference = %d; want rollback to 2", got)
 	}
 	want := []string{"first:10", "second:20", "second:2", "first:1"}
-	got := append(append([]string{}, first.writes...), second.writes...)
-	// Calls are interleaved across references; collect them through a shared log below.
-	_ = want
-	_ = got
+	if len(writes) != len(want) {
+		t.Fatalf("write sequence = %v; want %v", writes, want)
+	}
+	for i := range want {
+		if writes[i] != want[i] {
+			t.Fatalf("write sequence = %v; want %v", writes, want)
+		}
+	}
 }
