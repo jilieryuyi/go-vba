@@ -5167,3 +5167,11 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Cover a later cell snapshot Clone panic after an earlier cell snapshot has succeeded.
 - [x] Assert earlier snapshot cleanup, original source-cell ownership preservation, deterministic ordering, and no leaked snapshot pin.
 - [ ] Execute focused Automation value/owned-reference tests, full Go suite, race detector, vet, and Windows Automation on a functioning runner.
+
+
+## 2026-12-08 continuation — Begin snapshot Release panic retry
+
+- [x] Inject a later-cell Snapshot Clone panic after an earlier cell snapshot has been acquired.
+- [x] Make rollback Release of the earlier snapshot panic; assert both the original Clone panic and cleanup panic remain discoverable.
+- [x] Verify the failed snapshot owner is retained by its source cell and successfully released by RetryCleanup, without releasing either source cell's original value prematurely.
+- [ ] Execute focused tests, full Go suite, race detector, vet, and Windows Automation on a runner that executes actual steps.
