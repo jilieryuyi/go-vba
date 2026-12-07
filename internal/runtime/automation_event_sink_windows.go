@@ -225,6 +225,7 @@ type nativeAutomationEventByRefReference struct {
 	pointer uintptr
 	base AutomationVARTYPE
 	active bool
+	scopesMu sync.Mutex
 	scopes []*AutomationResourceScope
 }
 
@@ -241,6 +242,13 @@ func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVART
 	}
 	reference := &nativeAutomationEventByRefReference{pointer:pointer, base:base, active:true}
 	return reference, nil
+}
+
+func (reference *nativeAutomationEventByRefReference) retainScope(scope *AutomationResourceScope) {
+	if reference == nil || scope == nil { return }
+	reference.scopesMu.Lock()
+	reference.scopes = append(reference.scopes, scope)
+	reference.scopesMu.Unlock()
 }
 
 func (reference *nativeAutomationEventByRefReference) validateLocked() error {
@@ -261,7 +269,7 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		interfacePointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
 		if interfacePointer == 0 { return Nothing(), nil }
 		scope := &AutomationResourceScope{}
-		reference.scopes = append(reference.scopes, scope)
+		reference.retainScope(scope)
 		if reference.base == AutomationVTDispatch {
 			owned, err := NewNativeAutomationDispatchReference(interfacePointer)
 			if err != nil { return Variant{}, err }
@@ -502,15 +510,31 @@ func (reference *nativeAutomationEventByRefReference) AutomationEventReferenceId
 	return reference.DispatchReferenceIdentity()
 }
 
-func (reference *nativeAutomationEventByRefReference) close() {
-	if reference == nil { return }
+func (reference *nativeAutomationEventByRefReference) close() error {
+	if reference == nil { return nil }
 	reference.mu.Lock()
 	reference.active = false
 	reference.pointer = 0
+	reference.mu.Unlock()
+	reference.scopesMu.Lock()
 	scopes := reference.scopes
 	reference.scopes = nil
-	reference.mu.Unlock()
-	for i := len(scopes)-1; i >= 0; i-- { _ = scopes[i].Close() }
+	reference.scopesMu.Unlock()
+	var result error
+	var failed []*AutomationResourceScope
+	for i := len(scopes)-1; i >= 0; i-- {
+		if err := scopes[i].Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close event ByRef snapshot scope: %w", err))
+			failed = append(failed, scopes[i])
+		}
+	}
+	if len(failed) != 0 {
+		for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 { failed[left], failed[right] = failed[right], failed[left] }
+		reference.scopesMu.Lock()
+		reference.scopes = append(failed, reference.scopes...)
+		reference.scopesMu.Unlock()
+	}
+	return result
 }
 
 func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEventArgument, *nativeAutomationEventByRefReference, error) {
@@ -524,7 +548,10 @@ func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEv
 	reference, err := newNativeAutomationEventByRefReference(target,base)
 	if err != nil { return result,nil,err }
 	value, err := reference.Read()
-	if err != nil { reference.close(); return result,nil,err }
+	if err != nil {
+		if closeErr := reference.close(); closeErr != nil { err = errors.Join(err, closeErr) }
+		return result,nil,err
+	}
 	result.VARTYPE = vt
 	result.Value = value
 	result.ByReference = true
@@ -640,7 +667,11 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 		if layout.ArgCount > 1<<20 { return nativeCOMEFail }
 		call.Arguments = make([]NativeAutomationEventArgument, int(layout.ArgCount))
 		references := make([]*nativeAutomationEventByRefReference, 0)
-		defer func() { for _, reference := range references { reference.close() } }()
+		defer func() {
+			for _, reference := range references {
+				if err := reference.close(); err != nil { hr = nativeCOMEFail }
+			}
+		}()
 		for i := uint32(0); i < layout.ArgCount; i++ {
 			// COM stores rgvarg in reverse formal-parameter order.
 			offset := uintptr(layout.ArgCount-1-i) * unsafe.Sizeof(nativeVARIANTARGLayout{})
