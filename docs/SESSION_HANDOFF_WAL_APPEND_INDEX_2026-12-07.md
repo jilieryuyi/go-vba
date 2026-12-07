@@ -64,3 +64,13 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 
 
 - Latest Actions run `47720856255` for the v2 overlap tests again failed before executing steps: Linux and Windows both had `runner_id=0`, `steps=[]`. Treat all new tests as unexecuted.
+
+
+## Latest continuation — repeated compact-baseline primitives
+
+- Added `ExtendHostArgumentTransactionRegistryWALBaseline` and `BuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail`. Together they validate a tail against compact state, produce the next baseline, and advance the digest without old history.
+- Regression tests compare incremental re-compaction with a full-history rebuild and reject invalid transitions.
+- Commits: `271cd0bb`, `3248d27e`, `b81e4164`, `e5cf2fa2`, `4d12c790`.
+- Fixed the overlap verifier declaration to match its package-private test call.
+- No test result is claimed. Actions still has no allocated Linux/Windows runners.
+- Do not treat this as integrated compaction: v1 remains active; next task is version-dispatched Open/replay plus explicit history-unavailable API semantics. Avoid destructive truncation until crash-window recovery is implemented.
