@@ -1661,7 +1661,7 @@ func TestErrErlPreservesFailingCalleeLineAtCallerHandler(t *testing.T) {
 		t.Fatalf("RegisterModule: %v", err)
 	}
 	for name, initial := range map[string]runtime.Variant{
-		"observedErl": runtime.Long(0),
+		"observedErl":    runtime.Long(0),
 		"observedNumber": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
