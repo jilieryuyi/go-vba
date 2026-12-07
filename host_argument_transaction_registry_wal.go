@@ -85,6 +85,10 @@ func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransacti
 	if err := os.MkdirAll(filepath.Dir(absolute), 0700); err != nil {
 		return nil, fmt.Errorf("govba: create transaction WAL directory: %w", err)
 	}
+	absolute, err = canonicalHostArgumentTransactionWALPath(absolute)
+	if err != nil {
+		return nil, fmt.Errorf("govba: canonicalize transaction WAL path: %w", err)
+	}
 	lock := hostArgumentTransactionFileLock(absolute)
 	lock.Lock()
 	defer lock.Unlock()
@@ -424,4 +428,23 @@ func (w *HostArgumentTransactionRegistryWAL) CurrentRecords() ([]HostArgumentTra
 		records = append(records, w.currentRecords[key])
 	}
 	return records, nil
+}
+
+
+// canonicalHostArgumentTransactionWALPath resolves symlink aliases so that
+// multiple in-process handles to the same underlying journal share one lock.
+// For a not-yet-created WAL, the parent directory is resolved and the filename
+// is retained. Existing file symlinks are resolved to their target.
+func canonicalHostArgumentTransactionWALPath(path string) (string, error) {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return filepath.Clean(resolved), nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	parent := filepath.Dir(path)
+	resolvedParent, err := filepath.EvalSymlinks(parent)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(resolvedParent, filepath.Base(path)), nil
 }
