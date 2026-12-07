@@ -1,3 +1,15 @@
+## 2026-12-08 continuation — Iterative cycle-safe Automation cleanup (authoritative fix)
+
+- Corrected the earlier implementation-location mistake: `automationValueCleanupScope` is defined in `internal/runtime/automation_owned_value.go`. The earlier `486d508c` commit touched the wrong file and did not change the authoritative recursive walker.
+- Replaced the actual recursive walker with an explicit pending-value stack in commit `5fca88ce5303a615f561e9b602e73bcef5d2d4e3`.
+- Slice backing-view identity uses pointer, length, and capacity. Elements are reverse-pushed so traversal/acquisition remains left-to-right and scope release remains reverse-order.
+- Existing test `TestCloseOwnedAutomationValueHandlesCyclicArrayPayload` in `automation_owned_value_cleanup_test.go` covers a self-referential nested Variant and exactly-once Release.
+- Updated devlog `efed0c58` and README index `70626828` to correct the record.
+- No local Go execution. Formatting, compile, focused/full tests, race, vet, and Windows Automation remain unverified.
+- Next: audit `AutomationValueToVariant` and `VariantToAutomationValue` traversal, specifically recursive nested-array conversion and partial clone/rollback ownership on error or panic. Add malformed-cycle safety only where conversion APIs can receive unvalidated values; preserve validated public API behavior and VT_BYREF borrowing.
+
+---
+
 ## 2026-12-08 continuation — Cycle-safe Automation value cleanup traversal
 
 - Replaced recursive `automationValueCleanupScope` with an iterative traversal of nested `[]AutomationValue` payloads.
