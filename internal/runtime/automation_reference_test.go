@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -334,3 +335,72 @@ func TestAutomationReferenceTransactionStatusTracksTerminalOutcome(t *testing.T)
 		t.Fatalf("conflicted status = %+v", status)
 	}
 }
+
+
+type panickingAutomationReference struct {
+	readPanic  any
+	writePanic any
+}
+
+func (*panickingAutomationReference) Identity() string { return "panicking-host-reference" }
+
+func (reference *panickingAutomationReference) Read() (AutomationValue, uint64, error) {
+	if reference.readPanic != nil {
+		panic(reference.readPanic)
+	}
+	return AutomationValue{VARTYPE: AutomationVTEmpty}, 0, nil
+}
+
+func (reference *panickingAutomationReference) Write(AutomationValue) error {
+	if reference.writePanic != nil {
+		panic(reference.writePanic)
+	}
+	return nil
+}
+
+func TestAutomationReferenceCallbacksContainPanics(t *testing.T) {
+	t.Run("Read preserves non-error payload", func(t *testing.T) {
+		const payload = "host read callback failed"
+		reference := &panickingAutomationReference{readPanic: payload}
+		_, _, err := readAutomationReference(reference)
+		var panicErr *AutomationReferenceCallbackPanicError
+		if !errors.As(err, &panicErr) {
+			t.Fatalf("Read error = %T (%v), want AutomationReferenceCallbackPanicError", err, err)
+		}
+		if panicErr.Operation != "AutomationReference.Read" || panicErr.Value != payload {
+			t.Fatalf("Read panic details = %#v", panicErr)
+		}
+	})
+
+	t.Run("Write preserves error cause", func(t *testing.T) {
+		cause := errors.New("host write callback failed")
+		reference := &panickingAutomationReference{writePanic: cause}
+		err := writeAutomationReference(reference, AutomationValue{VARTYPE: AutomationVTEmpty})
+		var panicErr *AutomationReferenceCallbackPanicError
+		if !errors.As(err, &panicErr) {
+			t.Fatalf("Write error = %T (%v), want AutomationReferenceCallbackPanicError", err, err)
+		}
+		if panicErr.Operation != "AutomationReference.Write" || !errors.Is(err, cause) {
+			t.Fatalf("Write panic error = %v, want original cause and operation", err)
+		}
+	})
+
+	t.Run("panic nil is detected", func(t *testing.T) {
+		reference := &panickingAutomationReference{}
+		// Use a dedicated implementation because a nil marker cannot distinguish
+		// an intentionally configured panic from the zero-value test fixture.
+		panics := &nilPanicAutomationReference{}
+		_, _, err := readAutomationReference(panics)
+		var panicErr *AutomationReferenceCallbackPanicError
+		if !errors.As(err, &panicErr) || panicErr.Operation != "AutomationReference.Read" {
+			t.Fatalf("panic(nil) error = %#v; want typed callback panic", err)
+		}
+		_ = reference
+	})
+}
+
+type nilPanicAutomationReference struct{}
+
+func (*nilPanicAutomationReference) Identity() string { return "nil-panic-reference" }
+func (*nilPanicAutomationReference) Read() (AutomationValue, uint64, error) { panic(nil) }
+func (*nilPanicAutomationReference) Write(AutomationValue) error { panic(nil) }
