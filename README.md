@@ -91,6 +91,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [COM event ByRef replacement panic safety](docs/DEVLOG_2026-12-08_EVENT_BYREF_REPLACEMENT_PANIC.md) | Preserve caller-owned interface, SAFEARRAY, and VARIANT values during failed replacement |
 | [ByRef transaction conflict terminality](docs/DEVLOG_2026-12-08_BYREF_TRANSACTION_CONFLICTS.md) | Prevent stale native results from being replayed after a version conflict |
 | [Mixed ByRef atomic publication](docs/DEVLOG_2026-12-08_MIXED_BYREF_ATOMIC_PUBLICATION.md) | Coordinate owned and ordinary cell validation and publication under one commit boundary |
+| [Mixed ByRef cleanup and contention](docs/DEVLOG_2026-12-08_MIXED_BYREF_CLEANUP_CONTENTION.md) | Verify post-publication cleanup retry and coordinator lock-order liveness |
 | [Automation panic payload status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-08_AUTOMATION_PANIC_PAYLOAD.md) | Implementation checklist and explicit CI validation state |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
 | [Automation partial clone ownership fix](docs/DEVLOG_2026-12-07_AUTOMATION_PARTIAL_CLONE_FIX.md) | Roll back non-nil Automation clones returned alongside provider errors |
