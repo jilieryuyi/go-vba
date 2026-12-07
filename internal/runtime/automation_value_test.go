@@ -1037,9 +1037,9 @@ func TestAutomationValueToVariantTransfersNestedByRefSnapshotsOnSuccess(t *testi
 
 
 type secondSnapshotReleaseFailureObject struct {
-	clones int
+	clones    int
 	lastClone *secondSnapshotReleaseFailureObject
-	closed int
+	closed    int
 	failClose bool
 }
 
