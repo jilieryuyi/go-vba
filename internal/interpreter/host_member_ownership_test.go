@@ -1326,3 +1326,47 @@ func TestNestedHostMemberPanicPreservesCauseAndRetriesBothArgumentCleanups(t *te
 		t.Fatalf("successful Releases after retry: inner=%d outer=%d, want 1 each", innerState.releases, outerState.releases)
 	}
 }
+
+
+func TestNestedHostMemberErrorCleansInnerResultAndBothArgumentScopes(t *testing.T) {
+	outerState := &environmentOwnedObjectState{}
+	innerState := &environmentOwnedObjectState{}
+	resultState := &environmentOwnedObjectState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	outerArgument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&environmentOwnedObject{state: outerState}))
+	if err != nil {
+		t.Fatalf("clone outer argument: %v", err)
+	}
+	innerArgument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&environmentOwnedObject{state: innerState}))
+	if err != nil {
+		t.Fatalf("clone inner argument: %v", err)
+	}
+	hostErr := errors.New("inner Host invocation failed")
+
+	_, err = ctx.invokeHostMemberCall([]runtime.Variant{outerArgument}, func() (runtime.Variant, error) {
+		return ctx.invokeHostMemberCall([]runtime.Variant{innerArgument}, func() (runtime.Variant, error) {
+			// A Host adapter may produce a temporary result and still report
+			// failure. The boundary must release that result before unwinding.
+			return runtime.ObjectValue(&environmentOwnedObject{state: resultState}), hostErr
+		})
+	})
+	if !errors.Is(err, hostErr) {
+		t.Fatalf("nested Host error = %v, want original inner error", err)
+	}
+	if outerState.releases != 1 || innerState.releases != 1 || resultState.releases != 1 {
+		t.Fatalf("Release counts after nested error: outer=%d inner=%d result=%d; want 1 each",
+			outerState.releases, innerState.releases, resultState.releases)
+	}
+	if len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("pending Variant cleanup after successful error-path cleanup = %d, want 0",
+			len(ctx.pendingVariantCleanup))
+	}
+	if closeErr := ctx.Close(); closeErr != nil {
+		t.Fatalf("context Close after nested Host error: %v", closeErr)
+	}
+	if outerState.releases != 1 || innerState.releases != 1 || resultState.releases != 1 {
+		t.Fatalf("context Close repeated nested error-path Release: outer=%d inner=%d result=%d",
+			outerState.releases, innerState.releases, resultState.releases)
+	}
+}
