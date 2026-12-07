@@ -150,3 +150,57 @@ func TestExitDoCrossesInnerForAndPreservesOuterFor(t *testing.T) {
 		}
 	}
 }
+
+
+// With three nested loop kinds, Exit For still belongs to the nearest For,
+// not the enclosing Do or outer For.
+func TestExitForInThreeLevelMixedNestingTargetsNearestFor(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"i": runtime.Long(0),
+		"j": runtime.Long(0),
+		"doPass": runtime.Long(0),
+		"innerVisits": runtime.Long(0),
+		"doTail": runtime.Long(0),
+		"outerTail": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For i = 1 To 2\n" +
+			"  Do While doPass = 0\n" +
+			"    For j = 1 To 5\n" +
+			"      innerVisits = innerVisits + 1\n" +
+			"      Exit For\n" +
+			"    Next j\n" +
+			"    doTail = doTail + 1\n" +
+			"    doPass = doPass + 1\n" +
+			"  Loop\n" +
+			"  outerTail = outerTail + 1\n" +
+			"  doPass = 0\n" +
+			"Next i\n" +
+			"after = 43",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("three-level mixed Exit For: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"innerVisits": 2,
+		"doTail": 2,
+		"outerTail": 2,
+		"after": 43,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
