@@ -16059,3 +16059,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation commit: `94bc8cf1`.
 - Test commit: `463c5bf5`.
 - Windows-native execution remains unverified pending runner allocation.
+
+## 2026-12-08 continuation — allocated Array default cleanup retry
+
+- Added `TestCloseOwnedObjectReferencesRetriesAllocatedArrayDefaultAfterElementCleanup` in `internal/runtime/object_reference_transaction_array_default_alias_test.go`.
+- The test clones a three-element Array whose declared default and all elements retain the same Host object through four independent leases.
+- It injects a panic on the default lease's first Release, after all element leases have been released. Retry must revisit only the failed default lease; element leases must not be released twice.
+- It asserts the complete order across the initial pass and retry is `4, 3, 2, 1, 1`, and that another close is idempotent.
+- Test commit: `730bd71f438fffa2b7dd25b1b79b8ce80d238018`.
+- Validation is pending. No local Go test or gofmt execution is claimed; recent Actions jobs have failed without runner allocation or usable logs.
