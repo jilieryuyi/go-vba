@@ -39,7 +39,7 @@ A focused regression now verifies that adapting an object-bearing ByRef event ar
 
 - GetTypeInfo and GetIDsOfNames return E_NOTIMPL; connection-point event sources normally invoke outgoing dispinterfaces by DISPID.
 - Event handlers execute synchronously on the COM caller's thread. The caller must keep work bounded and must not hold unrelated Go locks across COM calls. VBA runtime dispatch/reentrancy policy still needs an explicit bridge.
-- EXCEPINFO description/scode population for handler errors and panics is implemented. Argument-error index reporting, event-interface type information, and complete typelib-driven WithEvents integration remain pending.
+- EXCEPINFO description/scode population for handler errors and panics is implemented. `puArgErr` now reports the offending native `rgvarg` slot for argument-conversion failures. Event-interface type information and complete typelib-driven WithEvents integration remain pending.
 - Native ByRef support is limited to the explicitly decoded and ownership-tracked base VARTYPEs in the Windows implementation; unsupported bases fail rather than silently coercing.
 
 ## Validation
@@ -70,6 +70,7 @@ go vet ./...
 - When native argument conversion fails, `Invoke` writes the offending `rgvarg` index to `puArgErr` before returning `DISP_E_TYPEMISMATCH`.
 - The description BSTR is transferred to COM ownership; the caller is responsible for freeing it. The helper tolerates a NULL EXCEPINFO pointer and contains its own panic boundary so error reporting cannot escape the COM callback.
 - Added regression coverage for both returned errors and recovered panics, including decoding the BSTR description and freeing it after assertion.
+- Added a regression for `puArgErr` on an unsupported argument VARTYPE; the index is the native `rgvarg` index required by `IDispatch::Invoke`.
 - Commits: EXCEPINFO implementation `0db556562b130c88d604eb4133c52c75bfa27856`; BSTR cleanup proc `281453b36334d08976c03a716cbc62ee3b868c08`; tests `0ca7591afff3481afb8c6c68ae1e65a38c6df666`; panic reporting correction `2d4fcf46496207e331f40673fcd3aae44778ef71`; `puArgErr` implementation `8701de12214382093e4b5707d5afc7944599e2b7`; regression `60774ca9a79dfc469c4de78f40f3f46390fa6bb4`.
 - Validation remains pending a Windows/amd64 runner. The new native layout and SysAllocStringLen ownership path have not yet been compiled or executed on Windows.
 
