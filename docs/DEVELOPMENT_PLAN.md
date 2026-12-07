@@ -1,3 +1,4 @@
+- [ ] Restore GitHub Actions runner execution and obtain real Linux / Windows results for the mixed three-level loop-control regressions (latest run `47739068504` failed before any job step started, including after retry).
 - [x] Add mixed three-level loop regressions: `Exit Do` crossing an inner `For`, and nearest-loop `Exit For` in `For -> Do While -> For`.
 - [ ] Obtain Linux and Windows runner results; investigate and fix any loop-control or continuation defects revealed by execution.
 
