@@ -15387,3 +15387,8 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - `docs/DEVELOPMENT_PLAN.md` 当前登记任务：**1342 / 2175** 项完成，完成率 **61.70%**（按 `[x]` ÷ `([x]+[ ])` 统计）。本批次将嵌套 SAFEARRAY 生命周期和延迟销毁失败后的 Scope 重试两项任务标记完成。
 - 该比例仅表示计划清单交付勾选率，不代表 VBA/Office 兼容率。
 - 最新 README 索引提交 `8ec0115bae5c7e89c2b9a6d94f650d4c2f55a4a4` 对应 Actions run `47849959486`：Go 1.23 与 Windows native Automation 两个 Job 均为 Failure，GitHub 未提供 steps/logs。无法判断失败原因；没有可用的编译或测试成功证据。
+
+## 2026-12-07 continuation — partial SAFEARRAY decode rollback
+
+- Added `internal/runtime/automation_safearray_partial_decode_cleanup_windows_test.go`. A valid VT_DISPATCH element is decoded, then a later unsupported element forces partial rollback. The first IUnknown::Release panics; the test verifies the decoded wrapper's cleanup obligation is attached to the caller's scope and retried successfully on Scope.Close, with the source array's reference count preserved. Test commit: `fad452fd7ca6f29049f6055a67b4de43b7d3d472`.
+- The final planned SAFEARRAY partial-decode cleanup task is now marked complete. All three remaining ownership scenarios from this focused SAFEARRAY batch have source-level regression coverage; Windows execution is still unverified.
