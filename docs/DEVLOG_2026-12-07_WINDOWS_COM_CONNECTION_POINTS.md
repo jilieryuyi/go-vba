@@ -48,3 +48,10 @@ go vet ./...
 2. Define a safe event payload model and convert borrowed native VARIANT arguments before returning from Invoke.
 3. Bind event sink callback execution to the source STA and bridge to the VBA runtime without holding Go wrapper locks across user code.
 4. Integrate `WithEvents` variable lifetime, event error handling, and automatic Unadvise during object teardown.
+
+## Re-entrancy and panic hardening
+
+- Advise now reserves the connection point before entering COM, preventing a concurrent Close from releasing it mid-call. The reservation is rolled back on errors or panic and transferred to the subscription on success.
+- Unadvise resets its in-progress guard after panic so a later cleanup attempt remains possible.
+- FindConnectionPoint converts a callback panic into an error and still releases the queried container. A regression test verifies that cleanup path.
+- Additional commits: Advise reservation rollback `2dfa0183`; Unadvise panic reset `ab2cf53c`; FindConnectionPoint panic cleanup `523340da`; regression test `ac11c1e9`.
