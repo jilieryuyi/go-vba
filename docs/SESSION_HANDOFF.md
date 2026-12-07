@@ -5132,3 +5132,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Regression coverage: `TestEnvironmentClosePreservesReentrantPendingCloneCleanup` and `TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic`.
 - Commits: `bbc2a6e0`, `fa260949`, `4b072f6a`, `91cf4712`; status/plan commits `ba37bc67` and `c92f71eb`.
 - Validation remains pending; no local `gofmt`, `go test`, race, or vet success is claimed.
+
+
+## 2026-12-07 continuation — Variable object cleanup queue reentrancy
+
+- A further pass found the same reentrancy hazard in `variable.pendingObjectCleanup` and `Environment.lvalueCleanup`: their live slices could be appended from a Host Release callback while the old batch was draining, then overwritten at commit.
+- Both queues now detach their active batch and prepend failed old entries ahead of new registrations. Environment-owned variable release and variable pending-object retry also use the existing panic-safe close wrapper.
+- Added `TestVariableRetryObjectCleanupPreservesReentrantRegistration` covering a failed outer release that registers a second owned Variant; both obligations survive and are released on the next pass.
+- Commits: `8ea2eb40` (implementation), `88b2284f` (regression).
+- CI run 13068 has failed Linux and Windows jobs, but its log artifacts return BlobNotFound. Treat validation as unknown; do not claim tests passed or infer the failure cause.
