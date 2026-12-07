@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"sync"
 	"testing"
 
@@ -45,4 +46,12 @@ func TestClassEventSubscriptionsCanChangeDuringConcurrentSnapshots(t *testing.T)
 	remaining := len(instance.listeners["changed"])
 	instance.eventMu.RUnlock()
 	if remaining != 0 { t.Fatalf("listeners after concurrent subscribe/unsubscribe = %d, want 0", remaining) }
+
+	instance.eventMu.Lock()
+	instance.eventClosed = true
+	instance.eventMu.Unlock()
+	if unsubscribe, err := instance.SubscribeEvent("Changed", func([]runtime.Variant) error { return nil }); !errors.Is(err, ErrObjectDisposed) {
+		if unsubscribe != nil { unsubscribe() }
+		t.Fatalf("SubscribeEvent after event teardown began error = %v, want ErrObjectDisposed", err)
+	}
 }
