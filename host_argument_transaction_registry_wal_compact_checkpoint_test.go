@@ -41,6 +41,12 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointAndReopen(t *testing
 	if _, err := reopened.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) {
 		t.Fatalf("reopened Entries = %v, want history unavailable", err)
 	}
+	if err := reopened.Close(); err != nil { t.Fatal(err) }
+	reopenedTail, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("reopen appended compact tail: %v", err) }
+	defer reopenedTail.Close()
+	current, err = reopenedTail.CurrentRecords()
+	if err != nil || len(current) != 4 { t.Fatalf("tail replay current records=%d err=%v", len(current), err) }
 }
 
 func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPriorTailBeforeTruncate(t *testing.T) {
@@ -72,5 +78,29 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPriorTailBef
 	if err != nil { t.Fatal(err) }
 	if len(current) != 1 || current[0] != decided {
 		t.Fatalf("recovered current records = %+v, want latest CommitDecided record", current)
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversInitialFullHistoryOverlap(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-initial-crash.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-initial-overlap-a")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-initial-overlap-b")
+	if _, err := wal.Append(first); err != nil { t.Fatal(err) }
+	if _, err := wal.Append(second); err != nil { t.Fatal(err) }
+	oldHistory, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	if _, err := wal.CompactCheckpoint(); err != nil { t.Fatal(err) }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path, oldHistory, 0600); err != nil { t.Fatal(err) }
+
+	recovered, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("recover full sequence-one overlap: %v", err) }
+	defer recovered.Close()
+	current, err := recovered.CurrentRecords()
+	if err != nil || len(current) != 2 { t.Fatalf("recovered records=%d err=%v", len(current), err) }
+	if seq, err := recovered.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-initial-overlap-c")); err != nil || seq != 3 {
+		t.Fatalf("append after overlap recovery: seq=%d err=%v", seq, err)
 	}
 }
