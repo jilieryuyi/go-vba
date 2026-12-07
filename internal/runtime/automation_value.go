@@ -143,14 +143,20 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	// A native AddRef/QueryInterface provider is external code. Treat a panic
 	// like a failed clone so references acquired earlier in this traversal are
 	// still rolled back and any failed Release remains retryable.
+	completed := false
 	func() {
 		defer func() {
-			if recovered := recover(); recovered != nil {
+			if !completed {
+				// Do not use recovered != nil as the panic detector: with
+				// GODEBUG=panicnil=1, recover returns nil for panic(nil).
+				// Completion state distinguishes a normal return from every panic.
+				recovered := recover()
 				clone = AutomationValue{}
 				err = &AutomationPanicError{Value: recovered}
 			}
 		}()
 		clone, err = cloneOwnedAutomationValue(value, 0, &acquired, clonedAliases)
+		completed = true
 	}()
 	if err == nil { return clone, nil }
 
