@@ -85,3 +85,15 @@ CI run `47756914534` again failed before runner assignment on both Linux and Win
 ### StageBatch concurrent Rollback boundary — 2026-12-07
 
 Added `TestAutomationOwnedReferenceStageBatchConcurrentRollbackRejectsLateBatch`. The test blocks candidate cloning before StageBatch acquires the transaction mutex, completes Rollback concurrently, then allows cloning to finish. It asserts the late batch is rejected, no staged or pending owners remain after successful candidate cleanup, and the source cell value/version remain unchanged. Test commit: `d949ced3`. CI for this commit has not yet been observed; no Go execution is claimed.
+
+
+### Stage / StageBatch concurrent terminal transitions — 2026-12-07
+
+Added three deterministic lifecycle regressions:
+- `TestAutomationOwnedReferenceStageBatchConcurrentCommitRejectsLateBatch`: Commit an empty transaction while StageBatch is blocked in candidate Clone; the late batch must be rejected and must not resurrect staged state.
+- `TestAutomationOwnedReferenceStageBatchConcurrentRollbackRejectsLateBatch`: same boundary for Rollback.
+- `TestAutomationOwnedReferenceStageConcurrentTerminalRejectsLateCandidate`: table-driven Commit/Rollback coverage for the single-value Stage path.
+
+Each test verifies terminal transition does not wait for external Clone code, late candidates are cleaned, no staged/pending owners remain after successful cleanup, and the original cell value/version remain unchanged. Commits: `52435c5a` (StageBatch/Commit), `2f8a873f` (Stage/Commit+Rollback; includes the preceding StageBatch/Commit test in main).
+
+CI run `47757291033` for `2f8a873f` and run `47757245108` for `52435c5a` both failed before runner assignment on Linux and Windows (`runner_id=0`, `steps=[]`). No Go formatting, compilation, unit tests, race tests, or vet ran. Treat the tests as committed but unverified.
