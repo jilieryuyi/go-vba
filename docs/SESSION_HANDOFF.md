@@ -4645,3 +4645,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: shared conformance `278c3151`; WAL restart test `b01b6f00`; File restart test `2bb0f0b8`; formatting commits `28fbd822`, `ffd7b686`.
 - Latest Actions run `47730351434` for the WAL restart test commit reports both Go 1.23 and Windows Automation jobs as failure, but GitHub exposes `steps:null` and no job log URLs. No local Go toolchain test was run. Treat formatting/compile/test/race/vet as unverified, not passed; the available CI response does not establish that test commands executed.
 - Next: inspect WAL compact-checkpoint baseline validation for equivalent monotonic commit-decision restart guarantees, add fault injection around File write-sync-rename and parent-directory sync, and obtain a functioning Actions runner before treating any test result as verified. Cross-process locking and atomic coupling with external Host publication remain explicitly unsupported.
+
+
+## 2026-12-07 continuation — compact checkpoint commit-decision recovery
+
+- Added `TestHostArgumentTransactionRegistryWALCompactCheckpointPreservesCommitDecisionAcrossRestart` in `host_argument_transaction_registry_wal_compact_checkpoint_test.go`.
+- The regression drives the actual WAL-backed operation registry through Prepared -> CommitDecided -> Unknown, enables the existing gated compact-checkpoint path, compacts the journal, closes/reopens, verifies the compact baseline retains `CommitDecisionRecorded`, rejects evidence-backed Unknown -> Aborted, completes Unknown -> Committed, closes/reopens again, and verifies the committed result is replayed from the compact snapshot plus WAL tail.
+- Also normalized the compact-checkpoint test import block. Commits: `dca6e1c2` (test), `09eb2fe8` (imports).
+- CI run `47730624854` for the test commit reports failure, but job logs/steps remain unavailable in the GitHub tool response. The later import-only commit has no associated run returned by the commit workflow lookup. No local full checkout is available; no compile/test/race/vet pass is claimed.
+- This adds coverage for Snapshot v2 compact baseline -> restart -> appended tail. Compact checkpoint remains explicitly gated by `compactCheckpointEnabled`; this test exercises the gated path internally and does not change the public default gate. Next work: audit compact snapshot metadata validation and fault-inject publication/rename/directory-sync/truncation boundaries, then resolve the unavailable CI runner diagnostics.
