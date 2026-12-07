@@ -4684,3 +4684,11 @@ Acceptance: v1 snapshots and `Entries()` semantics remain unchanged before compa
 - [ ] Run all new cases on actual Linux and Windows runners before enabling destructive compaction for normal callers.
 
 Safety boundary: only a contiguous, structurally valid prefix at a recognized old-WAL start boundary may be discarded in this crash window. Full overlap remains digest-verified; malformed complete frames and invalid boundaries remain errors.
+
+
+## 2026-12-07 continuation — multi-instance WAL compaction
+
+- [x] Validate surviving sequence-one partial-overlap events as a legal history before accepting truncation recovery.
+- [x] Verify a stale open WAL instance refreshes Snapshot v2 before appending after another instance compacts.
+- [x] Verify concurrent compact checkpoints across two open handles serialize and preserve the current-state projection.
+- [ ] Execute the expanded compact-recovery suite on Linux and Windows before enabling destructive compaction for normal callers.
