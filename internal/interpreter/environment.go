@@ -205,12 +205,15 @@ func retryPendingCloneCleanupSafely(cleanup *runtime.PendingObjectReferenceClean
 	if cleanup == nil {
 		return nil
 	}
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			result = fmt.Errorf("pending object-reference cleanup panicked: %v", recovered)
+		if !completed {
+			result = interpreterCallbackPanic("pending object-reference cleanup panicked", recover())
 		}
 	}()
-	return cleanup.Retry()
+	result = cleanup.Retry()
+	completed = true
+	return result
 }
 
 func (v *variable) retryObjectCleanup() error {
