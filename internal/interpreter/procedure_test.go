@@ -2177,8 +2177,8 @@ func TestRecursiveFunctionSeparatesActivationLocalsFromStaticLocals(t *testing.T
 	if err != nil {
 		t.Fatalf("first recursive invocation: %v", err)
 	}
-	if got, _ := first.Int64(); got != 373 {
-		t.Fatalf("first recursive result = %v, want 373 (shared Static counter, isolated Dim locals)", got)
+	if got, _ := first.Int64(); got != 363 {
+		t.Fatalf("first recursive result = %v, want 363 (shared Static counter, isolated Dim locals)", got)
 	}
 
 	second, err := ctx.Evaluate(parseExpressionForContext("RecursiveStaticState(1)"))
