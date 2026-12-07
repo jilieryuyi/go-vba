@@ -252,10 +252,14 @@ func (owned *AutomationOwnedValue) Close() error {
 	}
 	owned.mu.Lock()
 	if owned.closing {
-		// Do not wait here: the active cleanup may be executing this very
-		// callback. Remember the request so a concurrent Close is not lost;
-		// the active cleanup drains it after leaving the callback.
-		owned.closeRequested = true
+		// RetryPendingCleanup runs while the owner is still active. Preserve a
+		// Close request arriving during that operation so the current value is
+		// released afterward. During Close/final-snapshot cleanup the owner is
+		// already marked closed; treating callback re-entry as another request
+		// would cause an immediate recursive retry of a failed Release.
+		if !owned.closed {
+			owned.closeRequested = true
+		}
 		owned.mu.Unlock()
 		return nil
 	}
