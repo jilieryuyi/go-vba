@@ -1491,3 +1491,34 @@ func TestErrClearInsideResumeNextHandlerPreservesLastRaisedError(t *testing.T) {
 		t.Fatal("Resume Next left the procedure error handler active")
 	}
 }
+
+
+func TestErrorFunctionMapsKnownAutomationHRESULTsToVBACatalog(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	tests := []struct {
+		name       string
+		expression string
+		want       string
+	}{
+		{name: "dispatch exception", expression: "Error(-2147352567)", want: "Automation error"},
+		{name: "dispatch type mismatch", expression: "Error(-2147352571)", want: "Type mismatch"},
+		{name: "dispatch division by zero", expression: "Error(-2147352558)", want: "Division by zero"},
+		{name: "class not registered", expression: "Error(-2147221164)", want: "ActiveX component can't create object or return reference to object"},
+		{name: "direct VBA number", expression: "Error(440)", want: "Automation error"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+			if err != nil {
+				t.Fatalf("evaluate %s: %v", tc.expression, err)
+			}
+			got, err := value.Text()
+			if err != nil {
+				t.Fatalf("read result: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("%s = %q, want %q", tc.expression, got, tc.want)
+			}
+		})
+	}
+}
