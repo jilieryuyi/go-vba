@@ -60,3 +60,10 @@ The regression expects four worker entries and four GoSub returns, but only thre
 Added `TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub` in `internal/interpreter/gosub_nested_foreach_resume_next_test.go` (commit `cd934acf`). The first two Property Let attempts raise trappable errors; the caller-level handler uses bare `Resume` each time. The test verifies that the entire assignment is re-evaluated (getter and setter each run six times across four loop elements), while statements before the fault are not replayed (`workerVisits` remains four), and the worker tail/GoSub return execute once per element.
 
 Both object-backed enumerators must remain live (one outer enumerator, two inner enumerators), and all procedure/handler/Resume/GoSub state must be restored after the third setter attempt succeeds. This is committed regression coverage; no successful Go runner or CI result is claimed.
+
+
+## Mixed Resume then Resume Next in nested GoSub loops
+
+Added `TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGoSub` in `internal/interpreter/gosub_nested_foreach_resume_next_test.go` (commit `f0fd1623`, expected-count correction `6addcdc9`). The first Property Let failure is retried with bare `Resume`; the second failure is skipped with `Resume Next`. This checks that the retry continuation can be consumed before a later skip continuation is applied, without losing either nested Enumerator or the GoSub Return address.
+
+Expected totals: four worker entries and tails, two handler entries, four GoSub returns, five getter/setter calls (two attempts for the first element plus one for each of the remaining three), one outer enumerator and two inner enumerators. This test is committed but not yet confirmed by a successful Go test run.
