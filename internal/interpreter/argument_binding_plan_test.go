@@ -139,6 +139,13 @@ func TestPlanProcedureArgumentPositionsValidatesOptionalAndArrayRules(t *testing
 			wantErr: ErrUnsupportedArgument,
 			paramArray: -1,
 		},
+		{
+			name: "byval array marker is rejected before evaluation",
+			parameters: []*ast.Parameter{{Name: "values", Passing: ast.ByVal, IsArray: true}},
+			arguments: []*ast.Argument{{Value: parseExpressionForContext("1")}},
+			wantErr: ErrUnsupportedArgument,
+			paramArray: -1,
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
