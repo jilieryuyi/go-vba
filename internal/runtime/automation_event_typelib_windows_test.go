@@ -195,6 +195,24 @@ func TestNativeAutomationEventDefaultConvertsMissingAutomationSentinel(t *testin
 	}
 }
 
+func TestNativeAutomationEventDefaultAcceptsPointerPayloadAndRejectsByRef(t *testing.T) {
+	missing := typelib.AutomationValue{Kind: typelib.VariantMissing}
+	got, err := nativeAutomationEventDefault(&missing)
+	if err != nil || got.Kind() != MissingKind {
+		t.Fatalf("pointer-backed Missing default = %v, %v; want Missing", got.Kind(), err)
+	}
+	if _, err := nativeAutomationEventDefault((*typelib.AutomationValue)(nil)); err == nil {
+		t.Fatal("nil AutomationValue pointer accepted as an explicit default")
+	}
+	byRef := typelib.AutomationValue{
+		Kind: typelib.VariantI4, ByRef: true, ReferenceID: "default-ref",
+		Referent: &typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 42},
+	}
+	if _, err := nativeAutomationEventDefault(byRef); err == nil {
+		t.Fatal("VT_BYREF accepted as a TypeLib parameter default")
+	}
+}
+
 func TestNativeAutomationEventDefaultConvertsExtendedScalarKinds(t *testing.T) {
 	inner := typelib.AutomationValue{Kind: typelib.VariantMissing}
 	cases := []struct {
