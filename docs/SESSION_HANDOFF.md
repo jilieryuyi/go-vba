@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — Concurrent Cell Read handoff
+
+- Added a clone-callback synchronization hook to reentrantOwnedReferenceObject so tests can pause the real Cell.Read path after beginSnapshot has pinned the owner and while CloneOwnedAutomationValue is executing.
+- Added TestAutomationOwnedReferenceCellReadSnapshotSurvivesConcurrentWrite: Write replaces the current value while Read is paused; the old owner must remain alive until snapshot cloning finishes, the read returns the original version, and subsequent reads observe the replacement/version increment.
+- Added TestAutomationOwnedReferenceCellReadSnapshotSurvivesConcurrentClose: Close detaches the owner while Read is paused; the pinned read still returns its independent snapshot, and the old owner is released only after the final pin completes.
+- Test commits: 57a56cd329eff392fe7d1e151e7a1a49b62f4219 (clone synchronization hook), f6aa1398c354b890ab8687ad73a9a4317ecdd19d (Read/Write), 291905639a9e8dae897b1a533624917f79733bdd (Read/Close).
+- GitHub Actions returned no workflow run for the latest test commit. Compilation, focused/full tests, race, vet, and Windows native Automation remain unverified.
+- Next: cover the failure branch where final-pin cleanup fails after concurrent Write/Close, and ensure the detached owner is retained by the Cell for explicit retry; then run the suites on a Go-capable CI runner.
+
+---
+
 ## 2026-12-07 continuation — Final snapshot Release retry
 
 - Added `TestAutomationOwnedValueCloseWaitsForLastSnapshotAndRetriesRelease`.
