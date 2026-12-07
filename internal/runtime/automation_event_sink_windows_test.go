@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
+	"strings"
 	"testing"
 	"time"
 	"unicode/utf16"
