@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"errors"
+	"runtime"
 	"sync"
 	"testing"
 	"unsafe"
@@ -11,6 +12,7 @@ import (
 
 func newMarshaledTestCOMPointer() (uintptr, func()) {
 	vtable := new([3]uintptr)
+	vtable[0], vtable[1], vtable[2] = 1, 2, 3
 	object := new([1]uintptr)
 	object[0] = uintptr(unsafe.Pointer(&vtable[0]))
 	return uintptr(unsafe.Pointer(&object[0])), func() {
