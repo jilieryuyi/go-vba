@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 // NativeAutomationEventSources presents multiple CoClass source interfaces as
@@ -76,15 +75,3 @@ func (sources *NativeAutomationEventSources) SubscribeAutomationEventFromInterfa
 	return eventSource.SubscribeAutomationEvent(eventName, handler)
 }
 
-// SourceInterfaceIdentities returns the resolved source-interface identities
-// in deterministic case-insensitive name order.
-func (sources *NativeAutomationEventSources) SourceInterfaceIdentities() []typelib.TypeIdentity {
-	if sources == nil { return nil }
-	result := make([]typelib.TypeIdentity, 0, len(sources.byInterface))
-	// Identity is kept alongside the source metadata by the resolver; the
-	// native source itself intentionally stores only the IID and event map.
-	for _, source := range sources.byInterface {
-		_ = source
-	}
-	return result
-}
