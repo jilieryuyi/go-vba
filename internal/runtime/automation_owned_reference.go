@@ -465,6 +465,7 @@ type AutomationOwnedReferenceTransaction struct {
 	pending []*AutomationOwnedValue
 	pendingCloneCleanup []*AutomationCloneError
 	pendingOrder map[*AutomationOwnedValue]uint64
+	pendingCloneOrder map[*AutomationCloneError]uint64
 	nextPendingOrder uint64
 	closed bool
 	state AutomationOwnedReferenceTransactionState
@@ -715,15 +716,29 @@ func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOw
 // while an earlier pass is restoring its queue; pointer identity is the
 // obligation identity, so duplicate entries must never invoke cleanup twice.
 // tx.mu must be held.
+// assignCloneCleanupOrderLocked places clone rollback scopes in the same
+// acquisition sequence as owned values. tx.mu must be held.
+func (tx *AutomationOwnedReferenceTransaction) assignCloneCleanupOrderLocked(cloneErr *AutomationCloneError) {
+	if cloneErr == nil { return }
+	if tx.pendingCloneOrder == nil {
+		tx.pendingCloneOrder = make(map[*AutomationCloneError]uint64)
+	}
+	if _, exists := tx.pendingCloneOrder[cloneErr]; exists { return }
+	tx.nextPendingOrder++
+	tx.pendingCloneOrder[cloneErr] = tx.nextPendingOrder
+}
+
 func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupLocked(cloneErr *AutomationCloneError) {
 	if cloneErr == nil || cloneErr.Cleanup == nil {
 		return
 	}
 	for _, existing := range tx.pendingCloneCleanup {
 		if existing == cloneErr {
+			tx.assignCloneCleanupOrderLocked(cloneErr)
 			return
 		}
 	}
+	tx.assignCloneCleanupOrderLocked(cloneErr)
 	tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
 }
 
@@ -1086,31 +1101,44 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	for _, owner := range tx.pending {
 		tx.assignPendingOrderLocked(owner)
 	}
+	for _, cloneErr := range tx.pendingCloneCleanup {
+		tx.assignCloneCleanupOrderLocked(cloneErr)
+	}
 	pending := tx.pending
 	tx.pending = nil
 	cloneCleanup := tx.pendingCloneCleanup
 	tx.pendingCloneCleanup = nil
+	type cleanupItem struct {
+		sequence uint64
+		owner *AutomationOwnedValue
+		clone *AutomationCloneError
+	}
+	items := make([]cleanupItem, 0, len(pending)+len(cloneCleanup))
+	for _, owner := range pending {
+		if owner != nil { items = append(items, cleanupItem{sequence: tx.pendingOrder[owner], owner: owner}) }
+	}
+	for _, cloneErr := range cloneCleanup {
+		if cloneErr != nil { items = append(items, cleanupItem{sequence: tx.pendingCloneOrder[cloneErr], clone: cloneErr}) }
+	}
 	tx.mu.Unlock()
 
+	// Both obligation classes share one acquisition sequence. Release newest
+	// resources first, irrespective of whether they are owners or clone scopes.
+	sort.SliceStable(items, func(i, j int) bool { return items[i].sequence > items[j].sequence })
 	var result error
 	failed := make([]*AutomationOwnedValue, 0, len(pending))
 	failedCloneCleanup := make([]*AutomationCloneError, 0, len(cloneCleanup))
-	for _, cloneErr := range cloneCleanup {
-		if cloneErr == nil {
+	for _, item := range items {
+		if item.owner != nil {
+			if closeErr := item.owner.Close(); closeErr != nil {
+				result = errors.Join(result, closeErr)
+				failed = append(failed, item.owner)
+			}
 			continue
 		}
-		if cleanupErr := cloneErr.RetryCleanup(); cleanupErr != nil {
+		if cleanupErr := item.clone.RetryCleanup(); cleanupErr != nil {
 			result = errors.Join(result, cleanupErr)
-			failedCloneCleanup = append(failedCloneCleanup, cloneErr)
-		}
-	}
-	for i := len(pending) - 1; i >= 0; i-- {
-		if pending[i] == nil {
-			continue
-		}
-		if closeErr := pending[i].Close(); closeErr != nil {
-			result = errors.Join(result, closeErr)
-			failed = append(failed, pending[i])
+			failedCloneCleanup = append(failedCloneCleanup, item.clone)
 		}
 	}
 	tx.mu.Lock()
@@ -1127,6 +1155,14 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 		}
 	}
 	tx.mergePendingLocked(failed)
+	for _, cloneErr := range cloneCleanup {
+		if cloneErr == nil { continue }
+		remainsPending := false
+		for _, failedErr := range failedCloneCleanup {
+			if failedErr == cloneErr { remainsPending = true; break }
+		}
+		if !remainsPending { delete(tx.pendingCloneOrder, cloneErr) }
+	}
 	for _, cloneErr := range failedCloneCleanup {
 		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
