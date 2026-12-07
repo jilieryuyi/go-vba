@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 )
@@ -63,6 +64,7 @@ func TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest(t *te
 	var cell *AutomationOwnedReferenceCell
 	var reentrantOwner *AutomationOwnedValue
 	retrying := false
+	failRetry := false
 	registered := false
 
 	makeSource := func(label string, failFirst bool, callback func() error) *reentrantOwnedReferenceObject {
@@ -78,7 +80,12 @@ func TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest(t *te
 		}
 	}
 
-	sourceA := makeSource("A", true, nil)
+	sourceA := makeSource("A", true, func() error {
+		if retrying && failRetry {
+			return errors.New("transient retry failure for A")
+		}
+		return nil
+	})
 	var err error
 	cell, err = NewAutomationOwnedReferenceCell("com/retry/reentrant-lifo", AutomationValue{
 		VARTYPE: AutomationVTUnknown, Value: sourceA,
@@ -91,6 +98,9 @@ func TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest(t *te
 		if retrying && !registered {
 			registered = true
 			cell.retainPendingOwner(reentrantOwner)
+		}
+		if retrying && failRetry {
+			return errors.New("transient retry failure for B")
 		}
 		return nil
 	})
@@ -116,6 +126,7 @@ func TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest(t *te
 
 	events = nil
 	retrying = true
+	failRetry = true
 	if err := cell.RetryCleanup(); err == nil {
 		t.Fatal("first retry should report transient failures for A and B")
 	}
@@ -127,6 +138,8 @@ func TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest(t *te
 	}
 
 	events = nil
+	failRetry = false
+	retrying = false
 	if err := cell.RetryCleanup(); err != nil {
 		t.Fatalf("second RetryCleanup: %v", err)
 	}
