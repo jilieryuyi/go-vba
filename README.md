@@ -73,6 +73,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Mixed IUnknown/IDispatch commit cleanup](docs/DEVLOG_2026-12-08_MIXED_DISPATCH_UNKNOWN_COMMIT_CLEANUP.md) | Verify independent Release failures, committed publication, and retry across VT_UNKNOWN and VT_DISPATCH cells |
 | [Dispatch ByRef borrowed-object cleanup](docs/DEVLOG_2026-12-08_DISPATCH_BYREF_BORROWED_OBJECT_CLEANUP.md) | Prevent preparation rollback from releasing caller-owned VT_DISPATCH objects exposed through borrowed snapshots |
 | [Conversion panic diagnostics](docs/DEVLOG_2026-12-08_CONVERSION_PANIC_DIAGNOSTICS.md) | Prevent hostile panic-payload Stringer methods from causing a secondary panic while formatting conversion errors |
+| [Reference-cell borrowed-object contract](docs/DEVLOG_2026-12-08_REFERENCE_CELL_BORROWED_OBJECT_CONTRACT.md) | Distinguish structural snapshots from independently owned COM references in ordinary ByRef cells |
 | [Reentrant cleanup status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md) | Regression coverage, verification status, and remaining validation |
 | [Reentrant cleanup plan addendum](docs/DEVELOPMENT_PLAN_ADDENDUM_REENTRANT_OWNER_FAILURE_RETRY.md) | P10-RC-04 scope and acceptance criteria |
 | [Native TypeLib acquisition](docs/DEVLOG_2026-12-07_NATIVE_TYPELIB_ACQUISITION.md) | Load registered OLE Automation type libraries and manage ITypeLib/ITypeInfo references |
