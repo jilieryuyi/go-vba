@@ -35,7 +35,9 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 		for i := range arguments {
 			copied[i] = arguments[i].Clone()
 		}
-		return handler(copied)
+		return invokeWithEventsCallback(func() error {
+			return handler(copied)
+		})
 	})
 }
 
