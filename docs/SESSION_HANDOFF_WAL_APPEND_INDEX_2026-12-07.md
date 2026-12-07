@@ -108,3 +108,11 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 
 
 - Additional hardening `bc0a4ddb`: partial initial prefixes are transition-validated from genesis; partial prior-baseline tails are transition-validated against `PreviousBaseline` before being discarded. Latest Actions run `47722599942` still had `runner_id=0` and empty steps for both platforms.
+
+
+
+## Latest continuation — multi-instance compact checkpoint
+
+- Partial initial overlap now validates the complete surviving prefix with `ValidateHostArgumentTransactionRegistryWALEntries` before discarding it (`b29fd1f7`). This closes the gap where structurally valid but illegal transitions could otherwise be hidden by a truncated prefix.
+- Added tests for stale open handles refreshing a compact v2 snapshot before append and for two concurrent compact checkpoints serializing through the shared path lock (`6de19cbd`).
+- CI run `47722874599` failed at runner allocation: both jobs had `runner_id=0`, `steps=[]`. Tests remain unexecuted in CI. Keep `compactCheckpointEnabled` disabled for production callers.
