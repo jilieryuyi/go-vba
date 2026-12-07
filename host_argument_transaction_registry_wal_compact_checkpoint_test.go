@@ -587,3 +587,58 @@ func TestHostArgumentTransactionRegistryWALCompactValidatesHistoryBeforeRepairin
 		t.Fatal("compact recovery modified WAL before validating complete history")
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointDirectorySyncFailureKeepsWALRecoverable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-directory-sync-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wal.Close()
+
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-directory-sync-failure")
+	if _, err := wal.Append(record); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	injected := errors.New("injected compact snapshot directory sync failure")
+	wal.compactCheckpointEnabled = true
+	wal.publishSnapshot = func(snapshotPath string, data []byte) error {
+		ops := defaultHostArgumentTransactionWALSnapshotFileOps()
+		ops.syncDir = func(string) error { return injected }
+		return writeAtomicWALSnapshotWithOps(snapshotPath, data, ops)
+	}
+	if _, err := wal.CompactCheckpoint(); !errors.Is(err, injected) {
+		t.Fatalf("CompactCheckpoint error = %v, want post-publication directory sync error", err)
+	}
+
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) {
+		t.Fatal("compact checkpoint truncated or modified WAL after directory sync failure")
+	}
+	entries, err := wal.Entries()
+	if err != nil || len(entries) != 1 || entries[0].Record != record {
+		t.Fatalf("history on original handle = (%+v, %v), want original record", entries, err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after compact snapshot publication error: %v", err)
+	}
+	defer reopened.Close()
+	current, err := reopened.CurrentRecords()
+	if err != nil || len(current) != 1 || current[0] != record {
+		t.Fatalf("reopened compact baseline records = (%+v, %v), want original record", current, err)
+	}
+	if _, err := reopened.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) {
+		t.Fatalf("reopened Entries = %v, want history unavailable after compact snapshot publication", err)
+	}
+}
