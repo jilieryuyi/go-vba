@@ -385,3 +385,72 @@ func TestBuildAutomationDispatchParametersAcceptsConsistentOptionalMissing(t *te
 		t.Fatalf("optional Missing argument was not preserved: %#v", got.Arguments)
 	}
 }
+
+
+func TestBuildAutomationDispatchParametersRejectsMalformedReservedMetadataSlots(t *testing.T) {
+	tests := []struct {
+		name string
+		args []DispatchArgument
+	}{
+		{
+			name: "LCID also retval",
+			args: []DispatchArgument{{Name: "metadata", IsLCID: true, IsRetval: true}},
+		},
+		{
+			name: "duplicate LCID",
+			args: []DispatchArgument{{Name: "lcid1", IsLCID: true}, {Name: "lcid2", IsLCID: true}},
+		},
+		{
+			name: "duplicate retval",
+			args: []DispatchArgument{{Name: "retval1", IsRetval: true}, {Name: "retval2", IsRetval: true}},
+		},
+		{
+			name: "named LCID",
+			args: []DispatchArgument{{Name: "lcid", IsLCID: true, Named: true}},
+		},
+		{
+			name: "ByRef retval",
+			args: []DispatchArgument{{Name: "result", IsRetval: true, ByReference: true}},
+		},
+		{
+			name: "reference-bearing retval",
+			args: []DispatchArgument{{Name: "result", IsRetval: true, Reference: &automationDispatchReferenceStub{identity: "retval", value: new(Variant)}}},
+		},
+		{
+			name: "ParamArray LCID",
+			args: []DispatchArgument{{Name: "lcid", IsLCID: true, IsParamArray: true}},
+		},
+		{
+			name: "variadic retval",
+			args: []DispatchArgument{{Name: "result", IsRetval: true, Variadic: []Variant{Long(1)}}},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := BuildAutomationDispatchParameters(
+				DispatchRequest{InvokeKind: DispatchInvokeMethod, Arguments: test.args},
+				nil,
+			); err == nil {
+				t.Fatal("malformed reserved metadata slots were accepted")
+			}
+		})
+	}
+}
+
+func TestBuildAutomationDispatchParametersAcceptsSingleReservedMetadataSlots(t *testing.T) {
+	request := DispatchRequest{
+		InvokeKind: DispatchInvokeMethod,
+		Arguments: []DispatchArgument{
+			{Name: "lcid", IsLCID: true, Missing: true},
+			{Name: "result", IsRetval: true, Missing: true},
+			{Name: "value", Value: Long(42)},
+		},
+	}
+	got, err := BuildAutomationDispatchParameters(request, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Arguments) != 1 || got.Arguments[0].Name != "value" {
+		t.Fatalf("reserved metadata slots leaked into DISPPARAMS: %#v", got.Arguments)
+	}
+}
