@@ -1,0 +1,99 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+
+)
+
+// NativeAutomationEventSource adapts a COM connection point to the
+// interpreter's AutomationEventSource contract. The source dispatch reference
+// and STA must remain alive for the lifetime of every subscription.
+type NativeAutomationEventSource struct {
+	apartment *NativeAutomationSTA
+	source *NativeAutomationDispatchReference
+	outgoingIID NativeAutomationInterfaceID
+	members map[string]NativeAutomationEventMember
+	membersByID map[int32]NativeAutomationEventMember
+}
+
+// NewNativeAutomationEventSource creates a metadata-aware event source for a
+// COM object and one outgoing dispinterface. The caller retains ownership of
+// source and apartment; Close subscriptions before closing either.
+func NewNativeAutomationEventSource(apartment *NativeAutomationSTA, source *NativeAutomationDispatchReference, outgoingIID NativeAutomationInterfaceID, members []NativeAutomationEventMember) (*NativeAutomationEventSource, error) {
+	if apartment == nil { return nil, errors.New("nil COM source STA") }
+	if source == nil { return nil, errors.New("nil COM source IDispatch reference") }
+	if outgoingIID == (NativeAutomationInterfaceID{}) { return nil, errors.New("outgoing event IID must be non-zero") }
+	if len(members) == 0 { return nil, errors.New("outgoing dispinterface has no event members") }
+	byName := make(map[string]NativeAutomationEventMember, len(members))
+	byID := make(map[int32]NativeAutomationEventMember, len(members))
+	for _, member := range members {
+		key := strings.ToLower(strings.TrimSpace(member.Name))
+		if key == "" { return nil, errors.New("event member name cannot be empty") }
+		if _, exists := byName[key]; exists { return nil, fmt.Errorf("duplicate outgoing event name %q", member.Name) }
+		if _, exists := byID[member.DISPID]; exists { return nil, fmt.Errorf("duplicate outgoing event DISPID %d", member.DISPID) }
+		member.Name = strings.TrimSpace(member.Name)
+		member.Parameters = append([]NativeAutomationEventParameter(nil), member.Parameters...)
+		for i := range member.Parameters { member.Parameters[i].Default = member.Parameters[i].Default.Clone() }
+		byName[key] = member
+		byID[member.DISPID] = member
+	}
+	return &NativeAutomationEventSource{apartment: apartment, source: source, outgoingIID: outgoingIID, members: byName, membersByID: byID}, nil
+}
+
+// SubscribeAutomationEvent attaches a synchronous event callback. The
+// returned unsubscribe closure is idempotent and retryable. Since the shared
+// AutomationEventSource contract uses func() rather than func() error, a
+// native cleanup failure is surfaced as a panic; GoVBA's WithEvents cleanup
+// boundary captures it and retains the closure for a later retry.
+func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName string, handler func([]AutomationEventArgument) error) (func(), error) {
+	if source == nil || source.apartment == nil || source.source == nil { return nil, errors.New("COM event source is not initialized") }
+	if handler == nil { return nil, errors.New("nil Automation event handler") }
+	member, ok := source.members[strings.ToLower(strings.TrimSpace(eventName))]
+	if !ok { return nil, fmt.Errorf("unknown outgoing event %q", eventName) }
+
+	var point *NativeAutomationConnectionPoint
+	var sink *NativeAutomationEventSink
+	var subscription *NativeAutomationEventSubscription
+	err := source.apartment.Do(func() error {
+		var err error
+		point, err = source.apartment.FindConnectionPoint(source.source, source.outgoingIID)
+		if err != nil { return err }
+		sink, err = NewNativeAutomationEventSinkWithMetadata(source.outgoingIID, func(call NativeAutomationEventCall) error {
+			return dispatchNativeAutomationEvent(member, call, handler)
+		}, []NativeAutomationEventMember{member})
+		if err != nil { return errors.Join(err, point.Close()) }
+		subscription, err = source.apartment.AdviseEventSink(point, sink)
+		if err != nil {
+			return errors.Join(err, point.Close(), sink.Close())
+		}
+		return nil
+	})
+	if err != nil { return nil, err }
+
+	var mu sync.Mutex
+	closed := false
+	return func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if closed { return }
+		cleanupErr := source.apartment.Do(func() error {
+			if err := source.apartment.UnadviseEventSubscription(subscription); err != nil { return err }
+			if err := source.apartment.CloseConnectionPoint(point); err != nil { return err }
+			return sink.Close()
+		})
+		if cleanupErr != nil { panic(fmt.Errorf("unsubscribe COM event %s: %w", member.Name, cleanupErr)) }
+		closed = true
+	}, nil
+}
+
+func dispatchNativeAutomationEvent(member NativeAutomationEventMember, call NativeAutomationEventCall, handler func([]AutomationEventArgument) error) error {
+	if call.DISPID != member.DISPID { return nil }
+	arguments, err := member.Arguments(call)
+	if err != nil { return err }
+	return handler(arguments)
+}
