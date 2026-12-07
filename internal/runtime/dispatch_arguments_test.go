@@ -296,3 +296,34 @@ func TestBuildAutomationDispatchParametersRejectsDuplicateNameAcrossParamArraySl
         t.Fatal("duplicate parameter identity involving ParamArray must be rejected")
     }
 }
+
+
+func TestBuildAutomationDispatchParametersRejectsInvalidPropertyValueSlotShapes(t *testing.T) {
+	storage := Long(1)
+	tests := []struct {
+		name string
+		argument DispatchArgument
+	}{
+		{name: "named", argument: DispatchArgument{Name: "Value", Named: true, IsPropertyValue: true, Value: Long(1)}},
+		{name: "ByRef flag", argument: DispatchArgument{Name: "Value", ByReference: true, IsPropertyValue: true, Value: Long(1)}},
+		{name: "reference handle", argument: DispatchArgument{Name: "Value", IsPropertyValue: true, Reference: &automationDispatchReferenceStub{identity: "setter-value", value: &storage}, Value: Long(1)}},
+		{name: "ParamArray", argument: DispatchArgument{Name: "Value", IsPropertyValue: true, IsParamArray: true, Value: Empty()}},
+		{name: "variadic payload", argument: DispatchArgument{Name: "Value", IsPropertyValue: true, Value: Long(1), Variadic: []Variant{Long(2)}}},
+		{name: "LCID collision", argument: DispatchArgument{Name: "Value", IsPropertyValue: true, IsLCID: true, Value: Long(1)}},
+		{name: "retval collision", argument: DispatchArgument{Name: "Value", IsPropertyValue: true, IsRetval: true, Value: Long(1)}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := DispatchRequest{
+				InvokeKind: DispatchInvokePropertyPut,
+				Arguments: []DispatchArgument{
+					{Name: "Value", IsPropertyValue: true, Value: String("valid")},
+					test.argument,
+				},
+			}
+			if _, err := BuildAutomationDispatchParameters(request, nil); err == nil {
+				t.Fatal("malformed property value slot was accepted")
+			}
+		})
+	}
+}
