@@ -105,3 +105,10 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - The regression checks one version increment, stable committed data during cleanup, retained cleanup failure, and successful retry without changing the committed value.
 - Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_CONCURRENT_COMMIT.md`.
 - Validation remains unconfirmed until CI executes Go steps on an allocated runner.
+
+## Latest deterministic conflict handling
+
+- Fixed `AutomationOwnedReferenceTransaction.Commit` to validate snapshots in sorted cell-identity order rather than randomized Go map iteration (commit `91c24fa9`).
+- Added `internal/runtime/automation_owned_reference_conflict_determinism_test.go` (commit `9b368c56`): two simultaneously conflicting cells, supplied in reverse order, must always report the lexicographically first identity.
+- Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_CONFLICT_DETERMINISM.md`.
+- This is an observable determinism fix; it does not change transaction conflict or rollback semantics.
