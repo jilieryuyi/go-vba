@@ -14972,3 +14972,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Corrected the helper integrations to use the actual retained resource types: `runtime.PendingObjectReferenceCleanup` and `*Environment`.
 - Added `TestDrainContextCleanupBatchContinuesAndRetainsFailedEntries` to verify continue-on-error behavior, joined errors, and stable retention order.
 - Implementation/refactor commits: `d662443c`, `5c67b57a`; regression test commit: `2113eeff`. Test execution has not yet been confirmed.
+
+- Follow-up correctness fix: failed entries from a detached batch are now prepended ahead of obligations registered by callbacks during that batch. This preserves FIFO retry order and prevents newly registered work from overtaking older failed releases.
+- Added `TestPrependContextCleanupRetriesPreservesOlderFirst` for this ordering contract. Runtime test execution remains unconfirmed because the latest GitHub Actions job-log endpoint returned 404 (BlobNotFound); both Go 1.23 jobs are marked failed.
