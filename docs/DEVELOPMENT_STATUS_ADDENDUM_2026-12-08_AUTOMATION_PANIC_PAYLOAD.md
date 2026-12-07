@@ -252,3 +252,11 @@ Scope boundary: this batch remains in the VBA runtime and its generic Host/Autom
 - [x] Verified activation teardown still attempts to release the first parameter snapshot even though binding aborts before procedure execution.
 - [x] Injected a transient Release failure and verified the activation frame remains queued for `EvaluationContext.Close`, then releases successfully on retry.
 - [ ] Run the focused interpreter test and full Go test/race/vet suites in a Go-enabled environment; execution remains pending.
+
+
+## Follow-up regression coverage — composite ByVal snapshots
+
+- [x] Added a procedure-binding regression for a ByVal Array containing an Automation object reference, followed by a later parameter whose object-reference clone fails.
+- [x] Added the corresponding nested UDT-field case to verify ownership cleanup traverses composite values, not only top-level Object Variants.
+- [x] In both cases, injected a transient Release failure and verified the activation remains retryable until `EvaluationContext.Close` completes cleanup.
+- [ ] Execute focused and full Go test/race/vet suites in a Go-enabled environment; no execution result is available yet.
