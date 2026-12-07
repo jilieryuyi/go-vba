@@ -380,6 +380,15 @@ func (o *classInstance) detachWithEvents() error {
 
 // snapshotEventHandlers returns a stable, registration-ordered handler list.
 // It releases the lock before user callbacks, allowing safe subscription changes.
+func (o *classInstance) isEventClosed() bool {
+	if o == nil {
+		return true
+	}
+	o.eventMu.RLock()
+	defer o.eventMu.RUnlock()
+	return o.eventClosed
+}
+
 func (o *classInstance) snapshotEventHandlers(eventName string) []EventHandler {
 	if o == nil { return nil }
 	o.eventMu.RLock()
@@ -471,7 +480,7 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 	for _, handler := range handlers {
 		// A callback may explicitly release the event source. Once disposal
 		// begins, do not invoke additional callbacks from the stale snapshot.
-		if instance.isDisposed() {
+		if instance.isEventClosed() {
 			break
 		}
 		copied := make([]runtime.Variant, len(arguments))
