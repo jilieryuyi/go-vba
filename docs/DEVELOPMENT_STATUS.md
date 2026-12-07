@@ -15714,3 +15714,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Re-running failed jobs (attempt 2) produced the same result: both jobs again have no steps and `runner_id: 0`.
 - This is evidence that the jobs did not reach a runner; it is not evidence of a Go compilation or test failure. Source verification remains unresolved.
 - Run: https://github.com/jilieryuyi/go-vba/actions/runs/47895182614
+
+
+## 2026-12-08 continuation — Multi-cell Begin snapshot Clone panic rollback
+
+- Added `TestAutomationOwnedReferenceBeginMultiCellClonePanicReleasesEarlierSnapshotsInReverseOrder` in `internal/runtime/automation_owned_reference_begin_multicell_clone_panic_test.go`.
+- The test supplies cells in reverse identity order, verifies stable A→B snapshot traversal, injects a provider Clone panic at B after A's snapshot was acquired, checks A's snapshot is released, and then confirms both original source owners can still be closed normally.
+- Commits: test `e753a646`, plan `1d837340`, handoff `42112088`.
+- No local Go execution. Compilation and test outcome remain unverified pending an Actions runner that actually starts job steps.
