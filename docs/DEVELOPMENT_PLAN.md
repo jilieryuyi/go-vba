@@ -5160,3 +5160,10 @@ Acceptance: a Release panic during rollback is represented as a cleanup error, d
 - [ ] Run focused clone tests, full Go suite, race detector, vet, and Windows native Automation on functioning runners.
 
 Acceptance: no provider-supplied Release callback in the clone traversal's invalid-result and rollback paths may escape the panic boundary; all failed obligations remain independently retryable.
+
+
+## 2026-12-08 continuation — Multi-cell Begin clone panic rollback
+
+- [x] Cover a later cell snapshot Clone panic after an earlier cell snapshot has succeeded.
+- [x] Assert earlier snapshot cleanup, original source-cell ownership preservation, deterministic ordering, and no leaked snapshot pin.
+- [ ] Execute focused Automation value/owned-reference tests, full Go suite, race detector, vet, and Windows Automation on a functioning runner.
