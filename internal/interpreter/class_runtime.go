@@ -40,6 +40,7 @@ type classInstance struct {
 	disposed             bool
 	disposing            bool
 	eventMu              sync.RWMutex
+	withEventsMu         sync.Mutex
 	eventClosed          bool
 	listeners            map[string]map[uint64]EventHandler
 	nextListener         uint64
