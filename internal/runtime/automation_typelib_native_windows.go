@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"sort"
 	"strconv"
 	"sync"
 	"syscall"
@@ -1146,7 +1147,10 @@ func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error)
 			for _, parameter := range member.Parameters { addReference(parameter.TypeLibrary) }
 		}
 	}
-	for _, identity := range references { result.References = append(result.References, identity) }
+	referenceKeys := make([]string, 0, len(references))
+	for key := range references { referenceKeys = append(referenceKeys, key) }
+	sort.Strings(referenceKeys)
+	for _, key := range referenceKeys { result.References = append(result.References, references[key]) }
 	if err := result.Validate(); err != nil { return nil, fmt.Errorf("native TypeLib snapshot is invalid: %w", err) }
 	return result, nil
 }
