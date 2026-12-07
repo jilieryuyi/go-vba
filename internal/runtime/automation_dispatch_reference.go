@@ -40,6 +40,13 @@ type DispatchReferenceVersion interface {
 	DispatchReferenceVersion() (uint64, error)
 }
 
+// DispatchReferenceSnapshot provides an atomic caller-value and revision read.
+// Hosts that support concurrent mutation should implement this capability so
+// the initial value cannot be paired with a revision from a different moment.
+type DispatchReferenceSnapshot interface {
+	ReadDispatchReferenceSnapshot() (Variant, uint64, error)
+}
+
 // AutomationDispatchReferenceSetOutcome describes the dispatch write-back phase.
 type AutomationDispatchReferenceSetOutcome uint8
 
@@ -126,11 +133,10 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 			result.ByArgument[index] = existing
 			continue
 		}
-		initial, err := readDispatchReference(argument.Reference)
+		initial, initialVersion, hasVersion, err := readDispatchReferenceSnapshot(argument.Reference)
 		if err != nil {
 			return nil, fmt.Errorf("read Automation dispatch ByRef argument %d (%q): %w", index, argument.Name, err)
 		}
-		initialVersion, hasVersion, err := dispatchReferenceVersion(argument.Reference)
 		if err != nil {
 			return nil, fmt.Errorf("read Automation dispatch ByRef argument %d (%q) revision: %w", index, argument.Name, err)
 		}
@@ -382,6 +388,28 @@ func writeDispatchReference(reference DispatchReference, value Variant) (err err
 	err = reference.Write(value)
 	completed = true
 	return err
+}
+
+func readDispatchReferenceSnapshot(reference DispatchReference) (value Variant, version uint64, supported bool, err error) {
+	if snapshotter, ok := reference.(DispatchReferenceSnapshot); ok {
+		completed := false
+		defer func() {
+			if !completed {
+				value = Variant{}
+				version = 0
+				err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference snapshot callback", Value: recover()}
+			}
+		}()
+		value, version, err = snapshotter.ReadDispatchReferenceSnapshot()
+		completed = true
+		return value, version, true, err
+	}
+	value, err = readDispatchReference(reference)
+	if err != nil {
+		return Variant{}, 0, false, err
+	}
+	version, supported, err = dispatchReferenceVersion(reference)
+	return value, version, supported, err
 }
 
 func dispatchReferenceVersion(reference DispatchReference) (version uint64, supported bool, err error) {
