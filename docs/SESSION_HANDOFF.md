@@ -1,3 +1,14 @@
+## Latest continuation — StageBatch cleanup panic during callback re-entry
+
+- Added `TestAutomationOwnedReferenceTransactionStageBatchCleanupPanicReentryQueuesDisplacedOwner` to `internal/runtime/automation_owned_reference_transaction_cleanup_test.go`.
+- A rejected candidate's Release callback re-enters StageBatch, replaces an existing staged owner while cleanup is active, then panics. The displaced owner must be queued, not released recursively; the panic cause must remain discoverable; RetryCleanup must release candidate then displaced owner; Rollback releases the reentrant replacement.
+- Expected callback sequence: rejected-candidate → rejected-candidate → initial-staged → reentrant-staged.
+- Commit: `94d7f6c4`; devlog: `docs/DEVLOG_2026-12-08_STAGEBATCH_REENTRANT_CLEANUP_PANIC.md`.
+- Verification is pending: no gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Next: execute the focused regression on a working Go 1.23 runner; then prioritize end-to-end VBA error propagation through Host Adapter rather than continuing isolated cleanup permutations.
+
+---
+
 ## Latest continuation — reentrant owner Release failure retry
 
 - Added `TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable` in `internal/runtime/automation_owned_reference_cell_reentrant_failure_retry_test.go`.
