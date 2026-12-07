@@ -1144,6 +1144,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 }
 
 var ErrClassInstanceReleaseInProgress = errors.New("VBA class instance reference release is already in progress")
+var ErrClassInstanceDisposalInProgress = errors.New("VBA class instance disposal is already in progress")
 
 type classInstanceReferenceLease struct {
 	instance    *classInstance
@@ -1162,7 +1163,7 @@ func (o *classInstance) RetainObjectReference() (runtime.ObjectReferenceLease, e
 	o.referenceMu.Lock()
 	defer o.referenceMu.Unlock()
 	teardownExecution := o.context != nil && o.context.closing && o.context.teardownDepth > 0
-	if o.disposed || o.referenceDisposing || o.context == nil || o.context.closed ||
+	if o.disposed || o.disposing || o.referenceDisposing || o.context == nil || o.context.closed ||
 		((o.terminating || o.context.closing) && !teardownExecution) {
 		return nil, ErrEvaluationContextClosed
 	}
@@ -2695,11 +2696,28 @@ func (o *classInstance) finishDispose() error {
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
 // automatic reference-counted destruction is intentionally not implied.
 func (o *classInstance) dispose() error {
-	if o == nil || o.terminating || o.disposing {
+	if o == nil {
 		return nil
 	}
+	// The disposal guard is shared by every reference lease and by explicit
+	// ReleaseObject calls. A second entry must not report success while the
+	// first teardown is still running: callers such as a lease would then
+	// permanently close their retry handle before cleanup had completed.
+	// Returning a sentinel also makes callback reentrancy deterministic
+	// without waiting on the outer call (which would deadlock same-goroutine
+	// Class_Terminate/Release callbacks).
+	o.referenceMu.Lock()
+	if o.disposing {
+		o.referenceMu.Unlock()
+		return ErrClassInstanceDisposalInProgress
+	}
 	o.disposing = true
-	defer func() { o.disposing = false }()
+	o.referenceMu.Unlock()
+	defer func() {
+		o.referenceMu.Lock()
+		o.disposing = false
+		o.referenceMu.Unlock()
+	}()
 	if o.disposed {
 		return o.finishDispose()
 	}
