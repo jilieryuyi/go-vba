@@ -235,7 +235,7 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 			if !ok {
 				contractErr := fmt.Errorf("cloned COM object reference %T does not implement AutomationOwnedObjectReference", clone)
 				if closer, canClose := clone.(interface{ Close() error }); canClose {
-					if closeErr := closer.Close(); closeErr != nil {
+					if closeErr := runAutomationResourceCleanup(closer.Close); closeErr != nil {
 						contractErr = errors.Join(contractErr, fmt.Errorf("release invalid cloned COM reference: %w", closeErr))
 						var cleanup AutomationResourceScope
 						if _, ownErr := cleanup.Own(closer.Close); ownErr != nil {
