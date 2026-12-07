@@ -94,6 +94,19 @@ type resumeExecutionState struct {
 // resumeContinuationError carries statements that follow a fault inside a
 // nested block. The procedure-level handler lives in an outer Execute loop,
 // so Resume Next must restore the nested tail before advancing that loop.
+// clone returns an isolated snapshot of procedure-local recovery state.
+// Statement nodes and continuation callbacks are immutable execution inputs,
+// but every mutable slice and suspended GoSub frame must have independent
+// storage across a procedure activation boundary.
+func (s resumeExecutionState) clone() resumeExecutionState {
+	s.continuation = cloneStatementSlice(s.continuation)
+	s.retryContinuation = cloneStatementSlice(s.retryContinuation)
+	s.goSubFrames = cloneGoSubReturnFrames(s.goSubFrames)
+	s.withStack = append([]runtime.Variant(nil), s.withStack...)
+	s.withCellStack = append([]*variable(nil), s.withCellStack...)
+	return s
+}
+
 type resumeContinuationError struct {
 	cause       error
 	line        int
@@ -3048,7 +3061,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	previousVariables, previousOptions := c.Variables, c.Options
 	previousModule := c.currentModule
 	previousStaticLocals, previousProcedureStatic := c.currentStaticLocals, c.currentProcedureStatic
-	previousResumeState := c.resumeState
+	previousResumeState := c.resumeState.clone()
 	previousDepth := c.executeDepth
 	frameModule := ""
 	if moduleState != nil && moduleState.module != nil {
