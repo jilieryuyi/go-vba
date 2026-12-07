@@ -146,3 +146,20 @@ func TestNativeAutomationFunctionMemberMapping(t *testing.T) {
 		t.Fatalf("dispatch property mapping = %#v", dispatchMember)
 	}
 }
+
+func TestNativeAutomationImplementedInterfaceFlags(t *testing.T) {
+	value := NativeAutomationImplementedTypeMetadata{
+		Flags: 0x1 | 0x2 | 0x4 | 0x8,
+		Type: NativeAutomationTypeInfoMetadata{Name: "IEvents"},
+	}
+	got := nativeAutomationImplementedInterface(value)
+	if got.Reference.Name != "IEvents" || !got.Default || !got.Source || !got.Restricted || !got.DefaultVTable {
+		t.Fatalf("implemented interface mapping = %#v", got)
+	}
+	ordinary := nativeAutomationImplementedInterface(NativeAutomationImplementedTypeMetadata{
+		Flags: 0, Type: NativeAutomationTypeInfoMetadata{Name: "IBase"},
+	})
+	if ordinary.Default || ordinary.Source || ordinary.Restricted || ordinary.DefaultVTable {
+		t.Fatalf("zero-flag interface mapping = %#v", ordinary)
+	}
+}
