@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -56,5 +57,34 @@ func TestHostArgumentTransactionWALPrefixDigestRejectsMalformedPriorDigest(t *te
 	_, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest("not-a-digest", 4, nil)
 	if err == nil {
 		t.Fatal("digest accepted malformed prior digest")
+	}
+}
+
+
+func TestHostArgumentTransactionWALPrefixDigestRejectsNonCanonicalHex(t *testing.T) {
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "digest-canonical-first")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "digest-canonical-second")
+	entries := []HostArgumentTransactionRegistryWALEntry{
+		{Sequence: 1, Record: first},
+		{Sequence: 2, Record: second},
+	}
+	prefix, err := ComputeHostArgumentTransactionRegistryWALPrefixDigest(entries[:1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	upper := strings.ToUpper(prefix)
+	if upper == prefix {
+		t.Fatal("test digest unexpectedly contains no hexadecimal letters")
+	}
+	if _, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest(upper, 1, entries[1:]); err == nil {
+		t.Fatal("incremental digest accepted uppercase, non-canonical prior digest")
+	}
+	payload, err := BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(entries, 1, prefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload.PreviousDigest = upper
+	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload); err == nil {
+		t.Fatal("snapshot validation accepted uppercase, non-canonical previous digest")
 	}
 }
