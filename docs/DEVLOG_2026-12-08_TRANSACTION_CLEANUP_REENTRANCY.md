@@ -61,3 +61,8 @@ Commits:
 - `648e6802` — failed batch validation remains atomic.
 
 These are regression additions only; no runtime behavior change was made. Tests and formatting remain unexecuted.
+
+
+## CI observation — StageBatch regressions
+
+- Push workflow `47907397712` for commit `648e6802` completed with failure. Both Go 1.23 jobs expose no steps and no job log URLs. It is not possible to determine from this result whether source commands ran. StageBatch regressions remain unverified.
