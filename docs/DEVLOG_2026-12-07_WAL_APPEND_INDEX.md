@@ -63,3 +63,8 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Added regression tests for a valid complete overlap, a truncated overlap, and changed record content at an unchanged sequence.
 - Commits: `3160b46a` (overlap verifier), `bc27da0d` (tests).
 - Tests remain unexecuted because the GitHub Actions runners are still not being allocated; no passing result is claimed.
+
+
+- Hardened v2 payload construction: when a previous checkpoint boundary is supplied, the builder now recomputes the digest of the corresponding prefix in the supplied complete history and rejects a well-formed but unrelated prior digest. Added a regression test for this case.
+- Kept the overlap verifier package-private because its payload type is intentionally internal.
+- Commits: `9b75c8b8` (prior-boundary verification), `fe112fa1` (test), `9d4c7769` / `e5a0e679` (internal verifier naming).
