@@ -866,6 +866,110 @@ func (info *NativeAutomationTypeInfo) SnapshotType() (typelib.Type, error) {
 	return nativeAutomationPortableType(metadata, functions, variables, implemented), nil
 }
 
+
+type nativeAutomationTypeLibAttrLayout struct {
+	GUID NativeAutomationTypeLibGUID
+	LCID uint32
+	SystemKind int32
+	MajorVersion uint16
+	MinorVersion uint16
+	Flags uint16
+	_ uint16
+}
+
+type NativeAutomationTypeLibraryMetadata struct {
+	GUID NativeAutomationTypeLibGUID
+	LCID uint32
+	SystemKind int32
+	MajorVersion uint16
+	MinorVersion uint16
+	Flags uint16
+	Name string
+	Documentation string
+	HelpContext uint32
+	HelpFile string
+}
+
+func (library *NativeAutomationTypeLibrary) Metadata() (NativeAutomationTypeLibraryMetadata, error) {
+	var result NativeAutomationTypeLibraryMetadata
+	pointer, unlock, err := library.lockPointer()
+	if err != nil { return result, err }
+	defer unlock()
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 7*unsafe.Sizeof(uintptr(0))))
+	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
+	var attrPointer uintptr
+	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
+	if int32(hr) < 0 { return result, fmt.Errorf("ITypeLib.GetLibAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if attrPointer == 0 { return result, errors.New("ITypeLib.GetLibAttr returned nil TLIBATTR") }
+	attr := *(*nativeAutomationTypeLibAttrLayout)(unsafe.Pointer(attrPointer))
+	result.GUID = attr.GUID
+	result.LCID = attr.LCID
+	result.SystemKind = attr.SystemKind
+	result.MajorVersion = attr.MajorVersion
+	result.MinorVersion = attr.MinorVersion
+	result.Flags = attr.Flags
+	syscall.SyscallN(releaseAttr, pointer, attrPointer)
+
+	getDocumentation := *(*uintptr)(unsafe.Pointer(vtable + 9*unsafe.Sizeof(uintptr(0))))
+	var name, documentation, helpFile uintptr
+	var helpContext uint32
+	hr, _, _ = syscall.SyscallN(getDocumentation, pointer, ^uintptr(0),
+		uintptr(unsafe.Pointer(&name)), uintptr(unsafe.Pointer(&documentation)),
+		uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
+	if int32(hr) < 0 {
+		nativeAutomationFreeBSTR(name)
+		nativeAutomationFreeBSTR(documentation)
+		nativeAutomationFreeBSTR(helpFile)
+		return result, fmt.Errorf("ITypeLib.GetDocumentation failed: HRESULT 0x%08X", uint32(hr))
+	}
+	result.Name = nativeAutomationCopyBSTR(name)
+	result.Documentation = nativeAutomationCopyBSTR(documentation)
+	result.HelpContext = helpContext
+	result.HelpFile = nativeAutomationCopyBSTR(helpFile)
+	nativeAutomationFreeBSTR(name)
+	nativeAutomationFreeBSTR(documentation)
+	nativeAutomationFreeBSTR(helpFile)
+	runtime.KeepAlive(library)
+	return result, nil
+}
+
+func nativeAutomationPortableLibraryIdentity(metadata NativeAutomationTypeLibraryMetadata) typelib.Identity {
+	return typelib.Identity{
+		GUID: metadata.GUID.String(),
+		Version: fmt.Sprintf("%d.%d", metadata.MajorVersion, metadata.MinorVersion),
+		LCID: strconv.FormatUint(uint64(metadata.LCID), 10),
+	}
+}
+
+// Snapshot loads every exported ITypeInfo into a host-neutral typelib.Library.
+// Each child ITypeInfo is independently acquired and released during the pass.
+func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error) {
+	metadata, err := library.Metadata()
+	if err != nil { return nil, err }
+	count, err := library.TypeInfoCount()
+	if err != nil { return nil, err }
+	result := &typelib.Library{
+		Identity: nativeAutomationPortableLibraryIdentity(metadata),
+		Name: metadata.Name,
+		Major: metadata.MajorVersion,
+		Minor: metadata.MinorVersion,
+		LCID: strconv.FormatUint(uint64(metadata.LCID), 10),
+		Types: make([]typelib.Type, 0, count),
+	}
+	for index := uint32(0); index < count; index++ {
+		info, acquireErr := library.TypeInfo(index)
+		if acquireErr != nil { return nil, fmt.Errorf("ITypeLib.GetTypeInfo(%d): %w", index, acquireErr) }
+		typeValue, snapshotErr := info.SnapshotType()
+		closeErr := info.Close()
+		if snapshotErr != nil { return nil, fmt.Errorf("type info %d snapshot: %w", index, snapshotErr) }
+		if closeErr != nil { return nil, fmt.Errorf("type info %d release: %w", index, closeErr) }
+		result.Types = append(result.Types, typeValue)
+	}
+	if err := result.Validate(); err != nil { return nil, fmt.Errorf("native TypeLib snapshot is invalid: %w", err) }
+	return result, nil
+}
+
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
 	mu sync.Mutex
