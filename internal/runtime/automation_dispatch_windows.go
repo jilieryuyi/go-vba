@@ -30,6 +30,8 @@ type NativeAutomationDispatchParameters struct {
 	terminalByRefError error
 	byRefSyncAttempted bool
 	lastByRefSyncError error
+	invokeAttempted bool
+	invokeHRESULT int32
 }
 
 func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *AutomationResourceScope) (*NativeAutomationDispatchParameters, error) {
@@ -318,6 +320,21 @@ func (value *NativeAutomationDispatchParameters) CloseTransactions() error {
 		value.ordinaryByRefTransaction = nil
 	}
 	return result
+}
+
+// NativeAutomationInvokeStatus records the native IDispatch::Invoke result.
+// It is deliberately independent from ByRef synchronization: a failing
+// HRESULT does not imply that the server left [in,out] arguments untouched.
+type NativeAutomationInvokeStatus struct {
+	Attempted bool
+	HRESULT int32
+	Succeeded bool
+}
+
+// InvokeStatus returns the HRESULT snapshot recorded after the native call.
+func (value *NativeAutomationDispatchParameters) InvokeStatus() NativeAutomationInvokeStatus {
+	if value == nil || !value.invokeAttempted { return NativeAutomationInvokeStatus{} }
+	return NativeAutomationInvokeStatus{Attempted: true, HRESULT: value.invokeHRESULT, Succeeded: value.invokeHRESULT >= 0}
 }
 
 // NativeAutomationByRefSyncOutcome describes synchronization of native
