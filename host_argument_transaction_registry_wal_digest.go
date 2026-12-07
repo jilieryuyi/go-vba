@@ -145,7 +145,7 @@ func ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload hostArg
 // This deliberately rejects a suffix-only or truncated overlap: without the
 // complete prefix, the snapshot's digest boundary cannot be independently
 // reconstructed from the WAL bytes.
-func ValidateHostArgumentTransactionRegistryWALSnapshotV2Overlap(
+func validateHostArgumentTransactionRegistryWALSnapshotV2Overlap(
 	payload hostArgumentTransactionRegistryWALSnapshotV2Payload,
 	overlap []HostArgumentTransactionRegistryWALEntry,
 ) error {
