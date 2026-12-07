@@ -15575,3 +15575,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestAutomationOwnedReferenceBeginReleasesSnapshotPinAfterClonePanic`: failed Begin snapshot cloning balances the source owner's active snapshot pin, proven by subsequent source-cell Close.
 - Commits: production `9e28b708`, formatting correction `0857300b`, tests `e4172e5d` and `70348a04`; devlog `f966e803`.
 - No local Go command was run. Actions run `47864618089` was queued at the time of this update; verification remains pending.
+
+
+## 项目累计进度快照（2026-12-08 Automation clone panic batch）
+
+- 开发计划当前登记 **1353 / 2188** 项已完成，清单完成率 **61.84%**。该比例仅表示计划勾选率，不代表 VBA 语言或 Office 对象模型兼容率。
+- 本批次完成 4 项计划任务：克隆提供者 Panic 转错误、原始 error cause 保留、失败回滚资源可重试、Begin 快照 pin 平衡；验证任务仍未完成。
+- GitHub Actions run `47864618089` 的 Go 与 Windows Automation 两个 Job 均失败，仍无 steps 和 logs。不能据此判断源代码编译失败，也不能宣称测试通过。
