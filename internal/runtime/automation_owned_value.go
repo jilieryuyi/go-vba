@@ -65,6 +65,15 @@ func (owned *AutomationOwnedValue) snapshotPinned(value AutomationValue) (Automa
 	snapshot, cloneErr := CloneOwnedAutomationValue(value)
 	cleanupErr := owned.finishSnapshot()
 	if cloneErr != nil {
+		// A nested array/object clone may already have acquired references
+		// whose rollback Release failed. Preserve that nested retry scope on
+		// this owner; Snapshot returns no value or transaction to own it.
+		var cloneFailure *AutomationCloneError
+		if errors.As(cloneErr, &cloneFailure) && cloneFailure != nil && cloneFailure.Cleanup != nil {
+			owned.mu.Lock()
+			owned.pendingCleanup = append(owned.pendingCleanup, cloneFailure.Cleanup)
+			owned.mu.Unlock()
+		}
 		return AutomationValue{}, errors.Join(cloneErr, cleanupErr)
 	}
 	if cleanupErr != nil {
