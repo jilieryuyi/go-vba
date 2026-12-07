@@ -108,19 +108,12 @@ func (apartment *NativeAutomationSTA) WithResourceScope(fn func(*AutomationResou
 	if fn == nil {
 		return errors.New("nil Automation resource scope callback")
 	}
-	return apartment.Do(func() (err error) {
+	return apartment.Do(func() error {
 		scope := &AutomationResourceScope{}
-		defer func() {
-			if recovered := recover(); recovered != nil {
-				if cause, ok := recovered.(error); ok {
-					err = errors.Join(err, fmt.Errorf("native Automation STA callback panicked: %w", cause))
-				} else {
-					err = errors.Join(err, fmt.Errorf("native Automation STA callback panicked: %v", recovered))
-				}
-			}
-			err = errors.Join(err, scope.Close())
-		}()
-		return fn(scope)
+		callbackErr := runNativeAutomationCallback("native Automation STA resource callback", func() error {
+			return fn(scope)
+		})
+		return errors.Join(callbackErr, scope.Close())
 	})
 }
 
