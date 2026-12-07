@@ -326,6 +326,7 @@ type AutomationOwnedReferenceTransaction struct {
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
+	pendingCloneCleanup []*AutomationCloneError
 	pendingOrder map[*AutomationOwnedValue]uint64
 	nextPendingOrder uint64
 	closed bool
@@ -610,6 +611,12 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 	for _, cell := range cells {
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
+			var cloneErr *AutomationCloneError
+			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
+				tx.mu.Lock()
+				tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
+				tx.mu.Unlock()
+			}
 			owners := ownedValueMapValues(cells, next)
 			tx.reserveCleanupOrder(owners)
 			cleanupErr := tx.closeOwners(owners)
