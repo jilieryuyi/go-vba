@@ -1,3 +1,11 @@
+## 2026-12-07 — Rollback/conflict cleanup lifecycle regressions
+
+- [x] Verify Rollback terminal state survives failed snapshot Release and cleanup retry.
+- [x] Verify Conflicted terminal state survives failed snapshot Release and cleanup retry.
+- [x] Verify Write publication/version change remains visible when superseded-owner Release fails.
+- [ ] Execute runtime tests and race detector on an allocated runner.
+- Commits: `5b05e8877974ced62e8fc96aee616aac253fc544`, `945854a37e0f326748c460c1d2dd5eec63a8f7df`.
+
 ## 2026-12-07 — Multi-cell transaction atomicity regressions
 
 - [x] Cover successful publication across multiple cells.
