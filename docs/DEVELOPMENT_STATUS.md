@@ -6,7 +6,7 @@
 - [x] Add regression for Close-started state: reject new top-level BeginUse while allowing nested work covered by the existing lease.
 - [ ] Run gofmt, focused Windows regression, full tests, race detector, vet, and native Windows Automation tests.
 - Devlog: `docs/DEVLOG_2026-12-08_NESTED_SCOPE_LEASE_REUSE.md`.
-- Commits: `44fab3f1`, `5a28590b`, `26f37666`, `7598dec1`.
+- Commits: `44fab3f1`, `5a28590b`, `26f37666`, `7598dec1`, `0e9a14c1`.
 - Verification pending; no test pass is claimed.
 
 ---
