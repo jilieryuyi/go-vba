@@ -73,7 +73,7 @@ func TestClassInstanceReferenceLeaseSerializesConcurrentClose(t *testing.T) {
 	if err := instance.dispose(); !errors.Is(err, ErrClassInstanceDisposalInProgress) {
 		t.Fatalf("concurrent instance dispose error = %v, want ErrClassInstanceDisposalInProgress", err)
 	}
-	if instance.disposed {
+	if instance.isDisposed() {
 		t.Fatal("instance reported disposed before the active cleanup completed")
 	}
 
@@ -90,7 +90,7 @@ func TestClassInstanceReferenceLeaseSerializesConcurrentClose(t *testing.T) {
 	if got := state.calls.Load(); got != 1 {
 		t.Fatalf("owned object Close calls after release = %d, want exactly 1", got)
 	}
-	if !lease.closed || lease.closing || !instance.disposed {
+	if !lease.closed || lease.closing || !instance.isDisposed() {
 		t.Fatalf("final lifecycle: lease closed=%v closing=%v instance disposed=%v; want true/false/true",
 			lease.closed, lease.closing, instance.disposed)
 	}
