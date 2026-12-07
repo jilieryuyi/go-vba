@@ -660,36 +660,50 @@ func TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner(t *t
 	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
 
-	var callbackCalls int
+	ordinaryErr := errors.New("existing pending owner transient failure")
+	var events []string
 	var nestedStageErr error
 	outerScope := &AutomationResourceScope{}
 	outerResource, err := outerScope.Own(func() error {
+		events = append(events, "B")
 		// This callback runs while RetryCleanup has detached its current batch.
-		// The rejected Stage adds a failed cleanup obligation to tx.pending.
+		// The rejected Stage adds a new failed cleanup obligation to tx.pending.
 		nestedStageErr = tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &reentrantAutomationOwnedValueObject{
 			failFirst: true,
-			onClose: func() error { callbackCalls++; return nil },
+			onClose: func() error { events = append(events, "N"); return nil },
 		}})
 		return nil
 	})
 	if err != nil { t.Fatal(err) }
-	outerOwner := &AutomationOwnedValue{
-		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(5)},
-		cleanup: outerScope,
-		resources: []*AutomationResource{outerResource},
-	}
-	tx.pending = append(tx.pending, outerOwner)
+	oldAttempts := 0
+	oldScope := &AutomationResourceScope{}
+	oldResource, err := oldScope.Own(func() error {
+		oldAttempts++
+		events = append(events, "A")
+		if oldAttempts == 1 { return ordinaryErr }
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
 
-	if err := tx.RetryCleanup(); err != nil { t.Fatalf("first RetryCleanup: %v", err) }
+	oldOwner := &AutomationOwnedValue{value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(4)}, cleanup: oldScope, resources: []*AutomationResource{oldResource}}
+	outerOwner := &AutomationOwnedValue{value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(5)}, cleanup: outerScope, resources: []*AutomationResource{outerResource}}
+	// Initial acquisition order A then B. First pass visits B then A.
+	tx.pending = []*AutomationOwnedValue{oldOwner, outerOwner}
+
+	if err := tx.RetryCleanup(); !errors.Is(err, ordinaryErr) { t.Fatalf("first RetryCleanup error = %v, want existing owner's transient error", err) }
 	if nestedStageErr == nil { t.Fatal("reentrant Stage should report its incompatible VARTYPE and failed cleanup") }
-	if len(tx.pending) != 1 { t.Fatalf("pending after reentrant Stage = %d, want 1", len(tx.pending)) }
-	queued := tx.pending[0]
-	if queued == outerOwner { t.Fatal("active outer owner was incorrectly re-queued") }
+	if !reflect.DeepEqual(events, []string{"B", "N", "A"}) { t.Fatalf("first pass events = %v, want [B N A]", events) }
+	if len(tx.pending) != 2 || tx.pending[0] != oldOwner { t.Fatalf("pending after reentrant Stage = %#v, want existing failure followed by new owner", tx.pending) }
+	queued := tx.pending[1]
+	if queued == oldOwner || queued == outerOwner { t.Fatal("newly queued owner missing or active outer owner was re-queued") }
 	if !outerResource.isDone() { t.Fatal("outer cleanup did not complete") }
+	if oldResource.isDone() { t.Fatal("existing failed resource was marked done") }
 
-	if err := tx.RetryCleanup(); err != nil { t.Fatalf("retry reentrant pending owner: %v", err) }
+	events = nil
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("retry reentrant pending owners: %v", err) }
+	if !reflect.DeepEqual(events, []string{"N", "A"}) { t.Fatalf("second pass events = %v, want [N A]", events) }
 	if len(tx.pending) != 0 { t.Fatalf("pending after second retry = %d, want 0", len(tx.pending)) }
-	if callbackCalls != 2 { t.Fatalf("nested cleanup callback calls = %d, want 2", callbackCalls) }
+	if oldAttempts != 2 { t.Fatalf("existing owner cleanup attempts = %d, want 2", oldAttempts) }
 	if err := tx.Rollback(); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
