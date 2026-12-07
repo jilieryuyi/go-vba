@@ -337,7 +337,7 @@ func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatc
 // DispatchReference identity or lifecycle callbacks.
 type DispatchReferenceCallbackPanicError struct {
 	Operation string
-	Value any
+	Value     any
 }
 
 func (err *DispatchReferenceCallbackPanicError) Error() string {
