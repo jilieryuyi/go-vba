@@ -1,3 +1,9 @@
+## Latest CI observation — For Each recovery
+
+- Run `47740476046` completed with both Go 1.23 jobs failing before steps/logs were produced (`steps: null`, `logs_url: null`). Runtime changes remain unverified; this is not a code-level test failure or pass.
+
+---
+
 ## For Each recovery follow-up — assignment semantics
 
 - Source review added the missing `assignForEachValue` implementation: object elements use `SetAssignment`; scalar/Variant elements use `LetAssignment`, through the standard variable assignment path.
