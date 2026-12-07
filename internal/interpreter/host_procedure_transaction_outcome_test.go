@@ -201,7 +201,12 @@ func TestHostTransactionCommitPanicPropagatesUnknownOutcomeWithoutRollback(t *te
 		"HostTransactionCommitPanicOutcome",
 		"value = value + 1",
 	)
-	coordinator.panicCommitCause = commitCause
+	coordinator.beforeCommit = func() {
+		// Simulate an adapter whose publication point has already been crossed
+		// before its transport/callback panics back into the interpreter.
+		coordinator.values["cell-A1"] = runtime.Long(11)
+		panic(commitCause)
+	}
 
 	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
 		"HostTransactionCommitPanicOutcome",
@@ -234,7 +239,7 @@ func TestHostTransactionCommitPanicPropagatesUnknownOutcomeWithoutRollback(t *te
 		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
-	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
-		t.Fatalf("test adapter published value %d before injected panic, want 10; test must model unknown publication explicitly", got)
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+		t.Fatalf("Host value = %d, want 11 to prove Commit may have published before panic", got)
 	}
 }
