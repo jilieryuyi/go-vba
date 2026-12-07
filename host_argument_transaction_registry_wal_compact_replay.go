@@ -19,10 +19,13 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 	var offset int64
 	var diskEntries []HostArgumentTransactionRegistryWALEntry
 	var expected uint64
+	var repairTailOffset int64
+	var repairTail bool
 	for offset < size {
 		remaining := size - offset
 		if remaining < 4 {
-			if err := w.truncateTail(offset); err != nil { return err }
+			repairTailOffset = offset
+			repairTail = true
 			break
 		}
 		var header [4]byte
@@ -35,7 +38,8 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 		}
 		frameSize := int64(4) + int64(length) + 4
 		if remaining < frameSize {
-			if err := w.truncateTail(offset); err != nil { return err }
+			repairTailOffset = offset
+			repairTail = true
 			break
 		}
 		payload := make([]byte, int(length))
@@ -127,6 +131,9 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 	}
 
 	if err := ValidateHostArgumentTransactionRegistryWALTail(snapshot.Baseline, postBaseline); err != nil { return err }
+	if repairTail {
+		if err := w.truncateTail(repairTailOffset); err != nil { return err }
+	}
 	w.entries = append([]HostArgumentTransactionRegistryWALEntry(nil), postBaseline...)
 	w.sequence = baselineSequence
 	for _, entry := range postBaseline {
