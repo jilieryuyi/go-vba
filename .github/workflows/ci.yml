@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -22,18 +22,6 @@ jobs:
           go-version: "1.23.x"
           cache: true
 
-      - name: Format Go sources
-        shell: bash
-        run: |
-          set -e
-          gofmt -w .
-          if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -u
-            git commit -m "chore: gofmt Go sources"
-            git push origin HEAD:main
-          fi
       - name: Check formatting
         shell: bash
         run: |
@@ -82,9 +70,6 @@ jobs:
         with:
           go-version: "1.23.x"
           cache: true
-      - name: Normalize Go formatting
-        shell: pwsh
-        run: gofmt -w .
       - name: Check formatting
         shell: pwsh
         run: |
