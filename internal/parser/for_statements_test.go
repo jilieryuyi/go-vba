@@ -242,3 +242,44 @@ func TestParseNestedForLoopsWithOmittedNextVariableNames(t *testing.T) {
 		t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
 	}
 }
+
+func TestMultiCounterNextReportsEveryExcessCounter(t *testing.T) {
+	source := "For i = 1 To 2\n    For j = 1 To 3\n        value = i + j\n    Next j, i, k, m"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, diagnostics := New(tokens).ParseStatements()
+	if len(statements) != 1 {
+		t.Fatalf("got %d statements, want one outer loop", len(statements))
+	}
+	count := 0
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR123" {
+			count++
+		}
+	}
+	if count != 2 {
+		t.Fatalf("got %d excess-counter diagnostics, want 2: %+v", count, diagnostics)
+	}
+}
+
+func TestNextTrailingCommaReportsMissingCounter(t *testing.T) {
+	tokens, lexDiagnostics := lexer.New("For i = 1 To 2\nNext i,").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	_, diagnostics := New(tokens).ParseStatements()
+	found := false
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR123" {
+			found = true
+			if !diagnostic.IsValid() {
+				t.Errorf("invalid trailing-counter diagnostic: %+v", diagnostic)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("diagnostics=%+v, want PAR123 for missing counter after comma", diagnostics)
+	}
+}
