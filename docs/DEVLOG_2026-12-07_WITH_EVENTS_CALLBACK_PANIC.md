@@ -8,7 +8,9 @@ Added `invokeHostEventCallback` to contain panics raised while a host event
 source invokes a VBA `WithEvents` handler or a callback registered through the
 public `EvaluationContext.SubscribeEvent` API. Metadata-aware Automation event
 callbacks, legacy value-only `WithEvents` callbacks, and public subscriptions
-now execute behind this boundary.
+now execute behind this boundary. For public subscriptions, argument cloning is also
+inside the recovery boundary, so a malformed host-provided Variant cannot panic
+before the handler guard is entered.
 
 This closes a gap beside the existing `RaiseEvent` protection: `RaiseEvent`
 already converted subscriber panics to errors, but external sources enter
@@ -34,6 +36,7 @@ returns a contextual error while preserving the original panic cause.
 - `f82721bee36a63fa1d596e95311ffd1720ab277f` — extend containment to public `SubscribeEvent` callbacks.
 - `40346fb345bb4ba84a2281a5e528bc3effa3e1da` — add direct host-source panic regression coverage.
 - `80f75eddf4baadb51fbd2d06830443771564d8da` — generalize the helper and error context.
+- `b5d878bcba5ece99e8a2fabe2ccffb53af337a28` — include host argument cloning inside the panic boundary.
 - `8c43cf3add12e5500dca85fc5959daf3c5f3d71e` / `acfb52cde6d2151ae2d8766d4fa507fcda21aa5f` — align panic-context assertions.
 - `d6809dfef5da7785537405a8fef7adad72287b25` — add Automation ByRef write-back panic regression test.
 - `069787bdf4140db46a7a82834de285004decaf8d` — assert callback lease cleanup after panic.
