@@ -1259,8 +1259,17 @@ func (o *classInstance) ownsProcedure(procedure *ast.ProcedureDeclaration) bool 
 	return false
 }
 
+func (o *classInstance) isDisposed() bool {
+	if o == nil {
+		return true
+	}
+	o.referenceMu.Lock()
+	defer o.referenceMu.Unlock()
+	return o.disposed
+}
+
 func (o *classInstance) ensureAlive() error {
-	if o == nil || (o.disposed && !(o.terminating && o.isInternalCaller())) {
+	if o == nil || (o.isDisposed() && !(o.terminating && o.isInternalCaller())) {
 		return ErrObjectDisposed
 	}
 	return nil
@@ -2654,10 +2663,18 @@ func (o *classInstance) finishDispose() error {
 	if o == nil {
 		return nil
 	}
+	o.referenceMu.Lock()
 	ownsGuard := !o.disposing
 	if ownsGuard {
 		o.disposing = true
-		defer func() { o.disposing = false }()
+	}
+	o.referenceMu.Unlock()
+	if ownsGuard {
+		defer func() {
+			o.referenceMu.Lock()
+			o.disposing = false
+			o.referenceMu.Unlock()
+		}()
 	}
 	o.terminating = false
 	o.eventMu.Lock()
