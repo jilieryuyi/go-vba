@@ -21,3 +21,10 @@ The implementation and tests are committed. Do not mark this item validated unti
 Added a regression covering a prerequisite cleanup panic followed by a successful retry. The dependent resource must remain pending during the failed pass and execute only after the prerequisite succeeds. Both the panic category and original panic cause are asserted with `errors.Is`. See `internal/runtime/automation_resources_panic_dependency_retry_test.go` and the expanded cleanup-panic devlog.
 
 Validation remains pending: GitHub Actions jobs observed for the previous commits failed before runner allocation (runner ID 0, zero steps). The new commits must be evaluated by a successfully allocated CI runner before this change is marked green.
+
+
+### Owned COM leaf panic retry regression — 2026-12-07
+
+Added `internal/runtime/automation_owned_value_panic_retry_test.go`. This drives a first-release panic through `AutomationOwnedValue.Close` for a nested VARIANT array and asserts that only the failed COM leaf is retried, while already released leaves remain discharged. The panic sentinel and original panic cause are both checked via `errors.Is`. Implementation behavior is exercised through the existing resource-scope recovery path; this commit adds regression coverage, not a new ownership API.
+
+Validation is pending a CI run with allocated runners. Previous Actions attempts for this batch reported runner ID 0 and zero executed steps.
