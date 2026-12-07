@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — successful GetElement copy cleanup ordering
+
+- Fixed a second lifetime hole in `ElementWithScope`: after a successful `SafeArrayGetElement`, `releaseRead` could complete a reentrant parent `Close` and return a `SafeArrayDestroy` error before the temporary copied VARIANT had been registered for cleanup. The copy could then be abandoned.
+- The success path now registers and decodes the copied VARIANT, closes the local temporary scope when applicable, and only then releases the parent read pin. Deferred destroy errors are joined with decode/clear errors.
+- Added `TestNativeAutomationSafeArrayElementClearsTemporaryBeforeDeferredDestroyFailure`; it verifies the temporary VARIANT is cleared exactly once before a failed parent destroy, and retry only repeats SafeArrayDestroy.
+- Commits: implementation `0ee09df7`, regression test `86b4ac2a`; devlog update follows.
+- Validation remains blocked: previous Actions jobs had no runner/no steps; do not claim the Windows test passed.
+- Next: audit ownership when caller-supplied scope retains a temporary VARIANT after source SAFEARRAY close, plus `VariantCopy`-equivalent paths and partial native writes. Check whether pending scopes must be linked to source array lifetime or whether independent COM copy ownership is sufficient under nested arrays/interfaces.
+
+---
+
 ## Latest CI observation — 2026-12-08 GetElement cleanup ordering
 
 - Latest main head `f07e00204f188550ed71f9d32e1855192b8320ab` triggered Actions run `47884723157`.
