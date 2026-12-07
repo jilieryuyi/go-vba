@@ -66,3 +66,12 @@ Centralized mutable With receiver snapshotting in `cloneWithReceiverStack`. The 
 The helper intentionally uses `Variant.Clone`: arrays and UDT payloads are detached, while ordinary Host objects retain language-level identity. COM reference acquisition is not silently added here; it needs an explicit paired release lifecycle.
 
 Commit: `2dae4b83`. CI and local Go tests remain pending.
+
+
+## Incoming With receiver isolation
+
+A final aliasing boundary remained in `withWithContext`: it copied the previous caller stack, but appended the supplied receiver stack directly. A resumed continuation could therefore mutate composite receiver storage still held by its saved frame. The helper now applies `cloneWithReceiverStack` to incoming receivers as well.
+
+Added a regression test that mutates an array receiver and an array nested in a UDT during the temporary context, then verifies both original values remain unchanged.
+
+Commits: `bd0faa63` (implementation), `7c715c5c` (test). CI pending; local Go tests unavailable.
