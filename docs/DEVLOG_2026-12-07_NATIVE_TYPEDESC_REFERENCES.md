@@ -31,3 +31,10 @@ Added pure descriptor tests for nested pointer, SAFEARRAY and multidimensional C
 ## Verification
 
 Pure mapping and descriptor tests have been added but have not been executed in this environment. No Windows native test pass is claimed.
+
+## Follow-up safety corrections
+
+- Corrected ARRAYDESC's flexible-bound offset and asserted the x64 size.
+- HREFTYPE is treated as an opaque token; zero is not assumed to mean null.
+- Avoided unnecessary reads from the flexible SAFEARRAYBOUND tail and release a partial ITypeLib output if GetContainingTypeLib fails.
+- The latest GitHub check-run metadata shows empty steps, runner_id=0 and a roughly three-second lifetime for both jobs. This is a runner-allocation/dispatch failure before the workflow steps, not a diagnostic Go test result.
