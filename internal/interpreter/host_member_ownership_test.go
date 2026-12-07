@@ -1370,3 +1370,73 @@ func TestNestedHostMemberErrorCleansInnerResultAndBothArgumentScopes(t *testing.
 			outerState.releases, innerState.releases, resultState.releases)
 	}
 }
+
+
+type failOnCloneCallState struct {
+	cloneCalls int
+	releases int
+	failAt int
+}
+
+type failOnCloneCallObject struct {
+	state *failOnCloneCallState
+	closed bool
+}
+
+func (o *failOnCloneCallObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	o.state.cloneCalls++
+	if o.state.cloneCalls == o.state.failAt {
+		return nil, errors.New("simulated outer AddRef failure")
+	}
+	return &failOnCloneCallObject{state: o.state}, nil
+}
+
+func (o *failOnCloneCallObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.closed = true
+	o.state.releases++
+	return nil
+}
+
+func TestNestedHostMemberOuterResultRetainFailureRollsBackInnerResult(t *testing.T) {
+	outerArgumentState := &environmentOwnedObjectState{}
+	resultState := &failOnCloneCallState{failAt: 2}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	outerArgument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&environmentOwnedObject{state: outerArgumentState}))
+	if err != nil {
+		t.Fatalf("clone outer argument: %v", err)
+	}
+	rawInnerResult := runtime.ObjectValue(&failOnCloneCallObject{state: resultState})
+
+	_, err = ctx.invokeHostMemberCall([]runtime.Variant{outerArgument}, func() (runtime.Variant, error) {
+		return ctx.invokeHostMemberCall(nil, func() (runtime.Variant, error) {
+			return rawInnerResult, nil
+		})
+	})
+	if err == nil || !strings.Contains(err.Error(), "simulated outer AddRef failure") {
+		t.Fatalf("nested Host error = %v, want outer AddRef failure", err)
+	}
+	if resultState.cloneCalls != 2 {
+		t.Fatalf("result AddRef attempts = %d, want inner success plus outer failure", resultState.cloneCalls)
+	}
+	if resultState.releases != 2 {
+		t.Fatalf("result Releases = %d, want raw inner result and retained inner result rollback", resultState.releases)
+	}
+	if outerArgumentState.releases != 1 {
+		t.Fatalf("outer argument Releases = %d, want 1", outerArgumentState.releases)
+	}
+	if len(ctx.pendingVariantCleanup) != 0 || len(ctx.pendingCloneCleanup) != 0 {
+		t.Fatalf("unexpected pending cleanup: variants=%d clone=%d",
+			len(ctx.pendingVariantCleanup), len(ctx.pendingCloneCleanup))
+	}
+	if closeErr := ctx.Close(); closeErr != nil {
+		t.Fatalf("context Close after failed outer retain: %v", closeErr)
+	}
+	if resultState.releases != 2 || outerArgumentState.releases != 1 {
+		t.Fatalf("context Close repeated rollback: result=%d outer=%d",
+			resultState.releases, outerArgumentState.releases)
+	}
+}
