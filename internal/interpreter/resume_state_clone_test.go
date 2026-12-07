@@ -12,6 +12,9 @@ func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 	second := ast.Statement(&ast.LabelStatement{Name: "Retry"})
 	cell := &variable{}
 	compositeReceiver := runtime.Array([]runtime.Variant{runtime.Long(42)})
+	udtReceiver := runtime.UserDefinedValue("ResumeRecord", map[string]runtime.Variant{
+		"Items": runtime.Array([]runtime.Variant{runtime.Long(84)}),
+	})
 	continuationCalled := false
 	state := resumeExecutionState{
 		resumeNext:        true,
@@ -29,7 +32,7 @@ func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 			labels:     map[string]int{"worker": 1},
 			pc:         2,
 		}},
-		withStack:     []runtime.Variant{runtime.Long(42), compositeReceiver},
+		withStack:     []runtime.Variant{runtime.Long(42), compositeReceiver, udtReceiver},
 		withCellStack: []*variable{cell},
 	}
 
@@ -53,6 +56,16 @@ func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 	if err := state.withStack[1].SetArrayAt([]int64{0}, runtime.Long(99)); err != nil {
 		t.Fatalf("mutate source composite With receiver: %v", err)
 	}
+	udtItems, err := state.withStack[2].Field("Items")
+	if err != nil {
+		t.Fatalf("read source UDT receiver field: %v", err)
+	}
+	if err := udtItems.SetArrayAt([]int64{0}, runtime.Long(168)); err != nil {
+		t.Fatalf("mutate source UDT receiver array: %v", err)
+	}
+	if err := state.withStack[2].SetField("Items", udtItems); err != nil {
+		t.Fatalf("write source UDT receiver field: %v", err)
+	}
 	state.withCellStack[0] = &variable{}
 
 	if got := clone.continuation[0].(*ast.LabelStatement).Name; got != "Original" {
@@ -75,6 +88,15 @@ func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 		t.Fatalf("read cloned composite With receiver: %v", err)
 	} else if number, numberErr := got.Int64(); numberErr != nil || number != 42 {
 		t.Errorf("composite With receiver snapshot changed to %v, %v", got, numberErr)
+	}
+	clonedItems, err := clone.withStack[2].Field("Items")
+	if err != nil {
+		t.Fatalf("read cloned UDT receiver field: %v", err)
+	}
+	if got, err := clonedItems.ArrayAt([]int64{0}); err != nil {
+		t.Fatalf("read cloned UDT receiver array: %v", err)
+	} else if number, numberErr := got.Int64(); numberErr != nil || number != 84 {
+		t.Errorf("nested UDT With receiver snapshot changed to %v, %v", got, numberErr)
 	}
 	if clone.withCellStack[0] != cell {
 		t.Fatal("With cell snapshot no longer points at the original variable cell")
