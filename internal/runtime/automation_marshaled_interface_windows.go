@@ -106,6 +106,75 @@ func (apartment *NativeAutomationMTA) MarshalDispatchReference(reference *Native
 	return lease, nil
 }
 
+// MarshalInterfaceReference transports an arbitrary queried interface IID
+// from this STA. The resulting lease records that IID for destination unmarshal.
+func (apartment *NativeAutomationSTA) MarshalInterfaceReference(reference *NativeAutomationInterfaceReference) (*NativeAutomationMarshaledInterface, error) {
+	if apartment == nil { return nil, errors.New("nil source STA") }
+	var lease *NativeAutomationMarshaledInterface
+	err := apartment.Do(func() error {
+		if reference == nil { return errors.New("nil COM interface reference") }
+		iid := reference.IID()
+		pointer, err := reference.AddRefPointer()
+		if err != nil { return err }
+		lease, err = marshalNativeAutomationPointer(pointer, iid)
+		runtime.KeepAlive(reference)
+		return err
+	})
+	if err != nil { return nil, err }
+	return lease, nil
+}
+
+// MarshalInterfaceReference is also available from an MTA source apartment.
+func (apartment *NativeAutomationMTA) MarshalInterfaceReference(reference *NativeAutomationInterfaceReference) (*NativeAutomationMarshaledInterface, error) {
+	if apartment == nil { return nil, errors.New("nil source MTA") }
+	var lease *NativeAutomationMarshaledInterface
+	err := apartment.Do(func() error {
+		if reference == nil { return errors.New("nil COM interface reference") }
+		iid := reference.IID()
+		pointer, err := reference.AddRefPointer()
+		if err != nil { return err }
+		lease, err = marshalNativeAutomationPointer(pointer, iid)
+		runtime.KeepAlive(reference)
+		return err
+	})
+	if err != nil { return nil, err }
+	return lease, nil
+}
+
+// UnmarshalInterfaceReference consumes a marshaled arbitrary-IID lease on this STA.
+func (apartment *NativeAutomationSTA) UnmarshalInterfaceReference(lease *NativeAutomationMarshaledInterface) (*NativeAutomationInterfaceReference, error) {
+	if apartment == nil { return nil, errors.New("nil destination STA") }
+	var reference *NativeAutomationInterfaceReference
+	err := apartment.Do(func() error {
+		pointer, err := consumeNativeAutomationMarshaledInterface(lease)
+		if err != nil { return err }
+		if pointer == 0 { return errors.New("unmarshaled COM interface is NULL") }
+		vtable := *(*uintptr)(unsafe.Pointer(pointer))
+		if vtable == 0 { return cleanupNativeAutomationReferenceAfterFailure(pointer, errors.New("unmarshaled COM interface has NULL vtable")) }
+		reference = &NativeAutomationInterfaceReference{pointer:pointer, iid:lease.IID()}
+		return nil
+	})
+	if err != nil { return nil, err }
+	return reference, nil
+}
+
+// UnmarshalInterfaceReference is also available from an MTA destination apartment.
+func (apartment *NativeAutomationMTA) UnmarshalInterfaceReference(lease *NativeAutomationMarshaledInterface) (*NativeAutomationInterfaceReference, error) {
+	if apartment == nil { return nil, errors.New("nil destination MTA") }
+	var reference *NativeAutomationInterfaceReference
+	err := apartment.Do(func() error {
+		pointer, err := consumeNativeAutomationMarshaledInterface(lease)
+		if err != nil { return err }
+		if pointer == 0 { return errors.New("unmarshaled COM interface is NULL") }
+		vtable := *(*uintptr)(unsafe.Pointer(pointer))
+		if vtable == 0 { return cleanupNativeAutomationReferenceAfterFailure(pointer, errors.New("unmarshaled COM interface has NULL vtable")) }
+		reference = &NativeAutomationInterfaceReference{pointer:pointer, iid:lease.IID()}
+		return nil
+	})
+	if err != nil { return nil, err }
+	return reference, nil
+}
+
 // UnmarshalDispatchReference consumes the lease on the destination apartment.
 // CoGetInterfaceAndReleaseStream releases the stream on both success and
 // failure. A returned wrapper owns the newly unmarshaled IDispatch reference.
@@ -184,6 +253,13 @@ func (lease *NativeAutomationMarshaledInterface) Close() error {
 
 // Consumed reports whether the one-shot stream has been passed to COM for
 // unmarshaling. The stream is considered consumed even when unmarshaling fails.
+func (lease *NativeAutomationMarshaledInterface) IID() NativeAutomationInterfaceID {
+	if lease == nil { return NativeAutomationInterfaceID{} }
+	lease.mu.Lock()
+	defer lease.mu.Unlock()
+	return lease.iid
+}
+
 func (lease *NativeAutomationMarshaledInterface) Consumed() bool {
 	if lease == nil { return false }
 	lease.mu.Lock()
