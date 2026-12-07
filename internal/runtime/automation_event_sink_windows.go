@@ -117,9 +117,11 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 		if argumentIndex >= 0 {
 			argument := call.Arguments[argumentIndex]
 			if metadata.Direction == "" && argument.ByReference { direction = "inout" }
+			argumentValue := argument.Value
+			if !argument.ByReference { argumentValue = argument.Value.Clone() }
 			result[i] = AutomationEventArgument{
 				Name: metadata.Name,
-				Value: argument.Value.Clone(),
+				Value: argumentValue,
 				ByReference: argument.ByReference,
 				Direction: direction,
 				Optional: metadata.Optional,
