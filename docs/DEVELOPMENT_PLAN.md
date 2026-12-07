@@ -4808,3 +4808,11 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [x] Verify Resume Next skips the cleanup error without replaying the loop body or fetching another item.
 - [x] Verify the failed Close obligation survives in context teardown and is retried exactly once.
 - [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows validation on runners that execute actual steps.
+
+
+## 2026-12-07 continuation — cleanup queue transfer during teardown
+
+- [x] Detach cleanup batches before invoking callbacks to avoid slice reuse corruption.
+- [x] Preserve Host lease, For Each enumerator, and rejected transaction obligations registered while teardown callbacks execute.
+- [x] Keep the context sealed and retryable when a new cleanup obligation appears during Close.
+- [ ] Run focused lifecycle tests, full Go test suite, race detector, vet, and Windows Automation validation on runners that execute actual steps.
