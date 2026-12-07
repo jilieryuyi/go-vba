@@ -225,6 +225,7 @@ type nativeAutomationEventByRefReference struct {
 	pointer uintptr
 	base AutomationVARTYPE
 	active bool
+	scopes []*AutomationResourceScope
 }
 
 func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
@@ -233,7 +234,8 @@ func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVART
 	case AutomationVTBool, AutomationVTI1, AutomationVTUI1, AutomationVTI2, AutomationVTUI2,
 		AutomationVTI4, AutomationVTUI4, AutomationVTI8, AutomationVTUI8,
 		AutomationVTR4, AutomationVTR8, AutomationVTError, AutomationVTCurrency,
-		AutomationVTDate, AutomationVTDecimal, AutomationVTBSTR, AutomationVTVariant:
+		AutomationVTDate, AutomationVTDecimal, AutomationVTBSTR, AutomationVTVariant,
+		AutomationVTArray | AutomationVTVariant:
 	default:
 		return nil, fmt.Errorf("event VT_BYREF base VARTYPE %#x is not yet supported", base)
 	}
@@ -255,6 +257,28 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 	defer nativeAutomationEventByRefMemoryMu.RUnlock()
 	var value AutomationValue
 	switch reference.base {
+	case AutomationVTArray | AutomationVTVariant:
+		if encoded.VARTYPE != (AutomationVTArray | AutomationVTVariant) {
+			return fmt.Errorf("event ByRef target requires SAFEARRAY(VARIANT), got VARTYPE %#x", encoded.VARTYPE)
+		}
+		scope := &AutomationResourceScope{}
+		array, err := BuildNativeAutomationSafeArray(encoded, scope)
+		if err != nil { return err }
+		replacement := array.Pointer()
+		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		if current != 0 {
+			if err := procSafeArrayDestroy.Find(); err != nil {
+				return errors.Join(err, scope.Close())
+			}
+			hr := safeArrayDestroyCall(current)
+			if int32(uint32(hr)) < 0 {
+				return errors.Join(fmt.Errorf("SafeArrayDestroy event ByRef target failed with HRESULT %#x", uint32(hr)), scope.Close())
+			}
+		}
+		transferred, err := array.TransferToVariant()
+		if err != nil { return errors.Join(err, scope.Close()) }
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), uint64(transferred))
+		if err := scope.Close(); err != nil { return err }
 	case AutomationVTBool:
 		value = AutomationValue{VARTYPE: AutomationVTBool, Value: binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)) != 0}
 	case AutomationVTI1:
@@ -286,6 +310,21 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		decimal, err := readNativeAutomationDecimal(reference.pointer)
 		if err != nil { return Variant{}, err }
 		value = AutomationValue{VARTYPE: AutomationVTDecimal, Value: decimal}
+	case AutomationVTArray | AutomationVTVariant:
+		arrayPointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		scope := &AutomationResourceScope{}
+		array, err := automationValueFromNativeSafeArray(arrayPointer, scope)
+		if err != nil {
+			if closeErr := scope.Close(); closeErr != nil { return Variant{}, errors.Join(err, closeErr) }
+			return Variant{}, err
+		}
+		converted, err := AutomationValueToVariant(array)
+		if err != nil {
+			if closeErr := scope.Close(); closeErr != nil { return Variant{}, errors.Join(err, closeErr) }
+			return Variant{}, err
+		}
+		reference.scopes = append(reference.scopes, scope)
+		return converted, nil
 	case AutomationVTVariant:
 		argument, err := copyNativeAutomationEventArgument(reference.pointer)
 		if err != nil { return Variant{}, err }
@@ -432,7 +471,10 @@ func (reference *nativeAutomationEventByRefReference) close() {
 	reference.mu.Lock()
 	reference.active = false
 	reference.pointer = 0
+	scopes := reference.scopes
+	reference.scopes = nil
 	reference.mu.Unlock()
+	for i := len(scopes)-1; i >= 0; i-- { _ = scopes[i].Close() }
 }
 
 func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEventArgument, *nativeAutomationEventByRefReference, error) {
