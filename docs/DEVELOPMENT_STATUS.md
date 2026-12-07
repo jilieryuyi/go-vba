@@ -15043,3 +15043,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The unallocated-array test injects a panic while releasing its declared element default and verifies retry/idempotence.
 - Commit: `393e355e`.
 - CI run 13086 reports both Go 1.23 test and Windows native Automation jobs as failed. The jobs endpoint exposes neither steps nor logs (`steps:null`, `logs_url:null`), so the cause is unknown and no test pass is claimed.
+
+
+## 2026-12-07 — Mixed nested Array/UDT cleanup retry coverage
+
+- Added `internal/runtime/mixed_nested_object_cleanup_panic_retry_test.go` with `TestCloseOwnedObjectReferencesRetriesMixedNestedArrayUDTAfterPanic`.
+- The regression exercises Outer UDT → Array → Inner UDT → Object. A nested leaf panics during reverse-order teardown; the test verifies the panic propagates, no later sibling is released prematurely, retry completes the nested and outer siblings in deterministic order, and a subsequent close is idempotent.
+- Commit: `5e1fde9f`.
+- No GitHub Actions run was returned for this commit at inspection time. The test has not been executed in CI or locally; no passing result is claimed.
