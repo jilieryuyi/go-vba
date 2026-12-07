@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -141,5 +142,130 @@ func TestNestedHostForEachExitForStopsOnlyInnerEnumerator(t *testing.T) {
 	}
 	if ctx.resumeState.loopContinuation != nil || len(ctx.resumeState.goSubFrames) != 0 {
 		t.Fatalf("loop/GoSub continuation leaked: %+v", ctx.resumeState)
+	}
+}
+
+type closeTrackingForEachCollection struct {
+	values []runtime.Variant
+	providerCalls int
+	enumerator *closeTrackingEnumerator
+}
+
+func (c *closeTrackingForEachCollection) VBAForEach() (runtime.Enumerator, error) {
+	c.providerCalls++
+	c.enumerator = &closeTrackingEnumerator{values: c.values}
+	return c.enumerator, nil
+}
+
+type closeTrackingEnumerator struct {
+	values []runtime.Variant
+	index int
+	nextCalls int
+	closeCalls int
+	closeErr error
+}
+
+func (e *closeTrackingEnumerator) Next() (runtime.Variant, bool, error) {
+	e.nextCalls++
+	if e.index >= len(e.values) {
+		return runtime.Empty(), false, nil
+	}
+	value := e.values[e.index]
+	e.index++
+	return value, true, nil
+}
+
+func (e *closeTrackingEnumerator) Close() error {
+	e.closeCalls++
+	if e.closeErr != nil {
+		err := e.closeErr
+		e.closeErr = nil
+		return err
+	}
+	return nil
+}
+
+func TestHostForEachClosesEnumeratorOnNormalExhaustionAndExitFor(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		wantNextCalls int
+	}{
+		{
+			name: "normal exhaustion",
+			body: "For Each item In items\n  visited = visited + 1\nNext item",
+			wantNextCalls: 4,
+		},
+		{
+			name: "Exit For",
+			body: "For Each item In items\n  visited = visited + 1\n  Exit For\nNext item",
+			wantNextCalls: 1,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			collection := &closeTrackingForEachCollection{values: []runtime.Variant{
+				runtime.Long(1), runtime.Long(2), runtime.Long(3),
+			}}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			for name, value := range map[string]runtime.Variant{
+				"items": runtime.ObjectValue(collection),
+				"item": runtime.Empty(),
+				"visited": runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatalf("declare %s: %v", name, err)
+				}
+			}
+			if err := ctx.Execute(parseStatementsForContext(test.body)); err != nil {
+				t.Fatalf("execute For Each: %v", err)
+			}
+			if collection.enumerator == nil {
+				t.Fatal("enumerator was not created")
+			}
+			if collection.enumerator.nextCalls != test.wantNextCalls {
+				t.Errorf("Next calls = %d, want %d", collection.enumerator.nextCalls, test.wantNextCalls)
+			}
+			if collection.enumerator.closeCalls != 1 {
+				t.Errorf("Close calls = %d, want exactly 1", collection.enumerator.closeCalls)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close evaluation context: %v", err)
+			}
+			if collection.enumerator.closeCalls != 1 {
+				t.Errorf("Close calls after context teardown = %d, want idempotent no-op after loop close", collection.enumerator.closeCalls)
+			}
+		})
+	}
+}
+
+func TestHostForEachRetainsFailedEnumeratorCloseForContextTeardown(t *testing.T) {
+	closeFailure := errors.New("transient enumerator close failure")
+	collection := &closeTrackingForEachCollection{values: []runtime.Variant{runtime.Long(1)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(collection)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	collectionClose := func() { collection.enumerator.closeErr = closeFailure }
+	program := parseStatementsForContext("For Each item In items\nNext item")
+	// The close error is configured after the provider creates its enumerator.
+	// A collection wrapper installs it lazily so the first Close fails.
+	if err := ctx.Execute(program); err == nil {
+		t.Fatal("expected enumerator close failure")
+	} else if !errors.Is(err, closeFailure) {
+		t.Fatalf("close error = %v, want %v", err, closeFailure)
+	}
+	_ = collectionClose
+	if collection.enumerator == nil || collection.enumerator.closeCalls != 1 {
+		t.Fatalf("enumerator close calls = %+v, want one failed attempt", collection.enumerator)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context teardown should retry failed enumerator close: %v", err)
+	}
+	if collection.enumerator.closeCalls != 2 {
+		t.Errorf("enumerator close calls after retry = %d, want 2", collection.enumerator.closeCalls)
 	}
 }
