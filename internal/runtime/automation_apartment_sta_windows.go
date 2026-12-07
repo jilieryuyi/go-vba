@@ -25,6 +25,7 @@ const (
 	nativeSTAWakeMessage = nativeSTAWMApp + 0x31
 	nativeSTAWMQuit = 0x0012
 	nativeSTAQSAIlInput = 0x04FF
+	nativeSTAWaitTimeoutMS = 100
 	nativeSTAMWMOInputAvailable = 0x0004
 	nativeSTAPMRemove = 0x0001
 	nativeSTAwaitObject0 = 0
@@ -187,7 +188,7 @@ func (apartment *NativeAutomationSTA) loop() {
 		}
 
 		result, _, waitErr := nativeSTAMsgWaitForMultipleObjectsEx.Call(
-			0, 0, ^uintptr(0), nativeSTAQSAIlInput, nativeSTAMWMOInputAvailable,
+			0, 0, nativeSTAWaitTimeoutMS, nativeSTAQSAIlInput, nativeSTAMWMOInputAvailable,
 		)
 		if uint32(result) == nativeSTAwaitFailed {
 			// A failed pump is terminal. Complete all accepted tasks rather
