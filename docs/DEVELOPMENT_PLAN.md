@@ -5209,3 +5209,13 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Assert the pending result VARIANT is cleared exactly once after panic unwinding and scope close.
 - [x] Assert a repeated scope Close does not invoke native VARIANT cleanup again.
 - [ ] Run Windows/amd64 focused Invoke tests and the full Go/Windows Automation suites on an allocated runner.
+
+
+## 2026-12-08 continuation — Complete Automation exception mapping
+
+- [x] Extend the portable Automation exception payload with Invoke HRESULT, EXCEPINFO WCode/SCODE, and raw `puArgErr` index metadata.
+- [x] Add an inspectable AutomationExceptionError wrapper that preserves the original payload and unwraps to HostError/HRESULTError for existing VBA error mapping.
+- [x] Apply COM precedence: SCODE when present; otherwise EXCEPINFO WCode/legacy Code; otherwise classify the Invoke HRESULT.
+- [x] Preserve raw `rgvarg` argument indices without incorrectly presenting them as formal VBA parameter positions.
+- [x] Add portable tests for HRESULT preservation, metadata propagation, error-number precedence, and wrapped argument-index inspection.
+- [ ] Run portable runtime tests and Windows/amd64 Invoke tests on an allocated runner.
