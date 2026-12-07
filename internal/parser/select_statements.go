@@ -41,6 +41,14 @@ func (p *Parser) parseSelectStatement() ast.Statement {
 				p.errorAt(caseToken, diagPAR137, "Select Case may contain only one Case Else clause")
 			}
 			sawElse = true
+			// Case Else is a complete clause header; unlike ordinary Case
+			// clauses it cannot carry a comma-separated test list.
+			if p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.EOF {
+				p.errorAt(p.peek(), diagPAR141, "unexpected token after Case Else")
+				for p.peek().Kind != token.Newline && p.peek().Kind != token.Colon && p.peek().Kind != token.EOF {
+					p.advance()
+				}
+			}
 		} else {
 			clause.Tests = p.parseCaseTests()
 			if len(clause.Tests) == 0 {
