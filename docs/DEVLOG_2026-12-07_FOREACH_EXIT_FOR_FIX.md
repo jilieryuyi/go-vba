@@ -28,10 +28,17 @@ an inner Host-backed loop stops after its first item while the outer Host
 enumerator continues through both outer items. The inner provider is invoked
 once per outer iteration, preserving the per-loop enumerator boundary.
 
+Added `TestExitForFromNestedGoSubStopsHostForEachEnumerator` to exercise
+`Exit For` from a nested GoSub target while the active collection is a Host
+enumerator. It asserts that both GoSub return frames are abandoned, the
+procedure continues after the loop, and the Host enumerator receives exactly
+one `Next` call.
+
 ## Verification
 
-GitHub Actions runs through commit `664f18f5` still fail before executing any
-steps (`steps=[]`, no runner assigned). The production fix and regression
-tests require a successful Go 1.23 CI run before they can be considered
-verified. A local `go test` attempt was also blocked because this environment
-cannot resolve `github.com`; no test pass is claimed.
+GitHub Actions runs through commit `82479fcb` still need to be checked for
+runner allocation. Earlier runs failed before executing any steps
+(`steps=[]`, no runner assigned). The production fix and regression tests
+require a successful Go 1.23 CI run before they can be considered verified.
+A local `go test` attempt was blocked because this environment cannot resolve
+`github.com`; no test pass is claimed.
