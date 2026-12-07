@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — event argument binding validation
+
+- Added `TestWithEventsAutomationArgumentBindingFailureUpdatesErrWithoutWriteBack` in `internal/interpreter/automation_events_test.go`: a non-numeric string supplied for a ByRef LONG event parameter fails conversion before the VBA handler body; the host reference remains unchanged and the EvaluationContext retains `Err.Number` / `Err.Description`.
+- Added `TestNativeAutomationEventCallRejectsInvalidNamedArgumentDISPIDs` in `internal/runtime/automation_event_sink_windows_test.go`, covering unknown named parameter DISPID, duplicate named parameter, and named-DISPID/argument-count mismatch. Each asserts no partially mapped frame is returned.
+- Audited the native sink's `rgvarg` copy path: it preserves named slots first and reverses the positional suffix while snapshotting, so `NativeAutomationEventCall.Arguments` is already in normalized named-then-formal-positional order. Do not reverse again in `AutomationArguments`.
+- Commits: interpreter test `1fdb5fe0`, robustness follow-up `0e3cd3d0`, native mapping test `931e7044`, test import `bbfe0d20`, devlog `675890ec`, README index `0ae4a7b4`.
+- No Go compiler/test command was executed. Interpreter regression and Windows-only native test are committed but unverified. Run focused Linux interpreter tests and Windows Automation tests, then full suites.
+- Next: validate TypeLib parameter-name DISPIDs against real outgoing dispinterfaces and `ITypeInfo::GetIDsOfNames`; extend the event mapping matrix for mixed named/positional arguments and optional holes. Keep native COM memory/apartment code in the Windows adapter.
+
+---
+
 ## 2026-12-07 continuation — WithEvents argument binding failure boundary
 
 - Added `TestWithEventsAutomationArgumentBindingFailureUpdatesErrWithoutWriteBack` in `internal/interpreter/automation_events_test.go`. A metadata-aware Automation source declares a ByRef LONG event parameter and supplies a non-numeric string to a VBA Long handler, exercising argument conversion failure before the handler body executes.
