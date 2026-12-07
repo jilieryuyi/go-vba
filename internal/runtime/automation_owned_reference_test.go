@@ -715,3 +715,80 @@ func TestAutomationOwnedReferenceTransactionStageBatchConflictPublishesNothing(t
 	if err := left.Close(); err != nil { t.Fatal(err) }
 	if err := right.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceStageBatchReplacementCleanupFailureKeepsNewBatch(t *testing.T) {
+	left, err := NewAutomationOwnedReferenceCell("com/batch/replace-cleanup-left", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: &automationOwnedObjectFixture{},
+	})
+	if err != nil { t.Fatal(err) }
+	right, err := NewAutomationOwnedReferenceCell("com/batch/replace-cleanup-right", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(2),
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(left, right)
+	if err != nil { t.Fatal(err) }
+
+	oldSource := &automationOwnedObjectFixture{failClose: true}
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		left: {VARTYPE: AutomationVTUnknown, Value: oldSource},
+		right: {VARTYPE: AutomationVTI4, Value: int32(20)},
+	}); err != nil {
+		t.Fatalf("initial StageBatch: %v", err)
+	}
+	oldWrapper := oldSource.lastClone
+	if oldWrapper == nil { t.Fatal("initial batch did not create an owned object clone") }
+
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		left: {VARTYPE: AutomationVTI4, Value: int32(10)},
+		right: {VARTYPE: AutomationVTI4, Value: int32(22)},
+	})
+	var cleanupErr *AutomationOwnedReferenceStageCleanupError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("replacement StageBatch error = %v, want AutomationOwnedReferenceStageCleanupError", err)
+	}
+	if len(tx.pending) != 1 {
+		t.Fatalf("pending cleanup owners = %d, want 1", len(tx.pending))
+	}
+	if oldWrapper.closed != 1 {
+		t.Fatalf("superseded staged wrapper Release attempts = %d, want 1", oldWrapper.closed)
+	}
+
+	for _, item := range []struct {
+		cell *AutomationOwnedReferenceCell
+		want int32
+	}{{left, 10}, {right, 22}} {
+		value, readErr := tx.Read(item.cell)
+		if readErr != nil { t.Fatal(readErr) }
+		if value.VARTYPE != AutomationVTI4 || value.Value != item.want {
+			t.Fatalf("staged cell %q = (%#x, %#v), want VT_I4 %d", item.cell.Identity(), value.VARTYPE, value.Value, item.want)
+		}
+		if closeErr := CloseOwnedAutomationValue(value); closeErr != nil { t.Fatal(closeErr) }
+	}
+
+	oldWrapper.failClose = false
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup superseded staged value: %v", err)
+	}
+	if oldWrapper.closed != 2 {
+		t.Fatalf("superseded staged wrapper total Release attempts = %d, want 2", oldWrapper.closed)
+	}
+	if len(tx.pending) != 0 {
+		t.Fatalf("pending cleanup owners after retry = %d, want 0", len(tx.pending))
+	}
+
+	if err := tx.Commit(); err != nil { t.Fatalf("Commit replacement batch: %v", err) }
+	for _, item := range []struct {
+		cell *AutomationOwnedReferenceCell
+		want int32
+	}{{left, 10}, {right, 22}} {
+		value, version, readErr := item.cell.Read()
+		if readErr != nil { t.Fatal(readErr) }
+		if value.VARTYPE != AutomationVTI4 || value.Value != item.want || version != 1 {
+			t.Fatalf("committed cell %q = (%#x, %#v), version %d; want VT_I4 %d, version 1", item.cell.Identity(), value.VARTYPE, value.Value, version, item.want)
+		}
+		if closeErr := CloseOwnedAutomationValue(value); closeErr != nil { t.Fatal(closeErr) }
+	}
+	if err := left.Close(); err != nil { t.Fatal(err) }
+	if err := right.Close(); err != nil { t.Fatal(err) }
+}
