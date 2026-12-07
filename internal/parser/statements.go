@@ -638,10 +638,25 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		p.skipSeparators()
 		elseBody = p.parseStatementList(map[string]bool{"end": true})
 	}
-	if !p.matchEndBlock("if") {
-		p.errorAt(p.peek(), diagPAR105, "expected End If")
+	if p.matchEndBlock("if") {
+		end := p.tokens[p.current-1].Span.End
+		return &ast.IfStatement{
+			NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
+			Branches: branches,
+			ElseBody: elseBody,
+		}
 	}
-	end := p.tokens[p.current-1].Span.End
+
+	// A missing End If must not extend the recovered node to an enclosing
+	// terminator (Next, Loop, or Wend), which belongs to another block parser.
+	p.errorAt(p.peek(), diagPAR105, "expected End If")
+	end := condition.GetSpan().End
+	if len(branches) > 0 {
+		end = branches[len(branches)-1].GetSpan().End
+	}
+	if len(elseBody) > 0 {
+		end = elseBody[len(elseBody)-1].GetSpan().End
+	}
 	return &ast.IfStatement{
 		NodeBase: ast.NodeBase{Span: source.Span{Start: start.Span.Start, End: end}},
 		Branches: branches,
