@@ -8,8 +8,9 @@ import (
 type closeDuringSnapshotCloneObject struct {
 	cloneEntered chan struct{}
 	cloneRelease chan struct{}
-	closeCalls   *int
-	failFirst    bool
+	closeCalls      *int
+	cloneCloseCalls *int
+	failFirst       bool
 	blockClone   bool
 }
 
@@ -19,7 +20,7 @@ func (o *closeDuringSnapshotCloneObject) CloneAutomationObjectReference() (Objec
 		<-o.cloneRelease
 		return nil, errors.New("injected clone failure after owner close")
 	}
-	return &closeDuringSnapshotCloneObject{closeCalls: o.closeCalls, failFirst: o.failFirst}, nil
+	return &closeDuringSnapshotCloneObject{closeCalls: o.cloneCloseCalls, failFirst: o.failFirst}, nil
 }
 
 func (o *closeDuringSnapshotCloneObject) Close() error {
@@ -45,7 +46,7 @@ func TestAutomationOwnedValueSnapshotRetainsRollbackAfterConcurrentClose(t *test
 		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
 		Value: []AutomationValue{
 			{VARTYPE: AutomationVTUnknown, Value: &closeDuringSnapshotCloneObject{
-				closeCalls: &rollbackCalls, failFirst: true,
+				cloneCloseCalls: &rollbackCalls, failFirst: true,
 			}},
 			{VARTYPE: AutomationVTDispatch, Value: blocker},
 		},
