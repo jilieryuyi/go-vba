@@ -265,3 +265,15 @@ Added `TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent`. The fixture 
 
 The regression is committed in `428c1c26`. It is a metadata/routing unit test and does not exercise a live COM server. Windows execution remains pending runner-backed CI.
 
+### COM Connection Point concurrent Unadvise lifecycle regression — 2026-12-07
+
+Added `TestNativeAutomationEventSubscriptionRejectsConcurrentUnadviseAndRemainsRetryable` in `internal/runtime/automation_connection_point_windows_test.go`.
+
+The test blocks the first native Unadvise call and verifies that:
+- A second Unadvise attempt is rejected as already in progress instead of issuing a duplicate native call.
+- The Advise cookie remains available while the first Unadvise is unresolved.
+- The connection point cannot be closed while the subscription is still active.
+- Once the first Unadvise succeeds, the cookie and active-subscription count are cleared and the connection point can close.
+
+The fake native release callback is isolated so the test never invokes a real COM vtable. This is a deterministic Windows/amd64 lifecycle unit test; it is not evidence of live Office integration. Commit: `f6deb7d7` (test implementation and harness isolation). Runner-backed Windows execution is still pending.
+
