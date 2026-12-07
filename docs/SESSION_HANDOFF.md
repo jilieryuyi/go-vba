@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — Read/Close final-pin Release failure
+
+- Added `TestAutomationOwnedReferenceCellReadCloseRetriesFinalReleaseFailure`. It blocks Read inside the clone callback after the snapshot pin is acquired, closes the cell while pinned, then resumes cloning so final-pin cleanup hits an injected one-time source-owner Release failure.
+- The regression asserts the Read reports the cleanup failure, the detached owner is immediately retried through the closed-cell path, the second Release succeeds, the cell remains closed with no current owner and no stranded pending owner, and a subsequent RetryCleanup is idempotent.
+- Test helper was corrected in commit `c6987d800c3e1ae995c651ec04454f926307dd2f` so `failFirst` applies to the source object only, not to its independently cloned snapshot object.
+- The prior test commit `38d1199be815936a556a0014349da4c1a3bfdc99` failed CI; missing `fmt` import was fixed in `08134126dfa3527ad91919203d797145cb2cebd9`. The Read/Close test was added in `ffcca6a6ccbee9156bf07ac5af0f9f3b26587851`. No workflow run was returned for either correction/new test commit, so validation remains pending.
+- Next: obtain a fresh CI run and confirm both Go and Windows jobs; then move effort back toward VBA language/runtime compatibility instead of extending cleanup-only coverage indefinitely.
+
+---
+
 ## 2026-12-07 continuation — Concurrent Read/Write Release failure
 
 - Added `TestAutomationOwnedReferenceCellReadWriteRetainsFinalReleaseFailure`: Read pins the old owner and pauses during clone; Write publishes a replacement; the final snapshot pin then triggers a deliberately failing Release. The test checks the detached old owner remains in Cell.pending, the replacement/version remain intact, and RetryCleanup discharges the old owner.
