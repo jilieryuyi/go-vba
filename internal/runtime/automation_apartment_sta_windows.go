@@ -124,6 +124,26 @@ func (apartment *NativeAutomationSTA) WithResourceScope(fn func(*AutomationResou
 	})
 }
 
+// WithDispatchReference acquires, uses, and releases one owned IDispatch
+// reference entirely inside this STA's callback and resource scope.
+func (apartment *NativeAutomationSTA) WithDispatchReference(
+	acquire func() (*NativeAutomationDispatchReference, error),
+	fn func(*NativeAutomationDispatchReference) error,
+) error {
+	if acquire == nil { return errors.New("nil IDispatch reference acquisition callback") }
+	if fn == nil { return errors.New("nil IDispatch reference callback") }
+	return apartment.WithResourceScope(func(scope *AutomationResourceScope) error {
+		reference, err := acquire()
+		if err != nil {
+			if reference != nil { err = errors.Join(err, reference.Close()) }
+			return err
+		}
+		if reference == nil { return errors.New("IDispatch acquisition returned a nil reference") }
+		if err := reference.Register(scope); err != nil { return err }
+		return fn(reference)
+	})
+}
+
 // Close rejects new tasks, drains accepted tasks, and uninitializes COM on
 // the STA thread. It must not be called from inside a STA callback.
 func (apartment *NativeAutomationSTA) Close() error {
