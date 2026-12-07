@@ -206,9 +206,13 @@ func TestAutomationMixedByRefConflictPreventsCrossFamilyPublication(t *testing.T
 					t.Fatalf("unconflicted ordinary cell = (%#v, version %d), want original 2/version 0", ordinaryValue.Value, ordinaryVersion)
 				}
 			}
-			state, _ := ownedTx.LifecycleStatus()
-			if state != AutomationOwnedReferenceTransactionConflicted {
-				t.Fatalf("owned transaction state = %v, want conflicted", state)
+			ownedStatus := ownedTx.Status()
+			if ownedStatus.Outcome != AutomationByRefTransactionConflicted {
+				t.Fatalf("owned transaction status = %+v, want conflicted", ownedStatus)
+			}
+			ordinaryStatus := ordinaryTx.Status()
+			if ordinaryStatus.Outcome != AutomationByRefTransactionConflicted || !ordinaryStatus.CleanupComplete {
+				t.Fatalf("ordinary transaction status = %+v, want conflicted and cleanup-complete", ordinaryStatus)
 			}
 			if err := ownedCell.Close(); err != nil { t.Errorf("close owned cell: %v", err) }
 		})
