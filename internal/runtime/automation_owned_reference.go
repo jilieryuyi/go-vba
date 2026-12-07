@@ -177,7 +177,15 @@ func (cell *AutomationOwnedReferenceCell) Write(value AutomationValue) error {
 	if err := old.Close(); err != nil {
 		cell.mu.Lock()
 		cell.pending = append(cell.pending, old)
+		closed := cell.closed
 		cell.mu.Unlock()
+		if closed {
+			// Close may have drained the pending queue while this Write was
+			// still executing the old owner's Release callback. If that callback
+			// failed, make the newly retained obligation visible to teardown
+			// immediately instead of leaving it stranded after Close returned.
+			return errors.Join(err, cell.RetryCleanup())
+		}
 		return err
 	}
 	return nil
