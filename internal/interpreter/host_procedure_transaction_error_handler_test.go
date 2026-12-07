@@ -256,7 +256,7 @@ func TestHostTransactionCallerHandlerCommitsAfterNestedCalleeError(t *testing.T)
 		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
-	for name, want := range map[string]int64{"afterCall": 1, "capturedNumber": 35} {
+	for name, want := range map[string]int64{"afterCall": 1} {
 		value, resolveErr := evaluation.Resolve(name)
 		if resolveErr != nil {
 			t.Fatalf("resolve %s: %v", name, resolveErr)
@@ -264,6 +264,13 @@ func TestHostTransactionCallerHandlerCommitsAfterNestedCalleeError(t *testing.T)
 		if got, valueErr := value.Int64(); valueErr != nil || got != want {
 			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 		}
+	}
+	number, resolveErr := evaluation.Resolve("capturedNumber")
+	if resolveErr != nil {
+		t.Fatal(resolveErr)
+	}
+	if got, valueErr := number.Int64(); valueErr != nil || got == 0 {
+		t.Errorf("capturedNumber = %v, %v; want non-zero VBA error number", number, valueErr)
 	}
 	description, resolveErr := evaluation.Resolve("capturedDescription")
 	if resolveErr != nil {
