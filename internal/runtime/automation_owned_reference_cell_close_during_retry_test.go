@@ -144,6 +144,7 @@ func TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner(t *testing.T
 }
 
 
+
 func TestAutomationOwnedReferenceCellConcurrentRetryCleanupIsNonBlocking(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
@@ -159,14 +160,61 @@ func TestAutomationOwnedReferenceCellConcurrentRetryCleanupIsNonBlocking(t *test
 		return nil
 	}}
 	cell, err := NewAutomationOwnedReferenceCell("com/retry/concurrent-callers", AutomationValue{
-		VARTYPE: AutomationVTUnknown, Value: object,
+		VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cell.Close(); err == nil {
-		// Close performs the first pass, so it must be invoked asynchronously
-		// below instead of here.
-		t.Fatal("Close unexpectedly completed before the blocking callback was released")
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: object})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cell.retainPendingOwner(owner); err != nil {
+		t.Fatal(err)
+	}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- cell.RetryCleanup() }()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first RetryCleanup did not enter Release callback")
+	}
+
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- cell.RetryCleanup() }()
+	select {
+	case err := <-secondDone:
+		if err != nil {
+			t.Fatalf("concurrent RetryCleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("second RetryCleanup blocked behind active Release callback")
+	}
+
+	complete, statusErr := cell.RetryCleanupStatus()
+	if statusErr != nil || complete {
+		t.Fatalf("status during active retry = (%v, %v), want (false, nil)", complete, statusErr)
+	}
+	close(release)
+	select {
+	case err := <-firstDone:
+		if err != nil {
+			t.Fatalf("first RetryCleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("first RetryCleanup did not finish after Release callback")
+	}
+	callsMu.Lock()
+	defer callsMu.Unlock()
+	if calls != 1 {
+		t.Fatalf("Release callback count = %d, want 1", calls)
+	}
+	complete, statusErr = cell.RetryCleanupStatus()
+	if statusErr != nil || !complete {
+		t.Fatalf("final status = (%v, %v), want (true, nil)", complete, statusErr)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("cell Close: %v", err)
 	}
 }
