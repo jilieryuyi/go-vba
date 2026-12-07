@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — Native Invoke and event EXCEPINFO integration
+
+- Connected Windows amd64 `InvokeNativeAutomationDispatch` failures to `NewAutomationExceptionHostError`; native EXCEPINFO now preserves WCode, SCODE, description, source, help file/context, original Invoke HRESULT, and raw `puArgErr` for `DISP_E_TYPEMISMATCH` / `DISP_E_PARAMNOTFOUND` only.
+- Corrected the Windows EXCEPINFO copy path and both Windows tests to use `AutomationExceptionInfo.WCode` consistently (the earlier `Code` references did not match the platform-neutral struct).
+- Event sink handler errors now populate COM EXCEPINFO description/source/help fields and preserve typed Automation WCode/SCODE/Invoke HRESULT where present. Panic containment remains intact.
+- Added Windows-specific tests for native Invoke error transport/classification and outgoing event EXCEPINFO export. Devlog: `docs/DEVLOG_2026-12-07_NATIVE_EXCEPINFO_INTEGRATION.md`.
+- Commits: Invoke wiring `3f626f01`; WCode test correction `c140d8a5`; event EXCEPINFO export `c613dd30`; event test `5553fb6e`; Invoke integration test `2478a313`; deferred-fill WCode correction `ebfd1c9c`; devlog `ec83ee1f`; README index `ab1b2c78`.
+- Latest observed Actions run `47839529666` failed both Go 1.23 and Windows native Automation jobs with `steps: null` and `logs_url: null`. No compiler/test logs are available. The latest test correction was committed after that run and remains unverified. Do not claim successful compilation or tests.
+- Next: resume the interpreter-facing WithEvents callback path. Specifically trace the metadata-aware event call from the native sink into the event dispatcher, ensure mapped RuntimeError reaches the VBA Err state without losing the AutomationExceptionError cause, and add a Windows-independent integration test at the runtime/interpreter boundary. Then revisit formal parameter-index translation using typelib metadata.
+
+---
+
 ## 2026-12-07 continuation — Automation EXCEPINFO / Err mapping
 
 - Added platform-neutral `AutomationExceptionInfo` and `AutomationExceptionError` in `internal/runtime/errors.go`. The payload retains EXCEPINFO wCode/scode, original Invoke HRESULT, Description, Source, HelpFile, HelpContext, and raw puArgErr index.
