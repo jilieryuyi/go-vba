@@ -45,27 +45,32 @@ type NativeAutomationMarshaledInterface struct {
 // MarshalDispatchReference marshals a separately AddRef'd IDispatch pointer
 // from this apartment. The temporary AddRef is released before Do returns;
 // the marshaling stream owns the transport obligation thereafter.
+func marshalNativeAutomationDispatchReference(reference *NativeAutomationDispatchReference) (lease *NativeAutomationMarshaledInterface, err error) {
+	if reference == nil { return nil, errors.New("nil IDispatch reference") }
+	pointer, err := reference.AddRefPointer()
+	if err != nil { return nil, err }
+	defer func() { err = errors.Join(err, releaseNativeAutomationInterface(pointer)) }()
+	var stream uintptr
+	hr := nativeCOMMarshalCall(uintptr(unsafe.Pointer(&nativeCOMIIDDispatch)), pointer, uintptr(unsafe.Pointer(&stream)))
+	runtime.KeepAlive(reference)
+	if int32(uint32(hr)) < 0 {
+		marshalErr := fmt.Errorf("CoMarshalInterThreadInterfaceInStream failed: HRESULT %#x", uint32(hr))
+		if stream != 0 { marshalErr = errors.Join(marshalErr, releaseNativeAutomationInterface(stream)) }
+		return nil, marshalErr
+	}
+	if stream == 0 { return nil, errors.New("CoMarshalInterThreadInterfaceInStream succeeded with NULL IStream") }
+	return &NativeAutomationMarshaledInterface{stream: stream}, nil
+}
+
+// MarshalDispatchReference marshals a separately AddRef'd IDispatch pointer
+// from this apartment. The temporary AddRef is released before Do returns.
 func (apartment *NativeAutomationSTA) MarshalDispatchReference(reference *NativeAutomationDispatchReference) (*NativeAutomationMarshaledInterface, error) {
 	if apartment == nil { return nil, errors.New("nil source STA") }
 	var lease *NativeAutomationMarshaledInterface
 	err := apartment.Do(func() error {
-		if reference == nil { return errors.New("nil IDispatch reference") }
-		pointer, err := reference.AddRefPointer()
-		if err != nil { return err }
-		defer func() { _ = releaseNativeAutomationInterface(pointer) }()
-		var stream uintptr
-		hr := nativeCOMMarshalCall(uintptr(unsafe.Pointer(&nativeCOMIIDDispatch)), pointer, uintptr(unsafe.Pointer(&stream)))
-		runtime.KeepAlive(reference)
-		if int32(uint32(hr)) < 0 {
-			marshalErr := fmt.Errorf("CoMarshalInterThreadInterfaceInStream failed: HRESULT %#x", uint32(hr))
-			if stream != 0 {
-				marshalErr = errors.Join(marshalErr, releaseNativeAutomationInterface(stream))
-			}
-			return marshalErr
-		}
-		if stream == 0 { return errors.New("CoMarshalInterThreadInterfaceInStream succeeded with NULL IStream") }
-		lease = &NativeAutomationMarshaledInterface{stream: stream}
-		return nil
+		var err error
+		lease, err = marshalNativeAutomationDispatchReference(reference)
+		return err
 	})
 	if err != nil { return nil, err }
 	return lease, nil
@@ -76,21 +81,9 @@ func (apartment *NativeAutomationMTA) MarshalDispatchReference(reference *Native
 	if apartment == nil { return nil, errors.New("nil source MTA") }
 	var lease *NativeAutomationMarshaledInterface
 	err := apartment.Do(func() error {
-		if reference == nil { return errors.New("nil IDispatch reference") }
-		pointer, err := reference.AddRefPointer()
-		if err != nil { return err }
-		defer func() { _ = releaseNativeAutomationInterface(pointer) }()
-		var stream uintptr
-		hr := nativeCOMMarshalCall(uintptr(unsafe.Pointer(&nativeCOMIIDDispatch)), pointer, uintptr(unsafe.Pointer(&stream)))
-		runtime.KeepAlive(reference)
-		if int32(uint32(hr)) < 0 {
-			marshalErr := fmt.Errorf("CoMarshalInterThreadInterfaceInStream failed: HRESULT %#x", uint32(hr))
-			if stream != 0 { marshalErr = errors.Join(marshalErr, releaseNativeAutomationInterface(stream)) }
-			return marshalErr
-		}
-		if stream == 0 { return errors.New("CoMarshalInterThreadInterfaceInStream succeeded with NULL IStream") }
-		lease = &NativeAutomationMarshaledInterface{stream: stream}
-		return nil
+		var err error
+		lease, err = marshalNativeAutomationDispatchReference(reference)
+		return err
 	})
 	if err != nil { return nil, err }
 	return lease, nil
