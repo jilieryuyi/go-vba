@@ -19,6 +19,9 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointAndReopen(t *testing
 	if _, err := wal.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) {
 		t.Fatalf("Entries after compact = %v, want history unavailable", err)
 	}
+	if _, err := wal.Checkpoint(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) {
+		t.Fatalf("full-history Checkpoint after compact = %v, want history unavailable", err)
+	}
 	current, err := wal.CurrentRecords()
 	if err != nil || len(current) != 2 { t.Fatalf("current records=%d err=%v", len(current), err) }
 
