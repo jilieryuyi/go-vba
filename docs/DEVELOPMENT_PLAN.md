@@ -4851,3 +4851,12 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [x] Automatically drain newly retained cleanup when the owner is already closed and no cleanup pass is active.
 - [x] Add a deterministic regression for nested clone failure plus rollback Release failure racing a deferred owner Close.
 - [ ] Run the focused runtime regression, full Go 1.23 suite, race detector, vet, and Windows native Automation tests on runners that execute actual steps.
+
+
+## 2026-12-07 continuation — Interpreter teardown callback reentrancy (Variant and Frame)
+
+- [x] Add an EvaluationContext.Close integration regression where a Variant Release callback registers another pending Variant cleanup obligation.
+- [x] Add an EvaluationContext.Close integration regression where a retained procedure-frame Release callback registers another pending frame.
+- [ ] Execute the focused Interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually allocate and execute steps.
+
+Acceptance: cleanup registered into an already-drained queue during teardown is not processed against a stale detached batch or silently discarded; the first Close remains sealed/retryable and a subsequent Close discharges the late obligation exactly once.
