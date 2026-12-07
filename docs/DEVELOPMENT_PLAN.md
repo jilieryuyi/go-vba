@@ -1,3 +1,10 @@
+## 2026-12-07 — Commit cleanup callback re-entry
+
+- [x] Add source-level coverage for a superseded cell owner's Release callback re-entering `Stage` after Commit transitions the transaction to terminal state.
+- [x] Assert post-publication semantics: the new cell value/version remain committed when cleanup fails.
+- [x] Assert rejected candidate and superseded owners remain available to `RetryCleanup`.
+- [ ] Execute the focused regression, `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` on an actual runner; run Windows native Automation where applicable.
+
 - [x] Add end-to-end For Each array coverage for a `Nothing` element followed by a live object reference.
 - [x] Route `Nothing` yielded by a For Each enumerator through object (`Set`) assignment semantics.
 - [ ] Execute For Each assignment and Resume recovery regression suites on Linux and Windows runners; CI has not yet provided executable job logs.
