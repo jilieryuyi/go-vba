@@ -15458,3 +15458,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `32999d3c`; devlog commit: pending.
 - Windows execution remains pending; no CI run is associated with this change yet.
 - Next engineering step: move beyond event-sink error marshalling into the native TypeLib reader. The portable TypeLib model and import pipeline already preserve `PARAMFLAG_FHASDEFAULT` and default values; the missing layer is a Windows COM reader that extracts `FUNCDESC` / `ELEMDESC` and safely copies `PARAMDESCEX`'s default VARIANT before releasing the native descriptors.
+
+
+## 2026-12-07 continuation — native TypeLib acquisition
+
+- Added Windows/amd64 `LoadNativeAutomationTypeLibrary` over `oleaut32!LoadRegTypeLib`, plus ITypeLib `GetTypeInfoCount` and bounds-checked `GetTypeInfo` access.
+- Added explicit, idempotent release for the owned ITypeLib and independently acquired ITypeInfo references. Library calls are serialized against Close; COM apartment affinity remains the caller's responsibility.
+- Added lifecycle/GUID tests. This is the native handle acquisition layer only; TYPEATTR/FUNCDESC/PARAMDESCEX decoding is still pending.
+- Commits: acquisition `c5cec0b7`; tests `ddf70bc5`; synchronized lifetime fix `dbc2c84b`; devlog: pending.
+- Windows build/test execution remains unverified; no CI result is available.
