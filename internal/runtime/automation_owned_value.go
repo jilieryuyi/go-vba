@@ -201,6 +201,43 @@ func (owned *AutomationOwnedValue) Take() (AutomationValue, error) {
 	return value, nil
 }
 
+// RetryPendingCleanup retries only cleanup obligations retained from rejected
+// ownership transfers. Unlike Close, it does not release the value currently
+// owned by this instance and is therefore safe to use while the owner remains
+// active. Failed scopes remain queued for another attempt.
+func (owned *AutomationOwnedValue) RetryPendingCleanup() error {
+	if owned == nil {
+		return nil
+	}
+	owned.mu.Lock()
+	if owned.closing {
+		owned.mu.Unlock()
+		return fmt.Errorf("Automation owned value cleanup is already in progress")
+	}
+	if len(owned.pendingCleanup) == 0 {
+		owned.mu.Unlock()
+		return nil
+	}
+	owned.closing = true
+	scopes := owned.pendingCleanup
+	owned.pendingCleanup = nil
+	owned.mu.Unlock()
+
+	var result error
+	failed := make([]*AutomationResourceScope, 0, len(scopes))
+	for i := len(scopes) - 1; i >= 0; i-- {
+		if err := scopes[i].Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("pending Automation cleanup %d: %w", i, err))
+			failed = append(failed, scopes[i])
+		}
+	}
+	owned.mu.Lock()
+	owned.pendingCleanup = append(failed, owned.pendingCleanup...)
+	owned.closing = false
+	owned.mu.Unlock()
+	return result
+}
+
 // Close releases the value's owned references. If a release fails, the value
 // remains attached so a subsequent Close can retry the outstanding cleanup.
 func (owned *AutomationOwnedValue) Close() error {
