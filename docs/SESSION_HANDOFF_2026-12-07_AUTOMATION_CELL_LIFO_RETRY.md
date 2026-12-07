@@ -80,3 +80,12 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - Added `TestNestedHostMemberOuterResultRetainFailureRollsBackInnerResult` (commit `6f0bc258`). The inner call succeeds and retains an object; the outer call's second AddRef attempt fails. The regression checks rollback of the inner retained result, release of the inner raw temporary and outer arguments, absence of lost cleanup obligations, and no double Release on later Context.Close. Devlog: `docs/DEVLOG_2026-12-07_NESTED_HOST_RESULT_RETAIN_ROLLBACK.md`. No local Go test/gofmt result is claimed.
 
 - Added `TestThreeLevelHostMemberResultRetentionFailureRollsBackEveryOwnershipLayer` (commit `3ed2dd59`). Three nested Host invocation boundaries successively retain the same returned object graph; the third AddRef fails. The test checks cleanup of the raw result and both intermediate retained results, all three argument scopes, absence of stranded cleanup obligations, and no double Release on later Context.Close. Devlog: `docs/DEVLOG_2026-12-07_THREE_LEVEL_HOST_OWNERSHIP_ROLLBACK.md`. No local Go test/gofmt result is claimed.
+
+
+## Latest runtime coverage — concurrent cell retry
+
+- Added `internal/runtime/automation_owned_reference_cell_concurrent_retry_test.go` (commit `39715633`).
+- The regression blocks a cell owner's Release callback during `RetryCleanup`, starts a second retry concurrently, and verifies that the second pass cannot execute concurrently or release the same owner twice.
+- After the active pass completes, the waiting retry observes the drained queue; the test also checks empty owner/resource-scope queues and idempotent subsequent cleanup.
+- Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_CELL_CONCURRENT_RETRY.md`.
+- Validation remains unconfirmed until GitHub Actions allocates runners and executes the Go test steps.
