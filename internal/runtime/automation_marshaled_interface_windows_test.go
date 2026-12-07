@@ -41,9 +41,11 @@ func TestNativeAutomationMarshaledInterfaceSTAtoMTAOneShot(t *testing.T) {
 
 	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
 	originalMarshal, originalUnmarshal := nativeCOMMarshalCall, nativeCOMUnmarshalCall
+	originalReleaseMarshalData := nativeCOMReleaseMarshalDataCall
 	defer func() {
 		nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease
 		nativeCOMMarshalCall, nativeCOMUnmarshalCall = originalMarshal, originalUnmarshal
+		nativeCOMReleaseMarshalDataCall = originalReleaseMarshalData
 	}()
 
 	var mu sync.Mutex
@@ -131,13 +133,17 @@ func TestNativeAutomationMarshaledInterfaceCloseIsIdempotent(t *testing.T) {
 	stream, keepStream := newMarshaledTestCOMPointer()
 	defer keepStream()
 	originalRelease := nativeCOMReleaseCall
-	defer func() { nativeCOMReleaseCall = originalRelease }()
+	originalReleaseMarshalData := nativeCOMReleaseMarshalDataCall
+	defer func() { nativeCOMReleaseCall = originalRelease; nativeCOMReleaseMarshalDataCall = originalReleaseMarshalData }()
 	releases := 0
 	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == stream { releases++ } }
+	releaseMarshalDataCalls := 0
+	nativeCOMReleaseMarshalDataCall = func(pointer uintptr) uintptr { if pointer != stream { t.Errorf("CoReleaseMarshalData stream=%#x want=%#x", pointer, stream) }; releaseMarshalDataCalls++; return 0 }
 	lease := &NativeAutomationMarshaledInterface{stream: stream}
 	if err := lease.Close(); err != nil { t.Fatal(err) }
 	if err := lease.Close(); err != nil { t.Fatal(err) }
 	if releases != 1 { t.Fatalf("stream Release count=%d want=1", releases) }
+	if releaseMarshalDataCalls != 1 { t.Fatalf("CoReleaseMarshalData count=%d want=1", releaseMarshalDataCalls) }
 }
 
 func TestNativeAutomationMarshaledInterfacePreservesCustomIID(t *testing.T) {
@@ -204,9 +210,57 @@ func TestNativeAutomationDispatchUnmarshalRejectsCustomIIDWithoutConsuming(t *te
 		t.Fatal("IID mismatch must not consume the marshaling lease")
 	}
 	originalRelease := nativeCOMReleaseCall
-	defer func() { nativeCOMReleaseCall = originalRelease }()
+	originalReleaseMarshalData := nativeCOMReleaseMarshalDataCall
+	defer func() { nativeCOMReleaseCall = originalRelease; nativeCOMReleaseMarshalDataCall = originalReleaseMarshalData }()
 	releases := 0
 	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == stream { releases++ } }
-	if err := target.CloseMarshaledInterface(lease); err != nil { t.Fatal(err) }
+	nativeCOMReleaseMarshalDataCall = func(pointer uintptr) uintptr { return 0 }
+	if err := source.CloseMarshaledInterface(lease); err != nil { t.Fatal(err) }
 	if releases != 1 { t.Fatalf("abandoned stream Release count=%d want=1", releases) }
+}
+
+func TestNativeAutomationMarshaledInterfaceCloseRetriesReleaseMarshalData(t *testing.T) {
+	stream, keepStream := newMarshaledTestCOMPointer()
+	defer keepStream()
+	originalRelease := nativeCOMReleaseCall
+	originalReleaseMarshalData := nativeCOMReleaseMarshalDataCall
+	defer func() { nativeCOMReleaseCall = originalRelease; nativeCOMReleaseMarshalDataCall = originalReleaseMarshalData }()
+	releaseCalls, marshalCalls := 0, 0
+	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == stream { releaseCalls++ } }
+	nativeCOMReleaseMarshalDataCall = func(pointer uintptr) uintptr {
+		marshalCalls++
+		if marshalCalls == 1 { return 0x80004005 }
+		return 0
+	}
+	lease := &NativeAutomationMarshaledInterface{stream: stream}
+	if err := lease.Close(); err == nil { t.Fatal("expected first CoReleaseMarshalData failure") }
+	if lease.closed || lease.stream != stream { t.Fatal("failed marshal-data release must retain stream for retry") }
+	if releaseCalls != 0 { t.Fatalf("IStream Release count=%d want=0", releaseCalls) }
+	if err := lease.Close(); err != nil { t.Fatal(err) }
+	if marshalCalls != 2 { t.Fatalf("CoReleaseMarshalData calls=%d want=2", marshalCalls) }
+	if releaseCalls != 1 { t.Fatalf("IStream Release calls=%d want=1", releaseCalls) }
+	if err := lease.Close(); err != nil { t.Fatal(err) }
+	if marshalCalls != 2 || releaseCalls != 1 { t.Fatal("idempotent close repeated native cleanup") }
+}
+
+func TestNativeAutomationMarshaledInterfaceCloseDoesNotRepeatMarshalDataRelease(t *testing.T) {
+	stream, keepStream := newMarshaledTestCOMPointer()
+	defer keepStream()
+	originalRelease := nativeCOMReleaseCall
+	originalReleaseMarshalData := nativeCOMReleaseMarshalDataCall
+	defer func() { nativeCOMReleaseCall = originalRelease; nativeCOMReleaseMarshalDataCall = originalReleaseMarshalData }()
+	releaseCalls, marshalCalls := 0, 0
+	nativeCOMReleaseMarshalDataCall = func(pointer uintptr) uintptr { marshalCalls++; return 0 }
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer == stream { releaseCalls++ }
+	}
+	// A panic is converted to a Release error by the shared COM release helper.
+	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == stream { releaseCalls++; panic("simulated Release failure") } }
+	lease := &NativeAutomationMarshaledInterface{stream: stream}
+	if err := lease.Close(); err == nil { t.Fatal("expected stream Release failure") }
+	if !lease.marshalDataReleased || lease.closed { t.Fatal("successful CoReleaseMarshalData must be remembered while stream remains retryable") }
+	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == stream { releaseCalls++ } }
+	if err := lease.Close(); err != nil { t.Fatal(err) }
+	if marshalCalls != 1 { t.Fatalf("CoReleaseMarshalData calls=%d want=1", marshalCalls) }
+	if releaseCalls != 2 { t.Fatalf("IStream Release attempts=%d want=2", releaseCalls) }
 }
