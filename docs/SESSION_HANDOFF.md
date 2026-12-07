@@ -5186,3 +5186,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commit: `5e1fde9f`.
 - The GitHub Actions query returned no run for this commit. Local execution is unavailable, so the test is added but not verified.
 - The CI workflow `.github/workflows/ci.yml` runs gofmt, Go 1.23 tests, Linux race tests, vet, and Windows native Automation tests; it also uploads diagnostic artifacts. Prior run metadata showed both jobs failed but returned no steps/log URLs. Next investigation should retrieve run artifacts or inspect a fresh run rather than guessing the failure cause.
+
+
+## 2026-12-07 continuation — Partial clone rollback Release Panic
+
+- Added `internal/runtime/object_reference_transaction_partial_rollback_panic_test.go`.
+- Test: `TestCloneOwnedObjectReferencesPreservesPartialRollbackAfterReleasePanic`.
+- Scenario: UDT field order acquires Alpha successfully; Beta returns both a non-nil lease and a retain error. Rollback attempts Beta first; its first Release panics. `closeOwnedObjectReferencesForRollback` recovers this as an error, rollback continues and successfully releases Alpha, then returns a `PendingObjectReferenceCleanup` for Beta. Retry releases Beta successfully; repeated Retry is idempotent.
+- This confirms the existing rollback implementation already handles this returned-error + partial-lease + Release-Panic path, so this pass adds regression coverage rather than changing runtime code.
+- Commit: `515e3b25`.
+- CI has not yet been observed for this commit; local execution is unavailable. Do not report the test as passing until CI confirms it.
+- Next: cover a panic thrown directly by Retain after earlier acquisitions, inspect panic-value preservation and pending cleanup exposure, then retrieve CI diagnostics from failed runs/artifacts.
