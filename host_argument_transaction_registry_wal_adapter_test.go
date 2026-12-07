@@ -138,3 +138,33 @@ func TestWALHostArgumentTransactionRegistryRejectsMalformedAbortEvidence(t *test
 		t.Fatalf("invalid evidence mutated WAL registry: (%+v, %v)", got, err)
 	}
 }
+
+
+func TestWALRegistryReopenPreservesIrreversibleCommitDecision(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "commit-decision.wal")
+	id := newRegistryTestID(t, "wal-commit-decision-reopen")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
+	unknown, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
+	if err != nil || !unknown.CommitDecisionRecorded { t.Fatalf("Unknown = (%+v, %v)", unknown, err) }
+	if err := registry.Close(); err != nil { t.Fatal(err) }
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	defer reopened.Close()
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got != unknown { t.Fatalf("reopened state = (%+v, %v), want %+v", got, err, unknown) }
+	if _, err := reopened.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionAbortEvidence{Authority: "host-log", Reference: "commit-already-decided"}); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+		t.Fatalf("abort after reopen error = %v, want invalid state", err)
+	}
+	committed, err := reopened.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionCommitted, "recovered-after-reopen")
+	if err != nil || !committed.CommitDecisionRecorded || committed.State != HostArgumentTransactionResolutionCommitted {
+		t.Fatalf("recovered commit = (%+v, %v)", committed, err)
+	}
+}
