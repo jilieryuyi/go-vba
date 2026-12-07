@@ -26,8 +26,10 @@ func TestResolveNativeAutomationEventInterfacesFromTypeLibrary(t *testing.T) {
 		Types: []typelib.Type{
 			{Name:"IWidgetEvents", Kind:typelib.KindDispatch, GUID:"{20000000-0000-0000-0000-000000000001}", Members:[]typelib.Member{
 				{Name:"BeforeSave", Kind:typelib.MemberMethod, InvokeKind:typelib.InvokeMethod, DISPID:42, HasDISPID:true, Parameters:[]typelib.Parameter{
+					{Name:"lcid", Type:"Long", Direction:typelib.DirectionIn, IsLCID:true},
 					{Name:"SaveAsUI", Type:"Boolean", Direction:typelib.DirectionIn},
 					{Name:"Cancel", Type:"Boolean", Direction:typelib.DirectionInOut, ByReference:true, Optional:true},
+					{Name:"Result", Type:"Boolean", Direction:typelib.DirectionOut, IsRetval:true},
 				}},
 			}},
 			{Name:"WidgetClass", Kind:typelib.KindCoClass, ImplementedInterfaces:[]typelib.ImplementedInterface{
