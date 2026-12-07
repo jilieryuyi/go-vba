@@ -5983,3 +5983,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 ---
 
+## CI observation — clone rollback panic regression
+
+- Workflow `47909870878` for `4b2f6f77` failed in both Go 1.23 jobs. The job API returns no steps or log URLs, so there is still no actionable compiler/test output.
+
+---
+
