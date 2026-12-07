@@ -190,6 +190,46 @@ func TestNativeAutomationEventDefaultConvertsMissingAutomationSentinel(t *testin
 	}
 }
 
+func TestNativeAutomationEventDefaultConvertsExtendedScalarKinds(t *testing.T) {
+	inner := typelib.AutomationValue{Kind: typelib.VariantMissing}
+	cases := []struct {
+		name string
+		value typelib.AutomationValue
+		want Kind
+	}{
+		{name: "currency", value: typelib.AutomationValue{Kind: typelib.VariantCurrency, Text: "12.3456"}, want: CurrencyKind},
+		{name: "decimal", value: typelib.AutomationValue{Kind: typelib.VariantDecimal, Text: "123.456"}, want: DecimalKind},
+		{name: "date", value: typelib.AutomationValue{Kind: typelib.VariantDate, Float64: 2.5}, want: DateKind},
+		{name: "nested variant", value: typelib.AutomationValue{Kind: typelib.VariantVariant, Inner: &inner}, want: MissingKind},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := nativeAutomationEventDefault(test.value)
+			if err != nil {
+				t.Fatalf("convert default: %v", err)
+			}
+			if got.Kind() != test.want {
+				t.Fatalf("default kind = %v, want %v", got.Kind(), test.want)
+			}
+			switch test.want {
+			case DecimalKind:
+				value, err := got.DecimalValue()
+				if err != nil || value.RatString() != "15432/125" {
+					t.Fatalf("Decimal value = %v, %v; want 15432/125", value, err)
+				}
+			case DateKind:
+				value, err := got.Time()
+				if err != nil || value.Format("2006-01-02 15:04:05") != "1900-01-01 12:00:00" {
+					t.Fatalf("Date value = %v, %v; want 1900-01-01 12:00:00", value, err)
+				}
+			}
+		})
+	}
+	if _, err := nativeAutomationEventDefault(typelib.AutomationValue{Kind: typelib.VariantCurrency, Text: "0.00001"}); err == nil {
+		t.Fatal("expected Currency value with more than four fractional digits to fail")
+	}
+}
+
 func TestNativeAutomationEventDefaultConversionChecksRanges(t *testing.T) {
 	if _, err := nativeAutomationEventDefault(int64(1)); err != nil { t.Fatal(err) }
 	if _, err := nativeAutomationEventDefault(int64(1 << 40)); err != nil { t.Fatal(err) }
