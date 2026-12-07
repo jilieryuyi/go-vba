@@ -41,6 +41,9 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 		w.poisoned = true
 		return 0, err
 	}
+	if !w.historyAvailable {
+		return 0, ErrHostArgumentTransactionWALHistoryUnavailable
+	}
 
 	payload, err := json.Marshal(hostArgumentTransactionRegistryWALSnapshotPayload{
 		LastSequence: w.sequence,
