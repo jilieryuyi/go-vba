@@ -235,6 +235,14 @@ func (subscription *NativeAutomationEventSubscription) Unadvise() error {
 	}
 	subscription.unadvising = true
 	subscription.mu.Unlock()
+	completed := false
+	defer func() {
+		if !completed {
+			subscription.mu.Lock()
+			subscription.unadvising = false
+			subscription.mu.Unlock()
+		}
+	}()
 
 	point.mu.Lock()
 	if point.closed || point.closing || point.pointer == 0 {
@@ -277,6 +285,7 @@ func (subscription *NativeAutomationEventSubscription) Unadvise() error {
 	subscription.connectionPoint = nil
 	subscription.unadvising = false
 	subscription.mu.Unlock()
+	completed = true
 	return nil
 }
 
