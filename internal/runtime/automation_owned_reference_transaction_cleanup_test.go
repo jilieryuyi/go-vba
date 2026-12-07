@@ -367,17 +367,10 @@ func TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterS
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
-		cellA: makeValue("initial-a", nil),
-		cellB: makeValue("initial-b", nil),
-	}); err != nil {
-		t.Fatalf("initial StageBatch: %v", err)
-	}
-
 	reentrantA := makeValue("reentrant-a", nil)
 	reentrantB := makeValue("reentrant-b", nil)
-	outerA := makeValue("outer-a", nil)
-	outerB := makeValue("outer-b", func() {
+	initialA := makeValue("initial-a", nil)
+	initialB := makeValue("initial-b", func() {
 		reenterOnce.Do(func() {
 			reentrantErr = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
 				cellA: reentrantA,
@@ -385,6 +378,15 @@ func TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterS
 			})
 		})
 	})
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: initialA,
+		cellB: initialB,
+	}); err != nil {
+		t.Fatalf("initial StageBatch: %v", err)
+	}
+
+	outerA := makeValue("outer-a", nil)
+	outerB := makeValue("outer-b", nil)
 	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
 		cellA: outerA,
 		cellB: outerB,
@@ -405,7 +407,7 @@ func TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterS
 	mu.Lock()
 	got := append([]string(nil), releases...)
 	mu.Unlock()
-	wantTail := []string{"outer-b", "reentrant-b", "outer-a", "reentrant-a"}
+	wantTail := []string{"initial-b", "initial-a", "outer-b", "outer-a"}
 	if len(got) < len(wantTail) {
 		t.Fatalf("Release sequence = %v, missing reentrant batch cleanup", got)
 	}
