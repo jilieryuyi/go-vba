@@ -169,3 +169,30 @@ func TestCloseOwnedObjectReferencesRejectsActiveAssignmentAcrossContainerKinds(t
 		})
 	}
 }
+
+
+func TestSetObjectReferenceRejectsMutationWhileOwnedSlotIsClosing(t *testing.T) {
+	state := &blockingCloseLeaseState{entered: make(chan struct{}), release: make(chan struct{})}
+	slot := Nothing()
+	if err := slot.SetObjectReference(ObjectValue(&blockingCloseOwner{state: state})); err != nil {
+		t.Fatalf("initialize object slot: %v", err)
+	}
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- CloseOwnedObjectReferences(slot) }()
+	waitForCloseEntry(t, state.entered)
+
+	if err := slot.SetObjectReference(Nothing()); !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("SetObjectReference during Close error = %v, want ErrObjectReferenceReleaseInProgress", err)
+	}
+
+	close(state.release)
+	select {
+	case err := <-closeDone:
+		if err != nil {
+			t.Fatalf("close object slot: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for object slot close to finish")
+	}
+}
