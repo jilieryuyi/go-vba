@@ -202,3 +202,63 @@ func TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetrya
 		t.Fatalf("late owner Release count = %d, want 2 (failed attempt + successful retry)", lateReleaseCount)
 	}
 }
+
+
+func TestAutomationOwnedReferenceTransactionStageBatchReleasesReplacedOwnersInReverseCellOrder(t *testing.T) {
+	var mu sync.Mutex
+	var releases []string
+	makeValue := func(label string) AutomationValue {
+		return AutomationValue{
+			VARTYPE: AutomationVTUnknown,
+			Value: &closeDuringRetryReference{onClose: func() error {
+				mu.Lock()
+				releases = append(releases, label)
+				mu.Unlock()
+				return nil
+			}},
+		}
+	}
+	cellA, err := NewAutomationOwnedReferenceCell("com/transaction/stage-batch/a", makeValue("source-a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cellB, err := NewAutomationOwnedReferenceCell("com/transaction/stage-batch/b", makeValue("source-b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: makeValue("staged-a"),
+		cellB: makeValue("staged-b"),
+	}); err != nil {
+		t.Fatalf("initial StageBatch: %v", err)
+	}
+	mu.Lock()
+	releases = nil
+	mu.Unlock()
+
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: makeValue("replacement-a"),
+		cellB: makeValue("replacement-b"),
+	}); err != nil {
+		t.Fatalf("replacement StageBatch: %v", err)
+	}
+	mu.Lock()
+	got := append([]string(nil), releases...)
+	mu.Unlock()
+	if len(got) != 2 || got[0] != "staged-b" || got[1] != "staged-a" {
+		t.Fatalf("replaced staged Release order = %v, want [staged-b staged-a]", got)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if err := cellA.Close(); err != nil {
+		t.Fatalf("Close cell A: %v", err)
+	}
+	if err := cellB.Close(); err != nil {
+		t.Fatalf("Close cell B: %v", err)
+	}
+}
