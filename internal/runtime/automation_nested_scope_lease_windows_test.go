@@ -39,7 +39,8 @@ func TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose(t *testing.T)
 	}
 
 	// A new top-level lease is no longer admitted after Close starts.
-	if _, err := scope.BeginUse(); err == nil {
+	if releaseUnexpected, err := scope.BeginUse(); err == nil {
+		releaseUnexpected()
 		t.Fatal("BeginUse unexpectedly admitted a new user after Close started")
 	}
 
