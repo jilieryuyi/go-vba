@@ -16,6 +16,7 @@ type Parser struct {
 	diagnostics []source.Diagnostic
 	withDepth   int
 	currentErlLine int32
+	pendingNext []token.Token
 }
 
 // New creates a parser. The input is copied so parsing does not mutate callers' slices.
