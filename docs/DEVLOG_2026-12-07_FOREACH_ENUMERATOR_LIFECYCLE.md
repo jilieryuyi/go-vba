@@ -65,3 +65,15 @@ Enumerator cleanup retries now use a dedicated
 `pendingEnumeratorCleanup` queue on EvaluationContext rather than sharing
 the Host ByRef lease queue. This keeps error reporting and ownership explicit
 and lets context teardown retry enumerator resources independently.
+
+## Nested enumerator ownership and teardown order
+
+Added nested Host-backed For Each coverage for both normal completion and an
+inner Exit For. Each inner enumerator must close exactly once while the outer
+enumerator remains usable; the outer enumerator closes only after its own
+iteration completes.
+
+A second regression makes the inner enumerator's first Close fail. The outer
+loop then unwinds with its own cleanup obligation retained. Context teardown
+retries in acquisition-stack order (inner before outer), and removes both
+obligations after successful release.
