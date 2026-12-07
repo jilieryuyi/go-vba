@@ -4928,3 +4928,12 @@ Acceptance: concurrent subscription changes cannot race with listener snapshots;
 - [x] Return a retryable disposal error rather than releasing state still in use by a callback.
 - [x] Add regression tests for disposal retry after callback completion and rejection after detach.
 - [ ] Run focused Interpreter tests and race detector on an available CI runner.
+
+
+## 2026-12-07 continuation — Unified class cleanup guard
+
+- [x] Split guarded cleanup execution from the public/internal cleanup entry point.
+- [x] Make construction-failure cleanup acquire the same disposal guard as explicit ReleaseObject.
+- [x] Reject overlapping cleanup attempts with ErrClassInstanceDisposalInProgress instead of running cleanup concurrently.
+- [x] Add a regression test for cleanup attempted while another disposal owner holds the guard.
+- [ ] Execute focused tests and race detector on a functioning CI runner.
