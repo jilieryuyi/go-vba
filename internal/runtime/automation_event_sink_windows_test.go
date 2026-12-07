@@ -442,6 +442,40 @@ func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.
 	if got := updated.String.String(); got != "variant-after" { t.Fatalf("caller VARIANT BSTR=%q want=variant-after", got) }
 }
 
+func TestNativeAutomationEventVariantByRefSupportsSAFEARRAYPayload(t *testing.T) {
+	var caller nativeVARIANTARGLayout
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before-array"}, &caller); err != nil { t.Fatal(err) }
+	defer func() {
+		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
+		}
+	}()
+	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&caller)), AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	defer reference.close()
+
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 2, Upper: 3}}, Empty())
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{2}, String("array-value")); err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{3}, Long(321)); err != nil { t.Fatal(err) }
+	if err := reference.Write(array); err != nil { t.Fatal(err) }
+	if AutomationVARTYPE(caller.vt) != (AutomationVTArray | AutomationVTVariant) {
+		t.Fatalf("caller VARTYPE=%#x want VT_ARRAY|VT_VARIANT", caller.vt)
+	}
+	decoded, err := reference.Read()
+	if err != nil { t.Fatal(err) }
+	if got, err := decoded.ArrayAt([]int64{2}); err != nil {
+		t.Fatal(err)
+	} else if text, _ := got.Text(); text != "array-value" {
+		t.Fatalf("array[2]=%q want=array-value", text)
+	}
+	if got, err := decoded.ArrayAt([]int64{3}); err != nil {
+		t.Fatal(err)
+	} else if number, _ := got.Int64(); number != 321 {
+		t.Fatalf("array[3]=%d want=321", number)
+	}
+}
+
 func TestNativeAutomationEventSinkByRefVariantCanChangePayloadType(t *testing.T) {
 	var caller nativeVARIANTARGLayout
 	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before"}, &caller); err != nil { t.Fatal(err) }
