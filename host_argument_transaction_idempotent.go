@@ -154,7 +154,6 @@ type HostArgumentTransactionRejectedCleanupError struct {
 	mu          sync.Mutex
 	transaction HostArgumentTransaction
 	cause       error
-	closeErr        error
 	initialCloseErr error
 }
 
@@ -196,11 +195,9 @@ func (e *HostArgumentTransactionRejectedCleanupError) RetryCleanup() error {
 	}
 	closeErr := closeHostArgumentTransaction(e.transaction)
 	if closeErr != nil {
-		e.closeErr = closeErr
 		return fmt.Errorf("retry rejected idempotent transaction cleanup: %w", closeErr)
 	}
 	e.transaction = nil
-	e.closeErr = nil
 	return nil
 }
 
@@ -219,7 +216,6 @@ func closeRejectedIdempotentTransaction(tx HostArgumentTransaction, cause error)
 	return &HostArgumentTransactionRejectedCleanupError{
 		transaction: tx,
 		cause:       cause,
-		closeErr:        closeErr,
 		initialCloseErr: closeErr,
 	}
 }
