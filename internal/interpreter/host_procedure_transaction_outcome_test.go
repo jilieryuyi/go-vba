@@ -274,3 +274,56 @@ func TestHostTransactionStagePanicRollsBackAndPreservesCauseEndToEnd(t *testing.
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionRollbackAndClosePanicsAggregateAtPublicBoundary(t *testing.T) {
+	rollbackCause := errors.New("adapter rollback panicked")
+	closeCause := errors.New("adapter close panicked")
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionRollbackClosePanics",
+		"value = value + 1\nmissingInCallee = 42",
+	)
+	coordinator.panicRollbackCause = rollbackCause
+	coordinator.panicCloseCause = closeCause
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionRollbackClosePanics",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("invocation succeeded after procedure and cleanup panics")
+	}
+	if !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("aggregate error %v does not preserve primary VBA error", err)
+	}
+	if !errors.Is(err, rollbackCause) || !errors.Is(err, closeCause) {
+		t.Fatalf("aggregate error %v does not preserve Rollback/Close panic causes", err)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateRollbackFailed ||
+		!outcome.RollbackAttempted || outcome.RollbackSucceeded ||
+		!errors.Is(outcome.RollbackError, rollbackCause) {
+		t.Fatalf("Rollback outcome = %#v, want failed rollback with original panic", outcome)
+	}
+	if !outcome.CloseAttempted || outcome.CloseSucceeded ||
+		!errors.Is(outcome.CloseError, closeCause) {
+		t.Fatalf("Close outcome = %#v, want failed Close with original panic", outcome)
+	}
+	if outcome.CommitAttempted {
+		t.Fatalf("Commit must not run after unhandled VBA error: %#v", outcome)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Fatalf("Host value = %d, want original value 10", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 ||
+		coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
