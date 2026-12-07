@@ -82,6 +82,7 @@ func TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInherit
 					{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 20, HasDISPID: true, Parameters: []typelib.Parameter{
 						{Name: "Value", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int16(5)},
 						{Name: "Omitted", Type: "Variant", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: typelib.AutomationValue{Kind: typelib.VariantError, ErrorCode: -2147352572}},
+						{Name: "OptionalNoDefault", Type: "Variant", ParamFlags: typelib.ParamFlagIn | typelib.ParamFlagOptional, HasParamFlags: true},
 					}},
 				},
 			},
@@ -123,7 +124,7 @@ func TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInherit
 	if derived.Members[0].Name != "Changed" || derived.Members[1].Name != "BaseChanged" {
 		t.Fatalf("derived/inherited event order = [%s, %s], want [Changed, BaseChanged]", derived.Members[0].Name, derived.Members[1].Name)
 	}
-	if len(derived.Members[0].Parameters) != 2 {
+	if len(derived.Members[0].Parameters) != 3 {
 		t.Fatalf("Changed parameters = %+v", derived.Members[0].Parameters)
 	}
 	parameter := derived.Members[0].Parameters[0]
@@ -136,6 +137,10 @@ func TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInherit
 	missing := derived.Members[0].Parameters[1]
 	if missing.DISPID != 1 || !missing.Optional || !missing.HasDefault || missing.Default.Kind() != MissingKind {
 		t.Fatalf("DISP_E_PARAMNOTFOUND default was not preserved as Missing: %+v", missing)
+	}
+	optionalWithoutDefault := derived.Members[0].Parameters[2]
+	if optionalWithoutDefault.DISPID != 2 || !optionalWithoutDefault.Optional || optionalWithoutDefault.HasDefault {
+		t.Fatalf("FOPT without FHASDEFAULT was not preserved distinctly: %+v", optionalWithoutDefault)
 	}
 	base, ok := byName["IBaseEvents"]
 	if !ok {
