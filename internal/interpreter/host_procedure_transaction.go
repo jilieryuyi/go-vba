@@ -137,6 +137,7 @@ type hostArgumentTransactionScope struct {
 	rollbackErr error
 	closeSucceeded bool
 	closeErr error
+	closeRetryRegistered bool
 }
 
 func snapshotHostArgumentTransactions(parameters []*ast.Parameter, supplied []HostCallArgument, positions []int, argumentIdentity map[int]string) (map[int]runtime.HostArgumentTransactionDescriptor, error) {
@@ -216,7 +217,7 @@ func sampleHostArgumentTransactionDescriptor(provider runtime.HostArgumentTransa
 	return provider.HostArgumentTransactionDescriptor()
 }
 
-func beginHostArgumentTransaction(ctx context.Context, descriptors map[int]runtime.HostArgumentTransactionDescriptor) (*hostArgumentTransactionScope, error) {
+func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context, descriptors map[int]runtime.HostArgumentTransactionDescriptor) (*hostArgumentTransactionScope, error) {
 	if ctx == nil { ctx = context.Background() }
 	if len(descriptors) == 0 {
 		return nil, nil
@@ -260,6 +261,15 @@ func beginHostArgumentTransaction(ctx context.Context, descriptors map[int]runti
 				ctx: ctx, transaction: tx, state: hostArgumentTransactionBeginFailed,
 			}
 			err = partialScope.finish(err)
+			if cleanup := partialScope.retryCloseAfterFailure(); cleanup != nil {
+				if owner == nil {
+					err = errors.Join(err, errors.New("Host transaction Close failed without an EvaluationContext cleanup owner"))
+				} else if retainErr := owner.RetainHostArgumentTransactionCleanup(cleanup); retainErr != nil {
+					err = errors.Join(err, fmt.Errorf("retain partial Host transaction cleanup: %w", retainErr))
+				} else {
+					partialScope.closeRetryRegistered = true
+				}
+			}
 		}
 		return nil, fmt.Errorf("begin Host ByRef transaction: %w", err)
 	}
@@ -437,19 +447,46 @@ func (s *hostArgumentTransactionScope) rollback() (err error) {
 func (s *hostArgumentTransactionScope) close() (err error) {
 	if s == nil || s.closeAttempted { return nil }
 	s.closeAttempted = true
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = hostTransactionPanicError("Close", recovered, false)
-			s.closeErr = err
-		}
-	}()
-	err = s.transaction.Close()
+	err = callHostTransactionClose(s.transaction)
 	if err != nil {
 		s.closeErr = err
 		return err
 	}
 	s.closeSucceeded = true
 	return nil
+}
+
+// retryCloseAfterFailure returns a stable, idempotent cleanup callback only
+// when the terminal Close attempt failed. The callback owns the same adapter
+// handle and remains retryable until Close succeeds.
+func (s *hostArgumentTransactionScope) retryCloseAfterFailure() func() error {
+	if s == nil || s.closeSucceeded || s.closeErr == nil || isNilHostArgumentTransaction(s.transaction) {
+		return nil
+	}
+	tx := s.transaction
+	completed := false
+	return func() error {
+		if completed {
+			return nil
+		}
+		if err := callHostTransactionClose(tx); err != nil {
+			return fmt.Errorf("retry Host transaction Close: %w", err)
+		}
+		completed = true
+		return nil
+	}
+}
+
+func callHostTransactionClose(tx runtime.HostArgumentTransaction) (err error) {
+	if isNilHostArgumentTransaction(tx) {
+		return nil
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = hostTransactionPanicError("Close", recovered, false)
+		}
+	}()
+	return tx.Close()
 }
 
 func (s *hostArgumentTransactionScope) finish(primary error) error {
