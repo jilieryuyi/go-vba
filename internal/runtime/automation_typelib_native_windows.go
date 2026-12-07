@@ -14,6 +14,7 @@ import (
 var (
 	nativeTypeLibOLEAut32 = syscall.NewLazyDLL("oleaut32.dll")
 	nativeLoadRegTypeLibProc = nativeTypeLibOLEAut32.NewProc("LoadRegTypeLib")
+	nativeSysFreeStringProc = nativeTypeLibOLEAut32.NewProc("SysFreeString")
 )
 
 // NativeAutomationTypeLibGUID is the Windows GUID ABI used by LoadRegTypeLib.
@@ -111,7 +112,113 @@ func (library *NativeAutomationTypeLibrary) Close() error {
 	return nil
 }
 
-// NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
+
+type nativeAutomationTypeAttrLayout struct {
+	GUID NativeAutomationTypeLibGUID
+	LCID uint32
+	Reserved uint32
+	ConstructorMemberID int32
+	DestructorMemberID int32
+	Schema uintptr
+	InstanceSize uint32
+	TypeKind int32
+	FunctionCount uint16
+	VariableCount uint16
+	ImplementedTypeCount uint16
+	VTableSize uint16
+	Alignment uint16
+	TypeFlags uint16
+	MajorVersion uint16
+	MinorVersion uint16
+	AliasTypeDesc [16]byte
+	IDLDesc [16]byte
+}
+
+// NativeAutomationTypeInfoMetadata is a copied, apartment-independent summary
+// of TYPEATTR and ITypeInfo documentation. It contains no borrowed COM memory.
+type NativeAutomationTypeInfoMetadata struct {
+	GUID NativeAutomationTypeLibGUID
+	TypeKind int32
+	FunctionCount uint16
+	VariableCount uint16
+	ImplementedTypeCount uint16
+	VTableSize uint16
+	Alignment uint16
+	TypeFlags uint16
+	MajorVersion uint16
+	MinorVersion uint16
+	Name string
+	Documentation string
+	HelpContext uint32
+	HelpFile string
+}
+
+func nativeAutomationCopyBSTR(pointer uintptr) string {
+	if pointer == 0 { return "" }
+	length, _, _ := procSysStringLen.Call(pointer)
+	if length == 0 { return "" }
+	units := unsafe.Slice((*uint16)(unsafe.Pointer(pointer)), int(length))
+	return string(utf16.Decode(units))
+}
+
+func nativeAutomationFreeBSTR(pointer uintptr) {
+	if pointer != 0 { nativeSysFreeStringProc.Call(pointer) }
+}
+
+// Metadata copies TYPEATTR and ITypeInfo documentation into Go-owned values.
+// The TYPEATTR allocation is always returned with ReleaseTypeAttr, including
+// when documentation retrieval fails.
+func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetadata, error) {
+	var result NativeAutomationTypeInfoMetadata
+	if info == nil { return result, errors.New("ITypeInfo is nil") }
+	info.mu.Lock()
+	defer info.mu.Unlock()
+	if info.pointer == 0 { return result, errors.New("ITypeInfo is closed") }
+	pointer := info.pointer
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
+	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
+	var attrPointer uintptr
+	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
+	runtime.KeepAlive(info)
+	if int32(hr) < 0 { return result, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if attrPointer == 0 { return result, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
+	defer syscall.SyscallN(releaseAttr, pointer, attrPointer)
+	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
+	result.GUID = attr.GUID
+	result.TypeKind = attr.TypeKind
+	result.FunctionCount = attr.FunctionCount
+	result.VariableCount = attr.VariableCount
+	result.ImplementedTypeCount = attr.ImplementedTypeCount
+	result.VTableSize = attr.VTableSize
+	result.Alignment = attr.Alignment
+	result.TypeFlags = attr.TypeFlags
+	result.MajorVersion = attr.MajorVersion
+	result.MinorVersion = attr.MinorVersion
+
+	getDocumentation := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
+	var name, documentation, helpFile uintptr
+	var helpContext uint32
+	hr, _, _ = syscall.SyscallN(getDocumentation, pointer, ^uintptr(0),
+		uintptr(unsafe.Pointer(&name)), uintptr(unsafe.Pointer(&documentation)),
+		uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
+	runtime.KeepAlive(info)
+	if int32(hr) < 0 {
+		nativeAutomationFreeBSTR(name)
+		nativeAutomationFreeBSTR(documentation)
+		nativeAutomationFreeBSTR(helpFile)
+		return result, fmt.Errorf("ITypeInfo.GetDocumentation failed: HRESULT 0x%08X", uint32(hr))
+	}
+	result.Name = nativeAutomationCopyBSTR(name)
+	result.Documentation = nativeAutomationCopyBSTR(documentation)
+	result.HelpContext = helpContext
+	result.HelpFile = nativeAutomationCopyBSTR(helpFile)
+	nativeAutomationFreeBSTR(name)
+	nativeAutomationFreeBSTR(documentation)
+	nativeAutomationFreeBSTR(helpFile)
+	return result, nil
+}
+\n// NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
 	mu sync.Mutex
 	pointer uintptr
