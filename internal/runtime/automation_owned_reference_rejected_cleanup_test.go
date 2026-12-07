@@ -584,3 +584,70 @@ func TestAutomationOwnedReferenceTransactionRetryCleanupRetainsPanickingOwner(t 
 	if err := tx.Rollback(); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceRetryCleanupContinuesAndPreservesFailureOrder(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-multiple-failures", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	ordinaryErr := errors.New("transient native Release error")
+	panicErr := errors.New("native Release panic")
+	var events []string
+	attempts := map[string]int{}
+	makeOwner := func(name string, failure string) (*AutomationOwnedValue, *AutomationResource) {
+		scope := &AutomationResourceScope{}
+		resource, ownErr := scope.Own(func() error {
+			attempts[name]++
+			events = append(events, name)
+			switch failure {
+			case "error":
+				if attempts[name] == 1 { return ordinaryErr }
+			case "panic":
+				if attempts[name] == 1 { panic(panicErr) }
+			}
+			return nil
+		})
+		if ownErr != nil { t.Fatalf("own %s: %v", name, ownErr) }
+		return &AutomationOwnedValue{
+			value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)},
+			cleanup: scope,
+			resources: []*AutomationResource{resource},
+		}, resource
+	}
+
+	// Pending is in acquisition order. RetryCleanup must release in reverse
+	// order: D, C, B, A. Failures must not prevent later owners from running.
+	a, resourceA := makeOwner("A", "")
+	b, resourceB := makeOwner("B", "error")
+	c, resourceC := makeOwner("C", "panic")
+	d, resourceD := makeOwner("D", "")
+	tx.pending = []*AutomationOwnedValue{a, b, c, d}
+
+	err = tx.RetryCleanup()
+	if !errors.Is(err, ordinaryErr) { t.Fatalf("first RetryCleanup error = %v, want ordinary Release error", err) }
+	if !errors.Is(err, ErrAutomationResourceCleanupPanicked) { t.Fatalf("first RetryCleanup error = %v, want panic classification", err) }
+	if !errors.Is(err, panicErr) { t.Fatalf("first RetryCleanup error = %v, want original panic cause", err) }
+	wantFirst := []string{"D", "C", "B", "A"}
+	if !reflect.DeepEqual(events, wantFirst) { t.Fatalf("first cleanup order = %v, want %v", events, wantFirst) }
+	if len(tx.pending) != 2 || tx.pending[0] != b || tx.pending[1] != c {
+		t.Fatalf("pending failure order = %#v, want [B C] so next reverse pass is [C B]", tx.pending)
+	}
+	if !resourceA.isDone() || !resourceD.isDone() { t.Fatal("successful owners were not discharged") }
+	if resourceB.isDone() || resourceC.isDone() { t.Fatal("failed owners were marked done") }
+
+	events = nil
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("second RetryCleanup: %v", err) }
+	wantSecond := []string{"C", "B"}
+	if !reflect.DeepEqual(events, wantSecond) { t.Fatalf("retry cleanup order = %v, want %v", events, wantSecond) }
+	if len(tx.pending) != 0 { t.Fatalf("pending after successful retry = %d, want 0", len(tx.pending)) }
+	if attempts["A"] != 1 || attempts["D"] != 1 || attempts["B"] != 2 || attempts["C"] != 2 {
+		t.Fatalf("cleanup attempts = %#v, want A=1 B=2 C=2 D=1", attempts)
+	}
+	if !resourceA.isDone() || !resourceB.isDone() || !resourceC.isDone() || !resourceD.isDone() {
+		t.Fatal("not all resources were discharged after retry")
+	}
+	if err := tx.Rollback(); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
