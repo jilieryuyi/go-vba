@@ -41,7 +41,7 @@ func (e *HostArgumentCapabilityPanicError) Error() string {
 	if e == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("Host ByRef %s callback panicked: %v", e.Capability, e.Value)
+	return fmt.Sprintf("Host ByRef %s callback panicked: %s", e.Capability, describeInterpreterPanicValue(e.Value))
 }
 
 func (e *HostArgumentCapabilityPanicError) Unwrap() error {
@@ -57,12 +57,15 @@ func sampleHostArgumentIdentity(reference runtime.ArgumentReference) (identity s
 	if !ok {
 		return "", nil
 	}
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = &HostArgumentCapabilityPanicError{Capability: "identity", Value: recovered}
+		if !completed {
+			err = &HostArgumentCapabilityPanicError{Capability: "identity", Value: recover()}
 		}
 	}()
-	return identified.ArgumentReferenceIdentity(), nil
+	identity = identified.ArgumentReferenceIdentity()
+	completed = true
+	return identity, nil
 }
 
 func sampleHostArgumentTransactionIdentity(reference runtime.ArgumentReference) (identity string, err error) {
@@ -70,12 +73,15 @@ func sampleHostArgumentTransactionIdentity(reference runtime.ArgumentReference) 
 	if !ok {
 		return "", fmt.Errorf("%w: Host transaction identity capability is missing", ErrUnsupportedArgument)
 	}
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = &HostArgumentCapabilityPanicError{Capability: "transaction identity", Value: recovered}
+		if !completed {
+			err = &HostArgumentCapabilityPanicError{Capability: "transaction identity", Value: recover()}
 		}
 	}()
-	return identified.HostArgumentTransactionIdentity(), nil
+	identity = identified.HostArgumentTransactionIdentity()
+	completed = true
+	return identity, nil
 }
 
 // hostArgumentTransactionIdentitiesMatch samples each capability exactly
@@ -144,7 +150,7 @@ type HostArgumentAdapterPanicError struct {
 
 func (e *HostArgumentAdapterPanicError) Error() string {
 	if e == nil { return "<nil>" }
-	return fmt.Sprintf("Host adapter panicked during %s: %v", e.Operation, e.Value)
+	return fmt.Sprintf("Host adapter panicked during %s: %s", e.Operation, describeInterpreterPanicValue(e.Value))
 }
 
 func (e *HostArgumentAdapterPanicError) Unwrap() error {
@@ -156,12 +162,15 @@ func (e *HostArgumentAdapterPanicError) Unwrap() error {
 }
 
 func callHostAdapterWrite(operation string, call func() error) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = &HostArgumentAdapterPanicError{Operation: operation, Value: recovered}
+		if !completed {
+			err = &HostArgumentAdapterPanicError{Operation: operation, Value: recover()}
 		}
 	}()
-	return call()
+	err = call()
+	completed = true
+	return err
 }
 // HostArgumentInvocationPanicError preserves a panic raised after Host
 // invocation leases have been acquired when lease cleanup also fails. The
@@ -176,7 +185,7 @@ func (e *HostArgumentInvocationPanicError) Error() string {
 	if e == nil {
 		return "<nil>"
 	}
-	message := fmt.Sprintf("Host ByRef invocation panicked: %v", e.Value)
+	message := fmt.Sprintf("Host ByRef invocation panicked: %s", describeInterpreterPanicValue(e.Value))
 	if e.CleanupError != nil {
 		message += fmt.Sprintf("; lease cleanup failed: %v", e.CleanupError)
 	}
