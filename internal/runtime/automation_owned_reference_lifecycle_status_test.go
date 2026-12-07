@@ -20,8 +20,7 @@ func TestAutomationOwnedReferenceTransactionLifecycleSeparatesCommitFromCleanup(
 	}
 	commitErr := tx.Commit()
 	if commitErr == nil { t.Fatal("Commit should report injected Release failures") }
-	var cleanupErr *AutomationOwnedReferenceCommitCleanupError
-	if !isAutomationCommitCleanupError(commitErr, &cleanupErr) {
+	if _, ok := commitErr.(*AutomationOwnedReferenceCommitCleanupError); !ok {
 		t.Fatalf("Commit error = %T, want *AutomationOwnedReferenceCommitCleanupError", commitErr)
 	}
 	state, complete = tx.LifecycleStatus()
@@ -75,16 +74,3 @@ func TestAutomationOwnedReferenceTransactionLifecycleReportsConflict(t *testing.
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
 
-func isAutomationCommitCleanupError(err error, target **AutomationOwnedReferenceCommitCleanupError) bool {
-	for err != nil {
-		if value, ok := err.(*AutomationOwnedReferenceCommitCleanupError); ok {
-			*target = value
-			return true
-		}
-		type unwrapper interface { Unwrap() error }
-		w, ok := err.(unwrapper)
-		if !ok { return false }
-		err = w.Unwrap()
-	}
-	return false
-}
