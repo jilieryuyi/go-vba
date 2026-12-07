@@ -80,6 +80,11 @@ func ResolveNativeAutomationEventInterfaces(ctx context.Context, library *typeli
 					defaultValue, err = nativeAutomationEventDefault(parameter.Default)
 					if err != nil { return nil, fmt.Errorf("source event %q parameter %q default: %w", member.Name, parameter.Name, err) }
 				}
+				// ITypeInfo::GetIDsOfNames defines parameter IDs as zero-based
+				// ordinals in the member's argument list. For dispinterfaces,
+				// LCID and retval entries are not exposed as named Invoke arguments
+				// (MS-OAUT ITypeInfo::GetNames), so len(event.Parameters) is the
+				// correct ordinal after the exclusions above.
 				event.Parameters = append(event.Parameters, NativeAutomationEventParameter{
 					Name: parameter.Name, DISPID: int32(len(event.Parameters)), Direction: string(direction),
 					Optional: optional, ParameterType: parameter.Type,
