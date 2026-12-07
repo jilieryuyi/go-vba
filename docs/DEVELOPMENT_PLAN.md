@@ -4890,3 +4890,14 @@ Acceptance: one lease can have at most one active release/dispose attempt; a con
 - [ ] Execute focused Interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually execute steps.
 
 Acceptance: every disposal entry point observes one instance-wide teardown guard; overlapping callers cannot mistake an in-flight cleanup for completed disposal or permanently close a retryable lease.
+
+
+## 2026-12-07 continuation — Concurrent class event subscription lifecycle
+
+- [x] Protect class event listener registration, removal, and dispatch snapshots with a dedicated read/write mutex.
+- [x] Make each host unsubscribe closure safe for concurrent and repeated invocation.
+- [x] Snapshot handlers in registration order while releasing the listener lock before executing user callbacks.
+- [x] Close the event source to new subscriptions before detaching listeners during instance teardown.
+- [ ] Execute focused Interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually execute steps.
+
+Acceptance: concurrent subscription changes cannot race with listener snapshots; callbacks execute without holding the listener lock; teardown rejects late subscriptions and does not mutate a nil listener map.
