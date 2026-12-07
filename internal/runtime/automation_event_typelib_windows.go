@@ -18,6 +18,7 @@ import (
 type NativeAutomationEventInterfaceMetadata struct {
 	Identity typelib.TypeIdentity
 	IID NativeAutomationInterfaceID
+	DefaultSource bool
 	Members []NativeAutomationEventMember
 }
 
@@ -34,6 +35,8 @@ func ResolveNativeAutomationEventInterfaces(ctx context.Context, library *typeli
 	if len(resolved.Sources) == 0 { return nil, fmt.Errorf("CoClass %q declares no source interfaces", coclassName) }
 
 	result := make([]NativeAutomationEventInterfaceMetadata, 0, len(resolved.Sources))
+	defaultSources := make(map[string]bool, len(resolved.DefaultSources))
+	for _, identity := range resolved.DefaultSources { defaultSources[identity.Key()] = true }
 	seen := make(map[string]struct{}, len(resolved.Sources))
 	for _, identity := range resolved.Sources {
 		if err := ctx.Err(); err != nil { return nil, err }
@@ -83,7 +86,7 @@ func ResolveNativeAutomationEventInterfaces(ctx context.Context, library *typeli
 			events = append(events, event)
 		}
 		if len(events) == 0 { return nil, fmt.Errorf("source interface %q has no dispatchable event methods", identity.Name) }
-		result = append(result, NativeAutomationEventInterfaceMetadata{Identity: identity, IID: iid, Members: events})
+		result = append(result, NativeAutomationEventInterfaceMetadata{Identity: identity, IID: iid, DefaultSource: defaultSources[key], Members: events})
 	}
 	return result, nil
 }
