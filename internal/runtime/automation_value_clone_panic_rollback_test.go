@@ -258,3 +258,60 @@ func TestCloneOwnedAutomationValueAttemptsEveryRollbackReleasePanicAndRetriesInR
 		t.Fatalf("successful Release callbacks were repeated: %v", events)
 	}
 }
+
+func TestCloneOwnedAutomationValuePreservesNonErrorPanicPayloadAndRollbackRetry(t *testing.T) {
+	panicPayload := struct {
+		Operation string
+		Token     int
+	}{Operation: "QueryInterface", Token: 73}
+	state := &panicCloneAutomationReferenceState{}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: &panicCloneAutomationReference{
+				state: state,
+				panicClose: true,
+				closePanic: errors.New("first rollback Release panic"),
+			}},
+			{VARTYPE: AutomationVTDispatch, Value: &panicCloneAutomationReference{
+				state: &panicCloneAutomationReferenceState{},
+				panicValue: panicPayload,
+			}},
+		},
+	}
+
+	_, err := CloneOwnedAutomationValue(value)
+	if err == nil {
+		t.Fatal("CloneOwnedAutomationValue should return an error after provider panic")
+	}
+	var panicErr *AutomationPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("clone error %T (%v) does not expose AutomationPanicError", err, err)
+	}
+	if !reflect.DeepEqual(panicErr.Value, panicPayload) {
+		t.Fatalf("panic payload = %#v, want %#v", panicErr.Value, panicPayload)
+	}
+	if !errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+		t.Fatalf("rollback Release panic classification missing: %v", err)
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) || cloneErr.Cleanup == nil {
+		t.Fatalf("failed rollback should remain retryable, got %T: %v", err, err)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("initial rollback Release calls = %d, want 1", state.closeCalls)
+	}
+	if retryErr := cloneErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("retry rollback cleanup: %v", retryErr)
+	}
+	if state.closeCalls != 2 {
+		t.Fatalf("Release calls after retry = %d, want 2", state.closeCalls)
+	}
+	if retryErr := cloneErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("idempotent cleanup retry: %v", retryErr)
+	}
+	if state.closeCalls != 2 {
+		t.Fatalf("successful Release repeated after retry: %d calls", state.closeCalls)
+	}
+}
