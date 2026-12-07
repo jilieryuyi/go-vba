@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
