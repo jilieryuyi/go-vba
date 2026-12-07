@@ -15498,3 +15498,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Additional native TypeInfo coverage: implemented-type enumeration now uses GetRefTypeOfImplType/GetImplTypeFlags/GetRefTypeInfo, snapshots the referenced type metadata, releases each independently acquired ITypeInfo, and maps FDEFAULT/FSOURCE/FRESTRICTED/FDEFAULTVTABLE into the existing portable interface relationship model. Added flag-mapping tests. Commits: `d78ca06b`, `1c02d57d`.
 - Current CI observation remains failure on run #14059; connector log retrieval did not provide diagnostic text. No successful native Windows verification is claimed.
+
+
+- CI follow-up after the latest native-reader changes: run `47858060284` (#14073) again reported both jobs failed, with no job steps/log artifacts exposed by GitHub. This does not establish whether failure is formatting, compilation, runner provisioning or another workflow issue; Windows native tests remain unverified.
