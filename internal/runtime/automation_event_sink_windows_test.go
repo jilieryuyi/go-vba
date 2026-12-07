@@ -135,3 +135,14 @@ func TestNativeAutomationEventSinkRejectsIUnknownAsOutgoingIID(t *testing.T) {
 		t.Fatal("expected reserved IID rejection")
 	}
 }
+
+func TestNativeAutomationEventSinkRejectsIIDNullQueryInterface(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	iid := nativeCOMGUID{}
+	var queried uintptr
+	hr := nativeEventQueryInterface(sink.Pointer(), uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&queried)))
+	if hr != nativeCOMENoInterface { t.Fatalf("IID_NULL QueryInterface HRESULT=%#x want=%#x", hr, nativeCOMENoInterface) }
+	if queried != 0 { t.Fatalf("IID_NULL QueryInterface returned pointer %#x", queried) }
+}
