@@ -77,3 +77,28 @@ func (f *executionFrame) indexLabels() error {
 	}
 	return nil
 }
+
+// takeRecovery transfers the suspended recovery payload out of a procedure
+// activation as one operation. Error policy, handler status, and the fault
+// index remain on the activation; only one-shot continuation data is cleared.
+func (s *resumeExecutionState) takeRecovery() resumeExecutionState {
+	if s == nil {
+		return resumeExecutionState{}
+	}
+	recovery := resumeExecutionState{
+		index:             s.index,
+		continuation:      s.continuation,
+		retryContinuation: s.retryContinuation,
+		loopContinuation: s.loopContinuation,
+		goSubFrames:       s.goSubFrames,
+		withStack:         s.withStack,
+		withCellStack:     s.withCellStack,
+	}
+	s.continuation = nil
+	s.retryContinuation = nil
+	s.loopContinuation = nil
+	s.goSubFrames = nil
+	s.withStack = nil
+	s.withCellStack = nil
+	return recovery
+}
