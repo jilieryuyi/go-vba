@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — error raised inside nested callee handler
+
+- Added `TestHostTransactionCallerHandlerReceivesErrorRaisedInsideCalleeHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Nested callee has an active `On Error GoTo` handler; after the original runtime error enters that handler, a second unknown-identifier error is raised from inside the handler itself.
+- The caller has its own active handler and is expected to receive the second error, capture Err metadata, and continue with `Resume Next`.
+- The regression asserts Host ByRef mutation is committed, caller continuation occurs, and transaction lifecycle is Begin/Commit/Close once with no Rollback.
+- Test commit: `3f5a8b9446cdf6ccfd405c8afa16fcf57dd321d0`.
+- GitHub Actions lookup for this push returned no workflow runs. The test has not been executed; no pass is claimed.
+- [ ] Run gofmt, focused test, full `go test ./...`, race, vet, and Windows/amd64 validation on an actionable runner.
+
 ## 2026-12-08 continuation — caller handler recovers nested callee error through Host transaction
 
 - Added `TestHostTransactionCallerHandlerCommitsAfterNestedCalleeError` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
