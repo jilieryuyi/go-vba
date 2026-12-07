@@ -905,6 +905,65 @@ func nativeEventSetExceptionInfo(pointer uintptr, description string) {
 	runtime.KeepAlive(units)
 }
 
+// nativeEventSetExceptionInfoFromError exports the VBA-facing error
+// metadata through COM EXCEPINFO. The caller owns the EXCEPINFO storage and
+// COM owns any BSTRs transferred into it.
+func nativeEventSetExceptionInfoFromError(pointer uintptr, err error) {
+	if pointer == 0 {
+		return
+	}
+	defer func() { _ = recover() }()
+	if err == nil {
+		nativeEventSetExceptionInfo(pointer, "")
+		return
+	}
+	mapped := MapError(err)
+	info := (*nativeEventEXCEPINFO)(unsafe.Pointer(pointer))
+	*info = nativeEventEXCEPINFO{Scode: int32(uint32(nativeCOMEFail))}
+	description := err.Error()
+	if mapped != nil {
+		if mapped.Description != "" {
+			description = mapped.Description
+		}
+		if mapped.Source != "" {
+			info.Source = nativeEventAllocateBSTR(mapped.Source)
+		}
+		if mapped.HelpFile != "" {
+			info.HelpFile = nativeEventAllocateBSTR(mapped.HelpFile)
+		}
+		if mapped.HelpContext > 0 {
+			info.HelpContext = uint32(mapped.HelpContext)
+		}
+	}
+	var automationError *AutomationExceptionError
+	if errors.As(err, &automationError) && automationError != nil {
+		if automationError.Info.WCode != 0 {
+			info.WCode = automationError.Info.WCode
+		}
+		if automationError.Info.SCODE != 0 {
+			info.Scode = automationError.Info.SCODE
+		} else if automationError.Info.InvokeHRESULT != 0 {
+			info.Scode = automationError.Info.InvokeHRESULT
+		}
+	}
+	info.Description = nativeEventAllocateBSTR(description)
+}
+
+// nativeEventAllocateBSTR returns a COM-owned BSTR, or zero if allocation
+// fails. Empty strings are represented by a NULL BSTR.
+func nativeEventAllocateBSTR(value string) uintptr {
+	if value == "" {
+		return 0
+	}
+	units := utf16.Encode([]rune(value))
+	if len(units) == 0 {
+		return 0
+	}
+	bstr, _, _ := nativeEventSysAllocStringLen.Call(uintptr(unsafe.Pointer(&units[0])), uintptr(len(units)))
+	runtime.KeepAlive(units)
+	return bstr
+}
+
 func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception, argErr uintptr) (hr uintptr) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -971,7 +1030,7 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 		}
 	}
 	if err := state.handler(call); err != nil {
-		nativeEventSetExceptionInfo(exception, err.Error())
+		nativeEventSetExceptionInfoFromError(exception, err)
 		return nativeCOMEFail
 	}
 	runtime.KeepAlive(state)
