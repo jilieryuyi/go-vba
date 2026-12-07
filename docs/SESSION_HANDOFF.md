@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — SAFEARRAY deferred cleanup retry serialization
+
+- Fixed a real race in `NativeAutomationSafeArray.retryVariantCleanups`: previously a second caller could see an empty detached queue and return nil while another goroutine was still closing pending temporary VARIANT scopes. Late scopes retained during a retry could also be left queued after the active pass reported success.
+- Added `cleanupRetrying` under `cleanupMu`. Concurrent retry attempts return `ErrAutomationResourceCleanupInProgress`; the active pass drains late-arriving scopes before success and requeues failed scopes without losing reverse cleanup ordering.
+- Added `TestNativeAutomationSafeArraySerializesConcurrentTemporaryVariantRetries` for concurrent attempts, late registration, full draining, and idempotence.
+- Commits: implementation `23dde082`; test `cedc5f82`; docs updates follow.
+- No local Windows test execution. GitHub Actions runner assignment remains unresolved; the test is committed but unverified.
+- Next: inspect the SAFEARRAY native read path's partial output handling and validate whether `SafeArrayGetElement` panic cleanup can safely call `VariantClear` on every partially written state; also audit descriptor pinning during `Len`.
+
+---
+
 ## 2026-12-08 continuation — SAFEARRAY panic cleanup coverage
 
 - Audited `BuildNativeAutomationSafeArray`, `ElementWithScope`, and `finishClose`. The builder already wraps `SafeArrayPutElement` and retains the parent array in its resource scope; `finishClose` wraps `SafeArrayDestroy` and preserves the pointer when cleanup returns an error.
