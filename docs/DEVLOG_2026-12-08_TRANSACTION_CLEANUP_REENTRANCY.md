@@ -42,3 +42,8 @@ Commits:
 - `4493c53f` — concurrent Rollback rejection assertion.
 
 Verification remains pending; no gofmt, focused tests, race, vet, or Windows execution is claimed.
+
+
+## CI observation
+
+Push workflow for `4493c53f` (run `47906894836`) completed with failure. Both Go 1.23 jobs have no step summaries and no job log URLs. This does not reveal whether a runner executed source commands. The regression tests remain unverified; do not infer either source failure or success.
