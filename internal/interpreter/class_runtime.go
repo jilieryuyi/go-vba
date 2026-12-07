@@ -42,6 +42,7 @@ type classInstance struct {
 	eventMu              sync.RWMutex
 	withEventsMu         sync.Mutex
 	eventClosed          bool
+	activeEventCallbacks int
 	listeners            map[string]map[uint64]EventHandler
 	nextListener         uint64
 	withEventsUnsubs     map[string][]func()
@@ -1148,6 +1149,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 
 var ErrClassInstanceReleaseInProgress = errors.New("VBA class instance reference release is already in progress")
 var ErrClassInstanceDisposalInProgress = errors.New("VBA class instance disposal is already in progress")
+var ErrClassInstanceCallbacksInProgress = errors.New("VBA class instance has active event callbacks")
 
 type classInstanceReferenceLease struct {
 	instance    *classInstance
@@ -2660,6 +2662,30 @@ func (o *classInstance) retryTemporaryArgumentCleanup() error {
 // owned by the instance. Failed COM releases remain attached to their
 // Environment, so a later ReleaseObject call can retry cleanup without running
 // Class_Terminate a second time.
+func (o *classInstance) beginWithEventsCallback(key string, generation uint64) bool {
+	if o == nil {
+		return false
+	}
+	o.eventMu.Lock()
+	defer o.eventMu.Unlock()
+	if o.eventClosed || o.disposed || o.withEventsGeneration[key] != generation {
+		return false
+	}
+	o.activeEventCallbacks++
+	return true
+}
+
+func (o *classInstance) endWithEventsCallback() {
+	if o == nil {
+		return
+	}
+	o.eventMu.Lock()
+	if o.activeEventCallbacks > 0 {
+		o.activeEventCallbacks--
+	}
+	o.eventMu.Unlock()
+}
+
 func (o *classInstance) finishDispose() error {
 	if o == nil {
 		return nil
@@ -2680,8 +2706,14 @@ func (o *classInstance) finishDispose() error {
 	o.terminating = false
 	o.detachWithEvents()
 	o.eventMu.Lock()
-	o.listeners = nil
+	activeCallbacks := o.activeEventCallbacks
+	if activeCallbacks == 0 {
+		o.listeners = nil
+	}
 	o.eventMu.Unlock()
+	if activeCallbacks != 0 {
+		return fmt.Errorf("%w: %d callback(s) still executing", ErrClassInstanceCallbacksInProgress, activeCallbacks)
+	}
 
 	var cleanupErr error
 	if err := o.retryTemporaryArgumentCleanup(); err != nil {
