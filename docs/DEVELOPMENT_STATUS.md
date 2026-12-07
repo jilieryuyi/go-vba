@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — ByRef dispatch cleanup compile fix
+
+- [x] Remove stale `initialDispatch` field reference from `NativeAutomationByRefArgument.Close`.
+- [x] Keep `initialDispatchPointer` for the pointer identity check in `readNative`.
+- [x] Document the finding and update the cross-session handoff.
+- [ ] Execute Windows/amd64 compile, focused ByRef tests, full tests, race detector, and vet on a real runner.
+- Commit: `92cf326a`; devlog: `docs/DEVLOG_2026-12-08_BYREF_DISPATCH_CLEANUP_FIELD_FIX.md`.
+- Verification pending; no build or test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — nested scope lease reuse
 
 - [x] Separate top-level VARIANT decode lease acquisition from nested decode under an already-held lease.
