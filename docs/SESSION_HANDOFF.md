@@ -5122,3 +5122,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Validation pending; no local Go test run is available. Check CI job logs before attributing any failure to the source.
 
 - Latest continuation correction: after a yielded element assignment succeeds on `Resume`, explicitly call `runRemaining` so enumeration continues. Commit `ca7d05d7`.
+
+
+## 2026-12-07 continuation — Reentrant clone cleanup and panic-safe retry
+
+- Follow-up inspection of the Environment teardown queues found that pending clone rollback handles still used an in-place `[:0]` drain. A Host Release callback could register another handle while the old batch was being processed, allowing the new obligation to be overwritten or discarded.
+- Environment and variable pending-clone drains now detach their batches and prepend failed older entries ahead of reentrant registrations. Interpreter retries also contain Host panics as retryable errors.
+- Runtime `PendingObjectReferenceCleanup.Retry` now restores its entire detached batch and clears `retrying` before re-propagating a Release panic; closed leaf states make replay of completed releases idempotent.
+- Regression coverage: `TestEnvironmentClosePreservesReentrantPendingCloneCleanup` and `TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic`.
+- Commits: `bbc2a6e0`, `fa260949`, `4b072f6a`, `91cf4712`; status/plan commits `ba37bc67` and `c92f71eb`.
+- Validation remains pending; no local `gofmt`, `go test`, race, or vet success is claimed.
