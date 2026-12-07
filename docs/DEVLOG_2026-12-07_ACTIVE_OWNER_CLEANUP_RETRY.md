@@ -79,3 +79,12 @@ Fixed a repeated adapter callback in `beginHostArgumentTransaction`: the coordin
 Added `TestRecoverableHostTransactionFingerprintReusesPreflightCoordinatorIdentity`, using a coordinator that panics if `Identity()` is called more than once. It verifies one preflight identity sample, one `BeginOperation`, no fallback `Begin`, and a populated fingerprint.
 
 Commits: `186605a6aedceb7936970277c20cae234606d73b` (fix), `a73eac1d8c1797d45793d6f6a9aee289b772ff2c` (regression test). CI has not yet executed test steps on allocated runners.
+
+
+## Forwarded transactional scalar aliases across nested VBA frames
+
+Added `TestHostProcedureTransactionPreservesForwardedScalarAliasesAcrossFrames`. The test passes one Host-owned scalar location through two ByRef parameters into an outer procedure, forwards both aliases into a nested procedure, and mutates through each alias. It verifies live alias semantics (the second write observes the first), one canonical transaction location, one Commit/publication/version increment, and exactly one transaction lifecycle.
+
+This extends existing source-level alias coverage into the Host transaction boundary. No runtime implementation change was needed: the current per-invocation location registry and shared procedure reference cells correctly preserve aliasing across nested frames.
+
+Commit: `aa934a88c91821de1f112a2a9d0934ca5282b93b`. CI runner allocation remains unavailable; test execution is pending.
