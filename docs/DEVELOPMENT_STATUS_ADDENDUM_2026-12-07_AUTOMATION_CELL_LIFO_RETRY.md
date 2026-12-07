@@ -1,7 +1,8 @@
 # Development status addendum — Automation ByRef cell LIFO retry (2026-12-07)
 
 - Runtime change: pending AutomationOwnedReferenceCell values are now released in reverse acquisition order; failed entries are restored to acquisition order before reentrant queue merging.
-- Regression: automation_owned_reference_cell_lifo_retry_test.go covers three sequentially failed releases, the expected C/B/A retry order, complete queue drainage, and idempotency.
-- Commits: test a86764f1; runtime fix 2106d99c; devlog 4ab0b98d; session handoff ca224b15; README devlog/handoff index 5c471185; status index bfa1644c.
-- Verification: GitHub Actions run 47774023013 failed both Linux and Windows jobs before any steps were created (steps=null, logs_url=null). No Go command ran. Formatting, compilation, focused tests, full tests, race, vet, and Windows Automation remain unverified.
-- Next: validate the retry-order fix on a functioning runner; then cover mixed failed owners plus reentrant registrations and resume the interpreter's nested For Each / Resume compatibility work.
+- Regression: automation_owned_reference_cell_lifo_retry_test.go covers sequential A/B/C failures, C/B/A retry, idempotency, and reentrant registration of newer D while older A/B remain failed; the next retry must release D/B/A.
+- Commits: test a86764f1; runtime fix 2106d99c; reentrant test c4063f27; reentrant devlog fe2acecc; interpreter tests 070fa722, fb5fc7cc, febc82a2; interpreter devlog 2d6e3f91; current handoff 062703b5; README index b44d15a6.
+- Interpreter coverage: For Each control-variable writeback failures now have regression cases for Resume retry, Resume Next element skip, repeated Resume faults, and nested inner/outer enumerator preservation.
+- Verification: Actions run 47774351000 for the reentrant runtime test failed both Linux and Windows jobs before any steps were created (steps=null, logs_url=null). No Go command ran. No successful test, formatting, race, vet, or Windows Automation result is available for the new interpreter tests either.
+- Next: combine assignment writeback faults with nested body continuations and GoSub frames; then continue exact Resume retry semantics for nested Property Get/Let and broaden Err object compatibility.
