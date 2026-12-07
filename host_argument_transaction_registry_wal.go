@@ -169,7 +169,7 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 	return event.Sequence, nil
 }
 
-// Entries reloads and returns a copy of all currently durable journal entries.
+// Entries refreshes from disk when the shared journal generation has changed and returns a copy of the durable history.
 func (w *HostArgumentTransactionRegistryWAL) Entries() ([]HostArgumentTransactionRegistryWALEntry, error) {
 	w.lock.Lock()
 	defer w.lock.Unlock()
