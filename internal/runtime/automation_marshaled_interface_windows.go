@@ -38,6 +38,7 @@ var (
 type NativeAutomationMarshaledInterface struct {
 	mu sync.Mutex
 	stream uintptr
+	iid NativeAutomationInterfaceID
 	consumed bool
 	closed bool
 }
@@ -45,13 +46,12 @@ type NativeAutomationMarshaledInterface struct {
 // MarshalDispatchReference marshals a separately AddRef'd IDispatch pointer
 // from this apartment. The temporary AddRef is released before Do returns;
 // the marshaling stream owns the transport obligation thereafter.
-func marshalNativeAutomationDispatchReference(reference *NativeAutomationDispatchReference) (*NativeAutomationMarshaledInterface, error) {
-	if reference == nil { return nil, errors.New("nil IDispatch reference") }
-	pointer, err := reference.AddRefPointer()
-	if err != nil { return nil, err }
+func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfaceID) (*NativeAutomationMarshaledInterface, error) {
+	if pointer == 0 { return nil, errors.New("nil COM interface pointer") }
 	var stream uintptr
-	hr := nativeCOMMarshalCall(uintptr(unsafe.Pointer(&nativeCOMIIDDispatch)), pointer, uintptr(unsafe.Pointer(&stream)))
-	runtime.KeepAlive(reference)
+	guid := nativeCOMGUID(iid)
+	hr := nativeCOMMarshalCall(uintptr(unsafe.Pointer(&guid)), pointer, uintptr(unsafe.Pointer(&stream)))
+	runtime.KeepAlive(guid)
 	marshalErr := error(nil)
 	if int32(uint32(hr)) < 0 {
 		marshalErr = fmt.Errorf("CoMarshalInterThreadInterfaceInStream failed: HRESULT %#x", uint32(hr))
@@ -68,7 +68,7 @@ func marshalNativeAutomationDispatchReference(reference *NativeAutomationDispatc
 		// AddRef could not be discharged.
 		return nil, errors.Join(temporaryReleaseErr, releaseNativeAutomationInterface(stream))
 	}
-	return &NativeAutomationMarshaledInterface{stream: stream}, nil
+	return &NativeAutomationMarshaledInterface{stream: stream, iid: iid}, nil
 }
 
 // MarshalDispatchReference marshals a separately AddRef'd IDispatch pointer
@@ -78,7 +78,11 @@ func (apartment *NativeAutomationSTA) MarshalDispatchReference(reference *Native
 	var lease *NativeAutomationMarshaledInterface
 	err := apartment.Do(func() error {
 		var err error
-		lease, err = marshalNativeAutomationDispatchReference(reference)
+		if reference == nil { return errors.New("nil IDispatch reference") }
+		pointer, err := reference.AddRefPointer()
+		if err != nil { return err }
+		lease, err = marshalNativeAutomationPointer(pointer, NativeAutomationInterfaceID(nativeCOMIIDDispatch))
+		runtime.KeepAlive(reference)
 		return err
 	})
 	if err != nil { return nil, err }
@@ -91,7 +95,11 @@ func (apartment *NativeAutomationMTA) MarshalDispatchReference(reference *Native
 	var lease *NativeAutomationMarshaledInterface
 	err := apartment.Do(func() error {
 		var err error
-		lease, err = marshalNativeAutomationDispatchReference(reference)
+		if reference == nil { return errors.New("nil IDispatch reference") }
+		pointer, err := reference.AddRefPointer()
+		if err != nil { return err }
+		lease, err = marshalNativeAutomationPointer(pointer, NativeAutomationInterfaceID(nativeCOMIIDDispatch))
+		runtime.KeepAlive(reference)
 		return err
 	})
 	if err != nil { return nil, err }
@@ -141,7 +149,9 @@ func consumeNativeAutomationMarshaledInterface(lease *NativeAutomationMarshaledI
 	lease.mu.Unlock()
 
 	var result uintptr
-	hr := nativeCOMUnmarshalCall(stream, uintptr(unsafe.Pointer(&nativeCOMIIDDispatch)), uintptr(unsafe.Pointer(&result)))
+	guid := nativeCOMGUID(lease.iid)
+	hr := nativeCOMUnmarshalCall(stream, uintptr(unsafe.Pointer(&guid)), uintptr(unsafe.Pointer(&result)))
+	runtime.KeepAlive(guid)
 	runtime.KeepAlive(lease)
 	if int32(uint32(hr)) < 0 {
 		err := fmt.Errorf("CoGetInterfaceAndReleaseStream failed: HRESULT %#x", uint32(hr))
