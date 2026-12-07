@@ -24,7 +24,7 @@ func TestResolveCoClassInterfacesWithProviderResolvesQualifiedAliases(t *testing
 			DefaultInterfaceRef: &TypeReference{Name: "WidgetAlias", Library: &extID},
 			ImplementedInterfaces: []ImplementedInterface{
 				{Reference: TypeReference{Name: "WidgetAlias", Library: &extID}, Default: true},
-				{Reference: TypeReference{Name: "EventsAlias", Library: &extID}, Source: true},
+				{Reference: TypeReference{Name: "EventsAlias", Library: &extID}, Source: true, Default: true},
 			},
 			SourceInterfaceRefs: []TypeReference{{Name: "EventsAlias", Library: &extID}},
 		}},
@@ -44,6 +44,9 @@ func TestResolveCoClassInterfacesWithProviderResolvesQualifiedAliases(t *testing
 	}
 	if len(got.Sources) != 1 || got.Sources[0].Key() != events.Identity(extID).Key() {
 		t.Fatalf("source interfaces should be identity-deduplicated: %#v", got.Sources)
+	}
+	if len(got.DefaultSources) != 1 || got.DefaultSources[0].Key() != events.Identity(extID).Key() {
+		t.Fatalf("default source interfaces = %#v, want %q", got.DefaultSources, events.Identity(extID).Key())
 	}
 }
 
