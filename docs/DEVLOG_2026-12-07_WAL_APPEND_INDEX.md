@@ -54,3 +54,12 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Added [the Snapshot v2 integration contract](WAL_SNAPSHOT_V2_INTEGRATION.md). It explicitly preserves the existing full-history semantics of `Checkpoint()` and `Entries()`, and requires compact checkpointing to be opt-in with an explicit unavailable-history signal after compaction.
 - Commits: `e4dfc757` (Unix directory sync), `9066a7f8` (non-Unix fallback), `e6c4f126` (checkpoint ordering), `3dbe1a8a` (v2 integration contract), `e14e7342` (plan).
 - Validation is not yet claimed. Actions run `47720529573` for the directory-sync test commit also failed before any steps: both Linux and Windows jobs reported `runner_id=0` and `steps=[]`. No Go command ran. This change still requires Linux and Windows execution, including checkpoint fault tests and the race suite.
+
+
+## Follow-up: verify v2 snapshot against the pre-truncation WAL
+
+- Added `ValidateHostArgumentTransactionRegistryWALSnapshotV2Overlap`. It accepts only the complete contiguous WAL prefix from sequence one through the v2 baseline high-watermark, validates the full transaction history, recomputes the digest at the previous checkpoint boundary, then verifies the final snapshot prefix digest.
+- This explicitly rejects suffix-only/truncated overlap and same-sequence content substitution. It provides the verification primitive needed for the crash window after snapshot publication but before WAL truncation; it is not yet wired into Open/replay.
+- Added regression tests for a valid complete overlap, a truncated overlap, and changed record content at an unchanged sequence.
+- Commits: `3160b46a` (overlap verifier), `bc27da0d` (tests).
+- Tests remain unexecuted because the GitHub Actions runners are still not being allocated; no passing result is claimed.
