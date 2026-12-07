@@ -322,3 +322,57 @@ func TestClassTerminateRunsOnceWhenStaticLocalReleaseMustBeRetried(t *testing.T)
 		t.Fatalf("final COM releases including caller variable = %d, want 2", state.releases)
 	}
 }
+
+
+// A failed Class_Initialize must dispose method-level Static storage created
+// by an earlier call in the same instance. The caller's source reference is
+// independent and remains alive until the EvaluationContext itself is closed.
+func TestFailedClassInitializeReleasesMethodStaticLocals(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "FailedInitializeStaticCleanup",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "KeepObject",
+				Parameters: []*ast.Parameter{{Name: "item", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Static held As Object\nSet held = item"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("KeepObject sourceObject\nmissingVariable = 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+
+	state := &environmentOwnedObjectState{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("New FailedInitializeStaticCleanup")); err == nil {
+		t.Fatal("expected Class_Initialize to fail after populating Static storage")
+	}
+	if len(ctx.classInstances) != 0 {
+		t.Fatalf("failed construction left %d class instance(s) registered", len(ctx.classInstances))
+	}
+	if state.clones != 1 {
+		t.Fatalf("Static local retained references = %d, want 1", state.clones)
+	}
+	if state.releases != 1 {
+		t.Fatalf("failed-construction cleanup releases = %d, want the Static local only", state.releases)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("final releases = %d, want Static local plus caller reference", state.releases)
+	}
+}
