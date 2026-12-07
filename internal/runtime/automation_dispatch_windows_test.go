@@ -904,3 +904,37 @@ func TestNativeDISPPARAMSMixedByRefConflictPublishesNeitherFamily(t *testing.T) 
 	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
 	if err := native.pendingByRefTransaction.RetryCleanup(); err != nil { t.Fatal(err) }
 }
+
+func TestNativeDISPPARAMSMixedByRefOwnedConflictPublishesNeitherFamily(t *testing.T) {
+	ownedCell, err := NewAutomationOwnedReferenceCell("dispatch/mixed-owned-conflict/owned", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	ordinaryCell, err := NewAutomationReferenceCell("dispatch/mixed-owned-conflict/ordinary", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+	if err != nil { t.Fatal(err) }
+	ownedTx, err := BeginAutomationOwnedReferenceTransaction(ownedCell)
+	if err != nil { t.Fatal(err) }
+	ordinaryTx, err := BeginAutomationReferenceTransaction(ordinaryCell)
+	if err != nil { t.Fatal(err) }
+	if err := ownedCell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(88)}); err != nil { t.Fatal(err) }
+	ownedResult := AutomationValue{VARTYPE: AutomationVTI4, Value: int32(11)}
+	ordinaryResult := AutomationValue{VARTYPE: AutomationVTI4, Value: int32(22)}
+	native := &NativeAutomationDispatchParameters{
+		ownedByRefTransaction: ownedTx,
+		ordinaryByRefTransaction: ordinaryTx,
+		byReferences: []*NativeAutomationByRefArgument{
+			{cell: ownedCell, ownedCell: ownedCell, base: AutomationVTI4, pendingValue: &ownedResult},
+			{cell: ordinaryCell, base: AutomationVTI4, pendingValue: &ordinaryResult},
+		},
+	}
+	if err := native.SyncByReferences(); err == nil || !strings.Contains(err.Error(), "conflict") {
+		t.Fatalf("SyncByReferences error = %v, want owned-family conflict", err)
+	}
+	gotOwned, _, err := ownedCell.Read()
+	if err != nil { t.Fatal(err) }
+	if gotOwned.Value != int32(88) { t.Fatalf("owned concurrent value = %#v, want 88", gotOwned.Value) }
+	if err := CloseOwnedAutomationValue(gotOwned); err != nil { t.Fatal(err) }
+	gotOrdinary, _, err := ordinaryCell.Read()
+	if err != nil { t.Fatal(err) }
+	if gotOrdinary.Value != int32(2) { t.Fatalf("ordinary family partially published: %#v, want 2", gotOrdinary.Value) }
+	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
+	if err := native.pendingByRefTransaction.RetryCleanup(); err != nil { t.Fatal(err) }
+}
