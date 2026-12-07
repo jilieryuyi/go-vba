@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestClassAsNewFieldIsOwnedByParentEnvironment(t *testing.T) {
@@ -24,8 +24,8 @@ func TestClassAsNewFieldIsOwnedByParentEnvironment(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{
-					Name:   "Child",
-					Type:   &ast.TypeReference{Name: "AsNewChild", IsObject: true},
+					Name:    "Child",
+					Type:    &ast.TypeReference{Name: "AsNewChild", IsObject: true},
 					IsAsNew: true,
 				},
 			}},
