@@ -14772,3 +14772,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Actions runs `47746676532` (runtime change) and `47746724045` (status documentation) completed as failed.
 - Both Linux Go 1.23 and Windows native Automation jobs returned empty step lists; the Jobs API did not expose any executed steps. This is consistent with the runner/startup failure pattern observed in earlier runs, not evidence that the new Go code compiled or failed tests.
 - No local Go toolchain/repository checkout was available. Formatting, compilation, tests, race, vet, and Windows Automation remain unverified.
+
+
+## 2026-12-07 continuation — incoming With receiver isolation
+
+- `withWithContext` now deep-clones the incoming receiver stack before appending it to the active execution stack. Previously only the caller stack was snapshotted; a resumed stack passed into the helper could still share nested Array/UDT storage with its saved continuation frame.
+- Added `TestWithWithContextClonesIncomingCompositeReceiverStack`, covering both a direct Variant array and a UDT containing an array. Mutations inside the active With context must not mutate the supplied receiver snapshots.
+- Code commits: `bd0faa63`, `7c715c5c`.
+- CI pending; no local Go test execution available.
