@@ -458,8 +458,7 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 	tx.staged[cell] = next
 	tx.mu.Unlock()
 	if old != nil {
-		if err := old.Close(); err != nil {
-			tx.retainPending(old)
+		if err := tx.closeOneOwned(old); err != nil {
 			return err
 		}
 	}
@@ -467,11 +466,31 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 }
 
 func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *AutomationOwnedValue, cause error) error {
-	if closeErr := owner.Close(); closeErr != nil {
-		tx.retainPending(owner)
+	if closeErr := tx.closeOneOwned(owner); closeErr != nil {
 		return errors.Join(cause, closeErr)
 	}
 	return cause
+}
+
+// closeOneOwned reserves the owner's cleanup sequence before invoking its
+// external Release callback. This is important for Stage and rejected Stage:
+// a callback may re-enter the transaction and enqueue a newer owner before
+// the current Release returns.
+func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOwnedValue) error {
+	if tx == nil || owner == nil { return nil }
+	tx.mu.Lock()
+	tx.assignPendingOrderLocked(owner)
+	tx.mu.Unlock()
+
+	err := owner.Close()
+	tx.mu.Lock()
+	if err != nil {
+		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
+	} else {
+		delete(tx.pendingOrder, owner)
+	}
+	tx.mu.Unlock()
+	return err
 }
 
 func (tx *AutomationOwnedReferenceTransaction) retainPending(owner *AutomationOwnedValue) {
