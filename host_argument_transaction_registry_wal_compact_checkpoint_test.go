@@ -2,6 +2,8 @@ package govba
 
 import (
 	"encoding/binary"
+	"fmt"
+	"sync"
 	"errors"
 	"os"
 	"path/filepath"
@@ -263,4 +265,66 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointSyncFailureRecovers(
 	if err != nil || len(current) != 1 || current[0] != record {
 		t.Fatalf("recovered current records=%+v err=%v", current, err)
 	}
+}
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointRefreshesOtherOpenInstances(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-multi-instance.wal")
+	first, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	defer first.Close()
+	second, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	defer second.Close()
+
+	a := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-multi-instance-a")
+	b := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-multi-instance-b")
+	cRecord := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-multi-instance-c")
+	if seq, err := first.Append(a); err != nil || seq != 1 { t.Fatalf("first append seq=%d err=%v", seq, err) }
+	if seq, err := second.Append(b); err != nil || seq != 2 { t.Fatalf("second append seq=%d err=%v", seq, err) }
+
+	first.compactCheckpointEnabled = true
+	if seq, err := first.CompactCheckpoint(); err != nil || seq != 2 { t.Fatalf("first compact seq=%d err=%v", seq, err) }
+
+	// The second handle predates the compact snapshot. Its next append must
+	// refresh the v2 baseline before assigning a sequence.
+	if seq, err := second.Append(cRecord); err != nil || seq != 3 { t.Fatalf("append from stale handle seq=%d err=%v", seq, err) }
+	current, err := first.CurrentRecords()
+	if err != nil || len(current) != 3 { t.Fatalf("first handle current records=%d err=%v", len(current), err) }
+
+	second.compactCheckpointEnabled = true
+	if seq, err := second.CompactCheckpoint(); err != nil || seq != 3 { t.Fatalf("second compact seq=%d err=%v", seq, err) }
+	current, err = first.CurrentRecords()
+	if err != nil || len(current) != 3 { t.Fatalf("first handle refresh after second compact records=%d err=%v", len(current), err) }
+}
+
+func TestHostArgumentTransactionRegistryWALConcurrentCompactCheckpointsSerialize(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-concurrent.wal")
+	first, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	defer first.Close()
+	second, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	defer second.Close()
+	for i := 0; i < 6; i++ {
+		record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, fmt.Sprintf("compact-concurrent-%d", i))
+		if _, err := first.Append(record); err != nil { t.Fatal(err) }
+	}
+	first.compactCheckpointEnabled = true
+	second.compactCheckpointEnabled = true
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	for _, wal := range []*HostArgumentTransactionRegistryWAL{first, second} {
+		wal := wal
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := wal.CompactCheckpoint()
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs { if err != nil { t.Errorf("concurrent compact checkpoint: %v", err) } }
+	current, err := first.CurrentRecords()
+	if err != nil || len(current) != 6 { t.Fatalf("current records=%d err=%v", len(current), err) }
 }
