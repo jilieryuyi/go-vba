@@ -113,3 +113,16 @@ go vet ./...
 - Commits: adapter `43314e09740ecdd1007120a53a03436939bd1f94`; partial Advise cleanup `00b416572f351cf452ef5c196e9a7474e3e052ec`; dispatch tests `517382b9fa1f0d932c454368a182db48ad8ef5c1`; metadata/cleanup hardening `389b1ba855b3c3aab7c1f4d773ffdd3847e86a2f`; pre-subscription cleanup retention `50236b1900ead7e881aef559084f2f795a7cac98`.
 - The adapter currently targets STA-owned sources. MTA support, typelib-to-`NativeAutomationEventMember` conversion, and automatic discovery/selection among multiple outgoing source interfaces remain follow-up work.
 - Windows/amd64 CI has not yet been observed for these commits; no formatting, compilation, or test pass is claimed.
+
+
+## 2026-12-07 continuation — TypeLib-driven source interface discovery
+
+- Added Windows/amd64 `ResolveNativeAutomationEventInterfaces`. It consumes the portable `typelib.Library` and `typelib.Provider`, resolves the CoClass source-interface relationships (including referenced libraries and aliases), walks inherited interface members, and projects dispatchable methods into `NativeAutomationEventMember` metadata.
+- Added GUID parsing from canonical COM textual GUID form into `NativeAutomationInterfaceID`, preserving Windows GUID field byte order.
+- Parameter projection preserves declared order, names, type strings, direction, optional flags, and supported default values. Parameter DISPIDs use their positional indices, consistent with the current native event-sink name lookup contract.
+- Hidden/restricted methods and non-method members are excluded. Missing event DISPIDs, malformed source IIDs, unsupported default value types, and CoClasses without source interfaces return explicit errors.
+- Added Windows/amd64 tests for GUID parsing, CoClass source interface discovery, member/parameter metadata projection, and missing-source rejection.
+- Fixed a re-entrancy defect in the first native event-source adapter: STA helper methods already marshal through `Do`, so wrapping them in another `Do` would synchronously wait on the same STA queue. Subscription and cleanup now call the marshaling helpers sequentially without nested STA dispatch.
+- Commits: TypeLib resolver `d47646c989353c62b9a07cfc0ffe6936ffe67602`; nested-STA fix `0ec774b714e191d6fc3fb6bb3c505d70a2c17ec4`; resolver tests `300ba8575770246bcce291fa90b45a52542b3860`.
+- The resolver returns metadata for all source interfaces; callers still create one `NativeAutomationEventSource` per source IID and explicitly choose which event members to subscribe. Native ITypeInfo objects and registry-backed type-library loading remain the provider's responsibility.
+- Windows/amd64 CI has not yet been observed for this batch; formatting, compilation, and test success are not claimed.
