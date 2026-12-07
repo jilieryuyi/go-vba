@@ -4703,3 +4703,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Confirmed that the public compact-checkpoint gate remains intentionally closed pending supported-platform execution; tests exercising the internal enabled path are not evidence that the feature is ready for general use.
 - Verification limitation remains unchanged: latest commit `59ba4a7` has no trustworthy local test run in this environment, and earlier Actions responses frequently had unassigned runners/empty steps. Do not report compile, gofmt, unit, race, or vet as passed without executed logs.
 - Next implementation batch: inspect and harden Snapshot V2 load/replay against malformed-but-checksummed snapshot JSON, duplicate/unknown fields, trailing JSON values, baseline record ordering/duplication, and snapshot/WAL overlap corruption. Add table-driven corruption tests at the decode, validation, overlap, and restart boundaries; preserve the distinction between recoverable incomplete WAL tail and complete corrupt frames.
+
+## 2026-12-07 continuation — canonical WAL baseline ordering
+
+- Hardened `ValidateHostArgumentTransactionRegistryWALTail` so compact baselines must preserve the canonical ordering emitted by `BuildHostArgumentTransactionRegistryWALBaseline`: ascending `DomainIdentity`, then ascending `OperationID`. Duplicate operation keys remain rejected, and ordering validation is linear in the number of baseline records.
+- Added `TestValidateHostArgumentTransactionRegistryWALBaselineRejectsNonCanonicalRecordOrder`, which accepts the builder-produced baseline and rejects a reordered equivalent baseline as WAL corruption.
+- Commits: validator `f6bf069f`; regression test `32076b0e` (initial implementation was immediately optimized from a map scan to a linear previous-key check in `f6bf069f`).
+- This prevents multiple serialized representations of the same compact state from being accepted, improving deterministic snapshot validation and reviewability. It is structural canonicalization, not cryptographic authentication.
+- No local checkout or Go test execution is available; gofmt, compile, unit tests, race, and vet remain unverified. The public compact-checkpoint gate remains closed pending supported-platform execution.
