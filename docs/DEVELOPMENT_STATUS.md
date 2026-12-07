@@ -15398,3 +15398,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - `docs/DEVELOPMENT_PLAN.md` 当前登记任务：**1343 / 2175** 项完成，完成率 **61.75%**。本批次完成嵌套数组源数据独立性、延迟 SafeArrayDestroy 失败后 Scope 重试，以及部分解码失败时 COM Release 清理义务保留与重试。
 - 该比例仅是计划清单交付勾选率，不代表 VBA 或 Office 兼容率。
 - README 索引提交 `25b517df4d191cbe6812d53ad2562c66faf64122` 对应 Actions run `47850459501`。Go 1.23 与 Windows native Automation 两个 Job 均失败，且 steps/logs 均为空；没有可用的测试执行证据。
+
+## 2026-12-07 continuation — deep malformed Next counter recovery
+
+- Expanded parser regression coverage to three nested `For` loops, mixed `For Each -> For -> For`, omitted innermost/middle counters, trailing comments, and EOF immediately after the malformed clause.
+- Tests assert nested AST preservation, preservation of the statement after the loop where present, and exactly one `PAR123` diagnostic for the missing counter.
+- Test commits: `738025c330041530af057fba335e2f60f379afaa`, `b86b3c41b5672534bb8c5584bc74d692d7c098ca`. Devlog: `DEVLOG_2026-12-07_MALFORMED_NEXT_RECOVERY.md`.
+- No production parser change was necessary in this batch: the existing pending-counter recovery mechanism already handles these deeper cases at source level. Actual Go test execution remains unverified.
