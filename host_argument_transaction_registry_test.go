@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"strings"
 	"errors"
 	"sync"
 	"sync/atomic"
@@ -255,5 +256,29 @@ func TestMemoryHostArgumentTransactionRegistryRecoveredCommittedRecordsDecision(
 	}
 	if committed.ResultToken != "recovered-result" {
 		t.Fatalf("result token = %q, want recovered-result", committed.ResultToken)
+	}
+}
+
+func TestMemoryHostArgumentTransactionRegistryRejectsMalformedAbortEvidence(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-malformed-abort-evidence")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil { t.Fatal(err) }
+	cases := []HostArgumentTransactionAbortEvidence{
+		{Authority: "host\\nforged", Reference: "record-1"},
+		{Authority: "host", Reference: "record\\x00forged"},
+		{Authority: strings.Repeat("a", maxHostArgumentTransactionAbortAuthorityBytes+1), Reference: "record-1"},
+		{Authority: "host", Reference: strings.Repeat("r", maxHostArgumentTransactionAbortReferenceBytes+1)},
+		{Authority: " host", Reference: "record-1"},
+	}
+	for _, evidence := range cases {
+		if _, err := registry.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint, evidence); !errors.Is(err, ErrHostArgumentTransactionAbortEvidenceRequired) {
+			t.Fatalf("malformed evidence %+v error = %v", evidence, err)
+		}
+	}
+	got, err := registry.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got.State != HostArgumentTransactionResolutionUnknown {
+		t.Fatalf("invalid evidence mutated registry: (%+v, %v)", got, err)
 	}
 }
