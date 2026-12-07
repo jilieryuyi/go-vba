@@ -84,6 +84,8 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 		uintptr(unsafe.Pointer(&exception)),
 		uintptr(unsafe.Pointer(&argumentError)),
 	)
+	parameters.invokeAttempted = true
+	parameters.invokeHRESULT = int32(uint32(hr))
 	runtime.KeepAlive(parameters)
 	parameters.KeepAlive()
 	runtime.KeepAlive(result)
