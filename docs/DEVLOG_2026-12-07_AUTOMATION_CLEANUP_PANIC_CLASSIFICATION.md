@@ -26,3 +26,8 @@ The tests are committed but have not been executed locally in this session. The 
 ## Follow-up regression: dependency ordering across a panic retry
 
 Added `automation_resources_panic_dependency_retry_test.go`. It exercises a prerequisite whose first cleanup panics and whose retry succeeds, with a dependent resource registered through `OwnAfter`. The first close pass must retain the prerequisite and skip the dependent; the second pass retries the prerequisite before releasing the dependent. The test also verifies that both the panic classification and original error cause remain discoverable.
+
+
+## Owned COM value regression: panic at a nested leaf
+
+Added `automation_owned_value_panic_retry_test.go` to exercise the full ownership path rather than only the generic resource scope. An adopted VARIANT array contains two owned COM leaves; the second leaf panics on its first Release attempt. The test verifies that the first leaf is not released again, the panic category and original cause remain discoverable, and a later owner Close retries only the failed leaf. A subsequent Close must be idempotent.
