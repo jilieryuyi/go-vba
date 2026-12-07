@@ -4908,3 +4908,13 @@ Acceptance: concurrent subscription changes cannot race with listener snapshots;
 - [x] Route disposed-state reads through the instance reference mutex, including event callbacks and RaiseEvent dispatch checks.
 - [x] Protect the standalone finishDispose guard with the same synchronization domain used by dispose.
 - [ ] Run the concurrent event and class disposal tests under the race detector once CI runners are available.
+
+
+## 2026-12-07 continuation — WithEvents binding and teardown serialization
+
+- [x] Serialize WithEvents field replacement against teardown using a dedicated lifecycle mutex.
+- [x] Protect generation checks and subscription-map transitions with the event-state mutex.
+- [x] Close the event source and invalidate all WithEvents generations atomically with detaching subscription handles.
+- [x] Invoke unsubscribe callbacks outside the event-state mutex and after the relationship snapshot has been detached.
+- [x] Add regression tests for repeated detach, generation invalidation, and concurrent generation checks versus teardown.
+- [ ] Execute focused Interpreter tests and race detector on an available CI runner.
