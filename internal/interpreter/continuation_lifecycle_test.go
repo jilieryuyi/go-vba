@@ -54,6 +54,10 @@ func TestResumeContinuationErrorCloneOwnsRecoverySnapshots(t *testing.T) {
 	if original.goSubFrames[0].labels["return"] != 7 {
 		t.Fatal("GoSub label map aliases the original")
 	}
+	cloned.goSubFrames[0].pc = 123
+	if original.goSubFrames[0].pc != 8 {
+		t.Fatal("GoSub program counter changed through the cloned frame")
+	}
 	cloned.withCellStack[0] = nil
 	if original.withCellStack[0] != cell {
 		t.Fatal("With cell stack aliases the original")
