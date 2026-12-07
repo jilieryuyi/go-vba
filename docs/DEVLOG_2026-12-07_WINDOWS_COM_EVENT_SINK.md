@@ -148,3 +148,10 @@ go vet ./...
 - Commits: multi-interface adapter `703f043fded74848f9d26f1b7411530b132b1f88`; routing tests `39acb145375619ffae97f4d537ddabe4f06b673b`; default conversion hardening `a3e2a5acb9ff52afa6ed5cfc72c94caaddf070c2`; conversion tests `aa28aa835b254ba4987aaeb1aac7294046245387`; final log update follows.
 - The plain interpreter `AutomationEventSource` contract does not identify a source-interface name. Therefore duplicate event names cannot be selected automatically through ordinary `WithEvents`; native callers can use the explicit interface-selection method until the interpreter contract is extended compatibly.
 - Windows/amd64 CI remains unverified for this batch.
+
+
+## CI status for the multi-interface batch
+
+- GitHub Actions run `47818581393` was created for commit `bbe0b5b741ebc7651557f2a6201048ec772229f2`. Both Linux and Windows jobs reported failure within seconds, before any step summaries were exposed.
+- A retry of the failed jobs produced the same immediate failure. The GitHub job-log endpoint returned no downloadable log content and the workflow uploaded no diagnostic artifacts, so the cause cannot be attributed to source compilation, formatting, tests, or runner infrastructure from the available evidence.
+- Treat this batch as committed but not CI-verified. Do not interpret the failed run as proof that the implementation compiles, and do not infer a source-code defect without the missing runner diagnostics.
