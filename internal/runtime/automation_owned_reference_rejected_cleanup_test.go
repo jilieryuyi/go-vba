@@ -323,3 +323,67 @@ func TestAutomationOwnedReferenceStageBatchConcurrentCommitRejectsLateBatch(t *t
 	if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceStageConcurrentTerminalRejectsLateCandidate(t *testing.T) {
+	for _, terminal := range []struct {
+		name string
+		finish func(*AutomationOwnedReferenceTransaction) error
+	}{
+		{name: "commit", finish: (*AutomationOwnedReferenceTransaction).Commit},
+		{name: "rollback", finish: (*AutomationOwnedReferenceTransaction).Rollback},
+	} {
+		t.Run(terminal.name, func(t *testing.T) {
+			cell, err := NewAutomationOwnedReferenceCell("com/stage/terminal-race/"+terminal.name, AutomationValue{
+				VARTYPE: AutomationVTI4, Value: int32(19),
+			})
+			if err != nil { t.Fatal(err) }
+			tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+			if err != nil { t.Fatal(err) }
+
+			cloneStarted := make(chan struct{})
+			allowClone := make(chan struct{})
+			source := &snapshotReentrantOwnedObject{clone: func() (Object, error) {
+				close(cloneStarted)
+				<-allowClone
+				return &snapshotReentrantOwnedObject{}, nil
+			}}
+			stageDone := make(chan error, 1)
+			go func() {
+				stageDone <- tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: source})
+			}()
+			select {
+			case <-cloneStarted:
+			case <-time.After(2 * time.Second):
+				t.Fatal("Stage did not enter candidate Clone callback")
+			}
+
+			terminalDone := make(chan error, 1)
+			go func() { terminalDone <- terminal.finish(tx) }()
+			select {
+			case err := <-terminalDone:
+				if err != nil { t.Fatalf("%s during candidate clone: %v", terminal.name, err) }
+			case <-time.After(2 * time.Second):
+				t.Fatalf("%s deadlocked behind Stage Clone callback", terminal.name)
+			}
+
+			close(allowClone)
+			select {
+			case err := <-stageDone:
+				if err == nil { t.Fatalf("Stage succeeded after concurrent %s", terminal.name) }
+			case <-time.After(2 * time.Second):
+				t.Fatal("Stage did not finish after Clone callback was released")
+			}
+			if len(tx.staged) != 0 { t.Fatalf("staged entries = %d, want 0", len(tx.staged)) }
+			if len(tx.pending) != 0 { t.Fatalf("pending owners = %d, want 0", len(tx.pending)) }
+
+			value, version, err := cell.Read()
+			if err != nil { t.Fatal(err) }
+			if value.VARTYPE != AutomationVTI4 || value.Value != int32(19) || version != 0 {
+				t.Fatalf("cell = (%#x, %#v), version %d; want VT_I4 19, version 0", value.VARTYPE, value.Value, version)
+			}
+			if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
+			if err := cell.Close(); err != nil { t.Fatal(err) }
+		})
+	}
+}
