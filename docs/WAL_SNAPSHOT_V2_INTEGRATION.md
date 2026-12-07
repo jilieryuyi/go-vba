@@ -60,3 +60,10 @@ The production gate remains closed: no compact WAL truncation is allowed until t
 - `CompactCheckpoint()` is implemented but fails closed by default with `ErrHostArgumentTransactionWALCompactCheckpointUnverified`. Tests can exercise the internal enabled path; the gate must not be opened for normal use until supported-platform validation succeeds. After compaction, `Entries()` returns the history-unavailable sentinel while `CurrentRecords()` and append remain usable.
 - `Checkpoint()` explicitly refuses to create a v1 snapshot from an incomplete v2 tail.
 - Automated tests were added for first/repeated compaction, reopen, history API semantics, and crash after publishing a repeated compact snapshot but before truncating its prior tail. These tests have not yet executed successfully in CI.
+
+
+## Partial WAL truncation recovery
+
+A crash may leave only a contiguous prefix of the pre-compaction WAL after the v2 snapshot has already been atomically published and its directory synchronized. Recovery now accepts and discards a shorter valid prefix when it begins at sequence one, or at the previous compact baseline's next sequence. The v2 snapshot is authoritative in this window because publication and directory durability precede destructive truncation. Complete overlap is still fully checked against the digest and rebuilt baseline; malformed complete frames, invalid transitions, unexpected starting sequences, and digest mismatches remain corruption errors.
+
+The production compact-checkpoint gate remains closed until the Linux and Windows test suite has actually executed and passed.
