@@ -108,6 +108,40 @@ func AutomationByRefValue(cell *AutomationReferenceCell, baseType AutomationVART
 	return AutomationValue{VARTYPE: baseType | AutomationVTByRef, Reference: cell}, nil
 }
 
+// AutomationByRefTransactionOutcome is the common business outcome exposed by
+// ordinary and ownership-aware Automation ByRef transactions.
+type AutomationByRefTransactionOutcome uint8
+
+const (
+	AutomationByRefTransactionUnknown AutomationByRefTransactionOutcome = iota
+	AutomationByRefTransactionActive
+	AutomationByRefTransactionCommitted
+	AutomationByRefTransactionRolledBack
+	AutomationByRefTransactionConflicted
+)
+
+func (outcome AutomationByRefTransactionOutcome) String() string {
+	switch outcome {
+	case AutomationByRefTransactionActive:
+		return "active"
+	case AutomationByRefTransactionCommitted:
+		return "committed"
+	case AutomationByRefTransactionRolledBack:
+		return "rolled_back"
+	case AutomationByRefTransactionConflicted:
+		return "conflicted"
+	default:
+		return "unknown"
+	}
+}
+
+// AutomationByRefTransactionStatus separates publication outcome from cleanup
+// completion. Owned transactions may be committed while COM Release retries remain.
+type AutomationByRefTransactionStatus struct {
+	Outcome AutomationByRefTransactionOutcome
+	CleanupComplete bool
+}
+
 // AutomationReferenceTransaction stages a set of aliased or independent
 // reference-cell updates and publishes them at one atomic commit boundary.
 type AutomationReferenceTransaction struct {
@@ -115,6 +149,7 @@ type AutomationReferenceTransaction struct {
 	snapshots map[*AutomationReferenceCell]automationReferenceSnapshot
 	staged    map[*AutomationReferenceCell]AutomationValue
 	closed    bool
+	state     AutomationByRefTransactionOutcome
 }
 
 type automationReferenceSnapshot struct {
@@ -131,6 +166,7 @@ func BeginAutomationReferenceTransaction(cells ...*AutomationReferenceCell) (*Au
 	tx := &AutomationReferenceTransaction{
 		snapshots: make(map[*AutomationReferenceCell]automationReferenceSnapshot, len(cells)),
 		staged:    make(map[*AutomationReferenceCell]AutomationValue),
+		state:     AutomationByRefTransactionActive,
 	}
 	identities := make(map[string]*AutomationReferenceCell, len(cells))
 	automationReferenceCommitMu.Lock()
@@ -258,12 +294,14 @@ func (tx *AutomationReferenceTransaction) Commit() error {
 	for cell, snapshot := range tx.snapshots {
 		if cell.version != snapshot.version {
 			tx.closed = true
+			tx.state = AutomationByRefTransactionConflicted
 			return fmt.Errorf("Automation reference transaction conflict at %q", cell.identity)
 		}
 	}
 	for cell, value := range tx.staged {
 		if cell.hasDeclaredType && cell.declaredType != AutomationVTVariant && value.VARTYPE != cell.declaredType {
 			tx.closed = true
+			tx.state = AutomationByRefTransactionConflicted
 			return fmt.Errorf("Automation reference transaction: cell %q requires VARTYPE %#x, got %#x", cell.identity, cell.declaredType, value.VARTYPE)
 		}
 	}
@@ -272,6 +310,7 @@ func (tx *AutomationReferenceTransaction) Commit() error {
 		cell.version++
 	}
 	tx.closed = true
+	tx.state = AutomationByRefTransactionCommitted
 	return nil
 }
 
@@ -284,7 +323,19 @@ func (tx *AutomationReferenceTransaction) Rollback() error {
 	}
 	tx.staged = nil
 	tx.closed = true
+	tx.state = AutomationByRefTransactionRolledBack
 	return nil
+}
+
+// Status reports the common transaction outcome. Ordinary cells have no
+// external cleanup phase, so every terminal outcome is cleanup-complete.
+func (tx *AutomationReferenceTransaction) Status() AutomationByRefTransactionStatus {
+	if tx == nil { return AutomationByRefTransactionStatus{Outcome: AutomationByRefTransactionUnknown, CleanupComplete: true} }
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+	state := tx.state
+	if state == AutomationByRefTransactionUnknown && !tx.closed { state = AutomationByRefTransactionActive }
+	return AutomationByRefTransactionStatus{Outcome: state, CleanupComplete: state != AutomationByRefTransactionActive}
 }
 
 func cloneAutomationValue(value AutomationValue) AutomationValue {
