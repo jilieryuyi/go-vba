@@ -699,6 +699,35 @@ func (p *Parser) parseSingleLineIfBody() []ast.Statement {
 	return body
 }
 
+// parseNextClause consumes a Next clause and carries additional counters to
+// enclosing For parsers, matching VBA's "Next inner, outer" syntax.
+func (p *Parser) parseNextClause(variable token.Token, diagnosticCode, message string) bool {
+	var actual token.Token
+	if len(p.pendingNext) > 0 {
+		actual = p.pendingNext[0]
+		p.pendingNext = p.pendingNext[1:]
+	} else {
+		if !p.matchKeyword("next") {
+			return false
+		}
+		if p.peek().Kind == token.Identifier {
+			actual = p.advance()
+			for p.peek().Kind == token.Comma {
+				comma := p.advance()
+				if p.peek().Kind != token.Identifier {
+					p.errorAt(comma, diagnosticCode, "expected loop variable after comma in Next clause")
+					break
+				}
+				p.pendingNext = append(p.pendingNext, p.advance())
+			}
+		}
+	}
+	if actual.Kind == token.Identifier && !strings.EqualFold(actual.Lexeme, variable.Lexeme) {
+		p.errorAt(actual, diagnosticCode, message)
+	}
+	return true
+}
+
 func (p *Parser) parseForStatement() ast.Statement {
 	start := p.advance()
 	isEach := p.matchKeyword("each")
@@ -722,15 +751,8 @@ func (p *Parser) parseForStatement() ast.Statement {
 		}
 		p.skipSeparators()
 		body := p.parseStatementList(map[string]bool{"next": true})
-		if !p.matchKeyword("next") {
+		if !p.parseNextClause(variable, diagPAR116, "Next variable does not match For Each variable") {
 			p.errorAt(p.peek(), diagPAR115, "expected Next to terminate For Each")
-		} else {
-			if p.peek().Kind == token.Identifier && p.peek().Kind != token.Newline {
-				if !strings.EqualFold(p.peek().Lexeme, variable.Lexeme) {
-					p.errorAt(p.peek(), diagPAR116, "Next variable does not match For Each variable")
-				}
-				p.advance()
-			}
 		}
 		end := collection.GetSpan().End
 		if p.current > 0 {
@@ -771,13 +793,8 @@ func (p *Parser) parseForStatement() ast.Statement {
 	}
 	p.skipSeparators()
 	body := p.parseStatementList(map[string]bool{"next": true})
-	if !p.matchKeyword("next") {
+	if !p.parseNextClause(variable, diagPAR123, "Next variable does not match For variable") {
 		p.errorAt(p.peek(), diagPAR122, "expected Next to terminate For loop")
-	} else if p.peek().Kind == token.Identifier {
-		if !strings.EqualFold(p.peek().Lexeme, variable.Lexeme) {
-			p.errorAt(p.peek(), diagPAR123, "Next variable does not match For variable")
-		}
-		p.advance()
 	}
 	end := to.GetSpan().End
 	if step != nil {
