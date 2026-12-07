@@ -199,3 +199,60 @@ func TestSelectCaseElseHeaderRecoveryPreservesColonBody(t *testing.T) {
 		t.Fatalf("recovered Select = %#v, want inline Case Else body preserved", statements)
 	}
 }
+
+
+func TestSelectCaseRecoversValidTestsAfterEmptyCommaItems(t *testing.T) {
+	tests := []struct {
+		name, header string
+	}{
+		{name: "missing leading item", header: "Case ,1,2"},
+		{name: "missing middle item", header: "Case 1,,2"},
+		{name: "multiple empty items", header: "Case 1,,,2"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			input := "Select Case choice\n" + test.header + ": result = 7\nCase Else: result = 9\nEnd Select"
+			tokens, lexDiagnostics := lexer.New(input).Scan()
+			if len(lexDiagnostics) != 0 {
+				t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+			}
+			statements, diagnostics := New(tokens).ParseStatements()
+			if len(statements) != 1 {
+				t.Fatalf("statements=%#v, want one recovered Select", statements)
+			}
+			selectStmt, ok := statements[0].(*ast.SelectStatement)
+			if !ok || len(selectStmt.Cases) != 2 {
+				t.Fatalf("Select AST = %#v, want two clauses", statements[0])
+			}
+			first := selectStmt.Cases[0]
+			if len(first.Tests) != 2 {
+				t.Fatalf("recovered tests=%#v, want both valid values", first.Tests)
+			}
+			for i, want := range []string{"1", "2"} {
+				testExpr, ok := first.Tests[i].(*ast.CaseTestExpression)
+				if !ok || testExpr.Value == nil {
+					t.Fatalf("test %d = %#v, want CaseTestExpression", i, first.Tests[i])
+				}
+				identifier, ok := testExpr.Value.(*ast.LiteralExpression)
+				if !ok || identifier.Token.Lexeme != want {
+					t.Fatalf("test %d value=%#v, want literal %s", i, testExpr.Value, want)
+				}
+			}
+			if len(first.Body) != 1 || len(selectStmt.Cases[1].Body) != 1 {
+				t.Fatalf("recovered bodies: first=%#v else=%#v", first.Body, selectStmt.Cases[1].Body)
+			}
+			found := false
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == "PAR140" {
+					found = true
+					if !diagnostic.IsValid() {
+						t.Errorf("invalid PAR140 diagnostic: %+v", diagnostic)
+					}
+				}
+			}
+			if !found {
+				t.Fatalf("diagnostics=%+v, want PAR140 for empty list item", diagnostics)
+			}
+		})
+	}
+}
