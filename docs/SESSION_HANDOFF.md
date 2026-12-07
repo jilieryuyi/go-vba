@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — multiple and inherited Automation event sources
+
+- Added Windows amd64 regression `TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInheritedMembers` in `internal/runtime/automation_event_typelib_windows_test.go`.
+- The fixture declares two outgoing source interfaces; the default source inherits a base dispatch interface. It checks both source contracts, default-source flags, root-first inherited event ordering, and an optional event parameter's zero-based DISPID plus converted explicit default value.
+- No production change was required: existing CoClass source resolution and TypeLib interface inheritance projection already cover this model. This adds evidence for the current behavior rather than duplicating resolver logic.
+- Commits: regression `75e9a6cb`, devlog `0bc02454`, README index `f0efc4b8`.
+- No Go compiler/test command was executed. This Windows-only test is committed but unverified; run focused TypeLib resolver tests on Windows amd64, then full Linux/Windows suites.
+- Next: inspect the Windows TypeLib importer path for real outgoing dispinterface metadata, especially optional/default flags, VT_ERROR/DISP_E_PARAMNOTFOUND, dual/dispatch inheritance, and default-source flag projection. Add imported-metadata fixtures before changing runtime projection.
+
+---
+
 ## 2026-12-07 continuation — TypeLib parameter DISPID convention verified
 
 - Checked Microsoft's `ITypeInfo::GetIDsOfNames` documentation: parameter DISPIDs are zero-based formal argument ordinals (0 for the first parameter, 1 for the second, etc.). Checked MS-OAUT `ITypeInfo::GetNames`: dispinterface parameter-name lists omit `[lcid]` and `[retval]` entries. Thus `ResolveNativeAutomationEventInterfaces` assigning `int32(len(event.Parameters))` after those exclusions is correct; no ordinal algorithm change is needed.
