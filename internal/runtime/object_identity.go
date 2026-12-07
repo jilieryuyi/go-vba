@@ -1,6 +1,10 @@
 package runtime
 
-import "reflect"
+import (
+	"fmt"
+	"reflect"
+	"strings"
+)
 
 // ObjectIs implements VBA's object-reference identity operator, Is.
 // Nothing compares equal only to Nothing. Non-object operands are rejected;
@@ -100,3 +104,60 @@ func safeVBAObjectIdentity(provider ObjectIdentityProvider) (identity Object, er
 	}()
 	return provider.VBAObjectIdentity(), nil
 }
+
+
+ // ValidateObjectAssignment checks whether source can be assigned to a typed
+ // VBA object variable. An empty expectedType means an untyped Object variable.
+ // Nothing is valid for every object type. Class and interface names are
+ // compared case-insensitively; host callbacks are isolated from Go panics.
+ func ValidateObjectAssignment(source Variant, expectedType string) error {
+ 	expectedType = strings.TrimSpace(expectedType)
+ 	if source.kind == NothingKind {
+ 		return nil
+ 	}
+ 	if source.kind != ObjectKind || source.object == nil {
+ 		return fmt.Errorf("%w: object required", ErrTypeMismatch)
+ 	}
+ 	if expectedType == "" {
+ 		return nil
+ 	}
+ 	if provider, ok := source.object.(ObjectTypeProvider); ok {
+ 		actual, err := safeVBATypeName(provider)
+ 		if err != nil {
+ 			return fmt.Errorf("%w: cannot determine object type for %q: %v", ErrTypeMismatch, expectedType, err)
+ 		}
+ 		if strings.EqualFold(strings.TrimSpace(actual), expectedType) {
+ 			return nil
+ 		}
+ 	}
+ 	if provider, ok := source.object.(ObjectInterfaceProvider); ok {
+ 		implemented, err := safeImplementsVBAType(provider, expectedType)
+ 		if err != nil {
+ 			return fmt.Errorf("%w: cannot query interface %q: %v", ErrTypeMismatch, expectedType, err)
+ 		}
+ 		if implemented {
+ 			return nil
+ 		}
+ 	}
+ 	return fmt.Errorf("%w: object is not compatible with %q", ErrTypeMismatch, expectedType)
+ }
+
+ func safeVBATypeName(provider ObjectTypeProvider) (name string, err error) {
+ 	defer func() {
+ 		if recovered := recover(); recovered != nil {
+ 			name = ""
+ 			err = fmt.Errorf("VBATypeName panicked: %v", recovered)
+ 		}
+ 	}()
+ 	return provider.VBATypeName(), nil
+ }
+
+ func safeImplementsVBAType(provider ObjectInterfaceProvider, name string) (implemented bool, err error) {
+ 	defer func() {
+ 		if recovered := recover(); recovered != nil {
+ 			implemented = false
+ 			err = fmt.Errorf("ImplementsVBAType panicked: %v", recovered)
+ 		}
+ 	}()
+ 	return provider.ImplementsVBAType(name), nil
+ }
