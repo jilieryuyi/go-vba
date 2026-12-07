@@ -182,3 +182,10 @@ Latest code CI: Actions run `47767135678` for `10173960b4d49c1429feb7b1769006920
 Added `internal/interpreter/context_cleanup_reentrant_variant_frame_test.go` with two integration regressions. A temporary Variant's Release callback registers a new pending Variant cleanup after that queue's detached batch has been drained; a retained procedure-frame object's Release callback similarly registers a second frame. Both tests assert that the first Context.Close remains sealed and retryable, does not execute the late obligation in the wrong pass, and that a second Close releases it exactly once.
 
 Commit: `7eb95b3158f60925cf72c30cf4690e6e8e2630b0`. The latest workflow's failed jobs were explicitly re-run (GitHub accepted the rerun); execution results are pending. No Go test pass is claimed yet.
+
+
+## Environment.Close reentrant Release guard — 2026-12-07
+
+Cross-module ownership audit found that Environment.Close supported retry after failed Release but did not distinguish an in-progress teardown from a completed/failed prior pass. A host object's Release callback could recursively call the same Environment.Close and walk the same ownership graph again. Added `Environment.closing`, set it before invoking host callbacks and cleared with defer; recursive calls now return `ErrEnvironmentClosing`, while later calls after the outer pass remain valid for retry/idempotence.
+
+Regression: `internal/interpreter/environment_close_reentrant_release_test.go` asserts nested Close returns the sentinel, the host object is released exactly once, and a subsequent Close is idempotent. Commits: `a32aeb0dd8acb9239108d4214491cb2624858269` (fix), `365fe73f6cedda123f581ef49e004841499a62a3` (test). CI execution pending; no test pass claimed.
