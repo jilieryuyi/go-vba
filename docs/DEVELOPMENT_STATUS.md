@@ -16090,3 +16090,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Validation is pending; no local Go test or gofmt execution is claimed.
 
 - CI observation for test commit `aaa74d4892d2e198c09d6b228e87d90f42856305`: [Actions run 47923185230](https://github.com/jilieryuyi/go-vba/actions/runs/47923185230) reports failure for both Go 1.23 and Windows native Automation jobs. The jobs response contains no steps or logs URL, so the failure cause is undiagnosed and this test is not considered validated.
+
+## 2026-12-08 continuation — UDT field replacement cleanup retry
+
+- Added `TestSetFieldCommitsReplacementAndRetriesPreviousObjectLease` in `internal/runtime/variant_setfield_object_reference_retry_test.go`.
+- The test gives a UDT field an owned Host-object lease, replaces it with a different owner, and injects a one-time failure while releasing the previous lease.
+- It verifies VBA-style assignment commit semantics: the new field is visible despite old-reference cleanup failure. Closing the UDT then retries the queued old lease and releases the current replacement lease exactly once.
+- Test commit: `d0431bec30386e5d2e4717c4c10db0adf830501d`.
+- The workflow-run lookup returned no runs for this commit at query time. No local Go test or gofmt execution is claimed; validation remains pending.
