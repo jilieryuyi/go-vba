@@ -1,3 +1,11 @@
+## Verification update — latest VARIANT cleanup commits
+
+- Test/import formatting commits: Windows test panic/reentry coverage `36011b25`, `9c08c571`, concurrent retry expectation `d5f2f409`, import ordering `ddb89418`, fixture formatting `68810068`.
+- GitHub Actions run `47882404595` for the latest formatting commit again shows both jobs failed before runner assignment: `runner_id: 0`, empty `runner_name`, and no steps. This confirms the current CI signal still does not execute the workflow steps.
+- Latest `main` head at this handoff update: `68810068`.
+
+---
+
 ## CI runner diagnosis — 2026-12-08
 
 - Inspected workflow `.github/workflows/ci.yml`: both jobs run checkout, Go 1.23 setup, formatting, tests, and upload diagnostics with `if: always()`.
