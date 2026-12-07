@@ -98,17 +98,25 @@ type resumeExecutionState struct {
 // Statement nodes and continuation callbacks are immutable execution inputs,
 // but every mutable slice and suspended GoSub frame must have independent
 // storage across a procedure activation boundary.
+// cloneWithReceiverStack snapshots the mutable Variant payloads held by a
+// suspended With context. Variant.Clone preserves Host object identity while
+// detaching arrays and UDT storage from the active execution stack.
+func cloneWithReceiverStack(values []runtime.Variant) []runtime.Variant {
+	if len(values) == 0 {
+		return nil
+	}
+	cloned := make([]runtime.Variant, len(values))
+	for index, value := range values {
+		cloned[index] = value.Clone()
+	}
+	return cloned
+}
+
 func (s resumeExecutionState) clone() resumeExecutionState {
 	s.continuation = cloneStatementSlice(s.continuation)
 	s.retryContinuation = cloneStatementSlice(s.retryContinuation)
 	s.goSubFrames = cloneGoSubReturnFrames(s.goSubFrames)
-	if len(s.withStack) > 0 {
-		withStack := make([]runtime.Variant, len(s.withStack))
-		for index, receiver := range s.withStack {
-			withStack[index] = receiver.Clone()
-		}
-		s.withStack = withStack
-	}
+	s.withStack = cloneWithReceiverStack(s.withStack)
 	s.withCellStack = append([]*variable(nil), s.withCellStack...)
 	return s
 }
@@ -925,7 +933,7 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
 		bodyErr := c.Execute(statement.Body)
 		var continuation *resumeContinuationError
 		if errors.As(bodyErr, &continuation) {
-			continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
+			continuation.withStack = cloneWithReceiverStack(c.withStack)
 			continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
 		}
 		return bodyErr
@@ -3208,7 +3216,7 @@ func (c *EvaluationContext) ExecuteStatement(statement ast.Statement) error {
 			blockErr := c.Execute(node.Statements)
 			var continuation *resumeContinuationError
 			if errors.As(blockErr, &continuation) {
-				continuation.withStack = append([]runtime.Variant(nil), c.withStack...)
+				continuation.withStack = cloneWithReceiverStack(c.withStack)
 				continuation.withCellStack = append([]*variable(nil), c.withCellStack...)
 			}
 			return blockErr
@@ -4922,7 +4930,7 @@ func (c *EvaluationContext) withWithContext(withStack []runtime.Variant, withCel
 	if c == nil || run == nil {
 		return ErrUnsupportedStatement
 	}
-	previousWithStack := append([]runtime.Variant(nil), c.withStack...)
+	previousWithStack := cloneWithReceiverStack(c.withStack)
 	previousWithCellStack := append([]*variable(nil), c.withCellStack...)
 	c.withStack = append(c.withStack, withStack...)
 	c.withCellStack = append(c.withCellStack, withCellStack...)
@@ -5530,7 +5538,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 					return &resumeContinuationError{
 						cause: err, line: line, remaining: remaining, retry: retry,
 						goSubFrames: cloneGoSubReturnFrames(frame.goSubReturnStack),
-						withStack: append([]runtime.Variant(nil), frame.resumeState.withStack...),
+						withStack: cloneWithReceiverStack(frame.resumeState.withStack),
 						withCellStack: append([]*variable(nil), frame.resumeState.withCellStack...),
 					}
 				}
@@ -5541,7 +5549,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 				frame.resumeState.goSubFrames = cloneGoSubReturnFrames(nestedContinuation.goSubFrames)
 				frame.resumeState.continuation = cloneStatementSlice(nestedContinuation.remaining)
 				frame.resumeState.retryContinuation = cloneStatementSlice(nestedContinuation.retry)
-				frame.resumeState.withStack = append([]runtime.Variant(nil), nestedContinuation.withStack...)
+				frame.resumeState.withStack = cloneWithReceiverStack(nestedContinuation.withStack)
 				frame.resumeState.withCellStack = append([]*variable(nil), nestedContinuation.withCellStack...)
 			}
 			frame.resumeState.index, c.resumeState.handlerActive = frame.pc, true
