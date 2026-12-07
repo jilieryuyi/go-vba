@@ -38,3 +38,10 @@ Added `automation_owned_value_panic_retry_test.go` to exercise the full ownershi
 Added `AutomationOwnedValue.RetryPendingCleanup`. A caller can now retry scopes retained after a rejected replacement without closing or disturbing the value currently owned by the cell. The operation serializes against owner close/cleanup, drains pending scopes outside the owner mutex so COM callbacks may re-enter safely, and restores failed scopes for later retries.
 
 Regression coverage verifies repeated failure retention, successful retry idempotence, preservation/usability of the current value, and nil-receiver safety. This is deliberately separate from `Close`, whose responsibility remains releasing the current value plus any pending rejected scopes.
+
+
+## Concurrent Close request preservation
+
+A concurrency review found that `AutomationOwnedValue.Close` returned immediately whenever another cleanup operation had set `closing`. That is necessary for callback reentrancy (waiting would deadlock), but it could silently lose a genuinely concurrent Close invoked while `RetryPendingCleanup` was running: the active retry would finish without releasing the owner's current value.
+
+Added a deferred close-request flag. Calls arriving during cleanup still return without waiting, but the active cleanup drains the request after its callbacks complete. The same handoff is applied to snapshot-finalization cleanup. Added a channel-coordinated regression that blocks a rejected replacement's pending cleanup, calls Close concurrently, and verifies the currently owned value is released exactly once after the retry completes.
