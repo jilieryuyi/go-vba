@@ -28,6 +28,8 @@ type NativeAutomationDispatchParameters struct {
 	ownedByRefTransaction *AutomationOwnedReferenceTransaction
 	ordinaryByRefTransaction *AutomationReferenceTransaction
 	terminalByRefError error
+	byRefSyncAttempted bool
+	lastByRefSyncError error
 }
 
 func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *AutomationResourceScope) (*NativeAutomationDispatchParameters, error) {
@@ -318,6 +320,77 @@ func (value *NativeAutomationDispatchParameters) CloseTransactions() error {
 	return result
 }
 
+// NativeAutomationByRefSyncOutcome describes synchronization of native
+// Invoke ByRef results back into runtime and caller storage.
+type NativeAutomationByRefSyncOutcome uint8
+
+const (
+	NativeAutomationByRefSyncUnknown NativeAutomationByRefSyncOutcome = iota
+	NativeAutomationByRefSyncPending
+	NativeAutomationByRefSyncComplete
+	NativeAutomationByRefSyncRetryPending
+	NativeAutomationByRefSyncCleanupPending
+	NativeAutomationByRefSyncFailed
+)
+
+func (outcome NativeAutomationByRefSyncOutcome) String() string {
+	switch outcome {
+	case NativeAutomationByRefSyncPending: return "pending"
+	case NativeAutomationByRefSyncComplete: return "complete"
+	case NativeAutomationByRefSyncRetryPending: return "retry_pending"
+	case NativeAutomationByRefSyncCleanupPending: return "cleanup_pending"
+	case NativeAutomationByRefSyncFailed: return "failed"
+	default: return "unknown"
+	}
+}
+
+// NativeAutomationByRefSyncStatus reports whether native ByRef outputs have
+// reached runtime cells and caller storage. Retryable callbacks and native
+// cleanup are reported separately from terminal transaction conflicts.
+type NativeAutomationByRefSyncStatus struct {
+	Outcome NativeAutomationByRefSyncOutcome
+	Complete bool
+	Retryable bool
+	PendingArguments int
+	CleanupPending bool
+	LastError error
+}
+
+// ByRefStatus returns a snapshot of the current native ByRef synchronization.
+func (value *NativeAutomationDispatchParameters) ByRefStatus() NativeAutomationByRefSyncStatus {
+	if value == nil { return NativeAutomationByRefSyncStatus{Outcome: NativeAutomationByRefSyncUnknown, Complete: true} }
+	status := NativeAutomationByRefSyncStatus{Outcome: NativeAutomationByRefSyncPending, LastError: value.lastByRefSyncError}
+	seen := make(map[*NativeAutomationByRefArgument]struct{}, len(value.byReferences))
+	for _, reference := range value.byReferences {
+		if reference == nil { continue }
+		if _, ok := seen[reference]; ok { continue }
+		seen[reference] = struct{}{}
+		if !reference.syncComplete || (reference.writeback != nil && !reference.writebackComplete) {
+			status.PendingArguments++
+		}
+	}
+	if value.terminalByRefError != nil {
+		status.Outcome = NativeAutomationByRefSyncFailed
+		return status
+	}
+	if value.pendingByRefTransaction != nil {
+		status.Outcome = NativeAutomationByRefSyncCleanupPending
+		status.CleanupPending = true
+		status.Retryable = true
+		return status
+	}
+	if status.PendingArguments == 0 {
+		status.Outcome = NativeAutomationByRefSyncComplete
+		status.Complete = true
+		return status
+	}
+	if value.byRefSyncAttempted && value.lastByRefSyncError != nil {
+		status.Outcome = NativeAutomationByRefSyncRetryPending
+		status.Retryable = true
+	}
+	return status
+}
+
 func NativeAutomationDISPPARAMSSize() uintptr { return unsafe.Sizeof(nativeDISPPARAMSLayout{}) }
 
 
@@ -325,8 +398,10 @@ func NativeAutomationDISPPARAMSSize() uintptr { return unsafe.Sizeof(nativeDISPP
 // any result. Owned cells are staged through one transaction, so an invalid
 // later argument cannot leave an earlier owned cell updated. Caller-storage
 // callbacks run only after cell publication and remain individually retryable.
-func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
+func (value *NativeAutomationDispatchParameters) SyncByReferences() (result error) {
 	if value == nil { return nil }
+	value.byRefSyncAttempted = true
+	defer func() { value.lastByRefSyncError = result }()
 	if value.pendingByRefTransaction != nil {
 		if err := value.pendingByRefTransaction.RetryCleanup(); err != nil {
 			return fmt.Errorf("retry ByRef transaction cleanup: %w", err)
