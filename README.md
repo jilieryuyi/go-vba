@@ -66,6 +66,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [WithEvents binding failures](docs/DEVLOG_2026-12-07_WITH_EVENTS_BINDING_FAILURE.md) | Cover event argument conversion failures, Err state, and suppression of ByRef write-back |
 | [Event binding validation](docs/DEVLOG_2026-12-07_EVENT_BINDING_VALIDATION.md) | Cover named DISPID rejection and COM positional-argument normalization at the event boundary |
 | [TypeLib event parameter DISPIDs](docs/DEVLOG_2026-12-07_TYPELIB_EVENT_PARAMETER_DISPIDS.md) | Record Microsoft's zero-based parameter DISPID rule and reject ambiguous event metadata |
+| [Multiple inherited event sources](docs/DEVLOG_2026-12-07_MULTIPLE_INHERITED_EVENT_SOURCES.md) | Verify multiple outgoing source interfaces, inherited events, and optional defaults |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
 | [GoSub nested Property Get/Let Resume retry](docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md) | Full assignment re-evaluation and one-time GoSub Return restoration across nested accessor failure |
 | [GoSub For Each writeback Resume and Resume Next](docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md) | Retry the yielded element or skip it while preserving the enumerator and GoSub Return frame |
