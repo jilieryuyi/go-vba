@@ -5520,6 +5520,9 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		}
 		var nestedContinuation *resumeContinuationError
 		if errors.As(err, &nestedContinuation) {
+			// Detach the nested recovery payload before the outer handler mutates
+			// its cursor or transfers the continuation into procedure state.
+			nestedContinuation = nestedContinuation.clone()
 			err = nestedContinuation.cause
 		}
 		err = MapExecutionError(err)
