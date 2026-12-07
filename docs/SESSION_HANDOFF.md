@@ -1,3 +1,11 @@
+## CI diagnostic — 2026-12-08 nested ByRef conversion commits
+
+- GitHub Actions runs `47880302586` (test commit `423839d7`) and `47880342351` (devlog commit `fe76cd8f`) both report failure in Linux Go 1.23 and Windows native Automation jobs.
+- GitHub's job API returns no step summaries (`steps: []`, `logs_url: null`); fetching job logs returns `BlobNotFound`, and the runs expose no artifacts. The later handoff-only commit has no new workflow run.
+- This is an unresolved CI failure, not evidence that the new tests passed or that a particular source change caused the failure. Obtain usable runner logs or reproduce with local `gofmt`, `go test ./...`, `go test -race ./...`, and Windows tests before merging further behavior claims.
+
+---
+
 ## 2026-12-08 continuation — Transactional nested VT_BYREF conversion
 
 - Found a conversion transaction leak: an independently-owned nested `VT_BYREF` snapshot could be converted successfully, then become unreachable if a later SAFEARRAY element failed conversion.
