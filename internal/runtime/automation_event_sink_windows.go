@@ -173,6 +173,15 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 	return result, nil
 }
 
+// NativeAutomationEventMember describes one outgoing dispinterface member.
+// Member and parameter DISPIDs are kept together so the same metadata can drive
+// name lookup and conversion into the VBA event argument frame.
+type NativeAutomationEventMember struct {
+	Name string
+	DISPID int32
+	Parameters []NativeAutomationEventParameter
+}
+
 type NativeAutomationEventHandler func(NativeAutomationEventCall) error
 
 type NativeAutomationEventSink struct {
@@ -189,6 +198,7 @@ type nativeAutomationEventSinkState struct {
 	handler NativeAutomationEventHandler
 	outgoingIID nativeCOMGUID
 	nameIDs map[string]int32
+	members map[int32]NativeAutomationEventMember
 }
 
 var nativeAutomationEventSinks = struct {
@@ -887,14 +897,14 @@ var (
 // The handler is called synchronously on the COM caller's thread; use an STA
 // executor callback to enter the VBA runtime without blocking unrelated locks.
 func NewNativeAutomationEventSink(handler NativeAutomationEventHandler) (*NativeAutomationEventSink, error) {
-	return newNativeAutomationEventSink(nativeCOMGUID{}, handler, nil)
+	return newNativeAutomationEventSink(nativeCOMGUID{}, handler, nil, nil)
 }
 
 // NewNativeAutomationEventSinkForInterface creates a sink that also answers
 // QueryInterface for the outgoing dispinterface IID requested by the source
 // connection point. Pass the same IID used by FindConnectionPoint.
 func NewNativeAutomationEventSinkForInterface(outgoingIID NativeAutomationInterfaceID, handler NativeAutomationEventHandler) (*NativeAutomationEventSink, error) {
-	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nil)
+	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nil, nil)
 }
 
 // NewNativeAutomationEventSinkWithNameIDs enables IDispatch::GetIDsOfNames
@@ -902,10 +912,41 @@ func NewNativeAutomationEventSinkForInterface(outgoingIID NativeAutomationInterf
 // case-insensitively; callers supply member and parameter names with their DISPIDs.
 func NewNativeAutomationEventSinkWithNameIDs(outgoingIID NativeAutomationInterfaceID, handler NativeAutomationEventHandler, nameIDs map[string]int32) (*NativeAutomationEventSink, error) {
 	if outgoingIID == (NativeAutomationInterfaceID{}) { return nil, errors.New("outgoing event IID must be a non-zero custom interface IID") }
-	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nameIDs)
+	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nameIDs, nil)
 }
 
-func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutomationEventHandler, nameIDs map[string]int32) (*NativeAutomationEventSink, error) {
+// NewNativeAutomationEventSinkWithMetadata builds a sink from outgoing
+// dispinterface metadata. Event and parameter names are exposed through
+// GetIDsOfNames; member parameter metadata can be passed to
+// NativeAutomationEventCall.AutomationArguments when constructing the VBA frame.
+func NewNativeAutomationEventSinkWithMetadata(outgoingIID NativeAutomationInterfaceID, handler NativeAutomationEventHandler, members []NativeAutomationEventMember) (*NativeAutomationEventSink, error) {
+	if outgoingIID == (NativeAutomationInterfaceID{}) { return nil, errors.New("outgoing event IID must be a non-zero custom interface IID") }
+	nameIDs := make(map[string]int32)
+	memberByID := make(map[int32]NativeAutomationEventMember, len(members))
+	for _, member := range members {
+		name := strings.TrimSpace(member.Name)
+		if name == "" { return nil, errors.New("event member name cannot be empty") }
+		if _, exists := memberByID[member.DISPID]; exists { return nil, fmt.Errorf("duplicate event DISPID %d", member.DISPID) }
+		if _, exists := nameIDs[strings.ToLower(name)]; exists { return nil, fmt.Errorf("duplicate event name %q", name) }
+		member.Name = name
+		member.Parameters = append([]NativeAutomationEventParameter(nil), member.Parameters...)
+		memberByID[member.DISPID] = member
+		nameIDs[strings.ToLower(name)] = member.DISPID
+		parameterNames := make(map[string]struct{})
+		for _, parameter := range member.Parameters {
+			parameterName := strings.TrimSpace(parameter.Name)
+			if parameterName == "" { return nil, fmt.Errorf("event %q has an empty parameter name", name) }
+			key := strings.ToLower(parameterName)
+			if _, exists := parameterNames[key]; exists { return nil, fmt.Errorf("event %q has duplicate parameter name %q", name, parameterName) }
+			parameterNames[key] = struct{}{}
+			if _, exists := nameIDs[key]; exists { return nil, fmt.Errorf("duplicate dispinterface name %q", parameterName) }
+			nameIDs[key] = parameter.DISPID
+		}
+	}
+	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nameIDs, memberByID)
+}
+
+func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutomationEventHandler, nameIDs map[string]int32, members map[int32]NativeAutomationEventMember) (*NativeAutomationEventSink, error) {
 	if handler == nil { return nil, errors.New("nil COM event handler") }
 	if outgoingIID == nativeCOMIIDUnknown || outgoingIID == nativeCOMIIDDispatch { return nil, errors.New("outgoing event IID must be a custom interface IID") }
 	object, err := nativeEventAlloc(24)
@@ -923,7 +964,7 @@ func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutom
 	*(*uintptr)(unsafe.Pointer(object)) = vtable
 	normalizedNames := make(map[string]int32, len(nameIDs))
 	for name, id := range nameIDs { if strings.TrimSpace(name) == "" { _ = nativeEventFree(vtable); _ = nativeEventFree(object); return nil, errors.New("event name cannot be empty") }; normalizedNames[strings.ToLower(name)] = id }
-	state := &nativeAutomationEventSinkState{pointer: object, vtable: vtable, handler: handler, outgoingIID: outgoingIID, nameIDs: normalizedNames}
+	state := &nativeAutomationEventSinkState{pointer: object, vtable: vtable, handler: handler, outgoingIID: outgoingIID, nameIDs: normalizedNames, members: members}
 	state.refs.Store(1)
 	nativeAutomationEventSinks.Lock()
 	nativeAutomationEventSinks.items[object] = state
