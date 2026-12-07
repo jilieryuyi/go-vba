@@ -817,17 +817,13 @@ func nativeAutomationTypeKind(kind int32) typelib.TypeKind {
 
 // SnapshotType reads and combines the type-level, function, variable and
 // implemented-interface metadata into one portable typelib.Type value.
-func (info *NativeAutomationTypeInfo) SnapshotType() (typelib.Type, error) {
-	var result typelib.Type
-	metadata, err := info.Metadata()
-	if err != nil { return result, err }
-	functions, err := info.Functions()
-	if err != nil { return result, err }
-	variables, err := info.Variables()
-	if err != nil { return result, err }
-	implemented, err := info.ImplementedTypes()
-	if err != nil { return result, err }
-	result = typelib.Type{
+func nativeAutomationPortableType(
+	metadata NativeAutomationTypeInfoMetadata,
+	functions []NativeAutomationFunctionMetadata,
+	variables []NativeAutomationVariableMetadata,
+	implemented []NativeAutomationImplementedTypeMetadata,
+) typelib.Type {
+	result := typelib.Type{
 		Name: metadata.Name,
 		Kind: nativeAutomationTypeKind(metadata.TypeKind),
 		GUID: metadata.GUID.String(),
@@ -852,8 +848,22 @@ func (info *NativeAutomationTypeInfo) SnapshotType() (typelib.Type, error) {
 			result.SourceInterfaceRefs = append(result.SourceInterfaceRefs, relation.Reference)
 		}
 	}
-	return result, nil
+	return result
 }
+
+// SnapshotType reads and combines type-level, function, variable and
+// implemented-interface metadata into one portable typelib.Type value.
+func (info *NativeAutomationTypeInfo) SnapshotType() (typelib.Type, error) {
+	var result typelib.Type
+	metadata, err := info.Metadata()
+	if err != nil { return result, err }
+	functions, err := info.Functions()
+	if err != nil { return result, err }
+	variables, err := info.Variables()
+	if err != nil { return result, err }
+	implemented, err := info.ImplementedTypes()
+	if err != nil { return result, err }
+	return nativeAutomationPortableType(metadata, functions, variables, implemented), nil
 
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
