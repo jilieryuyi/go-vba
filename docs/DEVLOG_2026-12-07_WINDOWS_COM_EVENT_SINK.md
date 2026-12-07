@@ -176,3 +176,5 @@ go vet ./...
 - Expanded the resolver fixture with both hidden parameter forms and verified only the two visible event arguments are exposed.
 - Commits: exclude ABI-only parameters `ff8e41d622e2c2e70d3ef56d42f6895813839f95`; regression fixture `56a998f5e82db0a645de484f701ea9336b727074`.
 - This is a metadata projection fix only; native ITypeInfo invocation and platform execution still require Windows CI validation.
+
+- Added a final guard test proving that two outgoing interfaces both marked as default do not silently select one; such metadata remains ambiguous. Commit: `87014e9ea2921d67ca72572062025260f8595271`.
