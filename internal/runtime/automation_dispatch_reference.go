@@ -112,6 +112,10 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 		if !argument.ByReference {
 			continue
 		}
+		baseType := baseTypes[index]
+		if err := validateAutomationByRefBaseType(baseType); err != nil {
+			return nil, fmt.Errorf("Automation dispatch argument %d: %w", index, err)
+		}
 		if isNilDispatchReference(argument.Reference) {
 			return nil, fmt.Errorf("Automation dispatch argument %d (%q) is ByRef but has no reference", index, argument.Name)
 		}
@@ -121,10 +125,6 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 		identity, err := dispatchReferenceIdentity(argument.Reference)
 		if err != nil {
 			return nil, fmt.Errorf("Automation dispatch argument %d (%q): %w", index, argument.Name, err)
-		}
-		baseType := baseTypes[index]
-		if err := validateAutomationByRefBaseType(baseType); err != nil {
-			return nil, fmt.Errorf("Automation dispatch argument %d: %w", index, err)
 		}
 		if existing, ok := byIdentity[identity]; ok {
 			if existing.Descriptor.VARTYPE != baseType|AutomationVTByRef {
