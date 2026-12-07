@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestClassEventSubscriptionsCanChangeDuringConcurrentSnapshots(t *testing.T) {
