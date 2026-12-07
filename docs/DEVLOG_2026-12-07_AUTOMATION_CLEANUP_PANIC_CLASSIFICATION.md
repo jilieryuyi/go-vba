@@ -57,3 +57,8 @@ Refined the deferred-close handoff to avoid turning a same-call-stack Release ca
 Fixed a teardown race in `AutomationOwnedReferenceCell.Write`. Write publishes the replacement before releasing the superseded owner outside the cell mutex. A concurrent Close could therefore drain the pending queue and return before the old owner's Release callback failed and enqueued its cleanup obligation. Write now checks whether the cell has closed after retaining that failed owner; if teardown has already completed its first drain, Write immediately invokes the serialized RetryCleanup path so the late obligation is not stranded. The Write still reports the original cleanup failure even if the immediate retry succeeds, because publication succeeded but the first release attempt did fail.
 
 Added a deterministic regression test that blocks the old owner's Release callback, closes the cell while that callback is in flight, then makes the first Release attempt fail. It verifies the late obligation is retried and both pending queues are empty when the race completes.
+
+
+### Rejected Write cleanup after cell teardown
+
+Extended the late-cleanup fix to both Write rejection paths. A Write can finish cloning its candidate after the cell has already closed, or can discover a declared-VARTYPE mismatch while teardown races with candidate release. In either case, a failed candidate Release is now retained and, when the cell is already closed, immediately passed through the serialized RetryCleanup path. This prevents rejected candidate owners from being stranded after Close has returned. Added a deterministic test for a Write attempted against an already-closed cell whose candidate Release fails once; the test verifies the immediate retry and empty pending queues.
