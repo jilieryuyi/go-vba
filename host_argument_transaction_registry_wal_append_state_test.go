@@ -38,4 +38,24 @@ func TestHostArgumentTransactionRegistryWALAppendPoisonsWhenDiskStateRecordingFa
 	if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != record {
 		t.Fatalf("recovered entries = %+v, want the one durably appended record", entries)
 	}
+
+	// A fresh handle must be able to continue the recovered history without
+	// reusing the sequence number or losing the state transition invariant.
+	nextResolution := record.Resolution
+	nextResolution.State = HostArgumentTransactionResolutionCommitDecided
+	nextResolution.CommitDecisionRecorded = true
+	nextRecord, err := NewHostArgumentTransactionRegistryRecord(record.DomainIdentity, nextResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sequence, err := reopened.Append(nextRecord); err != nil || sequence != 2 {
+		t.Fatalf("Append() after reopen = (%d, %v), want sequence 2", sequence, err)
+	}
+	entries, err = reopened.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[1].Sequence != 2 || entries[1].Record != nextRecord {
+		t.Fatalf("continued recovered history = %+v, want two ordered records", entries)
+	}
 }
