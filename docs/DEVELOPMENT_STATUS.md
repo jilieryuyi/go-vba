@@ -15405,3 +15405,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests assert nested AST preservation, preservation of the statement after the loop where present, and exactly one `PAR123` diagnostic for the missing counter.
 - Test commits: `738025c330041530af057fba335e2f60f379afaa`, `b86b3c41b5672534bb8c5584bc74d692d7c098ca`. Devlog: `DEVLOG_2026-12-07_MALFORMED_NEXT_RECOVERY.md`.
 - No production parser change was necessary in this batch: the existing pending-counter recovery mechanism already handles these deeper cases at source level. Actual Go test execution remains unverified.
+
+## Parser regression batch progress snapshot (2026-12-07)
+
+- Plan checklist remains **1343 / 2175 (61.75%)**; this batch extends an existing completed parser-recovery item with deeper regression cases and does not add a separate plan checkbox.
+- New test commits: `738025c330041530af057fba335e2f60f379afaa` and `b86b3c41b5672534bb8c5584bc74d692d7c098ca`.
+- CI execution remains unverified. Existing GitHub Actions runs in this repository have repeatedly reported failures without job steps or downloadable logs; this batch has not been represented as passing.
