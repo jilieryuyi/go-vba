@@ -53,22 +53,29 @@ func (o *classInstance) SubscribeEvent(eventName string, handler func([]runtime.
 		return nil, fmt.Errorf("%w: event %s.%s", ErrMemberNotAccessible, o.class.module.Name, event.Name)
 	}
 	key := normalizeIdentifier(event.Name)
+	o.eventMu.Lock()
 	o.nextListener++
 	id := o.nextListener
 	if o.listeners[key] == nil {
 		o.listeners[key] = make(map[uint64]EventHandler)
 	}
 	o.listeners[key][id] = EventHandler(handler)
+	o.eventMu.Unlock()
+	var unsubscribeMu sync.Mutex
 	removed := false
 	return func() {
+		unsubscribeMu.Lock()
+		defer unsubscribeMu.Unlock()
 		if removed {
 			return
 		}
 		removed = true
+		o.eventMu.Lock()
 		delete(o.listeners[key], id)
 		if len(o.listeners[key]) == 0 {
 			delete(o.listeners, key)
 		}
+		o.eventMu.Unlock()
 	}, nil
 }
 
@@ -358,6 +365,7 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 	// Snapshot the invocation list before calling user code. Event handlers may
 	// unsubscribe, subscribe, or release the source while an event is in flight.
 	// Those mutations affect the next RaiseEvent, not this dispatch.
+	instance.eventMu.RLock()
 	listeners := instance.listeners[normalizeIdentifier(event.Name)]
 	listenerIDs := make([]uint64, 0, len(listeners))
 	for id, handler := range listeners {
@@ -372,6 +380,7 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 			handlers = append(handlers, handler)
 		}
 	}
+	instance.eventMu.RUnlock()
 	for _, handler := range handlers {
 		// A callback may explicitly release the event source. Once disposal
 		// begins, do not invoke additional callbacks from the stale snapshot.
