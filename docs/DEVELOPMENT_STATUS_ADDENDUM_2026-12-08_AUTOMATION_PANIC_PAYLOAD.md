@@ -268,3 +268,11 @@ Scope boundary: this batch remains in the VBA runtime and its generic Host/Autom
 - [x] Verified the panic is converted at the interpreter callback boundary, while the partial-clone rollback handle remains discoverable and attached to the activation environment.
 - [x] Injected two transient Release failures to exercise both immediate rollback and activation teardown; the remaining acquisition is then released by `EvaluationContext.Close`.
 - [ ] Execute focused and full Go test/race/vet suites in a Go-enabled environment; no execution result is available yet.
+
+
+## Follow-up regression coverage — repeated object aliases in composite values
+
+- [x] Added a runtime test placing the same Host object identity in four positions across a nested Array graph.
+- [x] Verified each occurrence obtains its own independent object-reference lease; alias identity does not collapse distinct VBA reference occurrences into one ownership token.
+- [x] Verified teardown releases the four leases in exact reverse acquisition order and a repeated close does not release any occurrence twice.
+- [ ] Execute focused and full Go test/race/vet suites in a Go-enabled environment; no execution result is available yet.
