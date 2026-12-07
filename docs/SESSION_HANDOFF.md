@@ -1,3 +1,12 @@
+## 2026-12-07 continuation — RetryCleanupStatus preserves reentrant work
+
+- Added `TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork`.
+- An active cleanup callback calls `closeOwners` reentrantly. The nested batch must be queued because the current pass owns `cleanupMu`; the first status result must be incomplete, and the next pass must discharge the queued owner exactly once.
+- Test commit: `0556a242d6e06dfe5cdc5e6c02949fb8a99f7b97`.
+- No Actions run has been obtained for the test commits; execution remains unverified.
+
+---
+
 ## 2026-12-07 continuation — RetryCleanupStatus concurrent-pass contract
 
 - Added `TestAutomationOwnedReferenceRetryCleanupStatusReportsConcurrentPass`.
