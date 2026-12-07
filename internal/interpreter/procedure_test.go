@@ -2159,3 +2159,51 @@ func TestProcedureFrameCleanupDoesNotReleaseBorrowedByRefObject(t *testing.T) {
 		t.Fatalf("caller environment Release count = %d, want 1", state.releases)
 	}
 }
+
+
+func TestRecursiveFunctionSeparatesActivationLocalsFromStaticLocals(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("RecursiveStaticState", ast.FunctionProcedure,
+			[]*ast.Parameter{{Name: "n", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Long"}}},
+			&ast.TypeReference{Name: "Long"},
+			"Static counter As Long\nDim localCount As Long\ncounter = counter + 1\nlocalCount = localCount + 1\nIf n = 0 Then\n RecursiveStaticState = counter * 100 + localCount\nElse\n RecursiveStaticState = RecursiveStaticState(n - 1) + counter * 10 + localCount\nEnd If"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	first, err := ctx.Evaluate(parseExpressionForContext("RecursiveStaticState(2)"))
+	if err != nil {
+		t.Fatalf("first recursive invocation: %v", err)
+	}
+	if got, _ := first.Int64(); got != 373 {
+		t.Fatalf("first recursive result = %v, want 373 (shared Static counter, isolated Dim locals)", got)
+	}
+
+	second, err := ctx.Evaluate(parseExpressionForContext("RecursiveStaticState(1)"))
+	if err != nil {
+		t.Fatalf("second recursive invocation: %v", err)
+	}
+	if got, _ := second.Int64(); got != 552 {
+		t.Fatalf("second recursive result = %v, want 552 (Static counter persists across calls)", got)
+	}
+
+	state := ctx.modules[normalizeIdentifier(module.Name)]
+	staticEnvironment := state.staticLocals[normalizeIdentifier("RecursiveStaticState")]
+	if staticEnvironment == nil {
+		t.Fatal("recursive procedure did not retain its Static-local environment")
+	}
+	if got, err := staticEnvironment.Get("counter"); err != nil {
+		t.Fatalf("read persistent Static counter: %v", err)
+	} else if n, _ := got.Int64(); n != 5 {
+		t.Fatalf("persistent Static counter = %d, want 5", n)
+	}
+	if _, err := staticEnvironment.Get("localCount"); !errors.Is(err, ErrUnknownVariable) {
+		t.Fatalf("activation-local Dim variable leaked into Static environment: %v", err)
+	}
+	if ctx.callDepth != 0 || len(ctx.callStack) != 0 || ctx.projectExecution.depth() != 0 {
+		t.Fatalf("recursive calls leaked execution frames: depth=%d stack=%d projectDepth=%d",
+			ctx.callDepth, len(ctx.callStack), ctx.projectExecution.depth())
+	}
+}
