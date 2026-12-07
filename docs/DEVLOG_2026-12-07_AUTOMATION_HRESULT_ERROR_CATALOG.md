@@ -21,3 +21,13 @@ This is a regression/compatibility test for the existing mapping path; no runtim
 ## Verification
 
 Workflow lookup: [{"id":47783615377,"name":"Go","status":"completed","conclusion":"failure","run_number":13249,"jobs_url":"https://api.github.com/repos/jilieryuyi/go-vba/actions/runs/47783615377/jobs","logs_url":"https://api.github.com/repos/jilieryuyi/go-vba/actions/runs/47783615377/logs","workflow_id":434664864}]. No local Go test or race run was performed in this tool session. If a push run is present, its job results must be checked before reporting validation.
+
+## Interpreter host-boundary regression coverage
+
+Added two tests to `internal/interpreter/runtime_errors_test.go`:
+
+- `TestMapExecutionErrorClassifiesWrappedAutomationHRESULTAndPreservesHostMetadata`: a wrapped `DISP_E_TYPEMISMATCH` inside a HostError with no explicit VBA number maps to error 13 / Type mismatch, while preserving Source, HelpFile, HelpContext, native cause, and the original HRESULT interface.
+- `TestMapExecutionErrorExplicitHostNumberOverridesAutomationHRESULT`: an explicit host VBA error number (91) and description remain authoritative over the wrapped HRESULT, while the underlying native cause and HRESULT remain inspectable.
+
+Commit: `84c22c53191572b0e4d588fdec07b2b2ce99cf09`.
+
