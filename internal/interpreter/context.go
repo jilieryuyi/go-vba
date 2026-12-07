@@ -102,7 +102,13 @@ func (s resumeExecutionState) clone() resumeExecutionState {
 	s.continuation = cloneStatementSlice(s.continuation)
 	s.retryContinuation = cloneStatementSlice(s.retryContinuation)
 	s.goSubFrames = cloneGoSubReturnFrames(s.goSubFrames)
-	s.withStack = append([]runtime.Variant(nil), s.withStack...)
+	if len(s.withStack) > 0 {
+		withStack := make([]runtime.Variant, len(s.withStack))
+		for index, receiver := range s.withStack {
+			withStack[index] = receiver.Clone()
+		}
+		s.withStack = withStack
+	}
 	s.withCellStack = append([]*variable(nil), s.withCellStack...)
 	return s
 }
