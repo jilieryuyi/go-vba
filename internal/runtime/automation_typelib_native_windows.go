@@ -488,6 +488,113 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 	return result, nil
 }
 
+
+func nativeAutomationVARTYPEName(vt uint16) string {
+	switch vt & 0x0fff {
+	case 0: return "Empty"
+	case 1: return "Null"
+	case 2: return "Integer"
+	case 3: return "Long"
+	case 4: return "Single"
+	case 5: return "Double"
+	case 6: return "Currency"
+	case 7: return "Date"
+	case 8: return "String"
+	case 9: return "Object"
+	case 10: return "Error"
+	case 11: return "Boolean"
+	case 12: return "Variant"
+	case 16: return "Byte"
+	case 17: return "Byte"
+	case 18: return "Integer"
+	case 19: return "Long"
+	case 20: return "LongLong"
+	case 21: return "LongLong"
+	case 22: return "Long"
+	case 23: return "Long"
+	case 24: return "Void"
+	case 25: return "HRESULT"
+	case 26: return "Pointer"
+	case 27: return "SafeArray"
+	case 28: return "CArray"
+	case 29: return "UserDefined"
+	default: return fmt.Sprintf("VARTYPE(0x%04X)", vt)
+	}
+}
+
+func nativeAutomationCallingConvention(code int32) typelib.CallingConvention {
+	switch code {
+	case 0: return typelib.CallConventionFastCall
+	case 1: return typelib.CallConventionCDecl
+	case 2: return typelib.CallConventionPascal
+	case 3: return typelib.CallConventionMacro
+	case 4: return typelib.CallConventionStdCall
+	case 5: return typelib.CallConventionFPFastCall
+	case 6: return typelib.CallConventionSysCall
+	case 7: return typelib.CallConventionMPW
+	case 8: return typelib.CallConventionMPWCDecl
+	case 9: return typelib.CallConventionPPC
+	default: return ""
+	}
+}
+
+// FunctionMembers adapts the copied native function metadata to the existing
+// portable typelib.Member model. Unknown VARTYPEs remain explicit rather than
+// being silently coerced to Variant.
+func (info *NativeAutomationTypeInfo) FunctionMembers() ([]typelib.Member, error) {
+	functions, err := info.Functions()
+	if err != nil { return nil, err }
+	members := make([]typelib.Member, 0, len(functions))
+	for _, function := range functions {
+		member := typelib.Member{
+			Name: function.Name, Kind: typelib.MemberMethod,
+			InvokeKind: typelib.InvokeMethod, CallingConvention: nativeAutomationCallingConvention(function.CallingConvention),
+			CallingConventionCode: function.CallingConvention, HasCallingConventionCode: true,
+			FunctionFlags: function.FunctionFlags, OptionalParameterCount: function.OptionalParameterCount,
+			DISPID: function.MemberID, HasDISPID: true,
+			ReturnType: nativeAutomationVARTYPEName(function.ReturnVARTYPE),
+			HelpString: function.HelpString,
+			Hidden: function.FunctionFlags&typelib.FuncFlagHidden != 0,
+			Restricted: function.FunctionFlags&typelib.FuncFlagRestricted != 0,
+		}
+		if function.FunctionKind != 4 {
+			member.VTableOffset = function.VTableOffset
+			member.HasVTableOffset = true
+		}
+		switch function.InvokeKind {
+		case 2:
+			member.Kind = typelib.MemberProperty
+			member.InvokeKind = typelib.InvokePropertyGet
+		case 4:
+			member.Kind = typelib.MemberProperty
+			member.InvokeKind = typelib.InvokePropertyPut
+		case 8:
+			member.Kind = typelib.MemberProperty
+			member.InvokeKind = typelib.InvokePropertyPutRef
+		}
+		member.Parameters = make([]typelib.Parameter, len(function.Parameters))
+		for i, parameter := range function.Parameters {
+			flags := parameter.Flags
+			direction := typelib.DirectionIn
+			if flags&typelib.ParamFlagOut != 0 {
+				direction = typelib.DirectionOut
+				if flags&typelib.ParamFlagIn != 0 { direction = typelib.DirectionInOut }
+			}
+			member.Parameters[i] = typelib.Parameter{
+				Name: parameter.Name, Type: nativeAutomationVARTYPEName(parameter.VARTYPE),
+				Direction: direction, ParamFlags: flags, HasParamFlags: true,
+				Optional: flags&typelib.ParamFlagOptional != 0,
+				ByReference: flags&typelib.ParamFlagOut != 0,
+				HasDefault: parameter.HasDefault, IsRetval: flags&typelib.ParamFlagRetval != 0,
+				IsLCID: flags&typelib.ParamFlagLCID != 0,
+			}
+			if parameter.Default != nil { member.Parameters[i].Default = *parameter.Default }
+		}
+		members = append(members, member)
+	}
+	return members, nil
+}
+
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
 	mu sync.Mutex
