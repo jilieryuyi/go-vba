@@ -67,3 +67,43 @@ func TestAutomationOwnedReferenceBeginRetainsSnapshotCloneReleaseFailure(t *test
 		t.Fatalf("Release calls after retry = %d, want 4", closeCalls)
 	}
 }
+
+
+func TestAutomationOwnedByRefValidationRetainsSnapshotReleaseFailure(t *testing.T) {
+	source := &automationOwnedObjectFixture{failClose: true}
+	cell, err := NewAutomationOwnedReferenceCell("byref/validation-snapshot-release-retry", AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value:   source,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := AutomationOwnedByRefValue(cell, AutomationVTUnknown); err == nil {
+		t.Fatal("ByRef descriptor construction succeeded despite validation snapshot Release failure")
+	}
+	snapshot := source.lastClone
+	if snapshot == nil || snapshot.closed != 1 {
+		t.Fatalf("validation snapshot Release attempts = %v, want one failed attempt", snapshot)
+	}
+	if len(cell.pending) != 1 {
+		t.Fatalf("retained cleanup owners = %d, want 1", len(cell.pending))
+	}
+
+	snapshot.failClose = false
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("retry validation snapshot cleanup: %v", err)
+	}
+	if snapshot.closed != 2 {
+		t.Fatalf("validation snapshot Release attempts after retry = %d, want 2", snapshot.closed)
+	}
+	if len(cell.pending) != 0 {
+		t.Fatalf("pending cleanup owners after retry = %d, want 0", len(cell.pending))
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close reference cell: %v", err)
+	}
+	if source.closed != 1 {
+		t.Fatalf("source Release attempts = %d, want 1", source.closed)
+	}
+}
