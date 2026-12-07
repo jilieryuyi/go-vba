@@ -1030,7 +1030,14 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 			// instance has acquired owned references or event subscriptions.
 			// Preserve cleanup failures alongside the construction failure so
 			// callers can diagnose and retry the retained Context obligation.
-			if cleanupErr := instance.finishDispose(); cleanupErr != nil {
+			if cleanupErr := invokeContextCleanup(instance, func(instance *classInstance) error {
+				return instance.finishDispose()
+			}); cleanupErr != nil {
+				// Constructor rollback is a host-callback boundary just like
+				// context teardown. A panic while detaching events or releasing
+				// an owned object must become a retained cleanup error rather
+				// than escaping this defer and masking the construction failure.
+				// The instance stays registered until a later Close can retry it.
 				resultErr = errors.Join(resultErr,
 					fmt.Errorf("cleanup failed construction of %s: %w", name, cleanupErr))
 			}
