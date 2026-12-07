@@ -67,3 +67,8 @@ Extended the late-cleanup fix to both Write rejection paths. A Write can finish 
 ### StageBatch partial-construction cleanup regression coverage
 
 Added a regression test for a multi-cell StageBatch where the first candidate owner is successfully cloned but a later member fails construction. The earlier clone is configured to fail its first Release attempt. The test verifies that the batch publishes no staged entries, the failed cleanup obligation is retained in the transaction pending queue, RetryCleanup releases it on the next attempt, and both cells retain their original begin-time values. This exercises the all-or-nothing staging guarantee together with cleanup recovery for partially constructed batches.
+
+
+### Transaction-terminal StageBatch rejection coverage
+
+Added a regression test that rolls back a transaction, then attempts a two-cell StageBatch using candidates whose first Release attempts fail. The test verifies the closed transaction publishes no staged entries, retains both failed candidate cleanup obligations, drains them through RetryCleanup, and leaves both source cells unchanged.
