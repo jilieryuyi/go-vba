@@ -228,3 +228,58 @@ func TestNestedForEachExitForReleasesInnerEnumeratorAndContinuesOuter(t *testing
 		t.Fatal("loop continuation remained after nested Exit For")
 	}
 }
+
+
+func TestForEachExitForCrossesInnerDoAndClosesEnumerator(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &transientForEachCollection{values: []runtime.Variant{
+		runtime.Long(7), runtime.Long(11), runtime.Long(13),
+	}}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Empty(),
+		"bodyCount": runtime.Long(0),
+		"doTail": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For Each item In items\n"+
+			"  Do While True\n"+
+			"    bodyCount = bodyCount + 1\n"+
+			"    Exit For\n"+
+			"  Loop\n"+
+			"  doTail = doTail + 1\n"+
+		"Next item\n"+
+		"after = 59",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute For Each Exit For across Do: %v", err)
+	}
+
+	for name, want := range map[string]int64{"bodyCount": 1, "doTail": 0, "after": 59} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 1 {
+		t.Fatalf("VBAForEach called %d times, want exactly once", collection.calls)
+	}
+	if collection.enum == nil || collection.enum.calls != 1 || collection.enum.index != 1 {
+		t.Fatalf("enumerator state = %+v, want one fetched element", collection.enum)
+	}
+	if collection.enum.closeCalls != 1 || !collection.enum.closed {
+		t.Fatalf("enumerator closed %d times (closed=%v), want exactly once", collection.enum.closeCalls, collection.enum.closed)
+	}
+	if ctx.resumeState.loopContinuation != nil {
+		t.Fatal("loop continuation remained after Exit For crossed inner Do")
+	}
+}
