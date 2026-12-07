@@ -89,6 +89,11 @@ func (r HostArgumentTransactionOperationRequest) Begin(
 }
 
 func validateIdempotentBeginResult(request HostArgumentTransactionOperationRequest, result HostArgumentTransactionBeginResult) error {
+	if err := validateHostArgumentTransactionResolution(
+		request.DomainIdentity, request.OperationID, request.Fingerprint, result.Resolution,
+	); err != nil {
+		return err
+	}
 	if result.Resolution.OperationID != request.OperationID || result.Resolution.Fingerprint != request.Fingerprint {
 		return fmt.Errorf("%w: coordinator returned a resolution for a different operation", ErrInvalidHostArgumentTransaction)
 	}
