@@ -15904,3 +15904,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Extend Commit callback re-entry test so concurrent Rollback promptly rejects after Commit has published the committed state.
 - [ ] Run gofmt, focused tests, full suite, race, vet, and Windows/amd64 native tests on a functioning runner.
 - Commits: `868d5ce0`, `4493c53f`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
+
+
+## 2026-12-08 continuation — StageBatch transaction regressions
+
+- [x] Verify replacement cleanup is deterministic and reverse-ordered across multiple cells.
+- [x] Verify a declared-type validation failure leaves the prior staged set unchanged and cleans acquired candidates.
+- [ ] Execute gofmt, focused tests, full tests, race, vet, and Windows/amd64 tests on a functioning runner.
+- Commits: `8b8f5772`, `648e6802`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
