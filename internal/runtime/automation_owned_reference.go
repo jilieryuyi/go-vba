@@ -864,17 +864,31 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 // The pending list is detached before callbacks; new failures queued by
 // reentrant callbacks are merged rather than overwritten.
 func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
-	if tx == nil { return nil }
+	_, err := tx.RetryCleanupStatus()
+	return err
+}
+
+// RetryCleanupStatus performs a non-blocking cleanup retry and reports whether
+// the transaction has no retryable cleanup obligations when the pass finishes.
+// complete is false when another cleanup pass is already executing, or when
+// this pass leaves failed/re-entrantly queued work for a later retry. The
+// method never waits for an external Release callback.
+func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bool, err error) {
+	if tx == nil {
+		return true, nil
+	}
 	if !tx.cleanupMu.TryLock() {
-		// A Release callback is already active. Do not deadlock if that callback
-		// re-enters RetryCleanup; the active pass will preserve any queued work.
-		return nil
+		// A Release callback is already active. In particular, this is the
+		// expected result for a callback that re-enters cleanup on its owner.
+		return false, nil
 	}
 	defer tx.cleanupMu.Unlock()
 	tx.mu.Lock()
 	// Assign order to any legacy/directly seeded pending entries before
 	// detaching the batch. Normal enqueue paths assign it at acquisition time.
-	for _, owner := range tx.pending { tx.assignPendingOrderLocked(owner) }
+	for _, owner := range tx.pending {
+		tx.assignPendingOrderLocked(owner)
+	}
 	pending := tx.pending
 	tx.pending = nil
 	cloneCleanup := tx.pendingCloneCleanup
@@ -885,41 +899,56 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
 	failed := make([]*AutomationOwnedValue, 0, len(pending))
 	failedCloneCleanup := make([]*AutomationCloneError, 0, len(cloneCleanup))
 	for _, cloneErr := range cloneCleanup {
-		if cloneErr == nil { continue }
-		if err := cloneErr.RetryCleanup(); err != nil {
-			result = errors.Join(result, err)
+		if cloneErr == nil {
+			continue
+		}
+		if cleanupErr := cloneErr.RetryCleanup(); cleanupErr != nil {
+			result = errors.Join(result, cleanupErr)
 			failedCloneCleanup = append(failedCloneCleanup, cloneErr)
 		}
 	}
-	for i := len(pending)-1; i >= 0; i-- {
-		if pending[i] == nil { continue }
-		if err := pending[i].Close(); err != nil {
-			result = errors.Join(result, err)
+	for i := len(pending) - 1; i >= 0; i-- {
+		if pending[i] == nil {
+			continue
+		}
+		if closeErr := pending[i].Close(); closeErr != nil {
+			result = errors.Join(result, closeErr)
 			failed = append(failed, pending[i])
 		}
 	}
 	tx.mu.Lock()
 	failedSet := make(map[*AutomationOwnedValue]struct{}, len(failed))
-	for _, owner := range failed { failedSet[owner] = struct{}{} }
+	for _, owner := range failed {
+		failedSet[owner] = struct{}{}
+	}
 	for _, owner := range pending {
-		if owner == nil { continue }
+		if owner == nil {
+			continue
+		}
 		if _, remainsPending := failedSet[owner]; !remainsPending {
 			delete(tx.pendingOrder, owner)
 		}
 	}
 	tx.mergePendingLocked(failed)
 	seenCloneCleanup := make(map[*AutomationCloneError]struct{}, len(tx.pendingCloneCleanup)+len(failedCloneCleanup))
-	for _, cloneErr := range tx.pendingCloneCleanup {
-		if cloneErr != nil { seenCloneCleanup[cloneErr] = struct{}{} }
+	for _, pendingCloneErr := range tx.pendingCloneCleanup {
+		if pendingCloneErr != nil {
+			seenCloneCleanup[pendingCloneErr] = struct{}{}
+		}
 	}
 	for _, cloneErr := range failedCloneCleanup {
-		if cloneErr == nil { continue }
-		if _, exists := seenCloneCleanup[cloneErr]; exists { continue }
+		if cloneErr == nil {
+			continue
+		}
+		if _, exists := seenCloneCleanup[cloneErr]; exists {
+			continue
+		}
 		tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
 		seenCloneCleanup[cloneErr] = struct{}{}
 	}
+	complete = len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
 	tx.mu.Unlock()
-	return result
+	return complete, result
 }
 
 func sortAutomationOwnedReferenceCells(cells []*AutomationOwnedReferenceCell) {
