@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestClassAsNewFieldIsOwnedByParentEnvironment(t *testing.T) {
@@ -56,11 +57,34 @@ func TestClassAsNewFieldIsOwnedByParentEnvironment(t *testing.T) {
 	if childInstance.isDisposed() {
 		t.Fatal("As New child was disposed before parent teardown")
 	}
+	parentObject, err := parentValue.Object()
+	if err != nil {
+		t.Fatalf("read parent object: %v", err)
+	}
+	parentInstance := parentObject.(*classInstance)
+	if err := parentInstance.fields.Assign("Child", runtime.Nothing(), ast.SetAssignment); err != nil {
+		t.Fatalf("assign Nothing to As New field: %v", err)
+	}
+	if !childInstance.isDisposed() {
+		t.Fatal("assigning Nothing did not release the previous As New child")
+	}
+	recreatedValue, err := parentInstance.fields.Get("Child")
+	if err != nil {
+		t.Fatalf("recreate As New child after Nothing: %v", err)
+	}
+	recreatedObject, err := recreatedValue.Object()
+	if err != nil {
+		t.Fatalf("read recreated child object: %v", err)
+	}
+	recreatedInstance := recreatedObject.(*classInstance)
+	if recreatedInstance == childInstance || recreatedInstance.isDisposed() {
+		t.Fatal("As New field did not create a fresh live child after Nothing")
+	}
 
 	if err := ctx.ReleaseObject(parentValue); err != nil {
 		t.Fatalf("release parent: %v", err)
 	}
-	if !childInstance.isDisposed() {
+	if !recreatedInstance.isDisposed() {
 		t.Fatal("parent teardown did not release its lazily-created As New child")
 	}
 	if len(ctx.classInstances) != 0 {
