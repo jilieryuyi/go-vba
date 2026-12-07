@@ -14594,3 +14594,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Follow-up hardening: operation module/procedure normalization now exactly matches the public fingerprint helper (commit 3cc55d67). Added a public integration regression proving an adapter that only implements legacy Begin is rejected by the recoverable API without calling Begin (commit d3b61dba).
 - Latest CI run for d3b61dba: 47728261163, both Go 1.23 and Windows native Automation jobs failed with steps:null and logs unavailable. A failed-job rerun was requested; no successful execution evidence is available.
+
+- Final contract tightening: public HostArgumentOperationCoordinator now embeds HostArgumentTransactionRecovery, so a recoverable Begin capability cannot be advertised without restart-time Resolve. Public integration fixture implements both. Commits: 28376e9f, 3060095c, 3bb6150e, e4444171.
+- CI run 47728431070 for public adapter integration update 3060095c again reports both Go 1.23 and Windows jobs failed with steps:null and logs unavailable. No successful compile/test evidence.
