@@ -115,7 +115,20 @@ func (err *AutomationCloneError) RetryCleanup() error {
 func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	acquired := make([]AutomationOwnedObjectReference, 0)
 	clonedAliases := make(map[automationOwnedReferenceIdentity]AutomationOwnedObjectReference)
-	clone, err := cloneOwnedAutomationValue(value, 0, &acquired, clonedAliases)
+	var clone AutomationValue
+	var err error
+	// A native AddRef/QueryInterface provider is external code. Treat a panic
+	// like a failed clone so references acquired earlier in this traversal are
+	// still rolled back and any failed Release remains retryable.
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				clone = AutomationValue{}
+				err = fmt.Errorf("panic while cloning Automation value: %v", recovered)
+			}
+		}()
+		clone, err = cloneOwnedAutomationValue(value, 0, &acquired, clonedAliases)
+	}()
 	if err == nil { return clone, nil }
 
 	var rollbackFailures []AutomationOwnedObjectReference
