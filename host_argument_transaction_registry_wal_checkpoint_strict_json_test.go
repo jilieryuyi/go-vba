@@ -1,6 +1,8 @@
 package govba
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"hash/crc32"
 	"os"
@@ -90,5 +92,34 @@ func TestHostArgumentTransactionRegistryWALAcceptsUniqueNestedSnapshotJSONKeys(t
 	var destination map[string]any
 	if err := decodeSingleWALSnapshotJSON(data, &destination); err != nil {
 		t.Fatalf("decoder rejected unique nested JSON keys: %v", err)
+	}
+}
+
+
+func TestHostArgumentTransactionRegistryWALReplayRejectsDuplicateJSONKeysInChecksummedFrame(t *testing.T) {
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "normal-replay-duplicate-key")
+	event := hostArgumentTransactionRegistryWALEvent{
+		Version: hostArgumentTransactionRegistryWALVersion,
+		Sequence: 1,
+		Record: record,
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload = bytes.Replace(payload, []byte(`{"version":1,`), []byte(`{"version":1,"version":1,`), 1)
+	if !bytes.Contains(payload, []byte(`"version":1,"version":1`)) {
+		t.Fatalf("failed to construct duplicate-key WAL event: %s", payload)
+	}
+	frame := make([]byte, 4+len(payload)+4)
+	binary.BigEndian.PutUint32(frame[:4], uint32(len(payload)))
+	copy(frame[4:], payload)
+	binary.BigEndian.PutUint32(frame[4+len(payload):], crc32.ChecksumIEEE(payload))
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	if err := os.WriteFile(path, frame, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenHostArgumentTransactionRegistryWAL(path); err == nil {
+		t.Fatal("WAL replay accepted duplicate JSON keys in a complete checksummed frame")
 	}
 }
