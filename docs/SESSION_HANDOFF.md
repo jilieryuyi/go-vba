@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — durable cleanup ownership for borrowed SAFEARRAY decode
+
+- `automationValueFromNativeSafeArray` wraps a borrowed SAFEARRAY pointer in a short-lived `NativeAutomationSafeArray`. A panic in `SafeArrayGetElement` followed by failed `VariantClear` was retained on that ephemeral wrapper, so caller-scope cleanup could not retry it after decode returned.
+- Fixed `ElementWithScope` panic cleanup: if a caller scope is supplied, it now owns `cleanupScope.Close`; otherwise direct array reads keep the retry scope on the array instance.
+- Added `TestNativeAutomationSafeArrayDecodeRetainsPanickedElementCleanupInCallerScope`, asserting failed first clear is retried by caller scope and is not repeated after successful cleanup.
+- Commits: implementation `73e3ef6f`, test `e14bea8c`; devlog update follows.
+- Next: review borrowed SAFEARRAY descriptor pinning across the entire multi-element decode, not just each individual element. Consider reentrant/concurrent destruction of the owning VARIANT between element reads, and whether a scope lease is needed to coordinate source VARIANT teardown with decode.
+
+---
+
 ## Latest CI observation — 2026-12-08 successful-copy cleanup ordering
 
 - Latest main head `9b61dba31cf6cf364fd188c309fd78776ded591e` triggered Actions run `47885328640`.
