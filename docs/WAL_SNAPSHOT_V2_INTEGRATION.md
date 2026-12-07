@@ -67,3 +67,7 @@ The production gate remains closed: no compact WAL truncation is allowed until t
 A crash may leave only a contiguous prefix of the pre-compaction WAL after the v2 snapshot has already been atomically published and its directory synchronized. Recovery now accepts and discards a shorter valid prefix when it begins at sequence one, or at the previous compact baseline's next sequence. The v2 snapshot is authoritative in this window because publication and directory durability precede destructive truncation. Complete overlap is still fully checked against the digest and rebuilt baseline; malformed complete frames, invalid transitions, unexpected starting sequences, and digest mismatches remain corruption errors.
 
 The production compact-checkpoint gate remains closed until the Linux and Windows test suite has actually executed and passed.
+
+## Multi-instance compact checkpoint coverage
+
+Compact checkpoint operations and appends are serialized through the shared process-local path lock. Added regression coverage for a WAL handle opened before another handle compacts: the stale handle must observe the new v2 snapshot before assigning its next sequence. Also added concurrent compact-checkpoint coverage across two open handles. These are committed tests, not yet confirmed by CI execution.
