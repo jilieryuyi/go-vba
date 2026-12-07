@@ -243,6 +243,9 @@ func (w *HostArgumentTransactionRegistryWAL) refreshFromDiskIfChanged() error {
 		sameHostArgumentTransactionWALSnapshotInfo(w.loadedSnapshotInfo, snapshotInfo) {
 		return nil
 	}
+	// A failed reload may have partially populated in-memory projections.
+	// Never let the previous disk fingerprint make that partial state look loaded.
+	w.loaded = false
 	if err := w.loadWALSnapshot(); err != nil {
 		return err
 	}
