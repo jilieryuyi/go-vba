@@ -76,7 +76,7 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	if err := validateNativeAutomationByRefDescriptor(value, scope); err != nil {
 		return nil, err
 	}
-	initial, _, err := value.Reference.Read()
+	initial, _, err := readAutomationReference(value.Reference)
 	if err != nil { return nil, err }
 	result, buildErr := buildNativeAutomationByRefArgument(value, scope, &initial)
 	if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
@@ -371,7 +371,7 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 		}
 		value := *argument.pendingDispatchValue
 		if !argument.pendingDispatchCellWritten {
-			if err := argument.cell.Write(value); err != nil { return err }
+			if err := writeAutomationReference(argument.cell, value); err != nil { return err }
 			argument.pendingDispatchCellWritten = true
 		}
 		if argument.writeback != nil {
@@ -395,7 +395,7 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 	}
 	value := *argument.pendingValue
 	if !argument.pendingCellWritten {
-		if err := argument.cell.Write(value); err != nil { return err }
+		if err := writeAutomationReference(argument.cell, value); err != nil { return err }
 		argument.pendingCellWritten = true
 	}
 	if argument.writeback != nil {
@@ -459,7 +459,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 	if argument.pendingDispatchValue != nil {
 		if err := closeNativeAutomationDispatchValue(*argument.pendingDispatchValue); err != nil { return err }
 		if argument.pendingDispatchCellWritten {
-			if err := argument.cell.Write(AutomationValue{VARTYPE: AutomationVTDispatch}); err != nil { return err }
+			if err := writeAutomationReference(argument.cell, AutomationValue{VARTYPE: AutomationVTDispatch}); err != nil { return err }
 		}
 		argument.pendingDispatchValue = nil
 		argument.pendingDispatchCellWritten = false
@@ -468,7 +468,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		if argument.pendingCellWritten {
 			zero, err := zeroAutomationByRefValue(argument.base)
 			if err != nil { return err }
-			if err := argument.cell.Write(zero); err != nil { return err }
+			if err := writeAutomationReference(argument.cell, zero); err != nil { return err }
 		}
 		// A decoded array or VARIANT may contain several independently
 		// AddRef'd interfaces. Keep the pending graph until every Release
