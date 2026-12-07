@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Panic-safe reentrant native VARIANT cleanup
+
+- `NativeAutomationVariantArg.Clear` and `NativeAutomationVariantArgBuffer.Clear` now call `VariantClear` through `runNativeAutomationCallback`; panics become retryable errors. Buffer teardown continues clearing other initialized elements and retries only failed/panicked slots.
+- Both cleanup methods now mark `closing`, release their mutex during native callbacks, and return `ErrAutomationResourceCleanupInProgress` on reentry rather than deadlocking inside a COM `Release` callback.
+- Added Windows amd64 regression tests for single VARIANT panic retry, buffer panic sibling continuation/retry, and reentrant cleanup. Updated the existing concurrent scope-close test to expect an in-progress result and retry after the active clear finishes.
+- Commits: production `70a1b523`, `082dd16a`; tests `36011b25`, `9c08c571`, `d5f2f409`; devlog update follows.
+- Actions runs `47881491428`, `47881550110`, `47881684613`, `47881882787`, and `47881981318` all fail both Go 1.23 and Windows native Automation jobs. Job step lists are empty and logs cannot be downloaded; no cause can be established. No local Go compiler/test execution is possible because the container cannot resolve GitHub for a clone.
+- Next: investigate CI infrastructure/configuration (workflow job metadata, runner setup, checkout/toolchain steps) rather than layering more runtime changes onto an unverified branch; then reproduce Linux tests and Windows amd64 tests on a functioning runner.
+
+---
+
 ## 2026-12-08 continuation — Provider panic-safe Automation conversion
 
 - Wrapped the full `AutomationValueToVariant` transaction in a panic boundary. Provider callback panics become `AutomationValueConversionPanicError`; every ByRef snapshot already registered in the temporary resource scope is rolled back before returning.
