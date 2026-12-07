@@ -32,10 +32,16 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 	seenNamedDISPIDs := make(map[int32]string, len(request.Arguments))
 
 	for _, argument := range request.Arguments {
+		if argument.IsPropertyValue && (argument.IsLCID || argument.IsRetval) {
+			return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property value slot cannot also be an LCID or retval slot")
+		}
 		if argument.IsLCID || argument.IsRetval {
 			continue
 		}
 		if argument.IsPropertyValue {
+			if argument.Named || argument.ByReference || argument.Reference != nil || argument.IsParamArray || len(argument.Variadic) != 0 {
+				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property value slot must be a single positional value, not ByRef, named, or ParamArray")
+			}
 			propertyValueCount++
 			if request.InvokeKind != DispatchInvokePropertyPut && request.InvokeKind != DispatchInvokePropertyPutRef {
 				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property value slot on non-setter invocation")
