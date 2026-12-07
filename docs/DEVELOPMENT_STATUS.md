@@ -15961,3 +15961,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Actions run `47910646958`: both Go 1.23 jobs completed as failure with `runner_id=0` and no steps. No source-level test result is available.
 - Documentation run `47910738998` also failed before runner allocation. Do not interpret either run as a source test failure or a pass.
 - Current registered plan checklist: 1,405 completed / 2,256 total = 62.28%. This is the completion ratio of current Markdown tasks only, not a VBA compatibility percentage or release-readiness estimate.
+
+
+## 2026-12-08 continuation — independent StageBatch cleanup panics
+
+- Added `TestAutomationOwnedReferenceTransactionStageBatchRetainsMultipleCleanupPanics`.
+- The test injects distinct panic causes in nested clone rollback and staged candidate-owner cleanup during one StageBatch failure.
+- It asserts `errors.Is` can find both panic causes and the common `ErrAutomationResourceCleanupPanicked` classification.
+- It asserts both callbacks run in initial cleanup, both are retried in deterministic order, and the open transaction remains Active until explicit Rollback.
+- Test commits: `81a19bb00390658ce36e1959db90aac799ac21c7` and `6f6a01fb673a9ba7fa884997d124b5a1395cf358`.
+- Validation is pending; no Go test execution is claimed.
