@@ -82,6 +82,7 @@ func (p *Parser) parseCaseTests() []ast.Expression {
 	for p.peek().Kind != token.EOF && p.peek().Kind != token.Newline && p.peek().Kind != token.Colon {
 		var test *ast.CaseTestExpression
 		if p.matchKeyword("is") {
+			isToken := p.tokens[p.current-1]
 			operator := p.peek()
 			if !isCaseComparisonOperator(operator.Kind) {
 				p.errorAt(operator, diagPAR134, "expected comparison operator after Is in Case clause")
@@ -94,7 +95,7 @@ func (p *Parser) parseCaseTests() []ast.Expression {
 				return tests
 			}
 			test = &ast.CaseTestExpression{
-				NodeBase: ast.NodeBase{Span: source.Span{Start: operator.Span.Start, End: value.GetSpan().End}},
+				NodeBase: ast.NodeBase{Span: source.Span{Start: isToken.Span.Start, End: value.GetSpan().End}},
 				Kind:     ast.CaseComparison,
 				Operator: operator,
 				Value:    value,
