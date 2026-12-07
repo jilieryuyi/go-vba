@@ -37,3 +37,8 @@ Added `TestPropertyGetReturnIsReleasedWhenActivationCleanupFails`. It exercises 
 ## Recursive Static-local and activation-local isolation
 
 Added `TestRecursiveFunctionSeparatesActivationLocalsFromStaticLocals` in `procedure_test.go`. A recursive Function increments a `Static counter` and an ordinary `Dim localCount` at every depth. The test verifies that the Static counter is shared by active recursive invocations and persists across later calls, while each activation receives its own ordinary local. It also checks that recursion leaves no call-stack or project-execution frames behind.
+
+
+## Class-instance Static-local isolation
+
+Added `TestClassInstanceStaticLocalsAreIsolatedPerInstance` in `class_runtime_test.go`. Two instances of the same class invoke methods with Static locals, including a recursive method. The test verifies that each instance owns separate persistent storage, recursive calls on one instance share that instance's Static value, different methods do not collide, and call/coordinator depth is restored after all invocations.
