@@ -1122,3 +1122,40 @@ func TestContextCloseRetriesReleasePanicDuringNestedCloneRollback(t *testing.T) 
 		t.Fatalf("pending clone cleanup handles after Close = %d, want 0", len(ctx.pendingCloneCleanup))
 	}
 }
+
+
+func TestHostSetterPreservesCallbackPanicAndRetriesSnapshotRelease(t *testing.T) {
+	state := &panicReleaseState{panicNext: true}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	borrowed := runtime.ObjectValue(&panicReleaseObject{state: state})
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_ = ctx.invokeHostMemberSetter([]runtime.Variant{borrowed}, func(values []runtime.Variant) error {
+			if len(values) != 1 {
+				t.Fatalf("setter snapshot count = %d, want 1", len(values))
+			}
+			if _, err := values[0].Object(); err != nil {
+				t.Fatalf("setter received invalid object snapshot: %v", err)
+			}
+			panic("original Host setter panic")
+		})
+	}()
+	if recovered != "original Host setter panic" {
+		t.Fatalf("recovered panic = %#v, want original Host setter panic", recovered)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending setter snapshots = %d, want 1 after Release panic", len(ctx.pendingVariantCleanup))
+	}
+	if state.releases != 0 {
+		t.Fatalf("successful Releases before retry = %d, want 0", state.releases)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should retry setter snapshot cleanup: %v", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 0 || state.releases != 1 {
+		t.Fatalf("after retry pending/releases = %d/%d, want 0/1", len(ctx.pendingVariantCleanup), state.releases)
+	}
+}
