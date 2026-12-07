@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — For Each Next-error recovery
+
+- Runtime fix: `executeForEachWithGoSubCursor` now installs a loop continuation on `Enumerator.Next()` failure, preserving the same enumerator instance across Resume. Failed loop-variable assignment retains the yielded element; Resume retries assignment and Resume Next skips that element before continuing enumeration.
+- Added transient enumerator error regressions for `Resume` and `Resume Next` in `internal/interpreter/foreach_resume_next_error_test.go`.
+- Commits: runtime `4bc3f3a8a835569a46c314ad4924107d2adb9bfa`; tests `e700e9ba770998d18b976cb042b29c81b94fd234`; devlog `0835a97ad4e6689876e6cdc560e46fc3854ebdf4`.
+- No local gofmt/test/race/vet was run. No push workflow run or combined status was returned for the test commit.
+- Next: test assignment-failure recovery and get real Linux/Windows CI results.
+
+---
+
 ## CI follow-up — Actions runner startup failure
 
 - Run `47739068504` failed on Linux and Windows before any job step ran (empty step lists; no runner assigned; no job logs). Retried failed jobs as attempt 2; same result.
