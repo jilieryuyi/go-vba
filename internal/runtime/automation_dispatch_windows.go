@@ -297,7 +297,13 @@ func (value *NativeAutomationDispatchParameters) CloseTransactions() error {
 		}
 	}
 	if value.ownedByRefTransaction != nil && value.pendingByRefTransaction == nil {
-		if err := value.ownedByRefTransaction.Rollback(); err != nil && !strings.Contains(err.Error(), "closed") {
+		tx := value.ownedByRefTransaction
+		if err := tx.Rollback(); err != nil {
+			// Rollback closes private snapshots and staged replacements. A
+			// failed COM Release is retained inside the transaction; keep the
+			// transaction reachable so a later CloseTransactions call can
+			// retry it instead of silently dropping the cleanup obligation.
+			value.pendingByRefTransaction = tx
 			result = errors.Join(result, fmt.Errorf("rollback owned ByRef snapshot: %w", err))
 		}
 		value.ownedByRefTransaction = nil
