@@ -31,3 +31,16 @@ This verifies the intended lifetime chain without requiring a live Office instal
 The test is Windows/amd64 build-tagged. GitHub Actions run `47848282704` failed for both Go 1.23 and Windows native Automation jobs, with no step metadata or logs exposed. No test execution success is claimed. Formatting, compilation, focused tests, full suite, race, and vet remain unverified.
 
 Follow-up test commit: `aca74563b953069de7556b7233893acfddff54d3`.
+
+## Nested SAFEARRAY and deferred-destroy retry regressions
+
+Added `internal/runtime/automation_safearray_nested_lifetime_windows_test.go`. It builds a two-level fake SAFEARRAY graph, decodes the nested VT_ARRAY|VT_VARIANT into Go-owned AutomationValues, closes the decode scope (which clears the temporary outer VARIANT and destroys the original nested SAFEARRAY), then verifies the decoded scalar remains unchanged.
+
+Extended `internal/runtime/automation_safearray_reentrant_close_windows_test.go` with a scope-driven reentrancy case. The resource scope is closed from inside SafeArrayGetElement while a read pin is active. The deferred SafeArrayDestroy then fails once; the test verifies the pointer remains owned and reachable, the failure propagates from ElementWithScope, a later scope Close retries the same pointer successfully, and another Close is idempotent.
+
+Commits:
+- Nested SAFEARRAY lifetime test: `5e9677c7e559b844eff94b8704dbc6b537da4bfa`
+- Deferred destroy retry test: `59047a8507c35521aa9ccc7619b4ab40202dfd55`
+- Explicit deferred destroy failure propagation assertion: `7f543591e1b636645e987a09abf8bd9d8a1ba2aa`
+
+Both tests are Windows/amd64 build-tagged. They have not been executed on a working Windows runner; no test pass is claimed.
