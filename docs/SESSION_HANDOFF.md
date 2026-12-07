@@ -5910,3 +5910,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 ---
 
+## CI observation — transaction retry regressions
+
+- Push workflow `47906894836` for `4493c53f` failed in both Go 1.23 jobs. Both jobs expose no steps and no log URLs; source command execution cannot be confirmed. Tests remain unverified.
+
+---
+
