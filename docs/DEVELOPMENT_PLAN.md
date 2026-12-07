@@ -5175,3 +5175,11 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Make rollback Release of the earlier snapshot panic; assert both the original Clone panic and cleanup panic remain discoverable.
 - [x] Verify the failed snapshot owner is retained by its source cell and successfully released by RetryCleanup, without releasing either source cell's original value prematurely.
 - [ ] Execute focused tests, full Go suite, race detector, vet, and Windows Automation on a runner that executes actual steps.
+
+
+## 2026-12-08 continuation — Multiple Begin snapshot Release panics
+
+- [x] Add a three-cell Begin regression where A and B snapshots are acquired and C's later Clone panics.
+- [x] Inject independent Release panics for both earlier snapshots and verify rollback attempts B then A.
+- [x] Verify each failed snapshot owner is retained by its own source cell, can be retried independently, and does not consume the original source values.
+- [ ] Run gofmt, focused Begin/owned-reference tests, full Go suite, race detector, vet, and Windows Automation on actual runners.
