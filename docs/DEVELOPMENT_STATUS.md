@@ -16098,3 +16098,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - It verifies VBA-style assignment commit semantics: the new field is visible despite old-reference cleanup failure. Closing the UDT then retries the queued old lease and releases the current replacement lease exactly once.
 - Test commit: `d0431bec30386e5d2e4717c4c10db0adf830501d`.
 - The workflow-run lookup returned no runs for this commit at query time. No local Go test or gofmt execution is claimed; validation remains pending.
+
+## 2026-12-08 continuation — Array element replacement cleanup retry
+
+- Added `TestSetArrayAtCommitsReplacementAndRetriesPreviousObjectLease` in `internal/runtime/variant_setarrayat_object_reference_retry_test.go`.
+- The test assigns an owned Host object into an Array element, replaces it with another owner, and injects a one-time Release failure for the displaced lease.
+- It verifies the new element remains committed, the previous lease remains queued, and closing the Array retries the old lease while releasing the replacement exactly once.
+- Test commit: `7eaa5a86330f59221e00667e61f34809f9e05a2f`.
+- The workflow-run lookup returned no runs for this commit at query time. No local Go test or gofmt execution is claimed; validation remains pending.
