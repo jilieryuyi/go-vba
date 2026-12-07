@@ -1,3 +1,10 @@
+## CI follow-up — Actions runner startup failure
+
+- Run `47739068504` failed on Linux and Windows before any job step ran (empty step lists; no runner assigned; no job logs). Retried failed jobs as attempt 2; same result.
+- Do not interpret this as a code/test failure or a pass. New loop-control tests remain unverified until jobs actually start and report results.
+
+---
+
 ## 2026-12-07 continuation — mixed three-level loop control
 
 - Added tests in `internal/interpreter/nested_loop_control_test.go` for `Exit Do` crossing an inner `For` while preserving an outer `For`, and nearest `Exit For` in three-level `For -> Do While -> For` nesting.
