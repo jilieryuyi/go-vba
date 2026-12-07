@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/binary"
+	"errors"
 	"math"
 	"reflect"
 	"syscall"
@@ -539,6 +540,56 @@ func TestCleanupDecodedNestedGraphRetriesOnlyFailedCOMRelease(t *testing.T) {
 	}
 }
 
+
+
+func TestInvokeNativeAutomationDispatchMapsEXCEPINFOAndRawArgumentIndex(t *testing.T) {
+	originalInvoke := nativeAutomationInvokeSyscallN
+	defer func() { nativeAutomationInvokeSyscallN = originalInvoke }()
+	allocate := func(value string) uintptr {
+		native, err := AllocNativeAutomationBSTR(NewAutomationBSTR(value))
+		if err != nil { t.Fatal(err) }
+		pointer, err := native.TransferToVariant()
+		if err != nil { t.Fatal(err) }
+		return pointer
+	}
+	nativeAutomationInvokeSyscallN = func(_ uintptr, args ...uintptr) (uintptr, uintptr, syscall.Errno) {
+		if len(args) != 9 { t.Fatalf("Invoke argument count=%d want=9", len(args)) }
+		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
+		exception.wCode = 0
+		exception.scode = -2147352571 // DISP_E_TYPEMISMATCH
+		exception.bstrSource = allocate("Example.Dispatch")
+		exception.bstrDescription = allocate("Argument conversion failed")
+		exception.bstrHelpFile = allocate("example.chm")
+		exception.dwHelpContext = 73
+		*(*uint32)(unsafe.Pointer(args[8])) = 4
+		return uintptr(uint32(0x80020005)), 0, 0
+	}
+	var vtable [7]uintptr
+	vtable[6] = 0x1234
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	dispatch := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	var scope AutomationResourceScope
+	_, invokeErr := InvokeNativeAutomationDispatch(dispatch, AutomationInvokeCall{
+		DISPID: 19, Flags: AutomationDispatchMethod, HasLCID: true, LCID: automationLocaleUserDefault,
+	}, &scope)
+	if invokeErr == nil { t.Fatal("Invoke unexpectedly succeeded") }
+	var automationError *AutomationExceptionError
+	if !errors.As(invokeErr, &automationError) { t.Fatalf("error chain does not expose AutomationExceptionError: %v", invokeErr) }
+	if automationError.Info.InvokeHRESULT != int32(uint32(0x80020005)) { t.Fatalf("Invoke HRESULT=%#x", uint32(automationError.Info.InvokeHRESULT)) }
+	if automationError.Info.SCODE != -2147352571 { t.Fatalf("EXCEPINFO scode=%#x", uint32(automationError.Info.SCODE)) }
+	if automationError.Info.ArgumentIndex != 4 || !automationError.Info.HasArgumentIndex {
+		t.Fatalf("puArgErr metadata=%#v", automationError.Info)
+	}
+	if automationError.Info.Description != "Argument conversion failed" ||
+		automationError.Info.Source != "Example.Dispatch" ||
+		automationError.Info.HelpFile != "example.chm" ||
+		automationError.Info.HelpContext != 73 {
+		t.Fatalf("EXCEPINFO metadata=%#v", automationError.Info)
+	}
+	mapped := MapError(invokeErr)
+	if mapped == nil || mapped.Number != 13 { t.Fatalf("mapped VBA error=%#v, want type mismatch (13)", mapped) }
+	if err := scope.Close(); err != nil { t.Fatalf("close Invoke scope: %v", err) }
+}
 
 func TestInvokeNativeAutomationDispatchHoldsScopeLeaseUntilSyscallReturns(t *testing.T) {
 	originalInvoke := nativeAutomationInvokeSyscallN
