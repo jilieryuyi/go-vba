@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"errors"
 	"path/filepath"
 	"sync"
 	"testing"
