@@ -43,3 +43,18 @@ which loop owns the exit and whether the enumerator advances past that point.
 
 GitHub Actions has repeatedly failed before runner allocation (zero workflow
 steps). No Go test pass is claimed until a runner executes the Go 1.23 suite.
+
+## Resume behavior for release failures
+
+A failed terminal `Close` is itself a resumable loop-boundary failure. The
+interpreter now saves a loop continuation that retries only `Close`; it does
+not re-evaluate the collection expression, call `VBAForEach` again, or replay
+the already completed loop body. `Resume Next` skips that cleanup error while
+the context retains the failed release callback for teardown.
+
+Regression coverage now includes both paths:
+- `Resume` retries the failed Close exactly once without replaying loop work.
+- `Resume Next` advances past the completed loop and leaves the failed Close
+  obligation for `EvaluationContext.Close`.
+- Transient `Next` errors verify the enumerator remains open across both
+  `Resume` and `Resume Next`, then closes exactly once after exhaustion.
