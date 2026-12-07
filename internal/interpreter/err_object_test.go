@@ -1601,7 +1601,7 @@ func TestErrRaiseUsesProjectIdentityOnlyWhenSourceIsOmitted(t *testing.T) {
 	for _, procedureName := range []string{
 		"RaiseWithoutSource", "RaiseWithEmptySource", "RaiseWithExplicitSource",
 	} {
-		if _, _, err := ctx.InvokePublicProcedure(procedureName, nil); err != nil {
+		if err := ctx.Execute(parseStatementsForContext(procedureName)); err != nil {
 			t.Fatalf("%s: %v", procedureName, err)
 		}
 	}
