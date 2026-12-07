@@ -77,6 +77,12 @@ func bindPlannedProcedureArguments(
 			return nil, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameters[position].Name)
 		}
 		parameter := parameters[position]
+		if _, omitted := argument.Value.(*ast.MissingExpression); omitted {
+			// A syntactic omission occupies the slot but is not a supplied value.
+			// The optional-binding phase below evaluates its declared default,
+			// or produces Missing for an Optional Variant without a default.
+			continue
+		}
 		bound, err := bindProcedureArgumentValue(caller, parameter, argument.Value, position+1)
 		if err != nil {
 			return nil, err
