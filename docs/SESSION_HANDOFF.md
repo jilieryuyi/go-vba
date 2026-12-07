@@ -5810,3 +5810,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This indicates the jobs did not reach an execution runner. It does not establish a source-code failure or test failure.
 - Diagnostic record commit: `20345d06`.
 - Next: keep verification explicitly open; investigate repository Actions/runner availability separately, and do not make code changes based solely on this infrastructure-level failure.
+
+
+## 2026-12-08 continuation — Multi-cell Begin snapshot Clone panic rollback
+
+- Added `internal/runtime/automation_owned_reference_begin_multicell_clone_panic_test.go`.
+- Test: `TestAutomationOwnedReferenceBeginMultiCellClonePanicReleasesEarlierSnapshotsInReverseOrder`.
+- Begin is called with cells in reverse identity order. Stable ordering clones A before B; A's snapshot succeeds, B's provider clone panics. The regression asserts A's partial snapshot is released, the original error-valued panic remains discoverable, and both source cell owners remain intact and closable after failed Begin.
+- Commits: test `e753a646`, plan `1d837340`.
+- No local Go toolchain execution. CI verification is pending; the repository's recent Actions runs have not allocated runners (empty steps and runner_id 0), so no test result is claimed.
+- Next: continue auditing Begin rollback when partial snapshot cleanup itself fails, including a Release panic on an earlier snapshot and preservation of source-cell retry ownership.
