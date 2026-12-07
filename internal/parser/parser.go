@@ -220,6 +220,25 @@ func (p *Parser) parseCallOrIndex(target ast.Expression) ast.Expression {
 				name = p.advance().Lexeme
 				p.advance()
 				p.advance()
+				// A named Optional argument may be explicitly omitted while
+				// later named arguments are still supplied: value:=, next:=x.
+				if p.peek().Kind == token.Comma || p.peek().Kind == token.RightParen {
+					missing := &ast.MissingExpression{NodeBase: ast.NodeBase{Span: p.peek().Span}}
+					arg := &ast.Argument{NodeBase: ast.NodeBase{Span: source.Span{Start: argStart, End: missing.GetSpan().End}}, Name: name, Value: missing}
+					args = append(args, arg)
+					indices = append(indices, missing)
+					if p.peek().Kind == token.Comma {
+						p.advance()
+						if p.peek().Kind == token.RightParen {
+							trailing := &ast.MissingExpression{NodeBase: ast.NodeBase{Span: p.peek().Span}}
+							args = append(args, &ast.Argument{NodeBase: ast.NodeBase{Span: trailing.Span}, Value: trailing})
+							indices = append(indices, trailing)
+							break
+						}
+						continue
+					}
+					break
+				}
 			}
 			value := p.parse(0)
 			if value == nil {
