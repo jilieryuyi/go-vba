@@ -755,6 +755,12 @@ func TestNativeDISPPARAMSOrdinaryByRefDetectsMutationSinceBuild(t *testing.T) {
 	if err := native.SyncByReferences(); err == nil || !strings.Contains(err.Error(), "conflict") {
 		t.Fatalf("SyncByReferences error = %v, want pre-Invoke snapshot conflict", err)
 	}
+	// A conflict is terminal for this Invoke. A second sync must report the
+	// same conflict rather than retrying against a fresh snapshot and
+	// overwriting the concurrent runtime value with stale native storage.
+	if err := native.SyncByReferences(); err == nil || !strings.Contains(err.Error(), "conflict") {
+		t.Fatalf("second SyncByReferences error = %v, want the original terminal conflict", err)
+	}
 	value, _, err := cell.Read()
 	if err != nil { t.Fatal(err) }
 	decoded, err := AutomationValueToVariant(value)
