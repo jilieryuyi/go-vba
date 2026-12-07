@@ -2068,10 +2068,12 @@ func TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError
 	}
 	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
 	beginErr := errors.New("begin initialization failed")
+	partialCloseErr := errors.New("partial transaction Close failed")
 	coordinator := &atomicHostTransactionCoordinator{
 		values: map[string]runtime.Variant{"cell-A1": runtime.Long(12)},
 		beginErr: beginErr,
 		returnTransactionOnBeginError: true,
+		closeErrs: []error{partialCloseErr, nil},
 	}
 	reference := &atomicHostTransactionReference{
 		coordinator: coordinator,
@@ -2087,8 +2089,20 @@ func TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError
 	if coordinator.beginCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
 		t.Fatalf("partial Begin lifecycle begin/rollback/close = %d/%d/%d, want 1/0/1", coordinator.beginCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
+	if !errors.Is(err, partialCloseErr) {
+		t.Fatalf("Begin error chain = %v, want partial-handle Close failure", err)
+	}
+	if len(evaluation.pendingTransactionCleanup) != 1 {
+		t.Fatalf("pending cleanup callbacks = %d, want 1", len(evaluation.pendingTransactionCleanup))
+	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 12 {
 		t.Fatalf("Host value = %d, want unchanged 12", got)
+	}
+	if closeErr := evaluation.Close(); closeErr != nil {
+		t.Fatalf("context Close should retry partial Begin handle cleanup: %v", closeErr)
+	}
+	if coordinator.closeCalls != 2 {
+		t.Fatalf("partial transaction Close calls = %d, want failed initial Close plus successful context retry", coordinator.closeCalls)
 	}
 }
 
