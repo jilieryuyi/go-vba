@@ -89,3 +89,11 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - After the active pass completes, the waiting retry observes the drained queue; the test also checks empty owner/resource-scope queues and idempotent subsequent cleanup.
 - Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_CELL_CONCURRENT_RETRY.md`.
 - Validation remains unconfirmed until GitHub Actions allocates runners and executes the Go test steps.
+
+## Latest transaction-state coverage — Commit versus Rollback
+
+- Added `internal/runtime/automation_owned_reference_commit_rollback_concurrency_test.go` (commit `85eee8ce`).
+- The test pauses Commit after publication while the superseded owner's external Release callback is blocked. A concurrent Rollback must promptly reject the terminal transaction without duplicating cleanup or undoing the published value.
+- It also verifies that the committed value/version remain visible during cleanup and after the retained cleanup obligation is retried.
+- Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_COMMIT_ROLLBACK_CONCURRENCY.md`.
+- Validation remains unconfirmed pending a runner-backed Go test execution.
