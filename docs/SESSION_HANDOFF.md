@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — TypeLib parameter DISPID convention verified
+
+- Checked Microsoft's `ITypeInfo::GetIDsOfNames` documentation: parameter DISPIDs are zero-based formal argument ordinals (0 for the first parameter, 1 for the second, etc.). Checked MS-OAUT `ITypeInfo::GetNames`: dispinterface parameter-name lists omit `[lcid]` and `[retval]` entries. Thus `ResolveNativeAutomationEventInterfaces` assigning `int32(len(event.Parameters))` after those exclusions is correct; no ordinal algorithm change is needed.
+- Hardened `NativeAutomationEventCall.AutomationArguments` to reject duplicate DISPID values in its parameter metadata before mapping caller arguments. Previously the first matching parameter silently won, which could leave an ambiguous formal argument frame.
+- Added `TestNativeAutomationEventCallRejectsDuplicateParameterMetadataDISPIDs`; the existing resolver fixture already checks visible parameter DISPIDs `[0, 1]` after excluding LCID/retval.
+- Commits: guard `52755b24`, resolver comment `fd42b673`, regression `398f3d3e`, devlog `b97b334b`, README index `1e4669c5`.
+- References: https://learn.microsoft.com/en-us/windows/win32/api/oaidl/nf-oaidl-itypeinfo-getidsofnames and https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-oaut/78533af1-f186-40f7-8b3d-c65ba9c6ee3c.
+- No Go compiler/test command was executed. The changes are committed but unverified; run focused Windows runtime/TypeLib tests and full Linux/Windows suites on a functioning runner.
+- Next: add TypeLib resolver coverage for optional/default argument holes and inherited source-interface members; inspect real Office source-interface metadata fixtures for selection/inheritance behavior without altering the documented parameter ordinal rule.
+
+---
+
 ## 2026-12-07 continuation — event argument binding validation
 
 - Added `TestWithEventsAutomationArgumentBindingFailureUpdatesErrWithoutWriteBack` in `internal/interpreter/automation_events_test.go`: a non-numeric string supplied for a ByRef LONG event parameter fails conversion before the VBA handler body; the host reference remains unchanged and the EvaluationContext retains `Err.Number` / `Err.Description`.
