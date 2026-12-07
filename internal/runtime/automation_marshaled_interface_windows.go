@@ -45,20 +45,29 @@ type NativeAutomationMarshaledInterface struct {
 // MarshalDispatchReference marshals a separately AddRef'd IDispatch pointer
 // from this apartment. The temporary AddRef is released before Do returns;
 // the marshaling stream owns the transport obligation thereafter.
-func marshalNativeAutomationDispatchReference(reference *NativeAutomationDispatchReference) (lease *NativeAutomationMarshaledInterface, err error) {
+func marshalNativeAutomationDispatchReference(reference *NativeAutomationDispatchReference) (*NativeAutomationMarshaledInterface, error) {
 	if reference == nil { return nil, errors.New("nil IDispatch reference") }
 	pointer, err := reference.AddRefPointer()
 	if err != nil { return nil, err }
-	defer func() { err = errors.Join(err, releaseNativeAutomationInterface(pointer)) }()
 	var stream uintptr
 	hr := nativeCOMMarshalCall(uintptr(unsafe.Pointer(&nativeCOMIIDDispatch)), pointer, uintptr(unsafe.Pointer(&stream)))
 	runtime.KeepAlive(reference)
+	marshalErr := error(nil)
 	if int32(uint32(hr)) < 0 {
-		marshalErr := fmt.Errorf("CoMarshalInterThreadInterfaceInStream failed: HRESULT %#x", uint32(hr))
-		if stream != 0 { marshalErr = errors.Join(marshalErr, releaseNativeAutomationInterface(stream)) }
-		return nil, marshalErr
+		marshalErr = fmt.Errorf("CoMarshalInterThreadInterfaceInStream failed: HRESULT %#x", uint32(hr))
+	} else if stream == 0 {
+		marshalErr = errors.New("CoMarshalInterThreadInterfaceInStream succeeded with NULL IStream")
 	}
-	if stream == 0 { return nil, errors.New("CoMarshalInterThreadInterfaceInStream succeeded with NULL IStream") }
+	temporaryReleaseErr := releaseNativeAutomationInterface(pointer)
+	if marshalErr != nil {
+		if stream != 0 { marshalErr = errors.Join(marshalErr, releaseNativeAutomationInterface(stream)) }
+		return nil, errors.Join(marshalErr, temporaryReleaseErr)
+	}
+	if temporaryReleaseErr != nil {
+		// Do not strand a successfully-created stream when the temporary
+		// AddRef could not be discharged.
+		return nil, errors.Join(temporaryReleaseErr, releaseNativeAutomationInterface(stream))
+	}
 	return &NativeAutomationMarshaledInterface{stream: stream}, nil
 }
 
