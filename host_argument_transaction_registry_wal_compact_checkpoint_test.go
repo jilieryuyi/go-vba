@@ -642,3 +642,85 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointDirectorySyncFailure
 		t.Fatalf("reopened Entries = %v, want history unavailable after compact snapshot publication", err)
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointConverge(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-append-mixed-concurrency.wal")
+	first, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	second, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+
+	first.compactCheckpointEnabled = true
+	second.compactCheckpointEnabled = true
+
+	const writesPerInstance = 12
+	start := make(chan struct{})
+	errs := make(chan error, writesPerInstance*2+8)
+	var wg sync.WaitGroup
+
+	appendRecords := func(wal *HostArgumentTransactionRegistryWAL, prefix string) {
+		defer wg.Done()
+		<-start
+		for i := 0; i < writesPerInstance; i++ {
+			record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, fmt.Sprintf("%s-%02d", prefix, i))
+			if _, err := wal.Append(record); err != nil {
+				errs <- fmt.Errorf("%s append %d: %w", prefix, i, err)
+				return
+			}
+		}
+	}
+
+	wg.Add(2)
+	go appendRecords(first, "mixed-first")
+	go appendRecords(second, "mixed-second")
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		<-start
+		for i := 0; i < 8; i++ {
+			if _, err := first.CompactCheckpoint(); err != nil {
+				errs <- fmt.Errorf("compact checkpoint %d: %w", i, err)
+				return
+			}
+		}
+	}()
+
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+
+	current, err := first.CurrentRecords()
+	if err != nil {
+		t.Fatalf("read current records after mixed concurrency: %v", err)
+	}
+	if len(current) != writesPerInstance*2 {
+		t.Fatalf("current record count = %d, want %d", len(current), writesPerInstance*2)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after mixed append/compact concurrency: %v", err)
+	}
+	defer reopened.Close()
+	recovered, err := reopened.CurrentRecords()
+	if err != nil {
+		t.Fatalf("read recovered records: %v", err)
+	}
+	if len(recovered) != writesPerInstance*2 {
+		t.Fatalf("recovered record count = %d, want %d", len(recovered), writesPerInstance*2)
+	}
+	if sequence, err := reopened.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "mixed-after-reopen")); err != nil || sequence != writesPerInstance*2+1 {
+		t.Fatalf("append after mixed recovery: sequence=%d err=%v, want %d", sequence, err, writesPerInstance*2+1)
+	}
+}
