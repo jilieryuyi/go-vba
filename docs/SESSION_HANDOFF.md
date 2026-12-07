@@ -4628,3 +4628,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: File snapshot regression `ca63c349`; conformance suite `c3e753f6`; import normalization `23f85ae9`; corrected CAS conflict assertion `b5dafbc5`.
 - Latest queried Actions run `47729789816` completed as failure for both Go 1.23 test and Windows native Automation jobs. GitHub returned `steps:null` and null log URLs; attempts to fetch job logs returned an expired/missing blob. Thus no evidence that test steps executed, and no local Go toolchain test result is available. Do not label these failures as code regressions or claim tests passed.
 - Next: inspect workflow configuration and runner availability; where feasible run `gofmt`, `go test ./...`, and `go test -race ./...` in a real checkout. Then extend conformance to monotonic CommitDecided/Unknown behavior and add crash/reopen tests for each durable backend. Do not claim cross-process safety for File/WAL registries; both currently document process-local coordination only.
+
+
+## 2026-12-07 continuation — shared conformance suite finalization
+
+- Finalized and gofmt-normalized the new shared `TestHostArgumentTransactionRegistryConformance` source. It runs the same Reserve/fingerprint/CAS/Unknown/Aborted/idempotency/read-back contract against Memory, File, and WAL registries.
+- Corrected the stale compare-and-swap test to use a valid CommitDecided -> Committed transition with an expected state that does not match the current Prepared record. This ensures the test specifically exercises CAS conflict without accidentally advancing the state.
+- Formatted the File snapshot regression test and normalized imports. Commits: `a5439ba3` (conformance formatting), `e5ce9d01` (snapshot test formatting), `d38e1f96` (CAS assertion correction).
+- CI workflow `.github/workflows/ci.yml` confirms the Linux job runs gofmt, `go test -cover`, `go test -race`, and `go vet`; Windows runs gofmt, tests, and vet. The latest run inspected before these final commits (`47729789816`) exposed no step summaries/logs or artifacts; job log download returned a missing/expired blob. No local repository checkout was available for running Go commands, so formatting/compile/test status remains unverified despite formatting the newly added suite source.
