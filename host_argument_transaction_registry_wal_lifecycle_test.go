@@ -7,6 +7,7 @@ import (
 	"hash/crc32"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
 )
@@ -133,7 +134,7 @@ func TestHostArgumentTransactionRegistryWALFailedRefreshCannotReusePartialState(
 	if err := refresh(); err != nil {
 		t.Fatalf("refresh after restoring prior disk generation: %v", err)
 	}
-	if len(wal.entries) != 1 || wal.entries[0].Sequence != 1 || wal.entries[0].Record != first {
+	if len(wal.entries) != 1 || wal.entries[0].Sequence != 1 || !reflect.DeepEqual(wal.entries[0].Record, first) {
 		t.Fatalf("entries after failed refresh = %+v, want only original sequence 1", wal.entries)
 	}
 }
