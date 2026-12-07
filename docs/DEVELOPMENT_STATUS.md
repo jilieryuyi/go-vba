@@ -15440,3 +15440,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test commit: `5ac78d6f6875650428c3b85eeead77dc61961dfc`; devlog commit: pending.
 - Runtime verification is pending; no Windows workflow result was returned for this commit. Do not claim compilation or test success.
 - Next: test HRESULT-only and WCode-only metadata, BSTR allocation failure behavior, and ensure partially allocated EXCEPINFO BSTRs are not leaked if a later allocation fails. Then continue native TypeLib import coverage for parameter defaults and event metadata.
+
+
+## 2026-12-07 continuation — atomic EXCEPINFO BSTR allocation
+
+- Changed `nativeEventSetExceptionInfoFromError` to stage Source/HelpFile/Description BSTR allocations before transferring them to EXCEPINFO. A partial failure frees every staged BSTR, clears all BSTR fields, sets SCODE to `E_OUTOFMEMORY`, and returns that HRESULT.
+- `nativeEventInvoke` now propagates the EXCEPINFO export HRESULT rather than unconditionally returning generic `E_FAIL` when error metadata allocation fails.
+- Added deterministic allocation/free seams and Windows/amd64 regression `TestNativeAutomationEventExceptionInfoRollsBackPartialBSTRAllocation`.
+- Implementation commits: `21acf9d4`, `34946f36`; test commit: `0de02af1`; devlog commit: pending.
+- Verification is pending; no Windows CI execution result is available. The focused test and full Windows suite must run before marking this complete.
+- Next: cover failure at each of the three allocation positions and nil/empty metadata behavior; then implement native TypeLib parameter default extraction with correct `PARAMDESCEX`/VARIANT cleanup.
