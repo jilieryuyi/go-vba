@@ -118,10 +118,23 @@ func parseNativeAutomationEventIID(value string) (NativeAutomationInterfaceID, e
 func nativeAutomationEventDefault(value any) (Variant, error) {
 	switch item := value.(type) {
 	case typelib.AutomationValue:
-		if err := item.Validate(); err != nil {
-			return Variant{}, fmt.Errorf("invalid Automation default: %w", err)
-		}
-		switch item.Kind {
+		return nativeAutomationValueDefault(item)
+	case *typelib.AutomationValue:
+		if item == nil { return Variant{}, fmt.Errorf("nil Automation default pointer") }
+		return nativeAutomationValueDefault(*item)
+	default:
+		return nativeAutomationEventDefaultScalar(value)
+	}
+}
+
+func nativeAutomationValueDefault(item typelib.AutomationValue) (Variant, error) {
+	if err := item.Validate(); err != nil {
+		return Variant{}, fmt.Errorf("invalid Automation default: %w", err)
+	}
+	if item.ByRef {
+		return Variant{}, fmt.Errorf("Automation default cannot be VT_BYREF")
+	}
+	switch item.Kind {
 		case typelib.VariantEmpty:
 			return Empty(), nil
 		case typelib.VariantNull:
@@ -195,6 +208,8 @@ func nativeAutomationEventDefault(value any) (Variant, error) {
 		default:
 			return Variant{}, fmt.Errorf("unsupported Automation default kind %q", item.Kind)
 		}
+func nativeAutomationEventDefaultScalar(value any) (Variant, error) {
+	switch item := value.(type) {
 	case nil: return Empty(), nil
 	case bool: return Boolean(item), nil
 	case int:
