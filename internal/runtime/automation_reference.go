@@ -384,9 +384,23 @@ func (err *AutomationReferenceCallbackPanicError) Error() string {
 		return "AutomationReference callback panicked"
 	}
 	if err.Operation == "" {
-		return fmt.Sprintf("AutomationReference callback panicked: %v", err.Value)
+		return fmt.Sprintf("AutomationReference callback panicked: %s", describeAutomationPanicValue(err.Value))
 	}
-	return fmt.Sprintf("%s panicked: %v", err.Operation, err.Value)
+	return fmt.Sprintf("%s panicked: %s", err.Operation, describeAutomationPanicValue(err.Value))
+}
+
+// describeAutomationPanicValue prevents a hostile Stringer or error payload
+// from causing a second panic while the original callback panic is reported.
+func describeAutomationPanicValue(value any) (description string) {
+	completed := false
+	defer func() {
+		if !completed {
+			description = fmt.Sprintf("<panic payload of type %T; formatting panicked>", value)
+		}
+	}()
+	description = fmt.Sprintf("%v", value)
+	completed = true
+	return description
 }
 
 func (err *AutomationReferenceCallbackPanicError) Unwrap() error {
