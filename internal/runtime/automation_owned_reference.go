@@ -282,6 +282,25 @@ func (err *AutomationOwnedReferenceCommitCleanupError) Unwrap() error {
 	return err.Err
 }
 
+// AutomationOwnedReferenceStageCleanupError means a StageBatch replacement
+// was installed atomically in the transaction, but releasing superseded
+// private staged values failed. The new batch remains staged.
+type AutomationOwnedReferenceStageCleanupError struct {
+	Err error
+}
+
+func (err *AutomationOwnedReferenceStageCleanupError) Error() string {
+	if err == nil || err.Err == nil {
+		return "Automation reference batch staged with cleanup failure"
+	}
+	return fmt.Sprintf("Automation reference batch staged; cleanup failed: %v", err.Err)
+}
+
+func (err *AutomationOwnedReferenceStageCleanupError) Unwrap() error {
+	if err == nil { return nil }
+	return err.Err
+}
+
 // AutomationOwnedReferenceTransaction stages independent owned snapshots and
 // transfers staged owners into cells only after every version check succeeds.
 type AutomationOwnedReferenceTransaction struct {
@@ -443,32 +462,21 @@ func (tx *AutomationOwnedReferenceTransaction) retainPending(owner *AutomationOw
 	tx.mu.Unlock()
 }
 
-// AutomationOwnedReferenceStageCleanupError means a StageBatch replacement
-// was installed atomically in the transaction, but releasing superseded
-// private staged values failed. The new batch remains staged.
-type AutomationOwnedReferenceStageCleanupError struct {
-	Err error
-}
-
-func (err *AutomationOwnedReferenceStageCleanupError) Error() string {
-	if err == nil || err.Err == nil {
-		return "Automation reference batch staged with cleanup failure"
-	}
-	return fmt.Sprintf("Automation reference batch staged; cleanup failed: %v", err.Err)
-}
-
-func (err *AutomationOwnedReferenceStageCleanupError) Unwrap() error {
-	if err == nil { return nil }
-	return err.Err
-}
-
 // StageBatch clones and validates every replacement before changing the
 // transaction's staged set. A failed clone, membership check, or declared-type
 // check leaves every prior staged value untouched. Repeated aliases must be
 // represented by one map entry; a cell can only have one final ByRef value.
+// Even an empty batch observes the transaction's terminal state.
 func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*AutomationOwnedReferenceCell]AutomationValue) error {
 	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
-	if len(values) == 0 { return nil }
+	if len(values) == 0 {
+		tx.mu.Lock()
+		defer tx.mu.Unlock()
+		if tx.closed {
+			return fmt.Errorf("owned Automation transaction is closed")
+		}
+		return nil
+	}
 
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(values))
 	for cell := range values {
