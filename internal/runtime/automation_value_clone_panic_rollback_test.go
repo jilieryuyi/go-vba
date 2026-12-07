@@ -2,7 +2,10 @@ package runtime
 
 import (
 	"errors"
+	"os"
+	"os/exec"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -324,20 +327,45 @@ func TestCloneOwnedAutomationValuePreservesNonErrorPanicPayloadAndRollbackRetry(
 }
 
 func TestCloneOwnedAutomationValueConvertsPanicNilToTypedError(t *testing.T) {
-	value := AutomationValue{
-		VARTYPE: AutomationVTUnknown,
-		Value: &panicCloneAutomationReference{
-			state: &panicCloneAutomationReferenceState{},
-			panicEnabled: true,
-			panicPayload: nil,
-		},
+	const helperEnv = "GOVBA_PANICNIL_HELPER"
+	if os.Getenv(helperEnv) == "1" {
+		value := AutomationValue{
+			VARTYPE: AutomationVTUnknown,
+			Value: &panicCloneAutomationReference{
+				state: &panicCloneAutomationReferenceState{},
+				panicEnabled: true,
+				panicPayload: nil,
+			},
+		}
+		_, err := CloneOwnedAutomationValue(value)
+		if err == nil {
+			t.Fatal("panic(nil) must be converted to a typed clone error")
+		}
+		var panicErr *AutomationPanicError
+		if !errors.As(err, &panicErr) {
+			t.Fatalf("panic(nil) error %T does not expose AutomationPanicError: %v", err, err)
+		}
+		if panicErr.Value != nil {
+			t.Fatalf("GODEBUG=panicnil=1 should expose a nil panic payload, got %#v", panicErr.Value)
+		}
+		return
 	}
-	_, err := CloneOwnedAutomationValue(value)
-	if err == nil {
-		t.Fatal("panic(nil) must be converted to a typed clone error")
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCloneOwnedAutomationValueConvertsPanicNilToTypedError$")
+	env := os.Environ()
+	found := false
+	for i, entry := range env {
+		if strings.HasPrefix(entry, "GODEBUG=") {
+			env[i] = "GODEBUG=panicnil=1"
+			found = true
+			break
+		}
 	}
-	var panicErr *AutomationPanicError
-	if !errors.As(err, &panicErr) {
-		t.Fatalf("panic(nil) error %T does not expose AutomationPanicError: %v", err, err)
+	if !found {
+		env = append(env, "GODEBUG=panicnil=1")
+	}
+	cmd.Env = append(env, helperEnv+"=1")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("panicnil compatibility subprocess failed: %v\n%s", err, output)
 	}
 }
