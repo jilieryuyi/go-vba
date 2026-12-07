@@ -516,3 +516,74 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointTruncateFailureRecov
 		t.Fatalf("Entries after compact snapshot recovery = %v, want history unavailable", err)
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALCompactValidatesHistoryBeforeRepairingIncompleteTail(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-invalid-before-tail.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-invalid-before-tail")
+	if _, err := wal.Append(prepared); err != nil {
+		t.Fatal(err)
+	}
+	wal.compactCheckpointEnabled = true
+	if _, err := wal.CompactCheckpoint(); err != nil {
+		t.Fatal(err)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	committedResolution := prepared.Resolution
+	committedResolution.State = HostArgumentTransactionResolutionCommitted
+	committedResolution.CommitDecisionRecorded = true
+	committed, err := NewHostArgumentTransactionRegistryRecord(prepared.DomainIdentity, committedResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(hostArgumentTransactionRegistryWALEvent{
+		Version: hostArgumentTransactionRegistryWALVersion,
+		Sequence: 2,
+		Record: committed,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var header [4]byte
+	binary.BigEndian.PutUint32(header[:], uint32(len(payload)))
+	var checksum [4]byte
+	binary.BigEndian.PutUint32(checksum[:], crc32.ChecksumIEEE(payload))
+	frame := append([]byte{}, header[:]...)
+	frame = append(frame, payload...)
+	frame = append(frame, checksum[:]...)
+	frame = append(frame, 0, 0)
+
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Write(frame); err != nil {
+		_ = file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := OpenHostArgumentTransactionRegistryWAL(path); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("open invalid compact history with incomplete tail error = %v, want WAL corruption", err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) {
+		t.Fatal("compact recovery modified WAL before validating complete history")
+	}
+}
