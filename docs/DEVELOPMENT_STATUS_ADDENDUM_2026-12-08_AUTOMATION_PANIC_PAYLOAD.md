@@ -187,3 +187,7 @@ Validation follow-up commits: `9dc0d94af7390494b9e3f5d6ecbbd5bf356de2ba`, `fc3c0
 - [x] Added interpreter-level safe panic diagnostics for Host callbacks and cleanup callbacks.
 - [x] Added completion-flag panic detection for context cleanup, Host identity callbacks, and adapter write-back, including `GODEBUG=panicnil=1` coverage.
 - [ ] Run interpreter and full repository test suites on an allocated runner.
+
+- [x] Added completion-flag panic containment to shared interpreter object-reference AddRef/Release boundaries, including `panic(nil)`.
+- [x] Added subprocess regression coverage under `GODEBUG=panicnil=1` for both object-reference callback directions.
+- [ ] Run gofmt, focused interpreter tests, full repository tests, race detector, vet, and Windows native Automation tests on an allocated runner.
