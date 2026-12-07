@@ -1,0 +1,95 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"encoding/binary"
+	"errors"
+	"reflect"
+	"testing"
+	"unsafe"
+)
+
+func TestNativeAutomationEventSinkQueryInterfaceAndReferenceCount(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	pointer := sink.Pointer()
+	if pointer == 0 { t.Fatal("sink returned NULL pointer") }
+	iid := nativeCOMIIDDispatch
+	var queried uintptr
+	if hr := nativeEventQueryInterface(pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&queried))); hr != nativeCOMSOK {
+		t.Fatalf("QueryInterface HRESULT=%#x", hr)
+	}
+	if queried != pointer { t.Fatalf("queried pointer=%#x want=%#x", queried, pointer) }
+	if got := nativeEventAddRef(pointer); got != 3 { t.Fatalf("AddRef count=%d want=3", got) }
+	if got := nativeEventRelease(pointer); got != 2 { t.Fatalf("Release count=%d want=2", got) }
+	if err := sink.Close(); err != nil { t.Fatal(err) }
+	if got := nativeEventRelease(pointer); got != 0 { t.Fatalf("final Release count=%d want=0", got) }
+	if sink.Pointer() != 0 { t.Fatal("closed sink still exposes pointer") }
+}
+
+func TestNativeAutomationEventSinkInvokeSnapshotsReversedScalarAndBSTRArguments(t *testing.T) {
+	var got NativeAutomationEventCall
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		got = call
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	var first, second nativeVARIANTARGLayout
+	first.vt = uint16(AutomationVTI4)
+	binary.LittleEndian.PutUint32(first.unionBytes()[:4], 42)
+	second.vt = uint16(AutomationVTBSTR)
+	// BSTRs are length-prefixed UTF-16. Use the public allocator and keep it
+	// alive until Invoke has copied the counted payload.
+	bstr, err := AllocNativeAutomationBSTR(AutomationBSTR{Units: []uint16{'o','k'}})
+	if err != nil { t.Fatal(err) }
+	defer bstr.Close()
+	binary.LittleEndian.PutUint64(second.unionBytes()[:8], uint64(bstr.Pointer()))
+	args := []nativeVARIANTARGLayout{first, second}
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&args[0])), ArgCount: 2}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventInvoke(sink.Pointer(), 17, uintptr(unsafe.Pointer(&nullIID)), 1033, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
+	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x", hr) }
+	if got.DISPID != 17 || got.LCID != 1033 || got.Flags != 1 { t.Fatalf("event metadata=%+v", got) }
+	if len(got.Arguments) != 2 { t.Fatalf("argument count=%d want=2", len(got.Arguments)) }
+	// COM rgvarg is reversed: the second native slot becomes formal arg zero.
+	if got.Arguments[0].VARTYPE != AutomationVTBSTR || !reflect.DeepEqual(got.Arguments[0].String.Units, []uint16{'o','k'}) {
+		t.Fatalf("first formal argument=%+v", got.Arguments[0])
+	}
+	if got.Arguments[1].VARTYPE != AutomationVTI4 || binary.LittleEndian.Uint32(got.Arguments[1].Scalar[:4]) != 42 {
+		t.Fatalf("second formal argument=%+v", got.Arguments[1])
+	}
+}
+
+func TestNativeAutomationEventSinkRejectsUnsafeObjectArgument(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		t.Fatal("handler called for unsupported object argument")
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	var argument nativeVARIANTARGLayout
+	argument.vt = uint16(AutomationVTDispatch)
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&argument)), ArgCount: 1}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventInvoke(sink.Pointer(), 3, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
+	if hr != nativeCOMDispETypeMismatch { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMDispETypeMismatch) }
+}
+
+func TestNativeAutomationEventSinkHandlerErrorAndPanicBecomeHRESULT(t *testing.T) {
+	failure := errors.New("handler failure")
+	for name, handler := range map[string]NativeAutomationEventHandler{
+		"error": func(NativeAutomationEventCall) error { return failure },
+		"panic": func(NativeAutomationEventCall) error { panic("handler panic") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			sink, err := NewNativeAutomationEventSink(handler)
+			if err != nil { t.Fatal(err) }
+			defer sink.Close()
+			nullIID := nativeCOMGUID{}
+			hr := nativeEventInvoke(sink.Pointer(), 1, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, 0, 0)
+			if hr != nativeCOMEFail { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMEFail) }
+		})
+	}
+}
