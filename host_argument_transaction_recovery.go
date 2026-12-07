@@ -93,6 +93,9 @@ func validateHostArgumentTransactionResolution(
 	requestFingerprint string,
 	resolution HostArgumentTransactionResolution,
 ) error {
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+		return err
+	}
 	if resolution.OperationID != operationID || resolution.Fingerprint != requestFingerprint {
 		return fmt.Errorf("%w: recovery returned a resolution for a different operation", ErrInvalidHostArgumentTransaction)
 	}
