@@ -1,3 +1,13 @@
+## Latest continuation — incompatible COM interface ByRef aliases
+
+- Added `TestBuildNativeDISPPARAMSRejectsAliasedUnknownAndDispatchByRef`, covering both argument orders when the same caller reference is declared as VT_UNKNOWN and VT_DISPATCH.
+- The builder must reject this incompatible typed alias instead of merging unlike interface-pointer cells. A partially built resource scope is also closed in the test.
+- Test commit: `86c7950526a7b1aebf848ff9eedc1ba4648472f4`; devlog: `docs/DEVLOG_2026-12-08_BYREF_INTERFACE_ALIAS_TYPE_GUARD.md`.
+- No Windows/amd64 test command was run; execution remains unverified.
+- Next: add a positive same-type VT_UNKNOWN alias test proving one native cell and one caller writeback, then mirror it for VT_DISPATCH.
+
+---
+
 ## Latest continuation — retry pending IUnknown ByRef Release
 
 - Added `TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure`. It forces caller writeback failure, injects a panic in pending IUnknown Release, checks pending ownership and native storage remain retryable, then retries through the resource scope.
