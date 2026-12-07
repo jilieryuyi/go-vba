@@ -1107,3 +1107,46 @@ func TestAutomationOwnedReferenceCellRetryCleanupCanReenterSameCell(t *testing.T
 	if !resource.isDone() { t.Fatal("resource was not discharged") }
 	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceCellCloseDrainsReentrantCloseWork(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/cell/close-reentrant", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+
+	callbackCalls := 0
+	scope := &AutomationResourceScope{}
+	resource, err := scope.Own(func() error {
+		callbackCalls++
+		if callbackCalls == 1 {
+			return cell.Close()
+		}
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	owner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)},
+		cleanup: scope,
+		resources: []*AutomationResource{resource},
+	}
+	cell.mu.Lock()
+	cell.pending = append(cell.pending, owner)
+	cell.mu.Unlock()
+
+	if err := cell.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	cell.mu.Lock()
+	closed := cell.closed
+	current := cell.owner
+	pending := len(cell.pending)
+	pendingScopes := len(cell.pendingCleanup)
+	cell.mu.Unlock()
+	if !closed { t.Fatal("reentrant Close did not close the cell") }
+	if current != nil { t.Fatal("reentrant Close left the current owner attached") }
+	if pending != 0 || pendingScopes != 0 {
+		t.Fatalf("cleanup obligations remain: owners=%d scopes=%d", pending, pendingScopes)
+	}
+	if callbackCalls != 1 { t.Fatalf("release callback calls = %d, want 1", callbackCalls) }
+	if !resource.isDone() { t.Fatal("reentrant resource was not discharged") }
+	if err := cell.Close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
+}
