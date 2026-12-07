@@ -217,7 +217,7 @@ func TestNativeAutomationEventSinkReportsArgumentErrorIndex(t *testing.T) {
 }
 
 func TestNativeAutomationEventSinkResolvesNamesCaseInsensitively(t *testing.T) {
-	sink, err := NewNativeAutomationEventSinkWithNameIDs(NativeAutomationInterfaceID{}, func(NativeAutomationEventCall) error { return nil }, map[string]int32{
+	sink, err := NewNativeAutomationEventSinkWithNameIDs(NativeAutomationInterfaceID{Data1: 0xAABBCCDD, Data2: 0x1234, Data3: 0x5678, Data4: [8]byte{1,2,3,4,5,6,7,8}}, func(NativeAutomationEventCall) error { return nil }, map[string]int32{
 		"Workbook_Open": 17,
 		"Cancel": 1,
 	})
