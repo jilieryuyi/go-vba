@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — transaction Stage terminal races
+
+- Added `TestAutomationOwnedReferenceStageBatchConcurrentCommitRejectsLateBatch`: Commit completes while a StageBatch candidate Clone callback is blocked; when Clone resumes, StageBatch must reject the candidate and must not resurrect staged state.
+- Added `TestAutomationOwnedReferenceStageConcurrentTerminalRejectsLateCandidate`: table-driven coverage for Stage racing with both Commit and Rollback.
+- Existing `TestAutomationOwnedReferenceStageBatchConcurrentRollbackRejectsLateBatch` covers the matching batch/Rollback path.
+- Tests assert no deadlock behind external Clone callbacks, no published staged entries, no leaked pending owners after successful candidate cleanup, and unchanged cell values/versions.
+- Commits: `52435c5a2dbb7f6c547be61240e02d2360c8b0f9` and `2f8a873fa39a2b3016ddb88ddb01b7977489e2f6`.
+- CI run `47757291033` (head `2f8a873f`) and run `47757245108` (head `52435c5a`) both failed before runner assignment on Linux and Windows (`runner_id=0`, `steps=[]`). No Go command ran; no test pass is claimed.
+- Next: inspect terminal-operation interleavings (Commit vs Rollback), then harden transaction pending-cleanup retry serialization without holding locks across reentrant Release callbacks.
+
+---
+
 ## 2026-12-07 continuation — StageBatch concurrent Rollback
 
 - Added `TestAutomationOwnedReferenceStageBatchConcurrentRollbackRejectsLateBatch`: pause candidate Clone, Rollback the transaction while cloning is outside tx.mu, then resume cloning and verify the late batch is rejected and its candidate is cleaned without publishing staged entries.
