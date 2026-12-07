@@ -59,6 +59,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | Document | Purpose |
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
+| [Err.Erl nested procedure propagation](docs/DEVLOG_2026-12-08_ERR_ERL_NESTED_PROCEDURE_PROPAGATION.md) | Preserve the original failing callee line at a caller handler |
 | [Err.Source project identity fallback](docs/DEVLOG_2026-12-08_ERR_SOURCE_PROJECT_IDENTITY_FALLBACK.md) | Distinguish omitted Source from explicit empty Source |
 | [Host Commit after GoTo handler recovery](docs/DEVLOG_2026-12-08_HOST_GOTO_HANDLER_SUCCESSFUL_COMMIT.md) | Commit ByRef after VBA handles a runtime error |
 | [Host Commit failure outside VBA handler](docs/DEVLOG_2026-12-08_HOST_COMMIT_FAILURE_OUTSIDE_VBA_HANDLER.md) | Keep post-procedure Host Commit errors visible |
