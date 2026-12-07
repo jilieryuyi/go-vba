@@ -120,3 +120,22 @@ func TestSelectCaseElseMustBeUniqueAndFinal(t *testing.T) {
 	}
 }
 
+
+func TestSelectCaseTrailingCommaReportsDiagnosticAndPreservesClause(t *testing.T) {
+	input := "Select Case score\nCase 1,\n result = 1\nCase Else\n result = 0\nEnd Select"
+	statements, diagnostics := parseSelectSource(t, input)
+	if len(statements) != 1 || diagnostics == 0 {
+		t.Fatalf("statements=%#v diagnostics=%d, want recovered Select and a diagnostic", statements, diagnostics)
+	}
+	selectStmt, ok := statements[0].(*ast.SelectStatement)
+	if !ok || len(selectStmt.Cases) != 2 || len(selectStmt.Cases[0].Tests) != 1 || !selectStmt.Cases[1].IsElse {
+		t.Fatalf("unexpected recovered Select AST: %#v", statements[0])
+	}
+}
+
+func TestSelectCaseEmptyCommaItemReportsDiagnostic(t *testing.T) {
+	statements, diagnostics := parseSelectSource(t, "Select Case score\nCase 1,,2\n result = 1\nEnd Select")
+	if len(statements) != 1 || diagnostics == 0 {
+		t.Fatalf("statements=%#v diagnostics=%d, want diagnostic for empty Case item", statements, diagnostics)
+	}
+}
