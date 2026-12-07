@@ -5201,3 +5201,11 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Assert the deferred lease release runs during panic unwinding and leaves `ActiveUses == 0`.
 - [x] Close the same scope after recovery and assert all temporary Invoke resources are released and `CleanupComplete == true`.
 - [ ] Run the Windows/amd64 focused Invoke tests, full Windows Automation suite, Go tests, race detector, and vet on an allocated runner.
+
+
+## 2026-12-08 continuation — Invoke panic cleanup exact-once assertion
+
+- [x] Strengthen the native Invoke panic regression to count native result VARIANT clearing.
+- [x] Assert the pending result VARIANT is cleared exactly once after panic unwinding and scope close.
+- [x] Assert a repeated scope Close does not invoke native VARIANT cleanup again.
+- [ ] Run Windows/amd64 focused Invoke tests and the full Go/Windows Automation suites on an allocated runner.
