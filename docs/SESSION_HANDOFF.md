@@ -1,3 +1,13 @@
+## Latest continuation — StageBatch atomicity and cleanup ordering
+
+- Added `TestAutomationOwnedReferenceTransactionStageBatchReleasesReplacedOwnersInReverseCellOrder`: two-cell replacement verifies reverse stable cell cleanup order.
+- Added `TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic`: incompatible declared type must not partially replace the staged set; already-cloned candidates are cleaned.
+- Commits: `8b8f5772`, `648e6802`; devlog: `docs/DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md`.
+- No gofmt or tests have been run; all new regressions remain unverified.
+- Next: cover StageBatch cleanup callback re-entry and retryable failure, then validate on a working Go runner.
+
+---
+
 ## Latest continuation — transaction cleanup retry and terminal arbitration
 
 - Extended `internal/runtime/automation_owned_reference_transaction_cleanup_test.go` with `TestAutomationOwnedReferenceTransactionReentrantStageReleaseFailureIsRetryable`: a Stage rejected after Commit is retained; first Release fails, second RetryCleanup succeeds, and exactly two Release attempts are expected.
