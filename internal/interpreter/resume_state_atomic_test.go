@@ -45,7 +45,7 @@ func TestInvalidResumeLabelPreservesPendingRecoveryState(t *testing.T) {
 		t.Fatal("invalid Resume label consumed the suspended GoSub return frame")
 	}
 	if len(ctx.resumeState.withStack) != 1 {
-		 t.Fatal("invalid Resume label consumed the saved With receiver stack")
+		t.Fatal("invalid Resume label consumed the saved With receiver stack")
 	}
 }
 
