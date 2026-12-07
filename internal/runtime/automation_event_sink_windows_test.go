@@ -227,15 +227,15 @@ func TestNativeAutomationEventMemberBuildsVBAArgumentFrame(t *testing.T) {
 		},
 	}
 	call := NativeAutomationEventCall{DISPID: 23, Arguments: []NativeAutomationEventArgument{
-		{Value: Bool(true)},
-		{Value: Bool(false), ByReference: true},
+		{Value: Boolean(true)},
+		{Value: Boolean(false), ByReference: true},
 	}}
 	arguments, err := member.Arguments(call)
 	if err != nil { t.Fatal(err) }
 	if len(arguments) != 3 { t.Fatalf("argument count=%d want 3", len(arguments)) }
 	if arguments[0].Name != "SaveAsUI" || arguments[1].Name != "Cancel" || arguments[2].Name != "Reason" { t.Fatalf("argument order=%q, %q, %q", arguments[0].Name, arguments[1].Name, arguments[2].Name) }
 	if !arguments[1].ByReference || arguments[1].Direction != "inout" { t.Fatalf("ByRef metadata lost: %+v", arguments[1]) }
-	if arguments[2].Value.StringValue() != "user" { t.Fatalf("optional default=%v want user", arguments[2].Value) }
+	if arguments[2].Value.Text() != "user" { t.Fatalf("optional default=%v want user", arguments[2].Value) }
 	if _, err := member.Arguments(NativeAutomationEventCall{DISPID: 99}); err == nil { t.Fatal("expected mismatched DISPID error") }
 }
 
