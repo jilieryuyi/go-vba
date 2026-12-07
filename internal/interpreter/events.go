@@ -232,9 +232,10 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			var unsubscribe func()
 			if hasAutomationEvents {
 				unsubscribe, err = automationSource.SubscribeAutomationEvent(eventName, func(arguments []runtime.AutomationEventArgument) error {
-					if o.isDisposed() || !o.withEventsGenerationMatches(key, generation) {
+					if !o.beginWithEventsCallback(key, generation) {
 						return nil
 					}
+					defer o.endWithEventsCallback()
 					if err := o.ensureAlive(); err != nil {
 						return err
 					}
@@ -254,9 +255,10 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 				})
 			} else {
 				unsubscribe, err = source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
-					if o.isDisposed() || !o.withEventsGenerationMatches(key, generation) {
+					if !o.beginWithEventsCallback(key, generation) {
 						return nil
 					}
+					defer o.endWithEventsCallback()
 					if err := o.ensureAlive(); err != nil {
 						return err
 					}
