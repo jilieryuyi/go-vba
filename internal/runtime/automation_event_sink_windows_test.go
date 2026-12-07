@@ -437,6 +437,7 @@ func TestNativeAutomationEventSinkHandlerErrorAndPanicBecomeHRESULT(t *testing.T
 	for name, handler := range map[string]NativeAutomationEventHandler{
 		"error": func(NativeAutomationEventCall) error { return failure },
 		"panic": func(NativeAutomationEventCall) error { panic("handler panic") },
+		"panic nil": func(NativeAutomationEventCall) error { panic(nil) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			sink, err := NewNativeAutomationEventSink(handler)
