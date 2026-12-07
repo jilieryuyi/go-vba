@@ -88,3 +88,15 @@ Commits: bd85453994e142e309bd16e9cd7bbc265971f103, d8f3a9da76f3f3c535071126dd57c
 Commits: f3c71d8d591235450815ea3d1a16373ccab87cd5, 37b8dfcaa6310607f2a0c6d7be316b2b9e8ba394, 27742466f3972231f85b2a0aa709571af11c8d2a, 4355278c0c18537f17bf66ed7d52df79ec212bc1, 578ff29bb65261c075c2d86f2c8aec58814fde7d, 5160f6d458454a6781a52777e563f1b9aef68b4c.
 
 Latest Actions run 47872237828 failed before runner allocation (runner_id=0, steps=0); this is infrastructure failure, not a test result.
+
+## Follow-up — SAFEARRAY close ordering and element-call panic safety
+
+- [x] SAFEARRAY Close now stops before SafeArrayDestroy when a retained temporary VARIANT cleanup fails. The descriptor remains owned and the cleanup can be retried.
+- [x] SafeArrayDestroy, SafeArrayPutElement, SafeArrayGetElement, and temporary VariantClear calls now pass through the shared native callback panic converter.
+- [x] SafeArrayGetElement releases its active-read pin after a callback panic, and attempts to clear a partially written zero-initialized VARIANT output.
+- [x] Added regressions proving that failed temporary cleanup prevents parent destruction until retry succeeds, and that a GetElement panic does not strand the active-read pin.
+- [ ] Run Windows native tests and gofmt; Actions runner allocation remains unavailable.
+
+Commits: bbb724be6ef0909480bd6d51d657ddac3e9b504b, cf7c8c9c71167abbb5def7cf95050904e7fcbd39, 15694bc775df6e7eabd2f0d38144f0554b169675, 014bd3f71eb7ecf3988c40df40adbccffb99e7af, 5dc65593e2d5abf9960ed9918b6d9e1c5388d618.
+
+Latest Actions run 47873090300 failed before runner allocation (runner_id=0, steps=0); no test result is available.
