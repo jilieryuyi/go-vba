@@ -5841,3 +5841,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Local test execution unavailable: this environment has Go 1.23.2 but cannot resolve github.com to clone the repository. No test result is claimed.
 - CI must be inspected after the latest test commit. Previous Actions jobs have failed before runner allocation (empty steps, runner_id 0).
 - Next: add deterministic concurrency coverage for Cell.Close racing with RetryCleanup on two independently retained snapshot owners; verify no owner is released twice or stranded after Close returns.
+
+
+## 2026-12-08 continuation — Cell.Close during active cleanup retry
+
+- Added `internal/runtime/automation_owned_reference_cell_close_during_retry_test.go`.
+- Test: `TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner`.
+- A cell has two pending owners A then B; retry starts and blocks inside B's Release. Concurrent `Cell.Close` detaches/registers the active source owner and returns without waiting for the external callback. Once B is unblocked, the active retry completes the detached batch and loops to drain the newly registered source owner.
+- The test asserts callbacks occur exactly once in reverse acquisition order B → A → source, final `RetryCleanupStatus` is complete, and repeated Close adds no callback.
+- Commits: test `c6589ffd`, ordering assertion `bcf8c5f3`, plan `5c2f76f5`.
+- No local Go execution. Next inspect Actions run and keep test status unverified unless actual steps execute.
