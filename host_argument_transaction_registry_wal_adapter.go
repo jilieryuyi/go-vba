@@ -55,6 +55,9 @@ func OpenWALHostArgumentTransactionOperationRegistry(path string) (*WALHostArgum
 	if err != nil {
 		return nil, err
 	}
+	// Use the WAL's resolved path so symlink aliases share the same registry
+	// read/modify/write lock as well as the lower-level append lock.
+	absolute = wal.path
 	registry := &WALHostArgumentTransactionOperationRegistry{
 		wal:        wal,
 		lock:       hostArgumentTransactionWALRegistryLock(absolute),
