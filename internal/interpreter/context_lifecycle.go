@@ -28,6 +28,13 @@ func (c *EvaluationContext) retainPendingHostLeaseCleanup(release func() error) 
 	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, release)
 }
 
+func (c *EvaluationContext) retainPendingEnumeratorCleanup(release func() error) {
+	if c == nil || release == nil {
+		return
+	}
+	c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, release)
+}
+
 // RetainHostArgumentTransactionCleanup transfers a retryable rejected-Begin
 // cleanup obligation to this context. The callback is queued for Close; it is
 // never invoked inline. A completed context or an actively closing context
@@ -112,6 +119,20 @@ func (c *EvaluationContext) Close() error {
 		}
 	}
 	c.pendingHostLeaseCleanup = pendingHostLeases
+
+	// Host enumerators may own cursors or adapter resources. Their cleanup is
+	// independent of ByRef leases and is retried before dependent transactions.
+	pendingEnumerators := c.pendingEnumeratorCleanup[:0]
+	for _, release := range c.pendingEnumeratorCleanup {
+		if release == nil {
+			continue
+		}
+		if err := retryContextCleanup(release); err != nil {
+			pendingEnumerators = append(pendingEnumerators, release)
+			result = errors.Join(result, fmt.Errorf("retry Host For Each enumerator cleanup: %w", err))
+		}
+	}
+	c.pendingEnumeratorCleanup = pendingEnumerators
 
 	// Rejected idempotent Begin handles own adapter-side resources even though
 	// the response was not accepted. Retry these before dependent context
@@ -290,6 +311,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingCloneCleanup = nil
 	c.pendingLValueCleanup = nil
 	c.pendingHostLeaseCleanup = nil
+	c.pendingEnumeratorCleanup = nil
 	c.pendingTransactionCleanup = nil
 	c.modules = make(map[string]*moduleRuntime)
 	c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
