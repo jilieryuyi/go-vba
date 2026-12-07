@@ -54,14 +54,25 @@ func (cell *AutomationOwnedReferenceCell) closeSnapshot(snapshot AutomationValue
 		if closeErr != nil {
 			cell.mu.Lock()
 			cell.pendingCleanup = append(cell.pendingCleanup, scope)
+			closed := cell.closed
 			cell.mu.Unlock()
+			if closed {
+				closeErr = errors.Join(closeErr, cell.RetryCleanup())
+			}
 		}
 		return errors.Join(fmt.Errorf("adopt owned ByRef snapshot for cleanup: %w", err), closeErr)
 	}
 	if err := owner.Close(); err != nil {
 		cell.mu.Lock()
 		cell.pending = append(cell.pending, owner)
+		closed := cell.closed
 		cell.mu.Unlock()
+		if closed {
+			// Close may have completed its final drain before this snapshot's
+			// Release callback failed. Retry now so the late obligation cannot
+			// remain stranded on an already-closed cell.
+			return errors.Join(err, cell.RetryCleanup())
+		}
 		return err
 	}
 	return nil
