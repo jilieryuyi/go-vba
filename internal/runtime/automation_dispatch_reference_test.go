@@ -884,3 +884,43 @@ func TestBindAutomationDispatchReferencesUsesAtomicCallerSnapshot(t *testing.T) 
 		t.Fatalf("captured initial value = %d, want 17", got)
 	}
 }
+
+
+func TestBindAutomationDispatchReferencesRejectsInvalidBaseTypeBeforeCallbacks(t *testing.T) {
+	value := Long(5)
+	ref := &panickingAutomationDispatchReference{value: value}
+	tests := []struct {
+		name string
+		baseType AutomationVARTYPE
+	}{
+		{name: "already ByRef", baseType: AutomationVTI4 | AutomationVTByRef},
+		{name: "unsupported typed array", baseType: AutomationVTArray | AutomationVTI4},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := BindAutomationDispatchReferences(
+				[]DispatchArgument{{Name: "value", ByReference: true, Reference: ref}},
+				[]AutomationVARTYPE{test.baseType},
+			)
+			if err == nil || !strings.Contains(err.Error(), "unsupported base VARTYPE") {
+				t.Fatalf("Bind error = %v, want unsupported base VARTYPE", err)
+			}
+			if strings.Contains(err.Error(), "identity callback") {
+				t.Fatalf("invalid VARTYPE reached identity callback: %v", err)
+			}
+		})
+	}
+}
+
+func TestBindAutomationDispatchReferencesIgnoresBaseTypeForByValArguments(t *testing.T) {
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "value", Value: Long(5)}},
+		[]AutomationVARTYPE{AutomationVTI4 | AutomationVTByRef},
+	)
+	if err != nil {
+		t.Fatalf("ByVal argument should not validate an unused ByRef base type: %v", err)
+	}
+	if len(set.Bindings()) != 0 {
+		t.Fatalf("ByVal argument unexpectedly created reference bindings: %#v", set.Bindings())
+	}
+}
