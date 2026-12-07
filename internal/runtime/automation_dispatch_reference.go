@@ -186,17 +186,32 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 			return fmt.Errorf("preflight Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err)
 		}
 	}
-	s.closed = true
-	written := make([]*AutomationDispatchReferenceBinding, 0, len(s.bindings))
+	// Stage and convert every final value before publishing any caller
+	// storage. A late cell-read or conversion failure must not require
+	// compensating writes for earlier arguments because no host write has
+	// started yet. Keep the set open on this preparation failure so callers
+	// may repair a transient cell problem and retry WriteBack.
+	type stagedWrite struct {
+		binding *AutomationDispatchReferenceBinding
+		value   Variant
+	}
+	staged := make([]stagedWrite, 0, len(s.bindings))
 	for _, binding := range s.bindings {
 		value, _, err := binding.Cell.Read()
 		if err != nil {
-			return s.compensate(written, fmt.Errorf("read final Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
+			return fmt.Errorf("read final Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
 		}
 		converted, err := AutomationValueToVariant(value)
 		if err != nil {
-			return s.compensate(written, fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
+			return fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
 		}
+		staged = append(staged, stagedWrite{binding: binding, value: converted})
+	}
+
+	s.closed = true
+	written := make([]*AutomationDispatchReferenceBinding, 0, len(staged))
+	for _, item := range staged {
+		binding := item.binding
 		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
 			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err))
 		}
@@ -205,7 +220,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		// the failure path restores both prior writes and this possibly-partial
 		// write in reverse order.
 		written = append(written, binding)
-		if err := writeDispatchReference(binding.Reference, converted); err != nil {
+		if err := writeDispatchReference(binding.Reference, item.value); err != nil {
 			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 		}
 	}
