@@ -4593,3 +4593,15 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - The test then closes the destination twice and verifies exactly one cleanup invocation. This locks down the invariant that TransferTo moves one obligation rather than copying or duplicating it.
 - Combined with the previous concurrent RetryCleanup regression, this covers two distinct lifecycle boundaries: observation of an in-flight retry and uniqueness of cleanup ownership across sequential scope transfers.
 - Commit: ad4d5f63.
+
+
+---
+
+## 2026-12-07 — Incremental WAL append validation
+
+- [ ] Replace per-append full-history copy and replay validation with validation against the current per-operation state index.
+- [ ] Add append-level regression coverage proving an invalid transition is rejected without changing the journal sequence or current-state projection, and that a later valid transition still succeeds.
+- [ ] Verify the implementation with gofmt, focused WAL tests, full `go test ./...`, `go test -race ./...`, and `go vet ./...` on an allocated runner.
+- [ ] Confirm that snapshot loading and WAL replay reconstruct the same index used by the append fast path; retain full-history validation at recovery/checkpoint boundaries.
+
+Acceptance: a successful append performs transition validation in O(1) expected map lookup time (excluding record validation and serialization), while full-history integrity validation remains in snapshot/replay paths. Rejected appends must not write a frame, advance the sequence, mutate the current-state projection, or poison the WAL.
