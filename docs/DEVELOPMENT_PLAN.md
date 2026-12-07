@@ -4718,3 +4718,14 @@ Safety boundary: only a contiguous, structurally valid prefix at a recognized ol
 - [ ] Preserve the current public contract for callers outside an EvaluationContext; never silently discard cleanup ownership when no context is available.
 
 Acceptance: a rejected transaction handle has exactly one cleanup owner at every point; failed cleanup survives context teardown retries; ownership transfer cannot duplicate callbacks; caller-owned APIs remain explicit where no interpreter lifecycle exists.
+
+
+## 2026-12-07 continuation — interpreter-owned Host transaction Close cleanup
+
+- [x] Pass the owning EvaluationContext into the production Host ByRef transaction Begin path.
+- [x] Retain failed or panicking transaction Close handles after normal invocation teardown and retry them during Context.Close without repeating Commit or Rollback.
+- [x] Retain partially initialized Begin handles when their initial Close fails; do not Rollback a transaction that never successfully began.
+- [x] Add regression tests for repeated Close failures, Close panic recovery, and partial Begin cleanup retry.
+- [ ] Execute the new interpreter transaction lifecycle tests and full Go 1.23 suite on supported Linux and Windows CI runners.
+
+Acceptance: every interpreter-owned transaction handle whose Close does not succeed remains reachable through its EvaluationContext until a later Close succeeds; terminal Commit/Rollback semantics are never replayed by cleanup retry.
