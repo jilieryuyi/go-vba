@@ -16130,3 +16130,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The test requires both nested operations to return `ErrObjectReferenceReleaseInProgress`, while the outer close completes and remains idempotent.
 - Test commit: `a71f7ae202f22b20e4b4ee73200584d3a47e4a2f`.
 - The workflow-run lookup returned no run for this commit at query time. No local Go test or race-detector execution is claimed.
+
+## 2026-12-08 continuation — overlapping mutations
+
+- Added `internal/runtime/object_reference_concurrent_mutation_test.go`.
+- `TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing` blocks the old field reference's Release callback during the first assignment, then attempts a second assignment to the same UDT field.
+- It requires the overlapping assignment to return `ErrObjectReferenceReleaseInProgress`, allows the first assignment to finish, and verifies the first value remains committed.
+- Test commit: `647c68331ca9c98496df022070d626f8ee7f7048`.
+- GitHub Actions run `47924978885` completed with both Go 1.23 and Windows native Automation jobs failing. The jobs API returned no step details or logs URL, so the cause remains undiagnosed. No local test execution is claimed.
