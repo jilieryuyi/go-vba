@@ -33,7 +33,12 @@ type HostArgumentTransactionOperationID string
 
 // maxHostArgumentTransactionOperationIDBytes bounds registry keys and prevents
 // oversized caller-controlled IDs from being persisted by adapters.
-const maxHostArgumentTransactionOperationIDBytes = 256
+const (
+	maxHostArgumentTransactionOperationIDBytes = 256
+	maxHostArgumentTransactionDomainIdentityBytes = 256
+	maxHostArgumentTransactionAbortAuthorityBytes = 256
+	maxHostArgumentTransactionAbortReferenceBytes = 1024
+)
 
 // NewHostArgumentTransactionOperationID validates and normalizes a caller
 // supplied operation ID. It does not generate an ID; callers must provide a
@@ -130,8 +135,8 @@ func validateHostArgumentTransactionResolution(
 		}
 	case HostArgumentTransactionResolutionAborted:
 		if resolution.CommitDecisionRecorded ||
-			strings.TrimSpace(resolution.AbortEvidenceAuthority) == "" ||
-			strings.TrimSpace(resolution.AbortEvidenceReference) == "" {
+			validateHostArgumentRecoveryText(resolution.AbortEvidenceAuthority, "abort evidence authority", maxHostArgumentTransactionAbortAuthorityBytes) != nil ||
+			validateHostArgumentRecoveryText(resolution.AbortEvidenceReference, "abort evidence reference", maxHostArgumentTransactionAbortReferenceBytes) != nil {
 			return fmt.Errorf("%w: %w: Aborted resolution requires authoritative evidence and no commit decision", ErrInvalidHostArgumentTransaction, ErrInvalidHostArgumentTransactionState)
 		}
 	case HostArgumentTransactionResolutionUnknown:
@@ -143,9 +148,27 @@ func validateHostArgumentTransactionResolution(
 	return nil
 }
 
+func validateHostArgumentRecoveryText(value, label string, maxBytes int) error {
+	if strings.TrimSpace(value) == "" {
+		return fmt.Errorf("%s is required", label)
+	}
+	if value != strings.TrimSpace(value) {
+		return fmt.Errorf("%s must not contain leading or trailing whitespace", label)
+	}
+	if len(value) > maxBytes {
+		return fmt.Errorf("%s exceeds %d bytes", label, maxBytes)
+	}
+	for _, r := range value {
+		if unicode.IsControl(r) {
+			return fmt.Errorf("%s must not contain control characters", label)
+		}
+	}
+	return nil
+}
+
 func ValidateHostArgumentTransactionRecoveryRequest(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) error {
-	if strings.TrimSpace(domainIdentity) == "" {
-		return fmt.Errorf("%w: domain identity is required", ErrInvalidHostArgumentOperationID)
+	if err := validateHostArgumentRecoveryText(domainIdentity, "domain identity", maxHostArgumentTransactionDomainIdentityBytes); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidHostArgumentOperationID, err)
 	}
 	normalizedID, err := NewHostArgumentTransactionOperationID(string(operationID))
 	if err != nil {
