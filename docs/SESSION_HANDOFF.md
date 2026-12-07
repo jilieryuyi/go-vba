@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — concurrent RetryCleanup and reentrant pending work
+
+- Added `TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPendingWithoutLoss`.
+- The first retry detaches A/B, and B's callback re-enters `Stage` to queue N before blocking. A concurrent second retry completes N without blocking on the first callback. The first retry then resumes, A fails and is re-queued; a final retry completes A.
+- Assertions verify queue state at each barrier, B/N/A/A callback order, nonblocking concurrent retry, and no lost or duplicated cleanup.
+- Commits: test `bbbdf15111b8f4cad5332307c8bde26a174d6816`; sync import `ee08584c1d8fb2db5df7a7d158d667c855db2913`.
+- Next: inspect `closeOwners` and terminal Commit/Rollback cleanup for the analogous interleaving, especially whether terminal state and a concurrent reentrant Stage can cause an obligation to be retained after the final cleanup sweep.
+- CI/test execution remains unverified unless a runner starts and reports actual test steps.
+
+---
+
 ## 2026-12-07 continuation — reentrant pending additions during RetryCleanup
 
 - Added `TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner`.
