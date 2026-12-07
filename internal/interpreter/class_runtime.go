@@ -2678,9 +2678,6 @@ func (o *classInstance) finishDispose() error {
 		}()
 	}
 	o.terminating = false
-	o.eventMu.Lock()
-	o.eventClosed = true
-	o.eventMu.Unlock()
 	o.detachWithEvents()
 	o.eventMu.Lock()
 	o.listeners = nil
