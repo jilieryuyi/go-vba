@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Automation clone panic rollback
+
+- Production change: `CloneOwnedAutomationValue` now catches panics from provider-supplied recursive clone calls, turns them into clone errors, and executes the normal reverse-acquisition rollback. Error-valued panic causes remain discoverable via `errors.Is`.
+- Failed rollback Release remains reachable via `AutomationCloneError.Cleanup` and can be retried.
+- Tests: `TestCloneOwnedAutomationValueRollsBackEarlierReferencesWhenLaterClonePanics`; `TestAutomationOwnedReferenceBeginReleasesSnapshotPinAfterClonePanic`.
+- Commits: production `9e28b708`; formatting correction `0857300b`; tests `e4172e5d`, `70348a04`; devlog `f966e803`.
+- No local Go execution. Actions run `47864618089` was queued when last checked; do not claim test success without reading its completed jobs/logs.
+- Next: audit panics from Release/Close during clone rollback (the current fix addresses clone-provider panics), add regression coverage for a rollback Release panic without losing the original clone panic, then run focused/full/race/vet and Windows Automation.
+
+---
+
 ## 2026-12-08 continuation — Multiple Array branches rollback
 
 - Added `internal/runtime/object_reference_transaction_multi_branch_rollback_test.go` with `TestCloneOwnedObjectReferencesRollsBackAcrossMultipleArrayBranches`.
