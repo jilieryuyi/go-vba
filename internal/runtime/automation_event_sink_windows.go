@@ -259,11 +259,11 @@ func nativeEventQueryInterface(this, iidPointer, resultPointer uintptr) uintptr 
 		nativeAutomationEventSinks.Unlock()
 		return nativeCOMENoInterface
 	}
-	count := state.refs.Add(1)
-	if count == 0 { // Defensive: never publish a pointer without a live reference.
+	if state.refs.Load() == ^uint32(0) {
 		nativeAutomationEventSinks.Unlock()
 		return nativeCOMEFail
 	}
+	state.refs.Add(1)
 	*(*uintptr)(unsafe.Pointer(resultPointer)) = this
 	nativeAutomationEventSinks.Unlock()
 	return nativeCOMSOK
