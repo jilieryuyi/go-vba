@@ -442,6 +442,16 @@ func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResour
 	if scope == nil {
 		return AutomationValue{}, fmt.Errorf("native SAFEARRAY decoding requires an Automation resource scope")
 	}
+	// Hold one lease across bounds inspection and every element copy. Per-
+	// element leases protect direct ElementWithScope callers; this outer lease
+	// closes the gaps between elements so scope.Close cannot destroy the
+	// source VARIANT/SAFEARRAY halfway through a multi-element decode.
+	releaseScopeUse, err := scope.BeginUse()
+	if err != nil {
+		return AutomationValue{}, fmt.Errorf("begin native SAFEARRAY decode scope use: %w", err)
+	}
+	defer releaseScopeUse()
+
 	array := &NativeAutomationSafeArray{pointer:pointer}
 	items := make([]AutomationValue, count)
 	for i := range items {
