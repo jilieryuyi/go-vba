@@ -92,3 +92,10 @@ Commits: `0afd85d514b0effe2b12341225f44c71292bb509`, `36dcb91b4ba197d1584222ebc0
 Fixed a teardown window in which an event callback could pass its generation check and continue using the instance while `finishDispose` released fields and Static environments. Added an admission gate and active callback counter protected by `eventMu`. Both Automation and legacy event callbacks acquire a lease before touching the instance and release it after handler execution (including Automation ByRef write-back). `detachWithEvents` closes admission and invalidates generations. If cleanup observes active callbacks, `finishDispose` returns `ErrClassInstanceCallbacksInProgress` without releasing instance state; the existing disposal retry path can complete after callbacks exit. Added `internal/interpreter/class_with_events_callback_lease_test.go` for retry and post-detach admission behavior.
 
 Commits: `af389f339b5ba7a7f089507834ab3c729a229da3`, `a77d86708a246772435af967a8165bcb8f01cf03`, `7d2f3273efc019405300ac706299ceaea74ee2f3`, `f8422977bcf37b3e6b919ac9498d18b456af2fe1`. Tests are authored but not yet executed by CI.
+
+
+### Unified class cleanup guard — 2026-12-07
+
+Found that construction-failure paths call `finishDispose` directly, while normal object release enters through `dispose`. The previous `finishDispose` implementation noticed an existing `disposing` flag but continued cleanup anyway, allowing a second cleanup entry to overlap the active disposal owner. Split the implementation into `finishDispose` (acquires/releases the guard) and `finishDisposeUnderGuard` (runs cleanup for a caller that already owns it). Normal `dispose` uses the under-guard variant; constructor-failure cleanup uses the guarded entry. Added `TestFinishDisposeRejectsConcurrentDisposalOwner`.
+
+Commits: `df2b30f629c90c0934977fda9104a94508b8d13c`, `6506785ecab45a756aa8e914192ed1dee12d9a39`, `1c004b2d8d885241d15386b734b1caf979847a4f`. CI execution remains unverified.
