@@ -137,3 +137,12 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Added tests that open the same WAL through real and symlinked directory paths and assert both low-level and registry-level locks are shared. Symlink tests skip where the OS/user cannot create directory symlinks.
 - Commits: `7da3f337` (canonical WAL path), `753e4b24` (adapter lock identity), `5f0b245e` (symlink alias tests).
 - This does not add cross-process locking. CI still needs to execute the tests on Linux and Windows before compact checkpoint is enabled.
+
+
+## Partial initial overlap validation regression
+
+- Re-inspection of compact replay found the sequence-one short-prefix branch still discarded complete surviving frames without running registry transition validation. This contradicted the intended recovery invariant and could mask a checksum-valid but semantically impossible history prefix.
+- Added `ValidateHostArgumentTransactionRegistryWALEntries(diskEntries)` before accepting/discarding the short initial overlap.
+- Added a regression fixture with a valid snapshot baseline and a two-frame residue whose second frame is individually valid but attempts an illegal `Prepared -> Committed` transition. Recovery must return `ErrHostArgumentTransactionWALCorrupt`.
+- Commits: `bc08389f` (replay validation), `b86285e6` (regression test), `953aa296` (fixture correction).
+- Test execution remains pending because GitHub Actions has not assigned runners; do not treat workflow creation as a passing test.
