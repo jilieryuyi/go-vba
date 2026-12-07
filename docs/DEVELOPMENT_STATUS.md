@@ -16169,3 +16169,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/interpreter/argument_parameter_validation_test.go`, `internal/interpreter/class_registration_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_PROCEDURE_SIGNATURE_REGISTRATION_VALIDATION.md`.
 - Validation remains pending; GitHub Actions jobs have failed before runner allocation, so no successful test run is claimed.
+
+## 2026-12-08 continuation — parameter validation boundary hardening
+
+- [x] Reject empty or whitespace-only procedure parameter names; preserve case-insensitive duplicate detection.
+- [x] Validate Property Let/Set final assigned-value parameters with the shared parameter validator.
+- [x] Reject ByVal array setter values and default expressions on required setter value parameters.
+- [x] Add focused regression cases for empty names and invalid setter value declarations.
+- [ ] Execute focused tests, full Go suite, race detector, vet, and Windows Automation tests when a runner is available.
+- Implementation: `internal/interpreter/argument_parameter_validation.go`, `internal/interpreter/class_runtime.go`.
+- Tests: `internal/interpreter/argument_parameter_validation_test.go`, `internal/interpreter/property_setter_signature_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_PARAMETER_VALIDATION_BOUNDARIES.md`.
+- Verification remains pending; no successful test run is claimed.
