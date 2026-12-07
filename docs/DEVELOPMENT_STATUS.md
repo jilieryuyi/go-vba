@@ -14891,3 +14891,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: `3427e9c7` (runtime fix), `cea080b8` (regression tests).
 - CI and local Go test results have not yet been verified for this change.
 - CI follow-up: runs 12741, 12742, and 12743 for the runtime, regression-test, and status commits all completed with failure. The latest run (12743) reports both jobs failed but exposes `steps: null`; the failure cause remains unavailable, so no test pass is claimed.
+
+
+## 2026-12-07 — repeated-fault recovery in For and For Each
+
+- Added `resumeLoopStatementTail` to centralize replay of a suspended nested statement tail in loop bodies. If replay faults again and carries another nested Continuation, the new inner tail is scheduled ahead of the loop's completion action. This prevents advancing a For counter or fetching the next For Each element before nested work is fully recovered.
+- Routed the resumed-body paths in `For` and `For Each` through the helper. The helper preserves the Resume/Resume Next choice (retry versus remaining tail), handles matching `Exit For`, and invokes the loop-specific completion action only after the nested tail succeeds.
+- Added `loop_continuation_tail_test.go` for Resume Next tail selection, normal completion, and matching Exit For handling.
+- Commits: `b8e2b4e8` (runtime helper and integration), `09fe71f8` (honor Resume Next selection), `18fdb3f4` (tests).
+- CI runs 12745 and 12746 for intermediate commits completed with failure; their job-step diagnostics were not available. The new test commit's CI status is pending/unknown at the time of this note. No local test run is claimed.
