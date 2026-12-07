@@ -122,8 +122,14 @@ func TestNativeAutomationEventSinkQueryInterfaceAndReferenceCount(t *testing.T) 
 	if err != nil { t.Fatal(err) }
 	pointer := sink.Pointer()
 	if pointer == 0 { t.Fatal("sink returned NULL pointer") }
+	unsupportedIID := nativeCOMGUID{Data1: 0xdeadbeef}
+	queried := ^uintptr(0)
+	if hr := nativeEventQueryInterface(pointer, uintptr(unsafe.Pointer(&unsupportedIID)), uintptr(unsafe.Pointer(&queried))); hr != nativeCOMENoInterface {
+		t.Fatalf("unsupported QueryInterface HRESULT=%#x", hr)
+	}
+	if queried != 0 { t.Fatalf("unsupported QueryInterface output=%#x; want NULL", queried) }
 	iid := nativeCOMIIDDispatch
-	var queried uintptr
+	queried = 0
 	if hr := nativeEventQueryInterface(pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&queried))); hr != nativeCOMSOK {
 		t.Fatalf("QueryInterface HRESULT=%#x", hr)
 	}
@@ -133,6 +139,11 @@ func TestNativeAutomationEventSinkQueryInterfaceAndReferenceCount(t *testing.T) 
 	if err := sink.Close(); err != nil { t.Fatal(err) }
 	if got := nativeEventRelease(pointer); got != 0 { t.Fatalf("final Release count=%d want=0", got) }
 	if sink.Pointer() != 0 { t.Fatal("closed sink still exposes pointer") }
+	queried = ^uintptr(0)
+	if hr := nativeEventQueryInterface(pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&queried))); hr != nativeCOMENoInterface {
+		t.Fatalf("QueryInterface after final Release HRESULT=%#x", hr)
+	}
+	if queried != 0 { t.Fatalf("QueryInterface after final Release output=%#x; want NULL", queried) }
 }
 
 func TestNativeAutomationEventSinkInvokeSnapshotsReversedScalarAndBSTRArguments(t *testing.T) {
