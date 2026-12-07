@@ -58,6 +58,17 @@ func TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesClea
 		t.Fatal("Commit did not enter the old owner's Release callback")
 	}
 
+	rollbackDone := make(chan error, 1)
+	go func() { rollbackDone <- tx.Rollback() }()
+	select {
+	case err := <-rollbackDone:
+		if err == nil {
+			t.Fatal("Rollback succeeded after Commit had already published the transaction")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Rollback blocked behind Commit's external Release callback")
+	}
+
 	retryDone := make(chan error, 1)
 	go func() { retryDone <- tx.RetryCleanup() }()
 	select {
