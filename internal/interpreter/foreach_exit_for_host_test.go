@@ -151,11 +151,13 @@ type closeTrackingForEachCollection struct {
 	enumerator *closeTrackingEnumerator
 	enumerators []*closeTrackingEnumerator
 	closeErr error
+	closeLabel string
+	closeOrder *[]string
 }
 
 func (c *closeTrackingForEachCollection) VBAForEach() (runtime.Enumerator, error) {
 	c.providerCalls++
-	c.enumerator = &closeTrackingEnumerator{values: c.values, closeErr: c.closeErr}
+	c.enumerator = &closeTrackingEnumerator{values: c.values, closeErr: c.closeErr, closeLabel: c.closeLabel, closeOrder: c.closeOrder}
 	c.enumerators = append(c.enumerators, c.enumerator)
 	return c.enumerator, nil
 }
@@ -166,6 +168,8 @@ type closeTrackingEnumerator struct {
 	nextCalls int
 	closeCalls int
 	closeErr error
+	closeLabel string
+	closeOrder *[]string
 }
 
 func (e *closeTrackingEnumerator) Next() (runtime.Variant, bool, error) {
@@ -180,6 +184,9 @@ func (e *closeTrackingEnumerator) Next() (runtime.Variant, bool, error) {
 
 func (e *closeTrackingEnumerator) Close() error {
 	e.closeCalls++
+	if e.closeOrder != nil {
+		*e.closeOrder = append(*e.closeOrder, e.closeLabel)
+	}
 	if e.closeErr != nil {
 		err := e.closeErr
 		e.closeErr = nil
@@ -478,5 +485,64 @@ func TestNestedHostForEachExitForClosesOnlyInnerThenContinuesOuter(t *testing.T)
 	}
 	if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
 		t.Errorf("visits = %v, %v; want 2", value, valueErr)
+	}
+}
+
+func TestNestedHostForEachFailedCleanupRetriesInnerBeforeOuter(t *testing.T) {
+	order := []string{}
+	closeFailure := errors.New("first Close fails")
+	inner := &closeTrackingForEachCollection{
+		values: []runtime.Variant{runtime.Long(1)},
+		closeErr: closeFailure,
+		closeLabel: "inner",
+		closeOrder: &order,
+	}
+	outer := &closeTrackingForEachCollection{
+		values: []runtime.Variant{runtime.Long(10)},
+		closeErr: closeFailure,
+		closeLabel: "outer",
+		closeOrder: &order,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outerItems": runtime.ObjectValue(outer),
+		"innerItems": runtime.ObjectValue(inner),
+		"outerItem": runtime.Empty(),
+		"innerItem": runtime.Empty(),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"For Each outerItem In outerItems\n"+
+			"  For Each innerItem In innerItems\n"+
+			"  Next innerItem\n"+
+			"Next outerItem",
+	)
+	if err := ctx.Execute(program); err == nil || !errors.Is(err, closeFailure) {
+		t.Fatalf("execute error = %v, want nested Close failure", err)
+	}
+	if len(order) != 1 || order[0] != "inner" {
+		t.Fatalf("initial Close order = %v, want [inner]", order)
+	}
+	if len(ctx.pendingEnumeratorCleanup) != 2 {
+		t.Fatalf("pending enumerator cleanups = %d, want inner and outer", len(ctx.pendingEnumeratorCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context cleanup retry: %v", err)
+	}
+	want := []string{"inner", "inner", "outer"}
+	if len(order) != len(want) {
+		t.Fatalf("Close order = %v, want %v", order, want)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Errorf("Close order = %v, want %v", order, want)
+			break
+		}
+	}
+	if len(ctx.pendingEnumeratorCleanup) != 0 {
+		t.Errorf("pending enumerator cleanup leaked: %d", len(ctx.pendingEnumeratorCleanup))
 	}
 }
