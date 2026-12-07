@@ -4605,3 +4605,13 @@ Test commit: `cae2e509`; devlog commit: `5af721ce`.
 - [ ] Confirm that snapshot loading and WAL replay reconstruct the same index used by the append fast path; retain full-history validation at recovery/checkpoint boundaries.
 
 Acceptance: a successful append performs transition validation in O(1) expected map lookup time (excluding record validation and serialization), while full-history integrity validation remains in snapshot/replay paths. Rejected appends must not write a frame, advance the sequence, mutate the current-state projection, or poison the WAL.
+
+
+## 2026-12-07 follow-up — cache WAL replay across unchanged generations
+
+- [ ] Cache the loaded WAL/snapshot generation so repeated reads and appends do not replay an unchanged journal.
+- [ ] Invalidate the cache when another in-process WAL instance appends, checkpoints, or replaces the snapshot; preserve the documented process-local writer boundary.
+- [ ] Add cross-instance regression coverage for append, checkpoint, reopen, and recovery after cache invalidation.
+- [ ] Run focused and full Go 1.23 Linux/Windows validation, including race and vet, on an allocated runner.
+
+Acceptance: a cache hit performs no snapshot reload or WAL frame replay; any observed journal/snapshot generation change forces a complete validated refresh before state is used. The cache must never allow a stale sequence, operation state, or current-record projection to authorize an append.
