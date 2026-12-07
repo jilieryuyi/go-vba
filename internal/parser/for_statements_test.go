@@ -175,3 +175,22 @@ func TestMultiCounterNextRejectsCountersWithoutEnclosingFor(t *testing.T) {
 		t.Fatalf("diagnostics=%+v, want PAR123 for unmatched Next counter", diagnostics)
 	}
 }
+
+func TestParseMixedForEachAndForWithMultiCounterNext(t *testing.T) {
+	source := "For Each item In items\n    For index = 1 To 2\n        value = item\n    Next index, item\nafter = True"
+	stmts := parseStatements(t, source)
+	if len(stmts) != 2 {
+		t.Fatalf("got %d top-level statements, want loop and following assignment", len(stmts))
+	}
+	outer, ok := stmts[0].(*ast.ForEachStatement)
+	if !ok || outer.Variable != "item" || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer For Each: %#v", stmts[0])
+	}
+	inner, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok || inner.Variable != "index" {
+		t.Fatalf("unexpected inner For: %#v", outer.Body[0])
+	}
+	if _, ok := stmts[1].(*ast.AssignmentStatement); !ok {
+		t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
+	}
+}
