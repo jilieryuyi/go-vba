@@ -107,3 +107,22 @@ No runtime implementation change was made. Test execution remains pending.
 ## CI observation — mixed cleanup regression
 
 - Push workflow `47908715619` for `f22f326c` completed with failure. Both Go 1.23 jobs have no step records or job log URLs. The workflow result does not show whether source commands ran; the mixed-cleanup test remains unverified.
+
+
+## StageBatch mixed-cleanup ordering assertion
+
+Strengthened `TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup` to assert the exact cross-class cleanup sequence, not only retry counts:
+
+1. The nested clone rollback scope performs its initial failed Release during clone unwinding.
+2. The already-cloned candidate owner is then released and fails while StageBatch unwinds.
+3. RetryCleanup retries the newer clone-scope obligation first.
+4. RetryCleanup then retries the earlier candidate-owner obligation.
+
+Expected callback order: `clone-scope, candidate-owner, clone-scope, candidate-owner`. This directly checks that CloneError scopes and OwnedValue owners share one acquisition sequence and reverse-order retry policy.
+
+Commit:
+- `2b1a06d5` — assert cross-kind cleanup acquisition order.
+
+Validation:
+- Local Go 1.23.2 is available, but the repository is not present in the local container and outbound GitHub access is unavailable.
+- CI run `47908715619` has no job steps, downloadable logs, or diagnostic artifacts; it therefore provides no source-level result.
