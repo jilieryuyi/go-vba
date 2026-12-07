@@ -127,6 +127,14 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	if s.closed {
 		return fmt.Errorf("Automation dispatch reference set is closed")
 	}
+	// Validate every destination before the first caller-storage write.
+	// This preflight prevents a known-expired later reference from causing
+	// avoidable partial publication followed by compensating writes.
+	for _, binding := range s.bindings {
+		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
+			return fmt.Errorf("preflight Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err)
+		}
+	}
 	s.closed = true
 	written := make([]*AutomationDispatchReferenceBinding, 0, len(s.bindings))
 	for _, binding := range s.bindings {
