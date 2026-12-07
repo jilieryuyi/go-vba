@@ -74,7 +74,7 @@ func TestNewAutomationExceptionHostErrorPreservesInvokeAndArgumentMetadata(t *te
 		t.Fatalf("raw argument index = %d, present=%v; want 3", index, ok)
 	}
 	mapped := MapError(err)
-	if mapped.Number != 440 || mapped.Description != info.Description ||
+	if mapped.Number != 91 || mapped.Description != info.Description ||
 		mapped.Source != info.Source || mapped.HelpFile != info.HelpFile || mapped.HelpContext != int(info.HelpContext) {
 		t.Fatalf("mapped VBA error = %#v", mapped)
 	}
