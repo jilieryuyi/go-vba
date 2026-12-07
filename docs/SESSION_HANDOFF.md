@@ -5167,3 +5167,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The test makes the first release of the highest-sorted UDT field panic. It checks that the panic propagates, lower-sorted siblings have not yet been released, retry completes all releases, successful leaves are not double-released, and another close is idempotent.
 - Commit: `62501b82`.
 - GitHub Actions query for this commit returned no runs. No test execution is confirmed. Next, add equivalent coverage for nested arrays and array defaults, then revisit CI run 13078 if logs are available.
+
+
+## 2026-12-07 continuation — Array cleanup panic retry tests
+
+- Added `internal/runtime/array_object_cleanup_panic_retry_test.go`.
+- `TestCloseOwnedObjectReferencesRetriesArrayElementsAfterReleasePanic` injects a panic from the last array element visited during reverse-order cleanup. It verifies the panic propagates, lower-index siblings remain untouched, retry completes in expected order, and repeated close is idempotent.
+- `TestCloseOwnedObjectReferencesRetriesUnallocatedArrayDefaultAfterReleasePanic` covers the owned element default of an unallocated dynamic array and verifies retry/idempotence.
+- Commit: `393e355e`.
+- CI run 13086 completed with both Go 1.23 and Windows native Automation jobs marked failed. Job metadata contains no steps or log URL, so the failure is undiagnosed and test execution outcome cannot be established.
+- Next: mixed nested Array/UDT panic recovery tests, then inspect CI configuration and workflow diagnostics rather than assuming source tests are the cause.
