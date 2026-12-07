@@ -5789,3 +5789,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: test `c9b7d3a9`, assertion refinement `5b36e350`, plan update `caa89748`.
 - No local Go toolchain was run and no successful workflow execution is established. Treat compilation and test status as unverified.
 - Next: cover mixed returned-error and panic failures in separate sibling branches, then obtain an Actions run with actual job steps/logs and execute focused runtime tests, full Go 1.23 suite, race detector, vet, and Windows native Automation tests.
+
+
+## 2026-12-08 continuation — Mixed cleanup failures across sibling branches
+
+- Added `internal/runtime/object_reference_transaction_sibling_mixed_failure_test.go`.
+- Test: `TestCloneOwnedObjectReferencesRollsBackSiblingBranchesWithMixedReleaseFailures`.
+- Scenario: outer UDT Alpha and first Array sibling Beta are retained; second sibling retains Gamma then panics while retaining Omega. During rollback, Gamma panics on Release, Beta and Alpha return ordinary Release errors.
+- Assertions cover preservation of the original Retain panic and Release panic, exposure of pending cleanup, reverse acquisition order across siblings, retry of all failed obligations, and idempotent retry.
+- Test commit: `81b579a0`; plan update: `73bb325c`.
+- No local Go toolchain was run. CI verification remains pending; do not treat this regression as passing until a runner executes the test.
+- Next: inspect the workflow job steps/logs and diagnostics artifacts for the recent failing run; then address the actual CI failure rather than inferring it from empty job metadata.
