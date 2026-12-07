@@ -65,3 +65,50 @@ func TestForNextMismatchedVariableReportsDiagnostic(t *testing.T) {
 		t.Fatal("expected mismatched Next variable diagnostic")
 	}
 }
+
+func TestParseForEachNextWithoutVariable(t *testing.T) {
+	stmts := parseStatements(t, "For Each item In items\n    result = item\nNext")
+	if len(stmts) != 1 {
+		t.Fatalf("got %d statements, want 1", len(stmts))
+	}
+	loop, ok := stmts[0].(*ast.ForEachStatement)
+	if !ok || loop.Variable != "item" || len(loop.Body) != 1 {
+		t.Fatalf("unexpected For Each AST: %#v", stmts[0])
+	}
+}
+
+func TestForEachNextMismatchedVariableReportsStableDiagnostic(t *testing.T) {
+	tokens, lexDiagnostics := lexer.New("For Each item In items\nNext other").Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	_, diagnostics := New(tokens).ParseStatements()
+	found := false
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR116" {
+			found = true
+			if !diagnostic.IsValid() {
+				t.Errorf("invalid Next-variable diagnostic: %+v", diagnostic)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("diagnostics=%+v, want PAR116", diagnostics)
+	}
+}
+
+func TestNestedForEachInsideForLoop(t *testing.T) {
+	source := "For i = 1 To 2\n    For Each item In items\n        total = total + i\n    Next item\nNext i"
+	stmts := parseStatements(t, source)
+	if len(stmts) != 1 {
+		t.Fatalf("got %d statements, want 1", len(stmts))
+	}
+	outer, ok := stmts[0].(*ast.ForStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer For AST: %#v", stmts[0])
+	}
+	inner, ok := outer.Body[0].(*ast.ForEachStatement)
+	if !ok || inner.Variable != "item" || len(inner.Body) != 1 {
+		t.Fatalf("unexpected inner For Each AST: %#v", outer.Body[0])
+	}
+}
