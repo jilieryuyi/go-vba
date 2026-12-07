@@ -13,6 +13,8 @@ type panicCloneAutomationReference struct {
 	state *panicCloneAutomationReferenceState
 	failFirstClose bool
 	panicValue error
+	panicClose bool
+	closePanic error
 }
 
 func (reference *panicCloneAutomationReference) CloneAutomationObjectReference() (Object, error) {
@@ -24,7 +26,7 @@ func (reference *panicCloneAutomationReference) CloneAutomationObjectReference()
 
 func (reference *panicCloneAutomationReference) Close() error {
 	reference.state.closeCalls++
-	if reference.failFirstClose && reference.state.closeCalls == 1 {
+	if reference.panicClose {\n\t\treference.panicClose = false\n\t\tpanic(reference.closePanic)\n\t}\n\tif reference.failFirstClose && reference.state.closeCalls == 1 {
 		return errors.New("injected rollback Release failure after clone panic")
 	}
 	return nil
@@ -74,5 +76,56 @@ func TestCloneOwnedAutomationValueRollsBackEarlierReferencesWhenLaterClonePanics
 	}
 	if state.closeCalls != 2 {
 		t.Fatalf("idempotent retry repeated successful Release: %d calls", state.closeCalls)
+	}
+}
+
+func TestCloneOwnedAutomationValueRetainsRollbackReleasePanicForRetry(t *testing.T) {
+	clonePanic := errors.New("injected native clone panic")
+	releasePanic := errors.New("injected native Release panic")
+	state := &panicCloneAutomationReferenceState{}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: &panicCloneAutomationReference{
+				state: state,
+				panicClose: true,
+				closePanic: releasePanic,
+			}},
+			{VARTYPE: AutomationVTDispatch, Value: &panicCloneAutomationReference{
+				state: state,
+				panicValue: clonePanic,
+			}},
+		},
+	}
+
+	_, err := CloneOwnedAutomationValue(value)
+	if err == nil {
+		t.Fatal("CloneOwnedAutomationValue should return an error after clone panic")
+	}
+	if !errors.Is(err, clonePanic) {
+		t.Fatalf("clone panic cause was lost: %v", err)
+	}
+	if !errors.Is(err, releasePanic) || !errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+		t.Fatalf("rollback Release panic was not retained: %v", err)
+	}
+	var cloneErr *AutomationCloneError
+	if !errors.As(err, &cloneErr) || cloneErr.Cleanup == nil {
+		t.Fatalf("expected retryable clone cleanup, got %T: %v", err, err)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("Release calls after initial rollback = %d, want 1", state.closeCalls)
+	}
+	if retryErr := cloneErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("retry cleanup after Release panic: %v", retryErr)
+	}
+	if state.closeCalls != 2 {
+		t.Fatalf("Release calls after retry = %d, want 2", state.closeCalls)
+	}
+	if retryErr := cloneErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("idempotent cleanup retry: %v", retryErr)
+	}
+	if state.closeCalls != 2 {
+		t.Fatalf("successful Release was repeated: %d calls", state.closeCalls)
 	}
 }
