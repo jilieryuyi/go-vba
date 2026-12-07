@@ -58,6 +58,9 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 		if isNilDispatchReference(argument.Reference) {
 			return nil, fmt.Errorf("Automation dispatch argument %d (%q) is ByRef but has no reference", index, argument.Name)
 		}
+		if err := validateDispatchReferenceLifecycle(argument.Reference); err != nil {
+			return nil, fmt.Errorf("Automation dispatch argument %d (%q): reference is no longer valid: %w", index, argument.Name, err)
+		}
 		identity, err := dispatchReferenceIdentity(argument.Reference)
 		if err != nil {
 			return nil, fmt.Errorf("Automation dispatch argument %d (%q): %w", index, argument.Name, err)
@@ -135,6 +138,9 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		if err != nil {
 			return s.compensate(written, fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 		}
+		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
+			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err))
+		}
 		// A host Write may mutate caller storage before reporting an error.
 		// Include the current binding in compensation before invoking Write so
 		// the failure path restores both prior writes and this possibly-partial
@@ -194,6 +200,11 @@ func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatc
 	var rollbackErrors []error
 	for i := len(written) - 1; i >= 0; i-- {
 		binding := written[i]
+		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
+			rollbackErrors = append(rollbackErrors, fmt.Errorf("restore Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err))
+			s.compensationPending = append(s.compensationPending, binding)
+			continue
+		}
 		if err := binding.Reference.Write(binding.initial.Clone()); err != nil {
 			rollbackErrors = append(rollbackErrors, fmt.Errorf("restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 			s.compensationPending = append(s.compensationPending, binding)
