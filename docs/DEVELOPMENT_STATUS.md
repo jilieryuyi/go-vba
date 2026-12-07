@@ -1,3 +1,16 @@
+## 2026-12-07 continuation — Windows COM interface marshaling
+
+- Added `NativeAutomationMarshaledInterface`, a synchronized one-shot lease over the stream created by `CoMarshalInterThreadInterfaceInStream`.
+- STA and MTA now expose `MarshalDispatchReference`, `UnmarshalDispatchReference`, and `CloseMarshaledInterface`. Source-side temporary AddRef is released before returning; destination-side `CoGetInterfaceAndReleaseStream` consumes/releases the stream and creates a destination-apartment-owned dispatch wrapper.
+- Added Windows tests for STA-to-MTA thread affinity, temporary reference cleanup, stream release, duplicate consumption, failed unmarshal consumption, and idempotent abandoned-stream close.
+- Implementation/tests: `internal/runtime/automation_marshaled_interface_windows.go`, `internal/runtime/automation_marshaled_interface_windows_test.go`; design: `docs/DEVLOG_2026-12-07_WINDOWS_COM_MARSHALING.md`.
+- Contract: only the marshaling lease crosses apartments. The unmarshaled dispatch wrapper remains bound to the destination apartment and must be used/released there. General IID transport and event connection-point ownership are not yet implemented.
+- Commits: implementation `53daa3b8`; temporary-reference cleanup fix `3f780535`; tests `5add6e2d`; fake COM vtable fix `42fa6833`; stream cleanup fix `6ab68a8d`; failed-unmarshal test `ea354f02`; devlog `719c541a`.
+- No local Go commands or successful Windows CI result are available yet. Windows formatting, focused tests, full tests, race tests, and vet remain required.
+- Next: generalize transport to explicit IID values, then build an apartment-owned event connection-point lease with Advise/Unadvise and callback teardown on the source STA.
+
+---
+
 ## 2026-12-07 continuation — Windows COM STA executor
 
 - Added Windows/amd64 `NativeAutomationSTA`: a dedicated locked OS thread initialized with `COINIT_APARTMENTTHREADED`, an actual Win32 message pump, synchronous callback dispatch, inline reentrancy, panic isolation, accepted-task draining, and same-thread `CoUninitialize`.
