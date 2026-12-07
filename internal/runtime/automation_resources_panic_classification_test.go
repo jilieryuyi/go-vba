@@ -102,3 +102,16 @@ func TestAutomationResourceCleanupPanicNilIsClassified(t *testing.T) {
 		t.Fatalf("panicnil compatibility subprocess failed: %v\n%s", err, output)
 	}
 }
+
+
+type panickingAutomationCleanupStringer struct{}
+
+func (panickingAutomationCleanupStringer) String() string { panic("cleanup String panic") }
+
+func TestAutomationResourceCleanupPanicErrorFormattingCannotRepanic(t *testing.T) {
+	err := &AutomationResourceCleanupPanicError{Value: panickingAutomationCleanupStringer{}}
+	message := err.Error()
+	if !strings.Contains(message, "formatting panicked") {
+		t.Fatalf("cleanup panic diagnostic = %q, want safe formatting fallback", message)
+	}
+}
