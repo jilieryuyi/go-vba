@@ -4843,3 +4843,11 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 
 - [x] Add an integration regression for FIFO ordering across actual EvaluationContext.Close retries, including callback-time registration plus a failed older lease.
 - [ ] Add equivalent integration coverage for retained Variant/LValue/Frame/Clone resources where test fixtures can inject deterministic partial failures.
+
+
+## 2026-12-07 continuation — Automation snapshot rollback registered after Close
+
+- [x] Centralize late cleanup-scope registration for AutomationOwnedValue snapshot and conversion rollback paths.
+- [x] Automatically drain newly retained cleanup when the owner is already closed and no cleanup pass is active.
+- [x] Add a deterministic regression for nested clone failure plus rollback Release failure racing a deferred owner Close.
+- [ ] Run the focused runtime regression, full Go 1.23 suite, race detector, vet, and Windows native Automation tests on runners that execute actual steps.
