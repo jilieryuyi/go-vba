@@ -102,12 +102,19 @@ func findNativeAutomationConnectionPoint(source *NativeAutomationInterfaceRefere
 	}
 	iid := nativeCOMGUID(outgoingIID)
 	var result uintptr
-	hr := nativeCOMFindConnectionPointCall(find, pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result)))
+	var hr uintptr
+	var callPanic any
+	func() {
+		defer func() { callPanic = recover() }()
+		hr = nativeCOMFindConnectionPointCall(find, pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result)))
+	}()
 	runtime.KeepAlive(source)
 	runtime.KeepAlive(container)
 	runtime.KeepAlive(iid)
 	var operationErr error
-	if int32(uint32(hr)) < 0 {
+	if callPanic != nil {
+		operationErr = fmt.Errorf("IConnectionPointContainer::FindConnectionPoint panicked: %v", callPanic)
+	} else if int32(uint32(hr)) < 0 {
 		operationErr = fmt.Errorf("IConnectionPointContainer::FindConnectionPoint failed: HRESULT %#x", uint32(hr))
 	} else if result == 0 {
 		operationErr = errors.New("FindConnectionPoint succeeded with NULL IConnectionPoint")
