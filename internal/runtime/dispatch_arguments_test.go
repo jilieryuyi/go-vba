@@ -327,3 +327,61 @@ func TestBuildAutomationDispatchParametersRejectsInvalidPropertyValueSlotShapes(
 		})
 	}
 }
+
+
+func TestBuildAutomationDispatchParametersValidatesMissingSentinelContract(t *testing.T) {
+	tests := []struct {
+		name string
+		argument DispatchArgument
+	}{
+		{
+			name: "flag without sentinel",
+			argument: DispatchArgument{Name: "optional", Optional: true, Missing: true, Value: Long(1)},
+		},
+		{
+			name: "sentinel without flag",
+			argument: DispatchArgument{Name: "optional", Optional: true, Value: Missing()},
+		},
+		{
+			name: "required parameter marked Missing",
+			argument: DispatchArgument{Name: "required", Value: Missing(), Missing: true},
+		},
+		{
+			name: "property value sentinel",
+			argument: DispatchArgument{Name: "Value", IsPropertyValue: true, Value: Missing()},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			kind := DispatchInvokeMethod
+			if test.argument.IsPropertyValue {
+				kind = DispatchInvokePropertyPut
+			}
+			_, err := BuildAutomationDispatchParameters(
+				DispatchRequest{InvokeKind: kind, Arguments: []DispatchArgument{test.argument}},
+				nil,
+			)
+			if err == nil {
+				t.Fatal("inconsistent or illegal Missing argument was accepted")
+			}
+		})
+	}
+}
+
+func TestBuildAutomationDispatchParametersAcceptsConsistentOptionalMissing(t *testing.T) {
+	request := DispatchRequest{
+		InvokeKind: DispatchInvokeMethod,
+		Arguments: []DispatchArgument{
+			{Name: "first", Value: Long(1)},
+			{Name: "middle", Optional: true, Missing: true, Value: Missing()},
+		},
+	}
+	got, err := BuildAutomationDispatchParameters(request, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Arguments) != 2 || got.Arguments[0].Name != "middle" ||
+		!got.Arguments[0].Missing || got.Arguments[0].Value.Kind() != MissingKind {
+		t.Fatalf("optional Missing argument was not preserved: %#v", got.Arguments)
+	}
+}
