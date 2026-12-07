@@ -256,7 +256,7 @@ func (c *EvaluationContext) Close() error {
 		if frame == nil {
 			return nil
 		}
-		if err := frame.Close(); err != nil {
+		if err := closeProcedureActivation(frame); err != nil {
 			return fmt.Errorf("retry procedure activation cleanup: %w", err)
 		}
 		return nil
