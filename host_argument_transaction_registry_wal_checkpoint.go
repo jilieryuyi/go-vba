@@ -318,7 +318,7 @@ func scanWALSnapshotJSONValue(decoder *json.Decoder, token json.Token, depth int
 			if err != nil {
 				return err
 			}
-			if err := scanWALSnapshotJSONValue(decoder, valueToken); err != nil {
+			if err := scanWALSnapshotJSONValue(decoder, valueToken, depth+1); err != nil {
 				return err
 			}
 		}
