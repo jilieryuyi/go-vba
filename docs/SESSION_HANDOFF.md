@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — WithEvents argument binding failure boundary
+
+- Added `TestWithEventsAutomationArgumentBindingFailureUpdatesErrWithoutWriteBack` in `internal/interpreter/automation_events_test.go`. A metadata-aware Automation source declares a ByRef LONG event parameter and supplies a non-numeric string to a VBA Long handler, exercising argument conversion failure before the handler body executes.
+- The regression asserts the callback returns an error, the host ByRef reference remains unchanged, and the owning EvaluationContext exposes non-zero `Err.Number` plus non-empty `Err.Description` after callback return.
+- This complements existing event procedure-body failure and typed Automation ByRef write-back failure coverage. The three failure boundaries are now explicitly represented: binding, handler execution, and host write-back.
+- Commits: test `1fdb5fe0`; assertion robustness follow-up `0e3cd3d0`; devlog `934e73a6`; README index `ff5c384d`.
+- No Go compiler/test command was executed; test is committed but unverified. Run focused interpreter event tests and full Linux/Windows suites when a working runner is available.
+- Next: inspect the callback binder's precise conversion semantics and add duplicate/unknown named event argument mapping tests at the native DISPPARAMS boundary. Validate parameter DISPID behavior with real `ITypeInfo::GetIDsOfNames` evidence before modifying TypeLib mapping.
+
+---
+
 ## 2026-12-07 continuation — typed Automation exception across WithEvents
 
 - Added Windows-independent `TestWithEventsAutomationCallbackPreservesTypedAutomationException` in `internal/interpreter/automation_events_test.go`. It injects a typed `runtime.AutomationExceptionError` at synchronous ByRef write-back, then verifies `errors.As` still finds the original typed cause and the owning context exposes WCode/Description/Source through `Err`.
