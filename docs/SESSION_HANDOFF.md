@@ -4798,3 +4798,8 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Updated the failed-refresh regression to call the internal refresh under the normal lock order. This deliberately bypasses the public API's poison-on-error wrapper so the test can restore the prior disk generation and prove a subsequent successful staged refresh installs only the original state.
 - Commits: staged recovery implementation `12712dfb`; regression adjustment `44f8ffcf`.
 - Validation remains pending: no local Go toolchain is available. The earlier CI run's job logs were unavailable (BlobNotFound); the staged-recovery commits do not yet have a visible workflow run.
+
+
+- Follow-up review found ordinary `Checkpoint` ignored `rememberDiskState` errors after publishing the snapshot and truncating/syncing the WAL. It now poisons the live handle and returns a wrapped error instead of reporting checkpoint success with an unknown cached disk fingerprint.
+- Commits: deep-equality test portability correction `b2876fc3`; checkpoint disk-state error propagation `3a03ec2a`.
+- Compact checkpoint already propagated this error and poisoned the handle; no change was needed there.
