@@ -3280,3 +3280,73 @@ func TestClassPropertySetRestoresCallerHandlerAndObjectReference(t *testing.T) {
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+func TestClassInstanceStaticLocalsAreIsolatedPerInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "InstanceStaticCounter",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.FunctionProcedure,
+				Name: "NextValue",
+				ReturnType: longType,
+				Body: parseStatementsForContext("Static counter As Long\ncounter = counter + 1\nNextValue = counter"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.FunctionProcedure,
+				Name: "RecursiveValue",
+				Parameters: []*ast.Parameter{{Name: "n", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType,
+				Body: parseStatementsForContext("Static counter As Long\ncounter = counter + 1\nIf n = 0 Then\n RecursiveValue = counter\nElse\n RecursiveValue = RecursiveValue(n - 1) + counter * 10\nEnd If"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	first, err := ctx.Evaluate(parseExpressionForContext("New InstanceStaticCounter"))
+	if err != nil { t.Fatalf("create first instance: %v", err) }
+	second, err := ctx.Evaluate(parseExpressionForContext("New InstanceStaticCounter"))
+	if err != nil { t.Fatalf("create second instance: %v", err) }
+	if err := ctx.DeclareVariable("first", first); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("second", second); err != nil { t.Fatal(err) }
+
+	for _, call := range []struct{ expression string; want int64 }{
+		{"first.NextValue()", 1},
+		{"first.NextValue()", 2},
+		{"second.NextValue()", 1},
+		{"first.RecursiveValue(2)", 63},
+		{"second.RecursiveValue(1)", 12},
+		{"first.NextValue()", 6},
+		{"second.NextValue()", 2},
+	} {
+		got, callErr := ctx.Evaluate(parseExpressionForContext(call.expression))
+		if callErr != nil { t.Fatalf("%s: %v", call.expression, callErr) }
+		if number, convErr := got.Int64(); convErr != nil || number != call.want {
+			t.Fatalf("%s = %v, %v; want %d", call.expression, got, convErr, call.want)
+		}
+	}
+
+	firstObject, err := first.Object()
+	if err != nil { t.Fatal(err) }
+	secondObject, err := second.Object()
+	if err != nil { t.Fatal(err) }
+	firstInstance := firstObject.(*classInstance)
+	secondInstance := secondObject.(*classInstance)
+	if firstInstance.staticLocals[normalizeIdentifier("NextValue")] == nil ||
+		secondInstance.staticLocals[normalizeIdentifier("NextValue")] == nil {
+		t.Fatal("instance method Static environments were not allocated")
+	}
+	if firstInstance.staticLocals[normalizeIdentifier("NextValue")] == secondInstance.staticLocals[normalizeIdentifier("NextValue")] {
+		t.Fatal("different class instances unexpectedly share a Static-local environment")
+	}
+	if ctx.callDepth != 0 || len(ctx.callStack) != 0 || ctx.projectExecution.depth() != 0 {
+		t.Fatalf("class method calls leaked execution frames: depth=%d stack=%d projectDepth=%d",
+			ctx.callDepth, len(ctx.callStack), ctx.projectExecution.depth())
+	}
+}
