@@ -658,7 +658,7 @@ func TestAutomationDispatchReferenceSetRetryCompensationContainsWritePanic(t *te
 	}
 	second := &panickingWriteDispatchReference{automationDispatchReferenceStub: secondBase, panicAt: 2}
 	third := &automationDispatchReferenceStub{
-		identity: "retry-panic-third", value: &thirdValue, failWrite: true,
+		identity: "retry-panic-third", value: &thirdValue, failWriteAt: 1,
 	}
 	set, err := BindAutomationDispatchReferences(
 		[]DispatchArgument{
