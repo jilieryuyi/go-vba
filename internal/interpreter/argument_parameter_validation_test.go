@@ -270,3 +270,41 @@ func TestRegisterModuleRejectsByValArrayProcedureSignature(t *testing.T) {
 		t.Fatalf("RegisterModule error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+func TestRegisterModuleByValArrayFailureDoesNotReserveModuleOrProcedure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	invalid := &ast.Module{
+		Name: "RegistrationRollback",
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "RetryableProcedure",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByVal,
+					IsArray: true,
+				}},
+			},
+		},
+	}
+	if err := ctx.RegisterModule(invalid); !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("RegisterModule(invalid) error = %v, want ErrUnsupportedArgument", err)
+	}
+
+	// A failed declaration batch must not leave either the module key or its
+	// procedure name reserved. Re-registering corrected source under the same
+	// identities must succeed.
+	corrected := &ast.Module{
+		Name: "RegistrationRollback",
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "RetryableProcedure",
+			},
+		},
+	}
+	if err := ctx.RegisterModule(corrected); err != nil {
+		t.Fatalf("RegisterModule(corrected) after rejected batch = %v", err)
+	}
+}
