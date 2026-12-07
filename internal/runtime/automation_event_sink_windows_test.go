@@ -471,6 +471,34 @@ func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.
 	if got := updated.String.String(); got != "variant-after" { t.Fatalf("caller VARIANT BSTR=%q want=variant-after", got) }
 }
 
+func TestNativeAutomationEventVariantByRefSupportsDispatchPayload(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	dispatch, err := NewNativeAutomationDispatchReference(sink.Pointer())
+	if err != nil { t.Fatal(err) }
+	defer dispatch.Close()
+
+	var caller nativeVARIANTARGLayout
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTDispatch, Value: dispatch}, &caller); err != nil { t.Fatal(err) }
+	defer func() {
+		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
+		}
+	}()
+	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&caller)), AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	defer reference.close()
+
+	value, err := reference.Read()
+	if err != nil { t.Fatal(err) }
+	encoded, err := VariantToAutomationValue(value)
+	if err != nil { t.Fatal(err) }
+	if encoded.VARTYPE != AutomationVTDispatch { t.Fatalf("payload VARTYPE=%#x want VT_DISPATCH", encoded.VARTYPE) }
+	if err := reference.Write(value); err != nil { t.Fatal(err) }
+	if AutomationVARTYPE(caller.vt) != AutomationVTDispatch { t.Fatalf("caller VARTYPE=%#x want VT_DISPATCH", caller.vt) }
+}
+
 func TestNativeAutomationEventVariantByRefSupportsSAFEARRAYPayload(t *testing.T) {
 	var caller nativeVARIANTARGLayout
 	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before-array"}, &caller); err != nil { t.Fatal(err) }
