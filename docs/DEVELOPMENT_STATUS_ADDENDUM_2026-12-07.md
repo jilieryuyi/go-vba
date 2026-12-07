@@ -248,3 +248,14 @@ Commits: `df2b30f629c90c0934977fda9104a94508b8d13c`, `6506785ecab45a756aa8e91419
 Added `TestNestedHostMemberRetentionFailureAtEveryDepthRollsBackOwnership` in `internal/interpreter/host_member_ownership_depth_test.go` (commit `164472dd`). The test constructs a four-level Host member invocation chain and injects AddRef failure at each of the four boundaries. Every case checks rollback of the raw result and all successfully retained intermediate results, release of all argument snapshots, empty pending cleanup queues, and idempotence under a subsequent EvaluationContext.Close. This complements the existing three-level outermost-failure case with coverage at every nesting depth.
 
 The test is committed but remains unverified until a runner-backed Go test job actually starts and completes. A workflow failure before runner assignment is not a test result.
+
+### COM outgoing event-interface identity regression coverage — 2026-12-07
+
+Added Windows/amd64 regression tests for the validation boundary in `NewNativeAutomationEventSources`:
+
+- Interface names that differ only by case are rejected as duplicates, matching VBA/COM case-insensitive name resolution.
+- Two distinct outgoing interface names cannot claim the same IID.
+- Blank or whitespace-only outgoing interface names are rejected before event routing is constructed.
+
+These tests pin the constructor's identity invariants independently of live COM activation. They do not claim that Windows COM connection-point integration has been exercised. The tests are committed in `2593a2d1`; validation remains pending an Actions runner that actually executes the Windows test job.
+
