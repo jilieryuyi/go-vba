@@ -428,6 +428,7 @@ type CoClassInterfaceSet struct {
 	Default *TypeIdentity
 	Implemented []TypeIdentity
 	Sources []TypeIdentity
+	DefaultSources []TypeIdentity
 }
 
 // ResolveCoClassInterfacesWithProvider resolves the CoClass default,
@@ -488,9 +489,14 @@ func (l *Library) ResolveCoClassInterfacesWithProvider(ctx context.Context, prov
 			copy := identity
 			result.Default = &copy
 		}
-		if implemented.Source && !sourceSeen[identity.Key()] {
-			result.Sources = append(result.Sources, identity)
-			sourceSeen[identity.Key()] = true
+		if implemented.Source {
+			if !sourceSeen[identity.Key()] {
+				result.Sources = append(result.Sources, identity)
+				sourceSeen[identity.Key()] = true
+			}
+			if implemented.Default {
+				result.DefaultSources = append(result.DefaultSources, identity)
+			}
 		}
 	}
 	defaultReference := coclass.DefaultInterfaceRef
