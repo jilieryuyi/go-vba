@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — typed Automation exception across WithEvents
+
+- Added Windows-independent `TestWithEventsAutomationCallbackPreservesTypedAutomationException` in `internal/interpreter/automation_events_test.go`. It injects a typed `runtime.AutomationExceptionError` at synchronous ByRef write-back, then verifies `errors.As` still finds the original typed cause and the owning context exposes WCode/Description/Source through `Err`.
+- The test exercises the entire interpreter boundary: WithEvents binding, event procedure invocation, staged ByRef argument, host write-back failure, callback error return, and Err-state recording.
+- Commits: regression `1a1f3fbd`; devlog `7334a7e2`; README index `7581958e`.
+- Audited `ResolveNativeAutomationEventInterfaces`: parameter named-argument DISPIDs are currently synthesized from formal parameter ordinal because the portable FUNCDESC/PARAMDESC model has no independent parameter DISPID. This assumption is documented for validation against real outgoing dispinterfaces / `ITypeInfo::GetIDsOfNames`; do not alter without authoritative COM behavior evidence.
+- Validation remains pending: no Go test command was executed in this session. Run the new focused test and full Linux/Windows suites on a functioning runner.
+- Next: test Automation callback failures from argument binding (before procedure entry) and from ByRef write-back separately; then validate the parameter DISPID convention using a real TypeLib fixture or Windows-native `ITypeInfo::GetIDsOfNames` integration test. Continue preserving source-interface and adapter boundaries.
+
+---
+
 ## 2026-12-07 continuation — WithEvents callback error state handoff
 
 - Updated both metadata-aware `AutomationEventSource` and legacy `EventSource` WithEvents callback paths to call the owning `EvaluationContext.recordRuntimeError` whenever the callback returns an error. The original error object is returned unchanged to the source, so typed `AutomationExceptionError` / EXCEPINFO causes remain discoverable by the native event sink.
