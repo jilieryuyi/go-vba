@@ -50,3 +50,8 @@ Follow-up refinement: deferred Close requests are recorded only while `RetryPend
 ### Owned reference Write/Close race — 2026-12-07
 
 Updated `AutomationOwnedReferenceCell.Write` so a failed Release of the superseded owner, arriving after concurrent Close has already drained pending cleanup, triggers another serialized cleanup drain. Added a deterministic blocked-callback regression test asserting the old owner is retried and no pending cleanup remains. The first Release failure is still returned to the Write caller, preserving accurate error reporting.
+
+
+### Rejected Write cleanup after Close — 2026-12-07
+
+Unified rejected candidate cleanup through `retainRejectedOwner`. Closed-cell and declared-type rejection now retain failed candidate releases and immediately retry when teardown has already closed the cell. Added `automation_owned_reference_rejected_write_close_test.go` covering a failed Release from a candidate submitted after Close completed.
