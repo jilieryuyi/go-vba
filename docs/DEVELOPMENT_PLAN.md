@@ -5191,3 +5191,13 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Verify Close does not block behind the external callback and the already-active retry drains the source owner registered by Close before returning.
 - [x] Assert reverse acquisition Release order, final RetryCleanupStatus completion, and idempotent Close without duplicate Release callbacks.
 - [ ] Run focused owned-reference tests, full Go 1.23 suite, race detector, vet, and Windows native Automation on a functioning runner.
+
+
+---
+
+## 2026-12-08 continuation — Native Invoke panic lease safety
+
+- [x] Inject a panic from the native `IDispatch::Invoke` syscall seam after the call scope has acquired its lease and registered temporary resources.
+- [x] Assert the deferred lease release runs during panic unwinding and leaves `ActiveUses == 0`.
+- [x] Close the same scope after recovery and assert all temporary Invoke resources are released and `CleanupComplete == true`.
+- [ ] Run the Windows/amd64 focused Invoke tests, full Windows Automation suite, Go tests, race detector, and vet on an allocated runner.
