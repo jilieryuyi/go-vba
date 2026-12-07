@@ -1,3 +1,6 @@
+- [x] Add deterministic reentrant cleanup enqueue coverage for `RetryCleanupStatus`; assert incomplete first pass and complete second pass.
+- [ ] Execute the cleanup/transaction regression group plus `go test ./...`, `go test -race ./...`, and `go vet ./...` on actual Linux and Windows runners.
+
 ## 2026-12-07 — RetryCleanupStatus concurrency semantics
 
 - [x] Verify a concurrent status retry does not block behind an active external Release callback.
