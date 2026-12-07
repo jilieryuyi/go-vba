@@ -25,6 +25,7 @@ Run after Actions runner execution is restored:
 ## Array ownership regression
 
 - `TestAsNewObjectStoredInArrayOutlivesItsDeclaringField` stores a lazily instantiated class-field object in a typed dynamic object array, clears the original As New field, and verifies the array keeps the object alive until `Erase` releases the final array reference.
+- `TestAsNewObjectStoredInVariantArrayOutlivesItsDeclaringField` repeats the lifetime check with an untyped dynamic array (Variant elements), ensuring the nested object reference remains owned through Variant array storage and is released by `Erase`.
 
 This complements the lower-level array ReDim/Erase reference-balance tests with an end-to-end interpreter scenario connecting As New field reads, typed array element assignment, and dynamic-array teardown.
 
