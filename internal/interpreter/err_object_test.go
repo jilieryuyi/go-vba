@@ -1698,20 +1698,21 @@ func TestOnErrorStatementsAutomaticallyClearErrProperties(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 			ctx.recordRuntimeErrorAt(&runtime.RuntimeError{
 				Number: 742, Description: "previous failure", Source: "previous.source",
+				HelpFile: "previous-help.chm", HelpContext: 987,
 			}, 123)
 
 			if err := ctx.Execute(parseStatementsForContext(test.statement)); err != nil {
 				t.Fatalf("%s: %v", test.statement, err)
 			}
 			for name, want := range map[string]string{
-				"Number": "0", "Description": "", "Source": "", "Erl": "0",
+				"Number": "0", "Description": "", "Source": "", "HelpFile": "", "HelpContext": "0", "Erl": "0",
 			} {
 				value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
 				if err != nil {
 					t.Fatalf("read Err.%s: %v", name, err)
 				}
 				var got string
-				if name == "Number" || name == "Erl" {
+				if name == "Number" || name == "HelpContext" || name == "Erl" {
 					n, valueErr := value.Int64()
 					if valueErr != nil {
 						t.Fatalf("read Err.%s as Long: %v", name, valueErr)
