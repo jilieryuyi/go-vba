@@ -1,3 +1,12 @@
+## 2026-12-07 continuation — malformed multi-counter Next recovery
+
+- [x] Diagnose missing counter slots in multi-counter `Next` clauses without discarding later valid enclosing-loop counters.
+- [x] Preserve nested `For` AST structure and the statement following a malformed multi-counter clause.
+- [x] Add source-level regressions for missing middle and missing leading counters, including diagnostic validity and exact diagnostic count.
+- [ ] Add malformed counter-list recovery coverage for colon-separated statements and trailing comments.
+- [ ] Add mixed `For` / `For Each` malformed counter recovery coverage.
+- [ ] Run focused parser tests, `gofmt`, full Go 1.23 `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows Automation on runners that actually execute steps.
+
 ## 2026-12-06 continuation — caller Resume retries a nested call after callee-handler failure
 
 - Added `TestCallerResumeRetriesCallAfterNestedHandlerRaisesError`; implementation/test commits: `25efd353`, `6b9ff3a5`, `eb8f9cd0`.
