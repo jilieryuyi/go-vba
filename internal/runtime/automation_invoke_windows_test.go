@@ -102,7 +102,7 @@ func TestCopyAndClearNativeEXCEPINFO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if copied.Code != 91 || copied.Source != "Excel.Application" || copied.Description != "failed\x00operation" || copied.HelpFile != "excel.chm" || copied.HelpContext != 77 || copied.SCODE != -2146828279 {
+	if copied.WCode != 91 || copied.Source != "Excel.Application" || copied.Description != "failed\x00operation" || copied.HelpFile != "excel.chm" || copied.HelpContext != 77 || copied.SCODE != -2146828279 {
 		t.Fatalf("EXCEPINFO copy = %#v", copied)
 	}
 	if err := clearNativeEXCEPINFO(&native); err != nil {
