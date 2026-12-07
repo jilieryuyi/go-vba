@@ -623,7 +623,7 @@ func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEv
 // by automationTimeToOLEDate. Negative values use a negative day component
 // and a positive fractional magnitude.
 func automationOLEDateToTime(value float64) (time.Time, error) {
-	if math.IsNaN(value) || math.IsInf(value, 0) || value < float64(minOLEDateDay)-1 || value > float64(maxOLEDateDay) {
+	if math.IsNaN(value) || math.IsInf(value, 0) || value <= float64(minOLEDateDay)-1 || value >= float64(maxOLEDateDay)+1 {
 		return time.Time{}, fmt.Errorf("OLE DATE %v is outside the supported range", value)
 	}
 	day := math.Trunc(value)
