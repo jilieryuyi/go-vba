@@ -155,3 +155,33 @@ func TestNativeAutomationConnectionPointAdviseFailureRetainsCookieForCleanup(t *
 	if err := adviseErr.RetryCleanup(); err != nil { t.Fatal(err) }
 	if unadviseCalls != 1 || point.activeSubscriptions != 0 { t.Fatalf("cleanup calls=%d active=%d", unadviseCalls, point.activeSubscriptions) }
 }
+
+func TestNativeAutomationFindConnectionPointPanicStillReleasesContainer(t *testing.T) {
+	sta, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer sta.Close()
+	sourceObject, sourcePointer := newFakeNativeCOMObject(3)
+	containerObject, containerPointer := newFakeNativeCOMObject(5)
+	defer runtime.KeepAlive(sourceObject)
+	defer runtime.KeepAlive(containerObject)
+	source := &NativeAutomationInterfaceReference{pointer: sourcePointer}
+	originalQuery, originalFind, originalRelease := nativeCOMQueryInterfaceCall, nativeCOMFindConnectionPointCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMQueryInterfaceCall, nativeCOMFindConnectionPointCall = originalQuery, originalFind
+		nativeCOMReleaseCall = originalRelease
+	}()
+	nativeCOMQueryInterfaceCall = func(function, pointer, iid, result uintptr) uintptr {
+		*(*uintptr)(unsafe.Pointer(result)) = containerPointer
+		return 0
+	}
+	nativeCOMFindConnectionPointCall = func(function, container, iid, result uintptr) uintptr {
+		panic("simulated COM call panic")
+	}
+	releases := 0
+	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == containerPointer { releases++ } }
+	if _, err := sta.FindConnectionPoint(source, NativeAutomationInterfaceID{Data1: 7}); err == nil {
+		t.Fatal("expected FindConnectionPoint panic to become an error")
+	}
+	if releases != 1 { t.Fatalf("container Release count=%d want=1", releases) }
+	if err := sta.Do(func() error { return source.Close() }); err != nil { t.Fatal(err) }
+}
