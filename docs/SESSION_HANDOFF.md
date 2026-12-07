@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — reentrant pending additions during RetryCleanup
+
+- Added `TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner`.
+- The first cleanup pass starts with owners A/B. B's Release callback re-enters `tx.Stage` and queues a newly rejected owner N; A independently fails with a transient error.
+- The test asserts both obligations survive, and the next reverse-release pass is N then A. Thus the detached batch's failed owners are merged ahead of reentrant additions, preserving the newer owner's later-acquired/LIFO cleanup position.
+- Commits: initial test `2c53f914905852c700cfbcc92712ec2c5c4a7d9f`; callback isolation correction `f44ffd71ddf174a0c47c7fba3cbba7d72a3162cf`; expanded ordering assertions `32d0ea7ab995d4fab09ecbb6caa63c998556facf`.
+- Next: examine concurrent RetryCleanup calls when new pending work arrives during an in-flight callback; ensure a second retry cannot race with the first pass's queue merge or reorder ownership.
+- CI result for this batch is pending/unverified; do not claim tests passed.
+
+---
+
 - Follow-up: applied the same failed-slice reversal directly to the separate `RetryCleanup` method; the earlier patch had updated `closeOwners` only. Commit: `450258583795429f347ab7a3b5a3262fb04c0c9f`. Both paths now preserve retry order.
 ## 2026-12-07 continuation — multi-owner cleanup failure ordering
 
