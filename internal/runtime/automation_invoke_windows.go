@@ -186,6 +186,17 @@ func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, s
 	if layout == nil {
 		return AutomationValue{}, fmt.Errorf("nil native VARIANT result")
 	}
+	// A scoped decode may read a VARIANT borrowed from a scope-owned native
+	// result. Hold the scope alive across every payload read and any AddRef
+	// performed while wrapping interface values; otherwise Close can clear
+	// the source VARIANT while this decoder is still dereferencing it.
+	if scope != nil {
+		releaseScopeUse, err := scope.BeginUse()
+		if err != nil {
+			return AutomationValue{}, fmt.Errorf("begin native VARIANT decode scope use: %w", err)
+		}
+		defer releaseScopeUse()
+	}
 	union := layout.unionBytes()
 	value := AutomationValue{VARTYPE: AutomationVARTYPE(layout.vt)}
 	switch value.VARTYPE {
