@@ -14869,3 +14869,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Follow-up formatting-only commit: `0732e4b7`.
 - CI run `47749849438` (run 12731, for the regression-test commit) completed with failure. GitHub's job-log endpoint returned `BlobNotFound`; step summaries are unavailable, so the failure remains undiagnosed and the new tests are not verified as passing.
+
+
+## 2026-12-07 — safe Continuation snapshots in loop recovery
+
+- Added `snapshotResumeContinuationError`, a shared extraction helper that returns an independent recovery snapshot without unwrapping or replacing the original error chain. The procedure-level helper now builds on this primitive and unwraps only at the procedure error-handler boundary.
+- Replaced direct typed-pointer `errors.As` dereferences in `For`, `For Each`, `Do`, and the resumable-loop continuation callback. These paths now tolerate typed-nil continuation payloads and copy the retry/remaining statement streams before scheduling replay.
+- Added regression tests for wrapped-error preservation, snapshot slice isolation, and typed-nil payload handling in the loop snapshot helper.
+- Commits: `b936d353` (shared helper and For/For Each/resumable-loop integration), `2aff340a` (regression tests), `c520e87e` (Do-loop integration).
+- A source scan of `context.go` after the final runtime commit found no remaining direct `errors.As(..., &nested)` or local `var nested *resumeContinuationError` extraction sites.
+- CI run `47750175395` (run 12737, for the regression-test commit) completed with failure; the diagnostic log endpoint has previously returned `BlobNotFound`. The final Do-loop integration commit has no workflow run visible yet. Compilation and tests remain unverified; no pass is claimed.
