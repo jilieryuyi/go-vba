@@ -154,6 +154,37 @@ func TestResolveNativeAutomationEventInterfacesRejectsMissingSource(t *testing.T
 	}
 }
 
+func TestNativeAutomationEventDefaultConvertsMissingAutomationSentinel(t *testing.T) {
+	const dispEParamNotFound int32 = -2147352572
+	cases := []struct {
+		name string
+		value typelib.AutomationValue
+		want Kind
+	}{
+		{name: "explicit missing", value: typelib.AutomationValue{Kind: typelib.VariantMissing}, want: MissingKind},
+		{name: "COM omitted optional sentinel", value: typelib.AutomationValue{Kind: typelib.VariantError, ErrorCode: dispEParamNotFound}, want: MissingKind},
+		{name: "ordinary Automation error", value: typelib.AutomationValue{Kind: typelib.VariantError, ErrorCode: 5}, want: ErrorKind},
+		{name: "empty remains empty", value: typelib.AutomationValue{Kind: typelib.VariantEmpty}, want: EmptyKind},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := nativeAutomationEventDefault(test.value)
+			if err != nil {
+				t.Fatalf("convert default: %v", err)
+			}
+			if got.Kind() != test.want {
+				t.Fatalf("default kind = %v, want %v", got.Kind(), test.want)
+			}
+			if test.want == ErrorKind {
+				code, err := got.ErrorCode()
+				if err != nil || code != 5 {
+					t.Fatalf("CVErr code = %d, %v; want 5", code, err)
+				}
+			}
+		})
+	}
+}
+
 func TestNativeAutomationEventDefaultConversionChecksRanges(t *testing.T) {
 	if _, err := nativeAutomationEventDefault(int64(1)); err != nil { t.Fatal(err) }
 	if _, err := nativeAutomationEventDefault(int64(1 << 40)); err != nil { t.Fatal(err) }
