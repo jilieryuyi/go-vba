@@ -182,6 +182,7 @@ func (apartment *NativeAutomationSTA) UnmarshalDispatchReference(lease *NativeAu
 	if apartment == nil { return nil, errors.New("nil destination STA") }
 	var reference *NativeAutomationDispatchReference
 	err := apartment.Do(func() error {
+		if lease == nil || lease.IID() != NativeAutomationInterfaceID(nativeCOMIIDDispatch) { return errors.New("marshaled interface IID is not IID_IDispatch") }
 		pointer, err := consumeNativeAutomationMarshaledInterface(lease)
 		if err != nil { return err }
 		reference, err = AdoptNativeAutomationDispatchReference(pointer)
@@ -197,6 +198,7 @@ func (apartment *NativeAutomationMTA) UnmarshalDispatchReference(lease *NativeAu
 	if apartment == nil { return nil, errors.New("nil destination MTA") }
 	var reference *NativeAutomationDispatchReference
 	err := apartment.Do(func() error {
+		if lease == nil || lease.IID() != NativeAutomationInterfaceID(nativeCOMIIDDispatch) { return errors.New("marshaled interface IID is not IID_IDispatch") }
 		pointer, err := consumeNativeAutomationMarshaledInterface(lease)
 		if err != nil { return err }
 		reference, err = AdoptNativeAutomationDispatchReference(pointer)
