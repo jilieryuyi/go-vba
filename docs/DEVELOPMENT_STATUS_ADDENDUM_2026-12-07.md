@@ -42,3 +42,6 @@ CI validation remains pending successful runner allocation.
 Fixed a lost-close race in `AutomationOwnedValue`: a Close arriving while pending cleanup or snapshot-finalization cleanup is active is now remembered and drained after the active callback sequence, rather than being silently treated as a recursive no-op. This preserves non-blocking callback reentrancy while ensuring a concurrent caller's close intent is not lost. Added a deterministic channel-coordinated regression test.
 
 CI validation is pending; this commit must be tested on allocated Linux and Windows runners.
+
+
+Follow-up refinement: deferred Close requests are recorded only while `RetryPendingCleanup` is operating on an otherwise-active owner. Re-entrant Close during an already-started Close remains a no-op, preventing accidental immediate retries of failed Release callbacks and preserving explicit retry semantics.
