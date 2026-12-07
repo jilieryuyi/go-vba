@@ -227,6 +227,9 @@ func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 }
 
 func decodeSingleWALSnapshotJSON(data []byte, destination any) error {
+	if err := validateUniqueWALSnapshotJSONKeys(data); err != nil {
+		return err
+	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(destination); err != nil {
@@ -238,6 +241,88 @@ func decodeSingleWALSnapshotJSON(data []byte, destination any) error {
 			return fmt.Errorf("trailing JSON value")
 		}
 		return fmt.Errorf("trailing JSON data: %w", err)
+	}
+	return nil
+}
+
+// validateUniqueWALSnapshotJSONKeys rejects duplicate object keys at every
+// nesting level. encoding/json otherwise accepts duplicates and keeps the
+// last value, which makes checksummed snapshot bytes ambiguous to reviewers
+// and to implementations with different duplicate-key policies.
+func validateUniqueWALSnapshotJSONKeys(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	first, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	if err := scanWALSnapshotJSONValue(decoder, first); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("trailing JSON value")
+		}
+		return fmt.Errorf("trailing JSON data: %w", err)
+	}
+	return nil
+}
+
+func scanWALSnapshotJSONValue(decoder *json.Decoder, token json.Token) error {
+	delimiter, ok := token.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch delimiter {
+	case '{':
+		seen := make(map[string]struct{})
+		for decoder.More() {
+			keyToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			key, ok := keyToken.(string)
+			if !ok {
+				return fmt.Errorf("JSON object key is not a string")
+			}
+			if _, exists := seen[key]; exists {
+				return fmt.Errorf("duplicate JSON object key %q", key)
+			}
+			seen[key] = struct{}{}
+			valueToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			if err := scanWALSnapshotJSONValue(decoder, valueToken); err != nil {
+				return err
+			}
+		}
+		closing, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		if closing != json.Delim('}') {
+			return fmt.Errorf("unterminated JSON object")
+		}
+	case '[':
+		for decoder.More() {
+			valueToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			if err := scanWALSnapshotJSONValue(decoder, valueToken); err != nil {
+				return err
+			}
+		}
+		closing, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		if closing != json.Delim(']') {
+			return fmt.Errorf("unterminated JSON array")
+		}
+	default:
+		return fmt.Errorf("unexpected JSON delimiter %q", delimiter)
 	}
 	return nil
 }
