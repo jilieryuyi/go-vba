@@ -162,3 +162,16 @@ Commits: 53501c9d835d409117fabaae24eb7844c378cd52, ffba591db9768e36d8a635baf73a4
 Test commit: `8671306790423db917470ddd38d7bcb314af646d`.
 
 CI run `47910646958` failed for both Go 1.23 jobs with `runner_id=0` and empty step lists. Documentation run `47910738998` also failed before runner allocation. These are infrastructure failures with no source-level test output; the regression remains unverified.
+
+## Follow-up — adapter-facing AutomationReference callback panic containment
+
+- [x] Added typed AutomationReferenceCallbackPanicError with operation context and original panic payload.
+- [x] Guarded AutomationReference.Read and AutomationReference.Write with completion-state detection, including panic(nil).
+- [x] Routed native ByRef initial snapshot reads, synchronization writes, and cleanup-time zeroing writes through the guarded boundary.
+- [x] Added cross-platform regression coverage for structured panic payloads, error unwrapping, and panic(nil).
+- [ ] Execute formatting, focused/full tests, race detector, vet, and Windows native Automation tests on allocated runners.
+
+Implementation commit: d0e9302f4697b3576bd4093ca9ea302e0cc53a26.
+Windows bridge commit: cc7632015cc1d20950cec19a25479257985be0c1.
+Regression commits: 512237a9c61076be75763f0df6ff3237660c0be9, 24a1487ae4cd624cabe817635025d2148a3c189a.
+Documentation commit: c034880ac20b5d15a318e2442c2f129a302770da.
