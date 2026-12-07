@@ -326,6 +326,32 @@ func (apartment *NativeAutomationMTA) CloseConnectionPoint(point *NativeAutomati
 	return apartment.Do(func() error { return point.Close() })
 }
 
+// AdviseConnectionPoint registers an event sink on this STA.
+func (apartment *NativeAutomationSTA) AdviseConnectionPoint(point *NativeAutomationConnectionPoint, sink uintptr) (*NativeAutomationEventSubscription, error) {
+	if apartment == nil { return nil, errors.New("nil source STA") }
+	var subscription *NativeAutomationEventSubscription
+	err := apartment.Do(func() error {
+		var err error
+		subscription, err = point.Advise(sink)
+		return err
+	})
+	if err != nil { return subscription, err }
+	return subscription, nil
+}
+
+// AdviseConnectionPoint registers an event sink on this MTA.
+func (apartment *NativeAutomationMTA) AdviseConnectionPoint(point *NativeAutomationConnectionPoint, sink uintptr) (*NativeAutomationEventSubscription, error) {
+	if apartment == nil { return nil, errors.New("nil source MTA") }
+	var subscription *NativeAutomationEventSubscription
+	err := apartment.Do(func() error {
+		var err error
+		subscription, err = point.Advise(sink)
+		return err
+	})
+	if err != nil { return subscription, err }
+	return subscription, nil
+}
+
 // UnadviseEventSubscription removes a sink on this STA.
 func (apartment *NativeAutomationSTA) UnadviseEventSubscription(subscription *NativeAutomationEventSubscription) error {
 	if apartment == nil { return errors.New("nil source STA") }
