@@ -16204,3 +16204,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/interpreter/argument_binding_plan_test.go`, `internal/interpreter/module_optional_default_integration_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_PLACEHOLDER_DEFAULTS.md`.
 - Verification remains pending until GitHub Actions obtains a runner and executes test steps.
+
+## 2026-12-08 continuation — Named Optional omission
+
+- [x] Parse an omitted value after a named-argument assignment (for example `first:=`).
+- [x] Preserve the named slot as an AST MissingExpression.
+- [x] Reuse Optional binding so declared defaults are evaluated for named omissions.
+- [x] Add parser and interpreter integration regressions.
+- [ ] Execute parser/interpreter tests and full Go/Windows Automation CI on an available runner.
+- Implementation: `internal/parser/parser.go`; shared binding behavior in `internal/interpreter/argument_binding_execute.go`.
+- Tests: `internal/parser/parser_test.go`, `internal/interpreter/module_optional_default_integration_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_NAMED_OPTIONAL_OMISSION.md`.
+- Verification remains pending runner execution.
