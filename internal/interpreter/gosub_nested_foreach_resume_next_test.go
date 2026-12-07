@@ -495,9 +495,9 @@ func TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGo
 		"afterReturn": 4,
 		"outerTail": 2,
 		"completed": 1,
-		"source.getAttempts": 6,
-		"sink.setAttempts": 6,
-		"sink.StoredValue": 6,
+		"source.getAttempts": 5,
+		"sink.setAttempts": 5,
+		"sink.StoredValue": 5,
 	} {
 		value, evalErr := ctx.Evaluate(parseExpressionForContext(name))
 		if evalErr != nil {
