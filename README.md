@@ -211,6 +211,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Invalid clone Release panic](docs/DEVLOG_2026-12-08_INVALID_CLONE_RELEASE_PANIC.md) | Invalid clone disposal, multiple rollback panics, reverse-order retries |
 | [Rollback Release panic containment](docs/DEVLOG_2026-12-08_ROLLBACK_RELEASE_PANIC.md) | Preserve and retry cleanup when Release panics during clone rollback |
 | [Automation clone panic rollback](docs/DEVLOG_2026-12-08_AUTOMATION_CLONE_PANIC_ROLLBACK.md) | Provider panic recovery, reverse rollback, and Begin snapshot pin balancing |
+| [Automation value close retry](docs/DEVLOG_2026-12-08_AUTOMATION_VALUE_CLOSE_RETRY.md) | Direct value teardown retains failed or panicking Release callbacks for retry |
 | [Multi-branch Array rollback](docs/DEVLOG_2026-12-08_MULTI_BRANCH_ARRAY_ROLLBACK.md) | Nested UDT resources, multiple Array branches, panic rollback order, and retryable cleanup |
 | [Compatibility](docs/COMPATIBILITY.md) | Compatibility levels, evidence, and test policy |
 | [Roadmap](docs/ROADMAP.md) | Milestones and staged delivery |
