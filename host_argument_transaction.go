@@ -79,6 +79,26 @@ type HostArgumentTransactionCoordinator interface {
 	Begin(ctx context.Context, domainIdentity string, locations []HostArgumentLocation) (HostArgumentTransaction, error)
 }
 
+// HostArgumentTransactionOperation is the stable identity of one explicitly
+// recoverable VBA Host invocation. OperationID must be supplied by the caller
+// and reused when retrying or resolving that same logical invocation.
+type HostArgumentTransactionOperation struct {
+	OperationID HostArgumentTransactionOperationID
+	Fingerprint string
+	OperationKind string
+	ModuleName string
+	ProcedureName string
+}
+
+// HostArgumentOperationCoordinator is an optional extension implemented by
+// adapters that durably reserve a logical invocation before returning its
+// transaction snapshot. Reusing an OperationID with a different fingerprint
+// must be rejected, and an already-reserved operation must never acquire a
+// second execution owner.
+type HostArgumentOperationCoordinator interface {
+	BeginOperation(ctx context.Context, domainIdentity string, operation HostArgumentTransactionOperation, locations []HostArgumentLocation) (HostArgumentTransaction, error)
+}
+
 // HostArgumentTransaction stages updates to a declared set of Host locations.
 // Read must provide snapshot isolation plus read-your-writes. Stage must reject
 // locations not included in Begin. A Commit error that does not wrap
