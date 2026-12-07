@@ -15494,3 +15494,7 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Follow-up: extracted native function-to-`typelib.Member` mapping into a pure helper and added focused coverage for property-get, hidden flags, stdcall, optional defaults, by-reference retval and DISPID preservation. Commits: `9230d417`, `8b0e86b1`, `edd8a624`, `f31f0f77`, `f5cdd8fb`.
 - CI run `47857212755` (run #14059) reported both Linux and Windows jobs as failed almost immediately; job logs/artifacts were unavailable through the connector, so the failure cause is not established. No passing Windows result is claimed.
+
+
+- Additional native TypeInfo coverage: implemented-type enumeration now uses GetRefTypeOfImplType/GetImplTypeFlags/GetRefTypeInfo, snapshots the referenced type metadata, releases each independently acquired ITypeInfo, and maps FDEFAULT/FSOURCE/FRESTRICTED/FDEFAULTVTABLE into the existing portable interface relationship model. Added flag-mapping tests. Commits: `d78ca06b`, `1c02d57d`.
+- Current CI observation remains failure on run #14059; connector log retrieval did not provide diagnostic text. No successful native Windows verification is claimed.
