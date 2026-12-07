@@ -2,6 +2,9 @@ package interpreter
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"reflect"
@@ -216,9 +219,12 @@ func sampleHostArgumentTransactionDescriptor(provider runtime.HostArgumentTransa
 	return provider.HostArgumentTransactionDescriptor()
 }
 
-func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context, descriptors map[int]runtime.HostArgumentTransactionDescriptor) (*hostArgumentTransactionScope, error) {
+func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context, descriptors map[int]runtime.HostArgumentTransactionDescriptor, operation *runtime.HostArgumentTransactionOperation) (*hostArgumentTransactionScope, error) {
 	if ctx == nil { ctx = context.Background() }
 	if len(descriptors) == 0 {
+		if operation != nil {
+			return nil, fmt.Errorf("%w: recoverable invocation requires at least one transactional Host ByRef location", ErrUnsupportedArgument)
+		}
 		return nil, nil
 	}
 	byIdentity := make(map[string]runtime.HostArgumentTransactionLocation, len(descriptors))
@@ -249,7 +255,18 @@ func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context,
 	for _, identity := range identities {
 		locations = append(locations, byIdentity[identity])
 	}
-	tx, err := callHostTransactionBegin(ctx, coordinator, domain, locations)
+	var tx runtime.HostArgumentTransaction
+	var err error
+	if operation != nil {
+		if operationCoordinator, ok := coordinator.(runtime.HostArgumentOperationCoordinator); ok {
+			operation.Fingerprint = fingerprintHostArgumentInvocation(coordinator.Identity(), domain, operation.OperationKind, operation.ModuleName, operation.ProcedureName, locations)
+			tx, err = callHostTransactionBeginOperation(ctx, operationCoordinator, domain, *operation, locations)
+		} else {
+			return nil, fmt.Errorf("%w: Host transaction coordinator does not support stable operation identities", ErrUnsupportedArgument)
+		}
+	} else {
+		tx, err = callHostTransactionBegin(ctx, coordinator, domain, locations)
+	}
 	if err != nil {
 		// Begin may allocate resources before discovering an initialization
 		// failure and return both a transaction handle and an error. The
@@ -281,6 +298,46 @@ func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context,
 		scope.locations[inputIndex] = byIdentity[descriptor.Location.Identity]
 	}
 	return scope, nil
+}
+
+func fingerprintHostArgumentInvocation(coordinatorID, domain, operationKind, moduleName, procedureName string, locations []runtime.HostArgumentTransactionLocation) string {
+	hash := sha256.New()
+	writeField := func(value string) {
+		var size [8]byte
+		binary.BigEndian.PutUint64(size[:], uint64(len(value)))
+		_, _ = hash.Write(size[:])
+		_, _ = hash.Write([]byte(value))
+	}
+	writeField("govba-host-invocation-fingerprint-v1")
+	writeField(coordinatorID)
+	writeField(domain)
+	writeField(operationKind)
+	writeField(moduleName)
+	writeField(procedureName)
+	writeField(fmt.Sprint(len(locations)))
+	for _, location := range locations {
+		writeField(location.Identity)
+	}
+	return hex.EncodeToString(hash.Sum(nil))
+}
+
+func callHostTransactionBeginOperation(
+	ctx context.Context,
+	coordinator runtime.HostArgumentOperationCoordinator,
+	domain string,
+	operation runtime.HostArgumentTransactionOperation,
+	locations []runtime.HostArgumentTransactionLocation,
+) (tx runtime.HostArgumentTransaction, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("Host transaction BeginOperation panicked: %w", cause)
+			} else {
+				err = fmt.Errorf("Host transaction BeginOperation panicked: %v", recovered)
+			}
+		}
+	}()
+	return coordinator.BeginOperation(ctx, domain, operation, locations)
 }
 
 func callHostTransactionBegin(ctx context.Context, coordinator runtime.HostArgumentTransactionCoordinator, domain string, locations []runtime.HostArgumentTransactionLocation) (tx runtime.HostArgumentTransaction, err error) {
