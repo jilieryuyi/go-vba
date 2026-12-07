@@ -17,7 +17,11 @@ type EventSource interface {
 
 // AutomationEventArgument preserves the value and optional caller-owned
 // storage reference for one Automation connection-point event argument.
-// Reference is used only when the source can safely expose writable storage.
+// Reference is borrowed for the duration of the synchronous event callback:
+// the source must keep it valid (including its COM apartment/thread access)
+// until the handler returns. The interpreter never retains it for asynchronous
+// work or post-callback compensation. Adapters must marshal reference access
+// to the owning apartment when the event arrives on another thread.
 type AutomationEventArgument struct {
 	Name          string
 	Value         Variant
@@ -34,7 +38,13 @@ type AutomationEventArgument struct {
 // AutomationEventSource is the metadata-aware event contract. It complements
 // EventSource without changing the legacy value-only subscription interface.
 // Implementations must invoke handlers synchronously with respect to the
-// underlying event callback, so Reference writes complete before dispatch returns.
+// underlying event callback, so Reference writes and best-effort rollback
+// complete before dispatch returns. Argument references are callback-scoped
+// borrows: implementations must keep them valid and apartment-accessible until
+// the handler returns, and must not expect the interpreter to retain them for
+// retry afterward. If rollback fails, the handler returns an explicit error;
+// recovery requiring later COM access belongs to the adapter/source, which
+// owns the apartment and native reference lifetime.
 // SubscribeAutomationEvent has the same failure-atomicity and unsubscribe
 // guarantees as EventSource.SubscribeEvent: unsubscribe is idempotent and
 // concurrency-safe, prevents new callback admissions before returning, does
