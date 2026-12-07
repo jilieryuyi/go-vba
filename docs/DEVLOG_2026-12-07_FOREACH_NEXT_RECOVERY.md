@@ -32,3 +32,8 @@ Both inject a one-shot failure from the first `Next()`, then assert all three va
 ## Verification
 
 No local Go commands were run. No push workflow run or combined status was returned for the test commit at the time of this update. Formatting, compilation, focused tests, full tests, race, vet, and Windows native Automation remain unverified.
+
+## CI follow-up
+
+- Workflow run `47739698260` was created for the latest README push. Both Go 1.23 Linux and Windows jobs failed without job steps or downloadable logs (`steps: null`, `logs_url: null`). Re-running failed jobs (attempt 2) produced the same pre-step failure.
+- This provides no evidence that the Go code failed or passed; the new implementation and tests remain unverified until Actions jobs actually execute.
