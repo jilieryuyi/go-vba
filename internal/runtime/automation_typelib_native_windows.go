@@ -542,6 +542,13 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			VTableOffset: desc.VTableOffset,
 			ReturnVARTYPE: desc.Return.Type.VARTYPE,
 		}
+		returnType, typeErr := info.resolveTypeDescLocked(desc.Return.Type)
+		if typeErr != nil {
+			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+			return nil, fmt.Errorf("FUNCDESC %d return type: %w", index, typeErr)
+		}
+		entry.ReturnType = returnType.Type
+		entry.ReturnTypeLibrary = returnType.TypeLibrary
 		if desc.ParameterCount > 0 && desc.Parameters == 0 {
 			syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
 			return nil, fmt.Errorf("FUNCDESC %d has parameters but a nil ELEMDESC array", index)
@@ -550,6 +557,13 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 		entry.Parameters = make([]NativeAutomationParameterMetadata, len(params))
 		for paramIndex, param := range params {
 			p := NativeAutomationParameterMetadata{Name: fmt.Sprintf("arg%d", paramIndex+1), VARTYPE: param.Type.VARTYPE, Flags: param.Param.Flags}
+			parameterType, typeErr := info.resolveTypeDescLocked(param.Type)
+			if typeErr != nil {
+				syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
+				return nil, fmt.Errorf("FUNCDESC %d parameter %d type: %w", index, paramIndex, typeErr)
+			}
+			p.Type = parameterType.Type
+			p.TypeLibrary = parameterType.TypeLibrary
 			if param.Param.Flags&0x20 != 0 {
 				if param.Param.Extra == 0 {
 					syscall.SyscallN(releaseFuncDesc, pointer, descPointer)
@@ -665,7 +679,8 @@ func nativeAutomationFunctionMember(function NativeAutomationFunctionMetadata) t
 		CallingConventionCode: function.CallingConvention, HasCallingConventionCode: true,
 		FunctionFlags: function.FunctionFlags, OptionalParameterCount: function.OptionalParameterCount,
 		DISPID: function.MemberID, HasDISPID: true,
-		ReturnType: nativeAutomationVARTYPEName(function.ReturnVARTYPE),
+		ReturnType: function.ReturnType,
+		ReturnTypeLibrary: function.ReturnTypeLibrary,
 		HelpString: function.HelpString,
 		Hidden: function.FunctionFlags&typelib.FuncFlagHidden != 0,
 		Restricted: function.FunctionFlags&typelib.FuncFlagRestricted != 0,
@@ -694,13 +709,16 @@ func nativeAutomationFunctionMember(function NativeAutomationFunctionMetadata) t
 			if flags&typelib.ParamFlagIn != 0 { direction = typelib.DirectionInOut }
 		}
 		member.Parameters[i] = typelib.Parameter{
-			Name: parameter.Name, Type: nativeAutomationVARTYPEName(parameter.VARTYPE),
+			Name: parameter.Name, Type: parameter.Type,
+			TypeLibrary: parameter.TypeLibrary,
 			Direction: direction, ParamFlags: flags, HasParamFlags: true,
 			Optional: flags&typelib.ParamFlagOptional != 0,
 			ByReference: flags&typelib.ParamFlagOut != 0 || parameter.VARTYPE&0x0fff == 26,
 			HasDefault: parameter.HasDefault, IsRetval: flags&typelib.ParamFlagRetval != 0,
 			IsLCID: flags&typelib.ParamFlagLCID != 0,
 		}
+		if member.Parameters[i].Type == "" { member.Parameters[i].Type = nativeAutomationVARTYPEName(parameter.VARTYPE) }
+		if parameter.TypeLibrary != nil { identity := *parameter.TypeLibrary; member.Parameters[i].TypeLibrary = &identity }
 		if parameter.Default != nil { member.Parameters[i].Default = *parameter.Default }
 	}
 	return member
@@ -719,6 +737,7 @@ func (info *NativeAutomationTypeInfo) FunctionMembers() ([]typelib.Member, error
 type NativeAutomationImplementedTypeMetadata struct {
 	Flags int32
 	Type NativeAutomationTypeInfoMetadata
+	Library *typelib.Identity
 }
 
 // ImplementedTypes resolves ITypeInfo implemented-type references, including
@@ -760,10 +779,12 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 		if childPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetRefTypeInfo(%d) returned nil", index) }
 		child := &NativeAutomationTypeInfo{pointer: childPointer}
 		metadata, metadataErr := child.Metadata()
+		var identity *typelib.Identity
+		if metadataErr == nil { identity, metadataErr = nativeAutomationContainingLibrary(child) }
 		closeErr := child.Close()
 		if metadataErr != nil { return nil, fmt.Errorf("implemented type %d metadata: %w", index, metadataErr) }
 		if closeErr != nil { return nil, fmt.Errorf("implemented type %d release: %w", index, closeErr) }
-		result = append(result, NativeAutomationImplementedTypeMetadata{Flags: flags, Type: metadata})
+		result = append(result, NativeAutomationImplementedTypeMetadata{Flags: flags, Type: metadata, Library: identity})
 	}
 	runtime.KeepAlive(info)
 	return result, nil
@@ -771,7 +792,7 @@ func (info *NativeAutomationTypeInfo) ImplementedTypes() ([]NativeAutomationImpl
 
 func nativeAutomationImplementedInterface(value NativeAutomationImplementedTypeMetadata) typelib.ImplementedInterface {
 	return typelib.ImplementedInterface{
-		Reference: typelib.TypeReference{Name: value.Type.Name},
+		Reference: typelib.TypeReference{Name: value.Type.Name, Library: value.Library},
 		Default: value.Flags&0x1 != 0,
 		Source: value.Flags&0x2 != 0,
 		Restricted: value.Flags&0x4 != 0,
@@ -804,6 +825,8 @@ type nativeAutomationVarDescLayout struct {
 type NativeAutomationVariableMetadata struct {
 	Name string
 	VARTYPE uint16
+	Type string
+	TypeLibrary *typelib.Identity
 	Kind int32
 	Flags uint16
 	HasValue bool
@@ -823,12 +846,14 @@ func nativeAutomationVariable(value NativeAutomationVariableMetadata) typelib.Va
 	}
 	result := typelib.Variable{
 		Name: value.Name,
-		Type: nativeAutomationVARTYPEName(value.VARTYPE),
+		Type: value.Type,
 		Kind: kind,
 		Flags: value.Flags,
 		HasValue: value.HasValue,
 		HelpString: value.HelpString,
 	}
+	if result.Type == "" { result.Type = nativeAutomationVARTYPEName(value.VARTYPE) }
+	if value.TypeLibrary != nil { identity := *value.TypeLibrary; result.TypeLibrary = &identity }
 	if value.Value != nil { result.Value = *value.Value }
 	return result
 }
@@ -869,6 +894,13 @@ func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMet
 			Kind: desc.VariableKind,
 			Flags: desc.Flags,
 		}
+		variableType, typeErr := info.resolveTypeDescLocked(desc.Element.Type)
+		if typeErr != nil {
+			syscall.SyscallN(releaseVarDesc, pointer, descPointer)
+			return nil, fmt.Errorf("VARDESC %d type: %w", index, typeErr)
+		}
+		entry.Type = variableType.Type
+		entry.TypeLibrary = variableType.TypeLibrary
 		if desc.VariableKind == 2 {
 			if desc.Value == 0 {
 				syscall.SyscallN(releaseVarDesc, pointer, descPointer)
