@@ -1,3 +1,14 @@
+## Latest continuation — Rollback + Close panic aggregation at public invocation
+
+- Added `TestHostTransactionRollbackAndClosePanicsAggregateAtPublicBoundary` to `internal/interpreter/host_procedure_transaction_outcome_test.go`.
+- The public VBA procedure stages a local ByRef mutation then raises an unhandled VBA error. Adapter Rollback and Close both panic during finalization.
+- Asserted the aggregate error preserves `ErrUnknownIdentifier`, the Rollback panic cause, and the Close panic cause; structured outcome is `rollback-failed`; Commit=0, Rollback=1, Close=1; Host value remains unchanged.
+- Commit: `a0dbf31f`; devlog: `docs/DEVLOG_2026-12-08_HOST_ROLLBACK_CLOSE_PANIC_AGGREGATION_E2E.md`.
+- Regression is committed but unexecuted. No gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Next: validate with actionable Go 1.23 CI logs, then test public-boundary On Error behavior separately from post-execution Host Commit failures.
+
+---
+
 ## Latest continuation — end-to-end Host Stage panic / rollback
 
 - Added `TestHostTransactionStagePanicRollsBackAndPreservesCauseEndToEnd` to `internal/interpreter/host_procedure_transaction_outcome_test.go`.
