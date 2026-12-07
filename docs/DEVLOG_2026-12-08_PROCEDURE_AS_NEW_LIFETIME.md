@@ -8,6 +8,7 @@ The previous As New ownership change registered lazy object cells with their own
 
 - `TestProcedureLocalAsNewIsReleasedWhenActivationEnds` declares a local `Dim child As New ...`, forces lazy creation, and verifies the class instance is removed when the procedure activation closes.
 - `TestStaticLocalAsNewIsReleasedWhenContextCloses` declares `Static child As New ...`, forces lazy creation, verifies the object survives the procedure return, and verifies Context teardown releases it.
+- `TestFailedClassInitializationReleasesAsNewChild` forces lazy child creation from `Class_Initialize`, then raises an explicit undeclared-variable error and verifies constructor rollback releases both instances.
 
 The tests use an explicit `Set child = child` read/write to force the lazy read while preserving VBA object assignment semantics.
 
