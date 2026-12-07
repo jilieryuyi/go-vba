@@ -16157,3 +16157,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test: `internal/interpreter/argument_parameter_validation_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_BYVAL_ARRAY_REGISTRATION_ATOMICITY.md`.
 - Validation pending; no test pass is claimed.
+
+## 2026-12-08 continuation — early callable signature validation
+
+- [x] Validate ordinary Sub, Function, and Property Get parameter declarations during module/class staging, before publishing them in registries.
+- [x] Keep Property Let/Set on the dedicated setter validator because the assigned-value parameter follows optional index parameters.
+- [x] Add class-registration regressions for ByVal arrays, duplicate case-insensitive parameter names, and required parameters following Optional parameters.
+- [x] Preserve failed-registration atomicity by asserting rejected classes are not published.
+- [ ] Execute focused tests and full Go/Windows Automation CI on a runner that reaches actual test steps.
+- Implementation: `internal/interpreter/context.go` (`validateModuleProcedureTypes`).
+- Tests: `internal/interpreter/argument_parameter_validation_test.go`, `internal/interpreter/class_registration_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_PROCEDURE_SIGNATURE_REGISTRATION_VALIDATION.md`.
+- Validation remains pending; GitHub Actions jobs have failed before runner allocation, so no successful test run is claimed.
