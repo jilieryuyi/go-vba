@@ -218,3 +218,91 @@ func TestAutomationOwnedReferenceCellConcurrentRetryCleanupIsNonBlocking(t *test
 		t.Fatalf("cell Close: %v", err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceCellReentrantRegistrationAfterCloseIsDrained(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	closeReturned := make(chan struct{})
+	var startOnce sync.Once
+	var eventsMu sync.Mutex
+	var events []string
+	record := func(label string) {
+		eventsMu.Lock()
+		events = append(events, label)
+		eventsMu.Unlock()
+	}
+	source := &closeDuringRetryReference{onClose: func() error {
+		record("source")
+		return nil
+	}}
+	cell, err := NewAutomationOwnedReferenceCell("com/retry/reentrant-register-after-close", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: source,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	blocking := &closeDuringRetryReference{onClose: func() error {
+		record("active")
+		startOnce.Do(func() { close(started) })
+		<-release
+		<-closeReturned
+		newOwner, adoptErr := AdoptAutomationOwnedValue(AutomationValue{
+			VARTYPE: AutomationVTUnknown,
+			Value: &closeDuringRetryReference{onClose: func() error {
+				record("reentrant")
+				return nil
+			}},
+		})
+		if adoptErr != nil {
+			return adoptErr
+		}
+		return cell.retainPendingOwner(newOwner)
+	}}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: blocking})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cell.retainPendingOwner(owner); err != nil {
+		t.Fatal(err)
+	}
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- cell.RetryCleanup() }()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("cleanup did not enter blocking Release callback")
+	}
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- cell.Close() }()
+	select {
+	case err := <-closeDone:
+		if err != nil {
+			t.Fatalf("Close during active retry: %v", err)
+		}
+		close(closeReturned)
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close blocked behind active Release callback")
+	}
+	close(release)
+	select {
+	case err := <-retryDone:
+		if err != nil {
+			t.Fatalf("active RetryCleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("active retry failed to drain reentrant owner")
+	}
+	eventsMu.Lock()
+	got := append([]string(nil), events...)
+	eventsMu.Unlock()
+	if want := []string{"active", "reentrant", "source"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Release order = %v, want %v", got, want)
+	}
+	complete, err := cell.RetryCleanupStatus()
+	if err != nil || !complete {
+		t.Fatalf("final cleanup status = (%v, %v), want (true, nil)", complete, err)
+	}
+}
