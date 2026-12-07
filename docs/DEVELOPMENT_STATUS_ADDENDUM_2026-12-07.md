@@ -241,3 +241,10 @@ Commits: `af389f339b5ba7a7f089507834ab3c729a229da3`, `a77d86708a246772435af967a8
 Found that construction-failure paths call `finishDispose` directly, while normal object release enters through `dispose`. The previous `finishDispose` implementation noticed an existing `disposing` flag but continued cleanup anyway, allowing a second cleanup entry to overlap the active disposal owner. Split the implementation into `finishDispose` (acquires/releases the guard) and `finishDisposeUnderGuard` (runs cleanup for a caller that already owns it). Normal `dispose` uses the under-guard variant; constructor-failure cleanup uses the guarded entry. Added `TestFinishDisposeRejectsConcurrentDisposalOwner`.
 
 Commits: `df2b30f629c90c0934977fda9104a94508b8d13c`, `6506785ecab45a756aa8e914192ed1dee12d9a39`, `1c004b2d8d885241d15386b734b1caf979847a4f`. CI execution remains unverified.
+
+
+### Nested Host ownership failure-depth matrix — 2026-12-07
+
+Added `TestNestedHostMemberRetentionFailureAtEveryDepthRollsBackOwnership` in `internal/interpreter/host_member_ownership_depth_test.go` (commit `164472dd`). The test constructs a four-level Host member invocation chain and injects AddRef failure at each of the four boundaries. Every case checks rollback of the raw result and all successfully retained intermediate results, release of all argument snapshots, empty pending cleanup queues, and idempotence under a subsequent EvaluationContext.Close. This complements the existing three-level outermost-failure case with coverage at every nesting depth.
+
+The test is committed but remains unverified until a runner-backed Go test job actually starts and completes. A workflow failure before runner assignment is not a test result.
