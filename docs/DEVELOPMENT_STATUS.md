@@ -1,3 +1,12 @@
+## 2026-12-07 — For Each Nothing assignment semantics
+
+- Fixed `assignForEachValue` so `NothingKind`, like `ObjectKind`, uses `SetAssignment`. `Nothing` is an object reference in VBA; Let assignment rejects it.
+- Added `internal/interpreter/foreach_assignment_test.go` covering object and Nothing values.
+- Commits: tests `23554b09`; runtime `bfac4f03`; devlog `30ddf051`.
+- Local tests not run; CI pending.
+
+---
+
 ## Latest CI observation — For Each recovery
 
 - Run `47740476046` completed with both Go 1.23 jobs failing before steps/logs were produced (`steps: null`, `logs_url: null`). Runtime changes remain unverified; this is not a code-level test failure or pass.
