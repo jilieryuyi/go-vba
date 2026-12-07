@@ -1453,3 +1453,53 @@ func TestRegisterClassModuleRejectsImplementsPropertySetValueTypeMismatch(t *tes
 		t.Fatal("failed interface Property Set validation mutated the class registry")
 	}
 }
+
+func TestRegisterClassModuleRejectsInvalidOrdinaryProcedureSignature(t *testing.T) {
+	tests := []struct {
+		name       string
+		parameters []*ast.Parameter
+	}{
+		{
+			name: "ByVal array",
+			parameters: []*ast.Parameter{{
+				Name: "values", Type: &ast.TypeReference{Name: "Long"},
+				Passing: ast.ByVal, IsArray: true,
+			}},
+		},
+		{
+			name: "duplicate names ignoring case",
+			parameters: []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+				{Name: "VALUE", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			},
+		},
+		{
+			name: "required parameter after optional",
+			parameters: []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("1")},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			module := &ast.Module{
+				Name: "InvalidClassSignature",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{
+						Access: ast.PublicAccess, Kind: ast.SubProcedure,
+						Name: "Run", Parameters: tc.parameters,
+					},
+				},
+			}
+			if err := ctx.RegisterClassModule(module); !errors.Is(err, ErrUnsupportedArgument) {
+				t.Fatalf("RegisterClassModule error = %v, want ErrUnsupportedArgument", err)
+			}
+			if _, exists := ctx.classes["invalidclasssignature"]; exists {
+				t.Fatal("rejected class signature mutated the class registry")
+			}
+		})
+	}
+}
