@@ -46,7 +46,7 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 			if request.InvokeKind != DispatchInvokePropertyPut && request.InvokeKind != DispatchInvokePropertyPutRef {
 				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property value slot on non-setter invocation")
 			}
-			if argument.Missing {
+			if argument.Missing || argument.Value.Kind() == MissingKind {
 				return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: property value parameter %q is Missing", argument.Name)
 			}
 			copy := argument
