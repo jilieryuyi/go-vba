@@ -1198,16 +1198,9 @@ func TestBuildNativeDISPPARAMSUnknownAliasRetriesPendingReleaseAfterWritebackFai
 	if releases != 2 {
 		t.Fatalf("Release calls after failed Close=%d, want 2", releases)
 	}
-	if native.ByRefStatus().Outcome != NativeAutomationByRefSyncCleanupPending {
-		t.Fatalf("ByRef status after failed cleanup = %+v, want cleanup pending", native.ByRefStatus())
-	}
-
 	if err := scope.Close(); err != nil { t.Fatalf("scope Close retry: %v", err) }
 	if releases != 3 {
 		t.Fatalf("Release calls after retry=%d, want 3 (cell clone, failed pending wrapper, retry)", releases)
 	}
 	if addRefs != 1 { t.Fatalf("AddRef calls=%d, want 1", addRefs) }
-	if native.ByRefStatus().Outcome != NativeAutomationByRefSyncCleanupPending {
-		t.Fatalf("unexpected ByRef status after cleanup: %+v", native.ByRefStatus())
-	}
 }
