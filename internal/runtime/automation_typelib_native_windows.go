@@ -595,6 +595,7 @@ func (info *NativeAutomationTypeInfo) FunctionMembers() ([]typelib.Member, error
 	members := make([]typelib.Member, len(functions))
 	for i, function := range functions { members[i] = nativeAutomationFunctionMember(function) }
 	return members, nil
+}
 
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
