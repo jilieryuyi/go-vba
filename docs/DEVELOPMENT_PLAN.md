@@ -4833,3 +4833,6 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [x] Add a focused test for continue-on-error, joined errors, and failed-entry retention.
 - [ ] Compile and run focused lifecycle tests, then full Go tests, race detector, vet, and Windows Automation.
 - [ ] After validation, evaluate whether queue metadata/labels can be unified without erasing distinct ownership and dependency semantics.
+
+- [x] Preserve FIFO ordering when a cleanup callback registers new obligations while older detached entries fail; add regression coverage.
+- [ ] Diagnose and restore actionable CI logs, then run focused lifecycle tests and the full Go 1.23 matrix.
