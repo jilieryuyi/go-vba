@@ -345,3 +345,29 @@ func TestNativeAutomationPortableTypePreservesAliasAndExternalReferences(t *test
 	}
 	_ = local
 }
+
+func TestNativeAutomationAppendTypePromotesModuleVariables(t *testing.T) {
+	library := &typelib.Library{Name: "Example"}
+	global := typelib.Variable{Name: "GlobalValue", Type: "Long", Kind: typelib.VariablePerInstance}
+	module := typelib.Type{
+		Name: "Module1", Kind: typelib.KindModule,
+		Variables: []typelib.Variable{global},
+	}
+	nativeAutomationAppendType(library, module)
+	if len(library.Types) != 1 || len(library.Types[0].Variables) != 0 {
+		t.Fatalf("module type = %#v", library.Types)
+	}
+	if len(library.Variables) != 1 || library.Variables[0].Name != "GlobalValue" {
+		t.Fatalf("library globals = %#v", library.Variables)
+	}
+
+	record := typelib.Type{
+		Name: "Record1", Kind: typelib.KindRecord,
+		Variables: []typelib.Variable{{Name: "Field", Type: "Long"}},
+	}
+	nativeAutomationAppendType(library, record)
+	if len(library.Types) != 2 || len(library.Types[1].Variables) != 1 ||
+		library.Types[1].Variables[0].Name != "Field" {
+		t.Fatalf("record fields were not retained: %#v", library.Types[1])
+	}
+}
