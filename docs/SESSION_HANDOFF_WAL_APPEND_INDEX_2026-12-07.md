@@ -116,3 +116,13 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 - Partial initial overlap now validates the complete surviving prefix with `ValidateHostArgumentTransactionRegistryWALEntries` before discarding it (`b29fd1f7`). This closes the gap where structurally valid but illegal transitions could otherwise be hidden by a truncated prefix.
 - Added tests for stale open handles refreshing a compact v2 snapshot before append and for two concurrent compact checkpoints serializing through the shared path lock (`6de19cbd`).
 - CI run `47722874599` failed at runner allocation: both jobs had `runner_id=0`, `steps=[]`. Tests remain unexecuted in CI. Keep `compactCheckpointEnabled` disabled for production callers.
+
+
+## Latest continuation — canonical WAL path locking
+
+- Resolved an in-process lock identity hole: lexical absolute paths can differ while resolving to the same journal through a symlinked directory.
+- `OpenHostArgumentTransactionRegistryWAL` now canonicalizes the path before acquiring the shared path lock. Existing WAL symlinks resolve to their target; for a new WAL, its parent directory is resolved.
+- The adapter now derives its higher-level registry lock key from the resolved `wal.path`, so alias paths share reservation and read/modify/write serialization.
+- Added low-level and adapter tests asserting real-path and symlink-path opens share lock objects and can append sequentially.
+- Commits: `7da3f337`, `753e4b24`, `5f0b245e`.
+- Cross-process locking remains explicitly unsupported; compact-checkpoint gate remains closed until CI actually runs the Linux and Windows suites.
