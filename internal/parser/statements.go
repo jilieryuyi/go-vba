@@ -13,6 +13,10 @@ import (
 // colons are statement separators; comments are ignored by the parser.
 func (p *Parser) ParseStatements() ([]ast.Statement, []source.Diagnostic) {
 	statements := p.parseStatementList(nil)
+	for _, extra := range p.pendingNext {
+		p.errorAt(extra, diagPAR123, "Next clause has more counters than enclosing For loops")
+	}
+	p.pendingNext = nil
 	return statements, append([]source.Diagnostic(nil), p.diagnostics...)
 }
 
