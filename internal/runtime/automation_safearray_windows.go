@@ -316,18 +316,36 @@ func readNativeSafeArrayBounds(pointer uintptr) ([]ArrayBound, error) {
 	if pointer == 0 {
 		return nil, fmt.Errorf("nil SAFEARRAY pointer")
 	}
-	dims, _ := safeArrayGetDimCall(pointer)
-	if dims == 0 {
-		return nil, fmt.Errorf("SafeArrayGetDim returned zero")
+	var dims uintptr
+	if err := runNativeAutomationCallback("SafeArrayGetDim", func() error {
+		dims, _ = safeArrayGetDimCall(pointer)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if dims == 0 || dims > uintptr(^uint(0)>>1) {
+		return nil, fmt.Errorf("SafeArrayGetDim returned invalid dimension count %d", dims)
 	}
 	bounds := make([]ArrayBound, int(dims))
 	for dimension := uint32(1); dimension <= uint32(dims); dimension++ {
 		var lower, upper int32
-		hr1 := safeArrayGetLBoundCall(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&lower)))
+		var hr1 uintptr
+		if err := runNativeAutomationCallback("SafeArrayGetLBound", func() error {
+			hr1 = safeArrayGetLBoundCall(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&lower)))
+			return nil
+		}); err != nil {
+			return nil, fmt.Errorf("SafeArrayGetLBound dimension %d: %w", dimension, err)
+		}
 		if int32(uint32(hr1)) < 0 {
 			return nil, fmt.Errorf("SafeArrayGetLBound dimension %d failed with HRESULT %#x", dimension, uint32(hr1))
 		}
-		hr2 := safeArrayGetUBoundCall(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&upper)))
+		var hr2 uintptr
+		if err := runNativeAutomationCallback("SafeArrayGetUBound", func() error {
+			hr2 = safeArrayGetUBoundCall(pointer, uintptr(dimension), uintptr(unsafe.Pointer(&upper)))
+			return nil
+		}); err != nil {
+			return nil, fmt.Errorf("SafeArrayGetUBound dimension %d: %w", dimension, err)
+		}
 		if int32(uint32(hr2)) < 0 {
 			return nil, fmt.Errorf("SafeArrayGetUBound dimension %d failed with HRESULT %#x", dimension, uint32(hr2))
 		}
@@ -343,16 +361,27 @@ func readNativeSafeArrayBounds(pointer uintptr) ([]ArrayBound, error) {
 // It returns zero when the native descriptor cannot be read or its size
 // cannot be represented by the current Go architecture.
 func (array *NativeAutomationSafeArray) Len() int {
-	if array == nil { return 0 }
-	array.closeMu.Lock()
-	defer array.closeMu.Unlock()
-	if array.pointer == 0 || array.closed || array.closing { return 0 }
-	bounds, err := readNativeSafeArrayBounds(array.pointer)
-	if err != nil {
+	if array == nil {
 		return 0
 	}
-	total, err := arrayElementCount(bounds)
-	if err != nil {
+	array.closeMu.Lock()
+	if array.pointer == 0 || array.closed || array.closing {
+		array.closeMu.Unlock()
+		return 0
+	}
+	array.activeReads++
+	pointer := array.pointer
+	array.closeMu.Unlock()
+
+	bounds, boundsErr := readNativeSafeArrayBounds(pointer)
+	var total int
+	if boundsErr == nil {
+		total, boundsErr = arrayElementCount(bounds)
+	}
+	if releaseErr := array.releaseRead(); releaseErr != nil {
+		return 0
+	}
+	if boundsErr != nil {
 		return 0
 	}
 	return total
