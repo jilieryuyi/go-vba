@@ -15944,3 +15944,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Assert candidate-owner cleanup still runs and only the failed clone scope is retried.
 - [ ] Run focused tests and full validation matrix on an actionable runner; recent Actions jobs have no step records or downloadable logs.
 - Commit: `4b2f6f77`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
+
+
+## 2026-12-08 continuation — StageBatch clone rollback panic payload assertions
+
+- Strengthened `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable` to retain the panic cause in a named value and assert both `errors.Is(err, cleanupPanic)` and the typed `AutomationResourceCleanupPanicError.Value` payload.
+- Added lifecycle assertions before and after retry. The transaction remains Active; cleanup-incomplete becomes false after the failed clone-scope obligation is retried, while the transaction remains open for its explicit Rollback.
+- The exact callback sequence remains `clone-scope, candidate-owner, clone-scope`, proving candidate cleanup is not skipped and only the failed clone scope is retried.
+- Test commit: `8671306790423db917470ddd38d7bcb314af646d`; plan commit: `d95b3abb541ce66d06a0c012fe2367ed270ee34e`.
+- Validation remains pending. No local test execution is claimed; previous Actions runs failed without step records or downloadable logs.
