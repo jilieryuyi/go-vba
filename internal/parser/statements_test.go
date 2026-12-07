@@ -63,6 +63,34 @@ func TestParseSingleLineIf(t *testing.T) {
 	}
 }
 
+func TestParseSingleLineIfMultipleColonSeparatedStatements(t *testing.T) {
+	stmts := parseStatements(t, "If ready Then first = 1: second = 2 Else third = 3: fourth = 4")
+	if len(stmts) != 1 {
+		t.Fatalf("got %d top-level statements, want one If statement", len(stmts))
+	}
+	stmt, ok := stmts[0].(*ast.IfStatement)
+	if !ok || len(stmt.Branches) != 1 {
+		t.Fatalf("statement = %#v, want one-branch If", stmts[0])
+	}
+	if got := len(stmt.Branches[0].Body); got != 2 {
+		t.Fatalf("Then body has %d statements, want 2: %#v", got, stmt.Branches[0].Body)
+	}
+	if got := len(stmt.ElseBody); got != 2 {
+		t.Fatalf("Else body has %d statements, want 2: %#v", got, stmt.ElseBody)
+	}
+}
+
+func TestParseSingleLineIfMultipleStatementsWithoutElse(t *testing.T) {
+	stmts := parseStatements(t, "If ready Then first = 1: second = 2")
+	if len(stmts) != 1 {
+		t.Fatalf("got %d top-level statements, want one If statement", len(stmts))
+	}
+	stmt, ok := stmts[0].(*ast.IfStatement)
+	if !ok || len(stmt.Branches) != 1 || len(stmt.Branches[0].Body) != 2 || len(stmt.ElseBody) != 0 {
+		t.Fatalf("unexpected single-line If: %#v", stmts[0])
+	}
+}
+
 func TestParseLabelAndGoTo(t *testing.T) {
 	stmts := parseStatements(t, "retry:\nGoTo retry")
 	if len(stmts) != 2 {
