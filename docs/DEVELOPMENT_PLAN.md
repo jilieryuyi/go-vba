@@ -4879,3 +4879,14 @@ Acceptance: cleanup registered into an already-drained queue during teardown is 
 - [ ] Execute focused Interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually execute steps.
 
 Acceptance: one lease can have at most one active release/dispose attempt; a concurrent caller gets a discoverable sentinel; the reference decrement is committed at most once; failed disposal remains retryable.
+
+
+## 2026-12-07 continuation — Cross-path class instance disposal serialization
+
+- [x] Protect the instance-wide disposal-in-progress state with the reference mutex shared by all leases and explicit ReleaseObject calls.
+- [x] Reject overlapping disposal with ErrClassInstanceDisposalInProgress instead of returning success while another cleanup pass is still active.
+- [x] Reject new object-reference leases once instance disposal has started.
+- [x] Extend the blocking-release regression to enter disposal through a second path while a lease-triggered teardown is suspended.
+- [ ] Execute focused Interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually execute steps.
+
+Acceptance: every disposal entry point observes one instance-wide teardown guard; overlapping callers cannot mistake an in-flight cleanup for completed disposal or permanently close a retryable lease.
