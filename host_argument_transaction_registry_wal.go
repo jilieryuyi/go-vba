@@ -26,6 +26,7 @@ var (
 	ErrHostArgumentTransactionWALCorrupt = errors.New("govba: corrupt Host argument transaction WAL")
 	ErrHostArgumentTransactionWALClosed  = errors.New("govba: Host argument transaction WAL is closed")
 	ErrHostArgumentTransactionWALPoisoned = errors.New("govba: Host argument transaction WAL requires reopen after uncertain append")
+	ErrHostArgumentTransactionWALHistoryUnavailable = errors.New("govba: complete WAL history is unavailable after compact checkpoint")
 )
 
 type hostArgumentTransactionRegistryWALEvent struct {
@@ -54,6 +55,9 @@ type HostArgumentTransactionRegistryWAL struct {
 	closed bool
 	poisoned bool
 	entries []HostArgumentTransactionRegistryWALEntry
+	snapshotV2 bool
+	snapshotV2Payload hostArgumentTransactionRegistryWALSnapshotV2Payload
+	historyAvailable bool
 	currentRecords map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord
 	loaded bool
 	loadedWALSize int64
@@ -185,6 +189,7 @@ func (w *HostArgumentTransactionRegistryWAL) Entries() ([]HostArgumentTransactio
 		w.poisoned = true
 		return nil, err
 	}
+	if !w.historyAvailable { return nil, ErrHostArgumentTransactionWALHistoryUnavailable }
 	entries := make([]HostArgumentTransactionRegistryWALEntry, len(w.entries))
 	copy(entries, w.entries)
 	return entries, nil
@@ -267,6 +272,7 @@ func sameHostArgumentTransactionWALSnapshotInfo(previous, current os.FileInfo) b
 }
 
 func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
+	if w.snapshotV2 { return w.replayCompactSnapshotTail() }
 	info, err := w.file.Stat()
 	if err != nil {
 		return fmt.Errorf("govba: stat transaction WAL: %w", err)
