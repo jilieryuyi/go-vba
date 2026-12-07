@@ -1608,11 +1608,15 @@ func validatePropertySetterSignature(procedure *ast.ProcedureDeclaration) (index
 		return nil, nil, err
 	}
 	valueParameter = parameters[len(parameters)-1]
-	if valueParameter == nil || valueParameter.Optional || valueParameter.ParamArray {
+	if valueParameter == nil || valueParameter.Optional || valueParameter.Default != nil || valueParameter.ParamArray {
 		return nil, nil, fmt.Errorf("%w: property setter %s must end with a required value parameter", ErrUnsupportedArgument, procedure.Name)
 	}
-	if valueParameter.Passing != ast.ByRef && valueParameter.Passing != ast.ByVal {
-		return nil, nil, fmt.Errorf("%w: invalid property setter value parameter mode", ErrUnsupportedArgument)
+	// The assigned value is not an index parameter, but it is still a real
+	// procedure parameter: apply the same name, passing-mode, and array rules.
+	// Keeping it out of the index validator preserves the setter-specific
+	// Optional-index ordering semantics.
+	if _, _, err = validateProcedureParameters([]*ast.Parameter{valueParameter}, false); err != nil {
+		return nil, nil, fmt.Errorf("property setter %s value parameter: %w", procedure.Name, err)
 	}
 	if findNamedParameterIndex(indexParameters, valueParameter.Name, len(indexParameters)) >= 0 {
 		return nil, nil, fmt.Errorf("%w: duplicate property setter parameter name %q", ErrUnsupportedArgument, valueParameter.Name)
