@@ -125,3 +125,18 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 - Review SafeArrayPutElement's ambiguous ownership if it panics after partially copying an element.
 - Continue event ByRef multi-argument writeback: stage, commit, rollback, and retryable cleanup.
 - Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
+
+## Follow-up — native ByRef cleanup panic containment
+
+- `clearVariantCell` now contains VariantClear panics and returns the typed callback error.
+- Native ByRef Close and pure [out] initialization wrap BSTR, IDispatch/IUnknown, and SAFEARRAY release operations in the common panic boundary. Ownership pointers remain unchanged on failure, making retry safe.
+- Added regression tests for VariantClear panic in Close and SafeArrayDestroy panic in pure [out] initialization.
+- Commits: 67918928bb65b8d50b328085496a686847977e88, bf2549b67fc286e9fc849d8a4e769ae80dfd377f, f1777259ac7c63cb99e47ced8c8f92866c7ffbb8.
+- Validation is pending an actual Windows runner; no gofmt or test pass is claimed.
+
+## Next work
+
+- Audit native ByRef scalar/VARIANT write replacement for failure atomicity and old-value retention.
+- Reconcile the owned-cell and ordinary-cell result transactions so one transaction cannot commit while the other later fails.
+- Inspect event ByRef SAFEARRAY replacement and multi-argument publication for retryable staged ownership.
+- Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
