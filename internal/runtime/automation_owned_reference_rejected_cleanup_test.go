@@ -134,3 +134,42 @@ func TestAutomationOwnedReferenceStageBatchPartialConstructionFailureRetainsClea
 		t.Fatal(err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceStageBatchAfterRollbackRetainsRejectedCleanup(t *testing.T) {
+	left, err := NewAutomationOwnedReferenceCell("com/batch/after-rollback-left", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	right, err := NewAutomationOwnedReferenceCell("com/batch/after-rollback-right", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(left, right)
+	if err != nil { t.Fatal(err) }
+	if err := tx.Rollback(); err != nil { t.Fatal(err) }
+
+	leftSource := &automationOwnedObjectFixture{failClose: true}
+	rightSource := &automationOwnedObjectFixture{failClose: true}
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		left: {VARTYPE: AutomationVTUnknown, Value: leftSource},
+		right: {VARTYPE: AutomationVTUnknown, Value: rightSource},
+	})
+	if err == nil { t.Fatal("StageBatch succeeded after Rollback") }
+	if len(tx.staged) != 0 { t.Fatalf("staged entries = %d, want 0", len(tx.staged)) }
+	if len(tx.pending) != 2 { t.Fatalf("pending cleanup owners = %d, want 2", len(tx.pending)) }
+	leftWrapper, rightWrapper := leftSource.lastClone, rightSource.lastClone
+	if leftWrapper == nil || rightWrapper == nil || leftWrapper.closed != 1 || rightWrapper.closed != 1 {
+		t.Fatal("rejected batch candidates were not each released once")
+	}
+
+	leftWrapper.failClose = false
+	rightWrapper.failClose = false
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if leftWrapper.closed != 2 || rightWrapper.closed != 2 { t.Fatalf("release attempts = (%d, %d), want (2, 2)", leftWrapper.closed, rightWrapper.closed) }
+	if len(tx.pending) != 0 { t.Fatalf("pending cleanup after retry = %d, want 0", len(tx.pending)) }
+	for _, item := range []struct{ cell *AutomationOwnedReferenceCell; want int32 }{{left, 1}, {right, 2}} {
+		value, _, readErr := item.cell.Read()
+		if readErr != nil { t.Fatal(readErr) }
+		if value.Value != item.want { t.Fatalf("cell %q = %v, want %d", item.cell.Identity(), value.Value, item.want) }
+		if closeErr := CloseOwnedAutomationValue(value); closeErr != nil { t.Fatal(closeErr) }
+	}
+	if err := left.Close(); err != nil { t.Fatal(err) }
+	if err := right.Close(); err != nil { t.Fatal(err) }
+}
