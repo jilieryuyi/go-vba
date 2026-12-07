@@ -30,7 +30,7 @@ func bindProcedureArgumentValue(caller *EvaluationContext, parameter *ast.Parame
 		}
 		cell, err := caller.resolveLValue(expression)
 		if err != nil {
-			return procedureArgument{}, fmt.Errorf("%w: ByRef argument %d: %v", ErrUnsupportedArgument, position, err)
+			return procedureArgument{}, fmt.Errorf("%w: ByRef argument %d: %w", ErrUnsupportedArgument, position, err)
 		}
 		if cell.constant {
 			return procedureArgument{}, fmt.Errorf("%w: ByRef argument %d is constant", ErrUnsupportedArgument, position)
