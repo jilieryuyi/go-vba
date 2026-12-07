@@ -139,7 +139,7 @@ func ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload hostArg
 	return nil
 }
 
-// ValidateHostArgumentTransactionRegistryWALSnapshotV2Overlap verifies a
+// validateHostArgumentTransactionRegistryWALSnapshotV2Overlap verifies a
 // pre-truncation WAL against a v2 snapshot. The overlap must contain the
 // complete history from sequence one through the snapshot high-watermark.
 // This deliberately rejects a suffix-only or truncated overlap: without the
