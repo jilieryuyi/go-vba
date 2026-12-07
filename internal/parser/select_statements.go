@@ -80,6 +80,18 @@ func (p *Parser) parseSelectStatement() ast.Statement {
 func (p *Parser) parseCaseTests() []ast.Expression {
 	var tests []ast.Expression
 	for p.peek().Kind != token.EOF && p.peek().Kind != token.Newline && p.peek().Kind != token.Colon {
+		// Recover at the list level instead of abandoning the remaining Case
+		// tests. This keeps a valid item after an empty slot available to the
+		// interpreter (for example, "Case 1,,3").
+		if p.peek().Kind == token.Comma {
+			comma := p.advance()
+			p.errorAt(comma, diagPAR140, "expected Case test between commas")
+			for p.peek().Kind == token.Comma {
+				p.advance()
+			}
+			continue
+		}
+
 		var test *ast.CaseTestExpression
 		if p.matchKeyword("is") {
 			isToken := p.tokens[p.current-1]
@@ -126,12 +138,16 @@ func (p *Parser) parseCaseTests() []ast.Expression {
 			break
 		}
 		comma := p.advance()
-		// A comma introduces another Case test. Do not silently accept a
-		// trailing comma (or an empty item between two commas).
 		next := p.peek()
-		if next.Kind == token.EOF || next.Kind == token.Newline || next.Kind == token.Colon || next.Kind == token.Comma {
+		if next.Kind == token.EOF || next.Kind == token.Newline || next.Kind == token.Colon {
 			p.errorAt(comma, diagPAR140, "expected Case test after comma")
 			return tests
+		}
+		if next.Kind == token.Comma {
+			p.errorAt(comma, diagPAR140, "expected Case test between commas")
+			for p.peek().Kind == token.Comma {
+				p.advance()
+			}
 		}
 	}
 	return tests
