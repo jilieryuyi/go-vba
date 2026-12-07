@@ -15068,3 +15068,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - `TestCloneOwnedObjectReferencesPreservesRetainPanicAndRollbackCleanup` acquires Alpha, then injects a panic from Beta's `RetainObjectReference`. Alpha's rollback Release also panics. The test verifies the original Retain panic remains discoverable with `errors.Is`, the joined panic exposes `PendingObjectReferenceCleanup` with `errors.As`, and the retained lease can be retried exactly once successfully.
 - Commit: `afbcd37a`.
 - This is regression coverage for existing panic-safe rollback behavior; no production code changed. CI and local execution are still unverified.
+
+
+---
+
+## 2026-12-07 continuation — serialize Automation transaction cleanup retries
+
+- Added a transaction-level cleanup lane so Commit/Rollback owner releases and RetryCleanup do not execute overlapping external Release callbacks.
+- Re-entrant/concurrent cleanup attempts use non-blocking TryLock; later cleanup owners are retained in the ordered pending queue instead of being released concurrently. Re-entrant RetryCleanup returns without blocking and leaves queued work available for a subsequent retry.
+- Added TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease, covering a blocked Commit Release callback, re-entrant RetryCleanup, preservation of separately queued cleanup, and exactly-once release on the later retry.
+- Commits: runtime 78c0368d1cc317788d8a5bd0f3e863b58def88a9; test e7f2eada1dc5837d530f88515a62a55887cb26dd; fixture assertion correction 4b247cf25f676e1cfa492a6bb535cdc00274ac4f; devlog recorded separately.
+- No push workflow run was returned for the test commit and no local Go execution was available. gofmt, focused tests, full tests, race, vet, and Windows Automation remain unverified.
+- Next: obtain an actual Go runner; then extend the same review to Begin partial-construction recovery and multi-cell conflict cleanup.
