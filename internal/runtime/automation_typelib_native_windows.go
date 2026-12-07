@@ -57,18 +57,21 @@ func LoadNativeAutomationTypeLibrary(guid NativeAutomationTypeLibGUID, major, mi
 	return &NativeAutomationTypeLibrary{pointer: library}, nil
 }
 
-func (library *NativeAutomationTypeLibrary) withPointer() (uintptr, error) {
-	if library == nil { return 0, errors.New("ITypeLib is nil") }
+func (library *NativeAutomationTypeLibrary) lockPointer() (uintptr, func(), error) {
+	if library == nil { return 0, nil, errors.New("ITypeLib is nil") }
 	library.mu.Lock()
-	defer library.mu.Unlock()
-	if library.pointer == 0 { return 0, errors.New("ITypeLib is closed") }
-	return library.pointer, nil
+	if library.pointer == 0 {
+		library.mu.Unlock()
+		return 0, nil, errors.New("ITypeLib is closed")
+	}
+	return library.pointer, library.mu.Unlock, nil
 }
 
 // TypeInfoCount returns ITypeLib.GetTypeInfoCount.
 func (library *NativeAutomationTypeLibrary) TypeInfoCount() (uint32, error) {
-	pointer, err := library.withPointer()
+	pointer, unlock, err := library.lockPointer()
 	if err != nil { return 0, err }
+	defer unlock()
 	vtable := *(*uintptr)(unsafe.Pointer(pointer))
 	methods := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
 	count, _, _ := syscall.SyscallN(methods, pointer)
@@ -79,12 +82,13 @@ func (library *NativeAutomationTypeLibrary) TypeInfoCount() (uint32, error) {
 // TypeInfo acquires an independently owned ITypeInfo reference by index.
 // The returned handle must be closed by the caller.
 func (library *NativeAutomationTypeLibrary) TypeInfo(index uint32) (*NativeAutomationTypeInfo, error) {
-	pointer, err := library.withPointer()
+	pointer, unlock, err := library.lockPointer()
 	if err != nil { return nil, err }
-	count, err := library.TypeInfoCount()
-	if err != nil { return nil, err }
-	if index >= count { return nil, fmt.Errorf("ITypeInfo index %d is out of range (count %d)", index, count) }
+	defer unlock()
 	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	countMethod := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
+	count, _, _ := syscall.SyscallN(countMethod, pointer)
+	if index >= uint32(count) { return nil, fmt.Errorf("ITypeInfo index %d is out of range (count %d)", index, uint32(count)) }
 	method := *(*uintptr)(unsafe.Pointer(vtable + 4*unsafe.Sizeof(uintptr(0))))
 	var typeInfo uintptr
 	hr, _, _ := syscall.SyscallN(method, pointer, uintptr(index), uintptr(unsafe.Pointer(&typeInfo)))
