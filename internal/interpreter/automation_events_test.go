@@ -61,6 +61,28 @@ func TestAutomationEventMissingByRefArgumentDoesNotReadOrWriteReference(t *testi
 	}
 }
 
+type automationEventIdentifiedReference struct {
+	value   *runtime.Variant
+	identity string
+	reads   *int
+	writes  *int
+}
+
+func (r *automationEventIdentifiedReference) Read() (runtime.Variant, error) {
+	*r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventIdentifiedReference) Write(value runtime.Variant) error {
+	*r.writes++
+	*r.value = value.Clone()
+	return nil
+}
+
+func (r *automationEventIdentifiedReference) AutomationEventReferenceIdentity() any {
+	return r.identity
+}
+
 type automationEventTestSource struct {
 	handler func([]runtime.AutomationEventArgument) error
 }
@@ -296,10 +318,13 @@ func TestAutomationEventByRefAliasesShareOneVBAStorageCell(t *testing.T) {
 	}
 	sink := object.(*classInstance)
 	handler := sink.findProcedure("Handle", ast.SubProcedure)
-	reference := &automationEventCountingReference{value: runtime.Long(10)}
+	storage := runtime.Long(10)
+	reads, writes := 0, 0
+	firstReference := &automationEventIdentifiedReference{value: &storage, identity: "shared-cell", reads: &reads, writes: &writes}
+	secondReference := &automationEventIdentifiedReference{value: &storage, identity: "shared-cell", reads: &reads, writes: &writes}
 	source := []runtime.AutomationEventArgument{
-		{Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference},
-		{Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: reference},
+		{Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: firstReference},
+		{Value: runtime.Long(10), ByReference: true, Direction: "inout", Reference: secondReference},
 	}
 	staged := automationEventStagedReferences(handler.Parameters, source)
 	supplied := []HostCallArgument{
@@ -319,12 +344,12 @@ func TestAutomationEventByRefAliasesShareOneVBAStorageCell(t *testing.T) {
 	if err := writeBackAutomationEventArguments("widget", "Changed", handler.Parameters, source, updated); err != nil {
 		t.Fatalf("write back aliased event arguments: %v", err)
 	}
-	number, convErr := reference.value.Int64()
+	number, convErr := storage.Int64()
 	if convErr != nil || number != 12 {
-		t.Fatalf("host alias value = %v, %v; want 12", reference.value, convErr)
+		t.Fatalf("host alias value = %v, %v; want 12", storage, convErr)
 	}
-	if reference.reads != 1 || reference.writes != 1 {
-		t.Fatalf("host alias accesses = reads %d, writes %d; want one snapshot and one write", reference.reads, reference.writes)
+	if reads != 1 || writes != 1 {
+		t.Fatalf("host alias accesses = reads %d, writes %d; want one snapshot and one write", reads, writes)
 	}
 }
 
