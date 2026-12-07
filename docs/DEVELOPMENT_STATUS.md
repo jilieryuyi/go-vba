@@ -15026,3 +15026,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Extended `TestCloseOwnedObjectReferencesUsesDeterministicReverseUDTFieldOrder` to assert both ascending acquisition and descending release.
 - Commits: `ea245aca` (implementation), `3a8b3f41` (test).
 - CI run 13078 reports Linux and Windows jobs failed, but job details/logs are unavailable (`steps:null`, `logs_url:null`). Validation remains unknown; do not interpret this as a source-level test failure without logs.
+
+
+## 2026-12-07 — Nested UDT cleanup panic retry
+
+- Added `TestCloseOwnedObjectReferencesRetriesNestedUDTAfterFieldReleasePanic` to exercise a panic from a nested UDT field Release callback.
+- The regression verifies the panic is propagated, untouched sibling fields remain owned, the failed field can be retried, successful siblings are released exactly once, and a subsequent close is idempotent.
+- Commit: `62501b82`.
+- No GitHub Actions run was returned for this commit at the time of inspection. This test has not been executed in CI or locally; validation remains pending.
