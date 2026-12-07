@@ -975,3 +975,28 @@ func TestNativeAutomationEventGetIDsOfNamesMarksUnknownEntries(t *testing.T) {
 		t.Fatalf("partial name resolution DISPIDs=%v, want [17 -1]", ids)
 	}
 }
+
+func TestNativeAutomationEventCallNormalizesDispEParamNotFound(t *testing.T) {
+	missing := NativeAutomationEventArgument{VARTYPE: AutomationVTError}
+	binary.LittleEndian.PutUint32(missing.Scalar[:4], uint32(nativeCOMDispEParamNotFound))
+
+	parameters := []NativeAutomationEventParameter{
+		{Name: "OptionalMissing", DISPID: 1, Optional: true},
+		{Name: "OptionalDefault", DISPID: 2, Optional: true, HasDefault: true, Default: Long(23)},
+	}
+	call := NativeAutomationEventCall{DISPID: 92, Arguments: []NativeAutomationEventArgument{missing, missing}}
+	arguments, err := call.AutomationArguments(parameters)
+	if err != nil { t.Fatal(err) }
+	if !arguments[0].Missing || arguments[0].Value.Kind() != MissingKind {
+		t.Fatalf("DISP_E_PARAMNOTFOUND without default = %+v, want Missing", arguments[0])
+	}
+	if arguments[1].Missing { t.Fatalf("DISP_E_PARAMNOTFOUND with default marked Missing: %+v", arguments[1]) }
+	if got, _ := arguments[1].Value.Int64(); got != 23 {
+		t.Fatalf("default value=%d, want 23", got)
+	}
+
+	if _, err := (NativeAutomationEventCall{DISPID: 92, Arguments: []NativeAutomationEventArgument{missing}}).
+		AutomationArguments([]NativeAutomationEventParameter{{Name: "Required", DISPID: 1}}); err == nil {
+		t.Fatal("required parameter accepted DISP_E_PARAMNOTFOUND")
+	}
+}
