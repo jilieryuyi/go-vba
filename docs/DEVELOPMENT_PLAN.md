@@ -4937,3 +4937,15 @@ Acceptance: concurrent subscription changes cannot race with listener snapshots;
 - [x] Reject overlapping cleanup attempts with ErrClassInstanceDisposalInProgress instead of running cleanup concurrently.
 - [x] Add a regression test for cleanup attempted while another disposal owner holds the guard.
 - [ ] Execute focused tests and race detector on a functioning CI runner.
+
+
+## 2026-12-07 continuation — Reentrant and panic-safe pending clone cleanup
+
+- [x] Detach Environment and variable pending-clone cleanup batches before calling Host Release callbacks.
+- [x] Preserve FIFO retry priority for older failures ahead of obligations registered reentrantly during cleanup.
+- [x] Convert interpreter-side pending cleanup panics into retained cleanup errors so teardown can continue.
+- [x] Restore the runtime pending cleanup handle and clear its in-progress state before propagating a Host Release panic.
+- [x] Add regressions for reentrant Environment.Close registration and retry after a panic.
+- [ ] Run focused interpreter/runtime tests, the full Go 1.23 suite, race detector, vet, and Windows Automation tests on functioning runners.
+
+Acceptance: no cleanup obligation registered during a release callback is overwritten or dropped; a panic cannot permanently poison a pending cleanup handle; successful releases are not repeated, and failed/unattempted entries remain retryable in deterministic order.
