@@ -419,7 +419,7 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 	}
 	if argument.writeback != nil {
 		converted, err := AutomationValueToVariant(value)
-		if err == nil { err = argument.writeback(converted) }
+		if err == nil { err = writeNativeAutomationByRefCallback(argument.writeback, converted) }
 		if err != nil { return err }
 	}
 	// The caller's Variant storage receives the decoded wrapper through
