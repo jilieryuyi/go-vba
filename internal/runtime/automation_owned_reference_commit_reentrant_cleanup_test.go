@@ -6,7 +6,7 @@ import (
 )
 
 func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *testing.T) {
-	outer := &reentrantAutomationOwnedValueObject{failFirst: true}
+	outer := &reentrantAutomationOwnedValueObject{}
 	cell, err := NewAutomationOwnedReferenceCell(
 		"com/transaction/commit-reentrant-stage",
 		AutomationValue{VARTYPE: AutomationVTUnknown, Value: outer},
@@ -19,6 +19,7 @@ func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *t
 		t.Fatal(err)
 	}
 
+	outer.failFirst = true // Keep the begin-time snapshot releasable; only the superseded Cell owner fails.
 	var events []string
 	reentered := false
 	var nestedStageErr error
