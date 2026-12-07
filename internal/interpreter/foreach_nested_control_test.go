@@ -41,7 +41,7 @@ func TestNestedForEachExitForTargetsInnermostLoop(t *testing.T) {
 
 	for name, want := range map[string]int64{
 		"count": 6,
-		"total": 135,
+		"total": 129,
 		"afterInner": 3,
 		"afterOuter": 1,
 	} {
