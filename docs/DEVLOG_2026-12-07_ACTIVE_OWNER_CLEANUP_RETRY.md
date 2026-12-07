@@ -58,3 +58,10 @@ Added `automation_owned_reference_multicell_atomicity_test.go` with two transact
 Both tests also assert the terminal transaction lifecycle and cleanup completion. Commit: `96f6bf2d`.
 
 The tests are committed but have not run in CI: the latest Actions jobs continue to terminate with `runner_id=0` and zero steps, before Go test execution.
+
+
+## Terminal transaction outcomes survive failed rollback/conflict cleanup
+
+Extended lifecycle regression coverage to the remaining terminal paths. A Rollback whose snapshot Release fails remains `RolledBack` with cleanup incomplete; after retry it remains `RolledBack` with cleanup complete. A version conflict that also encounters snapshot Release failure remains `Conflicted` throughout retry. The conflict test also verifies the concurrent Write publishes its new value/version even though releasing the superseded owner reports an error, so Commit must not mistake that cleanup error for an unpublished Write.
+
+Commits: `5b05e887` (rollback/conflict lifecycle tests), `945854a3` (assert publication-before-release-error semantics). Tests are committed but have not yet been executed by a functioning CI runner.
