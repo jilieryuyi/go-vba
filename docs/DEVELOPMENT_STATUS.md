@@ -15560,3 +15560,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - All three acquired leases fail their first rollback Release attempt. The test asserts global reverse order Gamma → Beta → Alpha, preserves the original panic and `PendingObjectReferenceCleanup`, retries in order, and verifies idempotence.
 - Test commit: `3c1d6aa2599e3ca84d24d14e8e7acb1d4d20527a`; devlog: `953f2ff2dc663135d670b86010258234b48a7c97`.
 - No local Go command was run; compilation and execution remain unverified. Prior Actions jobs exposed no step/log metadata.
+
+
+## 项目累计进度快照（2026-12-08 multi-branch rollback batch）
+
+- 当前开发计划登记 **1349 / 2183** 项已完成，清单完成率 **61.80%**。此比例只反映开发计划勾选情况，不代表 VBA/Office 兼容率或代码质量。
+- 本轮新增一项已完成回归测试任务；测试代码已提交，但没有本地 Go 工具链执行证据，不能标记为测试通过。
