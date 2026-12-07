@@ -62,7 +62,7 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - This explicitly rejects suffix-only/truncated overlap and same-sequence content substitution. It provides the verification primitive needed for the crash window after snapshot publication but before WAL truncation; it is not yet wired into Open/replay.
 - Added regression tests for a valid complete overlap, a truncated overlap, and changed record content at an unchanged sequence.
 - Commits: `3160b46a` (overlap verifier), `bc27da0d` (tests).
-- Tests remain unexecuted because the GitHub Actions runners are still not being allocated; no passing result is claimed.
+- Actions run `47720856255` for the latest overlap-verifier test commit failed before job steps: Linux and Windows both reported `runner_id=0` and `steps=[]`. No Go test command ran; no passing result is claimed.
 
 
 - Hardened v2 payload construction: when a previous checkpoint boundary is supplied, the builder now recomputes the digest of the corresponding prefix in the supplied complete history and rejects a well-formed but unrelated prior digest. Added a regression test for this case.
