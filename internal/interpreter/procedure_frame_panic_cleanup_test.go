@@ -79,3 +79,72 @@ func TestProcedureFrameReleasesByValObjectWhenBuiltinPanics(t *testing.T) {
 		t.Fatalf("final Release count = %d, want 2", state.releases)
 	}
 }
+
+
+func TestProcedurePanicRestoresCallerResumeAndStaticActivationState(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterBuiltinFunction("PanicNow", func([]runtime.Variant) (runtime.Variant, error) {
+		panic("callee panic after installing its own handler")
+	}); err != nil {
+		t.Fatalf("register panic function: %v", err)
+	}
+
+	module := &ast.Module{
+		Name: "NestedResumeStatePanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("InstallHandlerThenPanic", ast.SubProcedure, nil, nil,
+				"On Error GoTo CalleeHandler\nPanicNow()\nCalleeHandler:\nResume Next"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	moduleState := ctx.modules[normalizeIdentifier(module.Name)]
+	callerStatic := NewEnvironment()
+	callerResume := resumeExecutionState{
+		resumeNext: true,
+		index:      19,
+		continuation: []ast.Statement{
+			&ast.LabelStatement{Name: "CallerContinuation"},
+		},
+	}
+	ctx.resumeState = callerResume.clone()
+	ctx.currentStaticLocals = callerStatic
+	ctx.currentProcedureStatic = true
+	ctx.Options = semantic.ModuleOptions{Explicit: true, CompareText: true}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = ctx.invokeProcedureDeclaration(moduleState.procedures[normalizeIdentifier("InstallHandlerThenPanic")], moduleState, nil)
+	}()
+	if recovered != "callee panic after installing its own handler" {
+		t.Fatalf("recovered panic = %#v, want original callee panic", recovered)
+	}
+
+	if !ctx.resumeState.resumeNext || ctx.resumeState.handlerActive || ctx.resumeState.errorLabel != "" {
+		t.Fatalf("caller error mode was not restored: ResumeNext=%t HandlerActive=%t ErrorLabel=%q",
+			ctx.resumeState.resumeNext, ctx.resumeState.handlerActive, ctx.resumeState.errorLabel)
+	}
+	if ctx.resumeState.index != 19 || len(ctx.resumeState.continuation) != 1 {
+		t.Fatalf("caller continuation metadata was lost: index=%d continuation=%#v",
+			ctx.resumeState.index, ctx.resumeState.continuation)
+	}
+	if label, ok := ctx.resumeState.continuation[0].(*ast.LabelStatement); !ok || label.Name != "CallerContinuation" {
+		t.Fatalf("caller continuation was replaced: %#v", ctx.resumeState.continuation)
+	}
+	if ctx.currentStaticLocals != callerStatic || !ctx.currentProcedureStatic {
+		t.Fatal("caller Static-local activation state was not restored")
+	}
+	if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
+		t.Fatal("caller module or variable environment was not restored")
+	}
+	if !ctx.Options.Explicit || !ctx.Options.CompareText {
+		t.Fatalf("caller module options were not restored: %+v", ctx.Options)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 || ctx.projectExecution.depth() != 0 {
+		t.Fatalf("procedure state leaked after panic: callDepth=%d executeDepth=%d callStack=%d projectDepth=%d",
+			ctx.callDepth, ctx.executeDepth, len(ctx.callStack), ctx.projectExecution.depth())
+	}
+}
