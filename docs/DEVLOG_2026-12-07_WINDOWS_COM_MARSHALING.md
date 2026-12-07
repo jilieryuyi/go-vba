@@ -49,3 +49,9 @@ The lease now stores the requested `NativeAutomationInterfaceID`, rather than as
 A regression test exercises a custom IID through MTA-to-STA transport and verifies that the exact IID reaches both COM marshaling calls and remains attached to the returned wrapper.
 
 Additional commits: generic IID retention `01568290`; arbitrary IID transport `b24188f4`; dispatch IID guard `84fe3eb2`; custom IID round-trip test `c522d6d3`.
+
+## Cleanup hardening
+
+Failed cleanup of either the temporary source AddRef or an abandoned marshaling stream is routed through `cleanupNativeAutomationReferenceAfterFailure`. If Release still fails on its retry attempt, the returned `NativeAutomationReferenceCleanupError` retains an `AutomationResourceScope` so the exact pointer Release can be retried without repeating the marshal/unmarshal operation. Dispatch unmarshal also rejects a custom-IID lease before consuming it; a regression test confirms the caller can still close that lease on the source apartment.
+
+Additional commits: failed cleanup retention `54aec76b`; IID mismatch regression `4823dee7`.
