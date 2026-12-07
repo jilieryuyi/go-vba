@@ -92,7 +92,13 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 			// truncation. A contiguous sequence-one prefix shorter than the
 			// snapshot high-watermark is therefore a possible crash residue
 			// from truncating the old WAL. The snapshot is authoritative; the
-			// incomplete overlap is discarded rather than replayed.
+			// incomplete overlap is discarded rather than replayed. Still
+			// validate every complete frame that survived the truncate: a
+			// checksum-valid but semantically impossible prefix is corruption,
+			// not a harmless crash residue.
+			if err := ValidateHostArgumentTransactionRegistryWALEntries(diskEntries); err != nil {
+				return err
+			}
 			break
 		}
 		if baselineSequence > 0 {
