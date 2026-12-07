@@ -198,7 +198,7 @@ func (c *EvaluationContext) Close() error {
 	// every acquired reference has been released successfully.
 	pendingCloneCleanup := c.pendingCloneCleanup
 	c.pendingCloneCleanup = nil
-	remainingClones, cleanupErr := drainContextCleanupBatch(pendingCloneCleanup, func(cleanup *runtime.CloneCleanup) error {
+	remainingClones, cleanupErr := drainContextCleanupBatch(pendingCloneCleanup, func(cleanup *runtime.PendingObjectReferenceCleanup) error {
 		if cleanup == nil {
 			return nil
 		}
@@ -229,7 +229,7 @@ func (c *EvaluationContext) Close() error {
 	// retained here so context teardown can retry it before closing parents.
 	pendingFrames := c.pendingFrameCleanup
 	c.pendingFrameCleanup = nil
-	remainingFrames, cleanupErr := drainContextCleanupBatch(pendingFrames, func(frame *procedureActivationFrame) error {
+	remainingFrames, cleanupErr := drainContextCleanupBatch(pendingFrames, func(frame *Environment) error {
 		if frame == nil {
 			return nil
 		}
