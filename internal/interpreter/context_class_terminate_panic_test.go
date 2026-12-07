@@ -41,7 +41,7 @@ func TestEvaluationContextCloseContinuesAfterClassTerminatePanicAndRetriesInstan
 		Name: "PanicTeardownProbe",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			{
+			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "Class_Terminate",
 				Body: parseStatementsForContext("PanicTerminate()"),
 			},
