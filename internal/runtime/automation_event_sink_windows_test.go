@@ -208,6 +208,45 @@ func TestNativeAutomationEventSinkByRefBooleanWritesBackBeforeInvokeReturns(t *t
 	if _, err := retained.Read(); err == nil { t.Fatal("ByRef reference remained usable after Invoke returned") }
 }
 
+func TestNativeAutomationEventSinkByRefBSTRReadsAndWritesBack(t *testing.T) {
+	initial, err := AllocNativeAutomationBSTR(NewAutomationBSTR("before"))
+	if err != nil { t.Fatal(err) }
+	callerBSTR, err := initial.TransferToVariant()
+	if err != nil { t.Fatal(err) }
+	defer func() {
+		if callerBSTR != 0 {
+			if err := freeNativeAutomationBSTRCall(callerBSTR); err != nil { t.Error(err) }
+		}
+	}()
+
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		if len(call.Arguments) != 1 { t.Fatalf("argument count=%d want=1", len(call.Arguments)) }
+		argument := call.Arguments[0]
+		if !argument.ByReference || argument.Reference == nil { t.Fatal("expected BSTR ByRef reference") }
+		text, err := argument.Value.Text()
+		if err != nil { return err }
+		if text != "before" { t.Fatalf("initial BSTR=%q want=before", text) }
+		return argument.Reference.Write(String("after"))
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	var argument nativeVARIANTARGLayout
+	argument.vt = uint16(AutomationVTBSTR | AutomationVTByRef)
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&callerBSTR))))
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&argument)), ArgCount: 1}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventInvoke(sink.Pointer(), 13, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
+	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x", hr) }
+
+	length, _, _ := nativeEventSysStringLen.Call(callerBSTR)
+	units := make([]uint16, int(length))
+	if length != 0 { copy(units, unsafe.Slice((*uint16)(unsafe.Pointer(callerBSTR)), int(length))) }
+	if got := (AutomationBSTR{Units: units}).String(); got != "after" {
+		t.Fatalf("caller BSTR=%q want=after", got)
+	}
+}
+
 func TestNativeAutomationEventSinkByRefI4AndAliasIdentity(t *testing.T) {
 	var callerValue int32 = 41
 	var identities []any
