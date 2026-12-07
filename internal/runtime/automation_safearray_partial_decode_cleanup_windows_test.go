@@ -120,3 +120,63 @@ func TestNativeAutomationSafeArrayPartialDecodeRetainsFailedCOMReleaseForScopeRe
 		t.Fatalf("idempotent Close changed ownership: releases=%d refs=%d", releaseCalls, refCount)
 	}
 }
+
+
+func TestNativeAutomationSafeArrayDecodeRetainsPanickedElementCleanupInCallerScope(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout.vt = uint16(AutomationVTI4)
+		binary.LittleEndian.PutUint32(layout.unionBytes()[:4], 99)
+		panic("injected element copy panic")
+	}
+	clearCalls := 0
+	variantClearCall = func(pointer uintptr) uintptr {
+		clearCalls++
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		if layout.vt != uint16(AutomationVTI4) {
+			t.Fatalf("temporary VARTYPE=%#x, want VT_I4", layout.vt)
+		}
+		if clearCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		*layout = nativeVARIANTARGLayout{}
+		return 0
+	}
+
+	scope := &AutomationResourceScope{}
+	_, err := automationValueFromNativeSafeArray(0xCAFE, scope)
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("decode error=%v, want native callback panic", err)
+	}
+	if clearCalls != 1 {
+		t.Fatalf("VariantClear calls before caller scope close=%d, want 1", clearCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("caller scope Close should retry failed temporary cleanup: %v", err)
+	}
+	if clearCalls != 2 {
+		t.Fatalf("VariantClear calls after caller scope close=%d, want 2", clearCalls)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("idempotent caller scope Close: %v", err)
+	}
+	if clearCalls != 2 {
+		t.Fatalf("idempotent Close repeated VariantClear: %d calls", clearCalls)
+	}
+}
