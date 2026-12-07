@@ -597,3 +597,81 @@ func TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackA
 		t.Fatalf("Close cell B: %v", err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable(t *testing.T) {
+	var mu sync.Mutex
+	attempts := 0
+	var order []string
+	cloneFailure := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &stageBatchNestedCloneErrorReference{
+		onCleanup: func() error {
+			mu.Lock()
+			defer mu.Unlock()
+			attempts++
+			order = append(order, "clone-scope")
+			if attempts == 1 {
+				panic(errors.New("injected clone rollback panic"))
+			}
+			return nil
+		},
+	}}
+	candidate := AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+		onClose: func() error {
+			mu.Lock()
+			order = append(order, "candidate-owner")
+			mu.Unlock()
+			return nil
+		},
+	}}
+	cellA, err := NewAutomationOwnedReferenceCell("com/transaction/clone-panic/a", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cellB, err := NewAutomationOwnedReferenceCell("com/transaction/clone-panic/b", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: candidate,
+		cellB: cloneFailure,
+	})
+	if err == nil {
+		t.Fatal("StageBatch unexpectedly succeeded after nested clone failure")
+	}
+	if !errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+		t.Fatalf("StageBatch error = %v, want cleanup panic classification", err)
+	}
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after clone rollback panic: %v", err)
+	}
+	mu.Lock()
+	gotAttempts := attempts
+	gotOrder := append([]string(nil), order...)
+	mu.Unlock()
+	if gotAttempts != 2 {
+		t.Fatalf("clone rollback cleanup attempts = %d, want 2", gotAttempts)
+	}
+	wantOrder := []string{"clone-scope", "candidate-owner", "clone-scope"}
+	if len(gotOrder) != len(wantOrder) {
+		t.Fatalf("cleanup order = %v, want %v", gotOrder, wantOrder)
+	}
+	for i, want := range wantOrder {
+		if gotOrder[i] != want {
+			t.Fatalf("cleanup order = %v, want %v", gotOrder, wantOrder)
+		}
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if err := cellA.Close(); err != nil {
+		t.Fatalf("Close cell A: %v", err)
+	}
+	if err := cellB.Close(); err != nil {
+		t.Fatalf("Close cell B: %v", err)
+	}
+}
