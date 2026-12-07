@@ -117,11 +117,11 @@ func TestNativeAutomationMarshaledInterfaceUnmarshalFailureConsumesLease(t *test
 	defer func() { nativeCOMUnmarshalCall, nativeCOMReleaseCall = originalUnmarshal, originalRelease }()
 	released := 0
 	nativeCOMReleaseCall = func(function, pointer uintptr) { if pointer == stream { released++ } }
-	nativeCOMUnmarshalCall = func(received, iid, result uintptr) uintptr { return 0x80004005 }
+	nativeCOMUnmarshalCall = func(received, iid, result uintptr) uintptr { if releaseErr := releaseNativeAutomationInterface(received); releaseErr != nil { t.Errorf("COM stream release: %v", releaseErr) }; return 0x80004005 }
 	lease := &NativeAutomationMarshaledInterface{stream: stream}
 	if _, err := target.UnmarshalDispatchReference(lease); err == nil { t.Fatal("expected unmarshal HRESULT failure") }
 	if !lease.Consumed() { t.Fatal("failed unmarshal must still consume lease") }
-	if released != 0 { t.Fatalf("wrapper released stream %d times; CoGet owns stream release", released) }
+	if released != 1 { t.Fatalf("CoGet stream Release count=%d want=1", released) }
 	if _, err := target.UnmarshalDispatchReference(lease); !errors.Is(err, ErrNativeAutomationMarshaledInterfaceConsumed) {
 		t.Fatalf("second unmarshal error=%v want consumed", err)
 	}
