@@ -31,6 +31,7 @@ returns a contextual error while preserving the original panic cause.
 
 - `90d5470c6a3a85ed5b27a19185472b5095384a36` — contain panics at both WithEvents callback entry points.
 - `d6809dfef5da7785537405a8fef7adad72287b25` — add Automation ByRef write-back panic regression test.
+- `069787bdf4140db46a7a82834de285004decaf8d` — assert callback lease cleanup after panic.
 
 ## Verification
 
