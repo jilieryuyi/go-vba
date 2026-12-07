@@ -14978,3 +14978,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Cleanup batch panic isolation: each entry now runs behind a recover boundary. A panicking cleanup is converted to an error, retained for retry, and does not prevent later entries in the same batch from being attempted.
 - Added `TestDrainContextCleanupBatchContainsPanicsAndContinues`; execution remains pending CI confirmation.
+
+- Added an integration-level Close regression proving that when a Host ByRef lease cleanup fails while registering another lease, the failed older lease is retried before the newly registered lease on the next Close call.
+- The test checks the retained queue cardinality, observable release order, and eventual closed state. Test execution is pending CI.
