@@ -66,3 +66,10 @@ The code and regression tests are committed. This environment did not execute go
 - The procedure body first propagates an unrelated Host panic; during activation unwind, the ByVal object's first Release panics with nil.
 - The regression asserts that the original Host panic remains observable, the activation Environment is retained for retry, interpreter call/execute state is restored, and a later context Close retries activation cleanup before releasing the caller-owned reference.
 - The test checks the full three-attempt ownership sequence: failed activation Release, successful activation retry, successful caller-slot Release.
+
+## Procedure panic restores the complete caller activation snapshot
+
+- Added `TestProcedurePanicRestoresCallerResumeAndStaticActivationState` in `internal/interpreter/procedure_frame_panic_cleanup_test.go`.
+- The caller starts with a non-empty Resume Next continuation and its own Static-local activation context. The callee installs a different `On Error GoTo` handler and then triggers an unexpected Host panic.
+- The regression verifies that unwinding restores the caller's Resume mode and continuation metadata, Static-local environment and Static flag, module/variable scope, module options, local call stack, execute depth, and shared project coordinator depth.
+- This complements the resource-release retry tests by checking interpreter control state isolation at the procedure boundary.
