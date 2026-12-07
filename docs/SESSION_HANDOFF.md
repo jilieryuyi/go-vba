@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — Concurrent Read/Write Release failure
+
+- Added `TestAutomationOwnedReferenceCellReadWriteRetainsFinalReleaseFailure`: Read pins the old owner and pauses during clone; Write publishes a replacement; the final snapshot pin then triggers a deliberately failing Release. The test checks the detached old owner remains in Cell.pending, the replacement/version remain intact, and RetryCleanup discharges the old owner.
+- Adjusted the test helper so the injected source-owner Release failure is not copied into the independent cloned snapshot wrapper. This isolates the exact failure boundary under test.
+- CI for test commit `38d1199be815936a556a0014349da4c1a3bfdc99` completed with failure for both Go and Windows Automation jobs. Job log retrieval returned BlobNotFound; inspection found the new test file used fmt.Errorf without importing fmt. Added the missing import in `08134126dfa3527ad91919203d797145cb2cebd9`.
+- No workflow run was returned for the import-fix commit, so the correction is not yet verified. Do not claim tests pass. Re-run CI / inspect logs when available.
+- Next: validate the import fix on CI, then add the corresponding Read/Close final-pin Release failure case and ensure Close-path retry semantics are explicit.
+
+---
+
 ## 2026-12-07 continuation — Concurrent Cell Read handoff
 
 - Added a clone-callback synchronization hook to reentrantOwnedReferenceObject so tests can pause the real Cell.Read path after beginSnapshot has pinned the owner and while CloneOwnedAutomationValue is executing.
