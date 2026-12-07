@@ -3,8 +3,12 @@
 package runtime
 
 import (
- "testing"
- "unsafe"
+	"encoding/binary"
+	"math"
+	"testing"
+	"unsafe"
+
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 func TestNativeAutomationTypeLibGUIDString(t *testing.T) {
