@@ -276,3 +276,10 @@ Scope boundary: this batch remains in the VBA runtime and its generic Host/Autom
 - [x] Verified each occurrence obtains its own independent object-reference lease; alias identity does not collapse distinct VBA reference occurrences into one ownership token.
 - [x] Verified teardown releases the four leases in exact reverse acquisition order and a repeated close does not release any occurrence twice.
 - [ ] Execute focused and full Go test/race/vet suites in a Go-enabled environment; no execution result is available yet.
+
+
+## CI observation — repeated-alias regression commit
+
+- GitHub Actions run [47921823883](https://github.com/jilieryuyi/go-vba/actions/runs/47921823883) for commit `5ada2f9813b94fd7bf7dc825808dbf2ebec09d25` completed with conclusion `failure`.
+- Both reported jobs (`Windows native Automation (Go 1.23)` and `Test (Go 1.23)`) were marked failed. The job log endpoint returned 404 and the step summaries were empty, so the failure cause cannot currently be attributed to this test or to the runner.
+- Treat this commit as **CI not verified** until a rerun with accessible logs or an independent Go test run identifies the cause. Do not interpret the failure as a confirmed code regression, and do not mark the test as passing.
