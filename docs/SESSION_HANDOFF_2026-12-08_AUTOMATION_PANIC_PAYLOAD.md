@@ -109,3 +109,19 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 - Audit event ByRef output writeback, including partial multi-argument commit and retryable cleanup.
 - Revisit IDispatch Invoke HRESULT/EXCEPINFO edge cases after native callback tests execute.
 - Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
+
+## Follow-up — SAFEARRAY close ordering and element-call panic safety
+
+- Close now requires all retained temporary VARIANT cleanup scopes to complete before SafeArrayDestroy. If cleanup fails, the SAFEARRAY descriptor remains owned and Close can be retried.
+- SafeArrayDestroy, SafeArrayPutElement, SafeArrayGetElement, and temporary VariantClear are wrapped in the shared native callback panic converter.
+- GetElement releases the active-read pin even when the native callback panics; partially written output is cleared best-effort.
+- Added regressions for cleanup-before-destroy ordering and read-pin release after panic.
+- Commits: bbb724be6ef0909480bd6d51d657ddac3e9b504b, cf7c8c9c71167abbb5def7cf95050904e7fcbd39, 15694bc775df6e7eabd2f0d38144f0554b169675, 014bd3f71eb7ecf3988c40df40adbccffb99e7af, 5dc65593e2d5abf9960ed9918b6d9e1c5388d618.
+- Validation pending: Actions run 47873090300 has runner_id=0 and zero steps.
+
+## Next work
+
+- Extend panic-safe HRESULT handling to SafeArrayCreate, SafeArrayGetDim, SafeArrayGetLBound, and SafeArrayGetUBound.
+- Review SafeArrayPutElement's ambiguous ownership if it panics after partially copying an element.
+- Continue event ByRef multi-argument writeback: stage, commit, rollback, and retryable cleanup.
+- Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
