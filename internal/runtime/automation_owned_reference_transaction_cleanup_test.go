@@ -11,6 +11,7 @@ func TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesClea
 	release := make(chan struct{})
 	stageResult := make(chan error, 1)
 	var tx *AutomationOwnedReferenceTransaction
+	var cell *AutomationOwnedReferenceCell
 	var startOnce sync.Once
 	var reenterOnce sync.Once
 	var lateMu sync.Mutex
@@ -25,13 +26,13 @@ func TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesClea
 			return nil
 		}},
 	}
-	cell, err := NewAutomationOwnedReferenceCell("com/transaction/reentrant-stage", AutomationValue{
+	cell, err = NewAutomationOwnedReferenceCell("com/transaction/reentrant-stage", AutomationValue{
 		VARTYPE: AutomationVTUnknown,
 		Value: &closeDuringRetryReference{onClose: func() error {
 			startOnce.Do(func() { close(started) })
 			reenterOnce.Do(func() {
 				<-release
-				stageResult <- tx.Stage(cellForTransactionCallback, lateValue)
+				stageResult <- tx.Stage(cell, lateValue)
 			})
 			return nil
 		}},
@@ -39,7 +40,6 @@ func TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesClea
 	if err != nil {
 		t.Fatal(err)
 	}
-	cellForTransactionCallback := cell
 	tx, err = BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil {
 		t.Fatal(err)
