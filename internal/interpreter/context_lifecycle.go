@@ -63,6 +63,19 @@ func retryContextCleanup(release func() error) (err error) {
 	return release()
 }
 
+// drainContextCleanupBatch executes a detached cleanup batch and returns only
+// obligations that still need retrying. Callers must detach the live queue
+// before invoking it, so callbacks can safely register new obligations.
+func drainContextCleanupBatch[T any](pending []T, cleanup func(T) error) (remaining []T, result error) {
+	for _, item := range pending {
+		if err := cleanup(item); err != nil {
+			remaining = append(remaining, item)
+			result = errors.Join(result, err)
+		}
+	}
+	return remaining, result
+}
+
 // registerClassInstance records an instance as owned by this context.
 func (c *EvaluationContext) registerClassInstance(instance *classInstance) {
 	if c == nil || instance == nil {
@@ -114,44 +127,50 @@ func (c *EvaluationContext) Close() error {
 	// that newly registered obligation.
 	pendingHostLeases := c.pendingHostLeaseCleanup
 	c.pendingHostLeaseCleanup = nil
-	for _, release := range pendingHostLeases {
+	remainingHostLeases, cleanupErr := drainContextCleanupBatch(pendingHostLeases, func(release func() error) error {
 		if release == nil {
-			continue
+			return nil
 		}
 		if err := retryContextCleanup(release); err != nil {
-			c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, release)
-			result = errors.Join(result, fmt.Errorf("retry Host ByRef lease cleanup: %w", err))
+			return fmt.Errorf("retry Host ByRef lease cleanup: %w", err)
 		}
-	}
+		return nil
+	})
+	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, remainingHostLeases...)
+	result = errors.Join(result, cleanupErr)
 
 	// Host enumerators may own cursors or adapter resources. Their cleanup is
 	// independent of ByRef leases and is retried before dependent transactions.
 	pendingEnumerators := c.pendingEnumeratorCleanup
 	c.pendingEnumeratorCleanup = nil
-	for _, release := range pendingEnumerators {
+	remainingEnumerators, cleanupErr := drainContextCleanupBatch(pendingEnumerators, func(release func() error) error {
 		if release == nil {
-			continue
+			return nil
 		}
 		if err := retryContextCleanup(release); err != nil {
-			c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, release)
-			result = errors.Join(result, fmt.Errorf("retry Host For Each enumerator cleanup: %w", err))
+			return fmt.Errorf("retry Host For Each enumerator cleanup: %w", err)
 		}
-	}
+		return nil
+	})
+	c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, remainingEnumerators...)
+	result = errors.Join(result, cleanupErr)
 
 	// Rejected idempotent Begin handles own adapter-side resources even though
 	// the response was not accepted. Retry these before dependent context
 	// resources, retaining every failed callback for the next Close attempt.
 	pendingTransactions := c.pendingTransactionCleanup
 	c.pendingTransactionCleanup = nil
-	for _, cleanup := range pendingTransactions {
+	remainingTransactions, cleanupErr := drainContextCleanupBatch(pendingTransactions, func(cleanup func() error) error {
 		if cleanup == nil {
-			continue
+			return nil
 		}
 		if err := retryContextCleanup(cleanup); err != nil {
-			c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, cleanup)
-			result = errors.Join(result, fmt.Errorf("retry rejected Host transaction cleanup: %w", err))
+			return fmt.Errorf("retry rejected Host transaction cleanup: %w", err)
 		}
-	}
+		return nil
+	})
+	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, remainingTransactions...)
+	result = errors.Join(result, cleanupErr)
 
 	// Snapshot the registry before invoking user code. Class_Terminate may
 	// explicitly release another instance, which mutates the live registry;
@@ -179,54 +198,62 @@ func (c *EvaluationContext) Close() error {
 	// every acquired reference has been released successfully.
 	pendingCloneCleanup := c.pendingCloneCleanup
 	c.pendingCloneCleanup = nil
-	for _, cleanup := range pendingCloneCleanup {
+	remainingClones, cleanupErr := drainContextCleanupBatch(pendingCloneCleanup, func(cleanup *runtime.CloneCleanup) error {
 		if cleanup == nil {
-			continue
+			return nil
 		}
 		if err := cleanup.Retry(); err != nil {
-			c.pendingCloneCleanup = append(c.pendingCloneCleanup, cleanup)
-			result = errors.Join(result, fmt.Errorf("retry failed clone transaction cleanup: %w", err))
+			return fmt.Errorf("retry failed clone transaction cleanup: %w", err)
 		}
-	}
+		return nil
+	})
+	c.pendingCloneCleanup = append(c.pendingCloneCleanup, remainingClones...)
+	result = errors.Join(result, cleanupErr)
 
 	// Host member argument/result temporaries are normally released at the
 	// invocation boundary. If a Release failed (including while a Host callback
 	// panicked), retain the exact Variant graph and retry before parent scopes.
 	pendingVariants := c.pendingVariantCleanup
 	c.pendingVariantCleanup = nil
-	for _, value := range pendingVariants {
+	remainingVariants, cleanupErr := drainContextCleanupBatch(pendingVariants, func(value runtime.Variant) error {
 		if err := closeOwnedObjectReferencesSafely(value); err != nil {
-			c.pendingVariantCleanup = append(c.pendingVariantCleanup, value)
-			result = errors.Join(result, fmt.Errorf("retry temporary Host value cleanup: %w", err))
+			return fmt.Errorf("retry temporary Host value cleanup: %w", err)
 		}
-	}
+		return nil
+	})
+	c.pendingVariantCleanup = append(c.pendingVariantCleanup, remainingVariants...)
+	result = errors.Join(result, cleanupErr)
 
 	// Procedure activations normally close during invocation unwind. If a
 	// host Release failed while a Go panic was propagating, the activation is
 	// retained here so context teardown can retry it before closing parents.
 	pendingFrames := c.pendingFrameCleanup
 	c.pendingFrameCleanup = nil
-	for _, frame := range pendingFrames {
+	remainingFrames, cleanupErr := drainContextCleanupBatch(pendingFrames, func(frame *procedureActivationFrame) error {
 		if frame == nil {
-			continue
+			return nil
 		}
 		if err := frame.Close(); err != nil {
-			c.pendingFrameCleanup = append(c.pendingFrameCleanup, frame)
-			result = errors.Join(result, fmt.Errorf("retry procedure activation cleanup: %w", err))
+			return fmt.Errorf("retry procedure activation cleanup: %w", err)
 		}
-	}
+		return nil
+	})
+	c.pendingFrameCleanup = append(c.pendingFrameCleanup, remainingFrames...)
+	result = errors.Join(result, cleanupErr)
 
 	// Pending procedure activations are closed before persistent l-value
 	// snapshots: a retained activation may still own a ByRef proxy that refers
 	// to one of these index graphs.
 	pendingLValues := c.pendingLValueCleanup
 	c.pendingLValueCleanup = nil
-	for _, value := range pendingLValues {
+	remainingLValues, cleanupErr := drainContextCleanupBatch(pendingLValues, func(value runtime.Variant) error {
 		if err := closeOwnedObjectReferencesSafely(value); err != nil {
-			c.pendingLValueCleanup = append(c.pendingLValueCleanup, value)
-			result = errors.Join(result, fmt.Errorf("retry persistent l-value cleanup: %w", err))
+			return fmt.Errorf("retry persistent l-value cleanup: %w", err)
 		}
-	}
+		return nil
+	})
+	c.pendingLValueCleanup = append(c.pendingLValueCleanup, remainingLValues...)
+	result = errors.Join(result, cleanupErr)
 
 	// The module reset helper already implements retry-safe Static cleanup.
 	if err := c.ResetAllModuleStaticLocals(); err != nil {
