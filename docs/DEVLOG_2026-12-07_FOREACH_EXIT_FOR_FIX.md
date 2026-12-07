@@ -23,8 +23,15 @@ ForEachProvider that counts calls to `Next`. The test exits on the first
 element and asserts that the enumerator is not advanced again, statements
 after the loop execute, and loop/GoSub continuation state is cleared.
 
+Added `TestNestedHostForEachExitForStopsOnlyInnerEnumerator` to verify that
+an inner Host-backed loop stops after its first item while the outer Host
+enumerator continues through both outer items. The inner provider is invoked
+once per outer iteration, preserving the per-loop enumerator boundary.
+
 ## Verification
 
-GitHub Actions jobs in the preceding runs failed before executing any steps
-(`steps=[]`, no runner assigned). The production fix and regression test
-require a successful Go 1.23 CI run before they can be considered verified.
+GitHub Actions runs through commit `664f18f5` still fail before executing any
+steps (`steps=[]`, no runner assigned). The production fix and regression
+tests require a successful Go 1.23 CI run before they can be considered
+verified. A local `go test` attempt was also blocked because this environment
+cannot resolve `github.com`; no test pass is claimed.
