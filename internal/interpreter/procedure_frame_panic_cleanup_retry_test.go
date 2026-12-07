@@ -81,3 +81,91 @@ func TestProcedureFrameCleanupFailureDuringPanicIsRetriedByContextClose(t *testi
 		t.Fatalf("final Release count = %d, want activation + caller references (2)", state.releases)
 	}
 }
+
+
+type procedureActivationPanicNilReleaseState struct {
+	attempts int
+	successes int
+}
+
+type procedureActivationPanicNilReleaseObject struct {
+	state *procedureActivationPanicNilReleaseState
+	closed bool
+}
+
+func (o *procedureActivationPanicNilReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &procedureActivationPanicNilReleaseObject{state: o.state}, nil
+}
+
+func (o *procedureActivationPanicNilReleaseObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.state.attempts++
+	if o.state.attempts == 1 {
+		panic(nil)
+	}
+	o.closed = true
+	o.state.successes++
+	return nil
+}
+
+func TestProcedureFramePanicNilReleaseIsRetriedByContextClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterBuiltinFunction("PanicNow", func([]runtime.Variant) (runtime.Variant, error) {
+		panic("original host panic must survive activation cleanup")
+	}); err != nil {
+		t.Fatalf("register panic function: %v", err)
+	}
+	module := &ast.Module{
+		Name: "ProcedurePanicNilCleanupRetry",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "InvokePanic",
+				Parameters: []*ast.Parameter{
+					{Name: "value", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("PanicNow()"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	state := &procedureActivationPanicNilReleaseState{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&procedureActivationPanicNilReleaseObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = ctx.Evaluate(parseExpressionForContext("InvokePanic(sourceObject)"))
+	}()
+	if recovered != "original host panic must survive activation cleanup" {
+		t.Fatalf("recovered panic = %#v, want original host panic", recovered)
+	}
+	if len(ctx.pendingFrameCleanup) != 1 {
+		t.Fatalf("retained procedure activations = %d, want 1", len(ctx.pendingFrameCleanup))
+	}
+	if state.attempts != 1 || state.successes != 0 {
+		t.Fatalf("activation Release attempts=%d successes=%d, want one panic(nil) attempt and no success", state.attempts, state.successes)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("interpreter state leaked: callDepth=%d executeDepth=%d callStack=%d",
+			ctx.callDepth, ctx.executeDepth, len(ctx.callStack))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should retry retained activation cleanup: %v", err)
+	}
+	if len(ctx.pendingFrameCleanup) != 0 {
+		t.Fatalf("retained activations after Close = %d, want 0", len(ctx.pendingFrameCleanup))
+	}
+	if state.attempts != 2 || state.successes != 1 {
+		t.Fatalf("Release attempts=%d successes=%d after retry, want 2 and 1", state.attempts, state.successes)
+	}
+}
