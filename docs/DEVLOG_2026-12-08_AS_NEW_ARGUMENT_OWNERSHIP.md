@@ -30,3 +30,9 @@ Run after Actions runner execution is restored:
 This complements the lower-level array ReDim/Erase reference-balance tests with an end-to-end interpreter scenario connecting As New field reads, typed array element assignment, and dynamic-array teardown.
 
 Go tests remain unexecuted in this session; the new test must be run with the interpreter package and full repository suite when a runner is available.
+
+## Whole-array assignment into a UDT field
+
+- `TestAsNewObjectSurvivesWholeArrayCopyIntoUDTField` stores an As New child in a typed dynamic array, copies the entire array into a UDT array field, then clears the original As New field and erases the source array. The object must remain alive while the UDT field owns its copied array and must be released when that destination field is erased.
+
+This adds an interpreter-level regression for nested ownership across whole-array assignment, rather than testing only individual element writes or low-level Variant cloning.
