@@ -174,7 +174,7 @@ func TestNativeAutomationMTAWithDispatchReferenceAcquiresUsesAndReleasesOnApartm
 		func(reference *NativeAutomationDispatchReference) error {
 			id, _, _ := nativeCOMGetCurrentThreadID.Call()
 			useThread = uint32(id)
-			if reference.Pointer() != pointer { t.Fatalf("callback pointer = %#x, want %#x", reference.Pointer(), pointer) }
+			if reference.Pointer() != pointer { return errors.New("callback received unexpected IDispatch pointer") }
 			return nil
 		},
 	)
