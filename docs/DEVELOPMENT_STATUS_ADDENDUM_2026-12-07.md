@@ -35,3 +35,10 @@ Validation is pending a CI run with allocated runners. Previous Actions attempts
 Added `AutomationOwnedValue.RetryPendingCleanup` for cleanup scopes retained after rejected ownership transfers. It retries only those pending scopes; it does not close the value currently owned by the instance. Failed scopes remain queued, and callbacks execute outside the owner mutex. Tests cover retry failure, subsequent success, idempotence, nil receiver, and continued usability of the current value.
 
 CI validation remains pending successful runner allocation.
+
+
+### Concurrent Close preservation during cleanup — 2026-12-07
+
+Fixed a lost-close race in `AutomationOwnedValue`: a Close arriving while pending cleanup or snapshot-finalization cleanup is active is now remembered and drained after the active callback sequence, rather than being silently treated as a recursive no-op. This preserves non-blocking callback reentrancy while ensuring a concurrent caller's close intent is not lost. Added a deterministic channel-coordinated regression test.
+
+CI validation is pending; this commit must be tested on allocated Linux and Windows runners.
