@@ -53,3 +53,9 @@ The code and regression tests are committed. This environment did not execute go
 - Clone/AddRef callback panics and Release callback panics, including `panic(nil)` under `GODEBUG=panicnil=1`, are now represented as `InterpreterCallbackPanicError` values with operation-specific diagnostics.
 - Added direct regression coverage and subprocess compatibility coverage for both callback directions.
 - This protects environment declaration/assignment, temporary argument cleanup, returned-object retention, and procedure-frame teardown paths that share these helpers.
+
+## Procedure activation cleanup integration regression
+
+- Added an end-to-end procedure invocation test where a ByVal object's Release callback panics with nil while the procedure is already unwinding an unrelated Host panic.
+- The test asserts that the original procedure panic remains the propagated value, the failed activation Environment is retained in `pendingFrameCleanup`, call/execute depths and the caller's call stack are restored, and a later EvaluationContext.Close retries the exact activation cleanup before releasing the caller's source slot.
+- This exercises the full ownership path rather than only testing the shared AddRef/Release boundary in isolation.
