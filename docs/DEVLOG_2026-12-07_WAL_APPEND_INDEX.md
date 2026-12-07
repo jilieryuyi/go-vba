@@ -36,3 +36,11 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 3. Extend the cross-instance tests to cover same-size snapshot replacement and external tail repair; document the metadata-based invalidation boundary (cross-process writers remain unsupported).
 4. Investigate runner allocation and obtain actual Go 1.23 Linux/Windows execution evidence before treating this batch as accepted.
 5. Then wire compact snapshot v2 into checkpoint and recovery with an explicit trusted baseline and digest boundary; do not truncate history until crash-overlap and rollback cases are covered.
+
+ 
+## Follow-up: baseline parity and append benchmark coverage
+
+- Added `TestHostArgumentTransactionRegistryWALBaselineTailMatchesFullHistoryValidation`. It exercises both supported multi-step resolution paths and compares compact-baseline tail validation with full-history validation for each structurally valid candidate transition at every history prefix.
+- Added `BenchmarkHostArgumentTransactionRegistryWALAppendWithExistingHistory`, with 100, 1,000, and 10,000 pre-seeded records. Seed construction is outside the timed region; measured operations append unique Prepared records.
+- Commits: `8a9f538d` (validator parity test), `3ec08042` (benchmark), `9e608aa3` (benchmark record construction).
+- No test or benchmark result is claimed: no Actions workflow run was returned for the latest commit, and the previously observed runner-allocation failures remain unresolved.
