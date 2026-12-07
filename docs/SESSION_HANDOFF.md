@@ -1,3 +1,14 @@
+## Latest continuation — owned transaction cleanup re-entry
+
+- Added `TestAutomationOwnedReferenceTransactionReentrantStageDuringCommitQueuesCleanup` in `internal/runtime/automation_owned_reference_transaction_cleanup_test.go`.
+- The test blocks Commit's old-owner Release callback, checks that concurrent RetryCleanup returns promptly, then re-enters Stage after Commit has made the transaction terminal. The rejected candidate must be queued, not lost or concurrently released.
+- Lifecycle status must remain (committed, incomplete) until a subsequent RetryCleanup releases the late candidate exactly once, then report (committed, complete).
+- Commits: `54bd98ce`, `e74690c1`; devlog: `docs/DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md`.
+- Verification has not run. No gofmt, tests, race, vet, or Windows build is claimed.
+- Next: inject one Release failure for the reentrantly queued owner, assert stable retry ordering, then audit Commit/Rollback arbitration and clone-scope cleanup identity.
+
+---
+
 ## Latest continuation — concurrent and reentrant owned-reference cleanup
 
 - Added `TestAutomationOwnedReferenceCellConcurrentRetryCleanupIsNonBlocking`: a second RetryCleanup caller must return promptly while the first pass is blocked in Release; status reports incomplete, and the Release callback executes once.
