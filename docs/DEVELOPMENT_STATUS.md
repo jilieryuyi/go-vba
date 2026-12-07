@@ -15857,3 +15857,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added tests for class matching, interface matching, Nothing, incompatible assignment without mutation, and a panicking type callback.
 - Commits: validation `ef24f26b`, Set integration `bbde6e28`, tests `b914abff`.
 - CI execution must be checked after the documentation commit; no local Go toolchain was available in this workflow.
+
+
+## 2026-12-08 continuation — aliased IUnknown ByRef cleanup retry
+
+- [x] Add a combined native Invoke regression for two same-type VT_UNKNOWN ByRef arguments sharing one caller location.
+- [x] Inject caller writeback failure after non-NULL interface adoption and verify the decoded result remains retained.
+- [x] Inject a panic during pending-wrapper Release after the shared-cell clone Release; verify scope cleanup can be retried.
+- [x] Assert exactly one AddRef and the expected two Release attempts before retry / three total after retry.
+- [ ] Execute the focused Windows/amd64 regression, gofmt, full tests, race, and vet on a runner that actually starts. The new test is committed but unverified.
+- Test commits: `793c2bb3`, `e71efd61`; devlog: [Aliased IUnknown ByRef cleanup retry](DEVLOG_2026-12-08_ALIASED_UNKNOWN_BYREF_RELEASE_RETRY.md).
