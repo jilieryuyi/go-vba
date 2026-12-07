@@ -451,3 +451,68 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointPreservesCommitDecis
 		t.Fatalf("final reopened state = (%+v, %v), want %+v", got, err, committed)
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointPublishFailureIsRetryable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-publish-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wal.Close()
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-publish-failure")
+	if _, err := wal.Append(record); err != nil {
+		t.Fatal(err)
+	}
+	wal.compactCheckpointEnabled = true
+	injected := errors.New("injected compact snapshot publication failure")
+	wal.publishSnapshot = func(string, []byte) error { return injected }
+	if _, err := wal.CompactCheckpoint(); !errors.Is(err, injected) {
+		t.Fatalf("CompactCheckpoint error = %v, want injected publication error", err)
+	}
+	entries, err := wal.Entries()
+	if err != nil || len(entries) != 1 || entries[0].Record != record {
+		t.Fatalf("history after publication failure = (%+v, %v), want original WAL history", entries, err)
+	}
+	wal.publishSnapshot = nil
+	if sequence, err := wal.CompactCheckpoint(); err != nil || sequence != 1 {
+		t.Fatalf("retry CompactCheckpoint sequence=%d err=%v, want 1", sequence, err)
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointTruncateFailureRecoversSnapshot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-truncate-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-truncate-failure")
+	if _, err := wal.Append(record); err != nil {
+		t.Fatal(err)
+	}
+	wal.compactCheckpointEnabled = true
+	injected := errors.New("injected compact WAL truncate failure")
+	wal.truncateFile = func(int64) error { return injected }
+	if _, err := wal.CompactCheckpoint(); !errors.Is(err, injected) {
+		t.Fatalf("CompactCheckpoint error = %v, want injected truncate error", err)
+	}
+	if _, err := wal.CurrentRecords(); !errors.Is(err, ErrHostArgumentTransactionWALPoisoned) {
+		t.Fatalf("CurrentRecords after truncate failure = %v, want poisoned error", err)
+	}
+	if err := wal.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after compact truncate failure: %v", err)
+	}
+	defer reopened.Close()
+	current, err := reopened.CurrentRecords()
+	if err != nil || len(current) != 1 || current[0] != record {
+		t.Fatalf("recovered compact records = (%+v, %v), want original record", current, err)
+	}
+	if _, err := reopened.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) {
+		t.Fatalf("Entries after compact snapshot recovery = %v, want history unavailable", err)
+	}
+}
