@@ -1,3 +1,12 @@
+## 2026-12-07 — Explicit transaction lifecycle status
+
+- [x] Add explicit Active/Committed/RolledBack/Conflicted transaction outcomes.
+- [x] Expose LifecycleStatus separately from RetryCleanupStatus.
+- [x] Preserve committed outcome when post-publication Release cleanup is pending.
+- [x] Add lifecycle regressions for commit, retry, rollback, conflict, and in-flight cleanup.
+- [ ] Run Go tests, race detector, vet, and Windows Automation on an allocated runner.
+- Commits: `18e6d8de`, `f89edd63`, `3a70e00a`, `ead85f90`.
+
 - [x] Update re-entrant Commit/Stage regression for serialized deferred Release callbacks (`49a46711`).
 ## 2026-12-07 — Serialize single-owner transaction cleanup
 
