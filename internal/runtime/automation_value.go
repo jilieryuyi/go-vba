@@ -124,7 +124,11 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				clone = AutomationValue{}
-				if panicErr, ok := recovered.(error); ok {\n\t\t\t\t\terr = fmt.Errorf("panic while cloning Automation value: %w", panicErr)\n\t\t\t\t} else {\n\t\t\t\t\terr = fmt.Errorf("panic while cloning Automation value: %v", recovered)\n\t\t\t\t}
+				if panicErr, ok := recovered.(error); ok {
+					err = fmt.Errorf("panic while cloning Automation value: %w", panicErr)
+				} else {
+					err = fmt.Errorf("panic while cloning Automation value: %v", recovered)
+				}
 			}
 		}()
 		clone, err = cloneOwnedAutomationValue(value, 0, &acquired, clonedAliases)
