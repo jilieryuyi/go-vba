@@ -15771,3 +15771,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The regression blocks the active retry in the newest pending owner's Release, invokes Close concurrently, then verifies the active pass drains both the detached batch and the owner registered by Close. Expected Release order is B → A → source; each callback runs exactly once, final cleanup status is complete, and repeated Close is idempotent.
 - Commits: test `c6589ffd`, order assertion `bcf8c5f3`, plan `5c2f76f5`, handoff `bda5a408`.
 - Test execution remains unverified pending an Actions runner that actually starts job steps.
+
+
+## CI observation — Cell.Close during active cleanup retry
+
+- Workflow run `47897773676` (#14448) failed immediately for Linux and Windows jobs.
+- Direct Jobs API reports `steps: []`, `runner_id: 0`, and empty runner names; both jobs completed in about three seconds.
+- The jobs did not reach runner execution. This does not establish a compile or test failure; the new regression remains unverified.
+- Run: https://github.com/jilieryuyi/go-vba/actions/runs/47897773676
