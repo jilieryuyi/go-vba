@@ -13,6 +13,8 @@ The existing planner already documented the language rule: VBA array parameters 
 - Preserve valid `ByRef` array parameters and the special final `ByVal Variant ParamArray` declaration.
 - Added focused tests for both array-shape representations and the two valid cases.
 
+Added a registration-level regression, `TestRegisterModuleRejectsByValArrayProcedureSignature`, to verify invalid declarations are rejected before any call occurs.
+
 ## Verification
 
 - Implementation: `e7a33852`.
