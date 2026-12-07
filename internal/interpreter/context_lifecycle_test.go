@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -776,4 +777,31 @@ func TestEvaluationContextRejectsTransactionCleanupTransferDuringCloseCallback(t
 		t.Fatal("active Close accepted a cleanup callback")
 	}
 	ctx.closeActive = false
+}
+
+
+func TestEvaluationContextRetriesTransactionCleanupAfterCallbackPanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	attempts := 0
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		attempts++
+		if attempts == 1 {
+			panic("transient cleanup panic")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Close(); err == nil || !strings.Contains(err.Error(), "transient cleanup panic") {
+		t.Fatalf("first Close error = %v, want recovered cleanup panic", err)
+	}
+	if ctx.closed || len(ctx.pendingTransactionCleanup) != 1 {
+		t.Fatal("panicking transaction cleanup was not retained")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close after callback panic: %v", err)
+	}
+	if !ctx.closed || attempts != 2 {
+		t.Fatalf("closed=%v cleanup attempts=%d, want closed and 2 attempts", ctx.closed, attempts)
+	}
 }
