@@ -940,3 +940,61 @@ func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *t
 	if len(tx.pending) != 0 { t.Fatalf("pending after retry = %d, want 0", len(tx.pending)) }
 	if err := cellForReentrantCommit.Close(); err != nil { t.Fatalf("close committed cell: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceRetryCleanupStatusReportsConcurrentPass(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-status-concurrent", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	scope := &AutomationResourceScope{}
+	resource, err := scope.Own(func() error {
+		close(entered)
+		<-resume
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	owner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)},
+		cleanup: scope,
+		resources: []*AutomationResource{resource},
+	}
+	tx.pending = append(tx.pending, owner)
+
+	type retryResult struct {
+		complete bool
+		err error
+	}
+	firstDone := make(chan retryResult, 1)
+	go func() {
+		complete, retryErr := tx.RetryCleanupStatus()
+		firstDone <- retryResult{complete: complete, err: retryErr}
+	}()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first RetryCleanupStatus did not enter Release callback")
+	}
+
+	complete, retryErr := tx.RetryCleanupStatus()
+	if retryErr != nil { t.Fatalf("concurrent RetryCleanupStatus error: %v", retryErr) }
+	if complete { t.Fatal("concurrent RetryCleanupStatus reported complete while another pass was active") }
+
+	close(resume)
+	select {
+	case result := <-firstDone:
+		if result.err != nil { t.Fatalf("first RetryCleanupStatus: %v", result.err) }
+		if !result.complete { t.Fatal("first RetryCleanupStatus reported incomplete after draining all work") }
+	case <-time.After(2 * time.Second):
+		t.Fatal("first RetryCleanupStatus did not finish after Release callback resumed")
+	}
+	if len(tx.pending) != 0 { t.Fatalf("pending owners after completed pass = %d, want 0", len(tx.pending)) }
+	if !resource.isDone() { t.Fatal("resource was not discharged after completed pass") }
+	if err := tx.Rollback(); err != nil { t.Fatalf("Rollback: %v", err) }
+	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
+}
