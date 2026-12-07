@@ -182,3 +182,13 @@ Two separately registered cleanup callbacks panic during the same close pass. Th
 Test commit: `093d01b54f71e74ed6a0d75bdf051b50f0437907`.
 
 Test execution remains unverified pending a runner that actually starts and publishes Go test logs.
+
+## Multi-level resource dependency retry coverage
+
+Added `TestAutomationResourceScopeMultiLevelDependenciesBlockDescendantsAndRetry`.
+
+The test exercises a three-level prerequisite chain alongside an independent resource. When root cleanup fails, middle and leaf callbacks must not run, but independent cleanup must still complete. A subsequent Close retries root and then releases middle and leaf in dependency order. This extends the prior single-edge prerequisite test to a realistic nested native-resource ownership graph.
+
+Test commit: `f6caa7a52e595823f83fd2c4abc6962c4f08af83`.
+
+Validation remains pending until CI allocates a runner and exposes test logs.
