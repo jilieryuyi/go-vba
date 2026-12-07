@@ -16237,3 +16237,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/interpreter/property_optional_default_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_NAMED_OPTIONAL_PROPERTY_GET.md`.
 - Verification remains pending runner execution.
+
+## 2026-12-08 continuation — Named Optional + ByRef property binding
+
+- [x] Property Get: named omitted Optional index does not shift a later named ByRef parameter; alias writes reach caller storage.
+- [x] Property Let: named omitted Optional index preserves the implicit final ByRef assignment-value parameter and write-back.
+- [ ] Run targeted interpreter tests and full Go/Windows Automation CI on an available runner.
+- Tests: `internal/interpreter/property_get_byref_forwarding_test.go`, `internal/interpreter/property_optional_byref_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_NAMED_OPTIONAL_BYREF_PROPERTIES.md`.
+- Verification remains pending actual runner execution.
