@@ -5485,3 +5485,21 @@ Detailed scope and evidence: [development plan addendum](DEVELOPMENT_PLAN_ADDEND
 - [ ] Run Windows/amd64 native Automation tests.
 
 Commit: `94d7f6c4`. Regression code is committed; execution is pending.
+
+
+---
+
+## P10-HA-01 — End-to-end Host Commit panic / unknown outcome (2026-12-08)
+
+Detailed scope and evidence: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_HOST_COMMIT_PANIC_UNKNOWN_OUTCOME.md).
+
+- [x] Invoke a VBA procedure through transactional Host ByRef.
+- [x] Simulate Host publication followed by adapter Commit panic.
+- [x] Assert structured unknown outcome and preserve original panic cause.
+- [x] Assert Rollback is not attempted after Commit dispatch.
+- [x] Assert Close runs exactly once and the published Host value remains visible.
+- [ ] Run gofmt and focused test on Go 1.23.
+- [ ] Run full tests, race detector, and vet.
+- [ ] Run Windows/amd64 integration matrix.
+
+Commits: `0b2e0d09`, `47bee410`. Regression execution pending.
