@@ -698,3 +698,66 @@ func TestAutomationDispatchReferenceSetRetryCompensationContainsWritePanic(t *te
 		t.Fatalf("second value after retry = %d, want 2", got)
 	}
 }
+
+
+func TestAutomationDispatchReferenceSetStatusTracksWriteBackAndCompensation(t *testing.T) {
+	t.Run("written-back", func(t *testing.T) {
+		value := Long(1)
+		ref := &automationDispatchReferenceStub{identity: "status-written", value: &value}
+		set, err := BindAutomationDispatchReferences(
+			[]DispatchArgument{{Name: "value", ByReference: true, Reference: ref}},
+			[]AutomationVARTYPE{AutomationVTI4},
+		)
+		if err != nil { t.Fatal(err) }
+		if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetBound || !status.CompensationComplete {
+			t.Fatalf("bound status = %+v", status)
+		}
+		if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(9)}); err != nil { t.Fatal(err) }
+		if err := set.WriteBack(); err != nil { t.Fatal(err) }
+		if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetWrittenBack || !status.CompensationComplete {
+			t.Fatalf("written-back status = %+v", status)
+		}
+	})
+
+	t.Run("discarded", func(t *testing.T) {
+		value := Long(2)
+		ref := &automationDispatchReferenceStub{identity: "status-discarded", value: &value}
+		set, err := BindAutomationDispatchReferences(
+			[]DispatchArgument{{Name: "value", ByReference: true, Reference: ref}},
+			[]AutomationVARTYPE{AutomationVTI4},
+		)
+		if err != nil { t.Fatal(err) }
+		if err := set.Discard(); err != nil { t.Fatal(err) }
+		if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetDiscarded || !status.CompensationComplete {
+			t.Fatalf("discarded status = %+v", status)
+		}
+	})
+
+	t.Run("retry-compensation", func(t *testing.T) {
+		firstValue, secondValue := Long(3), Long(4)
+		first := &automationDispatchReferenceStub{identity: "status-first", value: &firstValue}
+		second := &automationDispatchReferenceStub{identity: "status-second", value: &secondValue, failWrite: true}
+		set, err := BindAutomationDispatchReferences(
+			[]DispatchArgument{
+				{Name: "first", ByReference: true, Reference: first},
+				{Name: "second", ByReference: true, Reference: second},
+			},
+			[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+		)
+		if err != nil { t.Fatal(err) }
+		for _, binding := range set.Bindings() {
+			if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(90 + binding.ArgumentIndex)}); err != nil { t.Fatal(err) }
+		}
+		if err := set.WriteBack(); err == nil { t.Fatal("WriteBack unexpectedly succeeded") }
+		if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.CompensationComplete || status.PendingCompensations == 0 {
+			t.Fatalf("failed status = %+v", status)
+		}
+		second.failWrite = false
+		if err := set.RetryCompensation(); err != nil { t.Fatal(err) }
+		if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || !status.CompensationComplete || status.PendingCompensations != 0 {
+			t.Fatalf("compensated status = %+v", status)
+		}
+		if got, _ := firstValue.Int64(); got != 3 { t.Fatalf("first value = %d, want 3", got) }
+		if got, _ := secondValue.Int64(); got != 4 { t.Fatalf("second value = %d, want 4", got) }
+	})
+}
