@@ -6,8 +6,8 @@ import (
 )
 
 type nestedCloneRollbackObject struct {
-	closeCalls *int
-	failClone bool
+	closeCalls     *int
+	failClone      bool
 	failFirstClose bool
 }
 
@@ -35,7 +35,7 @@ func TestAutomationOwnedValueSnapshotRetainsNestedCloneRollbackFailure(t *testin
 	second := &nestedCloneRollbackObject{failClone: true}
 	value := AutomationValue{
 		VARTYPE: AutomationVTArray | AutomationVTVariant,
-		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
 		Value: []AutomationValue{
 			{VARTYPE: AutomationVTUnknown, Value: first},
 			{VARTYPE: AutomationVTDispatch, Value: second},
