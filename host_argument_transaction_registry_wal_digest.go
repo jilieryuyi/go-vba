@@ -281,3 +281,53 @@ func decodeHostArgumentTransactionRegistryWALSnapshotV2(data []byte) (hostArgume
 	}
 	return payload, nil
 }
+
+
+// BuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail builds
+// the next compact snapshot without requiring discarded historical entries.
+// The supplied baseline must be the exact trusted digest boundary represented
+// by previousSequence and previousDigest.
+func BuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail(
+	baseline HostArgumentTransactionRegistryWALBaseline,
+	tail []HostArgumentTransactionRegistryWALEntry,
+	previousSequence uint64,
+	previousDigest string,
+) (hostArgumentTransactionRegistryWALSnapshotV2Payload, error) {
+	if baseline.LastSequence != previousSequence {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: prior digest boundary does not match baseline high-watermark", ErrHostArgumentTransactionWALCorrupt)
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALTail(baseline, nil); err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	if previousSequence == 0 {
+		if previousDigest != "" {
+			return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: sequence-zero digest must be empty", ErrHostArgumentTransactionWALCorrupt)
+		}
+	} else {
+		decoded, err := hex.DecodeString(previousDigest)
+		if err != nil || len(decoded) != sha256.Size {
+			return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: invalid previous checkpoint digest", ErrHostArgumentTransactionWALCorrupt)
+		}
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALTail(baseline, tail); err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	extended, err := ExtendHostArgumentTransactionRegistryWALBaseline(baseline, tail)
+	if err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	digest, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest(previousDigest, previousSequence, tail)
+	if err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	payload := hostArgumentTransactionRegistryWALSnapshotV2Payload{
+		PreviousSequence: previousSequence,
+		PreviousDigest: previousDigest,
+		Baseline: extended,
+		PrefixDigest: digest,
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload); err != nil {
+		return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err
+	}
+	return payload, nil
+}
