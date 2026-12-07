@@ -425,6 +425,33 @@ func (err *AutomationOwnedReferenceStageCleanupError) Unwrap() error {
 	return err.Err
 }
 
+// AutomationOwnedReferenceTransactionState describes the business outcome
+// independently from whether transaction-owned COM resources are fully released.
+type AutomationOwnedReferenceTransactionState uint8
+
+const (
+	AutomationOwnedReferenceTransactionUnknown AutomationOwnedReferenceTransactionState = iota
+	AutomationOwnedReferenceTransactionActive
+	AutomationOwnedReferenceTransactionCommitted
+	AutomationOwnedReferenceTransactionRolledBack
+	AutomationOwnedReferenceTransactionConflicted
+)
+
+func (state AutomationOwnedReferenceTransactionState) String() string {
+	switch state {
+	case AutomationOwnedReferenceTransactionActive:
+		return "active"
+	case AutomationOwnedReferenceTransactionCommitted:
+		return "committed"
+	case AutomationOwnedReferenceTransactionRolledBack:
+		return "rolled_back"
+	case AutomationOwnedReferenceTransactionConflicted:
+		return "conflicted"
+	default:
+		return "unknown"
+	}
+}
+
 // AutomationOwnedReferenceTransaction stages independent owned snapshots and
 // transfers staged owners into cells only after every version check succeeds.
 type AutomationOwnedReferenceTransaction struct {
@@ -440,6 +467,7 @@ type AutomationOwnedReferenceTransaction struct {
 	pendingOrder map[*AutomationOwnedValue]uint64
 	nextPendingOrder uint64
 	closed bool
+	state AutomationOwnedReferenceTransactionState
 }
 
 type automationOwnedReferenceSnapshot struct {
@@ -481,6 +509,7 @@ func (tx *AutomationOwnedReferenceTransaction) cleanupBeginSnapshots() error {
 // Repeated pointers are aliases; distinct cells must have distinct identities.
 func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReferenceCell) (*AutomationOwnedReferenceTransaction, error) {
 	tx := &AutomationOwnedReferenceTransaction{
+		state: AutomationOwnedReferenceTransactionActive,
 		snapshots: make(map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot, len(cells)),
 		staged: make(map[*AutomationOwnedReferenceCell]*AutomationOwnedValue),
 	}
@@ -843,6 +872,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 			for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
 			automationOwnedReferenceCommitMu.Unlock()
 			tx.closed = true
+			tx.state = AutomationOwnedReferenceTransactionConflicted
 			owners := tx.detachPrivateOwnersLocked()
 			tx.mu.Unlock()
 			cleanupErr := tx.closeOwners(owners)
@@ -868,6 +898,7 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
 	automationOwnedReferenceCommitMu.Unlock()
 	tx.closed = true
+	tx.state = AutomationOwnedReferenceTransactionCommitted
 	ownersToClose = append(ownersToClose, tx.detachPrivateOwnersLocked()...)
 	tx.reserveCleanupOrderLocked(ownersToClose)
 	tx.mu.Unlock()
@@ -972,9 +1003,41 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
 	tx.closed = true
+	tx.state = AutomationOwnedReferenceTransactionRolledBack
 	owners := tx.detachPrivateOwnersLocked()
 	tx.mu.Unlock()
 	return tx.closeOwners(owners)
+}
+
+// LifecycleStatus returns the transaction's business outcome and whether all
+// transaction-owned cleanup obligations are complete. A committed transaction
+// can therefore report (Committed, false) while failed Release callbacks remain
+// retryable. Active transactions always report cleanupComplete=false.
+// The method is non-blocking with respect to external Release callbacks.
+func (tx *AutomationOwnedReferenceTransaction) LifecycleStatus() (state AutomationOwnedReferenceTransactionState, cleanupComplete bool) {
+	if tx == nil {
+		return AutomationOwnedReferenceTransactionUnknown, true
+	}
+	if !tx.cleanupMu.TryLock() {
+		tx.mu.Lock()
+		state = tx.state
+		if state == AutomationOwnedReferenceTransactionUnknown && !tx.closed {
+			state = AutomationOwnedReferenceTransactionActive
+		}
+		tx.mu.Unlock()
+		return state, false
+	}
+	defer tx.cleanupMu.Unlock()
+
+	tx.mu.Lock()
+	state = tx.state
+	if state == AutomationOwnedReferenceTransactionUnknown && !tx.closed {
+		state = AutomationOwnedReferenceTransactionActive
+	}
+	cleanupComplete = state != AutomationOwnedReferenceTransactionActive &&
+		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
+	tx.mu.Unlock()
+	return state, cleanupComplete
 }
 
 // RetryCleanup retries COM releases retained after failed transaction cleanup.
