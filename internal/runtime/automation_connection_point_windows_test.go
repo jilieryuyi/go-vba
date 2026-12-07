@@ -185,3 +185,51 @@ func TestNativeAutomationFindConnectionPointPanicStillReleasesContainer(t *testi
 	if releases != 1 { t.Fatalf("container Release count=%d want=1", releases) }
 	if err := sta.Do(func() error { return source.Close() }); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationEventSubscriptionRejectsConcurrentUnadviseAndRemainsRetryable(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer, activeSubscriptions: 1}
+	subscription := &NativeAutomationEventSubscription{connectionPoint: point, cookie: 37}
+
+	originalUnadvise := nativeCOMUnadviseCall
+	defer func() { nativeCOMUnadviseCall = originalUnadvise }()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var calls int
+	nativeCOMUnadviseCall = func(function, pointer, cookie uintptr) uintptr {
+		calls++
+		close(entered)
+		<-release
+		return 0
+	}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- subscription.Unadvise() }()
+	<-entered
+
+	if err := subscription.Unadvise(); err == nil || !strings.Contains(err.Error(), "already in progress") {
+		t.Fatalf("concurrent Unadvise error=%v; want in-progress error", err)
+	}
+	if subscription.Cookie() != 37 {
+		t.Fatalf("cookie during Unadvise=%d; want 37", subscription.Cookie())
+	}
+	if err := point.Close(); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) {
+		t.Fatalf("Close during Unadvise error=%v; want active-subscription error", err)
+	}
+
+	close(release)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first Unadvise: %v", err)
+	}
+	if subscription.Cookie() != 0 || point.activeSubscriptions != 0 {
+		t.Fatalf("successful Unadvise left cookie=%d active=%d", subscription.Cookie(), point.activeSubscriptions)
+	}
+	if calls != 1 {
+		t.Fatalf("native Unadvise calls=%d; want 1", calls)
+	}
+	if err := point.Close(); err != nil {
+		t.Fatalf("Close after Unadvise: %v", err)
+	}
+}
