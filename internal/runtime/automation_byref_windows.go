@@ -576,6 +576,9 @@ func (argument *NativeAutomationByRefArgument) InitializeOutput() error {
 			if err := errors.Join(destroyErr, callbackErr); err != nil { return err }
 			binary.LittleEndian.PutUint64(bytes, 0)
 		}
+	case AutomationVTDecimal:
+		// DECIMAL is a 16-byte structure, unlike the eight-byte scalar cells.
+		clear(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 16))
 	default:
 		clear(unsafe.Slice((*byte)(unsafe.Pointer(argument.pointer)), 8))
 	}
