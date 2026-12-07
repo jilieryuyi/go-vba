@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"strings"
+	"sync"
+	"time"
 )
 
 func TestAutomationMixedByRefCommitCleanupFailureDoesNotRepublish(t *testing.T) {
@@ -79,3 +81,69 @@ func TestAutomationMixedByRefCommitCleanupFailureDoesNotRepublish(t *testing.T) 
 	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
 }
 
+
+func TestAutomationMixedByRefCoordinatorConcurrentCommitLiveness(t *testing.T) {
+	ownedCell, err := NewAutomationOwnedReferenceCell(
+		"mixed/concurrent/owned",
+		AutomationValue{VARTYPE: AutomationVTI4, Value: int32(0)},
+	)
+	if err != nil { t.Fatal(err) }
+	ordinaryCell, err := NewAutomationReferenceCell(
+		"mixed/concurrent/ordinary",
+		AutomationValue{VARTYPE: AutomationVTI4, Value: int32(0)},
+	)
+	if err != nil { t.Fatal(err) }
+
+	const workers = 12
+	const iterations = 16
+	var wait sync.WaitGroup
+	failures := make(chan error, workers*iterations)
+	for worker := 0; worker < workers; worker++ {
+		wait.Add(1)
+		go func(worker int) {
+			defer wait.Done()
+			for iteration := 0; iteration < iterations; iteration++ {
+				ownedTx, beginErr := BeginAutomationOwnedReferenceTransaction(ownedCell)
+				if beginErr != nil { failures <- beginErr; continue }
+				ordinaryTx, beginErr := BeginAutomationReferenceTransaction(ordinaryCell)
+				if beginErr != nil {
+					_ = ownedTx.Rollback()
+					failures <- beginErr
+					continue
+				}
+				value := int32(worker*iterations + iteration + 1)
+				if stageErr := ownedTx.Stage(ownedCell, AutomationValue{VARTYPE: AutomationVTI4, Value: value}); stageErr != nil {
+					_ = ownedTx.Rollback()
+					_ = ordinaryTx.Rollback()
+					failures <- stageErr
+					continue
+				}
+				if stageErr := ordinaryTx.Stage(ordinaryCell, AutomationValue{VARTYPE: AutomationVTI4, Value: value}); stageErr != nil {
+					_ = ownedTx.Rollback()
+					_ = ordinaryTx.Rollback()
+					failures <- stageErr
+					continue
+				}
+				// Version conflicts are expected under contention; the property
+				// under test is bounded completion with no lock-order deadlock.
+				_ = commitAutomationByRefTransactions(ownedTx, ordinaryTx)
+			}
+		}(worker)
+	}
+	done := make(chan struct{})
+	go func() { wait.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(8 * time.Second):
+		t.Fatal("concurrent mixed transaction commits deadlocked or exceeded the liveness bound")
+	}
+	close(failures)
+	for err := range failures { t.Errorf("unexpected transaction setup/staging error: %v", err) }
+
+	ownedValue, _, err := ownedCell.Read()
+	if err != nil { t.Fatal(err) }
+	if ownedValue.VARTYPE != AutomationVTI4 { t.Fatalf("owned cell VARTYPE = %#x, want VT_I4", ownedValue.VARTYPE) }
+	if err := CloseOwnedAutomationValue(ownedValue); err != nil { t.Fatal(err) }
+	if _, _, err := ordinaryCell.Read(); err != nil { t.Fatal(err) }
+	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
+}
