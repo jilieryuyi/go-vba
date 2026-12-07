@@ -48,6 +48,9 @@ func TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner(t *testing.T
         object := &closeDuringRetryReference{onClose: func() error {
             record(label)
             if block {
+                // A Release callback may re-enter the cell. Status must be
+                // non-blocking and report that the outer drain is still active.
+                reentrantComplete, reentrantErr = cell.RetryCleanupStatus()
                 startOnce.Do(func() { close(started) })
                 <-release
             }
@@ -61,6 +64,8 @@ func TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner(t *testing.T
     }
 
     ownerA := makePendingOwner("A", false)
+    var reentrantComplete bool
+    var reentrantErr error
     ownerB := makePendingOwner("B", true)
     if err := cell.retainPendingOwner(ownerA); err != nil { t.Fatal(err) }
     if err := cell.retainPendingOwner(ownerB); err != nil { t.Fatal(err) }
@@ -71,6 +76,14 @@ func TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner(t *testing.T
     case <-started:
     case <-time.After(2 * time.Second):
         t.Fatal("retry did not enter the newest pending owner's Release callback")
+    }
+
+    completeWhileActive, statusErr := cell.RetryCleanupStatus()
+    if statusErr != nil || completeWhileActive {
+        t.Fatalf("RetryCleanupStatus during active pass = (%v, %v), want (false, nil)", completeWhileActive, statusErr)
+    }
+    if reentrantErr != nil || reentrantComplete {
+        t.Fatalf("reentrant RetryCleanupStatus = (%v, %v), want (false, nil)", reentrantComplete, reentrantErr)
     }
 
     closeDone := make(chan error, 1)
