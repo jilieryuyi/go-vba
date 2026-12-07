@@ -310,3 +310,7 @@ Added TestNativeAutomationEventSinkInvokePinsSinkUntilHandlerReturns. The test b
 ### Event sink Advise argument validation — 2026-12-07
 
 Hardened both STA and MTA `AdviseEventSink` entry points. They now reject a nil apartment and nil `IConnectionPoint` before dereferencing the point's outgoing IID or attempting to pin the sink. Added `TestNativeAutomationAdviseEventSinkRejectsNilArguments` to cover nil STA/MTA receivers and nil connection-point arguments. This closes a public-API panic path and makes invalid lifecycle inputs return ordinary errors consistently.
+
+### IDispatch unknown-name output contract — 2026-12-07
+
+`nativeEventGetIDsOfNames` now initializes every output slot to `DISPID_UNKNOWN` (`-1`) before resolving names. If a later member-scoped parameter name is unknown, already-resolved entries retain their DISPIDs and unresolved entries are guaranteed to contain `-1`, rather than caller memory's previous contents. Added `TestNativeAutomationEventGetIDsOfNamesMarksUnknownEntries` to cover a valid event member followed by an unknown parameter name.
