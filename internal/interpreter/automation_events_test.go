@@ -69,12 +69,12 @@ type automationEventIdentifiedReference struct {
 }
 
 func (r *automationEventIdentifiedReference) Read() (runtime.Variant, error) {
-	*r.reads++
+	(*r.reads)++
 	return r.value.Clone(), nil
 }
 
 func (r *automationEventIdentifiedReference) Write(value runtime.Variant) error {
-	*r.writes++
+	(*r.writes)++
 	*r.value = value.Clone()
 	return nil
 }
