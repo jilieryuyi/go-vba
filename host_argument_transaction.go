@@ -99,6 +99,7 @@ type HostArgumentTransactionOperation struct {
 // ErrHostArgumentTransactionOperationAlreadyReserved; the caller must resolve
 // that operation and must not execute the VBA procedure a second time.
 type HostArgumentOperationCoordinator interface {
+	HostArgumentTransactionRecovery
 	BeginOperation(ctx context.Context, domainIdentity string, operation HostArgumentTransactionOperation, locations []HostArgumentLocation) (HostArgumentTransaction, error)
 }
 
