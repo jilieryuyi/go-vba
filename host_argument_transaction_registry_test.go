@@ -266,8 +266,8 @@ func TestMemoryHostArgumentTransactionRegistryRejectsMalformedAbortEvidence(t *t
 	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil { t.Fatal(err) }
 	cases := []HostArgumentTransactionAbortEvidence{
-		{Authority: "host\\nforged", Reference: "record-1"},
-		{Authority: "host", Reference: "record\\x00forged"},
+		{Authority: "host" + string(rune(10)) + "forged", Reference: "record-1"},
+		{Authority: "host", Reference: "record" + string(rune(0)) + "forged"},
 		{Authority: strings.Repeat("a", maxHostArgumentTransactionAbortAuthorityBytes+1), Reference: "record-1"},
 		{Authority: "host", Reference: strings.Repeat("r", maxHostArgumentTransactionAbortReferenceBytes+1)},
 		{Authority: " host", Reference: "record-1"},
