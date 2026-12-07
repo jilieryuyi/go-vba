@@ -790,3 +790,44 @@ func TestAutomationOwnedReferenceConcurrentRetryCleanupProcessesReentrantPending
 	if err := tx.Rollback(); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/rollback-reentrant-stage", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	var events []string
+	reentered := false
+	var nestedStageErr error
+	outer := &reentrantAutomationOwnedValueObject{
+		failFirst: true,
+		onClose: func() error {
+			events = append(events, "O")
+			if reentered { return nil }
+			reentered = true
+			nestedStageErr = tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &reentrantAutomationOwnedValueObject{
+				failFirst: true,
+				onClose: func() error { events = append(events, "N"); return nil },
+			}})
+			return nil
+		},
+	}
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: outer}); err != nil {
+		t.Fatalf("Stage initial value: %v", err)
+	}
+
+	if err := tx.Rollback(); err == nil { t.Fatal("Rollback should report outer Release failure") }
+	if nestedStageErr == nil { t.Fatal("Stage re-entered after terminal transition should report rejection and cleanup failure") }
+	if !reflect.DeepEqual(events, []string{"O", "N"}) { t.Fatalf("terminal cleanup events = %v, want [O N]", events) }
+	if len(tx.pending) != 2 { t.Fatalf("pending after Rollback = %d, want outer and reentrant owners", len(tx.pending)) }
+	if tx.pending[0] == tx.pending[1] { t.Fatal("pending cleanup owners unexpectedly alias") }
+
+	events = nil
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after Rollback: %v", err) }
+	if !reflect.DeepEqual(events, []string{"N", "O"}) { t.Fatalf("retry events = %v, want [N O] in reverse acquisition order", events) }
+	if len(tx.pending) != 0 { t.Fatalf("pending after retry = %d, want 0", len(tx.pending)) }
+	if err := tx.Rollback(); err == nil { t.Fatal("second Rollback should continue rejecting terminal transaction") }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
