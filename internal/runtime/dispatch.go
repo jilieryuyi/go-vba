@@ -119,10 +119,14 @@ type DispatchReference interface {
 }
 
 // DispatchReferenceIdentity is an optional capability for identifying aliases
-// among DispatchReference wrappers. The returned value must be comparable and
-// stable for the lifetime of one dispatch call. Adapters can use it to ensure
-// repeated ByRef arguments that refer to the same VBA storage location retain
-// aliasing semantics even when each argument has a distinct wrapper object.
+// among DispatchReference wrappers. The returned value must be comparable,
+// stable for the lifetime of one dispatch call, and unique to one physical
+// caller-storage location within that call. Distinct locations must not share
+// an identity, even if an adapter recycles native addresses or wrapper IDs
+// after release; include a generation/token when the underlying handle can be
+// reused. Identity maps are scoped to one BindAutomationDispatchReferences
+// result and are not a process-wide object registry. Adapters can use this
+// contract to preserve aliasing when distinct wrappers refer to one location.
 type DispatchReferenceIdentity interface {
 	DispatchReferenceIdentity() any
 }
@@ -130,9 +134,12 @@ type DispatchReferenceIdentity interface {
 // AutomationEventReferenceIdentity is an optional adapter contract for event
 // argument references. Distinct Go wrapper objects that expose the same
 // comparable identity are treated as aliases by the interpreter's event
-// ByRef snapshot and rollback transaction. The identity must be stable for
-// the lifetime of one event dispatch and unique within the source object.
-// Implementations that do not provide this contract retain legacy behavior.
+// ByRef snapshot and rollback transaction. The identity must be comparable,
+// stable for the lifetime of one event dispatch, and unique to one physical
+// caller-storage location within that dispatch. If native handles or IDs can
+// be recycled, include a generation/token so unrelated locations cannot be
+// mistaken for aliases. Implementations that do not provide this contract
+// retain legacy behavior.
 type AutomationEventReferenceIdentity interface {
 	AutomationEventReferenceIdentity() any
 }
