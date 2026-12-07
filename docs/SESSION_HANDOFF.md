@@ -1,3 +1,14 @@
+## Latest continuation — nested Automation scope lease reuse
+
+- Fixed nested native VARIANT decoding so callers that already hold an outer scope lease do not attempt a second `BeginUse()` after concurrent `Close()` has started.
+- `automationValueFromNativeVariantWithScope` remains the top-level entry and acquires its own lease. New internal helper `automationValueFromNativeVariantWithScopeLease` accepts an explicit lease policy; use `false` only when an outer lease already covers native reads and cleanup registration.
+- Invoke result decoding reuses the lease held by `InvokeNativeAutomationDispatch`; SAFEARRAY element decoding reuses the lease held by the per-element or full-array traversal.
+- Added `TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose`: Close cannot complete under the outer lease, new BeginUse is rejected, nested decode succeeds, and source VariantClear occurs only after final release.
+- Commits: Invoke `44fab3f1`, SAFEARRAY `5a28590b`, test `26f37666`, test cleanup refinement `7598dec1`; devlog `docs/DEVLOG_2026-12-08_NESTED_SCOPE_LEASE_REUSE.md`.
+- Verification pending: no Go commands were run; Windows/amd64 compile, gofmt, focused/full tests, race, vet, and native COM execution remain unverified.
+
+---
+
 ## Latest continuation — borrowed native VARIANT decode scope lease
 
 - Added a scope lease at the start of `automationValueFromNativeVariantWithScope` whenever a caller scope is supplied. It protects borrowed native VARIANT payload reads, BSTR copying, interface AddRef, nested SAFEARRAY decoding, validation, and cleanup registration against concurrent source-scope Close.
