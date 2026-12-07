@@ -78,4 +78,4 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Fixed a visibility mismatch between the package-private overlap verifier and its tests.
 - Commits: `271cd0bb`, `3248d27e`, `b81e4164`, `e5cf2fa2`, `4d12c790`.
 - Important limitation: these are compact-state and digest-chain primitives only. They are not yet wired into `Open`, `replayAndRepairTail`, `Entries`, or a destructive compact-checkpoint operation. The existing v1 lifecycle remains active.
-- Tests remain unexecuted; latest Actions run `47720856255` had no allocated Linux or Windows runners.
+- Tests remain unexecuted; latest Actions run `47721172958` for this batch failed before job steps. Both Linux and Windows reported `runner_id=0` and `steps=[]`; no Go command ran.
