@@ -59,6 +59,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | Document | Purpose |
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
+| [Host Stage panic / rollback](docs/DEVLOG_2026-12-08_HOST_STAGE_PANIC_ROLLBACK_E2E.md) | End-to-end Host ByRef Stage panic and safe rollback |
 | [Host Commit panic / unknown outcome](docs/DEVLOG_2026-12-08_HOST_COMMIT_PANIC_UNKNOWN_OUTCOME_E2E.md) | End-to-end Host ByRef invocation and uncertain publication semantics |
 | [StageBatch panic re-entry](docs/DEVLOG_2026-12-08_STAGEBATCH_REENTRANT_CLEANUP_PANIC.md) | Panic-safe deferred cleanup when StageBatch is re-entered from Release callbacks |
 | [Reentrant owner cleanup retry](docs/DEVLOG_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md) | Retain and retry owners registered reentrantly after Close when multiple Release attempts fail |
