@@ -77,3 +77,8 @@ The rerun of workflow `47776166846` completed both jobs as failures in approxima
 ## Atomic transfer of procedure recovery payload
 
 Refactored the procedure-level `Resume` dispatch to call `resumeExecutionState.takeRecovery()`. The method transfers the one-shot continuation payload—nested continuation, retry continuation, loop callback, suspended GoSub frames, and saved With stacks—as a single snapshot, then clears those fields together. It deliberately leaves the procedure's error policy, handler status, and fault index intact. Added `TestResumeExecutionStateTakeRecoveryTransfersOneShotPayloadAtomically` to verify both ownership transfer and preservation of procedure policy. Commits: `f6ba185b` (`execution_frame.go`), `c79f97f0` (`context.go`), `a17886aa` (regression test). This is a runtime refactor with regression coverage; execution remains unverified until CI can allocate a runner.
+
+
+## Err.Clear and last-raised Error() across Resume Next
+
+Added `TestErrClearInsideResumeNextHandlerPreservesLastRaisedError` in `internal/interpreter/err_object_test.go` (commits `3bc5ebfd`, `1b11e846`). A division-by-zero fault enters a procedure handler; the handler reads `Err.Number`/`Err.Description` and `Error()`, calls `Err.Clear`, then executes `Resume Next`. The resumed procedure must observe public `Err.Number = 0`, while `Error()` without an argument continues to expose the most recently raised error description. The test also verifies the statement after the fault executes and the handler-active flag is cleared. This is committed regression coverage; no passing test result is claimed pending runner-backed CI.
