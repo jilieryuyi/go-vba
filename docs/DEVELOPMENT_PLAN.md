@@ -5379,3 +5379,13 @@ Acceptance: a partially successful AddRef/retain callback cannot leak its return
 - [ ] Run the focused regression, full Go suite, race detector, vet, and Windows Automation suite on allocated runners.
 
 Acceptance: clone rollback order is deterministic across composite Array/UDT boundaries, and partial acquisition plus failed release remains recoverable.
+
+## 2026-12-08 continuation — UDT field replacement lifecycle
+
+- [x] Verify SetField retains the replacement before publishing it.
+- [x] Verify a failed Release of the replaced field does not roll back the committed assignment.
+- [x] Verify the old lease remains pending and is retried during UDT close.
+- [x] Verify the replacement lease is released exactly once after pending cleanup is drained.
+- [ ] Execute focused and full Go tests, race detector, vet, and Windows native Automation checks on CI runners.
+
+Acceptance: UDT field replacement preserves assignment atomicity while retaining recoverable cleanup obligations for the displaced value.
