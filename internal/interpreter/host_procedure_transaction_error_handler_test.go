@@ -594,3 +594,85 @@ func TestHostTransactionCommitsAfterResumeLabelTransfer(t *testing.T) {
 		t.Fatal("error handler remained active after Resume label")
 	}
 }
+
+
+func TestHostTransactionNestedCalleeResumeKeepsCallerHandlerAndContinuation(t *testing.T) {
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostNestedCalleeResumeIsolation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("CalleeRetriesOwnFailure", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil,
+				"On Error GoTo CalleeFailed\n"+
+					"value = value + 1\n"+
+					"quotient = 10 / divisor\n"+
+					"Exit Sub\n"+
+					"CalleeFailed:\n"+
+					"divisor = 2\n"+
+					"Resume"),
+			procedure("CallerKeepsOwnHandler", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil,
+				"On Error GoTo CallerFailed\n"+
+					"CalleeRetriesOwnFailure value\n"+
+					"afterCall = 1\n"+
+					"Err.Raise 723, \"caller.after.callee\", \"caller handler still enabled\"\n"+
+					"Exit Sub\n"+
+					"CallerFailed:\n"+
+					"callerErrorNumber = Err.Number\n"+
+					"Resume Next"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"quotient": runtime.Long(0),
+		"afterCall": runtime.Long(0),
+		"callerErrorNumber": runtime.Long(0),
+	} {
+		if err := evaluation.DeclareVariable(name, initial); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostNestedCalleeResumeIsolation",
+		"CallerKeepsOwnHandler",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("callee Resume and caller's independent handler should complete: %v", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+		t.Fatalf("Host value = %d, want 11; callee Resume must not replay caller/callee completed ByRef mutation", got)
+	}
+	for name, want := range map[string]int64{"quotient": 5, "afterCall": 1, "callerErrorNumber": 723} {
+		value, resolveErr := evaluation.Resolve(name)
+		if resolveErr != nil {
+			t.Fatalf("resolve %s: %v", name, resolveErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("Host transaction Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if evaluation.resumeState.handlerActive {
+		t.Fatal("callee or caller handler state leaked after nested Resume recovery")
+	}
+}
