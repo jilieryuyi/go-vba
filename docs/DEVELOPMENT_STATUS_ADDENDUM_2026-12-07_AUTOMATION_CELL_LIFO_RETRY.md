@@ -34,3 +34,5 @@
 
 
 - Added `internal/runtime/automation_owned_reference_cell_concurrent_retry_test.go` (commit `39715633`): concurrent cell-level `RetryCleanup` calls are serialized across an in-flight Release callback; the waiting pass must not double-release the owner, and the pending queues must drain. Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_CELL_CONCURRENT_RETRY.md`. Validation remains unconfirmed pending a runner-backed Go test result.
+
+- Added `internal/runtime/automation_owned_reference_commit_rollback_concurrency_test.go` (commit `85eee8ce`): a concurrent Rollback must not block behind Commit's external Release callback, duplicate cleanup, or undo the already-published value; cleanup failure remains retryable. Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_COMMIT_ROLLBACK_CONCURRENCY.md`. Validation remains unconfirmed.
