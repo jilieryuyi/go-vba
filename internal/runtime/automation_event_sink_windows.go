@@ -281,7 +281,10 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 	defer nativeAutomationEventByRefMemoryMu.Unlock()
 	encoded, err := VariantToAutomationValue(value)
 	if err != nil { return err }
-	if encoded.VARTYPE != reference.base {
+	// A VT_VARIANT|VT_BYREF points to a complete VARIANT cell. Its payload
+	// type is intentionally mutable; only typed ByRef pointers require an
+	// exact VARTYPE match.
+	if reference.base != AutomationVTVariant && encoded.VARTYPE != reference.base {
 		return fmt.Errorf("event ByRef target requires VARTYPE %#x, got %#x", reference.base, encoded.VARTYPE)
 	}
 	switch reference.base {
@@ -294,8 +297,6 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		clear(bytes)
 		binary.LittleEndian.PutUint32(bytes, uint32(encoded.Value.(int32)))
 	case AutomationVTVariant:
-		encoded, err := VariantToAutomationValue(value)
-		if err != nil { return err }
 		var replacement nativeVARIANTARGLayout
 		if err := populateNativeAutomationVariantArg(encoded, &replacement); err != nil {
 			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
