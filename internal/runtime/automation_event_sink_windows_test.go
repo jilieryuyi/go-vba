@@ -97,6 +97,49 @@ func TestNativeAutomationEventCallMapsNamedArgumentsByDISPID(t *testing.T) {
 	if got, _ := arguments[1].Value.Int64(); got != 200 { t.Fatalf("NamedSecond=%d want=200", got) }
 }
 
+func TestNativeAutomationEventCallRejectsInvalidNamedArgumentDISPIDs(t *testing.T) {
+	parameters := []NativeAutomationEventParameter{
+		{Name: "First", DISPID: 10},
+		{Name: "Second", DISPID: 42},
+	}
+	tests := []struct {
+		name string
+		namedIDs []int32
+		arguments []NativeAutomationEventArgument
+		want string
+	}{
+		{
+			name: "unknown parameter DISPID",
+			namedIDs: []int32{99},
+			arguments: []NativeAutomationEventArgument{{Value: Long(1)}},
+			want: "unknown named parameter DISPID 99",
+		},
+		{
+			name: "duplicate named parameter",
+			namedIDs: []int32{42, 42},
+			arguments: []NativeAutomationEventArgument{{Value: Long(1)}, {Value: Long(2)}},
+			want: "supplied parameter \"Second\" more than once",
+		},
+		{
+			name: "more named DISPIDs than arguments",
+			namedIDs: []int32{10, 42},
+			arguments: []NativeAutomationEventArgument{{Value: Long(1)}},
+			want: "2 named DISPIDs for 1 arguments",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			call := NativeAutomationEventCall{DISPID: 92, NamedArgumentDispIDs: test.namedIDs, Arguments: test.arguments}
+			arguments, err := call.AutomationArguments(parameters)
+			if err == nil { t.Fatalf("AutomationArguments = %+v, want error containing %q", arguments, test.want) }
+			if !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("error = %q, want substring %q", err, test.want)
+			}
+			if arguments != nil { t.Fatalf("arguments = %+v; want nil on invalid named argument metadata", arguments) }
+		})
+	}
+}
+
 func TestNativeAutomationEventCallMaterializesOmittedOptionalParameters(t *testing.T) {
 	call := NativeAutomationEventCall{DISPID: 91}
 	parameters := []NativeAutomationEventParameter{
