@@ -4729,3 +4729,13 @@ Acceptance: a rejected transaction handle has exactly one cleanup owner at every
 - [ ] Execute the new interpreter transaction lifecycle tests and full Go 1.23 suite on supported Linux and Windows CI runners.
 
 Acceptance: every interpreter-owned transaction handle whose Close does not succeed remains reachable through its EvaluationContext until a later Close succeeds; terminal Commit/Rollback semantics are never replayed by cleanup retry.
+
+
+## 2026-12-07 continuation — durable Commit Outcome Unknown resolution boundary
+
+- [x] Validate every recovery result against the exact requested OperationID and canonical fingerprint.
+- [x] Enforce durable resolution invariants: Prepared has no commit decision; CommitDecided/Committed preserve the decision bit; Aborted requires authoritative evidence and no commit decision; Unknown preserves the monotonic decision bit.
+- [x] Contain recovery adapter panics and avoid entering adapter code when the request context is already canceled.
+- [ ] Run recovery validation, idempotent Begin, registry/WAL, and full Go 1.23 suites on supported Linux and Windows runners; inspect real step logs before marking verified.
+
+Acceptance: no adapter-supplied resolution is exposed as authoritative until its identity and state invariants are validated; recovery never re-executes VBA or blindly repeats Commit.
