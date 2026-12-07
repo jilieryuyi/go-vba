@@ -21,6 +21,7 @@ const (
 	nativeCOMEFail = uintptr(0x80004005)
 	nativeCOMENoInterface = uintptr(0x80004002)
 	nativeCOMENotImpl = uintptr(0x80004001)
+	nativeCOMEInvalidArg = uintptr(0x80070057)
 	nativeCOMDispETypeMismatch = uintptr(0x80020005)
 	nativeCOMMemCommitReserve = 0x3000
 	nativeCOMPageReadWrite = 0x04
@@ -724,6 +725,7 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 	if params != 0 {
 		layout := (*nativeEventDISPPARAMS)(unsafe.Pointer(params))
 		if layout.ArgCount > 1<<20 || layout.NamedArgCount > layout.ArgCount { return nativeCOMEFail }
+		if layout.ArgCount != 0 && layout.Args == 0 { return nativeCOMEInvalidArg }
 		if layout.NamedArgCount != 0 {
 			if layout.NamedArgs == 0 { return nativeCOMEFail }
 			call.NamedArgumentDispIDs = append([]int32(nil), unsafe.Slice((*int32)(unsafe.Pointer(layout.NamedArgs)), int(layout.NamedArgCount))...)
