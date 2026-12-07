@@ -40,6 +40,7 @@ type classInstance struct {
 	disposed             bool
 	disposing            bool
 	eventMu              sync.RWMutex
+	eventClosed          bool
 	listeners            map[string]map[uint64]EventHandler
 	nextListener         uint64
 	withEventsUnsubs     map[string][]func()
@@ -2659,6 +2660,9 @@ func (o *classInstance) finishDispose() error {
 		defer func() { o.disposing = false }()
 	}
 	o.terminating = false
+	o.eventMu.Lock()
+	o.eventClosed = true
+	o.eventMu.Unlock()
 	o.detachWithEvents()
 	o.eventMu.Lock()
 	o.listeners = nil
