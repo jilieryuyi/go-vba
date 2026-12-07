@@ -284,8 +284,8 @@ type nativeAutomationArrayBoundLayout struct {
 type nativeAutomationArrayDescLayout struct {
 	Element nativeAutomationTypeDescLayout
 	Dimensions uint16
-	_ [6]byte
-	Bounds uintptr
+	_ [2]byte
+	Bounds [1]nativeAutomationArrayBoundLayout
 }
 
 // nativeAutomationContainingLibrary copies the containing TypeLib identity
@@ -349,8 +349,9 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		result = resolved
 		result.VARTYPE = descriptor.VARTYPE
 		result.ArrayDimensions = array.Dimensions
-		if array.Dimensions == 0 { return result, errors.New("CARRAY has zero dimensions") }
-		for i := uint16(0); i < array.Dimensions; i++ { result.Type += "[]" }
+		if array.Dimensions == 0 || array.Dimensions > 32 { return result, fmt.Errorf("CARRAY has invalid dimension count %d", array.Dimensions) }
+		bounds := unsafe.Slice((*nativeAutomationArrayBoundLayout)(unsafe.Pointer(uintptr(unsafe.Pointer(descriptor.Union))+unsafe.Offsetof(array.Bounds))), int(array.Dimensions))
+		for i := uint16(0); i < array.Dimensions; i++ { result.Type += "[]" ; _ = bounds[i] }
 		return result, nil
 	case vtUserDefined:
 		if descriptor.Union == 0 { return result, errors.New("USERDEFINED TYPEDESC has zero HREFTYPE") }
