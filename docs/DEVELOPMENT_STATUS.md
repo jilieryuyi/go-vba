@@ -16211,6 +16211,7 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Preserve the named slot as an AST MissingExpression.
 - [x] Reuse Optional binding so declared defaults are evaluated for named omissions.
 - [x] Add parser and interpreter integration regressions.
+- [x] Verify explicit named argument side effects run before omitted Optional defaults are initialized.
 - [ ] Execute parser/interpreter tests and full Go/Windows Automation CI on an available runner.
 - Implementation: `internal/parser/parser.go`; shared binding behavior in `internal/interpreter/argument_binding_execute.go`.
 - Tests: `internal/parser/parser_test.go`, `internal/interpreter/module_optional_default_integration_test.go`.
