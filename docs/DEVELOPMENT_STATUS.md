@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — Windows COM MTA executor
+
+- Added Windows/amd64 `NativeAutomationMTA`: a dedicated goroutine locked to one OS thread, initialized with `CoInitializeEx(COINIT_MULTITHREADED)`, serial callback queue, inline reentrant dispatch, panic-to-error isolation, graceful queue drain, and same-thread `CoUninitialize`.
+- Added Windows tests for stable thread identity/reentrancy, queued task draining and post-close rejection, and panic isolation.
+- Contract limitation: this executor only provides an MTA-owned execution context. It does not marshal STA pointers, pump STA messages, automatically bind resource-scope cleanup, or own event sinks. COM references must be acquired and released in a permitted apartment context.
+- Commits: executor `a6d39630`; import cleanup `b7977399`; tests `c183d314`; devlog `0499bd75`; README index `c838f773`.
+- No local Go commands were executed. Windows/amd64 build and tests are required before relying on the new executor. Previous CI runs have marked both jobs failed with inaccessible logs; root cause remains unknown.
+- Next: use the executor in a Windows-only lifecycle test that creates/acquires a COM interface inside `Do`, invokes it, and releases it before leaving the callback. Then design explicit ownership transfer for apartment-bound resources rather than passing raw uintptr values across apartments.
+
+---
 ## 2026-12-07 continuation — Windows COM apartment-affinity contract
 
 - Clarified on native dispatch, IUnknown, and arbitrary-interface wrappers that mutexes and active-call pins protect Go wrapper lifetime only; they do not initialize COM, marshal pointers, or make apartment-threaded objects agile.
