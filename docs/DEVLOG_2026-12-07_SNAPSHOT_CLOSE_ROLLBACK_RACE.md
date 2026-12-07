@@ -78,3 +78,10 @@ Commits: `9a188b7cd1029a38dd4e848c9e8d66a0d064b189`, `8748fb45099689173bc7752ddf
 ### Disposal-state synchronization closure — 2026-12-07
 
 A final race audit of the event work found remaining unsynchronized reads of `classInstance.disposed` in event callbacks, RaiseEvent dispatch, and `ensureAlive`. Added `isDisposed()` to read the state under `referenceMu`; event callback and dispatch checks now use it. The standalone `finishDispose` guard also acquires the same mutex before reading or setting `disposing`, covering initialization-failure cleanup paths that do not enter through `dispose`. Updated the concurrency regression to inspect disposal through the synchronized accessor. Commits: `01ae38cab1b45271cf4904f2951e0a23e4a2680e`, `7fb3aa46a7c413504c329f9fd658e5180fb75a37`, `f62e4b16f50702b063e999c361c2d34dc3a980d4`.
+
+
+### WithEvents binding/teardown serialization — 2026-12-07
+
+A follow-up race audit found that listener-map locking alone did not protect `withEventsGeneration` and `withEventsUnsubs`: a field replacement could race with instance teardown, and callbacks read generations concurrently with updates. Added `withEventsMu` to serialize binding replacement with detach. Generation reads and map transitions now use `eventMu`. Teardown takes the lifecycle mutex, marks the event source closed, detaches all subscription handles and invalidates generations under the state lock, then invokes unsubscribe callbacks after releasing the state lock. Added `internal/interpreter/class_with_events_lifecycle_concurrency_test.go` for repeated detach, generation invalidation, and concurrent generation checks.
+
+Commits: `0afd85d514b0effe2b12341225f44c71292bb509`, `36dcb91b4ba197d1584222ebc07f1807180842fb`, `0a0c707f358a3c8e943b4e7c80e2810a58abc064`, `18f74ed001cd6992282cd01891725522ea466491`, `c713d3064c86ea4b753fad690fbd5a10c7676131`. CI currently fails before job steps start; tests have not been executed by GitHub Actions.
