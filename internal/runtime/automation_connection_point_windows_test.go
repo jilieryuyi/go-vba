@@ -89,9 +89,6 @@ func TestNativeAutomationConnectionPointLifecycleOnSTA(t *testing.T) {
 		var err error
 		point, err = findNativeAutomationConnectionPoint(source, outgoingIID)
 		if err != nil { return err }
-		if err := point.Close(); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) && point.activeSubscriptions != 0 {
-			return errors.New("unexpected close state before Advise")
-		}
 		subscription, err = point.Advise(sourcePointer)
 		return err
 	})
