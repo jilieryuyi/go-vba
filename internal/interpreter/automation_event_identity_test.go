@@ -1,0 +1,81 @@
+package interpreter
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+// collidingAutomationIdentity deliberately formats distinct comparable values
+// identically. Adapter identities are equality keys, not display strings.
+type collidingAutomationIdentity int
+
+func (collidingAutomationIdentity) Format(state fmt.State, verb rune) {
+	_, _ = fmt.Fprint(state, "same-identity")
+}
+
+type automationEventIdentityCollisionReference struct {
+	identity any
+}
+
+func (r *automationEventIdentityCollisionReference) Read() (runtime.Variant, error) {
+	return runtime.Long(1), nil
+}
+
+func (r *automationEventIdentityCollisionReference) Write(runtime.Variant) error {
+	return nil
+}
+
+func (r *automationEventIdentityCollisionReference) AutomationEventReferenceIdentity() any {
+	return r.identity
+}
+
+func TestAutomationEventStagedReferenceIdentityDoesNotUseFormattedHostIdentity(t *testing.T) {
+	first := &automationEventIdentityCollisionReference{identity: collidingAutomationIdentity(1)}
+	distinct := &automationEventIdentityCollisionReference{identity: collidingAutomationIdentity(2)}
+	thirdAlias := &automationEventIdentityCollisionReference{identity: collidingAutomationIdentity(1)}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "distinct", Passing: ast.ByRef},
+		{Name: "thirdAlias", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{Value: runtime.Long(1), ByReference: true, Direction: "inout", Reference: first},
+		{Value: runtime.Long(1), ByReference: true, Direction: "inout", Reference: distinct},
+		{Value: runtime.Long(1), ByReference: true, Direction: "inout", Reference: thirdAlias},
+	}
+
+	staged := automationEventStagedReferences(parameters, source)
+	if staged[0] == nil || staged[1] == nil || staged[2] == nil {
+		t.Fatal("expected writable staged references for all arguments")
+	}
+	firstIdentity := staged[0].ArgumentReferenceIdentity()
+	distinctIdentity := staged[1].ArgumentReferenceIdentity()
+	aliasIdentity := staged[2].ArgumentReferenceIdentity()
+	if firstIdentity == distinctIdentity {
+		t.Fatalf("distinct host locations share staged identity %q", firstIdentity)
+	}
+	if firstIdentity != aliasIdentity {
+		t.Fatalf("aliased host locations have identities %q and %q", firstIdentity, aliasIdentity)
+	}
+
+	if err := staged[0].Write(runtime.Long(9)); err != nil {
+		t.Fatalf("write first staged alias: %v", err)
+	}
+	gotAlias, err := staged[2].Read()
+	if err != nil {
+		t.Fatalf("read third staged alias: %v", err)
+	}
+	if value, _ := gotAlias.Int64(); value != 9 {
+		t.Fatalf("third alias sees %v; want shared value 9", gotAlias)
+	}
+	gotDistinct, err := staged[1].Read()
+	if err != nil {
+		t.Fatalf("read distinct staged reference: %v", err)
+	}
+	if value, _ := gotDistinct.Int64(); value != 1 {
+		t.Fatalf("distinct reference sees %v; want independent value 1", gotDistinct)
+	}
+}
