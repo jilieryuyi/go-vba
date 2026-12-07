@@ -5,12 +5,11 @@ package runtime
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
-
-	"github.com/jilieryuyi/go-vba/internal/typelib"
-	"fmt"
 	"runtime"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 	"sync"
 	"syscall"
 	"unicode/utf16"
@@ -241,9 +240,9 @@ type NativeAutomationFunctionMetadata struct {
 	Name string
 	HelpString string
 	MemberID int32
-	FunctionKind int16
-	InvokeKind int16
-	CallingConvention int16
+	FunctionKind int32
+	InvokeKind int32
+	CallingConvention int32
 	FunctionFlags uint16
 	OptionalParameterCount int16
 	VTableOffset int16
@@ -418,8 +417,8 @@ func (info *NativeAutomationTypeInfo) Functions() ([]NativeAutomationFunctionMet
 			return nil, fmt.Errorf("FUNCDESC %d has invalid parameter count %d", index, desc.ParameterCount)
 		}
 		entry := NativeAutomationFunctionMetadata{
-			MemberID: desc.MemberID, FunctionKind: int16(desc.FunctionKind),
-			InvokeKind: int16(desc.InvokeKind), CallingConvention: int16(desc.CallingConvention),
+			MemberID: desc.MemberID, FunctionKind: desc.FunctionKind,
+			InvokeKind: desc.InvokeKind, CallingConvention: desc.CallingConvention,
 			FunctionFlags: desc.FunctionFlags,
 			OptionalParameterCount: desc.OptionalParameterCount,
 			VTableOffset: desc.VTableOffset,
