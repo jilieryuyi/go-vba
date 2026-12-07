@@ -127,4 +127,3 @@ func runNativeAutomationApartmentTask(fn func() error) (err error) {
     return fn()
 }
 
-var _ = unsafe.Pointer(nil)
