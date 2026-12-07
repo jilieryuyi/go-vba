@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — Automation event reference lifetime validation
+
+- Applied `DispatchReferenceLifecycle` checks to WithEvents Automation ByRef snapshot, forward write, and rollback boundaries.
+- A reference that expires before its forward write is not written or incorrectly included as a just-written target in compensation; earlier successful writes are still restored. A failing Write remains included in rollback for possible partial mutation.
+- Added event-path expiration tests before snapshot and between snapshot and forward write.
+- Commits: runtime dispatch lifecycle guard `38b9180a`; interpreter event guard `25fb4a3f`; event tests `916cb5ee`; event devlog `0029c900`; README index `a6ac4a6c`.
+- No local gofmt, Go tests, race tests, vet, or Windows Automation tests were executed. The last checked CI query for the dispatch-only docs commit returned no run; the current event-path commits have not yet been verified by CI.
+- Limitation: event write-back has no durable retry owner after the synchronous event callback returns. An expired/failed rollback is surfaced as `rollback incomplete`; references are not retained in an unbounded global registry.
+- Next: verify the new tests in CI and inspect event callback teardown for any owner-scoped compensation mechanism that can safely retain COM references on their required apartment/thread.
+
+---
+
 ## 2026-12-07 continuation — Automation reference lifetime validation
 
 - Added lifecycle checks before ByRef snapshot reads, before each forward write-back, and before initial compensation writes. Expired references are not invoked; failed/blocked compensation remains pending for the existing retry mechanism.
