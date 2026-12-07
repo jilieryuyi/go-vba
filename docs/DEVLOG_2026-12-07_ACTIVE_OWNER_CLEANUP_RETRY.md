@@ -65,3 +65,6 @@ The tests are committed but have not run in CI: the latest Actions jobs continue
 Extended lifecycle regression coverage to the remaining terminal paths. A Rollback whose snapshot Release fails remains `RolledBack` with cleanup incomplete; after retry it remains `RolledBack` with cleanup complete. A version conflict that also encounters snapshot Release failure remains `Conflicted` throughout retry. The conflict test also verifies the concurrent Write publishes its new value/version even though releasing the superseded owner reports an error, so Commit must not mistake that cleanup error for an unpublished Write.
 
 Commits: `5b05e887` (rollback/conflict lifecycle tests), `945854a3` (assert publication-before-release-error semantics). Tests are committed but have not yet been executed by a functioning CI runner.
+
+
+Test refinement: the rollback lifecycle regression now separately verifies that the still-active source Cell owner has its own independent fail-first Release obligation after the transaction snapshot has been retried. Cell.Close surfaces that late failure and Cell.RetryCleanupStatus drains it. Commit: `8fe073ed4098c17c75b495d881913825525b0e47`.
