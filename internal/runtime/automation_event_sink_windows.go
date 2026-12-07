@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -210,7 +211,7 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 
 func (reference *nativeAutomationEventByRefReference) DispatchReferenceIdentity() any {
 	if reference == nil { return nil }
-	return [2]uint64{reference.identity, uint64(reference.pointer)}
+	return reference.pointer
 }
 
 func (reference *nativeAutomationEventByRefReference) AutomationEventReferenceIdentity() any {
@@ -240,13 +241,38 @@ func copyNativeAutomationEventByRefArgument(pointer uintptr) (NativeAutomationEv
 	return result,reference,nil
 }
 
-func automationEventArgumentPayload(argument NativeAutomationEventArgument) any {
+func automationEventArgumentPayload(argument NativeAutomationEventArgument) (any, bool) {
 	switch argument.VARTYPE {
-	case AutomationVTEmpty, AutomationVTNull: return nil
-	case AutomationVTBool: return binary.LittleEndian.Uint16(argument.Scalar[:2]) != 0
-	case AutomationVTI4: return int32(binary.LittleEndian.Uint32(argument.Scalar[:4]))
-	case AutomationVTBSTR: return argument.String
-	default: return nil
+	case AutomationVTEmpty, AutomationVTNull:
+		return nil, true
+	case AutomationVTBool:
+		return binary.LittleEndian.Uint16(argument.Scalar[:2]) != 0, true
+	case AutomationVTI1:
+		return int8(argument.Scalar[0]), true
+	case AutomationVTUI1:
+		return argument.Scalar[0], true
+	case AutomationVTI2:
+		return int16(binary.LittleEndian.Uint16(argument.Scalar[:2])), true
+	case AutomationVTUI2:
+		return binary.LittleEndian.Uint16(argument.Scalar[:2]), true
+	case AutomationVTI4:
+		return int32(binary.LittleEndian.Uint32(argument.Scalar[:4])), true
+	case AutomationVTUI4:
+		return binary.LittleEndian.Uint32(argument.Scalar[:4]), true
+	case AutomationVTI8, AutomationVTCurrency:
+		return int64(binary.LittleEndian.Uint64(argument.Scalar[:8])), true
+	case AutomationVTUI8:
+		return binary.LittleEndian.Uint64(argument.Scalar[:8]), true
+	case AutomationVTR4:
+		return math.Float32frombits(binary.LittleEndian.Uint32(argument.Scalar[:4])), true
+	case AutomationVTR8:
+		return math.Float64frombits(binary.LittleEndian.Uint64(argument.Scalar[:8])), true
+	case AutomationVTError:
+		return int32(binary.LittleEndian.Uint32(argument.Scalar[:4])), true
+	case AutomationVTBSTR:
+		return argument.String, true
+	default:
+		return nil, false
 	}
 }
 
@@ -314,7 +340,9 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 			} else {
 				argument, err = copyNativeAutomationEventArgument(raw)
 				if err == nil {
-					argument.Value, err = AutomationValueToVariant(AutomationValue{VARTYPE:argument.VARTYPE,Value:automationEventArgumentPayload(argument)})
+					if payload, supported := automationEventArgumentPayload(argument); supported {
+						argument.Value, err = AutomationValueToVariant(AutomationValue{VARTYPE:argument.VARTYPE,Value:payload})
+					}
 				}
 			}
 			if err != nil { return nativeCOMDispETypeMismatch }
