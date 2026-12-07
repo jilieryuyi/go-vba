@@ -32,7 +32,30 @@ type nativeEXCEPINFOLayout struct {
 }
 
 // InvokeNativeAutomationDispatch synchronously calls IDispatch::Invoke. The caller owns the COM reference and apartment; scope owns temporary call resources.
+// NativeAutomationInvokeResult preserves independent Invoke and ByRef outcomes.
+// Value is meaningful only when the returned error is nil.
+type NativeAutomationInvokeResult struct {
+	Value Variant
+	Invoke NativeAutomationInvokeStatus
+	ByRef NativeAutomationByRefSyncStatus
+}
+
+// InvokeNativeAutomationDispatch retains the legacy return shape.
 func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall, scope *AutomationResourceScope) (Variant, error) {
+	result, err := invokeNativeAutomationDispatch(dispatch, call, scope, nil)
+	return result, err
+}
+
+// InvokeNativeAutomationDispatchDetailed returns status snapshots even when
+// Invoke or subsequent ByRef synchronization fails.
+func InvokeNativeAutomationDispatchDetailed(dispatch uintptr, call AutomationInvokeCall, scope *AutomationResourceScope) (NativeAutomationInvokeResult, error) {
+	var status NativeAutomationInvokeResult
+	value, err := invokeNativeAutomationDispatch(dispatch, call, scope, &status)
+	status.Value = value
+	return status, err
+}
+
+func invokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall, scope *AutomationResourceScope, report *NativeAutomationInvokeResult) (Variant, error) {
 	if dispatch == 0 {
 		return Variant{}, fmt.Errorf("IDispatch pointer is NULL")
 	}
@@ -94,7 +117,9 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	runtime.KeepAlive(iidNull)
 	runtime.KeepAlive(dispatch)
 	runtime.KeepAlive(scope)
+	if report != nil { report.Invoke = parameters.InvokeStatus() }
 	byRefErr := parameters.SyncByReferences()
+	if report != nil { report.ByRef = parameters.ByRefStatus() }
 	fillErr := completeNativeEXCEPINFOForHRESULT(uint32(hr), &exception)
 	if int32(uint32(hr)) < 0 {
 		info, copyErr := copyNativeEXCEPINFO(&exception)
