@@ -249,6 +249,8 @@ func decodeSingleWALSnapshotJSON(data []byte, destination any) error {
 // nesting level. encoding/json otherwise accepts duplicates and keeps the
 // last value, which makes checksummed snapshot bytes ambiguous to reviewers
 // and to implementations with different duplicate-key policies.
+const hostArgumentTransactionRegistryWALJSONMaxDepth = 256
+
 func validateUniqueWALSnapshotJSONKeys(data []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
@@ -259,7 +261,7 @@ func validateUniqueWALSnapshotJSONKeys(data []byte) error {
 	if delimiter, ok := first.(json.Delim); !ok || delimiter != '{' {
 		return fmt.Errorf("WAL JSON document must be a top-level object")
 	}
-	if err := scanWALSnapshotJSONValue(decoder, first); err != nil {
+	if err := scanWALSnapshotJSONValue(decoder, first, 1); err != nil {
 		return err
 	}
 	if _, err := decoder.Token(); err != io.EOF {
@@ -271,7 +273,10 @@ func validateUniqueWALSnapshotJSONKeys(data []byte) error {
 	return nil
 }
 
-func scanWALSnapshotJSONValue(decoder *json.Decoder, token json.Token) error {
+func scanWALSnapshotJSONValue(decoder *json.Decoder, token json.Token, depth int) error {
+	if depth > hostArgumentTransactionRegistryWALJSONMaxDepth {
+		return fmt.Errorf("WAL JSON nesting exceeds maximum depth %d", hostArgumentTransactionRegistryWALJSONMaxDepth)
+	}
 	delimiter, ok := token.(json.Delim)
 	if !ok {
 		return nil
@@ -296,7 +301,7 @@ func scanWALSnapshotJSONValue(decoder *json.Decoder, token json.Token) error {
 			if err != nil {
 				return err
 			}
-			if err := scanWALSnapshotJSONValue(decoder, valueToken); err != nil {
+			if err := scanWALSnapshotJSONValue(decoder, valueToken, depth+1); err != nil {
 				return err
 			}
 		}
