@@ -1,3 +1,9 @@
+## 2026-12-07 continuation — reentrant cleanup status regression
+
+- Added deterministic coverage proving `RetryCleanupStatus` reports incomplete when an external Release callback queues another cleanup batch reentrantly, then reports complete after a subsequent pass.
+- Commit: `0556a242d6e06dfe5cdc5e6c02949fb8a99f7b97`.
+- Runtime execution remains unverified because no CI workflow run was returned.
+
 ## 2026-12-07 continuation — cleanup status under concurrent retry
 
 - Added a concurrency regression for `RetryCleanupStatus`: a second caller must return `complete=false` promptly while another pass is inside an external Release callback; the active pass reports complete after draining the queue.
