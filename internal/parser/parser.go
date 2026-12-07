@@ -11,12 +11,12 @@ import (
 
 // Parser parses VBA expressions from a token stream.
 type Parser struct {
-	tokens      []token.Token
-	current     int
-	diagnostics []source.Diagnostic
-	withDepth   int
+	tokens         []token.Token
+	current        int
+	diagnostics    []source.Diagnostic
+	withDepth      int
 	currentErlLine int32
-	pendingNext []token.Token
+	pendingNext    []token.Token
 }
 
 // New creates a parser. The input is copied so parsing does not mutate callers' slices.
