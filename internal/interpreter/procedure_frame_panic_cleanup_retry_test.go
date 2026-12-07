@@ -165,7 +165,7 @@ func TestProcedureFramePanicNilReleaseIsRetriedByContextClose(t *testing.T) {
 	if len(ctx.pendingFrameCleanup) != 0 {
 		t.Fatalf("retained activations after Close = %d, want 0", len(ctx.pendingFrameCleanup))
 	}
-	if state.attempts != 2 || state.successes != 1 {
-		t.Fatalf("Release attempts=%d successes=%d after retry, want 2 and 1", state.attempts, state.successes)
+	if state.attempts != 3 || state.successes != 2 {
+		t.Fatalf("Release attempts=%d successes=%d after retry, want 3 and 2 (activation failure, activation retry, caller release)", state.attempts, state.successes)
 	}
 }
