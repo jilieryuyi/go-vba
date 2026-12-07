@@ -76,6 +76,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Reference-cell borrowed-object contract](docs/DEVLOG_2026-12-08_REFERENCE_CELL_BORROWED_OBJECT_CONTRACT.md) | Distinguish structural snapshots from independently owned COM references in ordinary ByRef cells |
 | [Native ByRef callback panic containment](docs/DEVLOG_2026-12-08_NATIVE_BYREF_CALLBACK_PANIC_CONTAINMENT.md) | Keep host Read/Write callback panics inside Windows native DISPPARAMS preparation and writeback boundaries |
 | [External native ByRef cell panic containment](docs/DEVLOG_2026-12-08_EXTERNAL_NATIVE_BYREF_CELL_PANIC_CONTAINMENT.md) | Guard custom AutomationReference writes while publishing decoded native ByRef results |
+| [Direct native ByRef writeback panic containment](docs/DEVLOG_2026-12-08_DIRECT_NATIVE_BYREF_WRITEBACK_PANIC_CONTAINMENT.md) | Guard callbacks installed directly through SetWriteback in single and batch native synchronization |
 | [Reentrant cleanup status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md) | Regression coverage, verification status, and remaining validation |
 | [Reentrant cleanup plan addendum](docs/DEVELOPMENT_PLAN_ADDENDUM_REENTRANT_OWNER_FAILURE_RETRY.md) | P10-RC-04 scope and acceptance criteria |
 | [Native TypeLib acquisition](docs/DEVLOG_2026-12-07_NATIVE_TYPELIB_ACQUISITION.md) | Load registered OLE Automation type libraries and manage ITypeLib/ITypeInfo references |
