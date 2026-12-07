@@ -256,6 +256,9 @@ func validateUniqueWALSnapshotJSONKeys(data []byte) error {
 	if err != nil {
 		return err
 	}
+	if delimiter, ok := first.(json.Delim); !ok || delimiter != '{' {
+		return fmt.Errorf("WAL JSON document must be a top-level object")
+	}
 	if err := scanWALSnapshotJSONValue(decoder, first); err != nil {
 		return err
 	}
