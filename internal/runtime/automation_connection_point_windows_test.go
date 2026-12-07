@@ -130,3 +130,28 @@ func TestNativeAutomationEventSubscriptionUnadviseFailureIsRetryable(t *testing.
 	if subscription.Cookie() != 0 || point.activeSubscriptions != 0 { t.Fatal("successful retry did not clear subscription") }
 	if calls != 2 { t.Fatalf("Unadvise calls=%d want=2", calls) }
 }
+
+func TestNativeAutomationConnectionPointAdviseFailureRetainsCookieForCleanup(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	originalAdvise, originalUnadvise := nativeCOMAdviseCall, nativeCOMUnadviseCall
+	defer func() { nativeCOMAdviseCall, nativeCOMUnadviseCall = originalAdvise, originalUnadvise }()
+	nativeCOMAdviseCall = func(function, pointer, sink, cookie uintptr) uintptr {
+		*(*uint32)(unsafe.Pointer(cookie)) = 29
+		return 0x80004005
+	}
+	unadviseCalls := 0
+	nativeCOMUnadviseCall = func(function, pointer, cookie uintptr) uintptr {
+		unadviseCalls++
+		if cookie != 29 { t.Errorf("cleanup cookie=%d want=29", cookie) }
+		return 0
+	}
+	_, err := point.Advise(0x1234)
+	var adviseErr *NativeAutomationAdviseError
+	if !errors.As(err, &adviseErr) { t.Fatalf("Advise error=%v want NativeAutomationAdviseError", err) }
+	if adviseErr.Subscription == nil || adviseErr.Subscription.Cookie() != 29 { t.Fatal("failed Advise did not retain returned cookie") }
+	if point.activeSubscriptions != 1 { t.Fatalf("active subscriptions=%d want=1", point.activeSubscriptions) }
+	if err := adviseErr.RetryCleanup(); err != nil { t.Fatal(err) }
+	if unadviseCalls != 1 || point.activeSubscriptions != 0 { t.Fatalf("cleanup calls=%d active=%d", unadviseCalls, point.activeSubscriptions) }
+}
