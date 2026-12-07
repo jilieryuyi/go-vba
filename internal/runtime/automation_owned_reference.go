@@ -368,7 +368,9 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 
 	if pinErr != nil {
 		var cleanupErr error
-		for _, item := range pinned { cleanupErr = errors.Join(cleanupErr, item.owner.finishSnapshot()) }
+		for i := len(pinned)-1; i >= 0; i-- {
+			cleanupErr = errors.Join(cleanupErr, pinned[i].owner.finishSnapshot())
+		}
 		return nil, errors.Join(pinErr, cleanupErr)
 	}
 
@@ -376,15 +378,29 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 		snapshot, err := item.owner.snapshotPinned(item.value)
 		if err != nil {
 			var cleanupErr error
-			for _, remaining := range pinned[i+1:] { cleanupErr = errors.Join(cleanupErr, remaining.owner.finishSnapshot()) }
-			for _, prior := range tx.snapshots { cleanupErr = errors.Join(cleanupErr, prior.owner.Close()) }
+			priorCells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
+			for cell := range tx.snapshots { priorCells = append(priorCells, cell) }
+			sortAutomationOwnedReferenceCells(priorCells)
+			for j := len(priorCells)-1; j >= 0; j-- {
+				cleanupErr = errors.Join(cleanupErr, tx.snapshots[priorCells[j]].owner.Close())
+			}
+			for j := len(pinned)-1; j > i; j-- {
+				cleanupErr = errors.Join(cleanupErr, pinned[j].owner.finishSnapshot())
+			}
 			return nil, errors.Join(fmt.Errorf("snapshot owned Automation cell %q: %w", item.cell.identity, err), cleanupErr)
 		}
 		owner, err := AdoptAutomationOwnedValue(snapshot)
 		if err != nil {
 			cleanupErr := CloseOwnedAutomationValue(snapshot)
-			for _, remaining := range pinned[i+1:] { cleanupErr = errors.Join(cleanupErr, remaining.owner.finishSnapshot()) }
-			for _, prior := range tx.snapshots { cleanupErr = errors.Join(cleanupErr, prior.owner.Close()) }
+			priorCells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
+			for cell := range tx.snapshots { priorCells = append(priorCells, cell) }
+			sortAutomationOwnedReferenceCells(priorCells)
+			for j := len(priorCells)-1; j >= 0; j-- {
+				cleanupErr = errors.Join(cleanupErr, tx.snapshots[priorCells[j]].owner.Close())
+			}
+			for j := len(pinned)-1; j > i; j-- {
+				cleanupErr = errors.Join(cleanupErr, pinned[j].owner.finishSnapshot())
+			}
 			return nil, errors.Join(err, cleanupErr)
 		}
 		tx.snapshots[item.cell] = automationOwnedReferenceSnapshot{owner:owner,version:item.version}
