@@ -14780,3 +14780,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestWithWithContextClonesIncomingCompositeReceiverStack`, covering both a direct Variant array and a UDT containing an array. Mutations inside the active With context must not mutate the supplied receiver snapshots.
 - Code commits: `bd0faa63`, `7c715c5c`.
 - CI pending; no local Go test execution available.
+
+
+
+### CI follow-up — incoming With receiver isolation
+
+- Actions runs `47747005445` and `47747038862` both report failure for Linux Go 1.23 and Windows native Automation jobs.
+- Job logs return GitHub `BlobNotFound`; neither run exposes uploaded diagnostic artifacts. The workflow defines checkout, Go setup, formatting, tests, and vet, but the available run metadata does not reveal which step failed or whether execution began.
+- Therefore the new regression test and implementation remain unverified by CI. No local Go toolchain was available in this session.
