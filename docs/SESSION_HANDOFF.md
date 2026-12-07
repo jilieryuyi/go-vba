@@ -4853,3 +4853,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test records are constructed before launching goroutines so test-helper failures do not occur inside worker goroutines; the start barrier aligns the append and compaction workloads.
 - Commits: initial test `541793a6`; deterministic setup refinement `9a4e1bcc`.
 - Validation remains pending. No local gofmt, compilation, unit, race, or vet result is claimed. This regression is especially intended for later `go test -race`; in-process path locking is covered, while cross-process writers remain explicitly unsupported.
+
+## 2026-12-07 continuation — poison the handle after partial compact truncation
+
+- Strengthened `TestHostArgumentTransactionRegistryWALCompactCheckpointPartialTruncateFailureRecovers`: after the injected truncate callback shortens the WAL and returns an error, the same live handle must reject a subsequent Append with `ErrHostArgumentTransactionWALPoisoned`.
+- This verifies the uncertain on-disk state cannot be followed by a write from a stale in-memory projection; recovery remains an explicit close/reopen operation, and the existing test continues to verify restart recovery.
+- Commit: `73f563d6`.
+- Validation remains unverified pending usable CI logs or a local Go test run.
