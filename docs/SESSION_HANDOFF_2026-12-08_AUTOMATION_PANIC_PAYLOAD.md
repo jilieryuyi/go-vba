@@ -56,3 +56,17 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 
 - Run 47870002778 attempt 2 was requested after the first attempt failed before runner allocation.
 - At handoff time, both Linux and Windows jobs are queued with no runner assigned; no test result exists yet.
+
+## Follow-up — Windows native callback panic boundary
+
+- Shared NativeAutomationCallbackPanicError and runNativeAutomationCallback now preserve callback operation, panic payload, and error unwrapping.
+- MTA/STA resource scopes and apartment tasks use completion-state panic detection; resource scope cleanup still runs after a callback panic.
+- Connection Point FindConnectionPoint, Advise, and Unadvise use the shared helper. An Advise cookie written before panic remains attached to a retryable NativeAutomationEventSubscription.
+- Added Windows regressions for legacy panicnil detection, Advise cookie retention, Unadvise retry, and STA cleanup after callback panic.
+- Commits: 258bdda094a630354a6586bcbfae852f72045c59, 9310faf337b01a3c8c207acc9f9550afd83214f5, 0e78fb2696511576450f66da155ea6713d36fcab, 22540907087ccc147d899f8536ef4bbb8c414f2e, 4064b938a91f2ce133f0b9afcfbe00316a5a2f53, 631ebedddb0175d162865fbe62e2dd7d8c3bd0c1.
+
+## Next
+
+- Validate formatting and Windows build/test execution.
+- Audit event sink COM entrypoints and EXCEPINFO conversion for panic(nil), preserving HRESULT failure mapping.
+- Continue to SAFEARRAY and event sink ownership/retry semantics after this callback boundary is validated.
