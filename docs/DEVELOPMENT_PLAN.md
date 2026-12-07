@@ -5439,3 +5439,13 @@ Acceptance: Host callbacks may call back into the runtime without deadlocking or
 - [ ] Diagnose CI failures using runner logs, then run focused tests and `go test -race`.
 
 Acceptance: a single owning container cannot execute overlapping mutation transactions; rejected operations do not partially publish values or acquire references.
+
+## 2026-12-08 continuation — complete mutation exclusion matrix
+
+- [x] UDT field: reject overlapping `SetField` while the previous reference is releasing.
+- [x] Array element: reject overlapping `SetArrayAt` while the previous reference is releasing.
+- [x] Object variable: reject overlapping `SetObjectReference` while the previous reference is releasing.
+- [ ] Add equivalent coverage for concurrent Close against each assignment boundary where not already covered.
+- [ ] Diagnose CI failures once runner logs are available; execute focused package tests and race tests.
+
+Acceptance: each owning container/slot serializes mutation transactions; an overlapping mutation is rejected without publishing a second value.
