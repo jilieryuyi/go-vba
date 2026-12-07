@@ -1,7 +1,13 @@
 package govba
 
 import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
 	"errors"
+	"hash/crc32"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -55,5 +61,49 @@ func TestHostArgumentTransactionRegistryWALSnapshotV2RejectsIncompleteOrChangedO
 	changed[1].Record = newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "v2-overlap-replaced")
 	if err := validateHostArgumentTransactionRegistryWALSnapshotV2Overlap(payload, changed); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
 		t.Fatalf("changed overlap error = %v, want corruption (original digest %s)", err, digest)
+	}
+}
+
+
+func TestCompactWALReplayRejectsDuplicateJSONKeysInChecksummedFrame(t *testing.T) {
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-replay-duplicate-key")
+	entries := []HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: record}}
+	snapshot, err := BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(entries, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := hostArgumentTransactionRegistryWALEvent{
+		Version: hostArgumentTransactionRegistryWALVersion,
+		Sequence: 1,
+		Record: record,
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload = bytes.Replace(payload, []byte(`{"version":1,`), []byte(`{"version":1,"version":1,`), 1)
+	if bytes.Equal(payload, nil) {
+		t.Fatal("failed to construct duplicate-key WAL event")
+	}
+	frame := make([]byte, 4+len(payload)+4)
+	binary.BigEndian.PutUint32(frame[:4], uint32(len(payload)))
+	copy(frame[4:], payload)
+	binary.BigEndian.PutUint32(frame[4+len(payload):], crc32.ChecksumIEEE(payload))
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	if err := os.WriteFile(path, frame, 0600); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.OpenFile(path, os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	wal := &HostArgumentTransactionRegistryWAL{
+		file: file,
+		snapshotV2: true,
+		snapshotV2Payload: snapshot,
+	}
+	if err := wal.replayCompactSnapshotTail(); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("compact replay error = %v, want WAL corruption", err)
 	}
 }
