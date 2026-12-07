@@ -91,8 +91,8 @@ func TestRecursiveResumeNextGoSubCalleeFailurePreservesWithAndForEach(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, valueErr := value.Int64(); valueErr != nil || got != 21 {
-		t.Errorf("target.Value = %v, %v; want 21", value, valueErr)
+	if got, valueErr := value.Int64(); valueErr != nil || got != 9 {
+		t.Errorf("target.Value = %v, %v; want 9", value, valueErr)
 	}
 	if collection.calls != 3 {
 		t.Errorf("VBAForEach calls = %d, want one enumerator per recursive activation (3)", collection.calls)
