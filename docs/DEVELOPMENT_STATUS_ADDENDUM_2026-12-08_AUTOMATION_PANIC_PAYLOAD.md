@@ -191,3 +191,5 @@ Validation follow-up commits: `9dc0d94af7390494b9e3f5d6ecbbd5bf356de2ba`, `fc3c0
 - [x] Added completion-flag panic containment to shared interpreter object-reference AddRef/Release boundaries, including `panic(nil)`.
 - [x] Added subprocess regression coverage under `GODEBUG=panicnil=1` for both object-reference callback directions.
 - [ ] Run gofmt, focused interpreter tests, full repository tests, race detector, vet, and Windows native Automation tests on an allocated runner.
+
+- [x] Added end-to-end procedure activation regression for ByVal Release `panic(nil)` during propagation of an unrelated Host panic; verifies original panic preservation, frame-state restoration, retained activation ownership, and context-close retry.
