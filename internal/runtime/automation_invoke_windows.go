@@ -97,11 +97,27 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	if int32(uint32(hr)) < 0 {
 		info, copyErr := copyNativeEXCEPINFO(&exception)
 		cleanupErr := clearNativeEXCEPINFO(&exception)
-		invokeErr := NewAutomationExceptionError(int32(uint32(hr)), info)
-		combined := errors.Join(invokeErr, byRefErr, fillErr, copyErr, cleanupErr)
+		exceptionInfo := AutomationExceptionInfo{InvokeHRESULT: int32(uint32(hr))}
 		hresult := uint32(hr)
+		// puArgErr is meaningful only for DISP_E_TYPEMISMATCH and
+		// DISP_E_PARAMNOTFOUND. Its index addresses raw rgvarg order,
+		// not the formal parameter order exposed by a type library.
 		if hresult == 0x80020005 || hresult == 0x80020004 {
-			return Variant{}, fmt.Errorf("IDispatch::Invoke failed at argument index %d: %w", argumentError, combined)
+			exceptionInfo.ArgumentIndex = argumentError
+			exceptionInfo.HasArgumentIndex = true
+		}
+		if info != nil {
+			exceptionInfo.WCode = info.WCode
+			exceptionInfo.SCODE = info.SCODE
+			exceptionInfo.Description = info.Description
+			exceptionInfo.Source = info.Source
+			exceptionInfo.HelpFile = info.HelpFile
+			exceptionInfo.HelpContext = info.HelpContext
+		}
+		invokeErr := NewAutomationExceptionHostError(exceptionInfo)
+		combined := errors.Join(invokeErr, byRefErr, fillErr, copyErr, cleanupErr)
+		if exceptionInfo.HasArgumentIndex {
+			return Variant{}, fmt.Errorf("IDispatch::Invoke failed at raw rgvarg index %d: %w", argumentError, combined)
 		}
 		return Variant{}, combined
 	}
@@ -321,11 +337,11 @@ func copyNativeEXCEPINFO(value *nativeEXCEPINFOLayout) (*AutomationExceptionInfo
 		return nil, errors.Join(sourceErr, descriptionErr, helpErr)
 	}
 	return &AutomationExceptionInfo{
-		Code:        value.wCode,
+		WCode:       value.wCode,
 		Source:      source,
 		Description: description,
 		HelpFile:    helpFile,
-		HelpContext: value.dwHelpContext,
+		HelpContext: int32(value.dwHelpContext),
 		SCODE:       value.scode,
 	}, nil
 }
