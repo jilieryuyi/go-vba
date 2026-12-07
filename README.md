@@ -61,6 +61,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
 | [WAL append validation devlog](docs/DEVLOG_2026-12-07_WAL_APPEND_INDEX.md) | Indexed per-operation transition validation for WAL appends, regression coverage, and CI status |
+| [WAL Snapshot v2 integration contract](docs/WAL_SNAPSHOT_V2_INTEGRATION.md) | Compatibility boundary, compact-checkpoint API requirements, digest trust, and crash-safe recovery ordering |
 | [WAL status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07.md) | Dated status supplement and task-plan completion count |
 | [WAL append session handoff](docs/SESSION_HANDOFF_WAL_APPEND_INDEX_2026-12-07.md) | Current implementation state, verification blocker, and next work |
 | [P10 execution backlog](docs/P10_EXECUTION_BACKLOG_2026-12-06.md) | Consolidated Resume/error-handling, Host Adapter, and verification acceptance criteria |
