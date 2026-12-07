@@ -32,3 +32,10 @@ The GoSub target owns a For Each loop whose Host-backed control variable rejects
 Expected state: write attempts [2, 2, 3], worker visits 2, worker total 5, worker tail 1, handler count 1, post-GoSub count 1, and no residual procedure/Resume/GoSub frames.
 
 This is committed regression coverage only; no successful Go runner or formatting result is available yet.
+
+
+## Resume Next: skip failed writeback inside GoSub
+
+Added TestResumeNextSkipsForEachWritebackInsideGoSub in internal/interpreter/gosub_foreach_writeback_resume_test.go (commit 1febb88e). The first yielded element's Host-backed control-variable writeback fails; Resume Next must abandon only that element, continue the same enumerator with the next element, finish the loop, and preserve the GoSub Return frame.
+
+Expected write attempts [2, 3], worker visits 1, worker total 3, worker tail 1, handler count 1, post-GoSub count 1, and no residual procedure/Resume/GoSub frames. This complements the bare Resume retry test in the same file. It is committed regression coverage; no Go runner result is claimed.
