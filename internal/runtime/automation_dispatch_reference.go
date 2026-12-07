@@ -196,14 +196,21 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		value   Variant
 	}
 	staged := make([]stagedWrite, 0, len(s.bindings))
+	cleanupStaged := func() error {
+		var cleanupErr error
+		for i := len(staged) - 1; i >= 0; i-- {
+			cleanupErr = errors.Join(cleanupErr, CloseAutomationVariantObjects(staged[i].value))
+		}
+		return cleanupErr
+	}
 	for _, binding := range s.bindings {
 		value, _, err := binding.Cell.Read()
 		if err != nil {
-			return fmt.Errorf("read final Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
+			return errors.Join(fmt.Errorf("read final Automation ByRef argument %d: %w", binding.ArgumentIndex, err), cleanupStaged())
 		}
 		converted, err := AutomationValueToVariant(value)
 		if err != nil {
-			return fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
+			return errors.Join(fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err), cleanupStaged())
 		}
 		staged = append(staged, stagedWrite{binding: binding, value: converted})
 	}
