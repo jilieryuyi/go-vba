@@ -149,6 +149,39 @@ func TestHostArgumentTransactionRegistryWALCheckpointPartialTruncateFailurePoiso
 	}
 }
 
+
+func TestHostArgumentTransactionRegistryWALCheckpointSyncFailurePoisonsHandleAndRecovers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "checkpoint-sync-failure.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-sync-failure-a")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-sync-failure-b")
+	if _, err := wal.Append(first); err != nil { t.Fatal(err) }
+	if _, err := wal.Append(second); err != nil { t.Fatal(err) }
+
+	injected := errors.New("injected checkpoint WAL sync failure")
+	wal.syncFile = func() error { return injected }
+	if _, err := wal.Checkpoint(); !errors.Is(err, injected) {
+		t.Fatalf("Checkpoint error = %v, want injected sync failure", err)
+	}
+	if _, err := wal.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-sync-failure-after-error")); !errors.Is(err, ErrHostArgumentTransactionWALPoisoned) {
+		t.Fatalf("append after checkpoint sync failure = %v, want poisoned WAL error", err)
+	}
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	recovered, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("recover checkpoint sync failure: %v", err) }
+	defer recovered.Close()
+	entries, err := recovered.Entries()
+	if err != nil { t.Fatalf("read recovered checkpoint entries: %v", err) }
+	if len(entries) != 2 || entries[0].Record != first || entries[1].Record != second {
+		t.Fatalf("recovered checkpoint entries = %+v, want both original records", entries)
+	}
+	if seq, err := recovered.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-sync-failure-after-recovery")); err != nil || seq != 3 {
+		t.Fatalf("append after checkpoint sync recovery: sequence=%d err=%v, want 3", seq, err)
+	}
+}
+
 func TestHostArgumentTransactionRegistryWALRejectsCorruptCheckpointSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
