@@ -135,7 +135,7 @@ func TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable(t *
 	got = append([]string(nil), events...)
 	gotActiveCalls, gotReentrantCalls := activeCalls, reentrantCalls
 	mu.Unlock()
-	want = []string{"active", "reentrant", "source", "reentrant", "reentrant", "active"}
+	want = []string{"active", "reentrant", "source", "reentrant", "active", "reentrant"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Release callbacks after retries = %v, want %v", got, want)
 	}
