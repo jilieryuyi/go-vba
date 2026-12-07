@@ -39,7 +39,7 @@ A focused regression now verifies that adapting an object-bearing ByRef event ar
 
 - GetTypeInfo and GetIDsOfNames return E_NOTIMPL; connection-point event sources normally invoke outgoing dispinterfaces by DISPID.
 - Event handlers execute synchronously on the COM caller's thread. The caller must keep work bounded and must not hold unrelated Go locks across COM calls. VBA runtime dispatch/reentrancy policy still needs an explicit bridge.
-- EXCEPINFO population, argument-error index reporting, event-interface type information, and complete typelib-driven WithEvents integration remain pending.
+- EXCEPINFO description/scode population for handler errors and panics is implemented. Argument-error index reporting, event-interface type information, and complete typelib-driven WithEvents integration remain pending.
 - Native ByRef support is limited to the explicitly decoded and ownership-tracked base VARTYPEs in the Windows implementation; unsupported bases fail rather than silently coercing.
 
 ## Validation
@@ -63,3 +63,11 @@ go vet ./...
 - Added Windows/amd64 regression `TestNativeAutomationEventSinkRejectsMissingArgumentStorage`.
 - Commits: implementation `4746f07cd496bb2f47fa24c79a026e705e86eaa9`; regression `bf4b08d7eb2044a24e6e0db75dc37a52ce121bd6`.
 - Validation is pending an actual Windows runner. No formatting, compile, test, race, or vet pass is claimed.
+
+## 2026-12-07 continuation — EXCEPINFO for callback failures
+
+- `IDispatch::Invoke` now populates caller-provided `EXCEPINFO` when the Go event handler returns an error or panics. The HRESULT remains `E_FAIL`; `scode` carries the same HRESULT and `bstrDescription` carries the error/panic text as a newly allocated BSTR.
+- The description BSTR is transferred to COM ownership; the caller is responsible for freeing it. The helper tolerates a NULL EXCEPINFO pointer and contains its own panic boundary so error reporting cannot escape the COM callback.
+- Added regression coverage for both returned errors and recovered panics, including decoding the BSTR description and freeing it after assertion.
+- Commits: implementation `0db556562b130c88d604eb4133c52c75bfa27856`; BSTR cleanup proc `281453b36334d08976c03a716cbc62ee3b868c08`; tests `0ca7591afff3481afb8c6c68ae1e65a38c6df666`.
+- Validation remains pending a Windows/amd64 runner. The new native layout and SysAllocStringLen ownership path have not yet been compiled or executed on Windows.
