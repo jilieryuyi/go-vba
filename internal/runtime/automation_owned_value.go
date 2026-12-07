@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 )
 
@@ -495,33 +496,78 @@ func SnapshotAutomationVariantResult(owner *AutomationOwnedValue) (Variant, erro
  // automationValueCleanupScope creates one retryable cleanup obligation per
  // owned COM leaf. The scope closes them in reverse acquisition order and keeps
  // successful leaves discharged when another leaf fails.
+type automationValueArrayIdentity struct {
+	pointer  uintptr
+	length   int
+	capacity int
+}
+
+// automationValueCleanupScope iteratively builds a retryable cleanup graph.
+// Provider-controlled Variant payloads may contain cyclic []AutomationValue
+// slices, so recursive traversal is unsafe even for values rejected by Validate.
 func automationValueCleanupScope(value AutomationValue) (*AutomationResourceScope, []*AutomationResource, error) {
-	seen := make(map[automationOwnedReferenceIdentity]struct{})
+	seenReferences := make(map[automationOwnedReferenceIdentity]struct{})
+	seenArrays := make(map[automationValueArrayIdentity]struct{})
 	scope := &AutomationResourceScope{}
 	var resources []*AutomationResource
-	var visit func(AutomationValue) error
-	visit = func(current AutomationValue) error {
-		if current.VARTYPE&AutomationVTByRef != 0 { return nil }
-		if items, ok := current.Value.([]AutomationValue); ok {
-			for i := range items {
-				if err := visit(items[i]); err != nil { return fmt.Errorf("array element %d: %w", i, err) }
-			}
-			return nil
+	type pendingValue struct {
+		value AutomationValue
+		path  string
+	}
+	pending := []pendingValue{{value: value}}
+	for len(pending) > 0 {
+		last := len(pending) - 1
+		current := pending[last]
+		pending = pending[:last]
+
+		if current.value.VARTYPE&AutomationVTByRef != 0 {
+			continue
 		}
-		if (current.VARTYPE != AutomationVTUnknown && current.VARTYPE != AutomationVTDispatch) || current.Value == nil { return nil }
-		owned, ok := current.Value.(AutomationOwnedObjectReference)
-		if !ok { return nil }
-		if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
-			if _, duplicate := seen[key]; duplicate {
-				return nil
+		if items, ok := current.value.Value.([]AutomationValue); ok {
+			if len(items) == 0 {
+				continue
 			}
-			seen[key] = struct{}{}
+			identity := automationValueArrayIdentity{
+				pointer: reflect.ValueOf(items).Pointer(),
+				length:  len(items),
+				capacity: cap(items),
+			}
+			if _, duplicate := seenArrays[identity]; duplicate {
+				continue
+			}
+			seenArrays[identity] = struct{}{}
+			// Reverse push preserves left-to-right discovery and acquisition.
+			// AutomationResourceScope releases registered resources in reverse.
+			for i := len(items) - 1; i >= 0; i-- {
+				path := fmt.Sprintf("array element %d", i)
+				if current.path != "" {
+					path = current.path + " -> " + path
+				}
+				pending = append(pending, pendingValue{value: items[i], path: path})
+			}
+			continue
+		}
+		if (current.value.VARTYPE != AutomationVTUnknown && current.value.VARTYPE != AutomationVTDispatch) || current.value.Value == nil {
+			continue
+		}
+		owned, ok := current.value.Value.(AutomationOwnedObjectReference)
+		if !ok {
+			continue
+		}
+		if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
+			if _, duplicate := seenReferences[key]; duplicate {
+				continue
+			}
+			seenReferences[key] = struct{}{}
 		}
 		resource, err := scope.Own(owned.Close)
-		if err != nil { return err }
+		if err != nil {
+			if current.path != "" {
+				err = fmt.Errorf("%s: %w", current.path, err)
+			}
+			return scope, resources, err
+		}
 		resources = append(resources, resource)
-		return nil
 	}
-	if err := visit(value); err != nil { return nil, nil, err }
 	return scope, resources, nil
 }
