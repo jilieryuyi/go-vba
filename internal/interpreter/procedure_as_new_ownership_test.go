@@ -470,6 +470,12 @@ func TestByValVariantUDTReleasesOnlyItsNestedAsNewReference(t *testing.T) {
 	if storedObject != child {
 		t.Fatal("ByVal mutation changed the caller's nested object reference")
 	}
+	if err := runtime.CloseOwnedObjectReferences(storedChild); err != nil {
+		t.Fatalf("release nested field snapshot: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(stored); err != nil {
+		t.Fatalf("release payload snapshot: %v", err)
+	}
 	if err := ctx.Variables.Assign("payload", runtime.Nothing(), ast.LetAssignment); err != nil {
 		t.Fatalf("clear caller Variant payload: %v", err)
 	}
