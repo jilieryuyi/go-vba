@@ -1567,3 +1567,72 @@ func TestErrObjectReceivesAutomationExceptionMetadata(t *testing.T) {
 		}
 	}
 }
+
+
+func TestErrRaiseUsesProjectIdentityOnlyWhenSourceIsOmitted(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity("Acme.Automation"); err != nil {
+		t.Fatalf("SetProjectIdentity: %v", err)
+	}
+	module := &ast.Module{
+		Name: "ErrSourceDefaults",
+		Declarations: []ast.Declaration{
+			procedure("RaiseWithoutSource", ast.SubProcedure, nil, nil,
+				"On Error GoTo Failed\nErr.Raise 731\nExit Sub\nFailed:\nobservedDefaultSource = Err.Source\nResume Next"),
+			procedure("RaiseWithEmptySource", ast.SubProcedure, nil, nil,
+				"On Error GoTo Failed\nErr.Raise 732, \"\"\nExit Sub\nFailed:\nobservedEmptySource = Err.Source\nResume Next"),
+			procedure("RaiseWithExplicitSource", ast.SubProcedure, nil, nil,
+				"On Error GoTo Failed\nErr.Raise 733, \"Acme.Module.Procedure\"\nExit Sub\nFailed:\nobservedExplicitSource = Err.Source\nResume Next"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("RegisterModule: %v", err)
+	}
+	for name := range map[string]runtime.Variant{
+		"observedDefaultSource": runtime.String(""),
+		"observedEmptySource": runtime.String("not empty"),
+		"observedExplicitSource": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, runtime.String("")); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	for _, procedureName := range []string{
+		"RaiseWithoutSource", "RaiseWithEmptySource", "RaiseWithExplicitSource",
+	} {
+		if _, _, err := ctx.InvokePublicProcedure(procedureName, nil); err != nil {
+			t.Fatalf("%s: %v", procedureName, err)
+		}
+	}
+	for name, want := range map[string]string{
+		"observedDefaultSource": "Acme.Automation",
+		"observedEmptySource": "",
+		"observedExplicitSource": "Acme.Module.Procedure",
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+		}
+	}
+}
+
+func TestHostRuntimeErrorWithoutSourceUsesProjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.SetProjectIdentity("Acme.HostedProject"); err != nil {
+		t.Fatalf("SetProjectIdentity: %v", err)
+	}
+	ctx.recordRuntimeError(runtime.NewHostError(
+		4605, "Document is locked", "", "office-help.chm", 88, errors.New("locked"),
+	))
+	value, err := ctx.Evaluate(parseExpressionForContext("Err.Source"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Text(); got != "Acme.HostedProject" {
+		t.Fatalf("Err.Source = %q, want project identity fallback", got)
+	}
+}
