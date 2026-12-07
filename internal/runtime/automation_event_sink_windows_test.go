@@ -1107,3 +1107,28 @@ func TestNativeAutomationEventCallNormalizesDispEParamNotFound(t *testing.T) {
 		t.Fatal("required parameter accepted DISP_E_PARAMNOTFOUND")
 	}
 }
+
+
+func TestNativeAutomationEventExceptionInfoOwnsDescriptionBSTR(t *testing.T) {
+	var info nativeEventEXCEPINFO
+	cause := errors.New("event callback conversion failed")
+	nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(&info)), cause)
+	if info.Scode != int32(uint32(nativeCOMEFail)) {
+		t.Fatalf("EXCEPINFO.scode=%#x want=%#x", uint32(info.Scode), uint32(nativeCOMEFail))
+	}
+	if info.Description == 0 {
+		t.Fatal("EXCEPINFO.description was not allocated")
+	}
+	defer nativeEventSysFreeString.Call(info.Description)
+	length, _, _ := nativeEventSysStringLen.Call(info.Description)
+	if length == 0 || length > 1<<16 {
+		t.Fatalf("EXCEPINFO.description length=%d", length)
+	}
+	description := string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(info.Description)), int(length))))
+	if !strings.Contains(description, cause.Error()) {
+		t.Fatalf("EXCEPINFO.description=%q does not preserve callback error %q", description, cause)
+	}
+	if info.Source != 0 || info.HelpFile != 0 || info.HelpContext != 0 {
+		t.Fatalf("unexpected optional EXCEPINFO fields: %+v", info)
+	}
+}
