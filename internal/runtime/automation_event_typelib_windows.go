@@ -116,6 +116,62 @@ func parseNativeAutomationEventIID(value string) (NativeAutomationInterfaceID, e
 
 func nativeAutomationEventDefault(value any) (Variant, error) {
 	switch item := value.(type) {
+	case typelib.AutomationValue:
+		if err := item.Validate(); err != nil {
+			return Variant{}, fmt.Errorf("invalid Automation default: %w", err)
+		}
+		switch item.Kind {
+		case typelib.VariantEmpty:
+			return Empty(), nil
+		case typelib.VariantNull:
+			return Null(), nil
+		case typelib.VariantMissing:
+			return Missing(), nil
+		case typelib.VariantBool:
+			return Boolean(item.Bool), nil
+		case typelib.VariantI1:
+			return Integer(int16(item.Int64)), nil
+		case typelib.VariantI2:
+			return Integer(int16(item.Int64)), nil
+		case typelib.VariantI4:
+			return Long(int32(item.Int64)), nil
+		case typelib.VariantI8:
+			return LongLong(item.Int64), nil
+		case typelib.VariantUI1:
+			return Byte(byte(item.Uint64)), nil
+		case typelib.VariantUI2:
+			if item.Uint64 > math.MaxInt16 {
+				return Variant{}, fmt.Errorf("unsigned 16-bit default %d is outside VBA Integer range", item.Uint64)
+			}
+			return Integer(int16(item.Uint64)), nil
+		case typelib.VariantUI4:
+			if item.Uint64 > math.MaxInt32 {
+				return Variant{}, fmt.Errorf("unsigned 32-bit default %d is outside VBA Long range", item.Uint64)
+			}
+			return Long(int32(item.Uint64)), nil
+		case typelib.VariantUI8:
+			if item.Uint64 > math.MaxInt64 {
+				return Variant{}, fmt.Errorf("unsigned 64-bit default %d is outside VBA LongLong range", item.Uint64)
+			}
+			return LongLong(int64(item.Uint64)), nil
+		case typelib.VariantR4:
+			return Single(float32(item.Float64)), nil
+		case typelib.VariantR8:
+			return Double(item.Float64), nil
+		case typelib.VariantBSTR:
+			return String(item.Text), nil
+		case typelib.VariantError:
+			// COM uses DISP_E_PARAMNOTFOUND as the canonical value for an
+			// omitted optional argument. Preserve it as VBA's Missing sentinel
+			// rather than exposing it as an ordinary CVErr value.
+			const dispEParamNotFound int32 = -2147352572
+			if item.ErrorCode == dispEParamNotFound {
+				return Missing(), nil
+			}
+			return ErrorValue(item.ErrorCode), nil
+		default:
+			return Variant{}, fmt.Errorf("unsupported Automation default kind %q", item.Kind)
+		}
 	case nil: return Empty(), nil
 	case bool: return Boolean(item), nil
 	case int:
