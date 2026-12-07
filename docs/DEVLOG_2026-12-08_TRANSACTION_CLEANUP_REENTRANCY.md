@@ -220,3 +220,9 @@ Implementation commit: `9f6be0975c6f5a9ed6e106a3417beb6078a85768`; regression te
 Centralized Automation ByRef base-type shape validation and moved it to the beginning of each ByRef binding iteration. Invalid VT_BYREF-containing or unsupported typed-array base types now fail before invoking caller-provided lifecycle/identity callbacks or reading storage. ByVal entries do not consume a ByRef descriptor and their baseTypes values remain unused. Also removed an unreachable duplicate error branch after snapshot acquisition.
 
 Implementation: `18ee6da5`, `173396bf`, `51a95f8c`; tests: `9fa83a85`. CI validation remains pending.
+
+## Native ByRef descriptor preflight
+
+The Windows native ByRef builder now validates the complete descriptor shape and supported base VARTYPE before reading the caller's reference. This prevents malformed descriptors from triggering host callbacks or snapshots before rejection. Initialized and uninitialized native allocation paths share the same validator. Added a Windows regression test asserting invalid descriptors do not read caller storage.
+
+Implementation: `caee4be5`; test: `2b24781f`. Windows-native execution remains pending runner allocation.
