@@ -13,14 +13,18 @@ import (
 var errForEachByRefWriteback = errors.New("transient For Each ByRef writeback failure")
 
 func TestForEachResumeRetriesFailedControlVariableWriteback(t *testing.T) {
-	testForEachControlVariableWritebackRecovery(t, "Resume")
+	testForEachControlVariableWritebackRecovery(t, "Resume", 1)
 }
 
 func TestForEachResumeNextSkipsFailedControlVariableWriteback(t *testing.T) {
-	testForEachControlVariableWritebackRecovery(t, "Resume Next")
+	testForEachControlVariableWritebackRecovery(t, "Resume Next", 1)
 }
 
-func testForEachControlVariableWritebackRecovery(t *testing.T, recovery string) {
+func TestForEachResumeRetriesRepeatedControlVariableWritebackFailures(t *testing.T) {
+	testForEachControlVariableWritebackRecovery(t, "Resume", 2)
+}
+
+func testForEachControlVariableWritebackRecovery(t *testing.T, recovery string, failures int) {
 	t.Helper()
 
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
@@ -44,7 +48,7 @@ func testForEachControlVariableWritebackRecovery(t *testing.T, recovery string) 
 	}
 	externalValue := runtime.Empty()
 	var attempts []int64
-	firstWrite := true
+	remainingFailures := failures
 	item.readValue = func() (runtime.Variant, error) {
 		return externalValue.Clone(), nil
 	}
@@ -54,8 +58,8 @@ func testForEachControlVariableWritebackRecovery(t *testing.T, recovery string) 
 			return numberErr
 		}
 		attempts = append(attempts, number)
-		if firstWrite {
-			firstWrite = false
+		if remainingFailures > 0 {
+			remainingFailures--
 			return errForEachByRefWriteback
 		}
 		externalValue = value.Clone()
@@ -80,6 +84,9 @@ func testForEachControlVariableWritebackRecovery(t *testing.T, recovery string) 
 
 	wantCount, wantTotal := int64(2), int64(5)
 	wantAttempts := []int64{2, 2, 3}
+	if failures == 2 {
+		wantAttempts = []int64{2, 2, 2, 3}
+	}
 	if recovery == "Resume Next" {
 		wantCount, wantTotal = 1, 3
 		wantAttempts = []int64{2, 3}
@@ -87,7 +94,7 @@ func testForEachControlVariableWritebackRecovery(t *testing.T, recovery string) 
 	for name, want := range map[string]int64{
 		"count":        wantCount,
 		"total":        wantTotal,
-		"handlerCount": 1,
+		"handlerCount": int64(failures),
 	} {
 		value, resolveErr := ctx.Resolve(name)
 		if resolveErr != nil {
