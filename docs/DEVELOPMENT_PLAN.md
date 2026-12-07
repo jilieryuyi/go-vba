@@ -4779,3 +4779,10 @@ Acceptance: no adapter-supplied resolution is exposed as authoritative until its
 - [ ] Run the new tests and full Go 1.23 Linux/Windows suites; verify formatting and inspect actual CI step logs.
 
 Acceptance: the explicit recoverable invocation path never generates an OperationID, never silently falls back to ordinary Begin, and gives the adapter enough stable identity to enforce one execution owner per logical operation. Callers persist/reuse the ID and supply canonical metadata for semantic inputs.
+
+
+## 2026-12-07 continuation — nested For counter advancement recovery
+
+- [x] Add a typed inner-Integer regression for Resume Next after an implicit Next-counter overflow inside a nested For loop.
+- [x] Assert the completed inner body is not replayed, the inner loop terminates, the enclosing loop advances, and post-loop execution completes.
+- [ ] Run the focused interpreter test, full Go 1.23 Linux suite, race detector, vet, and Windows Automation tests on runners that execute actual steps.
