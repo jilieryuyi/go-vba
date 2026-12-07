@@ -14755,3 +14755,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Actions runs `47746370434` (implementation), `47746387230` (test), and `47746414686` (status documentation) completed with failure; the first run's Linux Go 1.23 and Windows native Automation jobs were both marked failed.
 - Job-log retrieval remains unavailable from GitHub (the workflow-log endpoint has returned missing-blob errors in this session), so the failing step and whether compilation/tests started cannot be established.
 - Do not treat the new snapshot test as passing until a usable CI log or local test run is available.
+
+
+## 2026-12-07 continuation — With stack snapshot consistency
+
+- Added `cloneWithReceiverStack` as the single snapshot path for mutable Variant payloads in suspended With contexts.
+- Replaced shallow With-stack copies in error-continuation capture, resumed continuation capture, GoSub handler frame transfer, procedure recovery-state cloning, and With-context restoration.
+- This preserves the existing `Variant.Clone` contract: arrays/UDTs get detached storage while Host object identity remains unchanged. It deliberately does not introduce COM AddRef ownership into recovery snapshots.
+- Commit: `2dae4b83`.
+- CI status pending; no local Go test execution was available.
