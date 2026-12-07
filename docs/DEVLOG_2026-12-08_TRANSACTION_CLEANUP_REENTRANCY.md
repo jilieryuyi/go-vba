@@ -47,3 +47,17 @@ Verification remains pending; no gofmt, focused tests, race, vet, or Windows exe
 ## CI observation
 
 Push workflow for `4493c53f` (run `47906894836`) completed with failure. Both Go 1.23 jobs have no step summaries and no job log URLs. This does not reveal whether a runner executed source commands. The regression tests remain unverified; do not infer either source failure or success.
+
+
+## StageBatch atomicity and cleanup ordering regressions
+
+Added two more focused tests in `internal/runtime/automation_owned_reference_transaction_cleanup_test.go`:
+
+- `TestAutomationOwnedReferenceTransactionStageBatchReleasesReplacedOwnersInReverseCellOrder`: replaces two staged owners in one batch and asserts old owners are released in reverse stable cell order (B, then A).
+- `TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic`: supplies a type-incompatible replacement and verifies the existing staged set remains unchanged while already-cloned candidates are cleaned up.
+
+Commits:
+- `8b8f5772` — deterministic reverse cleanup order.
+- `648e6802` — failed batch validation remains atomic.
+
+These are regression additions only; no runtime behavior change was made. Tests and formatting remain unexecuted.
