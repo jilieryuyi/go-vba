@@ -2668,7 +2668,7 @@ func (o *classInstance) beginWithEventsCallback(key string, generation uint64) b
 	}
 	o.eventMu.Lock()
 	defer o.eventMu.Unlock()
-	if o.eventClosed || o.disposed || o.withEventsGeneration[key] != generation {
+	if o.eventClosed || o.withEventsGeneration[key] != generation {
 		return false
 	}
 	o.activeEventCallbacks++
