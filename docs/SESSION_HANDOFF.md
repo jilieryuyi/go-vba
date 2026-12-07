@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Rollback Release panic containment
+
+- Immediate rollback of acquired references in `CloneOwnedAutomationValue` now calls `runAutomationResourceCleanup`, so provider Release panics become retryable cleanup errors rather than escaping the rollback loop.
+- The malformed partial-clone cleanup path uses the same panic boundary.
+- Added `TestCloneOwnedAutomationValueRetainsRollbackReleasePanicForRetry`; it verifies both the original clone panic and Release panic remain discoverable, then checks retry and idempotence.
+- Commits: production `863d1d81`; regression fixture/test `14219c7d`, `404d4e1f`, `5462ce8b`, `e8ccd66c`; devlog `5ae209a2`.
+- No local Go execution. CI still needs to be checked; do not claim tests passed.
+- Next: inspect rollback ordering when several acquired references panic during Release, and verify all callbacks are attempted and each pending obligation remains independently retryable; then focus on CI runner diagnosis.
+
+---
+
 ## 2026-12-08 continuation — Automation clone panic rollback
 
 - Production change: `CloneOwnedAutomationValue` now catches panics from provider-supplied recursive clone calls, turns them into clone errors, and executes the normal reverse-acquisition rollback. Error-valued panic causes remain discoverable via `errors.Is`.
