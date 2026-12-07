@@ -61,7 +61,10 @@ func ResolveNativeAutomationEventInterfaces(ctx context.Context, library *typeli
 				member.FunctionFlags&typelib.FuncFlagRestricted != 0 { continue }
 			if !member.HasDISPID { return nil, fmt.Errorf("source event %q.%q has no DISPID", identity.Name, member.Name) }
 			event := NativeAutomationEventMember{Name: member.Name, DISPID: member.DISPID}
-			for index, parameter := range member.Parameters {
+			for _, parameter := range member.Parameters {
+				// LCID and retval parameters are ABI metadata, not arguments in the
+				// IDispatch Invoke DISPPARAMS frame.
+				if parameter.IsLCID || parameter.IsRetval { continue }
 				direction := parameter.Direction
 				if direction == "" {
 					switch {
@@ -78,7 +81,7 @@ func ResolveNativeAutomationEventInterfaces(ctx context.Context, library *typeli
 					if err != nil { return nil, fmt.Errorf("source event %q parameter %q default: %w", member.Name, parameter.Name, err) }
 				}
 				event.Parameters = append(event.Parameters, NativeAutomationEventParameter{
-					Name: parameter.Name, DISPID: int32(index), Direction: string(direction),
+					Name: parameter.Name, DISPID: int32(len(event.Parameters)), Direction: string(direction),
 					Optional: optional, ParameterType: parameter.Type,
 					HasDefault: hasDefault, Default: defaultValue,
 				})
