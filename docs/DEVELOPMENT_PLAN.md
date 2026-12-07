@@ -4701,3 +4701,10 @@ Safety boundary: only a contiguous, structurally valid prefix at a recognized ol
 - [x] Use the resolved WAL path for adapter-level registry read/modify/write locking.
 - [x] Add low-level and adapter tests for real-path versus symlink-path lock identity.
 - [ ] Execute symlink alias and WAL compaction suites on Linux and Windows; retain the destructive compact-checkpoint gate until successful execution.
+
+
+## 2026-12-07 continuation — validate semantic content of partial initial overlap
+
+- [x] Validate every complete frame in a sequence-one partial overlap before discarding it as a compact-truncate residue.
+- [x] Add regression coverage for checksum-valid but transition-invalid partial history.
+- [ ] Execute the compact recovery regression and full WAL suite on supported Linux and Windows runners.
