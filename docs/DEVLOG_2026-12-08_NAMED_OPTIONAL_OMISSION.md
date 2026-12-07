@@ -15,3 +15,5 @@ The existing shared argument planner already maps named arguments case-insensiti
 ## Verification
 
 Commits are recorded. Do not infer passing tests from source inspection; CI runner execution remains the required verification.
+
+- An additional integration regression verifies that an explicit named argument expression still runs once and is evaluated before omitted Optional slots are initialized.
