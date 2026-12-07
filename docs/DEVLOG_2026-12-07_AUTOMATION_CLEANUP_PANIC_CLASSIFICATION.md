@@ -50,3 +50,10 @@ Added a deferred close-request flag. Calls arriving during cleanup still return 
 ### Re-entrant Close versus concurrent Close distinction
 
 Refined the deferred-close handoff to avoid turning a same-call-stack Release callback re-entry into an immediate recursive retry. A Close arriving while `RetryPendingCleanup` is running and the owner remains active is deferred and drained after the pending cleanup callback returns. A Close re-entering an already-started owner Close (the owner is already marked closed) remains a non-blocking no-op, preserving the existing retry-on-next-explicit-Close contract when Release fails. This distinction is covered by the existing re-entrant cleanup regression plus the new concurrent pending-retry regression.
+
+
+### Owned reference Write/Close late-cleanup race
+
+Fixed a teardown race in `AutomationOwnedReferenceCell.Write`. Write publishes the replacement before releasing the superseded owner outside the cell mutex. A concurrent Close could therefore drain the pending queue and return before the old owner's Release callback failed and enqueued its cleanup obligation. Write now checks whether the cell has closed after retaining that failed owner; if teardown has already completed its first drain, Write immediately invokes the serialized RetryCleanup path so the late obligation is not stranded. The Write still reports the original cleanup failure even if the immediate retry succeeds, because publication succeeded but the first release attempt did fail.
+
+Added a deterministic regression test that blocks the old owner's Release callback, closes the cell while that callback is in flight, then makes the first Release attempt fail. It verifies the late obligation is retried and both pending queues are empty when the race completes.
