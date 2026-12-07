@@ -5590,3 +5590,20 @@ Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_ERR_SOURCE
 - [ ] Windows/amd64 integration matrix passes.
 
 Tests committed in `internal/interpreter/err_object_test.go`; execution pending.
+
+
+---
+
+## P10-ER-07 — Preserve Err.Erl across procedure boundaries (2026-12-08)
+
+Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_ERR_ERL_NESTED_PROCEDURE_PROPAGATION.md).
+
+- [x] Raise on numbered line 100 in a nested callee.
+- [x] Catch in caller invoked from numbered line 200.
+- [x] Assert caller observes Err.Erl=100 and Err.Number=741.
+- [x] Assert procedure activation state restoration.
+- [ ] Focused Go 1.23 test passes.
+- [ ] Full tests, race detector, and vet pass.
+- [ ] Windows/amd64 integration matrix passes.
+
+Test committed; execution pending.
