@@ -21,3 +21,14 @@ Expected observable state:
 ## Verification
 
 Commit: `a8119320`. No Actions run was returned for this commit at the time of this update. The regression is committed but not yet executed by a Go runner. Do not claim gofmt, compilation, focused tests, full tests, race, vet, or Windows native Automation passed.
+
+
+## Additional coverage: For Each ByRef writeback inside GoSub
+
+Added internal/interpreter/gosub_foreach_writeback_resume_test.go with TestResumeRetriesForEachWritebackInsideGoSub (commit 7e9d7b72).
+
+The GoSub target owns a For Each loop whose Host-backed control variable rejects its first writeback. The procedure-level handler performs bare Resume. Assertions verify that the same yielded value is retried, the loop then consumes the remaining element, and the suspended GoSub Return address is neither lost nor consumed twice.
+
+Expected state: write attempts [2, 2, 3], worker visits 2, worker total 5, worker tail 1, handler count 1, post-GoSub count 1, and no residual procedure/Resume/GoSub frames.
+
+This is committed regression coverage only; no successful Go runner or formatting result is available yet.
