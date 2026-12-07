@@ -386,7 +386,6 @@ func TestAutomationReferenceCallbacksContainPanics(t *testing.T) {
 	})
 
 	t.Run("panic nil is detected", func(t *testing.T) {
-		reference := &panickingAutomationReference{}
 		// Use a dedicated implementation because a nil marker cannot distinguish
 		// an intentionally configured panic from the zero-value test fixture.
 		panics := &nilPanicAutomationReference{}
@@ -395,7 +394,6 @@ func TestAutomationReferenceCallbacksContainPanics(t *testing.T) {
 		if !errors.As(err, &panicErr) || panicErr.Operation != "AutomationReference.Read" {
 			t.Fatalf("panic(nil) error = %#v; want typed callback panic", err)
 		}
-		_ = reference
 	})
 }
 
