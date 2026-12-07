@@ -373,9 +373,9 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		arguments = append(arguments, reference)
 	}
 
-	// StageBatch validates/clones the complete owned result set before
-	// replacing any staged value. Commit validates all captured versions
-	// before publishing any cell owner.
+	// Prepare both transaction families before publication. The coordinator
+	// validates every snapshot first, then publishes both cell families under
+	// one shared boundary; no family can commit while the other later conflicts.
 	if len(staged) > 0 {
 		cells := make([]*AutomationOwnedReferenceCell, 0, len(staged))
 		for cell := range staged { cells = append(cells, cell) }
@@ -388,51 +388,15 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		}
 		if err := tx.StageBatch(staged); err != nil {
 			rollbackErr := tx.Rollback()
-			// Every StageBatch error may carry deferred Release failures:
-			// validation/clone failures can fail while disposing newly cloned
-			// values without producing StageCleanupError. Keep the transaction
-			// reachable unconditionally; RetryCleanup is harmless when its
-			// pending queue is empty and is the only owner of these failures.
 			value.pendingByRefTransaction = tx
 			value.ownedByRefTransaction = nil
 			return errors.Join(fmt.Errorf("stage ByRef result batch: %w", err), rollbackErr)
 		}
-		if err := tx.Commit(); err != nil {
-			var cleanupErr *AutomationOwnedReferenceCommitCleanupError
-			if errors.As(err, &cleanupErr) {
-				// This typed outcome guarantees publication already happened.
-				// Remember that fact so retries never publish these owners twice.
-				for _, reference := range arguments {
-					if reference.ownedCell == nil { continue }
-					if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
-				}
-			}
-			// Commit also closes a transaction on version conflict. Retain it
-			// for cleanup retries and discard the active handle so a later Sync
-			// can create a fresh snapshot and retry the still-pending writeback.
-			value.pendingByRefTransaction = tx
-			value.ownedByRefTransaction = nil
-			if !errors.As(err, &cleanupErr) {
-				// A version conflict is terminal for this native invocation.
-				// Never take a fresh snapshot and replay a stale native result
-				// over a concurrent runtime write.
-				value.terminalByRefError = fmt.Errorf("commit ByRef result batch: %w", err)
-				return value.terminalByRefError
-			}
-			return fmt.Errorf("commit ByRef result batch: %w", err)
-		}
-		value.ownedByRefTransaction = nil
-		for _, reference := range arguments {
-			if reference.ownedCell == nil { continue }
-			if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
-		}
 	}
 
-	// Ordinary reference cells have their own platform-neutral atomic
-	// transaction. External AutomationReference implementations that do not
-	// expose a concrete cell retain the compatibility Write fallback.
 	ordinary := make(map[*AutomationReferenceCell]AutomationValue)
 	ordinaryReferences := make([]*NativeAutomationByRefArgument, 0)
+	externalReferences := make([]*NativeAutomationByRefArgument, 0)
 	for _, reference := range arguments {
 		if reference.ownedCell != nil { continue }
 		written := reference.pendingCellWritten
@@ -445,10 +409,7 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			ordinaryReferences = append(ordinaryReferences, reference)
 			continue
 		}
-		if err := reference.cell.Write(decoded); err != nil {
-			return fmt.Errorf("publish external ByRef cell VARTYPE %#x: %w", reference.base, err)
-		}
-		if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+		externalReferences = append(externalReferences, reference)
 	}
 	if len(ordinary) > 0 {
 		cells := make([]*AutomationReferenceCell, 0, len(ordinary))
@@ -461,23 +422,62 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			value.ordinaryByRefTransaction = tx
 		}
 		if err := tx.StageBatch(ordinary); err != nil {
+			_ = tx.Rollback()
 			value.ordinaryByRefTransaction = nil
-			return errors.Join(fmt.Errorf("stage ordinary ByRef result batch: %w", err), tx.Rollback())
+			if value.ownedByRefTransaction != nil {
+				ownedTx := value.ownedByRefTransaction
+				rollbackErr := ownedTx.Rollback()
+				value.pendingByRefTransaction = ownedTx
+				value.ownedByRefTransaction = nil
+				return errors.Join(fmt.Errorf("stage ordinary ByRef result batch: %w", err), rollbackErr)
+			}
+			return fmt.Errorf("stage ordinary ByRef result batch: %w", err)
 		}
-		if err := tx.Commit(); err != nil {
-			// Commit closes the ordinary transaction on a version conflict.
-			// Drop the unusable handle: pending decoded values remain attached
-			// to their ByRef arguments and the next Sync can take a fresh snapshot.
+	}
+
+	if value.ownedByRefTransaction != nil || value.ordinaryByRefTransaction != nil {
+		ownedTx, ordinaryTx := value.ownedByRefTransaction, value.ordinaryByRefTransaction
+		if err := commitAutomationByRefTransactions(ownedTx, ordinaryTx); err != nil {
+			var cleanupErr *AutomationOwnedReferenceCommitCleanupError
+			if errors.As(err, &cleanupErr) {
+				for _, reference := range arguments {
+					if reference.ownedCell == nil { continue }
+					if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+				}
+				value.pendingByRefTransaction = ownedTx
+				value.ownedByRefTransaction = nil
+				value.ordinaryByRefTransaction = nil
+				return fmt.Errorf("commit ByRef result batch cleanup: %w", err)
+			}
+			value.terminalByRefError = fmt.Errorf("commit ByRef result batch: %w", err)
+			if ownedTx != nil {
+				value.pendingByRefTransaction = ownedTx
+				value.ownedByRefTransaction = nil
+			}
 			value.ordinaryByRefTransaction = nil
-			// Ordinary-cell version conflicts are terminal for this Invoke:
-			// retrying with a fresh snapshot could overwrite a concurrent write.
-			value.terminalByRefError = fmt.Errorf("commit ordinary ByRef result batch: %w", err)
 			return value.terminalByRefError
 		}
+		value.ownedByRefTransaction = nil
 		value.ordinaryByRefTransaction = nil
+		for _, reference := range arguments {
+			if reference.ownedCell != nil {
+				if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+			}
+		}
 		for _, reference := range ordinaryReferences {
 			if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
 		}
+	}
+
+	// Custom AutomationReference implementations cannot join the in-process
+	// transaction. Their legacy callbacks run only after internal publication.
+	for _, reference := range externalReferences {
+		var decoded AutomationValue
+		if reference.base == AutomationVTDispatch { decoded = *reference.pendingDispatchValue } else { decoded = *reference.pendingValue }
+		if err := reference.cell.Write(decoded); err != nil {
+			return fmt.Errorf("publish external ByRef cell VARTYPE %#x: %w", reference.base, err)
+		}
+		if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
 	}
 
 	// Original caller storage is external code. It is deliberately invoked
