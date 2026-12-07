@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — RetryCleanupStatus concurrent-pass contract
+
+- Added `TestAutomationOwnedReferenceRetryCleanupStatusReportsConcurrentPass`.
+- The test blocks an active native-resource cleanup callback, invokes `RetryCleanupStatus` concurrently, and verifies the second caller returns promptly with `complete=false` rather than waiting or claiming the queue is drained.
+- After the active callback resumes, the owning pass must report `complete=true`, with no pending owner and the resource marked discharged.
+- Test commit: `e570fd7d6654f7ca61b6205866492fd0ee3df6da`.
+- Validation: no push-triggered workflow run was returned for this commit. Compilation, gofmt, focused/full tests, race, vet, and Windows native Automation remain unverified.
+- Next: add a deterministic reentrant-enqueue case for `RetryCleanupStatus`, then execute the cleanup/transaction regression group on Linux and Windows.
+
+---
+
 ## 2026-12-07 continuation — Commit post-publication cleanup re-enters terminal Stage
 
 - Added `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup` in `internal/runtime/automation_owned_reference_rejected_cleanup_test.go`.
