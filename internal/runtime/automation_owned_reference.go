@@ -958,6 +958,7 @@ func ownedValueMapValues(cells []*AutomationOwnedReferenceCell, owners map[*Auto
 		automationOwnedReferenceCommitMu.Unlock()
 		automationReferenceCommitMu.Unlock()
 		ordinary.closed = true
+		ordinary.state = AutomationByRefTransactionConflicted
 		owned.closed = true
 		owned.state = AutomationOwnedReferenceTransactionConflicted
 		owners := owned.detachPrivateOwnersLocked()
@@ -991,6 +992,7 @@ func ownedValueMapValues(cells []*AutomationOwnedReferenceCell, owners map[*Auto
 	automationReferenceCommitMu.Unlock()
 
 	ordinary.closed = true
+	ordinary.state = AutomationByRefTransactionCommitted
 	ordinary.staged = nil
 	ordinary.snapshots = nil
 	owned.closed = true
