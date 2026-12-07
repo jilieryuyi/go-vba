@@ -1225,3 +1225,51 @@ func TestNativeAutomationByRefCloseRetriesDispatchRelease(t *testing.T) {
 		t.Fatalf("IDispatch Release calls = %d, want 2", releases)
 	}
 }
+
+
+func TestNativeAutomationByRefBuilderRetainsFailedOwnedSnapshotCleanup(t *testing.T) {
+	source := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"byref-builder-cleanup-retry",
+		AutomationValue{VARTYPE: AutomationVTDispatch, Value: source},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor, err := AutomationOwnedByRefValue(cell, AutomationVTVariant)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Force native VARIANT construction to reject this non-native dispatch
+	// wrapper, then fail the temporary snapshot's Release as a second fault.
+	source.failClose = true
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationByRefArgument(descriptor, &scope); err == nil {
+		t.Fatal("builder accepted a non-native dispatch wrapper")
+	}
+	snapshot := source.lastClone
+	if snapshot == nil || snapshot.closed != 1 {
+		t.Fatalf("snapshot Release attempts = %v, want one failed attempt", snapshot)
+	}
+	if len(cell.pending) != 1 {
+		t.Fatalf("cell retained owners = %d, want one retryable snapshot owner", len(cell.pending))
+	}
+
+	snapshot.failClose = false
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("retry retained snapshot cleanup: %v", err)
+	}
+	if snapshot.closed != 2 {
+		t.Fatalf("snapshot Release attempts after retry = %d, want 2", snapshot.closed)
+	}
+	if len(cell.pending) != 0 {
+		t.Fatalf("pending owners after retry = %d, want 0", len(cell.pending))
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source cell: %v", err)
+	}
+	if source.closed != 1 {
+		t.Fatalf("source wrapper Release attempts = %d, want 1", source.closed)
+	}
+}
