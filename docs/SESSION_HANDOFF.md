@@ -1,3 +1,11 @@
+## Latest CI observation — 2026-12-08 successful-copy cleanup ordering
+
+- Latest main head `9b61dba31cf6cf364fd188c309fd78776ded591e` triggered Actions run `47885328640`.
+- Both Go 1.23 jobs failed before execution: `runner_id: 0`, empty runner name, no steps, and completion within two seconds. No source-level test result is available.
+- The successful GetElement copy cleanup ordering fix and regression test are committed but unexecuted.
+
+---
+
 ## 2026-12-08 continuation — successful GetElement copy cleanup ordering
 
 - Fixed a second lifetime hole in `ElementWithScope`: after a successful `SafeArrayGetElement`, `releaseRead` could complete a reentrant parent `Close` and return a `SafeArrayDestroy` error before the temporary copied VARIANT had been registered for cleanup. The copy could then be abandoned.
