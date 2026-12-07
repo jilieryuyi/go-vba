@@ -15695,3 +15695,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: test `c9b7d3a9`, assertion refinement `5b36e350`, plan `caa89748`, handoff `1dbdba74`.
 - No local Go command was run. Compilation and test execution remain unverified until an Actions runner executes actual steps.
 - Cumulative plan snapshot: **1360 / 2197** completed (**61.90%**). This is checklist completion only, not VBA/Office compatibility.
+
+
+## 2026-12-08 continuation — Mixed cleanup failures across sibling branches
+
+- Added `TestCloneOwnedObjectReferencesRollsBackSiblingBranchesWithMixedReleaseFailures`.
+- The regression builds an outer UDT with two Array sibling records. Alpha and Beta are acquired in the first traversal portion; Gamma is acquired in the second sibling before Omega panics during Retain. Rollback then encounters three distinct cleanup failures: Gamma panics on Release, while Beta and Alpha return ordinary errors.
+- The test checks original Retain/Release panic discoverability, reverse acquisition cleanup order, pending cleanup retry, and idempotence.
+- Commits: test `81b579a0`, plan `73bb325c`, handoff `8ba1b319`.
+- No local Go execution. Compilation and tests remain unverified pending actual Actions logs.
+- Cumulative plan snapshot: **1361 / 2198** completed (**61.92%**). This is checklist completion only, not VBA/Office compatibility.
