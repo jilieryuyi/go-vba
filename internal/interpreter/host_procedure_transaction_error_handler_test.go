@@ -489,3 +489,108 @@ func TestHostTransactionCommitsAfterResumeRetriesOnlyFailingStatement(t *testing
 		t.Fatal("error handler remained active after successful Resume retry")
 	}
 }
+
+
+func TestHostTransactionCommitsAfterResumeNextSkipsOnlyFailingStatement(t *testing.T) {
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionResumeNext",
+		"On Error GoTo Handler\n"+
+			"value = value + 1\n"+
+			"quotient = 10 / divisor\n"+
+			"afterFailure = 7\n"+
+			"GoTo Done\n"+
+			"Handler:\n"+
+			"Resume Next\n"+
+			"Done:",
+	)
+	for name, initial := range map[string]runtime.Variant{
+		"divisor": runtime.Long(0),
+		"quotient": runtime.Long(0),
+		"afterFailure": runtime.Long(0),
+	} {
+		if err := evaluation.DeclareVariable(name, initial); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionResumeNext",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("Resume Next should skip the failed division and continue: %v", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+		t.Fatalf("Host value = %d, want 11; completed ByRef mutation must not repeat", got)
+	}
+	after, err := evaluation.Resolve("afterFailure")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := after.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("afterFailure = %v, %v; want 7 after Resume Next", after, valueErr)
+	}
+	quotient, err := evaluation.Resolve("quotient")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := quotient.Int64(); valueErr != nil || got != 0 {
+		t.Fatalf("quotient = %v, %v; failed statement must remain unexecuted", quotient, valueErr)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if evaluation.resumeState.handlerActive {
+		t.Fatal("error handler remained active after Resume Next")
+	}
+}
+
+func TestHostTransactionCommitsAfterResumeLabelTransfer(t *testing.T) {
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionResumeLabel",
+		"On Error GoTo Handler\n"+
+			"value = value + 1\n"+
+			"missingInCallee = 42\n"+
+			"GoTo Done\n"+
+			"Handler:\n"+
+			"Resume Recovery\n"+
+			"Recovery:\n"+
+			"recovered = 9\n"+
+			"Done:",
+	)
+	if err := evaluation.DeclareVariable("recovered", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionResumeLabel",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("Resume label should transfer control and allow Host Commit: %v", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+		t.Fatalf("Host value = %d, want 11 after label recovery", got)
+	}
+	recovered, err := evaluation.Resolve("recovered")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := recovered.Int64(); valueErr != nil || got != 9 {
+		t.Fatalf("recovered = %v, %v; want 9 at Resume label target", recovered, valueErr)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if evaluation.resumeState.handlerActive {
+		t.Fatal("error handler remained active after Resume label")
+	}
+}
