@@ -14,3 +14,10 @@ The plan's task-checkbox count after these additions is 1,190 completed / 1,943 
 Added `ErrAutomationResourceCleanupPanicked` and regression coverage proving error-valued panic causes remain discoverable, non-error panic payloads remain diagnosable, and failed cleanup remains retryable. See [the implementation devlog](DEVLOG_2026-12-07_AUTOMATION_CLEANUP_PANIC_CLASSIFICATION.md).
 
 The implementation and tests are committed. Do not mark this item validated until the corresponding GitHub Actions run executes test steps; the previously observed Linux and Windows jobs failed before runner allocation.
+
+
+### Dependency-aware cleanup panic retry — follow-up
+
+Added a regression covering a prerequisite cleanup panic followed by a successful retry. The dependent resource must remain pending during the failed pass and execute only after the prerequisite succeeds. Both the panic category and original panic cause are asserted with `errors.Is`. See `internal/runtime/automation_resources_panic_dependency_retry_test.go` and the expanded cleanup-panic devlog.
+
+Validation remains pending: GitHub Actions jobs observed for the previous commits failed before runner allocation (runner ID 0, zero steps). The new commits must be evaluated by a successfully allocated CI runner before this change is marked green.
