@@ -28,6 +28,21 @@ func (c *EvaluationContext) retainPendingHostLeaseCleanup(release func() error) 
 	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, release)
 }
 
+// RetainHostArgumentTransactionCleanup transfers a retryable rejected-Begin
+// cleanup obligation to this context. The callback is queued for Close; it is
+// never invoked inline. A context that has completed teardown, or is currently
+// executing Close, refuses the transfer so the caller keeps ownership.
+func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() error) error {
+	if c == nil || cleanup == nil {
+		return fmt.Errorf("%w: context and cleanup callback are required", ErrEvaluationContextClosed)
+	}
+	if c.closed || c.closeActive {
+		return ErrEvaluationContextClosed
+	}
+	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, cleanup)
+	return nil
+}
+
 func retryHostLeaseCleanup(release func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -93,6 +108,21 @@ func (c *EvaluationContext) Close() error {
 		}
 	}
 	c.pendingHostLeaseCleanup = pendingHostLeases
+
+	// Rejected idempotent Begin handles own adapter-side resources even though
+	// the response was not accepted. Retry these before dependent context
+	// resources, retaining every failed callback for the next Close attempt.
+	pendingTransactions := c.pendingTransactionCleanup[:0]
+	for _, cleanup := range c.pendingTransactionCleanup {
+		if cleanup == nil {
+			continue
+		}
+		if err := retryHostLeaseCleanup(cleanup); err != nil {
+			pendingTransactions = append(pendingTransactions, cleanup)
+			result = errors.Join(result, fmt.Errorf("retry rejected Host transaction cleanup: %w", err))
+		}
+	}
+	c.pendingTransactionCleanup = pendingTransactions
 
 	// Snapshot the registry before invoking user code. Class_Terminate may
 	// explicitly release another instance, which mutates the live registry;
@@ -256,6 +286,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingCloneCleanup = nil
 	c.pendingLValueCleanup = nil
 	c.pendingHostLeaseCleanup = nil
+	c.pendingTransactionCleanup = nil
 	c.modules = make(map[string]*moduleRuntime)
 	c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
 	c.openFiles = make(map[int]*vbaOpenFile)
