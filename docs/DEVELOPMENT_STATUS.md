@@ -15526,3 +15526,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Limitations: CARRAY bound values are not yet represented; referenced alias graph expansion and richer structured type nodes remain future work; complex VARIANT defaults and live Windows fixture remain outstanding.
 - Code commits: `2a5a3ff7`, `adc89960`, `965c46a7`, `45886825`, `140dc1f2`, `9ce87ea8`, `2a0ddc1d`, `effda228`, `33fe1dba`, `b0dbadde`; devlog: `4d53fb37`.
 - Native Windows build/test execution is still unverified; CI diagnostics have not been available.
+
+
+## 2026-12-07 follow-up — descriptor safety and CI diagnosis
+
+- Corrected ARRAYDESC's flexible-bound ABI layout: the first SAFEARRAYBOUND follows the 16-byte TYPEDESC and 16-bit dimension count with 2-byte alignment padding; x64 structure size is asserted as 32 bytes.
+- Treated HREFTYPE as an opaque token (rather than assuming zero is a null pointer), avoided reading unused flexible-array bounds, and release any partial ITypeLib reference returned alongside a failed GetContainingTypeLib HRESULT.
+- GitHub Actions check runs for commit `c76f9d1b` report both jobs failed in approximately three seconds, with empty step lists, `runner_id=0`, and no job logs. This indicates the jobs did not reach runner execution; it is not evidence of a Go compile/test failure. The Windows build remains unverified.
