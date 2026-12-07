@@ -14764,3 +14764,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This preserves the existing `Variant.Clone` contract: arrays/UDTs get detached storage while Host object identity remains unchanged. It deliberately does not introduce COM AddRef ownership into recovery snapshots.
 - Commit: `2dae4b83`.
 - CI status pending; no local Go test execution was available.
+
+
+
+### CI follow-up — With stack snapshot consistency
+
+- Actions runs `47746676532` (runtime change) and `47746724045` (status documentation) completed as failed.
+- Both Linux Go 1.23 and Windows native Automation jobs returned empty step lists; the Jobs API did not expose any executed steps. This is consistent with the runner/startup failure pattern observed in earlier runs, not evidence that the new Go code compiled or failed tests.
+- No local Go toolchain/repository checkout was available. Formatting, compilation, tests, race, vet, and Windows Automation remain unverified.
