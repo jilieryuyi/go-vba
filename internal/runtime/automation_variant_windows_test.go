@@ -836,12 +836,21 @@ func TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose(t *testin
 	<-entered
 	closeDone := make(chan error, 1)
 	go func() { closeDone <- scope.Close() }()
+	var concurrentCloseErr error
+	select {
+	case concurrentCloseErr = <-closeDone:
+		if !errors.Is(concurrentCloseErr, ErrAutomationResourceCleanupInProgress) {
+			t.Fatalf("concurrent scope.Close error = %v, want cleanup-in-progress", concurrentCloseErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("concurrent scope.Close blocked behind reentrant native cleanup")
+	}
 	close(release)
 	if err := <-clearDone; err != nil {
 		t.Fatalf("direct buffer.Clear: %v", err)
 	}
-	if err := <-closeDone; err != nil {
-		t.Fatalf("scope.Close: %v", err)
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope.Close retry after active Clear: %v", err)
 	}
 	clearCallsMu.Lock()
 	gotCalls := clearCalls
