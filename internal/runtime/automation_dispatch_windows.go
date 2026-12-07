@@ -27,6 +27,7 @@ type NativeAutomationDispatchParameters struct {
 	pendingByRefTransaction *AutomationOwnedReferenceTransaction
 	ownedByRefTransaction *AutomationOwnedReferenceTransaction
 	ordinaryByRefTransaction *AutomationReferenceTransaction
+	terminalByRefError error
 }
 
 func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *AutomationResourceScope) (*NativeAutomationDispatchParameters, error) {
@@ -333,6 +334,9 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		value.pendingByRefTransaction = nil
 		value.ownedByRefTransaction = nil
 	}
+	if value.terminalByRefError != nil {
+		return value.terminalByRefError
+	}
 	seen := make(map[*NativeAutomationByRefArgument]struct{}, len(value.byReferences))
 	arguments := make([]*NativeAutomationByRefArgument, 0, len(value.byReferences))
 	staged := make(map[*AutomationOwnedReferenceCell]AutomationValue)
@@ -408,6 +412,13 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			// can create a fresh snapshot and retry the still-pending writeback.
 			value.pendingByRefTransaction = tx
 			value.ownedByRefTransaction = nil
+			if !errors.As(err, &cleanupErr) {
+				// A version conflict is terminal for this native invocation.
+				// Never take a fresh snapshot and replay a stale native result
+				// over a concurrent runtime write.
+				value.terminalByRefError = fmt.Errorf("commit ByRef result batch: %w", err)
+				return value.terminalByRefError
+			}
 			return fmt.Errorf("commit ByRef result batch: %w", err)
 		}
 		value.ownedByRefTransaction = nil
@@ -458,7 +469,10 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			// Drop the unusable handle: pending decoded values remain attached
 			// to their ByRef arguments and the next Sync can take a fresh snapshot.
 			value.ordinaryByRefTransaction = nil
-			return fmt.Errorf("commit ordinary ByRef result batch: %w", err)
+			// Ordinary-cell version conflicts are terminal for this Invoke:
+			// retrying with a fresh snapshot could overwrite a concurrent write.
+			value.terminalByRefError = fmt.Errorf("commit ordinary ByRef result batch: %w", err)
+			return value.terminalByRefError
 		}
 		value.ordinaryByRefTransaction = nil
 		for _, reference := range ordinaryReferences {
