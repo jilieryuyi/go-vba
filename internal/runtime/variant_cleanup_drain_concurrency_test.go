@@ -4,6 +4,7 @@ import (
 	"errors"
 	"sync"
 	"sync/atomic"
+	"strings"
 	"testing"
 	"time"
 )
@@ -227,5 +228,78 @@ func TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain(t *testing.T)
 	state.mu.Unlock()
 	if pending != 0 || draining {
 		t.Fatalf("final cleanup state: pending=%d draining=%t, want 0/false", pending, draining)
+	}
+}
+
+func TestVariantCleanupDrainRetainsOnlyPanickingLeafForRetry(t *testing.T) {
+	state := &objectReferenceCleanupState{}
+	panicValue := errors.New("native Release panic")
+	var orderMu sync.Mutex
+	var order []string
+	first := &cleanupReentrantOwner{
+		onClose: func() error {
+			orderMu.Lock()
+			order = append(order, "first")
+			orderMu.Unlock()
+			panic(panicValue)
+		},
+	}
+	second := &cleanupReentrantOwner{
+		onClose: func() error {
+			orderMu.Lock()
+			order = append(order, "second")
+			orderMu.Unlock()
+			return nil
+		},
+	}
+	firstOwned, err := CloneOwnedObjectReferences(ObjectValue(first))
+	if err != nil {
+		t.Fatalf("clone first reference: %v", err)
+	}
+	secondOwned, err := CloneOwnedObjectReferences(ObjectValue(second))
+	if err != nil {
+		t.Fatalf("clone second reference: %v", err)
+	}
+	state.retain(firstOwned)
+	state.retain(secondOwned)
+
+	err = state.drainForClose()
+	if err == nil || !strings.Contains(err.Error(), panicValue.Error()) {
+		t.Fatalf("first drain error = %v, want wrapped Release panic", err)
+	}
+	if got := first.closes.Load(); got != 1 {
+		t.Fatalf("first lease Close count after panic = %d, want 1", got)
+	}
+	if got := second.closes.Load(); got != 1 {
+		t.Fatalf("second lease Close count = %d, want 1", got)
+	}
+	state.mu.Lock()
+	pending, draining := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pending != 1 || draining {
+		t.Fatalf("state after panic: pending=%d draining=%t, want 1/false", pending, draining)
+	}
+
+	first.onClose = nil
+	if err := state.drainForClose(); err != nil {
+		t.Fatalf("retry after panic: %v", err)
+	}
+	if got := first.closes.Load(); got != 2 {
+		t.Fatalf("first lease Close count after retry = %d, want 2", got)
+	}
+	if got := second.closes.Load(); got != 1 {
+		t.Fatalf("second lease Close count after retry = %d, want 1 (no duplicate release)", got)
+	}
+	orderMu.Lock()
+	gotOrder := append([]string(nil), order...)
+	orderMu.Unlock()
+	if len(gotOrder) != 2 || gotOrder[0] != "second" || gotOrder[1] != "first" {
+		t.Fatalf("Release order = %v, want [second first]", gotOrder)
+	}
+	state.mu.Lock()
+	pending, draining = len(state.pending), state.draining
+	state.mu.Unlock()
+	if pending != 0 || draining {
+		t.Fatalf("final state: pending=%d draining=%t, want 0/false", pending, draining)
 	}
 }
