@@ -372,3 +372,69 @@ func TestHostTransactionCallerHandlerReceivesErrorRaisedInsideCalleeHandler(t *t
 		t.Errorf("capturedDescription = %q, %v; want non-empty error description", got, valueErr)
 	}
 }
+
+
+func TestHostTransactionRollsBackWhenNestedCalleeHandlerErrorIsUnhandled(t *testing.T) {
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostNestedHandlerFailureUnhandled",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("CalleeWithFailingHandler", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil,
+				"On Error GoTo Handler\n"+
+					"value = value + 1\n"+
+					"missingInCallee = 42\n"+
+					"GoTo Done\n"+
+					"Handler:\n"+
+					"missingInsideHandler = 99\n"+
+					"Resume Next\n"+
+					"Done:"),
+			procedure("CallerWithoutHandler", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "CalleeWithFailingHandler value\nafterCall = 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := evaluation.DeclareVariable("afterCall", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostNestedHandlerFailureUnhandled",
+		"CallerWithoutHandler",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("invocation succeeded although the callee's active error handler raised an unhandled second error")
+	}
+	if !errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("invocation error = %v, want propagated ErrUnknownIdentifier", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Fatalf("Host value = %d, want original value 10 after rollback", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 ||
+		coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	afterCall, resolveErr := evaluation.Resolve("afterCall")
+	if resolveErr != nil {
+		t.Fatal(resolveErr)
+	}
+	if got, valueErr := afterCall.Int64(); valueErr != nil || got != 0 {
+		t.Errorf("afterCall = %v, %v; want 0 because caller did not resume", afterCall, valueErr)
+	}
+}
