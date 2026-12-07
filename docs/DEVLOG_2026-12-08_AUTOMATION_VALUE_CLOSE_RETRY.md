@@ -35,3 +35,13 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added `TestCloseOwnedAutomationValueHandlesCyclicArrayPayload`, which deliberately supplies a malformed self-referential nested Variant and verifies the owned COM wrapper is released exactly once. This teardown path intentionally remains defensive and does not require `Validate` to succeed first.
 - Production commit: `486d508c4183355bc909dd18c9cfe5233fda0a9b`; regression commit: `588435e676f157aab75c8536d4b4e2b77947fe67`.
 
+
+## Follow-up — iterative cycle-safe traversal (verified in source)
+
+- The authoritative cleanup walker lives in `internal/runtime/automation_owned_value.go` (not `automation_value.go`). Replaced its recursive descent with an explicit work stack.
+- Track `[]AutomationValue` slice backing-view identity by pointer, length, and capacity to stop self-referential nested Variant payloads and avoid registering the same view twice.
+- Reverse-push array elements so the stack visits them left-to-right; resource registration order therefore remains stable and the scope still releases in reverse order.
+- The existing regression `TestCloseOwnedAutomationValueHandlesCyclicArrayPayload` covers a malformed self-referential nested Variant and asserts its owned object is released exactly once.
+- Production commit: `5fca88ce5303a615f561e9b602e73bcef5d2d4e3`.
+- Important correction: earlier notes referred to commit `486d508c` as the iterative implementation, but that commit did not modify the authoritative walker. `5fca88ce` is the actual production change.
+- No local Go execution; compile, gofmt, focused/full tests, race, vet, and Windows Automation remain unverified.
