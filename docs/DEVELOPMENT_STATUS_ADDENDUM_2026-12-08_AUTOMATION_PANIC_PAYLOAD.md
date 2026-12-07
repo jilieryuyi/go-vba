@@ -49,3 +49,15 @@ Commits: 3403672397df0f3e0ab7cdb943fe78890617253d, 9a9123b760cf94d2d24341fd52175
 - Latest push run 47870002778 initially failed with runner_id=0 and no steps for both Linux and Windows jobs.
 - Failed jobs were re-run (attempt 2); the retry is currently queued. No test result is available yet.
 - Do not mark the runtime validation checklist complete until the retry allocates runners and publishes actual step logs.
+
+## Follow-up — Windows native callback panic boundary
+
+- [x] Added NativeAutomationCallbackPanicError with operation context, original panic payload, and error unwrapping.
+- [x] Centralized completion-flag panic detection in runNativeAutomationCallback; this detects panic(nil) under legacy GODEBUG=panicnil=1.
+- [x] Updated MTA/STA resource scopes and apartment task execution to use the shared boundary while always closing registered resources.
+- [x] Updated FindConnectionPoint, Advise, and Unadvise native call wrappers to preserve typed panic causes.
+- [x] Preserved Advise cookies and retryable subscription ownership when the native callback panics after writing the cookie.
+- [x] Added Windows regressions for panic(nil), Advise cookie retention, Unadvise retry, and STA scope cleanup after panic.
+- [ ] Run gofmt, Linux tests/race/vet, and Windows native tests. CI runner allocation remains the outstanding validation dependency.
+
+Commits: 258bdda094a630354a6586bcbfae852f72045c59, 9310faf337b01a3c8c207acc9f9550afd83214f5, 0e78fb2696511576450f66da155ea6713d36fcab, 22540907087ccc147d899f8536ef4bbb8c414f2e, 4064b938a91f2ce133f0b9afcfbe00316a5a2f53, 631ebedddb0175d162865fbe62e2dd7d8c3bd0c1.
