@@ -99,3 +99,7 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Added a regression test proving the default call does not truncate WAL or alter full-history `Entries()`.
 - Expanded recovery tests to cover initial sequence-one overlap and a post-baseline append tail after reopen.
 - The latest Actions run still has no allocated runners; keep the gate closed until Linux and Windows actually execute and pass the recovery suite.
+
+
+- Added further integration coverage for the initial full sequence-one overlap and for replaying an appended tail after reopening a compact snapshot. Fixed the first/repeated compact test setup to explicitly enable the internal test-only gate.
+- Latest Actions run `47722204826` for commit `7c8ede4a` failed before executing any steps: Linux and Windows both reported `runner_id=0`, `steps=[]`. No Go tests ran.
