@@ -5138,3 +5138,13 @@ Acceptance: resource rollback is globally LIFO across all visited nested branche
 - [ ] Run focused Automation value/owned-reference tests, full Go suite, race detector, vet, and Windows Automation on a functioning runner.
 
 Acceptance: a panic from a provider must not bypass rollback of references already acquired by the traversal or leave a Begin-time snapshot pin active; original error-valued panic cause remains discoverable.
+
+
+## 2026-12-08 continuation — Rollback Release panic containment
+
+- [x] Route immediate rollback `Close` calls for acquired Automation references through the resource cleanup panic boundary.
+- [x] Route malformed partial-clone cleanup through the same panic boundary so one provider panic cannot bypass the enclosing clone rollback.
+- [x] Add a regression where a later clone panics and an earlier reference's rollback Release also panics; assert both panic causes remain inspectable and the Release is retryable.
+- [ ] Run focused Automation clone tests, full Go suite, race detector, vet, and Windows native Automation on a functioning runner.
+
+Acceptance: a Release panic during rollback is represented as a cleanup error, does not escape or interrupt rollback of remaining references, and remains retryable without losing the original clone failure.
