@@ -104,26 +104,26 @@ func TestNativeAutomationEventSinkConcurrentAddRefReleaseKeepsBaseReference(t *t
 	const workers = 16
 	const iterations = 500
 	var group sync.WaitGroup
-	errors := make(chan error, workers)
+	errCh := make(chan error, workers)
 	for i := 0; i < workers; i++ {
 		group.Add(1)
 		go func() {
 			defer group.Done()
 			for j := 0; j < iterations; j++ {
 				if nativeEventAddRef(pointer) == 0 {
-					errors <- errors.New("AddRef failed while base reference was alive")
+					errCh <- errors.New("AddRef failed while base reference was alive")
 					return
 				}
 				if nativeEventRelease(pointer) == 0 {
-					errors <- errors.New("temporary Release unexpectedly destroyed base reference")
+					errCh <- errors.New("temporary Release unexpectedly destroyed base reference")
 					return
 				}
 			}
 		}()
 	}
 	group.Wait()
-	close(errors)
-	for err := range errors { t.Error(err) }
+	close(errCh)
+	for err := range errCh { t.Error(err) }
 	state := nativeEventState(pointer)
 	if state == nil { t.Fatal("base reference disappeared during concurrent AddRef/Release") }
 	if got := state.refs.Load(); got != 1 { t.Fatalf("reference count=%d want=1", got) }
