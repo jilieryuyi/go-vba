@@ -4845,3 +4845,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The reopened handle correctly reports historical enumeration unavailable after loading Snapshot V2, while CurrentRecords returns the recovered operation state.
 - Commit: 97789d8d.
 - CI/local Go validation is pending; no gofmt, compilation, unit-test, race, or vet success is claimed.
+
+## 2026-12-07 continuation — mixed concurrent append and compact checkpoint
+
+- Added a mixed-concurrency regression using two independently opened WAL handles. Two writers append 12 unique Prepared operations each while a third goroutine repeatedly runs eight CompactCheckpoint cycles through one of the handles.
+- The test verifies both open handles converge on all 24 operations, a fresh handle recovers all 24 after the concurrent compactions, and the next append receives sequence 25.
+- Test records are constructed before launching goroutines so test-helper failures do not occur inside worker goroutines; the start barrier aligns the append and compaction workloads.
+- Commits: initial test `541793a6`; deterministic setup refinement `9a4e1bcc`.
+- Validation remains pending. No local gofmt, compilation, unit, race, or vet result is claimed. This regression is especially intended for later `go test -race`; in-process path locking is covered, while cross-process writers remain explicitly unsupported.
