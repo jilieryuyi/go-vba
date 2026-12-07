@@ -97,5 +97,39 @@ func (r HostArgumentTransactionOperationRequest) Resolve(
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return recovery.ResolveHostArgumentTransaction(ctx, r.DomainIdentity, r.OperationID, r.Fingerprint)
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	resolution, err := callHostArgumentTransactionRecovery(
+		ctx, recovery, r.DomainIdentity, r.OperationID, r.Fingerprint,
+	)
+	if err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	if err := validateHostArgumentTransactionResolution(
+		r.DomainIdentity, r.OperationID, r.Fingerprint, resolution,
+	); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	return resolution, nil
+}
+
+func callHostArgumentTransactionRecovery(
+	ctx context.Context,
+	recovery HostArgumentTransactionRecovery,
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+) (resolution HostArgumentTransactionResolution, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("%w: transaction recovery panicked: %w", ErrInvalidHostArgumentTransaction, cause)
+			} else {
+				err = fmt.Errorf("%w: transaction recovery panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+			}
+			resolution = HostArgumentTransactionResolution{}
+		}
+	}()
+	return recovery.ResolveHostArgumentTransaction(ctx, domainIdentity, operationID, requestFingerprint)
 }
