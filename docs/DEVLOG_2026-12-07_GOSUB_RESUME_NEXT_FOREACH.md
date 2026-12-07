@@ -1,0 +1,25 @@
+# 2026-12-07 — Resume Next inside GoSub preserves For Each ownership
+
+## Change
+
+Added an interpreter regression for a procedure that owns a Host-backed `For Each` enumerator, enters a `GoSub` target for each item, raises a runtime division error inside that target, handles it with the procedure's `On Error GoTo` handler, and returns with `Resume Next`.
+
+The test asserts that:
+
+- each yielded item enters the GoSub target exactly once;
+- the failed statement is skipped and the remaining GoSub statements execute;
+- the GoSub `Return` resumes the statement after the GoSub call;
+- all remaining enumerator items are visited without reacquiring the Host enumerator;
+- the loop and GoSub continuation state and procedure activation stack are empty after completion.
+
+## Scope
+
+This is regression coverage for the interaction among procedure-local error handling, GoSub return frames, and Host-backed For Each continuation. It does not expand the public Host Adapter API or claim full VBA error-handler compatibility.
+
+## Validation
+
+The regression is committed, but it has not been executed in this session. No claim is made that gofmt, compilation, `go test ./...`, race, or vet passed. The current Actions history has returned failed jobs without usable step logs; a successful runner is still required.
+
+## Next
+
+Run the focused interpreter test and full Go 1.23 suite on a usable Linux runner, then add the corresponding native Windows verification. If the regression exposes a failure, fix the continuation ownership at the narrowest interpreter boundary and preserve the existing enumerator rather than restarting it.
