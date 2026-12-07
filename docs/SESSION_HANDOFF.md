@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — extended Automation scalar defaults and optional flags
+
+- Extended `nativeAutomationEventDefault` to convert `typelib.VariantDate` via `DateFromOADate`, exact `VariantCurrency` decimal text to VBA Currency's four-decimal scaled integer, exact `VariantDecimal` text to runtime Decimal, and nested `VariantVariant` recursively. Inexact Currency and unsupported compound values fail explicitly.
+- Added `TestNativeAutomationEventDefaultConvertsExtendedScalarKinds` for Currency, Decimal, Date, nested Missing, and excess Currency scale.
+- Extended the multi-source/inherited event TypeLib resolver fixture with an `FOPT`-only parameter (`ParamFlagOptional` without `ParamFlagHasDefault`). It asserts `Optional=true` and `HasDefault=false`, distinct from the prior explicit `VT_ERROR / DISP_E_PARAMNOTFOUND` default.
+- Commits: conversion `77e5d22f`, conversion tests `bdb35890`, FOPT-only regression `1f723a8a`, devlog `d609c412`, README index `d29d3e52`.
+- No Go compiler, gofmt, or test command was executed. Windows-only changes remain unverified. Recent Actions jobs fail immediately with no step records/logs; do not interpret them as source test results.
+- Next: locate or implement the native Windows `ITypeLib` / `ITypeInfo` reader that fills `LibraryDescriptor`. The portable `ImportLibrary` only normalizes host-supplied descriptors. Focus on safe `PARAMDESCEX.varDefaultValue` extraction, FOPT/FHASDEFAULT flags, VARIANT cleanup on all error paths, and balanced `ReleaseFuncDesc` / `ReleaseTypeAttr`.
+
+---
+
 ## 2026-12-07 continuation — preserve omitted optional TypeLib defaults
 
 - Fixed `nativeAutomationEventDefault` in `internal/runtime/automation_event_typelib_windows.go` to consume portable `typelib.AutomationValue` defaults. `VariantMissing` and `VariantError` with `DISP_E_PARAMNOTFOUND` (`0x80020004`) now map to VBA `Missing()`, while ordinary `VariantError` remains `ErrorValue` and Empty/Null stay distinct. Common scalar values are converted with bounds checks; unsupported compound defaults fail explicitly.
