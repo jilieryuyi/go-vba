@@ -61,3 +61,6 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 
 - Snapshot v2 payload construction now recomputes the supplied complete history's digest at `PreviousSequence` and rejects a mismatched prior digest, even if that digest is syntactically valid. Regression coverage is in `host_argument_transaction_registry_wal_snapshot_v2_test.go`.
 - Overlap verifier is package-private; it remains groundwork until Open/replay is version-dispatched.
+
+
+- Latest Actions run `47720856255` for the v2 overlap tests again failed before executing steps: Linux and Windows both had `runner_id=0`, `steps=[]`. Treat all new tests as unexecuted.
