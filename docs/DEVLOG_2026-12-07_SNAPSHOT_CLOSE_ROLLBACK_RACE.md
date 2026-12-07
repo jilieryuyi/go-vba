@@ -26,3 +26,10 @@ The implementation and deterministic regression are committed. CI must execute t
 
 - Runtime lifecycle fix: `24bbb89a458a6458cc94296f3850e14a0518b773`
 - Concurrent snapshot/Close regression: `749e47726b38f6a0fdf2d7e15036789703a099f7`
+
+
+## Follow-up correction
+
+The final implementation centralizes the helper itself and routes both nested-clone rollback and failed conversion/snapshot release through it. The regression fixture uses a distinct counter for the partially cloned object so source-owner teardown cannot accidentally satisfy the rollback-retry assertion.
+
+Additional commits: helper implementation `10173960b4d49c1429feb7b17690069200e13249`; regression fixture correction `546acbfe4a6a5f43055f78ba92d838dceac20631`.
