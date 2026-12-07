@@ -343,33 +343,6 @@ func CloseOwnedAutomationValue(value AutomationValue) error {
 	return nil
 }
 
-func closeOwnedAutomationValue(value AutomationValue, seen map[automationOwnedReferenceIdentity]struct{}) error {
-	if value.VARTYPE&AutomationVTByRef != 0 {
-		return nil
-	}
-	if items, ok := value.Value.([]AutomationValue); ok {
-		var result error
-		for i := len(items) - 1; i >= 0; i-- {
-			if err := closeOwnedAutomationValue(items[i], seen); err != nil {
-				result = errors.Join(result, fmt.Errorf("close Automation array element %d: %w", i, err))
-			}
-		}
-		return result
-	}
-	if (value.VARTYPE == AutomationVTUnknown || value.VARTYPE == AutomationVTDispatch) && value.Value != nil {
-		if owned, ok := value.Value.(AutomationOwnedObjectReference); ok {
-			if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
-				if _, duplicate := seen[key]; duplicate {
-					return nil
-				}
-				seen[key] = struct{}{}
-			}
-			return owned.Close()
-		}
-	}
-	return nil
-}
-
 // AutomationValue is an owned, platform-neutral Automation VARIANT payload.
 // Native adapters remain responsible for BSTR/SAFEARRAY allocation and COM
 // object reference counting.
