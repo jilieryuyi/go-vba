@@ -30,8 +30,15 @@ func addRefNativeAutomationInterface(pointer uintptr) error {
 	if addRef == 0 {
 		return fmt.Errorf("IUnknown::AddRef vtable entry is NULL")
 	}
-	count := nativeCOMAddRefCall(addRef, pointer)
+	var count uintptr
+	callErr := runNativeAutomationCallback("IUnknown::AddRef", func() error {
+		count = nativeCOMAddRefCall(addRef, pointer)
+		return nil
+	})
 	runtime.KeepAlive(pointer)
+	if callErr != nil {
+		return callErr
+	}
 	if count == 0 {
 		return fmt.Errorf("IUnknown::AddRef returned zero")
 	}
@@ -42,20 +49,11 @@ func addRefNativeAutomationInterface(pointer uintptr) error {
 // invoking it. A lookup failure or Go panic leaves the wrapper's ownership
 // obligation retryable. The native Release call itself is never made under a
 // wrapper mutex.
-func releaseNativeAutomationInterface(pointer uintptr) (err error) {
+func releaseNativeAutomationInterface(pointer uintptr) error {
 	if pointer == 0 {
 		return nil
 	}
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("IUnknown::Release panicked: %w", cause)
-			} else {
-				err = fmt.Errorf("IUnknown::Release panicked: %v", recovered)
-			}
-		}
-		runtime.KeepAlive(pointer)
-	}()
+	defer runtime.KeepAlive(pointer)
 	vtable := *(*uintptr)(unsafe.Pointer(pointer))
 	if vtable == 0 {
 		return fmt.Errorf("COM interface vtable pointer is NULL during Release")
@@ -64,8 +62,10 @@ func releaseNativeAutomationInterface(pointer uintptr) (err error) {
 	if release == 0 {
 		return fmt.Errorf("IUnknown::Release vtable entry is NULL")
 	}
-	nativeCOMReleaseCall(release, pointer)
-	return nil
+	return runNativeAutomationCallback("IUnknown::Release", func() error {
+		nativeCOMReleaseCall(release, pointer)
+		return nil
+	})
 }
 
 
@@ -97,9 +97,19 @@ func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr
 		return 0, fmt.Errorf("IUnknown::QueryInterface vtable entry is NULL")
 	}
 	var result uintptr
-	hr := nativeCOMQueryInterfaceCall(query, pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result)))
+	var hr uintptr
+	callErr := runNativeAutomationCallback("IUnknown::QueryInterface", func() error {
+		hr = nativeCOMQueryInterfaceCall(query, pointer, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&result)))
+		return nil
+	})
 	runtime.KeepAlive(iid)
 	runtime.KeepAlive(pointer)
+	if callErr != nil {
+		if result == 0 {
+			return 0, callErr
+		}
+		return 0, cleanupNativeAutomationQueryInterfaceOutput(result, callErr)
+	}
 	if int32(uint32(hr)) < 0 {
 		queryErr := fmt.Errorf("IUnknown::QueryInterface failed: HRESULT %#x", uint32(hr))
 		if result == 0 {
@@ -127,6 +137,29 @@ func queryNativeAutomationInterface(pointer uintptr, iid nativeCOMGUID) (uintptr
 		return 0, fmt.Errorf("IUnknown::QueryInterface succeeded with NULL interface")
 	}
 	return result, nil
+}
+
+// cleanupNativeAutomationQueryInterfaceOutput releases a non-NULL interface
+// pointer produced before a QueryInterface callback failed or panicked. If
+// Release cannot complete, the cleanup scope retains the exact obligation.
+func cleanupNativeAutomationQueryInterfaceOutput(result uintptr, cause error) error {
+	var cleanup AutomationResourceScope
+	_, ownErr := cleanup.Own(func() error {
+		return releaseNativeAutomationInterface(result)
+	})
+	if ownErr != nil {
+		return &NativeAutomationQueryInterfaceError{
+			Cause: errors.Join(cause, fmt.Errorf("retain unexpected QueryInterface output: %w", ownErr)),
+			Cleanup: &cleanup,
+		}
+	}
+	if cleanupErr := cleanup.Close(); cleanupErr != nil {
+		return &NativeAutomationQueryInterfaceError{
+			Cause: errors.Join(cause, fmt.Errorf("release unexpected QueryInterface output: %w", cleanupErr)),
+			Cleanup: &cleanup,
+		}
+	}
+	return cause
 }
 
 
