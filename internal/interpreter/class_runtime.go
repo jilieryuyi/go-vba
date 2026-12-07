@@ -999,7 +999,7 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 // newClassInstanceDefinition constructs directly from a resolved Class
 // definition. Identity-qualified construction must not fall back through the
 // legacy name index after resolving the exact project-owned declaration.
-func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefinition) (runtime.Variant, error) {
+func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefinition) (result runtime.Variant, resultErr error) {
 	if c == nil || definition == nil || definition.module == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: invalid Class definition", ErrUnsupportedStatement)
 	}
@@ -1026,10 +1026,14 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	defer func() {
 		c.Variables, c.Options = previousVariables, previousOptions
 		if !constructed {
-			// Field declaration and array-bound evaluation can fail before
-			// Class_Initialize runs. Keep every failed construction on the
-			// same idempotent cleanup path as initializer failures.
-			instance.finishDispose()
+			// Field declaration and Class_Initialize can fail after the
+			// instance has acquired owned references or event subscriptions.
+			// Preserve cleanup failures alongside the construction failure so
+			// callers can diagnose and retry the retained Context obligation.
+			if cleanupErr := instance.finishDispose(); cleanupErr != nil {
+				resultErr = errors.Join(resultErr,
+					fmt.Errorf("cleanup failed construction of %s: %w", name, cleanupErr))
+			}
 		}
 	}()
 	for _, field := range definition.fields {
@@ -1138,7 +1142,6 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize must not declare parameters", ErrUnsupportedArgument)
 		}
 		if _, err := instance.invoke(initializer, nil); err != nil {
-			instance.finishDispose()
 			return runtime.Variant{}, fmt.Errorf("Class_Initialize %s: %w", name, err)
 		}
 	}
