@@ -60,6 +60,12 @@ func ValidateHostArgumentTransactionRegistryRecord(record HostArgumentTransactio
 	if authority != r.AbortEvidenceAuthority || reference != r.AbortEvidenceReference {
 		return fmt.Errorf("%w: abort evidence must be normalized", ErrHostArgumentTransactionRecordCorrupt)
 	}
+	if authority != "" && validateHostArgumentRecoveryText(authority, "abort evidence authority", maxHostArgumentTransactionAbortAuthorityBytes) != nil {
+		return fmt.Errorf("%w: invalid abort evidence authority", ErrHostArgumentTransactionRecordCorrupt)
+	}
+	if reference != "" && validateHostArgumentRecoveryText(reference, "abort evidence reference", maxHostArgumentTransactionAbortReferenceBytes) != nil {
+		return fmt.Errorf("%w: invalid abort evidence reference", ErrHostArgumentTransactionRecordCorrupt)
+	}
 	hasAbortEvidence := authority != "" && reference != ""
 	partialAbortEvidence := (authority == "") != (reference == "")
 	switch r.State {
