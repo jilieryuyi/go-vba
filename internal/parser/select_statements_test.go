@@ -91,3 +91,32 @@ func TestMismatchedNestedBlockTerminatorRemainsForParent(t *testing.T) {
 		t.Fatalf("nested statement = %#v, want IfStatement", outer.Cases[0].Body[0])
 	}
 }
+
+
+func TestSelectCaseElseMustBeUniqueAndFinal(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+	}{
+		{
+			name: "duplicate else",
+			source: "Select Case score\nCase Else\n result = 0\nCase Else\n result = 1\nEnd Select",
+		},
+		{
+			name: "case after else",
+			source: "Select Case score\nCase Else\n result = 0\nCase 1\n result = 1\nEnd Select",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			statements, diagnostics := parseSelectSource(t, test.source)
+			if len(statements) != 1 {
+				t.Fatalf("statements=%#v, want one recovered Select statement", statements)
+			}
+			if diagnostics == 0 {
+				t.Fatal("expected diagnostic for invalid Case Else placement")
+			}
+		})
+	}
+}
+
