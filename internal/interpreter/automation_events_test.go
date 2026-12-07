@@ -739,10 +739,12 @@ func TestWithEventsRejectsByValHandlerForWritableAutomationParameter(t *testing.
 	tests := []struct {
 		name      string
 		direction typelib.ParameterDirection
-		byRef     bool
+		byRef        bool
+		handlerType  string
 	}{
-		{name: "explicit by-reference inout", direction: typelib.DirectionInOut, byRef: true},
-		{name: "out direction without redundant by-reference flag", direction: typelib.DirectionOut},
+		{name: "explicit by-reference inout", direction: typelib.DirectionInOut, byRef: true, handlerType: "Long"},
+		{name: "out direction without redundant by-reference flag", direction: typelib.DirectionOut, handlerType: "Long"},
+		{name: "Variant handler still requires writable passing", direction: typelib.DirectionInOut, byRef: true, handlerType: "Variant"},
 	}
 
 	for _, test := range tests {
@@ -773,7 +775,7 @@ func TestWithEventsRejectsByValHandlerForWritableAutomationParameter(t *testing.
 					},
 					&ast.ProcedureDeclaration{
 						Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "widget_Changed",
-						Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+						Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: test.handlerType}, Passing: ast.ByVal}},
 						Body: parseStatementsForContext("Debug.Print value"),
 					},
 				},
