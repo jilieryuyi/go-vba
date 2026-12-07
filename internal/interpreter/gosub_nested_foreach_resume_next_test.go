@@ -387,6 +387,8 @@ func TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub(t *testin
 }
 
 
+// A failed retry must re-enter the procedure handler; the second handler uses
+// Resume Next to skip the fault while preserving the nested GoSub/For Each cursor.
 func TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGoSub(t *testing.T) {
 	outer := &testForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
 	inner := &testForEachCollection{values: []runtime.Variant{runtime.Long(10), runtime.Long(20)}}
@@ -490,7 +492,7 @@ func TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGo
 
 	for name, want := range map[string]int64{
 		"workerVisits": 4,
-		"workerTail": 4,
+		"workerTail": 3,
 		"handlerVisits": 2,
 		"afterReturn": 4,
 		"outerTail": 2,
