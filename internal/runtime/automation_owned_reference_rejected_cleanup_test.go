@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"sync"
 	"reflect"
 	"errors"
 	"strings"
