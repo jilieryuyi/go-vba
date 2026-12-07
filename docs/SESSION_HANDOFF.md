@@ -1,3 +1,14 @@
+## Latest continuation — reentrant owner Release failure retry
+
+- Added `TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable` in `internal/runtime/automation_owned_reference_cell_reentrant_failure_retry_test.go`.
+- The active Release callback registers a new owner after Close returns; both the active owner and the new owner then fail cleanup. The source owner must still be released, both failed obligations must remain reachable, and later retries must preserve LIFO ordering.
+- Expected callback order: active → reentrant → source → reentrant → active → reentrant. Expected attempts: active 2, reentrant 3, source 1.
+- Commits: `ddc44d71`, `9c9ef1ab`, `da06797f`; devlog: `docs/DEVLOG_2026-12-08_REENTRANT_OWNER_FAILURE_RETRY.md`.
+- Test and formatting are unverified. No Go test, race, vet, or Windows/amd64 pass is claimed.
+- Next: run the focused test and complete Go 1.23 / Windows Automation matrix on runners that publish real step logs; if it passes, move from this cleanup micro-domain to the next P10 end-to-end Host Adapter / VBA error-propagation gap.
+
+---
+
 ## Latest continuation — panicking clone rollback cleanup
 
 - Added `TestAutomationOwnedReferenceTransactionStageBatchCloneRollbackPanicIsRetryable`: a nested clone rollback callback panics on its first attempt; the panic must be classified and retained, then the scope succeeds on RetryCleanup.
