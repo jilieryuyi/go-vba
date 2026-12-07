@@ -76,3 +76,8 @@ Compact checkpoint operations and appends are serialized through the shared proc
 ## WAL path identity and lock coordination
 
 WAL open now resolves existing file symlinks and resolves the parent directory for not-yet-created journals before obtaining the process-local path lock. This prevents two handles opened through different symlinked directory aliases from bypassing the same in-process serialization boundary. The WAL-backed operation-registry adapter also keys its read/modify/write lock from the resolved WAL path. This remains process-local coordination; cross-process writers are not supported.
+
+
+## Partial initial-overlap semantic validation
+
+When a newly published compact snapshot is followed by a surviving sequence-one WAL prefix shorter than the snapshot baseline, recovery now validates the complete surviving prefix with `ValidateHostArgumentTransactionRegistryWALEntries` before discarding it as a truncation residue. A checksum-valid frame sequence that violates registry transition rules is therefore rejected as corruption rather than hidden by the authoritative snapshot. A regression test constructs an individually valid `Committed` record that illegally skips the required transition and verifies that recovery rejects the partial overlap.
