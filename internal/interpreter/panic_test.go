@@ -104,3 +104,10 @@ func TestRetryContextCleanupContainsPanicNilWithPanicNilCompatibility(t *testing
 		t.Fatalf("panicnil compatibility subprocess failed: %v\\n%s", err, output)
 	}
 }
+
+func TestInterpreterCallbackPanicErrorFormatsNilPayload(t *testing.T) {
+	err := interpreterCallbackPanic("host callback panicked", nil)
+	if message := err.Error(); !strings.Contains(message, "<nil>") {
+		t.Fatalf("panic diagnostic = %q, want explicit nil payload", message)
+	}
+}
