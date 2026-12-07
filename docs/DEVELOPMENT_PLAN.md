@@ -5573,3 +5573,20 @@ Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_HOST_GOTO_
 - [ ] Run Windows/amd64 integration matrix.
 
 Commits: `6800d11b`, `4403c566`. Regression execution pending.
+
+
+---
+
+## P10-ER-06 — Err.Source project identity fallback (2026-12-08)
+
+Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_ERR_SOURCE_PROJECT_IDENTITY_FALLBACK.md).
+
+- [x] Omitted Err.Raise Source falls back to project identity.
+- [x] Explicit empty Source remains empty.
+- [x] Explicit Source overrides the fallback.
+- [x] Host error without Source uses project identity.
+- [ ] Focused Go 1.23 tests pass.
+- [ ] Full tests, race detector, and vet pass.
+- [ ] Windows/amd64 integration matrix passes.
+
+Tests committed in `internal/interpreter/err_object_test.go`; execution pending.
