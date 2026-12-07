@@ -129,3 +129,12 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added `TestNativeAutomationSafeArrayDecodeRetainsPanickedElementCleanupInCallerScope`, covering partial output, callback panic, first VariantClear failure, retry from caller scope, and idempotent second close.
 - Commits: implementation `73e3ef6f`; regression test `e14bea8c`.
 - Tests are committed but not executed; Windows CI runner assignment remains unavailable.
+
+## Follow-up — lease the complete borrowed SAFEARRAY decode
+
+- The previous pin protected one SafeArrayGetElement call, but not the gaps between elements. The source SAFEARRAY is borrowed from a scope-owned VARIANT; a concurrent scope.Close() could therefore clear that VARIANT between element reads.
+- automationValueFromNativeSafeArray now acquires scope.BeginUse() before reading descriptor bounds and holds it until all elements have been copied, decoded, validated, and cleanup callbacks registered.
+- ElementWithScope also acquires a lease for standalone callers. The bulk decoder uses an internal path without nested per-element lease acquisition because its outer lease already protects the whole traversal; this also permits it to continue across elements after Close has begun.
+- Added TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements. It blocks the first element read, starts scope closure, confirms neither the source VARIANT nor temporary elements are cleared, then lets the decoder complete both elements and verifies cleanup proceeds afterward.
+- Commits: 5e4399bd, ecb53e52, 268385bb, a8da7900, 6c4a19a4, b12e9bd4, b71f9f76, 8f97cb39.
+- Tests are committed but not executed in this environment; verify Windows CI when a runner is available.
