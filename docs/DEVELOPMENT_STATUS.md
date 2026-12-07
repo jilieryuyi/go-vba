@@ -1,3 +1,16 @@
+## 2026-12-08 continuation — nested scope lease reuse
+
+- [x] Separate top-level VARIANT decode lease acquisition from nested decode under an already-held lease.
+- [x] Reuse the Invoke call lease for Invoke result decoding.
+- [x] Reuse the SAFEARRAY element/full traversal lease for element VARIANT decoding.
+- [x] Add regression for Close-started state: reject new top-level BeginUse while allowing nested work covered by the existing lease.
+- [ ] Run gofmt, focused Windows regression, full tests, race detector, vet, and native Windows Automation tests.
+- Devlog: `docs/DEVLOG_2026-12-08_NESTED_SCOPE_LEASE_REUSE.md`.
+- Commits: `44fab3f1`, `5a28590b`, `26f37666`, `7598dec1`.
+- Verification pending; no test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — borrowed native VARIANT decode lease
 
 - [x] Hold the caller AutomationResourceScope active while decoding a borrowed native VARIANT, including BSTR payload reads, interface AddRef, nested SAFEARRAY decode, validation, and cleanup registration.
