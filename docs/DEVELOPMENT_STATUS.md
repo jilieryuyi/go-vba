@@ -15479,3 +15479,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Windows/amd64 execution remains unverified; no CI run was returned.
 
 - Follow-up source hygiene: corrected UTF-16 import and escaped newline artifacts in the new Windows reader/tests; see fixes `8e074eab` and `2fbc7632`. Windows compilation is still pending.
+
+
+## 2026-12-07 continuation — native FUNCDESC and parameters
+
+- Added Windows/amd64 FUNCDESC enumeration with paired GetFuncDesc/ReleaseFuncDesc, copied function identity/invocation/calling-convention/flags/offset metadata, member and parameter names, and help strings.
+- Added ELEMDESC/PARAMDESC parsing and PARAMDESCEX embedded VARIANT decoding for common scalar defaults. Descriptor-owned default VARIANTs are copied but never independently VariantClear'd.
+- Added a bridge from copied native function metadata to the existing portable typelib.Member/Parameter model, preserving raw parameter/function flags and DISPID.
+- Added ABI size assertions for TYPEATTR/TYPEDESC/PARAMDESC/ELEMDESC/FUNCDESC/VARIANT/PARAMDESCEX and scalar-default tests.
+- Limitations: recursive TYPEDESC and VT_USERDEFINED resolution, DECIMAL/ARRAY/BYREF/nested VARIANT defaults, VARDESC and implemented-interface relationships remain outstanding.
+- Code commits: FUNCDESC reader `dbe0dd4a`, ABI correction `659f00fe`, scalar/model bridge `265151d8`, tests `57b2e493` and `eae3185a`; devlog: `058962ce`.
+- Windows/amd64 CI has not yet been confirmed for this slice.
