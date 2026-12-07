@@ -331,3 +331,156 @@ func TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic(
 		t.Fatalf("Close cell B: %v", err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceTransactionStageBatchCleanupCallbackCanReenterStageBatch(t *testing.T) {
+	var tx *AutomationOwnedReferenceTransaction
+	var mu sync.Mutex
+	var releases []string
+	record := func(label string) {
+		mu.Lock()
+		releases = append(releases, label)
+		mu.Unlock()
+	}
+	var reenterOnce sync.Once
+	var reentrantErr error
+	makeValue := func(label string, onRelease func()) AutomationValue {
+		return AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+			onClose: func() error {
+				record(label)
+				if onRelease != nil {
+					onRelease()
+				}
+				return nil
+			},
+		}}
+	}
+	cellA, err := NewAutomationOwnedReferenceCell("com/transaction/stage-batch-reentrant/a", makeValue("source-a", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cellB, err := NewAutomationOwnedReferenceCell("com/transaction/stage-batch-reentrant/b", makeValue("source-b", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err = BeginAutomationOwnedReferenceTransaction(cellA, cellB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: makeValue("initial-a", nil),
+		cellB: makeValue("initial-b", nil),
+	}); err != nil {
+		t.Fatalf("initial StageBatch: %v", err)
+	}
+
+	reentrantA := makeValue("reentrant-a", nil)
+	reentrantB := makeValue("reentrant-b", nil)
+	outerA := makeValue("outer-a", nil)
+	outerB := makeValue("outer-b", func() {
+		reenterOnce.Do(func() {
+			reentrantErr = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+				cellA: reentrantA,
+				cellB: reentrantB,
+			})
+		})
+	})
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: outerA,
+		cellB: outerB,
+	}); err != nil {
+		t.Fatalf("outer replacement StageBatch: %v", err)
+	}
+	if reentrantErr != nil {
+		t.Fatalf("reentrant StageBatch: %v", reentrantErr)
+	}
+
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || complete {
+		t.Fatalf("status with queued reentrant cleanup = (%v, %v), want (active, false)", state, complete)
+	}
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup of reentrant batch's replaced owners: %v", err)
+	}
+	mu.Lock()
+	got := append([]string(nil), releases...)
+	mu.Unlock()
+	wantTail := []string{"outer-b", "reentrant-b", "outer-a", "reentrant-a"}
+	if len(got) < len(wantTail) {
+		t.Fatalf("Release sequence = %v, missing reentrant batch cleanup", got)
+	}
+	for i, want := range wantTail {
+		if got[len(got)-len(wantTail)+i] != want {
+			t.Fatalf("Release sequence = %v, want final cleanup suffix %v", got, wantTail)
+		}
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if err := cellA.Close(); err != nil {
+		t.Fatalf("Close cell A: %v", err)
+	}
+	if err := cellB.Close(); err != nil {
+		t.Fatalf("Close cell B: %v", err)
+	}
+}
+
+func TestAutomationOwnedReferenceTransactionStageBatchReleaseFailureIsRetryable(t *testing.T) {
+	var mu sync.Mutex
+	failedReleaseCount := 0
+	makeFailingValue := func() AutomationValue {
+		return AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+			onClose: func() error {
+				mu.Lock()
+				defer mu.Unlock()
+				failedReleaseCount++
+				if failedReleaseCount == 1 {
+					return errors.New("injected StageBatch cleanup failure")
+				}
+				return nil
+			},
+		}}
+	}
+	makeValue := func() AutomationValue {
+		return AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{}}
+	}
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/stage-batch-retry", makeValue())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Stage(cell, makeFailingValue()); err != nil {
+		t.Fatalf("initial Stage: %v", err)
+	}
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{cell: makeValue()})
+	var stageCleanupErr *AutomationOwnedReferenceStageCleanupError
+	if !errors.As(err, &stageCleanupErr) {
+		t.Fatalf("StageBatch error = %v, want AutomationOwnedReferenceStageCleanupError", err)
+	}
+	state, complete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || complete {
+		t.Fatalf("status after failed old-owner Release = (%v, %v), want (active, false)", state, complete)
+	}
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	state, complete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionActive || complete {
+		t.Fatalf("status after cleanup retry = (%v, %v), want (active, false) because transaction remains open", state, complete)
+	}
+	mu.Lock()
+	got := failedReleaseCount
+	mu.Unlock()
+	if got != 2 {
+		t.Fatalf("old staged owner Release count = %d, want 2", got)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("Close cell: %v", err)
+	}
+}
