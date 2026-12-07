@@ -67,6 +67,23 @@ func (cell *AutomationOwnedReferenceCell) closeSnapshot(snapshot AutomationValue
 	return nil
 }
 
+// retainPendingOwner transfers a failed owner-level cleanup obligation to
+// the cell. It is idempotent because Close and snapshot completion can race.
+func (cell *AutomationOwnedReferenceCell) retainPendingOwner(owner *AutomationOwnedValue) {
+	if cell == nil || owner == nil {
+		return
+	}
+	cell.mu.Lock()
+	for _, existing := range cell.pending {
+		if existing == owner {
+			cell.mu.Unlock()
+			return
+		}
+	}
+	cell.pending = append(cell.pending, owner)
+	cell.mu.Unlock()
+}
+
 // closeAutomationReferenceSnapshot preserves failed cleanup for ownership-aware
 // ByRef cells while retaining the ordinary borrowed-reference behavior.
 func closeAutomationReferenceSnapshot(reference AutomationReference, snapshot AutomationValue) error {
@@ -400,7 +417,10 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 	if pinErr != nil {
 		var cleanupErr error
 		for i := len(pinned)-1; i >= 0; i-- {
-			cleanupErr = errors.Join(cleanupErr, pinned[i].owner.finishSnapshot())
+			if finishErr := pinned[i].owner.finishSnapshot(); finishErr != nil {
+				cleanupErr = errors.Join(cleanupErr, finishErr)
+				pinned[i].cell.retainPendingOwner(pinned[i].owner)
+			}
 		}
 		return nil, errors.Join(pinErr, cleanupErr)
 	}
@@ -410,8 +430,12 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 		if err != nil {
 			var cleanupErr error
 			cleanupErr = errors.Join(cleanupErr, tx.cleanupBeginSnapshots())
+			item.cell.retainPendingOwner(item.owner)
 			for j := len(pinned)-1; j > i; j-- {
-				cleanupErr = errors.Join(cleanupErr, pinned[j].owner.finishSnapshot())
+				if finishErr := pinned[j].owner.finishSnapshot(); finishErr != nil {
+					cleanupErr = errors.Join(cleanupErr, finishErr)
+					pinned[j].cell.retainPendingOwner(pinned[j].owner)
+				}
 			}
 			return nil, errors.Join(fmt.Errorf("snapshot owned Automation cell %q: %w", item.cell.identity, err), cleanupErr)
 		}
@@ -420,7 +444,10 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 			cleanupErr := CloseOwnedAutomationValue(snapshot)
 			cleanupErr = errors.Join(cleanupErr, tx.cleanupBeginSnapshots())
 			for j := len(pinned)-1; j > i; j-- {
-				cleanupErr = errors.Join(cleanupErr, pinned[j].owner.finishSnapshot())
+				if finishErr := pinned[j].owner.finishSnapshot(); finishErr != nil {
+					cleanupErr = errors.Join(cleanupErr, finishErr)
+					pinned[j].cell.retainPendingOwner(pinned[j].owner)
+				}
 			}
 			return nil, errors.Join(err, cleanupErr)
 		}
