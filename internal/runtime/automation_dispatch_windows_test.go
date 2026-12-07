@@ -1154,3 +1154,60 @@ func TestNativeAutomationByRefSyncStatusTracksRetryableCallerWriteback(t *testin
 	if reference.writes != 2 { t.Fatalf("caller write attempts = %d, want 2", reference.writes) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSUnknownAliasRetriesPendingReleaseAfterWritebackFailure(t *testing.T) {
+	reference := &nativeDispatchPartialSyncReference{
+		value: Nothing(), identity: "unknown-alias-pending-release-retry", failuresRemaining: 1,
+	}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{
+			{Name: "first", Value: Nothing(), ByReference: true, Reference: reference, AutomationType: AutomationVTUnknown, Direction: "inout"},
+			{Name: "second", Value: Nothing(), ByReference: true, Reference: reference, AutomationType: AutomationVTUnknown, Direction: "inout"},
+		},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	cellPointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[0].unionBytes()))
+	if cellPointer == 0 { t.Fatal("shared IUnknown ByRef cell pointer is NULL") }
+
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)), 8), uint64(pointer))
+
+	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() { nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease }()
+	addRefs, releases := 0, 0
+	nativeCOMAddRefCall = func(uintptr, uintptr) uintptr { addRefs++; return 2 }
+	nativeCOMReleaseCall = func(uintptr, uintptr) {
+		releases++
+		if releases == 2 { panic("injected aliased pending IUnknown Release failure") }
+	}
+
+	if err := native.SyncByReferences(); err == nil {
+		t.Fatal("first caller writeback unexpectedly succeeded")
+	}
+	if addRefs != 1 || reference.writes != 1 {
+		t.Fatalf("after failed writeback: AddRef=%d writes=%d, want 1 and 1", addRefs, reference.writes)
+	}
+	if err := scope.Close(); err == nil {
+		t.Fatal("scope Close succeeded despite pending aliased IUnknown Release panic")
+	}
+	if releases != 2 {
+		t.Fatalf("Release calls after failed Close=%d, want 2", releases)
+	}
+	if native.ByRefStatus().Outcome != NativeAutomationByRefSyncCleanupPending {
+		t.Fatalf("ByRef status after failed cleanup = %+v, want cleanup pending", native.ByRefStatus())
+	}
+
+	if err := scope.Close(); err != nil { t.Fatalf("scope Close retry: %v", err) }
+	if releases != 3 {
+		t.Fatalf("Release calls after retry=%d, want 3 (cell clone, failed pending wrapper, retry)", releases)
+	}
+	if addRefs != 1 { t.Fatalf("AddRef calls=%d, want 1", addRefs) }
+	if native.ByRefStatus().Outcome != NativeAutomationByRefSyncCleanupPending {
+		t.Fatalf("unexpected ByRef status after cleanup: %+v", native.ByRefStatus())
+	}
+}
