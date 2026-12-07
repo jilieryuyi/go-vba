@@ -206,7 +206,7 @@ func nativeAutomationValueDefault(item typelib.AutomationValue) (Variant, error)
 		}
 		return ErrorValue(item.ErrorCode), nil
 	default:
-	return Variant{}, fmt.Errorf("unsupported Automation default kind %q", item.Kind)
+		return Variant{}, fmt.Errorf("unsupported Automation default kind %q", item.Kind)
 	}
 }
 
