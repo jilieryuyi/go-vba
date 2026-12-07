@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — For Each Next-error recovery
+
+- Fixed a Resume gap in `executeForEachWithGoSubCursor`: failures from `Enumerator.Next()` now preserve the exact enumerator in a loop continuation instead of replaying `VBAForEach` on Resume.
+- A yielded element is now retained if assignment to the For Each variable fails: Resume retries that assignment; Resume Next skips the element and continues the same enumerator.
+- Added transient-Next failure tests for both `Resume` and `Resume Next`; each asserts one enumerator creation, all expected values, and clean handler/continuation state.
+- Commits: runtime `4bc3f3a8a835569a46c314ad4924107d2adb9bfa`; tests `e700e9ba770998d18b976cb042b29c81b94fd234`; devlog `0835a97ad4e6689876e6cdc560e46fc3854ebdf4`.
+- Verification is pending: no local Go commands and no Actions run/status were returned for the test commit.
+
+---
+
 ## CI follow-up — Actions jobs failed before startup
 
 - Run `47739068504` was created for the latest push. Both Linux and Windows jobs failed before executing any step; GitHub returned empty step lists, no assigned runner, and no downloadable job logs.
