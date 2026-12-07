@@ -5449,3 +5449,21 @@ Acceptance: a single owning container cannot execute overlapping mutation transa
 - [ ] Diagnose CI failures once runner logs are available; execute focused package tests and race tests.
 
 Acceptance: each owning container/slot serializes mutation transactions; an overlapping mutation is rejected without publishing a second value.
+
+
+---
+
+## P10-RC-04 — Reentrant owner cleanup failure retention (2026-12-08)
+
+Detailed scope and evidence: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_REENTRANT_OWNER_FAILURE_RETRY.md).
+
+- [x] Add source-level regression for an owner registered from a Release callback after the cell has closed.
+- [x] Inject failure in the active owner's Release and repeated failures in the reentrant owner's Release.
+- [x] Assert the active drain continues to the source owner despite independent cleanup failures.
+- [x] Assert deterministic LIFO retry ordering and exact Release attempt counts.
+- [x] Assert cleanup status remains incomplete until every retained owner is released.
+- [ ] Run gofmt and the focused regression on Go 1.23.
+- [ ] Run `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Run Windows/amd64 Automation tests on a runner that exposes job steps and logs.
+
+The test is committed but not executed; the checked items above describe delivered regression code, not verified behavior.
