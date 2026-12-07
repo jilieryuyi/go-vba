@@ -44,3 +44,13 @@ Commits:
 - Explicit deferred destroy failure propagation assertion: `7f543591e1b636645e987a09abf8bd9d8a1ba2aa`
 
 Both tests are Windows/amd64 build-tagged. They have not been executed on a working Windows runner; no test pass is claimed.
+
+## Partial decode rollback and COM Release retry
+
+Added `internal/runtime/automation_safearray_partial_decode_cleanup_windows_test.go`.
+
+The fake SAFEARRAY has two elements: the first is a valid VT_DISPATCH that decodes into an owned Go wrapper; the second has an unsupported VARTYPE and forces the decoder to roll back the first value. The first IUnknown::Release panics deliberately. The test verifies that the decoder preserves the wrapper's outstanding release obligation in the caller's AutomationResourceScope, that Scope.Close retries Release successfully, and that the temporary VARIANT copies are then cleared without leaking or double-releasing the source array's reference.
+
+Test commit: `fad452fd7ca6f29049f6055a67b4de43b7d3d472`.
+
+This is Windows/amd64 source-level regression coverage only; execution remains unverified.
