@@ -224,8 +224,8 @@ func TestParseThreeNestedForLoopsWithSingleNextClause(t *testing.T) {
 	}
 }
 
-func TestMultiCounterNextAllowsUnspecifiedCounterNames(t *testing.T) {
-	source := "For a = 1 To 2\n    For b = 1 To 3\n        value = a + b\n    Next\nafter = True"
+func TestParseNestedForLoopsWithOmittedNextVariableNames(t *testing.T) {
+	source := "For a = 1 To 2\n    For b = 1 To 3\n        value = a + b\n    Next\nNext\nafter = True"
 	stmts := parseStatements(t, source)
 	if len(stmts) != 2 {
 		t.Fatalf("got %d top-level statements, want nested loop and following assignment", len(stmts))
@@ -237,5 +237,8 @@ func TestMultiCounterNextAllowsUnspecifiedCounterNames(t *testing.T) {
 	inner, ok := outer.Body[0].(*ast.ForStatement)
 	if !ok || inner.Variable != "b" {
 		t.Fatalf("unexpected inner loop: %#v", outer.Body[0])
+	}
+	if _, ok := stmts[1].(*ast.AssignmentStatement); !ok {
+		t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
 	}
 }
