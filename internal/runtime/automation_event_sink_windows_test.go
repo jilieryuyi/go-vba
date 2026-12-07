@@ -200,3 +200,43 @@ func TestNativeAutomationEventSinkByRefI4AndAliasIdentity(t *testing.T) {
 	if callerValue!=42 { t.Fatalf("caller LONG=%d want=42",callerValue) }
 	if len(identities)!=2 || identities[0]!=identities[1] { t.Fatalf("aliased ByRef identities=%v",identities) }
 }
+
+func TestNativeAutomationEventSinkByRefWritesStayWithinCallerStorage(t *testing.T) {
+	type guardedBoolean struct { value int16; sentinel int16 }
+	guarded := guardedBoolean{value:0,sentinel:0x1234}
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		return call.Arguments[0].Reference.Write(Boolean(true))
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	var argument nativeVARIANTARGLayout
+	argument.vt=uint16(AutomationVTBool|AutomationVTByRef)
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8],uint64(uintptr(unsafe.Pointer(&guarded.value))))
+	params:=nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(&argument)),ArgCount:1}
+	nullIID:=nativeCOMGUID{}
+	hr:=nativeEventInvoke(sink.Pointer(),2,uintptr(unsafe.Pointer(&nullIID)),0,1,uintptr(unsafe.Pointer(&params)),0,0,0)
+	if hr!=nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
+	if guarded.value!=-1 || guarded.sentinel!=0x1234 { t.Fatalf("guarded storage after writeback=%+v",guarded) }
+}
+
+func TestNativeAutomationEventCallAdaptsToRuntimeEventContract(t *testing.T) {
+	var target int32=9
+	sink,err:=NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		arguments,err:=call.AutomationArguments([]NativeAutomationEventParameter{{Name:"Cancel",Direction:"inout",ParameterType:"Boolean"}})
+		if err!=nil { return err }
+		if len(arguments)!=1 || arguments[0].Name!="Cancel" || !arguments[0].ByReference || arguments[0].Direction!="inout" {
+			t.Fatalf("runtime event arguments=%+v",arguments)
+		}
+		return arguments[0].Reference.Write(Long(1))
+	})
+	if err!=nil { t.Fatal(err) }
+	defer sink.Close()
+	var argument nativeVARIANTARGLayout
+	argument.vt=uint16(AutomationVTI4|AutomationVTByRef)
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8],uint64(uintptr(unsafe.Pointer(&target))))
+	params:=nativeEventDISPPARAMS{Args:uintptr(unsafe.Pointer(&argument)),ArgCount:1}
+	nullIID:=nativeCOMGUID{}
+	hr:=nativeEventInvoke(sink.Pointer(),3,uintptr(unsafe.Pointer(&nullIID)),0,1,uintptr(unsafe.Pointer(&params)),0,0,0)
+	if hr!=nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
+	if target!=1 { t.Fatalf("runtime event writeback=%d want=1",target) }
+}
