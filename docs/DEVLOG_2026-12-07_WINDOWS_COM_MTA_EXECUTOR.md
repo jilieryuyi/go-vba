@@ -15,6 +15,7 @@ Callers should create/acquire MTA-owned COM references inside `Do`, use them onl
 - Reentrant `Do` from that thread executes inline to avoid self-deadlock.
 - Callback panics are converted to errors; the worker continues processing later tasks.
 - `Close` rejects new work, drains already queued callbacks, and uninitializes COM on the worker thread.
+- `WithResourceScope` creates an `AutomationResourceScope` inside the callback and closes it before returning, so registered COM cleanup runs on the apartment thread; callback and cleanup errors are joined.
 - `Close` from the worker is rejected to avoid self-join deadlock.
 
 ## Scope and limitations
@@ -23,7 +24,7 @@ This is an MTA executor, not an STA message pump, event sink, or marshaling laye
 
 ## Tests
 
-Added Windows tests for stable thread identity/reentrancy, queued-task draining and post-close rejection, and panic isolation. No local Windows build or test command was run in this environment.
+Added Windows tests for stable thread identity/reentrancy, queued-task draining and post-close rejection, panic isolation, same-thread resource-scope cleanup, and combined callback/cleanup errors. No local Windows build or test command was run in this environment.
 
 Recommended validation on Windows/amd64:
 
