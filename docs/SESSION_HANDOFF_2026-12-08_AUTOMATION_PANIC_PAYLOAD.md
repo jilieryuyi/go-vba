@@ -156,3 +156,20 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 - Inspect SyncByReferences cross-family transaction ordering: owned cells and ordinary cells currently use separate commit objects, so a failure between commits can expose partial publication. Design a unified prepare/validate/publish boundary before changing semantics.
 - Review caller-storage writeback callbacks and event multi-argument writeback for explicit staging and compensation.
 - Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
+
+## Follow-up — ByRef transaction conflict terminality
+
+- Native dispatch ByRef sync now retains failed owned transactions for cleanup retry, even when Commit reports a version conflict.
+- An owned commit cleanup error is distinguished from a conflict: the former means publication already occurred; the latter means no owned-cell publication occurred.
+- Both owned and ordinary version conflicts are terminal for the current Invoke. Repeated SyncByReferences returns the original conflict rather than refreshing the snapshot and overwriting a concurrent runtime write with stale native storage.
+- Added a regression for repeated ordinary-cell conflict handling.
+- Commits: bc6a757eb2d6c3c371fd7964b0d8752d578beca2, 203346748611fc4a54a31cce4225326f1d0ee47e, 851cb3ce6d8c678c67905ab45ec7a8a773817b70.
+- Validation not executed; Windows runner availability remains the blocker.
+
+## Next work
+
+1. Design and implement a true cross-family prepare/validate/publish transaction. Owned and ordinary cell families still have independent commit boundaries; a later-family failure can still expose partial publication.
+2. Keep external AutomationReference.Write and original caller-storage callbacks outside internal cell locks; specify their compensation/idempotency contract rather than claiming atomicity across arbitrary external code.
+3. Add mixed-family tests for owned-first success followed by ordinary conflict, and ordinary-first success followed by owned conflict, to define and then eliminate partial publication.
+4. Add interface and SAFEARRAY panic-injection tests for the event ByRef replacement paths.
+5. Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
