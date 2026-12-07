@@ -4814,3 +4814,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 
 - Extended the Append failure regression to continue appending after reopen, asserting sequence continuity and a legal Prepared → CommitDecided transition rather than only checking that the first durable frame can be read.
+
+
+## 2026-12-07 continuation — WAL registry compare-and-transition race
+
+- Added a two-instance concurrency regression in which two independent registry handles race to advance the same Prepared operation to different legal next states (CommitDecided versus Unknown).
+- The test requires exactly one successful transition, requires the losing writer to receive ErrHostArgumentTransactionStateConflict, and verifies both already-open registry instances converge on the single persisted winner.
+- This exercises the registry-level shared-path read/modify/write lock and the WAL append refresh together, rather than only testing unique sequence allocation.
+- CI and local Go validation are pending; no formatting, compilation, race, or test pass is claimed.
