@@ -120,7 +120,11 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 				}
 				return err
 			}
-			return errors.Join(err, point.Close(), sink.Close())
+			cleanupErr := errors.Join(point.Close(), sink.Close())
+			if cleanupErr != nil {
+				return &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, cleanupErr), Apartment: source.apartment, Point: point, Sink: sink}
+			}
+			return err
 		}
 		return nil
 	})
