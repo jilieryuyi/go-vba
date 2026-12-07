@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 	"unsafe"
 )
 
@@ -356,6 +357,27 @@ func TestNativeAutomationEventSinkByRefWritesStayWithinCallerStorage(t *testing.
 	if guarded.value!=-1 || guarded.sentinel!=0x1234 { t.Fatalf("guarded storage after writeback=%+v",guarded) }
 }
 
+
+func TestNativeAutomationEventDateAndDecimalRoundTrips(t *testing.T) {
+	dates := []time.Time{
+		time.Date(1899, time.December, 29, 6, 0, 0, 0, time.UTC),
+		time.Date(1899, time.December, 30, 6, 0, 0, 0, time.UTC),
+		time.Date(2024, time.March, 5, 12, 34, 56, 789000000, time.UTC),
+	}
+	for _, want := range dates {
+		encoded, err := automationTimeToOLEDate(want)
+		if err != nil { t.Fatal(err) }
+		got, err := automationOLEDateToTime(encoded)
+		if err != nil { t.Fatal(err) }
+		if !got.Equal(want) { t.Fatalf("OLE DATE round trip got=%s want=%s", got, want) }
+	}
+
+	var decimal [16]byte
+	if err := writeNativeAutomationDecimal(uintptr(unsafe.Pointer(&decimal[0])), "123.45"); err != nil { t.Fatal(err) }
+	gotDecimal, err := readNativeAutomationDecimal(uintptr(unsafe.Pointer(&decimal[0])))
+	if err != nil { t.Fatal(err) }
+	if gotDecimal != "2469/20" { t.Fatalf("DECIMAL round trip=%q want=2469/20", gotDecimal) }
+}
 
 func TestNativeAutomationEventByRefPromotedUnsignedWrites(t *testing.T) {
 	var uint16Target uint16
