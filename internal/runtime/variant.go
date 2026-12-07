@@ -1350,8 +1350,16 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction) (
 			return Variant{}, err
 		}
 		clonedFields := make(map[string]Variant, len(fields))
-		for name, field := range fields {
-			cloned, cloneErr := cloneOwnedObjectReferences(field, tx)
+		// Map iteration order is randomized in Go. Acquire UDT field references
+		// in a stable ascending-name order so teardown's descending-name walk is
+		// the exact reverse of acquisition, including rollback after partial clone.
+		fieldNames := make([]string, 0, len(fields))
+		for name := range fields {
+			fieldNames = append(fieldNames, name)
+		}
+		sort.Strings(fieldNames)
+		for _, name := range fieldNames {
+			cloned, cloneErr := cloneOwnedObjectReferences(fields[name], tx)
 			if cloneErr != nil {
 				return Variant{}, fmt.Errorf("clone UDT field %s: %w", name, cloneErr)
 			}
