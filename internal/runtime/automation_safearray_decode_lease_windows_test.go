@@ -34,8 +34,8 @@ func TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements(t *test
 	safeArrayGetElementCall = func(_ uintptr, indices, output uintptr) uintptr {
 		index := *(*int32)(unsafe.Pointer(indices))
 		if index == 0 {
-			close(secondElementEntered)
-			<-continueSecondElement
+			close(firstElementEntered)
+			<-continueFirstElement
 		}
 		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
 		layout.vt = uint16(AutomationVTI4)
@@ -75,7 +75,7 @@ func TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements(t *test
 		decodeDone <- err
 	}()
 	select {
-	case <-secondElementEntered:
+	case <-firstElementEntered:
 	case <-time.After(time.Second):
 		t.Fatal("decoder did not reach first SAFEARRAY element")
 	}
@@ -90,7 +90,7 @@ func TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements(t *test
 		t.Fatalf("temporary element cleanup ran during active decode: %d", got)
 	}
 
-	close(continueSecondElement)
+	close(continueFirstElement)
 	select {
 	case err := <-decodeDone:
 		if err != nil {
