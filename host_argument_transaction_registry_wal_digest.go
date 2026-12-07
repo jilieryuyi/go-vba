@@ -14,6 +14,7 @@ import (
 type hostArgumentTransactionRegistryWALSnapshotV2Payload struct {
 	PreviousSequence uint64                                      `json:"previous_sequence"`
 	PreviousDigest   string                                      `json:"previous_digest"`
+	PreviousBaseline HostArgumentTransactionRegistryWALBaseline `json:"previous_baseline"`
 	Baseline         HostArgumentTransactionRegistryWALBaseline `json:"baseline"`
 	PrefixDigest     string                                      `json:"prefix_digest"`
 }
@@ -87,6 +88,11 @@ func BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(
 			return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: previous checkpoint digest does not match supplied history", ErrHostArgumentTransactionWALCorrupt)
 		}
 	}
+	var previousBaseline HostArgumentTransactionRegistryWALBaseline
+	if previousSequence > 0 {
+		previousBaseline, err = BuildHostArgumentTransactionRegistryWALBaseline(entries[:int(previousSequence)])
+		if err != nil { return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, err }
+	}
 	tail := entries[previousSequence:]
 	digest, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest(previousDigest, previousSequence, tail)
 	if err != nil {
@@ -95,6 +101,7 @@ func BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(
 	payload := hostArgumentTransactionRegistryWALSnapshotV2Payload{
 		PreviousSequence: previousSequence,
 		PreviousDigest: previousDigest,
+		PreviousBaseline: previousBaseline,
 		Baseline: baseline,
 		PrefixDigest: digest,
 	}
@@ -114,13 +121,19 @@ func ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload hostArg
 		return fmt.Errorf("%w: previous checkpoint exceeds current baseline", ErrHostArgumentTransactionWALCorrupt)
 	}
 	if payload.PreviousSequence == 0 {
-		if payload.PreviousDigest != "" {
-			return fmt.Errorf("%w: sequence-zero digest must be empty", ErrHostArgumentTransactionWALCorrupt)
+		if payload.PreviousDigest != "" || payload.PreviousBaseline.LastSequence != 0 || len(payload.PreviousBaseline.Records) != 0 {
+			return fmt.Errorf("%w: sequence-zero previous checkpoint must be empty", ErrHostArgumentTransactionWALCorrupt)
 		}
 	} else {
 		decoded, err := hex.DecodeString(payload.PreviousDigest)
 		if err != nil || len(decoded) != sha256.Size {
 			return fmt.Errorf("%w: invalid previous checkpoint digest", ErrHostArgumentTransactionWALCorrupt)
+		}
+		if payload.PreviousBaseline.LastSequence != payload.PreviousSequence {
+			return fmt.Errorf("%w: previous baseline sequence mismatch", ErrHostArgumentTransactionWALCorrupt)
+		}
+		if err := ValidateHostArgumentTransactionRegistryWALTail(payload.PreviousBaseline, nil); err != nil {
+			return err
 		}
 	}
 	if payload.Baseline.LastSequence == 0 {
@@ -323,6 +336,7 @@ func BuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail(
 	payload := hostArgumentTransactionRegistryWALSnapshotV2Payload{
 		PreviousSequence: previousSequence,
 		PreviousDigest: previousDigest,
+		PreviousBaseline: baseline,
 		Baseline: extended,
 		PrefixDigest: digest,
 	}
