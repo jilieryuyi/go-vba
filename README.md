@@ -61,6 +61,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [Native TypeLib acquisition](docs/DEVLOG_2026-12-07_NATIVE_TYPELIB_ACQUISITION.md) | Load registered OLE Automation type libraries and manage ITypeLib/ITypeInfo references |
 | [Native ITypeInfo metadata](docs/DEVLOG_2026-12-07_NATIVE_TYPEINFO_TYPEATTR.md) | Read TYPEATTR and type-level documentation with COM-safe cleanup |
+| [Native FUNCDESC and parameters](docs/DEVLOG_2026-12-07_NATIVE_FUNCDESC_PARAMETERS.md) | Enumerate native functions, parameter flags and supported scalar defaults |
 | [EXCEPINFO allocation boundaries](docs/DEVLOG_2026-12-07_EXCEPINFO_ALLOCATION_BOUNDARIES.md) | Exercise rollback when each staged COM error BSTR allocation fails |
 | [Atomic EXCEPINFO BSTR rollback](docs/DEVLOG_2026-12-07_EXCEPINFO_ATOMIC_BSTR_ROLLBACK.md) | Stage COM error BSTRs atomically and release partial allocations on failure |
 | [Typed COM event exception metadata](docs/DEVLOG_2026-12-07_TYPED_EVENT_EXCEPTION_METADATA.md) | Verify WCode, SCODE, HelpContext and COM-owned Description/Source/HelpFile BSTRs |
