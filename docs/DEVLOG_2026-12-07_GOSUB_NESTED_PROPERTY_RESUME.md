@@ -72,3 +72,8 @@ Expected totals: four worker entries, three worker tails (the second fault is sk
 ## CI runner diagnosis
 
 The rerun of workflow `47776166846` completed both jobs as failures in approximately two seconds, but the raw GitHub job payloads contain `steps: []`, `runner_id: 0`, and no runner name. The run produced no artifacts; the job-log endpoint returned `BlobNotFound`. This indicates the jobs failed before a runner executed workflow steps, so the result does not diagnose a Go compile/test failure. Keep validation marked unverified until a run actually allocates a runner and reports steps.
+
+
+## Atomic transfer of procedure recovery payload
+
+Refactored the procedure-level `Resume` dispatch to call `resumeExecutionState.takeRecovery()`. The method transfers the one-shot continuation payload—nested continuation, retry continuation, loop callback, suspended GoSub frames, and saved With stacks—as a single snapshot, then clears those fields together. It deliberately leaves the procedure's error policy, handler status, and fault index intact. Added `TestResumeExecutionStateTakeRecoveryTransfersOneShotPayloadAtomically` to verify both ownership transfer and preservation of procedure policy. Commits: `f6ba185b` (`execution_frame.go`), `c79f97f0` (`context.go`), `a17886aa` (regression test). This is a runtime refactor with regression coverage; execution remains unverified until CI can allocate a runner.
