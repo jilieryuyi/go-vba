@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 )
@@ -50,5 +51,27 @@ func TestBuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail(t 
 	}
 	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(incremental); err != nil {
 		t.Fatalf("incremental snapshot invalid: %v", err)
+	}
+}
+
+
+func TestValidateHostArgumentTransactionRegistryWALSnapshotV2RejectsChangedBaselineAtSameBoundary(t *testing.T) {
+	original := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-v2-same-boundary")
+	entries := []HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: original}}
+	payload, err := BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(entries, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload.PreviousSequence = payload.Baseline.LastSequence
+	payload.PreviousDigest = payload.PrefixDigest
+	payload.PreviousBaseline = payload.Baseline
+
+	// Keep the previous baseline structurally valid and at the same sequence,
+	// but substitute another operation. A zero-length compact tail cannot
+	// legitimately change the baseline at an unchanged boundary.
+	replacement := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-v2-substituted-baseline")
+	payload.PreviousBaseline.Records[0].Record = replacement
+	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("changed same-boundary baseline error = %v, want WAL corruption", err)
 	}
 }
