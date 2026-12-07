@@ -4786,3 +4786,10 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [x] Add a typed inner-Integer regression for Resume Next after an implicit Next-counter overflow inside a nested For loop.
 - [x] Assert the completed inner body is not replayed, the inner loop terminates, the enclosing loop advances, and post-loop execution completes.
 - [ ] Run the focused interpreter test, full Go 1.23 Linux suite, race detector, vet, and Windows Automation tests on runners that execute actual steps.
+
+
+## 2026-12-07 continuation — For Each early-exit resource lifecycle
+
+- [x] Verify direct Exit For stops enumeration, closes the enumerator exactly once, and continues after the loop.
+- [x] Verify nested For Each / For Exit For preserves the outer enumerator and completes all outer iterations.
+- [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows validation on runners that execute actual steps.
