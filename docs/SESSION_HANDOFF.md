@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — pointer-backed TypeLib defaults
+
+- Refactored Windows event TypeLib default conversion to accept both `typelib.AutomationValue` and `*typelib.AutomationValue`; the pointer form is validated and follows the same subtype mapping.
+- A nil pointer is rejected when passed as an explicit default; it is not silently interpreted as Empty.
+- Valid `VT_BYREF` wrappers are rejected as TypeLib defaults. The reference cell is invocation metadata and must not be collapsed into a value default.
+- Added `TestNativeAutomationEventDefaultAcceptsPointerPayloadAndRejectsByRef` for pointer Missing, nil pointer, and ByRef rejection.
+- Commits: refactor `bd17f386`, boundary correction `4ed302fd`, regression `ea888333`, formatting `cb20757` / `ad1096c8`, devlog `297b07b7`, README `2dc88936`.
+- No compiler, gofmt, or tests were executed; Windows/amd64 changes remain unverified.
+- Next major task: implement a separate Windows native TypeLib reader that extracts `PARAMDESCEX` into portable `typelib.AutomationValue`, carefully balancing `ITypeLib` / `ITypeInfo` and descriptor/VARIANT lifetimes. Feed its host-neutral `LibraryDescriptor` into existing `ImportLibrary`; do not put COM calls into `internal/typelib`.
+
+---
+
 ## 2026-12-07 continuation — extended Automation scalar defaults and optional flags
 
 - Extended `nativeAutomationEventDefault` to convert `typelib.VariantDate` via `DateFromOADate`, exact `VariantCurrency` decimal text to VBA Currency's four-decimal scaled integer, exact `VariantDecimal` text to runtime Decimal, and nested `VariantVariant` recursively. Inexact Currency and unsupported compound values fail explicitly.
