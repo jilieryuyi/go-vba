@@ -1,3 +1,15 @@
+## 2026-12-08 continuation — Transactional nested VT_BYREF conversion
+
+- Found a conversion transaction leak: an independently-owned nested `VT_BYREF` snapshot could be converted successfully, then become unreachable if a later SAFEARRAY element failed conversion.
+- `AutomationValueToVariant` now tracks every independently-owned ByRef snapshot in one temporary `AutomationResourceScope`. Failure rolls back all registered snapshots in reverse acquisition order; success disowns the complete resource set and transfers ownership to the returned Variant.
+- Cleanup uses `closeAutomationReferenceSnapshot`, so failed native Release remains retryable through the originating reference cell.
+- Added `TestAutomationValueToVariantRollsBackEarlierNestedByRefSnapshotsOnLaterFailure` and `TestAutomationValueToVariantTransfersNestedByRefSnapshotsOnSuccess`.
+- Commits: implementation `b0edba4c`; tests `8ad28f37`; devlog `42164ea3`; README `133ad963`.
+- No local Go execution; gofmt, compilation, focused/full tests, race, vet, and Windows Automation remain unverified.
+- Next: add the complementary nested-ByRef rollback-failure test (Release fails once, cell retains and retries it), then audit `VariantToAutomationValue` for partial native ownership (currently it should remain allocation-free) and verify native adapters' SAFEARRAY/VARIANT buffer cleanup transactions.
+
+---
+
 ## 2026-12-08 continuation — Iterative cycle-safe Automation cleanup (authoritative fix)
 
 - Corrected the earlier implementation-location mistake: `automationValueCleanupScope` is defined in `internal/runtime/automation_owned_value.go`. The earlier `486d508c` commit touched the wrong file and did not change the authoritative recursive walker.
