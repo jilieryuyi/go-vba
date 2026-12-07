@@ -59,14 +59,21 @@ func marshalNativeAutomationPointer(pointer uintptr, iid NativeAutomationInterfa
 		marshalErr = errors.New("CoMarshalInterThreadInterfaceInStream succeeded with NULL IStream")
 	}
 	temporaryReleaseErr := releaseNativeAutomationInterface(pointer)
+	if temporaryReleaseErr != nil {
+		// Preserve the temporary AddRef obligation if Release itself fails.
+		temporaryReleaseErr = cleanupNativeAutomationReferenceAfterFailure(pointer, temporaryReleaseErr)
+	}
 	if marshalErr != nil {
-		if stream != 0 { marshalErr = errors.Join(marshalErr, releaseNativeAutomationInterface(stream)) }
+		if stream != 0 {
+			marshalErr = cleanupNativeAutomationReferenceAfterFailure(stream, marshalErr)
+		}
 		return nil, errors.Join(marshalErr, temporaryReleaseErr)
 	}
 	if temporaryReleaseErr != nil {
 		// Do not strand a successfully-created stream when the temporary
-		// AddRef could not be discharged.
-		return nil, errors.Join(temporaryReleaseErr, releaseNativeAutomationInterface(stream))
+		// AddRef could not be discharged. The cleanup helper retains a retry
+		// scope if releasing the stream also fails.
+		return nil, cleanupNativeAutomationReferenceAfterFailure(stream, temporaryReleaseErr)
 	}
 	return &NativeAutomationMarshaledInterface{stream: stream, iid: iid}, nil
 }
