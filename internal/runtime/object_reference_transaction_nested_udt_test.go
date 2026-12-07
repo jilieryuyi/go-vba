@@ -75,7 +75,10 @@ func TestCloneOwnedObjectReferencesRollsBackNestedArrayUDTInReverseAcquisitionOr
 	if err := pending.Retry(); err != nil {
 		t.Fatalf("retry pending cleanup: %v", err)
 	}
-	if want := []int{2, 1}; !reflect.DeepEqual(state.closeOrder, want) {
-		t.Fatalf("successful rollback unexpectedly changed order: %v", state.closeOrder)
+	if want := []int{2, 1, 2}; !reflect.DeepEqual(state.closeOrder, want) {
+		t.Fatalf("release order after retry = %v, want %v", state.closeOrder, want)
+	}
+	if state.closeCalls[1] != 1 || state.closeCalls[2] != 2 {
+		t.Fatalf("close calls after retry = %#v, want A once and B twice", state.closeCalls)
 	}
 }
