@@ -214,6 +214,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Automation value close retry](docs/DEVLOG_2026-12-08_AUTOMATION_VALUE_CLOSE_RETRY.md) | Retryable Release failures, cycle-safe cleanup, transactional ByRef conversion, panic-safe native VARIANT/SAFEARRAY teardown and serialized deferred cleanup retries and pinned SAFEARRAY reads and ordered partial-element cleanup and durable decode-scope retry and whole-decode scope leases  |
 | [Multi-branch Array rollback](docs/DEVLOG_2026-12-08_MULTI_BRANCH_ARRAY_ROLLBACK.md) | Nested UDT resources, multiple Array branches, panic rollback order, and retryable cleanup |
 | [Borrowed native VARIANT decode scope lease](docs/DEVLOG_2026-12-08_NATIVE_VARIANT_DECODE_SCOPE_LEASE.md) | Protect borrowed native VARIANT payload reads and cleanup registration from concurrent scope Close |
+| [Nested Automation scope lease reuse](docs/DEVLOG_2026-12-08_NESTED_SCOPE_LEASE_REUSE.md) | Reuse an active outer lease during nested VARIANT decode while Close is pending |
 | [Compatibility](docs/COMPATIBILITY.md) | Compatibility levels, evidence, and test policy |
 | [Roadmap](docs/ROADMAP.md) | Milestones and staged delivery |
 | [Decision log](docs/DECISIONS.md) | Durable architectural decisions and rationale |
