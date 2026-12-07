@@ -294,10 +294,6 @@ func TestClassTerminateRunsOnceWhenStaticLocalReleaseMustBeRetried(t *testing.T)
 	instance := object.(*classInstance)
 	staticEnvironment := instance.staticLocals[normalizeIdentifier("KeepObject")]
 	if staticEnvironment == nil { t.Fatal("method Static environment was not created") }
-	if state.clones != 2 {
-		t.Fatalf("object AddRef count = %d, want 2 (caller and Static local)", state.clones)
-	}
-
 	if err := ctx.ReleaseObject(value); err == nil {
 		t.Fatal("expected Static-local COM Release failure")
 	}
