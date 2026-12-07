@@ -106,7 +106,7 @@ func nativeEventQueryInterface(this, iidPointer, resultPointer uintptr) uintptr 
 	state := nativeEventState(this)
 	if state == nil || iidPointer == 0 { return nativeCOMENoInterface }
 	iid := *(*nativeCOMGUID)(unsafe.Pointer(iidPointer))
-	if iid != nativeCOMIIDUnknown && iid != nativeCOMIIDDispatch && iid != state.outgoingIID { return nativeCOMENoInterface }
+	if iid != nativeCOMIIDUnknown && iid != nativeCOMIIDDispatch && (state.outgoingIID == (nativeCOMGUID{}) || iid != state.outgoingIID) { return nativeCOMENoInterface }
 	*(*uintptr)(unsafe.Pointer(resultPointer)) = this
 	return nativeEventAddRef(this)
 }
