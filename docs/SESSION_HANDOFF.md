@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Cycle-safe Automation value cleanup traversal
+
+- Replaced recursive `automationValueCleanupScope` with an iterative traversal of nested `[]AutomationValue` payloads.
+- Track backing-view identity (`pointer`, `length`, `capacity`) to terminate cyclic/self-referential malformed payloads and avoid duplicate traversal; preserve left-to-right acquisition and reverse-order release.
+- Added `TestCloseOwnedAutomationValueHandlesCyclicArrayPayload`; it verifies an owned COM wrapper inside a self-referential array is released exactly once without stack overflow.
+- Commits: production `486d508c`; regression `588435e6`; devlog `99af8f3b`; README index `fe76c0b9`.
+- No local Go toolchain/test execution. Formatting, compile, focused/full tests, race, vet, and Windows Automation remain unverified.
+- Next: inspect Automation value-to-Variant conversion and cleanup paths for recursive payload walkers with the same cycle/stack-safety issue; then continue auditing provider callbacks and native resource ownership transfers.
+
+---
+
 ## 2026-12-08 continuation — Retryable direct Automation value teardown
 
 - Changed `CloseOwnedAutomationValue` to build an `AutomationResourceScope` and return `AutomationCloseError` when any provider Release remains pending; removed the superseded recursive walker that called provider `Close` directly.
