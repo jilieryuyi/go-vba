@@ -79,6 +79,13 @@ func BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(
 		if decodeErr != nil || len(decoded) != sha256.Size {
 			return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: invalid previous checkpoint digest", ErrHostArgumentTransactionWALCorrupt)
 		}
+		actualPreviousDigest, digestErr := ComputeHostArgumentTransactionRegistryWALPrefixDigest(entries[:int(previousSequence)])
+		if digestErr != nil {
+			return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, digestErr
+		}
+		if actualPreviousDigest != previousDigest {
+			return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: previous checkpoint digest does not match supplied history", ErrHostArgumentTransactionWALCorrupt)
+		}
 	}
 	tail := entries[previousSequence:]
 	digest, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest(previousDigest, previousSequence, tail)
