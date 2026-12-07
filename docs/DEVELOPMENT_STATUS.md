@@ -1,3 +1,10 @@
+## 2026-12-08 continuation — complete Err metadata reset assertions
+
+- Extended `TestOnErrorStatementsAutomaticallyClearErrProperties` to seed and verify `Err.HelpFile` and `Err.HelpContext` in addition to Number, Description, Source, and Erl.
+- The test now verifies all six exposed error metadata properties are reset by `On Error GoTo label`, `On Error Resume Next`, and `On Error GoTo 0`.
+- Test commit: `b380c482fbd055b3081f21675cd63e99b5ff1c3e`.
+- [ ] Run gofmt, the focused interpreter test, full `go test ./...`, race, vet, and Windows/amd64 validation on an actionable runner. No execution pass is claimed.
+
 ## 2026-12-08 continuation — COM interface ByRef alias type guard
 
 - [x] Add both-order regression for one caller storage location aliased as VT_UNKNOWN and VT_DISPATCH.
