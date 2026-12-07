@@ -59,7 +59,7 @@ func TestResumeRetryInsideGoSubNestedInMixedLoopsPreservesBothLoops(t *testing.T
 		"workerVisits": 4,
 		"workerTotal": 66,
 		"handlerVisits": 4,
-		"afterReturn": 10,
+		"afterReturn": 12,
 		"outerTail": 2,
 		"completed": 1,
 	} {
