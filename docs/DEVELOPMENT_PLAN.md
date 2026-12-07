@@ -5108,3 +5108,12 @@ The UDT ownership invariant is now deterministic across map iteration, teardown,
 - [x] Assert the original Retain panic and `PendingObjectReferenceCleanup` remain discoverable from the propagated panic error.
 - [ ] Obtain CI execution for commits `515e3b25` and `afbcd37a`; verify Go tests, race detector, vet, and Windows Automation.
 - [ ] Continue auditing panic boundaries for nested transaction rollback and leases that return both a non-nil lease and an error.
+
+
+## 2026-12-08 continuation — Nested Array/UDT transaction rollback
+
+- [x] Add a nested outer-UDT → Array → inner-UDT acquisition regression with a partial lease-plus-error followed by a later retain panic.
+- [x] Assert global reverse-acquisition rollback order across container boundaries, retention of both failed cleanup obligations, retry order, and idempotent completion.
+- [ ] Audit all ownership-lease implementations and additional multi-array branches for equivalent rollback ordering; run focused tests, full suite, race detector, vet, and Windows Automation on a runner that executes actual steps.
+
+Acceptance: rollback order is the exact reverse of successful/partial lease acquisition, independent of nested Array/UDT boundaries; a later panic remains inspectable and no acquired lease is lost or released twice.
