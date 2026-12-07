@@ -5399,3 +5399,13 @@ Acceptance: UDT field replacement preserves assignment atomicity while retaining
 - [ ] Execute focused and full Go tests, race detector, vet, and Windows native Automation checks on CI runners.
 
 Acceptance: Array element assignment and UDT field assignment follow the same commit-first, retryable-cleanup ownership contract.
+
+## 2026-12-08 continuation — multiple cleanup failures
+
+- [x] Inject independent Release errors from multiple Array elements in one close pass.
+- [x] Verify teardown continues and aggregates all independent causes.
+- [x] Verify retry visits only failed elements and does not repeat successful sibling releases.
+- [x] Verify a subsequent close is idempotent after successful retry.
+- [ ] Execute focused and full Go tests, race detector, vet, and Windows native Automation checks on CI runners.
+
+Acceptance: composite teardown is best-effort across siblings, preserves every failed cleanup obligation, and exposes joined errors for caller inspection.
