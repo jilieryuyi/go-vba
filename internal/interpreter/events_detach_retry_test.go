@@ -105,3 +105,45 @@ func TestWithEventsRollbackRetainsOnlyFailedUnsubscribers(t *testing.T) {
 		t.Fatalf("pending rollback callbacks after retry = %v, want none", instance.withEventsUnsubs)
 	}
 }
+
+func TestWithEventsRollbackKeepsCommittedSubscriptionsWhenOldCleanupFails(t *testing.T) {
+	panicCause := errors.New("old source unsubscribe panic")
+	oldCalls := 0
+	newCalls := 0
+	instance := &classInstance{
+		listeners:            make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs:     make(map[string][]func()),
+		withEventsGeneration: make(map[string]uint64),
+	}
+	newSubscription := func() { newCalls++ }
+	instance.withEventsUnsubs["source"] = []func(){newSubscription}
+
+	err := instance.rollbackWithEventsSubscriptions("source", []func(){
+		func() {
+			oldCalls++
+			if oldCalls == 1 {
+				panic(panicCause)
+			}
+		},
+	})
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("old subscription cleanup error = %v, want original panic", err)
+	}
+	pending := instance.withEventsUnsubs["source"]
+	if len(pending) != 2 {
+		t.Fatalf("pending callbacks after old cleanup failure = %d, want new active + old failed", len(pending))
+	}
+
+	if err := instance.detachWithEvents(); err != nil {
+		t.Fatalf("detach after committed replacement: %v", err)
+	}
+	if oldCalls != 2 {
+		t.Fatalf("old unsubscribe calls = %d, want 2", oldCalls)
+	}
+	if newCalls != 1 {
+		t.Fatalf("new unsubscribe calls = %d, want 1", newCalls)
+	}
+	if len(instance.withEventsUnsubs) != 0 {
+		t.Fatalf("pending subscriptions after detach = %v, want empty", instance.withEventsUnsubs)
+	}
+}
