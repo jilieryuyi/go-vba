@@ -14999,3 +14999,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added regressions for reentrant Environment.Close registration and for retrying a pending runtime cleanup after a Release panic.
 - Commits: interpreter fix `bbc2a6e0`; interpreter regression `fa260949`; runtime fix `4b072f6a`; runtime regression `91cf4712`.
 - Validation remains pending; no local Go test, formatting, race, or vet pass is claimed.
+
+
+## 2026-12-07 — Preserve reentrant variable object cleanup
+
+- Extended detached-batch handling to `variable.pendingObjectCleanup` and `Environment.lvalueCleanup`. Host Release callbacks may register more cleanup while a batch is running; the new obligations now survive the current drain and remain behind older failed entries.
+- Environment-owned cell Variant release and variable pending-object retries now use the existing panic-safe close boundary, so a Host Release panic is retained as a retryable cleanup failure instead of aborting teardown.
+- Added `TestVariableRetryObjectCleanupPreservesReentrantRegistration` to verify a callback can enqueue a second object cleanup without losing either obligation.
+- Commit: implementation `8ea2eb40`; regression `88b2284f`.
+- CI run 13068 reports failure for both Linux and Windows jobs, but GitHub's job log endpoint returns BlobNotFound; no Go test result can be attributed to the source changes from the available evidence.
