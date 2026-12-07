@@ -261,3 +261,54 @@ func TestNativeAutomationPortableLibraryIdentity(t *testing.T) {
 		t.Fatalf("portable library identity = %#v", got)
 	}
 }
+
+func TestNativeAutomationResolveNestedTypeDesc(t *testing.T) {
+	longDesc := nativeAutomationTypeDescLayout{VARTYPE: 3}
+	longPointer := uintptr(unsafe.Pointer(&longDesc))
+	pointerDesc := nativeAutomationTypeDescLayout{Union: longPointer, VARTYPE: 26}
+	got, err := nativeAutomationResolveTypeDesc(0, pointerDesc, 0)
+	if err != nil { t.Fatal(err) }
+	if got.Type != "Long*" || !got.ByPointer || got.VARTYPE != 26 {
+		t.Fatalf("pointer TYPEDESC = %#v", got)
+	}
+
+	safeArrayDesc := nativeAutomationTypeDescLayout{Union: longPointer, VARTYPE: 27}
+	got, err = nativeAutomationResolveTypeDesc(0, safeArrayDesc, 0)
+	if err != nil { t.Fatal(err) }
+	if got.Type != "Long[]" || got.ArrayDimensions != 1 {
+		t.Fatalf("SAFEARRAY TYPEDESC = %#v", got)
+	}
+
+	type testArrayDesc struct {
+		Element nativeAutomationTypeDescLayout
+		Dimensions uint16
+		_ [2]byte
+		Bounds [2]nativeAutomationArrayBoundLayout
+	}
+	array := testArrayDesc{
+		Element: longDesc, Dimensions: 2,
+		Bounds: [2]nativeAutomationArrayBoundLayout{
+			{Elements: 4, LowerBound: 0}, {Elements: 3, LowerBound: 1},
+		},
+	}
+	cArrayDesc := nativeAutomationTypeDescLayout{
+		Union: uintptr(unsafe.Pointer(&array)), VARTYPE: 28,
+	}
+	got, err = nativeAutomationResolveTypeDesc(0, cArrayDesc, 0)
+	if err != nil { t.Fatal(err) }
+	if got.Type != "Long[][]" || got.ArrayDimensions != 2 {
+		t.Fatalf("CARRAY TYPEDESC = %#v", got)
+	}
+}
+
+func TestNativeAutomationResolveTypeDescRejectsMalformedAndDeepTrees(t *testing.T) {
+	if _, err := nativeAutomationResolveTypeDesc(0, nativeAutomationTypeDescLayout{VARTYPE: 26}, 0); err == nil {
+		t.Fatal("nil pointer TYPEDESC was accepted")
+	}
+	if _, err := nativeAutomationResolveTypeDesc(0, nativeAutomationTypeDescLayout{VARTYPE: 28}, 0); err == nil {
+		t.Fatal("nil CARRAY descriptor was accepted")
+	}
+	if _, err := nativeAutomationResolveTypeDesc(0, nativeAutomationTypeDescLayout{VARTYPE: 3}, 33); err == nil {
+		t.Fatal("excessive TYPEDESC depth was accepted")
+	}
+}
