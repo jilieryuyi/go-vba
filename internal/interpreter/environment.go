@@ -172,6 +172,13 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	if v.writeValue != nil {
 		return v.writeValue(value.Clone(), kind)
 	}
+	return v.replaceOwnedValue(value)
+}
+
+// replaceOwnedValue commits a new owned value before releasing the previous
+// one. Failed releases remain attached to the cell so Environment.Close can
+// retry them without losing the replacement.
+func (v *variable) replaceOwnedValue(value runtime.Variant) error {
 	next, err := cloneOwnedObjectReferencesSafely(value)
 	if err != nil {
 		v.retainPendingCloneCleanup(err)
