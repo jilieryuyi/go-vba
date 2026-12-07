@@ -11,6 +11,7 @@ func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 	first := ast.Statement(&ast.LabelStatement{Name: "Original"})
 	second := ast.Statement(&ast.LabelStatement{Name: "Retry"})
 	cell := &variable{}
+	compositeReceiver := runtime.Array([]runtime.Variant{runtime.Long(42)})
 	continuationCalled := false
 	state := resumeExecutionState{
 		resumeNext:        true,
@@ -28,7 +29,7 @@ func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 			labels:     map[string]int{"worker": 1},
 			pc:         2,
 		}},
-		withStack:     []runtime.Variant{runtime.Long(42)},
+		withStack:     []runtime.Variant{runtime.Long(42), compositeReceiver},
 		withCellStack: []*variable{cell},
 	}
 
@@ -49,6 +50,9 @@ func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 	state.goSubFrames[0].labels["worker"] = 99
 	state.goSubFrames[0].pc = 99
 	state.withStack[0] = runtime.Long(99)
+	if err := state.withStack[1].SetArrayAt([]int64{0}, runtime.Long(99)); err != nil {
+		t.Fatalf("mutate source composite With receiver: %v", err)
+	}
 	state.withCellStack[0] = &variable{}
 
 	if got := clone.continuation[0].(*ast.LabelStatement).Name; got != "Original" {
@@ -66,6 +70,11 @@ func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
 	}
 	if got, _ := clone.withStack[0].Int64(); got != 42 {
 		t.Errorf("With receiver snapshot changed to %d", got)
+	}
+	if got, err := clone.withStack[1].ArrayAt([]int64{0}); err != nil {
+		t.Fatalf("read cloned composite With receiver: %v", err)
+	} else if number, numberErr := got.Int64(); numberErr != nil || number != 42 {
+		t.Errorf("composite With receiver snapshot changed to %v, %v", got, numberErr)
 	}
 	if clone.withCellStack[0] != cell {
 		t.Fatal("With cell snapshot no longer points at the original variable cell")
