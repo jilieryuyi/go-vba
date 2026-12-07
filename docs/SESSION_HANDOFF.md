@@ -4772,3 +4772,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Platform review of the path-replacement regression: renaming an open file is not supported by Windows' usual file-sharing semantics, so the test now skips on Windows while remaining active on Unix-like systems. Commit `c71f43d5`.
 - Attempted to retrieve the failed Go 1.23 workflow job logs for run `47732915464`; GitHub returned BlobNotFound for the temporary log artifact. The run's job metadata still reports failure but provides no step details. No local Go toolchain is available in this session, so formatting/compile/test/race/vet remain unverified.
+
+
+## 2026-12-07 continuation — validate WAL history before repairing torn tails
+
+- Found a recovery-ordering defect in ordinary WAL replay: when a short header or incomplete final frame was encountered, replay immediately truncated the file and returned, bypassing the final full-history semantic validation. A WAL containing a checksum-valid but illegal complete transition before a torn tail could therefore be accepted after tail repair.
+- Ordinary replay now records the candidate repair offset, stops parsing, validates the entire recovered history, and only then truncates/syncs the incomplete tail. A semantic corruption leaves the original WAL bytes untouched.
+- Applied the same deferred-repair discipline to Compact Snapshot V2 replay. It now validates overlap, digest/baseline transitions, and the post-baseline tail before performing any tail truncation; in-memory projection is assigned only after validation and repair succeed.
+- Added regression tests for both ordinary and compact replay: a valid-CRC illegal Prepared -> Committed transition followed by a two-byte torn tail must fail as WAL corruption and leave the WAL byte-for-byte unchanged.
+- Commits: ordinary replay fix `d9555370`; compact replay fix `ece7d2b6`; ordinary regression test `52ab0187`; compact regression test `b8a8367d`.
+- CI run `47733283199` reports Linux Go 1.23 and Windows native Automation jobs as failures, but both job records have no steps/log URLs; fetching job logs returns BlobNotFound. No local Go toolchain is available, so gofmt, compile, tests, race, and vet remain unverified. Do not interpret this CI result as a test assertion failure without logs.
