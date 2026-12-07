@@ -323,3 +323,108 @@ func TestFunctionReturnPartialCloneReleaseFailureIsRetriedByContextClose(t *test
 		t.Fatalf("context final state: pending clone cleanup=%d closed=%v, want 0/true", len(ctx.pendingCloneCleanup), ctx.closed)
 	}
 }
+
+
+type functionReturnFrameCleanupState struct {
+	cloneCalls map[string]int
+	closeCalls map[string]map[int]int
+}
+
+type functionReturnFrameCleanupObject struct {
+	name string
+	generation int
+	state *functionReturnFrameCleanupState
+	closed bool
+}
+
+func (o *functionReturnFrameCleanupObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	o.state.cloneCalls[o.name]++
+	return &functionReturnFrameCleanupObject{
+		name: o.name, generation: o.state.cloneCalls[o.name], state: o.state,
+	}, nil
+}
+
+func (o *functionReturnFrameCleanupObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	if o.state.closeCalls[o.name] == nil {
+		o.state.closeCalls[o.name] = make(map[int]int)
+	}
+	o.state.closeCalls[o.name][o.generation]++
+	// Generation three belongs to the Function result cell. Fail its first
+	// frame cleanup so the invocation must discard its already-cloned result.
+	if o.name == "first" && o.generation == 3 && o.state.closeCalls[o.name][o.generation] == 1 {
+		return errors.New("Function result-cell Release failed once")
+	}
+	o.closed = true
+	return nil
+}
+
+func TestFunctionReturnIsReleasedWhenActivationCleanupFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	module := &ast.Module{
+		Name: "FunctionReturnFrameCleanupFailureProbe",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "EchoValues",
+				Parameters: []*ast.Parameter{{Name: "values", Type: variantType, Passing: ast.ByVal}},
+				ReturnType: variantType,
+				Body: parseStatementsForContext("EchoValues = values"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := &functionReturnFrameCleanupState{
+		cloneCalls: make(map[string]int),
+		closeCalls: make(map[string]map[int]int),
+	}
+	array := runtime.ArrayWithLowerBound([]runtime.Variant{
+		runtime.ObjectValue(&functionReturnFrameCleanupObject{name: "first", state: state}),
+		runtime.ObjectValue(&functionReturnFrameCleanupObject{name: "second", state: state}),
+	}, 1)
+	if err := ctx.DeclareVariable("sourceValues", array); err != nil {
+		t.Fatalf("declare source array: %v", err)
+	}
+
+	returned, err := ctx.Evaluate(parseExpressionForContext("EchoValues(sourceValues)"))
+	if err == nil {
+		t.Fatal("Function invocation should report its activation cleanup failure")
+	}
+	if returned.Kind() == runtime.ObjectKind || returned.IsArrayAllocated() {
+		t.Fatalf("failed invocation exposed an unusable return value: kind=%s", returned.Kind())
+	}
+	if state.cloneCalls["first"] != 4 || state.cloneCalls["second"] != 4 {
+		t.Fatalf("clone calls = %#v, want four ownership boundaries per object", state.cloneCalls)
+	}
+	if got := state.closeCalls["first"][4]; got != 1 {
+		t.Fatalf("detached Function return Release attempts = %d, want 1 immediately after failed frame cleanup", got)
+	}
+	if got := state.closeCalls["first"][3]; got != 1 {
+		t.Fatalf("result-cell Release attempts = %d, want one failed attempt before retry", got)
+	}
+	if len(ctx.pendingFrameCleanup) != 1 {
+		t.Fatalf("pending activation frames = %d, want 1 for failed result-cell cleanup", len(ctx.pendingFrameCleanup))
+	}
+	if len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("pending discarded return values = %d, want 0 because detached result Release succeeded", len(ctx.pendingVariantCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close should retry the failed result-cell cleanup: %v", err)
+	}
+	if got := state.closeCalls["first"][4]; got != 1 {
+		t.Fatalf("discarded return was released again during context teardown: %d calls", got)
+	}
+	if got := state.closeCalls["first"][3]; got != 2 {
+		t.Fatalf("result-cell Release attempts after retry = %d, want 2", got)
+	}
+	if len(ctx.pendingFrameCleanup) != 0 || !ctx.closed {
+		t.Fatalf("final context state: pending frames=%d closed=%v, want 0/true", len(ctx.pendingFrameCleanup), ctx.closed)
+	}
+}
