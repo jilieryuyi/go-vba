@@ -124,7 +124,7 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 		if assigned[position] {
 			return nil, fmt.Errorf("%w: %w: parameter %s supplied more than once", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments, parameter.Name)
 		}
-		if input.Missing && (!parameter.Optional || !isVariantParameter(parameter) || input.HasReference) {
+		if input.Missing && (!parameter.Optional || (parameter.Default == nil && !isVariantParameter(parameter)) || input.HasReference) {
 			return nil, fmt.Errorf("%w: %w: parameter %s cannot be omitted", ErrUnsupportedArgument, runtime.ErrArgumentNotOptional, parameter.Name)
 		}
 		if parameter.Passing == ast.ByVal && (parameter.IsArray || len(parameter.Dimensions) > 0) {
