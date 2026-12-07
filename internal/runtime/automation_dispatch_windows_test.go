@@ -938,3 +938,31 @@ func TestNativeDISPPARAMSMixedByRefOwnedConflictPublishesNeitherFamily(t *testin
 	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
 	if err := native.pendingByRefTransaction.RetryCleanup(); err != nil { t.Fatal(err) }
 }
+
+
+func TestBuildNativeDISPPARAMSRejectsAliasedUnknownAndDispatchByRef(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		name := "unknown-then-dispatch"
+		firstType, secondType := AutomationVTUnknown, AutomationVTDispatch
+		if reverse {
+			name = "dispatch-then-unknown"
+			firstType, secondType = AutomationVTDispatch, AutomationVTUnknown
+		}
+		t.Run(name, func(t *testing.T) {
+			reference := &nativeDispatchByRefTestReference{value: Nothing()}
+			call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+				Arguments: []DispatchArgument{
+					{Name: "first", Value: Nothing(), ByReference: true, Reference: reference, AutomationType: firstType},
+					{Name: "second", Value: Nothing(), ByReference: true, Reference: reference, AutomationType: secondType},
+				},
+			}}
+			var scope AutomationResourceScope
+			if _, err := BuildNativeAutomationDispatchParameters(call, &scope); err == nil {
+				t.Fatal("aliased ByRef arguments with VT_UNKNOWN and VT_DISPATCH were accepted")
+			}
+			if err := scope.Close(); err != nil {
+				t.Fatalf("close partially built parameter scope: %v", err)
+			}
+		})
+	}
+}
