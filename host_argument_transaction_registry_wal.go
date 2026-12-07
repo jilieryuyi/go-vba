@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"sort"
 	"sync"
+	"time"
 )
 
 const (
@@ -54,6 +55,10 @@ type HostArgumentTransactionRegistryWAL struct {
 	poisoned bool
 	entries []HostArgumentTransactionRegistryWALEntry
 	currentRecords map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord
+	loaded bool
+	loadedWALSize int64
+	loadedWALModTime time.Time
+	loadedSnapshotInfo os.FileInfo
 	writeFrame func([]byte) error
 	syncFile func() error
 	publishSnapshot func(string, []byte) error
@@ -86,17 +91,9 @@ func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransacti
 		return nil, fmt.Errorf("govba: set transaction WAL permissions: %w", err)
 	}
 	wal := &HostArgumentTransactionRegistryWAL{path:absolute, file:file, lock:lock}
-	if err := wal.loadWALSnapshot(); err != nil {
+	if err := wal.refreshFromDiskIfChanged(); err != nil {
 		_ = file.Close()
 		return nil, err
-	}
-	if err := wal.replayAndRepairTail(); err != nil {
-		_ = file.Close()
-		return nil, err
-	}
-	if _, err := file.Seek(0, io.SeekEnd); err != nil {
-		_ = file.Close()
-		return nil, fmt.Errorf("govba: seek transaction WAL: %w", err)
 	}
 	return wal, nil
 }
@@ -120,17 +117,9 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 	// Another WAL instance for this path may have appended since this
 	// instance was opened. Refresh sequence and append position while holding
 	// the shared process-local path lock.
-	if err := w.loadWALSnapshot(); err != nil {
+	if err := w.refreshFromDiskIfChanged(); err != nil {
 		w.poisoned = true
 		return 0, err
-	}
-	if err := w.replayAndRepairTail(); err != nil {
-		w.poisoned = true
-		return 0, err
-	}
-	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
-		w.poisoned = true
-		return 0, fmt.Errorf("govba: seek transaction WAL end: %w", err)
 	}
 	if w.sequence == ^uint64(0) {
 		return 0, fmt.Errorf("%w: WAL sequence exhausted", ErrHostArgumentTransactionWALCorrupt)
@@ -176,6 +165,7 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 		w.currentRecords = make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord)
 	}
 	w.currentRecords[hostArgumentTransactionRegistryWALBaselineKey{domain: record.DomainIdentity, id: record.Resolution.OperationID}] = record
+	_ = w.rememberDiskState()
 	return event.Sequence, nil
 }
 
@@ -191,17 +181,9 @@ func (w *HostArgumentTransactionRegistryWAL) Entries() ([]HostArgumentTransactio
 	if w.poisoned {
 		return nil, ErrHostArgumentTransactionWALPoisoned
 	}
-	if err := w.loadWALSnapshot(); err != nil {
+	if err := w.refreshFromDiskIfChanged(); err != nil {
 		w.poisoned = true
 		return nil, err
-	}
-	if err := w.replayAndRepairTail(); err != nil {
-		w.poisoned = true
-		return nil, err
-	}
-	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
-		w.poisoned = true
-		return nil, fmt.Errorf("govba: seek transaction WAL end: %w", err)
 	}
 	entries := make([]HostArgumentTransactionRegistryWALEntry, len(w.entries))
 	copy(entries, w.entries)
@@ -219,6 +201,69 @@ func (w *HostArgumentTransactionRegistryWAL) Close() error {
 	}
 	w.closed = true
 	return w.file.Close()
+}
+
+// refreshFromDiskIfChanged keeps the in-memory history and current-state
+// projection hot while still observing writes and checkpoints made by other
+// WAL instances in this process. The shared path lock must be held by callers.
+func (w *HostArgumentTransactionRegistryWAL) refreshFromDiskIfChanged() error {
+	walInfo, err := w.file.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: stat transaction WAL: %w", err)
+	}
+	snapshotInfo, snapshotErr := os.Stat(w.path + ".snapshot")
+	if snapshotErr != nil && !errors.Is(snapshotErr, os.ErrNotExist) {
+		return fmt.Errorf("govba: stat WAL snapshot: %w", snapshotErr)
+	}
+	if errors.Is(snapshotErr, os.ErrNotExist) {
+		snapshotInfo = nil
+	}
+	if w.loaded &&
+		w.loadedWALSize == walInfo.Size() &&
+		w.loadedWALModTime.Equal(walInfo.ModTime()) &&
+		sameHostArgumentTransactionWALSnapshotInfo(w.loadedSnapshotInfo, snapshotInfo) {
+		return nil
+	}
+	if err := w.loadWALSnapshot(); err != nil {
+		return err
+	}
+	if err := w.replayAndRepairTail(); err != nil {
+		return err
+	}
+	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
+		return fmt.Errorf("govba: seek transaction WAL end: %w", err)
+	}
+	return w.rememberDiskState()
+}
+
+func (w *HostArgumentTransactionRegistryWAL) rememberDiskState() error {
+	walInfo, err := w.file.Stat()
+	if err != nil {
+		w.loaded = false
+		return fmt.Errorf("govba: stat transaction WAL after update: %w", err)
+	}
+	snapshotInfo, err := os.Stat(w.path + ".snapshot")
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		w.loaded = false
+		return fmt.Errorf("govba: stat WAL snapshot after update: %w", err)
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		snapshotInfo = nil
+	}
+	w.loadedWALSize = walInfo.Size()
+	w.loadedWALModTime = walInfo.ModTime()
+	w.loadedSnapshotInfo = snapshotInfo
+	w.loaded = true
+	return nil
+}
+
+func sameHostArgumentTransactionWALSnapshotInfo(previous, current os.FileInfo) bool {
+	if previous == nil || current == nil {
+		return previous == nil && current == nil
+	}
+	return os.SameFile(previous, current) &&
+		previous.Size() == current.Size() &&
+		previous.ModTime().Equal(current.ModTime())
 }
 
 func (w *HostArgumentTransactionRegistryWAL) replayAndRepairTail() error {
@@ -352,17 +397,9 @@ func (w *HostArgumentTransactionRegistryWAL) CurrentRecords() ([]HostArgumentTra
 	if w.poisoned {
 		return nil, ErrHostArgumentTransactionWALPoisoned
 	}
-	if err := w.loadWALSnapshot(); err != nil {
+	if err := w.refreshFromDiskIfChanged(); err != nil {
 		w.poisoned = true
 		return nil, err
-	}
-	if err := w.replayAndRepairTail(); err != nil {
-		w.poisoned = true
-		return nil, err
-	}
-	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
-		w.poisoned = true
-		return nil, fmt.Errorf("govba: seek transaction WAL end: %w", err)
 	}
 	keys := make([]hostArgumentTransactionRegistryWALBaselineKey, 0, len(w.currentRecords))
 	for key := range w.currentRecords {
