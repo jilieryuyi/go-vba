@@ -194,8 +194,12 @@ func TestNativeAutomationEventSubscriptionRejectsConcurrentUnadviseAndRemainsRet
 	point := &NativeAutomationConnectionPoint{pointer: pointPointer, activeSubscriptions: 1}
 	subscription := &NativeAutomationEventSubscription{connectionPoint: point, cookie: 37}
 
-	originalUnadvise := nativeCOMUnadviseCall
-	defer func() { nativeCOMUnadviseCall = originalUnadvise }()
+	originalUnadvise, originalRelease := nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMUnadviseCall = originalUnadvise
+		nativeCOMReleaseCall = originalRelease
+	}()
+	nativeCOMReleaseCall = func(function, pointer uintptr) {}
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	var calls int
