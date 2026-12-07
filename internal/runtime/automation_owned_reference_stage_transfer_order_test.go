@@ -12,7 +12,8 @@ func TestAutomationOwnedReferenceCommitClearsStagedCleanupSequence(t *testing.T)
 	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatalf("begin transaction: %v", err) }
 
-	object := &reentrantAutomationOwnedValueObject{}
+	closeCalls := 0
+	object := &reentrantAutomationOwnedValueObject{onClose: func() error { closeCalls++; return nil }}
 	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: object}); err != nil {
 		t.Fatalf("Stage: %v", err)
 	}
@@ -31,9 +32,12 @@ func TestAutomationOwnedReferenceCommitClearsStagedCleanupSequence(t *testing.T)
 	}
 
 	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
+	// NewAutomationOwnedValue clones object references; the cloned cell
+	// owner must remain live through Commit and release exactly once at Close.
+	if closeCalls != 1 {
+		t.Fatalf("committed clone release callbacks = %d, want 1", closeCalls)
+	}
 	if object.closeCalls != 0 {
-		// NewAutomationOwnedValue clones object references, so the cell owns
-		// the clone rather than the caller's source wrapper.
 		t.Fatalf("source wrapper close calls = %d, want 0", object.closeCalls)
 	}
 }
