@@ -693,6 +693,8 @@ func nativeAutomationFunctionMember(function NativeAutomationFunctionMetadata) t
 		Hidden: function.FunctionFlags&typelib.FuncFlagHidden != 0,
 		Restricted: function.FunctionFlags&typelib.FuncFlagRestricted != 0,
 	}
+	if member.ReturnType == "" { member.ReturnType = nativeAutomationVARTYPEName(function.ReturnVARTYPE) }
+	if function.ReturnTypeLibrary != nil { identity := *function.ReturnTypeLibrary; member.ReturnTypeLibrary = &identity }
 	if function.FunctionKind != 4 {
 		member.VTableOffset = function.VTableOffset
 		member.HasVTableOffset = true
