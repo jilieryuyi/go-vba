@@ -14817,3 +14817,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Host object identity remains borrowed; this change does not claim AddRef/Release ownership transfer.
 - Commits: `ae042cef` (implementation), `1bad5e35` (regression test).
 - CI/local Go test status must be checked independently; no test pass is claimed here.
+
+- Follow-up integration: the outer Execute error-unwind path now calls `nestedContinuation.clone()` immediately after extracting the continuation error, before transferring or mutating its recovery cursor. Commit: `688054dc`.
