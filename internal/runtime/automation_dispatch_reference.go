@@ -28,6 +28,39 @@ type DispatchReferenceLifecycle interface {
 	ValidateDispatchReference() error
 }
 
+// AutomationDispatchReferenceSetOutcome describes the dispatch write-back phase.
+type AutomationDispatchReferenceSetOutcome uint8
+
+const (
+	AutomationDispatchReferenceSetBound AutomationDispatchReferenceSetOutcome = iota
+	AutomationDispatchReferenceSetWrittenBack
+	AutomationDispatchReferenceSetDiscarded
+	AutomationDispatchReferenceSetWriteBackFailed
+)
+
+func (outcome AutomationDispatchReferenceSetOutcome) String() string {
+	switch outcome {
+	case AutomationDispatchReferenceSetBound:
+		return "bound"
+	case AutomationDispatchReferenceSetWrittenBack:
+		return "written_back"
+	case AutomationDispatchReferenceSetDiscarded:
+		return "discarded"
+	case AutomationDispatchReferenceSetWriteBackFailed:
+		return "write_back_failed"
+	default:
+		return "unknown"
+	}
+}
+
+// AutomationDispatchReferenceSetStatus separates write-back outcome from
+// whether best-effort compensation obligations have been discharged.
+type AutomationDispatchReferenceSetStatus struct {
+	Outcome AutomationDispatchReferenceSetOutcome
+	CompensationComplete bool
+	PendingCompensations int
+}
+
 // AutomationDispatchReferenceSet retains one binding per distinct caller
 // storage location and maps every ByRef argument slot to its shared binding.
 // Aliases are identified with DispatchReferenceIdentity when available;
@@ -36,6 +69,7 @@ type AutomationDispatchReferenceSet struct {
 	ByArgument []*AutomationDispatchReferenceBinding
 	bindings   []*AutomationDispatchReferenceBinding
 	closed     bool
+	outcome    AutomationDispatchReferenceSetOutcome
 	compensationPending []*AutomationDispatchReferenceBinding
 }
 
@@ -115,6 +149,19 @@ func (s *AutomationDispatchReferenceSet) Bindings() []*AutomationDispatchReferen
 	return append([]*AutomationDispatchReferenceBinding(nil), s.bindings...)
 }
 
+// Status reports the write-back outcome independently from compensation state.
+// A failed write-back may have no pending compensation, or may retain retries.
+func (s *AutomationDispatchReferenceSet) Status() AutomationDispatchReferenceSetStatus {
+	if s == nil {
+		return AutomationDispatchReferenceSetStatus{Outcome: AutomationDispatchReferenceSetOutcome(255), CompensationComplete: true}
+	}
+	return AutomationDispatchReferenceSetStatus{
+		Outcome: s.outcome,
+		CompensationComplete: len(s.compensationPending) == 0,
+		PendingCompensations: len(s.compensationPending),
+	}
+}
+
 // WriteBack applies each unique reference's final cell value exactly once.
 // DispatchReference.Write is immediate, so a later failure triggers best-
 // effort compensation of earlier writes in reverse order. Adapters requiring
@@ -158,6 +205,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 		}
 	}
+	s.outcome = AutomationDispatchReferenceSetWrittenBack
 	return nil
 }
 
@@ -171,6 +219,7 @@ func (s *AutomationDispatchReferenceSet) Discard() error {
 		return fmt.Errorf("Automation dispatch reference set is closed")
 	}
 	s.closed = true
+	s.outcome = AutomationDispatchReferenceSetDiscarded
 	return nil
 }
 
@@ -205,6 +254,7 @@ func (s *AutomationDispatchReferenceSet) RetryCompensation() error {
 }
 
 func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatchReferenceBinding, cause error) error {
+	s.outcome = AutomationDispatchReferenceSetWriteBackFailed
 	var rollbackErrors []error
 	for i := len(written) - 1; i >= 0; i-- {
 		binding := written[i]
