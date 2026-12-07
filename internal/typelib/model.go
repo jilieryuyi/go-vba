@@ -42,6 +42,7 @@ const (
 	KindCoClass    TypeKind = "coclass"
 	KindAlias      TypeKind = "alias"
 	KindModule     TypeKind = "module"
+	KindUnion      TypeKind = "union"
 )
 
 // MemberKind identifies an Automation member category.
@@ -596,7 +597,7 @@ func (l *Library) Validate() error {
 
 func validTypeKind(kind TypeKind) bool {
 	return kind == KindEnum || kind == KindRecord || kind == KindInterface ||
-		kind == KindDispatch || kind == KindCoClass || kind == KindAlias || kind == KindModule
+		kind == KindDispatch || kind == KindCoClass || kind == KindAlias || kind == KindModule || kind == KindUnion
 }
 
 func validMemberKind(kind MemberKind) bool {
