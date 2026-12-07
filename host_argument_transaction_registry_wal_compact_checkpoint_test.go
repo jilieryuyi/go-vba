@@ -388,3 +388,66 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointRejectsInvalidPartia
 	}
 }
 
+
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointPreservesCommitDecisionAcrossRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-commit-decision.wal")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := newRegistryTestID(t, "compact-commit-decision")
+	if _, created, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	decided, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
+	if err != nil || !decided.CommitDecisionRecorded {
+		t.Fatalf("CommitDecided = (%+v, %v)", decided, err)
+	}
+	unknown, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
+	if err != nil || !unknown.CommitDecisionRecorded {
+		t.Fatalf("Unknown = (%+v, %v)", unknown, err)
+	}
+
+	registry.wal.compactCheckpointEnabled = true
+	if sequence, err := registry.wal.CompactCheckpoint(); err != nil || sequence != 3 {
+		t.Fatalf("CompactCheckpoint sequence=%d err=%v, want 3", sequence, err)
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatalf("reopen compact checkpoint: %v", err)
+	}
+	defer reopened.Close()
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got != unknown || !got.CommitDecisionRecorded {
+		t.Fatalf("reopened compact state = (%+v, %v), want commit-decided Unknown %+v", got, err, unknown)
+	}
+	if _, err := reopened.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionAbortEvidence{Authority: "compact-recovery", Reference: "must-not-abort"}); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+		t.Fatalf("abort after compact restart error = %v, want invalid state", err)
+	}
+	committed, err := reopened.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionCommitted, "compact-recovered-result")
+	if err != nil || committed.State != HostArgumentTransactionResolutionCommitted || !committed.CommitDecisionRecorded {
+		t.Fatalf("Unknown -> Committed after compact restart = (%+v, %v)", committed, err)
+	}
+	if err := reopened.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	final, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatalf("reopen committed compact tail: %v", err)
+	}
+	defer final.Close()
+	got, err = final.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got != committed {
+		t.Fatalf("final reopened state = (%+v, %v), want %+v", got, err, committed)
+	}
+}
