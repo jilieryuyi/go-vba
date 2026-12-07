@@ -1,3 +1,11 @@
+## Latest CI observation — 2026-12-08 durable decode-scope cleanup
+
+- Latest main head `c4cf98196f8917fe2a6e5b1b6617b1d537c1b004` triggered Actions run `47886075032`.
+- Both jobs (`Test (Go 1.23)` and `Windows native Automation (Go 1.23)`) failed before execution: `runner_id: 0`, no runner name, no steps, completed within two seconds. No source-level test result is available.
+- Durable caller-scope retry implementation and regression test are committed but remain unexecuted.
+
+---
+
 ## 2026-12-08 continuation — durable cleanup ownership for borrowed SAFEARRAY decode
 
 - `automationValueFromNativeSafeArray` wraps a borrowed SAFEARRAY pointer in a short-lived `NativeAutomationSafeArray`. A panic in `SafeArrayGetElement` followed by failed `VariantClear` was retained on that ephemeral wrapper, so caller-scope cleanup could not retry it after decode returned.
