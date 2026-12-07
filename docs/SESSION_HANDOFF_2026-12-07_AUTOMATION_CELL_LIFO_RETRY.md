@@ -37,6 +37,8 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 
 - Added `internal/interpreter/recursive_resume_next_gosub_callee_with_foreach_test.go` (commits `548ee32f`, `f3722824`): three recursive activations each iterate the same Host-backed collection, enter a `With` scope and activation-local GoSub, then call a callee whose active handler raises a secondary error. Caller `Resume Next` must skip only the failed call, preserve the current enumerator/With receiver/GoSub Return, execute the worker tail, and drain all frame state. Expected aggregate member accumulation is 9 across three activations and two items each. Validation remains unconfirmed.
 
+- Added `internal/interpreter/context_transaction_cleanup_retry_test.go` (commit `17d5ccdb`): while `EvaluationContext.Close` drains a detached rejected-Begin transaction cleanup batch, an older callback fails and registers newer cleanup work. The first Close must retain both obligations without executing the newly registered callback; the second Close must retry the older failed obligation before the newer one, then close the context exactly once.
+
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
