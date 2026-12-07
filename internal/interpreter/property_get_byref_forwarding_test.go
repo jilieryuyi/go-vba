@@ -118,3 +118,47 @@ func TestIndexedPropertyGetByRefWritebackSurvivesAccessorError(t *testing.T) {
 		t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+// A named omitted Optional slot must not shift a later named ByRef Property
+// Get index. The later argument must still alias caller storage.
+func TestIndexedPropertyGetNamedOmissionPreservesLaterByRefAlias(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	classModule := &ast.Module{
+		Name: "NamedOmissionByRefPropertyGet",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Optional: true, Default: parseExpressionForContext("6"), Passing: ast.ByVal},
+					{Name: "index", Type: longType, Passing: ast.ByRef},
+				},
+				ReturnType: longType,
+				Body: parseStatementsForContext("index = index + row\nItem = index"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New NamedOmissionByRefPropertyGet"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("item", instance); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("indexValue", runtime.Long(10)); err != nil { t.Fatal(err) }
+
+	got, err := ctx.Evaluate(parseExpressionForContext("item.Item(row:=, index:=indexValue)"))
+	if err != nil { t.Fatalf("evaluate named omitted Property Get: %v", err) }
+	if value, valueErr := got.Int64(); valueErr != nil || value != 16 {
+		t.Fatalf("Property Get result = %v, %v; want 16", got, valueErr)
+	}
+	index, err := ctx.Evaluate(parseExpressionForContext("indexValue"))
+	if err != nil { t.Fatal(err) }
+	if value, valueErr := index.Int64(); valueErr != nil || value != 16 {
+		t.Fatalf("caller indexValue = %v, %v; want 16 after ByRef mutation", index, valueErr)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
