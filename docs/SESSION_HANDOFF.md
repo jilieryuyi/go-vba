@@ -4827,3 +4827,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added a two-registry compare-and-transition race test: two handles concurrently attempt Prepared → CommitDecided and Prepared → Unknown for the same operation. It asserts exactly one winner, a state-conflict error for the loser, and convergence of both open instances on the persisted winner.
 - Commits: race regression b061cabd; import correction a0275701.
 - CI run 47734293705 reports Linux and Windows jobs failed, but GitHub returned no step records and no job log URLs. Treat this as unclassified infrastructure/runner failure, not evidence of a source test failure. Local Go execution is not available in this session; formatting, compilation, tests, race, and vet remain unverified.
+
+
+## 2026-12-07 continuation — checkpoint post-publication failure window
+
+- Added a fault-injection regression for the important boundary where an atomic snapshot rename has succeeded but the publication callback reports a subsequent directory-sync failure.
+- The test verifies Checkpoint returns the injected error without truncating the WAL, the still-open handle refreshes and validates the newly published snapshot against the complete overlapping WAL, and a newly opened handle recovers the same record.
+- This specifically exercises the snapshot-visible/WAL-not-yet-truncated crash window; it does not claim to emulate actual power-loss durability semantics on every filesystem.
+- Commit: `9ed461cf`.
+- CI/local Go validation remains pending; no test or formatting pass is claimed.
