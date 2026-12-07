@@ -1132,3 +1132,45 @@ func TestNativeAutomationEventExceptionInfoOwnsDescriptionBSTR(t *testing.T) {
 		t.Fatalf("unexpected optional EXCEPINFO fields: %+v", info)
 	}
 }
+
+
+func TestNativeAutomationEventExceptionInfoPreservesTypedMetadata(t *testing.T) {
+	cause := &AutomationExceptionError{Info: AutomationExceptionInfo{
+		WCode: 438,
+		SCODE: int32(0x80020003),
+		InvokeHRESULT: int32(0x80020009),
+		Description: "Object does not support this event operation",
+		Source: "Fixture.Widget",
+		HelpFile: "widget.chm",
+		HelpContext: 73,
+	}}
+	var info nativeEventEXCEPINFO
+	nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(&info)), cause)
+	if info.WCode != cause.Info.WCode {
+		t.Fatalf("EXCEPINFO.wCode=%d want=%d", info.WCode, cause.Info.WCode)
+	}
+	if info.Scode != cause.Info.SCODE {
+		t.Fatalf("EXCEPINFO.scode=%#x want=%#x", uint32(info.Scode), uint32(cause.Info.SCODE))
+	}
+	if info.HelpContext != uint32(cause.Info.HelpContext) {
+		t.Fatalf("EXCEPINFO.dwHelpContext=%d want=%d", info.HelpContext, cause.Info.HelpContext)
+	}
+	readBSTR := func(pointer uintptr) string {
+		if pointer == 0 { return "" }
+		length, _, _ := nativeEventSysStringLen.Call(pointer)
+		if length > 1<<16 { t.Fatalf("unexpected EXCEPINFO BSTR length %d", length) }
+		return string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(pointer)), int(length))))
+	}
+	for _, pointer := range []uintptr{info.Description, info.Source, info.HelpFile} {
+		if pointer != 0 { defer nativeEventSysFreeString.Call(pointer) }
+	}
+	if got := readBSTR(info.Description); got != cause.Info.Description {
+		t.Fatalf("EXCEPINFO.description=%q want=%q", got, cause.Info.Description)
+	}
+	if got := readBSTR(info.Source); got != cause.Info.Source {
+		t.Fatalf("EXCEPINFO.source=%q want=%q", got, cause.Info.Source)
+	}
+	if got := readBSTR(info.HelpFile); got != cause.Info.HelpFile {
+		t.Fatalf("EXCEPINFO.helpFile=%q want=%q", got, cause.Info.HelpFile)
+	}
+}
