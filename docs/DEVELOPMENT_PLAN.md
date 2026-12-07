@@ -4973,3 +4973,14 @@ Acceptance: every cleanup queue uses detached batches when invoking Host code; c
 - [ ] Confirm CI execution and run focused runtime/interpreter tests, race detector, vet, and Windows Automation tests.
 
 Lifecycle acceptance now includes panic recovery at both the transaction-level pending handle and the composite Variant cleanup-state queue.
+
+
+## 2026-12-07 continuation — UDT reference order determinism
+
+- [x] Acquire owned object references nested in UDT fields in stable ascending field-name order.
+- [x] Match deterministic descending-name teardown to the exact reverse acquisition order.
+- [x] Extend the UDT cleanup-order regression to assert acquisition as well as release order.
+- [ ] Recover CI logs for run 13078; both Linux and Windows jobs report failure but expose no step/log details.
+- [ ] Run focused runtime tests, full Go 1.23 suite, race detector, vet, and Windows Automation on a functioning runner.
+
+The UDT ownership invariant is now deterministic across map iteration, teardown, and partial-clone rollback.
