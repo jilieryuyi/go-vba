@@ -15411,3 +15411,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Plan checklist remains **1343 / 2175 (61.75%)**; this batch extends an existing completed parser-recovery item with deeper regression cases and does not add a separate plan checkbox.
 - New test commits: `738025c330041530af057fba335e2f60f379afaa` and `b86b3c41b5672534bb8c5584bc74d692d7c098ca`.
 - CI execution remains unverified. Existing GitHub Actions runs in this repository have repeatedly reported failures without job steps or downloadable logs; this batch has not been represented as passing.
+
+## 2026-12-07 continuation — Select Case test-list recovery
+
+- Fixed parser recovery for empty comma-separated Case items. Valid tests following a missing leading/middle item now remain in the AST; repeated comma runs no longer leak into Case-body parsing. Trailing commas remain diagnosed.
+- Added parser regressions for `Case ,1,2`, `Case 1,,2`, and `Case 1,,,2`, asserting both valid tests and the colon-separated Case bodies survive.
+- Added interpreter regression proving Select Case selector evaluation occurs once and test expressions stop immediately at the first match, including later clauses.
+- Commits: parser fix `adbe44c633428440d83ba3eaa2ff6413d782eeab`; parser tests `cb8697d34f74b1e8b60ce98e37c9b0be95cfbc43`; interpreter test `994818555ccebb9e279fdefde6744a6e794d6c82`; plan `52dbbc1764312bc2571b201ad3cc757e02406e86`; devlog `fb5cb846ce77754084d063631c3b8d98e3679ee1`.
+- Actual Go test execution remains unverified; do not infer success from source commits.
