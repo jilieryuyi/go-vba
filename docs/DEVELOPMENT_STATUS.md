@@ -15747,3 +15747,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Jobs API reports empty `steps`, `runner_id: 0`, and empty runner names; jobs completed within about two seconds.
 - This is failure before runner execution, not evidence of a Go compilation or test failure. No test result is claimed.
 - Run: https://github.com/jilieryuyi/go-vba/actions/runs/47896435621
+
+
+## 2026-12-08 continuation — Multiple Begin snapshot Release panics
+
+- Added `TestAutomationOwnedReferenceBeginRetainsMultipleSnapshotReleasePanicsIndependently`.
+- Scenario: three-cell Begin; A/B snapshots are acquired; C Clone panics; B and A rollback Release each panic. The regression asserts reverse rollback, preservation of all panic causes, independent per-cell pending ownership, successful independent retries, and source owners remaining intact until explicit Close.
+- Commits: test `d0d39e4f`, fixture isolation `4dbf013d`, counter clarity `5fc21137`, plan `6fa760de`, handoff `c133e500`.
+- Local execution unavailable: Go 1.23.2 is installed, but GitHub cannot be resolved from the container, so the repository cannot be cloned. No compile/test success is claimed.
