@@ -31,3 +31,16 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 
 - Confirm Go test and race test execution once GitHub Actions can allocate runners.
 - Continue auditing panic boundaries in native Retain/Close and UDT/SAFEARRAY cleanup paths.
+
+## Follow-up — cleanup callback panic(nil) preservation
+
+- Extended the nil-panic audit from Automation value cloning to the shared resource cleanup boundary.
+- Added AutomationResourceCleanupPanicError with multi-error unwrapping: errors.Is continues to match ErrAutomationResourceCleanupPanicked and error-valued panic payloads.
+- runAutomationResourceCleanup now uses an explicit completion flag and preserves nil panic payloads under GODEBUG=panicnil=1.
+- Added structured non-error payload coverage and a dedicated subprocess regression for legacy panicnil behavior.
+- Commits: 6aa04ab3b6f248e45ef6d6a90b58028f7aee019b, c2a16ddfa65c275fc7986f0684d3f32909311ef8.
+
+## Next
+
+- Audit all cleanup wrappers and direct native callback boundaries for the same recover(nil) pitfall.
+- Run focused tests, full suite, race detector, vet, and Windows Automation checks once Actions can allocate runners.
