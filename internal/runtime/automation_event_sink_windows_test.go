@@ -5,6 +5,7 @@ package runtime
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"reflect"
 	"sync"
 	"testing"
@@ -247,6 +248,38 @@ func TestNativeAutomationEventSinkByRefBooleanWritesBackBeforeInvokeReturns(t *t
 	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
 	if callerValue != -1 { t.Fatalf("caller VARIANT_BOOL=%d want -1",callerValue) }
 	if _, err := retained.Read(); err == nil { t.Fatal("ByRef reference remained usable after Invoke returned") }
+}
+
+func TestNativeAutomationEventByRefDispatchAndUnknownRoundTrip(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		if len(call.Arguments) != 1 { return fmt.Errorf("argument count=%d want=1", len(call.Arguments)) }
+		argument := call.Arguments[0]
+		if !argument.ByReference || argument.Reference == nil { return errors.New("expected interface ByRef reference") }
+		encoded, err := VariantToAutomationValue(argument.Value)
+		if err != nil { return err }
+		if encoded.VARTYPE != argument.VARTYPE&^AutomationVTByRef {
+			return fmt.Errorf("snapshot VARTYPE=%#x want=%#x", encoded.VARTYPE, argument.VARTYPE&^AutomationVTByRef)
+		}
+		return argument.Reference.Write(argument.Value)
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	for _, base := range []AutomationVARTYPE{AutomationVTDispatch, AutomationVTUnknown} {
+		if got := nativeEventAddRef(sink.Pointer()); got == 0 { t.Fatal("failed to acquire caller-owned COM reference") }
+		callerPointer := sink.Pointer()
+		var argument nativeVARIANTARGLayout
+		argument.vt = uint16(base | AutomationVTByRef)
+		binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&callerPointer))))
+		params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&argument)), ArgCount: 1}
+		nullIID := nativeCOMGUID{}
+		hr := nativeEventInvoke(sink.Pointer(), 93, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
+		if hr != nativeCOMSOK { t.Fatalf("VARTYPE %#x Invoke HRESULT=%#x", base, hr) }
+		if callerPointer != sink.Pointer() { t.Fatalf("VARTYPE %#x caller pointer changed unexpectedly", base) }
+		if remaining := nativeEventRelease(callerPointer); remaining == 0 {
+			t.Fatalf("VARTYPE %#x caller release destroyed sink while owner is active", base)
+		}
+	}
 }
 
 func TestNativeAutomationEventByRefSafeArrayReadsAndWritesBack(t *testing.T) {
