@@ -364,6 +364,10 @@ func coerceNativeEventByRefValue(base AutomationVARTYPE, value AutomationValue) 
 				return AutomationValue{VARTYPE: base, Value: rational.Num().Uint64()}, nil
 			}
 		}
+	case AutomationVTUnknown:
+		if value.VARTYPE == AutomationVTDispatch && value.Value == nil {
+			return AutomationValue{VARTYPE: base}, nil
+		}
 	}
 	return AutomationValue{}, fmt.Errorf("event ByRef target requires VARTYPE %#x, got %#x", base, value.VARTYPE)
 }
