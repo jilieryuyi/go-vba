@@ -1,3 +1,10 @@
+## 2026-12-07 — Snapshot finalization
+
+- [x] Verify Close defers resource cleanup while multiple snapshot pins are active.
+- [x] Verify the final pin performs deferred cleanup and retains a failed Release scope for explicit retry.
+- [ ] Exercise the same lifecycle through concurrent Cell.Read and Cell.Write/Close using channel-controlled synchronization.
+- [ ] Execute focused, full, race, vet, and Windows native Automation suites on actual runners.
+
 ## 2026-12-07 — Cell Write and cross-Cell reentrancy
 
 - [x] Add a same-Cell `Write`-during-Release regression test; assert value publication, version, and cleanup queue.
