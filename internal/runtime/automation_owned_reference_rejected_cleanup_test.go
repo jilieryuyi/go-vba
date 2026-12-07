@@ -1406,3 +1406,69 @@ func TestAutomationOwnedReferenceCellReadSnapshotSurvivesConcurrentClose(t *test
 	if err := CloseOwnedAutomationValue(read.value); err != nil { t.Fatalf("close detached read snapshot: %v", err) }
 	if _, _, err := cell.Read(); err == nil { t.Fatal("Read unexpectedly succeeded after Cell.Close") }
 }
+
+
+func TestAutomationOwnedReferenceCellReadWriteRetainsFinalReleaseFailure(t *testing.T) {
+	cloneEntered := make(chan struct{})
+	allowClone := make(chan struct{})
+	object := &reentrantOwnedReferenceObject{
+		failFirst: true,
+		onClone: func() error {
+			close(cloneEntered)
+			<-allowClone
+			return nil
+		},
+	}
+	cell, err := NewAutomationOwnedReferenceCell("com/cell/read-write-release-failure", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: object,
+	})
+	if err != nil { t.Fatal(err) }
+	type readResult struct {
+		value AutomationValue
+		version uint64
+		err error
+	}
+	readDone := make(chan readResult, 1)
+	go func() {
+		value, version, readErr := cell.Read()
+		readDone <- readResult{value: value, version: version, err: readErr}
+	}()
+	select {
+	case <-cloneEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Read did not enter clone callback")
+	}
+	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(84)}); err != nil {
+		close(allowClone)
+		t.Fatalf("Write while snapshot pinned: %v", err)
+	}
+	close(allowClone)
+	var read readResult
+	select {
+	case read = <-readDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Read did not finish after clone resumed")
+	}
+	if read.err == nil { t.Fatal("Read succeeded despite final old-owner Release failure") }
+	if object.closeCalls != 1 { t.Fatalf("old owner Release calls = %d, want 1", object.closeCalls) }
+	cell.mu.Lock()
+	pending := len(cell.pending)
+	current := cell.owner
+	version := cell.version
+	cell.mu.Unlock()
+	if pending != 1 { t.Fatalf("pending old owners = %d, want 1", pending) }
+	if current == nil || version != 2 { t.Fatalf("current owner=%v version=%d, want current owner and version 2", current != nil, version) }
+	if err := CloseOwnedAutomationValue(read.value); err != nil { t.Fatalf("close failed Read snapshot value: %v", err) }
+	if err := cell.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup old owner: %v", err) }
+	if object.closeCalls != 2 { t.Fatalf("old owner Release calls after retry = %d, want 2", object.closeCalls) }
+	cell.mu.Lock()
+	pending = len(cell.pending)
+	cell.mu.Unlock()
+	if pending != 0 { t.Fatalf("pending owners after retry = %d, want 0", pending) }
+	currentValue, currentVersion, err := cell.Read()
+	if err != nil { t.Fatalf("Read current replacement: %v", err) }
+	if got := currentValue.Value.(int32); got != 84 { t.Fatalf("current value = %d, want 84", got) }
+	if currentVersion != 2 { t.Fatalf("current version = %d, want 2", currentVersion) }
+	if err := CloseOwnedAutomationValue(currentValue); err != nil { t.Fatalf("close current snapshot: %v", err) }
+	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
+}
