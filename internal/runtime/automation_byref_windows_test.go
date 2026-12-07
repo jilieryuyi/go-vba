@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"testing"
 	"unsafe"
@@ -1272,4 +1273,64 @@ func TestNativeAutomationByRefBuilderRetainsFailedOwnedSnapshotCleanup(t *testin
 	if source.closed != 1 {
 		t.Fatalf("source wrapper Release attempts = %d, want 1", source.closed)
 	}
+}
+
+func TestNativeAutomationByRefCloseRetainsVARIANTAfterClearPanic(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-close-variant-panic", AutomationValue{VARTYPE: AutomationVTVariant})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgument(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	calls := 0
+	variantClearCall = func(pointer uintptr) uintptr {
+		calls++
+		if calls == 1 { panic("injected VariantClear panic") }
+		return original(pointer)
+	}
+	err = argument.Close()
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) { t.Fatalf("Close error %T %v; want callback panic error", err, err) }
+	if argument.Pointer() == 0 { t.Fatal("native ByRef storage was freed after VariantClear panic") }
+	if err := argument.Close(); err != nil { t.Fatalf("Close retry: %v", err) }
+	if argument.Pointer() != 0 { t.Fatal("native ByRef storage remains after successful retry") }
+	if calls != 2 { t.Fatalf("VariantClear calls=%d, want 2", calls) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestNativeAutomationByRefInitializeOutputRetainsSafeArrayAfterDestroyPanic(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-out-array-panic", AutomationValue{VARTYPE: AutomationVTArray|AutomationVTVariant, Value: []AutomationValue{}})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTArray|AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+	const pointer = uintptr(0x7a77)
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	original := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = original }()
+	calls := 0
+	safeArrayDestroyCall = func(got uintptr) uintptr {
+		if got != pointer { t.Fatalf("SafeArrayDestroy pointer=%#x, want %#x", got, pointer) }
+		calls++
+		if calls == 1 { panic("injected SafeArrayDestroy panic") }
+		return 0
+	}
+	err = argument.InitializeOutput()
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) { t.Fatalf("InitializeOutput error %T %v; want callback panic error", err, err) }
+	if got := uintptr(binary.LittleEndian.Uint64(storage)); got != pointer {
+		t.Fatalf("SAFEARRAY pointer after panic=%#x, want retained %#x", got, pointer)
+	}
+	if err := argument.InitializeOutput(); err != nil { t.Fatalf("InitializeOutput retry: %v", err) }
+	if got := binary.LittleEndian.Uint64(storage); got != 0 { t.Fatalf("SAFEARRAY pointer after retry=%#x, want NULL", got) }
+	if calls != 2 { t.Fatalf("SafeArrayDestroy calls=%d, want 2", calls) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
