@@ -62,6 +62,7 @@ type nativeSAFEARRAYBOUND struct {
 type NativeAutomationSafeArray struct {
 	pointer       uintptr
 	closed        bool
+	closing       bool
 	resource      *AutomationResource
 	closeMu       sync.Mutex
 	cleanupMu     sync.Mutex
@@ -253,8 +254,8 @@ func (array *NativeAutomationSafeArray) TransferToVariant() (uintptr, error) {
 	}
 	array.closeMu.Lock()
 	defer array.closeMu.Unlock()
-	if array.closed {
-		return 0, fmt.Errorf("SAFEARRAY is nil or closed")
+	if array.closed || array.closing {
+		return 0, fmt.Errorf("SAFEARRAY is nil, closed, or closing")
 	}
 	if array.pointer == 0 {
 		array.closed = true
@@ -277,7 +278,7 @@ func (array *NativeAutomationSafeArray) Pointer() uintptr {
 	if array == nil { return 0 }
 	array.closeMu.Lock()
 	defer array.closeMu.Unlock()
-	if array.closed { return 0 }
+	if array.closed || array.closing { return 0 }
 	return array.pointer
 }
 
@@ -317,7 +318,7 @@ func (array *NativeAutomationSafeArray) Len() int {
 	if array == nil { return 0 }
 	array.closeMu.Lock()
 	defer array.closeMu.Unlock()
-	if array.pointer == 0 || array.closed { return 0 }
+	if array.pointer == 0 || array.closed || array.closing { return 0 }
 	bounds, err := readNativeSafeArrayBounds(array.pointer)
 	if err != nil {
 		return 0
@@ -338,29 +339,39 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 // native cleanup with scope. When scope is nil, cleanup is attempted locally
 // and retained by the SAFEARRAY if it fails.
 func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *AutomationResourceScope) (AutomationValue, error) {
-	if array == nil { return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed") }
-	// Keep the native descriptor alive throughout lookup, copying, decoding,
-	// and cleanup registration. Close/transfer cannot invalidate it mid-read.
-	array.closeMu.Lock()
-	defer array.closeMu.Unlock()
-	if array.closed || array.pointer == 0 {
+	if array == nil {
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
-	bounds, err := readNativeSafeArrayBounds(array.pointer)
+
+	// Protect only descriptor access and SafeArrayGetElement. The returned
+	// VARIANT is an independent copy, so decoding and VariantClear can run
+	// after releasing closeMu. Both operations may invoke COM code and must
+	// not execute while holding this object's lock.
+	array.closeMu.Lock()
+	if array.closed || array.closing || array.pointer == 0 {
+		array.closeMu.Unlock()
+		return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed")
+	}
+	pointer := array.pointer
+	bounds, err := readNativeSafeArrayBounds(pointer)
 	if err != nil {
+		array.closeMu.Unlock()
 		return AutomationValue{}, err
 	}
 	total, err := arrayElementCount(bounds)
 	if err != nil {
+		array.closeMu.Unlock()
 		return AutomationValue{}, fmt.Errorf("invalid SAFEARRAY bounds: %w", err)
 	}
 	if flatIndex < 0 || flatIndex >= total {
+		array.closeMu.Unlock()
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY element index %d is out of range", flatIndex)
 	}
 	indices := safeArrayIndices(flatIndex, bounds)
 	var native nativeVARIANTARGLayout
-	hr := safeArrayGetElementCall(array.pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
+	hr := safeArrayGetElementCall(pointer, uintptr(unsafe.Pointer(&indices[0])), uintptr(unsafe.Pointer(&native)))
 	runtime.KeepAlive(indices)
+	array.closeMu.Unlock()
 	if int32(uint32(hr)) < 0 {
 		// SafeArrayGetElement did not produce an owned VARIANT on failure;
 		// do not call VariantClear on this uninitialized output buffer.
@@ -396,22 +407,41 @@ func (array *NativeAutomationSafeArray) Close() error {
 	if array == nil {
 		return nil
 	}
-	// Close may be reached both explicitly and through an Automation resource
-	// scope. Serialize the complete cleanup attempt so concurrent callers
-	// cannot destroy the same SAFEARRAY pointer twice.
+
+	// Never hold closeMu while running VariantClear or SafeArrayDestroy:
+	// both can release COM interfaces and synchronously re-enter this object.
+	// The closing flag reserves the pointer so concurrent Close/transfer/read
+	// operations cannot destroy or use it twice. Reentrant Close returns while
+	// the active attempt remains responsible for recording its outcome.
 	array.closeMu.Lock()
-	defer array.closeMu.Unlock()
-	result := array.retryVariantCleanups()
 	if array.closed || array.pointer == 0 {
-		return result
+		array.closeMu.Unlock()
+		return array.retryVariantCleanups()
 	}
-	hr := safeArrayDestroyCall(array.pointer)
+	if array.closing {
+		array.closeMu.Unlock()
+		return nil
+	}
+	array.closing = true
+	pointer := array.pointer
+	array.closeMu.Unlock()
+
+	result := array.retryVariantCleanups()
+	hr := safeArrayDestroyCall(pointer)
+	var destroyErr error
 	if int32(uint32(hr)) < 0 {
-		return errors.Join(result, fmt.Errorf("SafeArrayDestroy failed with HRESULT %#x", uint32(hr)))
+		destroyErr = fmt.Errorf("SafeArrayDestroy failed with HRESULT %#x", uint32(hr))
 	}
-	array.pointer = 0
-	array.closed = true
-	return result
+
+	array.closeMu.Lock()
+	if destroyErr == nil && array.pointer == pointer {
+		array.pointer = 0
+		array.closed = true
+	}
+	array.closing = false
+	array.closeMu.Unlock()
+
+	return errors.Join(result, destroyErr)
 }
 
 // NativeSAFEARRAYBoundSize reports the Windows SAFEARRAYBOUND ABI size.
