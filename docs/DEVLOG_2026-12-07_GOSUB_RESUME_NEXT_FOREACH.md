@@ -48,3 +48,12 @@ The snapshot independently owns continuation and retry statement slices, GoSub r
 `TestResumeExecutionStateCloneOwnsMutableRecoveryStorage` checks these ownership rules.
 
 Commits: `db6325af`, `1b0bfdc0`. CI has not yet reported a run for these commits; no test-pass claim is made.
+
+
+## Composite With receiver snapshot isolation
+
+A follow-up inspection found that copying the `withStack` slice alone still shared the mutable internals of array and UDT Variants stored in that stack. The recovery-state clone now calls `Variant.Clone()` for each saved With receiver. Variable-cell pointers remain identity-preserving references, as required for leading-dot assignments.
+
+The clone regression now mutates an array held by the source state after snapshot and verifies the saved state still reads the original element.
+
+Commits: `fa4ee67e`, `b31c5908`. CI is pending lookup; tests are committed but not yet reported as passing.
