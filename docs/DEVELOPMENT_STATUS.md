@@ -14731,3 +14731,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestResumeExecutionStateCloneOwnsMutableRecoveryStorage`.
 - Commits: `db6325af` (implementation), `1b0bfdc0` (regression test).
 - CI is not confirmed and no local Go test execution was available. Formatting, compilation, tests, race, and vet remain unverified.
+
+
+
+### CI follow-up — recovery snapshot commits
+
+- Actions runs `47745990301` (implementation), `47746012166` (test), and `47746067074` (documentation) completed with both Linux Go 1.23 and Windows native Automation jobs marked failed.
+- The Jobs API returned job IDs but no actionable step details; downloading all six job logs returned `BlobNotFound`. No evidence is available that gofmt, compilation, or tests actually ran.
+- Local verification was also unavailable because the environment could not resolve github.com for a repository clone. Treat the implementation and regression test as committed but unverified.
