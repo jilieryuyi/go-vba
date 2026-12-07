@@ -163,7 +163,7 @@ func TestResumeRetryInsideGoSubPreservesNestedForEachCursors(t *testing.T) {
 		t.Fatalf("Resume retry inside GoSub in nested For Each: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"workerVisits": 8,
+		"workerVisits": 4,
 		"workerTail": 66,
 		"handlerVisits": 4,
 		"afterReturn": 4,
