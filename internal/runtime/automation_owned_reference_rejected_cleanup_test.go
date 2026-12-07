@@ -1360,3 +1360,49 @@ func TestAutomationOwnedReferenceCellReadSnapshotSurvivesConcurrentWrite(t *test
 	if err := CloseOwnedAutomationValue(current); err != nil { t.Fatalf("close replacement snapshot: %v", err) }
 	if err := cell.Close(); err != nil { t.Fatalf("Close: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceCellReadSnapshotSurvivesConcurrentClose(t *testing.T) {
+	cloneEntered := make(chan struct{})
+	allowClone := make(chan struct{})
+	object := &reentrantOwnedReferenceObject{
+		onClone: func() error {
+			close(cloneEntered)
+			<-allowClone
+			return nil
+		},
+	}
+	cell, err := NewAutomationOwnedReferenceCell("com/cell/read-close-race", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: object,
+	})
+	if err != nil { t.Fatal(err) }
+	type readResult struct {
+		value AutomationValue
+		version uint64
+		err error
+	}
+	readDone := make(chan readResult, 1)
+	go func() {
+		value, version, readErr := cell.Read()
+		readDone <- readResult{value: value, version: version, err: readErr}
+	}()
+	select {
+	case <-cloneEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Read did not enter the object clone callback")
+	}
+	if err := cell.Close(); err != nil { close(allowClone); t.Fatalf("Close while Read snapshot is pinned: %v", err) }
+	if object.closeCalls != 0 { close(allowClone); t.Fatalf("owner released before snapshot completed: calls=%d", object.closeCalls) }
+	close(allowClone)
+	var read readResult
+	select {
+	case read = <-readDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Read did not finish after concurrent Close")
+	}
+	if read.err != nil { t.Fatalf("Read after concurrent Close: %v", read.err) }
+	if read.version != 1 { t.Fatalf("Read version = %d, want 1", read.version) }
+	if object.closeCalls != 1 { t.Fatalf("owner Release calls after final snapshot: %d, want 1", object.closeCalls) }
+	if err := CloseOwnedAutomationValue(read.value); err != nil { t.Fatalf("close detached read snapshot: %v", err) }
+	if _, _, err := cell.Read(); err == nil { t.Fatal("Read unexpectedly succeeded after Cell.Close") }
+}
