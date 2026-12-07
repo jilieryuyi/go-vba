@@ -70,6 +70,7 @@ type HostArgumentTransactionRegistryWAL struct {
 	syncFile func() error
 	publishSnapshot func(string, []byte) error
 	truncateFile func(int64) error
+	rememberDiskStateFn func() error
 }
 
 // OpenHostArgumentTransactionRegistryWAL opens the journal, replays valid
@@ -176,7 +177,10 @@ func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransacti
 		w.currentRecords = make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord)
 	}
 	w.currentRecords[hostArgumentTransactionRegistryWALBaselineKey{domain: record.DomainIdentity, id: record.Resolution.OperationID}] = record
-	_ = w.rememberDiskState()
+	if err := w.recordDiskState(); err != nil {
+		w.poisoned = true
+		return 0, fmt.Errorf("govba: record appended WAL disk state: %w", err)
+	}
 	return event.Sequence, nil
 }
 
@@ -277,6 +281,13 @@ func (w *HostArgumentTransactionRegistryWAL) refreshFromDiskIfChanged() error {
 	w.loadedWALModTime = staged.loadedWALModTime
 	w.loadedSnapshotInfo = staged.loadedSnapshotInfo
 	return nil
+}
+
+func (w *HostArgumentTransactionRegistryWAL) recordDiskState() error {
+	if w.rememberDiskStateFn != nil {
+		return w.rememberDiskStateFn()
+	}
+	return w.rememberDiskState()
 }
 
 func (w *HostArgumentTransactionRegistryWAL) rememberDiskState() error {
