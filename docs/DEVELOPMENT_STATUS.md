@@ -15829,3 +15829,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Limitation: this is an optimistic preflight guard, not a cross-location atomic commit or a substitute for host serialization. Hosts that permit concurrent mutation during the short check-to-write window must serialize the invocation or provide a stronger host transaction capability.
 - Commit: implementation `654416d2`, regression test `740f06ce`.
 - Test execution is not verified; no allocated CI runner result is available.
+
+
+## 2026-12-08 continuation — Atomic ByRef value/revision snapshot
+
+- Added optional `DispatchReferenceSnapshot.ReadDispatchReferenceSnapshot()`, which returns the caller Variant and its monotonically increasing revision together. Binding prefers this atomic capability, preventing an update between separate value-read and version-read callbacks from pairing a stale value with a newer revision.
+- Existing adapters remain compatible: when the atomic capability is absent, the binder falls back to the existing `Read()` and optional `DispatchReferenceVersion()` calls.
+- Added `TestBindAutomationDispatchReferencesUsesAtomicCallerSnapshot`, asserting one atomic callback captures the expected value and revision. Existing alias and revision-conflict tests also exercise the updated binding path.
+- Commits: implementation `b5de4b70`, test `3436a22a`.
+- Test execution remains unverified; no allocated CI runner result is available.
