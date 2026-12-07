@@ -92,12 +92,12 @@ func TestParseSingleLineIfMultipleStatementsWithoutElse(t *testing.T) {
 }
 
 func TestParseNestedSingleLineIfBindsElseToNearestIf(t *testing.T) {
-	stmts := parseStatements(t, "If outer Then If inner Then first = 1 Else second = 2")
+	stmts := parseStatements(t, "If outer Then If inner Then first = 1 Else second = 2 Else third = 3")
 	if len(stmts) != 1 {
 		t.Fatalf("got %d top-level statements, want one If statement", len(stmts))
 	}
 	outer, ok := stmts[0].(*ast.IfStatement)
-	if !ok || len(outer.Branches) != 1 || len(outer.Branches[0].Body) != 1 || len(outer.ElseBody) != 0 {
+	if !ok || len(outer.Branches) != 1 || len(outer.Branches[0].Body) != 1 || len(outer.ElseBody) != 1 {
 		t.Fatalf("unexpected outer If: %#v", stmts[0])
 	}
 	inner, ok := outer.Branches[0].Body[0].(*ast.IfStatement)
