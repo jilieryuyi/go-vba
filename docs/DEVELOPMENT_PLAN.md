@@ -1,3 +1,10 @@
+## 2026-12-07 — Concurrent Cell.Read snapshot handoff
+
+- [x] Add channel-controlled test for Read pinned snapshot concurrent with Write; assert original snapshot remains valid and replacement/version is published.
+- [x] Add channel-controlled test for Read pinned snapshot concurrent with Close; assert Read can finish independently and owner release waits for final pin.
+- [ ] Cover final-pin Release failure after concurrent detach and prove the owner remains reachable for explicit retry.
+- [ ] Execute focused, full, race, vet, and Windows native Automation suites on actual runners.
+
 ## 2026-12-07 — Snapshot finalization
 
 - [x] Verify Close defers resource cleanup while multiple snapshot pins are active.
