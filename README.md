@@ -60,6 +60,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
+| [GoSub Resume Next and For Each devlog](docs/DEVLOG_2026-12-07_GOSUB_RESUME_NEXT_FOREACH.md) | Preserve Host enumerator and GoSub return state when Resume Next handles an error inside a GoSub target |
 | [For Each Next-error recovery](docs/DEVLOG_2026-12-07_FOREACH_NEXT_RECOVERY.md) |
 | [For Each Nothing assignment](docs/DEVLOG_2026-12-07_FOREACH_NEXT_RECOVERY.md) | Treat Nothing as an object reference during loop-variable assignment | Preserve enumerator state across Resume and Resume Next |
 | [Mixed three-level loop control](docs/DEVLOG_2026-12-07_MIXED_LOOP_CONTROL.md) | Cross-loop Exit Do and nearest-loop Exit For semantics |
