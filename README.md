@@ -62,7 +62,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
 | [Nested For counter Resume Next devlog](docs/DEVLOG_2026-12-07_NESTED_FOR_COUNTER_RESUME_NEXT.md) | Nested For counter overflow recovery without replaying the completed body |
 | [For Each Exit For across nested Do](internal/interpreter/foreach_resume_next_error_test.go) | Mixed-loop Exit For target selection and enumerator cleanup |
-| [Shared cleanup batch primitive](internal/interpreter/context_lifecycle.go) | Common retry-batch draining across all seven resource queues, retaining failed entries and joining errors |
+| [Shared cleanup batch primitive](internal/interpreter/context_lifecycle.go) | Common retry-batch draining across all seven resource queues, retaining failed entries, joining errors, and preserving FIFO retry order |
 | [All teardown retry queues](internal/interpreter/context_lifecycle.go) | Detached batches preserve newly registered clone, Variant, activation-frame, and l-value cleanup obligations |
 | [Context cleanup queue transfer regression](internal/interpreter/context_lifecycle_test.go) | Newly registered lease/enumerator/transaction cleanup obligations survive Close and are drained on retry |
 | [For Each Exit For cleanup failure recovery](internal/interpreter/foreach_exit_for_host_test.go) | Resume Next after failed enumerator Close; context teardown retries retained cleanup |
