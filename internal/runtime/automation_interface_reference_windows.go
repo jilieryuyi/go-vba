@@ -213,7 +213,11 @@ type NativeAutomationInterfaceID struct {
 
 // NativeAutomationInterfaceReference owns one reference to an arbitrary COM
 // interface. It deliberately exposes no interface-specific methods; callers
-// must use a typed wrapper after explicitly querying a known IID.
+// must use a typed wrapper after explicitly querying a known IID. Its mutex
+// protects wrapper lifetime, not COM apartment affinity or cross-thread
+// marshaling. QueryInterface, AddRefPointer, and Close must be performed in a
+// COM-permitted apartment context; Close and resource-scope cleanup execute
+// on the calling thread.
 type NativeAutomationInterfaceReference struct {
 	mu sync.Mutex
 	pointer uintptr
