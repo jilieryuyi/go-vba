@@ -3,13 +3,14 @@ package govba
 import (
 	"errors"
 	"testing"
+	"strings"
 )
 
 func TestNewHostArgumentTransactionOperationIDTrimsAndRejectsEmpty(t *testing.T) {
 	id, err := NewHostArgumentTransactionOperationID("  request-2026-0001  ")
 	if err != nil { t.Fatal(err) }
 	if id.String() != "request-2026-0001" { t.Fatalf("ID = %q", id) }
-	for _, value := range []string{"", "  \t\n "} {
+	for _, value := range []string{"", "  \t\n ", "operation\nforged", "operation\u0000id", strings.Repeat("x", maxHostArgumentTransactionOperationIDBytes+1)} {
 		if _, err := NewHostArgumentTransactionOperationID(value); !errors.Is(err, ErrInvalidHostArgumentOperationID) {
 			t.Fatalf("value %q error = %v, want ErrInvalidHostArgumentOperationID", value, err)
 		}
