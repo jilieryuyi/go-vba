@@ -128,7 +128,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Mixed three-level loop control](docs/DEVLOG_2026-12-07_MIXED_LOOP_CONTROL.md) | Cross-loop Exit Do and nearest-loop Exit For semantics |
 | [Nested Exit For regressions](docs/DEVLOG_2026-12-07_NESTED_EXIT_FOR.md) | Runtime tests for innermost-loop exit semantics |
 | [Next recovery separator tests](docs/DEVLOG_2026-12-07_NEXT_RECOVERY_SEPARATORS.md) | Colon, comments, and mixed For / For Each nesting regressions |
-| [Malformed Next recovery devlog](docs/DEVLOG_2026-12-07_MALFORMED_NEXT_RECOVERY.md) | Parser recovery for malformed multi-counter Next clauses |
+| [Malformed Next recovery devlog](docs/DEVLOG_2026-12-07_MALFORMED_NEXT_RECOVERY.md) | Deep three-level and mixed For/For Each recovery for malformed multi-counter Next clauses |
 | [WAL append validation devlog](docs/DEVLOG_2026-12-07_WAL_APPEND_INDEX.md) | Indexed per-operation transition validation for WAL appends, regression coverage, and CI status |
 | [WAL Snapshot v2 integration contract](docs/WAL_SNAPSHOT_V2_INTEGRATION.md) | Compatibility boundary, compact-checkpoint API requirements, digest trust, and crash-safe recovery ordering |
 | [WAL status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07.md) | Dated status supplement and task-plan completion count |
