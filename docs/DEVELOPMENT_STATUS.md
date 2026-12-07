@@ -16181,3 +16181,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/interpreter/argument_parameter_validation_test.go`, `internal/interpreter/property_setter_signature_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_PARAMETER_VALIDATION_BOUNDARIES.md`.
 - Verification remains pending; no successful test run is claimed.
+
+## 2026-12-08 continuation — ByVal array preflight parity
+
+- [x] Align the shared source/Host argument planner with declaration validation for both `IsArray` and explicit dimension markers.
+- [x] Add a planner regression for an array marker without explicit dimensions.
+- [x] Add an end-to-end regression proving a mutated invalid signature is rejected before evaluating side-effecting arguments.
+- [ ] Execute focused interpreter tests and the full Go/Windows Automation matrix on an available runner.
+- Implementation: `internal/interpreter/argument_binding_plan.go`.
+- Tests: `internal/interpreter/argument_binding_plan_test.go`, `internal/interpreter/argument_binding_integration_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_BYVAL_ARRAY_PREFLIGHT_PARITY.md`.
+- Verification remains pending; current Actions failures occur before runner allocation.
