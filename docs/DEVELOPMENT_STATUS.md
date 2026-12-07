@@ -15936,3 +15936,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Confirm from source that `AutomationResourceScope.Close` retains failed resources for retry and transaction RetryCleanup sorts both obligation classes by their shared acquisition sequence.
 - [ ] Run gofmt, focused tests, full suite, race, vet, and Windows tests on an actionable runner. Current GitHub jobs have no steps, logs, or artifacts.
 - Commit: `2b1a06d5`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
+
+
+## 2026-12-08 continuation — panicking clone rollback cleanup
+
+- [x] Add StageBatch regression where nested clone rollback cleanup panics once, is classified as `ErrAutomationResourceCleanupPanicked`, and succeeds on retry.
+- [x] Assert candidate-owner cleanup still runs and only the failed clone scope is retried.
+- [ ] Run focused tests and full validation matrix on an actionable runner; recent Actions jobs have no step records or downloadable logs.
+- Commit: `4b2f6f77`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
