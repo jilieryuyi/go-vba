@@ -578,10 +578,10 @@ func (p *Parser) parseIfStatement() ast.Statement {
 	// A newline after Then begins a block If. Otherwise parse all
 	// colon-separated statements belonging to each single-line branch.
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
-		body := p.parseSingleLineIfBody(true)
+		body := p.parseSingleLineIfBody()
 		var elseBody []ast.Statement
 		if p.matchKeyword("else") {
-			elseBody = p.parseSingleLineIfBody(false)
+			elseBody = p.parseSingleLineIfBody()
 		}
 		end := condition.GetSpan().End
 		if len(body) > 0 {
@@ -652,10 +652,10 @@ func (p *Parser) parseIfStatement() ast.Statement {
 // parseSingleLineIfBody parses the colon-separated statements in one
 // single-line If branch. The Else keyword terminates the Then branch but
 // remains an ordinary identifier-like token in the Else branch.
-func (p *Parser) parseSingleLineIfBody(stopAtElse bool) []ast.Statement {
+func (p *Parser) parseSingleLineIfBody() []ast.Statement {
 	var body []ast.Statement
 	for p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
-		if stopAtElse && p.peek().Kind == token.Keyword && strings.EqualFold(p.peek().Lexeme, "else") {
+		if p.peek().Kind == token.Keyword && strings.EqualFold(p.peek().Lexeme, "else") {
 			break
 		}
 		if p.peek().Kind == token.Colon {
@@ -677,7 +677,7 @@ func (p *Parser) parseSingleLineIfBody(stopAtElse bool) []ast.Statement {
 			p.advance()
 		}
 		if p.peek().Kind != token.Colon && p.peek().Kind != token.Newline &&
-			p.peek().Kind != token.EOF && !(stopAtElse && strings.EqualFold(p.peek().Lexeme, "else")) {
+			p.peek().Kind != token.EOF && !(p.peek().Kind == token.Keyword && strings.EqualFold(p.peek().Lexeme, "else")) {
 			p.synchronizeStatement()
 		}
 	}
