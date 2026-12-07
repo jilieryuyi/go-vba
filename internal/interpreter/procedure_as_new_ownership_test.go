@@ -417,3 +417,72 @@ func TestAsNewObjectSurvivesWholeArrayCopyIntoUDTField(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+func TestByValVariantUDTReleasesOnlyItsNestedAsNewReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerAsNewArgumentFixture(t, ctx)
+	parent := newAsNewParentForArgumentTest(t, ctx)
+
+	childValue, err := parent.fields.Get("Child")
+	if err != nil {
+		t.Fatalf("read As New child: %v", err)
+	}
+	childObject, err := childValue.Object()
+	if err != nil {
+		t.Fatalf("read As New child object: %v", err)
+	}
+	child := childObject.(*classInstance)
+	payload := runtime.UserDefinedValue("AsNewPayload", map[string]runtime.Variant{"Child": childValue})
+	if err := ctx.Variables.DeclareVariant("payload", payload, false); err != nil {
+		t.Fatalf("declare Variant payload: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(childValue); err != nil {
+		t.Fatalf("release child snapshot: %v", err)
+	}
+
+	module := &ast.Module{Name: "AsNewByValVariantUDT", Declarations: []ast.Declaration{
+		procedure("DropNestedChild", ast.SubProcedure, []*ast.Parameter{{
+			Name: "item", Passing: ast.ByVal, Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+		}}, nil, "Set item.Child = Nothing"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register procedure module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("DropNestedChild payload")); err != nil {
+		t.Fatalf("invoke ByVal Variant UDT mutator: %v", err)
+	}
+
+	if child.isDisposed() {
+		t.Fatal("ByVal cleanup disposed the object still owned by the caller's Variant UDT")
+	}
+	stored, err := ctx.Variables.Get("payload")
+	if err != nil {
+		t.Fatalf("read caller payload: %v", err)
+	}
+	storedChild, err := stored.Field("Child")
+	if err != nil {
+		t.Fatalf("read caller nested child: %v", err)
+	}
+	storedObject, err := storedChild.Object()
+	if err != nil {
+		t.Fatalf("read caller nested object: %v", err)
+	}
+	if storedObject != child {
+		t.Fatal("ByVal mutation changed the caller's nested object reference")
+	}
+	if err := ctx.Variables.Assign("payload", runtime.Nothing(), ast.LetAssignment); err != nil {
+		t.Fatalf("clear caller Variant payload: %v", err)
+	}
+	if child.isDisposed() {
+		t.Fatal("clearing payload disposed an object still owned by the parent As New field")
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set parent.Child = Nothing")); err != nil {
+		t.Fatalf("clear parent As New field: %v", err)
+	}
+	if !child.isDisposed() {
+		t.Fatal("clearing the final caller-owned references did not dispose the child")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
