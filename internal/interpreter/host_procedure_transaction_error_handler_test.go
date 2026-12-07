@@ -194,3 +194,82 @@ func TestHostTransactionCommitsAfterCalleeGoToHandlerResumeNext(t *testing.T) {
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionCallerHandlerCommitsAfterNestedCalleeError(t *testing.T) {
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostNestedCalleeErrorPropagation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("FailingCallee", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1\nmissingInNestedCallee = 42"),
+			procedure("MutateWithCallerHandler", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil,
+				"On Error GoTo Handler\n" +
+					"FailingCallee value\n" +
+					"afterCall = 1\n" +
+					"GoTo Done\n" +
+					"Handler:\n" +
+					"capturedNumber = Err.Number\n" +
+					"capturedDescription = Err.Description\n" +
+					"Resume Next\n" +
+					"Done:"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"afterCall": runtime.Long(0),
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+	} {
+		if err := evaluation.DeclareVariable(name, initial); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostNestedCalleeErrorPropagation",
+		"MutateWithCallerHandler",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("caller handler should recover nested callee error and allow Commit: %v", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+		t.Fatalf("Host value = %d, want committed value 11", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	for name, want := range map[string]int64{"afterCall": 1, "capturedNumber": 35} {
+		value, resolveErr := evaluation.Resolve(name)
+		if resolveErr != nil {
+			t.Fatalf("resolve %s: %v", name, resolveErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	description, resolveErr := evaluation.Resolve("capturedDescription")
+	if resolveErr != nil {
+		t.Fatal(resolveErr)
+	}
+	if got, valueErr := description.Text(); valueErr != nil || got == "" {
+		t.Errorf("capturedDescription = %q, %v; want non-empty error description", got, valueErr)
+	}
+}
