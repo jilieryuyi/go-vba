@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
@@ -127,4 +128,73 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointIsGatedByDefault(t *
 	info, err := os.Stat(path)
 	if err != nil { t.Fatal(err) }
 	if info.Size() == 0 { t.Fatal("gated compact attempt truncated the WAL") }
+}
+
+func firstWALFrameSize(t *testing.T, data []byte) int {
+	t.Helper()
+	if len(data) < 4 { t.Fatal("WAL does not contain a complete frame header") }
+	n := int(binary.BigEndian.Uint32(data[:4])) + 8
+	if n > len(data) { t.Fatalf("first WAL frame size %d exceeds data length %d", n, len(data)) }
+	return n
+}
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPartialInitialTruncation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-partial-initial.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-partial-a")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-partial-b")
+	if _, err := wal.Append(first); err != nil { t.Fatal(err) }
+	if _, err := wal.Append(second); err != nil { t.Fatal(err) }
+	oldHistory, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
+	if _, err := wal.CompactCheckpoint(); err != nil { t.Fatal(err) }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	// Model a crash during truncation: only the first complete old frame
+	// remains, while the already-synced snapshot covers both events.
+	prefix := oldHistory[:firstWALFrameSize(t, oldHistory)]
+	if err := os.WriteFile(path, prefix, 0600); err != nil { t.Fatal(err) }
+	recovered, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("recover partial initial truncation: %v", err) }
+	defer recovered.Close()
+	current, err := recovered.CurrentRecords()
+	if err != nil || len(current) != 2 { t.Fatalf("current records=%d err=%v", len(current), err) }
+	if seq, err := recovered.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-partial-c")); err != nil || seq != 3 {
+		t.Fatalf("append after partial truncation recovery: seq=%d err=%v", seq, err)
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointRecoversPartialRepeatedTruncation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-partial-repeated.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-partial-repeat-a")
+	if _, err := wal.Append(first); err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
+	if _, err := wal.CompactCheckpoint(); err != nil { t.Fatal(err) }
+
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-partial-repeat-b")
+	third := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-partial-repeat-c")
+	if _, err := wal.Append(second); err != nil { t.Fatal(err) }
+	if _, err := wal.Append(third); err != nil { t.Fatal(err) }
+	oldTail, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
+	if _, err := wal.CompactCheckpoint(); err != nil { t.Fatal(err) }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	// Only sequence 2 survives from the old tail; sequence 3 was removed
+	// during the interrupted truncate after the new snapshot was published.
+	prefix := oldTail[:firstWALFrameSize(t, oldTail)]
+	if err := os.WriteFile(path, prefix, 0600); err != nil { t.Fatal(err) }
+	recovered, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("recover partial repeated truncation: %v", err) }
+	defer recovered.Close()
+	current, err := recovered.CurrentRecords()
+	if err != nil || len(current) != 3 { t.Fatalf("current records=%d err=%v", len(current), err) }
+	if seq, err := recovered.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-partial-repeat-d")); err != nil || seq != 4 {
+		t.Fatalf("append after partial repeated truncation recovery: seq=%d err=%v", seq, err)
+	}
 }
