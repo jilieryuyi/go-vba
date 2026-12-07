@@ -66,9 +66,18 @@ func retryContextCleanup(release func() error) (err error) {
 // drainContextCleanupBatch executes a detached cleanup batch and returns only
 // obligations that still need retrying. Callers must detach the live queue
 // before invoking it, so callbacks can safely register new obligations.
+func invokeContextCleanup[T any](item T, cleanup func(T) error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("cleanup callback panicked: %v", recovered)
+		}
+	}()
+	return cleanup(item)
+}
+
 func drainContextCleanupBatch[T any](pending []T, cleanup func(T) error) (remaining []T, result error) {
 	for _, item := range pending {
-		if err := cleanup(item); err != nil {
+		if err := invokeContextCleanup(item, cleanup); err != nil {
 			remaining = append(remaining, item)
 			result = errors.Join(result, err)
 		}
