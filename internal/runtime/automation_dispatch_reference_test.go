@@ -13,6 +13,7 @@ type automationDispatchReferenceStub struct {
 	writes int
 	failWrite bool
 	failWriteAt int
+	mutateBeforeFailure bool
 }
 
 func (r *automationDispatchReferenceStub) Read() (Variant, error) {
@@ -23,6 +24,9 @@ func (r *automationDispatchReferenceStub) Read() (Variant, error) {
 func (r *automationDispatchReferenceStub) Write(value Variant) error {
 	r.writes++
 	if r.failWrite || r.failWriteAt == r.writes {
+		if r.mutateBeforeFailure {
+			*r.value = value.Clone()
+		}
 		return errors.New("write rejected")
 	}
 	*r.value = value.Clone()
@@ -114,7 +118,7 @@ func TestAutomationDispatchReferenceSetDiscardDoesNotWriteBack(t *testing.T) {
 func TestAutomationDispatchReferenceSetCompensatesEarlierWrites(t *testing.T) {
 	firstValue, secondValue := Long(1), Long(2)
 	first := &automationDispatchReferenceStub{identity: "first", value: &firstValue}
-	second := &automationDispatchReferenceStub{identity: "second", value: &secondValue, failWrite: true}
+	second := &automationDispatchReferenceStub{identity: "second", value: &secondValue, failWriteAt: 1}
 	set, err := BindAutomationDispatchReferences(
 		[]DispatchArgument{
 			{Name: "first", ByReference: true, Reference: first},
@@ -353,7 +357,7 @@ func TestAutomationDispatchReferenceSetDoesNotRetryExpiredReference(t *testing.T
 		valid: true,
 	}
 	second := &automationDispatchReferenceStub{
-		identity: "lifecycle-second", value: &secondValue, failWrite: true,
+		identity: "lifecycle-second", value: &secondValue, failWriteAt: 1,
 	}
 	set, err := BindAutomationDispatchReferences(
 		[]DispatchArgument{
@@ -397,5 +401,45 @@ func TestAutomationDispatchReferenceSetDoesNotRetryExpiredReference(t *testing.T
 	}
 	if got, _ := firstValue.Int64(); got != 1 {
 		t.Fatalf("restored value = %d, want 1", got)
+	}
+}
+
+
+func TestAutomationDispatchReferenceSetCompensatesPartiallyFailedCurrentWrite(t *testing.T) {
+	firstValue, secondValue := Long(1), Long(2)
+	first := &automationDispatchReferenceStub{identity: "first", value: &firstValue}
+	second := &automationDispatchReferenceStub{
+		identity: "second", value: &secondValue, failWriteAt: 1, mutateBeforeFailure: true,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(100 + binding.ArgumentIndex)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("WriteBack unexpectedly succeeded after partial host mutation")
+	}
+	if got, _ := firstValue.Int64(); got != 1 {
+		t.Fatalf("first caller value = %d, want 1 after compensation", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("partially written caller value = %d, want 2 after compensation", got)
+	}
+	if first.writes != 2 {
+		t.Fatalf("first reference writes = %d, want forward write and compensation", first.writes)
+	}
+	if second.writes != 2 {
+		t.Fatalf("failing reference writes = %d, want failed write and compensation", second.writes)
 	}
 }
