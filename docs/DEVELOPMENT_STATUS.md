@@ -15838,3 +15838,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestBindAutomationDispatchReferencesUsesAtomicCallerSnapshot`, asserting one atomic callback captures the expected value and revision. Existing alias and revision-conflict tests also exercise the updated binding path.
 - Commits: implementation `b5de4b70`, test `3436a22a`.
 - Test execution remains unverified; no allocated CI runner result is available.
+
+
+## 2026-12-08 continuation — VBA Set object-variable assignment
+
+- Added `(*Variant).SetObjectReference(source Variant)` as the value-layer operation for VBA `Set` assignment. It accepts only Object/Nothing values, retains the incoming reference before changing the slot, and therefore handles self-assignment without releasing the only live reference.
+- The previous owned reference is released after the new value is published. If Release fails, the assignment remains committed and the previous reference is retained in the slot cleanup queue for a later mutation/close retry.
+- Added `object_set_assignment_test.go`: replacement with Release retry, self-assignment retain-before-release ordering, and scalar-source rejection with the original target unchanged.
+- Implementation commit: `8c171a69`; test commit: `6178439d`.
+- Test execution remains unverified; no allocated runner result is available.
