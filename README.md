@@ -6,7 +6,7 @@ The project is developed from the language specification upward. It is not a mac
 
 ## Development process
 
-The development workflow, progress-reporting rules, and compatibility evidence policy are documented in [`docs/DEVELOPMENT_RULES.md`](docs/DEVELOPMENT_RULES.md). Current implementation status and the task plan are maintained in [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) and [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md). The latest cross-session handoff is recorded in [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
+The development workflow, progress-reporting rules, and compatibility evidence policy are documented in [`docs/DEVELOPMENT_RULES.md`](docs/DEVELOPMENT_RULES.md). Current implementation status and the task plan are maintained in [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) and [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md), with dated status addenda linked below. The latest cross-session handoff is recorded in [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md), with focused handoffs for active workstreams.
 
 ## Project scope
 
@@ -60,6 +60,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
+| [WAL append validation devlog](docs/DEVLOG_2026-12-07_WAL_APPEND_INDEX.md) | Indexed per-operation transition validation for WAL appends, regression coverage, and CI status |
+| [WAL status addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07.md) | Dated status supplement and task-plan completion count |
+| [WAL append session handoff](docs/SESSION_HANDOFF_WAL_APPEND_INDEX_2026-12-07.md) | Current implementation state, verification blocker, and next work |
 | [P10 execution backlog](docs/P10_EXECUTION_BACKLOG_2026-12-06.md) | Consolidated Resume/error-handling, Host Adapter, and verification acceptance criteria |
 | [Procedure activation ownership](docs/PROCEDURE_FRAME_OWNERSHIP.md) | Ownership handoff and deterministic cleanup contract for procedure activation frames |
 | [Procedure frame panic cleanup devlog](docs/DEVLOG_2026-12-06_PROCEDURE_FRAME_PANIC_CLEANUP.md) | Retry failed activation COM cleanup after panic unwinding without changing panic propagation |
