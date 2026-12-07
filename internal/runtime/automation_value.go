@@ -570,16 +570,52 @@ func CloseAutomationVariantObjects(value Variant) error {
 // as one conversion transaction: an error in a later array element releases
 // snapshots produced by earlier elements, while success transfers them to the
 // returned Variant's caller.
-func AutomationValueToVariant(value AutomationValue) (Variant, error) {
+// AutomationValueConversionPanicError reports a panic raised by a provider
+// callback while converting an Automation value. Any snapshots already
+// acquired by the conversion transaction are rolled back before it is returned.
+type AutomationValueConversionPanicError struct {
+	Value any
+}
+
+func (err *AutomationValueConversionPanicError) Error() string {
+	if err == nil {
+		return "Automation value conversion panicked"
+	}
+	return fmt.Sprintf("Automation value conversion panicked: %v", err.Value)
+}
+
+func (err *AutomationValueConversionPanicError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	cause, _ := err.Value.(error)
+	return cause
+}
+
+func AutomationValueToVariant(value AutomationValue) (converted Variant, resultErr error) {
 	cleanup := &AutomationResourceScope{}
 	var resources []*AutomationResource
-	converted, err := automationValueToVariant(value, cleanup, &resources)
-	if err != nil {
-		return Variant{}, errors.Join(err, cleanup.Close())
+	completed := false
+	defer func() {
+		if !completed {
+			panicValue := recover()
+			converted = Variant{}
+			resultErr = errors.Join(&AutomationValueConversionPanicError{Value: panicValue}, cleanup.Close())
+		}
+	}()
+
+	converted, resultErr = automationValueToVariant(value, cleanup, &resources)
+	if resultErr != nil {
+		resultErr = errors.Join(resultErr, cleanup.Close())
+		completed = true
+		return Variant{}, resultErr
 	}
 	if err := disownAutomationResources(resources); err != nil {
-		return Variant{}, errors.Join(fmt.Errorf("transfer converted Automation snapshots: %w", err), cleanup.Close())
+		resultErr = errors.Join(fmt.Errorf("transfer converted Automation snapshots: %w", err), cleanup.Close())
+		completed = true
+		return Variant{}, resultErr
 	}
+	completed = true
 	return converted, nil
 }
 
