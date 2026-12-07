@@ -1,3 +1,10 @@
+## 2026-12-08 continuation — Resume Next and Resume label with Host ByRef transactions
+
+- Added `TestHostTransactionCommitsAfterResumeNextSkipsOnlyFailingStatement`: verifies Resume Next skips division-by-zero, continues with the following assignment, does not repeat the earlier Host ByRef mutation, and commits once.
+- Added `TestHostTransactionCommitsAfterResumeLabelTransfer`: verifies Resume label transfers to the named recovery label, preserves the earlier ByRef mutation exactly once, and commits once.
+- Test commit: `40ccdaaaf284e548f3091ff16ac31a723ddb7f37`.
+- Validation remains pending; these tests have not been executed.
+
 ## 2026-12-08 continuation — Resume retry with transactional Host ByRef
 
 - Added `TestHostTransactionCommitsAfterResumeRetriesOnlyFailingStatement` to `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
