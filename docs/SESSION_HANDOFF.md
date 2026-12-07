@@ -1,3 +1,12 @@
+## 2026-12-07 continuation — mixed three-level loop control
+
+- Added tests in `internal/interpreter/nested_loop_control_test.go` for `Exit Do` crossing an inner `For` while preserving an outer `For`, and nearest `Exit For` in three-level `For -> Do While -> For` nesting.
+- Commits: `812eef29a40bd40dbe5705affccf1260f2e9443b`, `42c8788811e480e4af4c89de9ca823806b92206e`; devlog `e91562ed8d0ca90e8d914ccae4b49b93c0877cac`.
+- Tests are not yet verified: no local Go toolchain run and no confirmed Actions result.
+- Next: obtain actual runner output and address implementation defects if the regressions expose any.
+
+---
+
 ## 2026-12-07 continuation — nested Exit For runtime regression coverage
 
 - Added `internal/interpreter/nested_loop_control_test.go` proving `Exit For` exits only the innermost active loop in nested `For` / `For` and `For Each` / `For` combinations. Tests assert the inner body runs once per outer iteration, the outer tail runs every time, and code after the outer loop executes.
