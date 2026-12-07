@@ -214,3 +214,38 @@ func TestAutomationMixedByRefConflictPreventsCrossFamilyPublication(t *testing.T
 		})
 	}
 }
+
+
+func TestAutomationMixedByRefTransactionsExposeCommonStatus(t *testing.T) {
+	ownedCell, err := NewAutomationOwnedReferenceCell(
+		"mixed/status/owned",
+		AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)},
+	)
+	if err != nil { t.Fatal(err) }
+	ordinaryCell, err := NewAutomationReferenceCell(
+		"mixed/status/ordinary",
+		AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)},
+	)
+	if err != nil { t.Fatal(err) }
+	ownedTx, err := BeginAutomationOwnedReferenceTransaction(ownedCell)
+	if err != nil { t.Fatal(err) }
+	ordinaryTx, err := BeginAutomationReferenceTransaction(ordinaryCell)
+	if err != nil { t.Fatal(err) }
+	if err := ownedTx.Stage(ownedCell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(10)}); err != nil { t.Fatal(err) }
+	if err := ordinaryTx.Stage(ordinaryCell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(20)}); err != nil { t.Fatal(err) }
+
+	if status := ownedTx.Status(); status.Outcome != AutomationByRefTransactionActive || status.CleanupComplete {
+		t.Fatalf("owned active status = %+v", status)
+	}
+	if status := ordinaryTx.Status(); status.Outcome != AutomationByRefTransactionActive || status.CleanupComplete {
+		t.Fatalf("ordinary active status = %+v", status)
+	}
+	if err := commitAutomationByRefTransactions(ownedTx, ordinaryTx); err != nil { t.Fatal(err) }
+	if status := ownedTx.Status(); status.Outcome != AutomationByRefTransactionCommitted || !status.CleanupComplete {
+		t.Fatalf("owned committed status = %+v", status)
+	}
+	if status := ordinaryTx.Status(); status.Outcome != AutomationByRefTransactionCommitted || !status.CleanupComplete {
+		t.Fatalf("ordinary committed status = %+v", status)
+	}
+	if err := ownedCell.Close(); err != nil { t.Fatal(err) }
+}
