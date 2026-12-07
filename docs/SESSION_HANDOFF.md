@@ -1,3 +1,14 @@
+## Latest continuation — successful Host Commit after GoTo handler recovery
+
+- Added `TestHostTransactionCommitsAfterCalleeGoToHandlerResumeNext` to `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Public VBA procedure mutates Host ByRef, handles an unknown-identifier runtime error using `On Error GoTo Handler` and `Resume Next`, then returns normally.
+- Asserted that a handled VBA error permits transaction Commit: Host value becomes 11; Begin=1, Commit=1, Rollback=0, Close=1.
+- Commits: `6800d11b` (initial), `4403c566` (focused assertion cleanup); devlog: `docs/DEVLOG_2026-12-08_HOST_GOTO_HANDLER_SUCCESSFUL_COMMIT.md`.
+- Regression committed but unexecuted. No gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Combined with P10-HA-04, this now covers both sides of the boundary: handled VBA error permits Commit, but a later Host Commit failure is not swallowed by the handler.
+
+---
+
 ## Follow-up — Host Commit failure after GoTo / Resume Next
 
 - Added `TestHostCommitFailureIsNotSwallowedAfterGoToResumeNextHandler` alongside the Resume Next-mode regression.
