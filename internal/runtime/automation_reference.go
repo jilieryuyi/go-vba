@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -368,4 +369,60 @@ func sortAutomationReferenceCells(cells []*AutomationReferenceCell) {
 			cells[j], cells[j-1] = cells[j-1], cells[j]
 		}
 	}
+}
+
+
+// AutomationReferenceCallbackPanicError preserves a panic raised by a host
+// implementation of the AutomationReference storage contract.
+type AutomationReferenceCallbackPanicError struct {
+	Operation string
+	Value     any
+}
+
+func (err *AutomationReferenceCallbackPanicError) Error() string {
+	if err == nil {
+		return "AutomationReference callback panicked"
+	}
+	if err.Operation == "" {
+		return fmt.Sprintf("AutomationReference callback panicked: %v", err.Value)
+	}
+	return fmt.Sprintf("%s panicked: %v", err.Operation, err.Value)
+}
+
+func (err *AutomationReferenceCallbackPanicError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	cause, _ := err.Value.(error)
+	return cause
+}
+
+// readAutomationReference contains panics at the host/runtime reference boundary.
+func readAutomationReference(reference AutomationReference) (value AutomationValue, version uint64, err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			value = AutomationValue{}
+			version = 0
+			err = &AutomationReferenceCallbackPanicError{Operation: "AutomationReference.Read", Value: recover()}
+		}
+	}()
+	value, version, err = reference.Read()
+	completed = true
+	return value, version, err
+}
+
+// writeAutomationReference contains panics at the host/runtime reference boundary.
+// A panic may follow a partial host-side mutation, so callers must retain the
+// writeback obligation and apply their normal compensation/retry policy.
+func writeAutomationReference(reference AutomationReference, value AutomationValue) (err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			err = &AutomationReferenceCallbackPanicError{Operation: "AutomationReference.Write", Value: recover()}
+		}
+	}()
+	err = reference.Write(value)
+	completed = true
+	return err
 }
