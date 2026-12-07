@@ -216,6 +216,33 @@ func TestNativeAutomationEventSinkReportsArgumentErrorIndex(t *testing.T) {
 	if argErr != 0 { t.Fatalf("argument error index=%d want=0", argErr) }
 }
 
+func TestNativeAutomationEventSinkUsesMemberScopedParameterNames(t *testing.T) {
+	iid := NativeAutomationInterfaceID{Data1: 0x10203040, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
+	sink, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{
+		{Name: "BeforeSave", DISPID: 11, Parameters: []NativeAutomationEventParameter{{Name: "Cancel", DISPID: 0}}},
+		{Name: "BeforeClose", DISPID: 12, Parameters: []NativeAutomationEventParameter{{Name: "Cancel", DISPID: 0}}},
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	member := append(utf16.Encode([]rune("beforesave")), 0)
+	parameter := append(utf16.Encode([]rune("CANCEL")), 0)
+	names := []uintptr{uintptr(unsafe.Pointer(&member[0])), uintptr(unsafe.Pointer(&parameter[0]))}
+	ids := []int32{-1, -1}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventGetIDsOfNames(sink.Pointer(), uintptr(unsafe.Pointer(&nullIID)), uintptr(unsafe.Pointer(&names[0])), 2, 0, uintptr(unsafe.Pointer(&ids[0])))
+	if hr != nativeCOMSOK { t.Fatalf("GetIDsOfNames HRESULT=%#x", hr) }
+	if ids[0] != 11 || ids[1] != 0 { t.Fatalf("DISPID mapping=%v want [11 0]", ids) }
+}
+
+func TestNativeAutomationEventSinkMetadataRejectsDuplicateMembers(t *testing.T) {
+	iid := NativeAutomationInterfaceID{Data1: 0x10203041, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
+	_, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{
+		{Name: "Open", DISPID: 1},
+		{Name: "open", DISPID: 2},
+	})
+	if err == nil { t.Fatal("expected duplicate event name error") }
+}
+
 func TestNativeAutomationEventSinkResolvesNamesCaseInsensitively(t *testing.T) {
 	sink, err := NewNativeAutomationEventSinkWithNameIDs(NativeAutomationInterfaceID{Data1: 0xAABBCCDD, Data2: 0x1234, Data3: 0x5678, Data4: [8]byte{1,2,3,4,5,6,7,8}}, func(NativeAutomationEventCall) error { return nil }, map[string]int32{
 		"Workbook_Open": 17,
