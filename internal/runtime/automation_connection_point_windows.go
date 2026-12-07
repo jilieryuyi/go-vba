@@ -401,6 +401,8 @@ func (apartment *NativeAutomationMTA) AdviseConnectionPoint(point *NativeAutomat
 
 // AdviseEventSink registers a native IDispatch event sink on this STA.
 func (apartment *NativeAutomationSTA) AdviseEventSink(point *NativeAutomationConnectionPoint, sink *NativeAutomationEventSink) (*NativeAutomationEventSubscription, error) {
+	if apartment == nil { return nil, errors.New("nil source STA") }
+	if point == nil { return nil, errors.New("nil IConnectionPoint") }
 	if sink == nil { return nil, errors.New("nil COM event sink") }
 	if !sink.SupportsOutgoingInterface(point.outgoingIID) { return nil, errors.New("COM event sink does not support the connection point outgoing IID") }
 	pointer, err := sink.AddRefPointer()
@@ -411,6 +413,8 @@ func (apartment *NativeAutomationSTA) AdviseEventSink(point *NativeAutomationCon
 
 // AdviseEventSink registers a native IDispatch event sink on this MTA.
 func (apartment *NativeAutomationMTA) AdviseEventSink(point *NativeAutomationConnectionPoint, sink *NativeAutomationEventSink) (*NativeAutomationEventSubscription, error) {
+	if apartment == nil { return nil, errors.New("nil source MTA") }
+	if point == nil { return nil, errors.New("nil IConnectionPoint") }
 	if sink == nil { return nil, errors.New("nil COM event sink") }
 	if !sink.SupportsOutgoingInterface(point.outgoingIID) { return nil, errors.New("COM event sink does not support the connection point outgoing IID") }
 	pointer, err := sink.AddRefPointer()
