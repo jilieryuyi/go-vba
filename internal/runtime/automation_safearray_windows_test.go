@@ -1259,3 +1259,13 @@ func TestNativeAutomationSafeArrayLenAllowsReentrantCloseDuringBoundsRead(t *tes
 		t.Fatalf("after reentrant Close: destroyCalls=%d pointer=%#x closed=%v", destroyCalls, array.pointer, array.closed)
 	}
 }
+
+
+func TestReadNativeSafeArrayBoundsRejectsDimensionCountBeyondUSHORT(t *testing.T) {
+	oldDim := safeArrayGetDimCall
+	defer func() { safeArrayGetDimCall = oldDim }()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return uintptr(^uint16(0)) + 1, 0 }
+	if _, err := readNativeSafeArrayBounds(0x77); err == nil || !strings.Contains(err.Error(), "invalid dimension count") {
+		t.Fatalf("bounds error=%v, want invalid dimension count", err)
+	}
+}
