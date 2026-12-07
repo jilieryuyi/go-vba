@@ -229,6 +229,7 @@ func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context,
 	}
 	byIdentity := make(map[string]runtime.HostArgumentTransactionLocation, len(descriptors))
 	var coordinator runtime.HostArgumentTransactionCoordinator
+	var coordinatorID string
 	var domain string
 	inputIndexes := make([]int, 0, len(descriptors))
 	for inputIndex := range descriptors { inputIndexes = append(inputIndexes, inputIndex) }
@@ -237,6 +238,7 @@ func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context,
 		descriptor := descriptors[inputIndex]
 		if coordinator == nil {
 			coordinator = descriptor.Coordinator
+			coordinatorID = descriptor.CoordinatorID
 			domain = descriptor.DomainIdentity
 		}
 		// Multiple ByRef arguments may alias one Host location. Keep the
@@ -259,7 +261,10 @@ func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context,
 	var err error
 	if operation != nil {
 		if operationCoordinator, ok := coordinator.(runtime.HostArgumentOperationCoordinator); ok {
-			operation.Fingerprint = fingerprintHostArgumentInvocation(coordinator.Identity(), domain, operation.OperationKind, operation.ModuleName, operation.ProcedureName, locations, operation.Metadata)
+			// Identity was validated and sampled during descriptor preflight.
+			// Reuse that immutable snapshot rather than invoking adapter code
+			// again while preparing the recoverable operation fingerprint.
+			operation.Fingerprint = fingerprintHostArgumentInvocation(coordinatorID, domain, operation.OperationKind, operation.ModuleName, operation.ProcedureName, locations, operation.Metadata)
 			tx, err = callHostTransactionBeginOperation(ctx, operationCoordinator, domain, *operation, locations)
 		} else {
 			return nil, fmt.Errorf("%w: Host transaction coordinator does not support stable operation identities", ErrUnsupportedArgument)
