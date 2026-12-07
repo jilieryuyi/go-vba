@@ -39,6 +39,8 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 
 - Added `internal/interpreter/context_transaction_cleanup_retry_test.go` (commit `17d5ccdb`): while `EvaluationContext.Close` drains a detached rejected-Begin transaction cleanup batch, an older callback fails and registers newer cleanup work. The first Close must retain both obligations without executing the newly registered callback; the second Close must retry the older failed obligation before the newer one, then close the context exactly once.
 
+- Fixed `retryContextCleanup` to preserve an `error` panic payload as a wrapped cause instead of flattening it to text (commit `de68953f`). Added `context_transaction_cleanup_panic_test.go` (commit `22eac78b`) to assert `errors.Is` can identify the adapter panic cause, the failed cleanup obligation remains queued, and a later `Close` retries it successfully.
+
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
