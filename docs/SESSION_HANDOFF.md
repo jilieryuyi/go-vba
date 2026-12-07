@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Invalid clone Release panic and multiple rollback obligations
+
+- Fixed the last direct provider `Close` call found in `cloneOwnedAutomationValue`: invalid cloned objects now use `runAutomationResourceCleanup` and remain retryable after Release panic.
+- Regression tests: `TestCloneOwnedAutomationValueRetainsPanicClosingInvalidCloneForRetry`; `TestCloneOwnedAutomationValueAttemptsEveryRollbackReleasePanicAndRetriesInReverseOrder`.
+- Multi-obligation test proves two Release panics are both attempted and independently retried in reverse acquisition order.
+- Commits: production `876c5560`; tests `29229428`, `94b34e53`; devlog `5855b214`.
+- No local Go execution. Actions run `47866648725` has two failed jobs but no steps/log URLs. Do not claim tests passed.
+- Next: audit every provider-supplied cleanup callback reachable from value conversion, nested partial clone errors, and close-owned-value paths; then investigate why Actions fails before exposing step metadata and obtain a working local/remote verification path.
+
+---
+
 ## 2026-12-08 continuation — Rollback Release panic containment
 
 - Immediate rollback of acquired references in `CloneOwnedAutomationValue` now calls `runAutomationResourceCleanup`, so provider Release panics become retryable cleanup errors rather than escaping the rollback loop.
