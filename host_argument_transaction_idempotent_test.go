@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"strings"
 	"testing"
 )
 
@@ -328,6 +329,9 @@ func TestHostArgumentTransactionOperationRequestBeginRetainsRejectedHandleForCle
 	if tx.closeCalls != 2 {
 		t.Fatalf("Close calls after discharged retry = %d, want 2", tx.closeCalls)
 	}
+	if !errors.Is(err, closeErr) {
+		t.Fatalf("original Begin error must retain initial Close failure after successful retry: %v", err)
+	}
 }
 
 
@@ -371,5 +375,56 @@ func TestHostArgumentTransactionRejectedCleanupRetrySerializesConcurrentCallers(
 	}
 	if tx.closeCalls != 2 {
 		t.Fatalf("Close calls = %d, want initial failure plus exactly one successful retry", tx.closeCalls)
+	}
+}
+
+
+type idempotentRequestPanicCloseTransaction struct {
+	closeCalls int
+}
+
+func (*idempotentRequestPanicCloseTransaction) Read(context.Context, HostArgumentLocation) (Value, error) {
+	return Value{}, nil
+}
+func (*idempotentRequestPanicCloseTransaction) Stage(context.Context, HostArgumentLocation, Value) error {
+	return nil
+}
+func (*idempotentRequestPanicCloseTransaction) Commit(context.Context) error { return nil }
+func (*idempotentRequestPanicCloseTransaction) Rollback(context.Context) error { return nil }
+func (tx *idempotentRequestPanicCloseTransaction) Close() error {
+	tx.closeCalls++
+	if tx.closeCalls == 1 {
+		panic("temporary close panic")
+	}
+	return nil
+}
+
+func TestHostArgumentTransactionRejectedCleanupRetryRecoversFromClosePanic(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	tx := &idempotentRequestPanicCloseTransaction{}
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{
+			Transaction: tx,
+			Resolution: HostArgumentTransactionResolution{
+				State: HostArgumentTransactionResolutionCommitted,
+				OperationID: request.OperationID,
+				Fingerprint: request.Fingerprint,
+			},
+		},
+	}
+	_, err := request.Begin(context.Background(), coordinator)
+	var cleanupErr *HostArgumentTransactionRejectedCleanupError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("Begin error type = %T, want retryable cleanup error: %v", err, err)
+	}
+	if !strings.Contains(err.Error(), "temporary close panic") {
+		t.Fatalf("cleanup panic missing from error: %v", err)
+	}
+	if retryErr := cleanupErr.RetryCleanup(); retryErr != nil {
+		t.Fatalf("RetryCleanup() after Close panic = %v", retryErr)
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Close calls = %d, want 2", tx.closeCalls)
 	}
 }
