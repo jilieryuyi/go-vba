@@ -337,20 +337,34 @@ func TestFileRegistryReopenPreservesIrreversibleCommitDecision(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "commit-decision.json")
 	id := newRegistryTestID(t, "file-commit-decision-reopen")
 	registry, err := OpenFileHostArgumentTransactionOperationRegistry(path)
-	if err != nil { t.Fatal(err) }
-	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
-		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
 	unknown, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
 		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
-	if err != nil || !unknown.CommitDecisionRecorded { t.Fatalf("Unknown = (%+v, %v)", unknown, err) }
+	if err != nil || !unknown.CommitDecisionRecorded {
+		t.Fatalf("Unknown = (%+v, %v)", unknown, err)
+	}
 
 	reopened, err := OpenFileHostArgumentTransactionOperationRegistry(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := reopened.Get("workbook", id, registryTestFingerprint)
-	if err != nil || got != unknown { t.Fatalf("reopened state = (%+v, %v), want %+v", got, err, unknown) }
+	if err != nil || got != unknown {
+		t.Fatalf("reopened state = (%+v, %v), want %+v", got, err, unknown)
+	}
 	resolver, ok := interface{}(reopened).(HostArgumentTransactionUnknownAbortResolver)
-	if !ok { t.Fatal("file registry does not implement Unknown abort resolver") }
+	if !ok {
+		t.Fatal("file registry does not implement Unknown abort resolver")
+	}
 	if _, err := resolver.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint,
 		HostArgumentTransactionAbortEvidence{Authority: "host-log", Reference: "commit-already-decided"}); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
 		t.Fatalf("abort after reopen error = %v, want invalid state", err)
