@@ -14946,3 +14946,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The test forces the enumerator's first `Close` to fail while handling `Exit For`, then verifies `Resume Next` continues after the loop without replaying the body or requesting another element.
 - It checks that the failed release obligation remains attached to the evaluation context and that `EvaluationContext.Close` retries it exactly once and clears the pending cleanup queue.
 - Test commit: `3186280f`. Validation pending; no local test or successful CI run is claimed.
+
+
+## 2026-12-07 — Preserve cleanup obligations transferred during teardown
+
+- Fixed `EvaluationContext.Close` cleanup queue processing for Host ByRef leases, For Each enumerators, and rejected Host transactions.
+- Each queue is now detached before callbacks execute. This prevents callbacks that append another obligation from overwriting the active `[:0]` batch or having their new entry erased when the old batch is assigned back.
+- If callbacks register new obligations during teardown, Close leaves the context sealed but retryable and returns an error rather than marking it closed with pending resources.
+- Added `TestEvaluationContextClosePreservesCleanupRegisteredByCleanupCallbacks`, which verifies all three queues preserve newly transferred work and a second Close drains it in deterministic category order.
+- Implementation commit: `4dc1c1bc`; regression test commit: `67ea693b`. Validation pending; no local test or successful CI run is claimed.
