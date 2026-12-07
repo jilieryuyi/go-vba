@@ -15,6 +15,7 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointAndReopen(t *testing
 	if seq, err := wal.Append(first); err != nil || seq != 1 { t.Fatalf("append first: seq=%d err=%v", seq, err) }
 	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-second")
 	if seq, err := wal.Append(second); err != nil || seq != 2 { t.Fatalf("append second: seq=%d err=%v", seq, err) }
+	wal.compactCheckpointEnabled = true
 	if seq, err := wal.CompactCheckpoint(); err != nil || seq != 2 { t.Fatalf("compact: seq=%d err=%v", seq, err) }
 	if _, err := wal.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALHistoryUnavailable) {
 		t.Fatalf("Entries after compact = %v, want history unavailable", err)
@@ -27,6 +28,7 @@ func TestHostArgumentTransactionRegistryWALCompactCheckpointAndReopen(t *testing
 
 	third := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-third")
 	if seq, err := wal.Append(third); err != nil || seq != 3 { t.Fatalf("append after compact: seq=%d err=%v", seq, err) }
+	wal.compactCheckpointEnabled = true
 	if seq, err := wal.CompactCheckpoint(); err != nil || seq != 3 { t.Fatalf("second compact: seq=%d err=%v", seq, err) }
 	if err := wal.Close(); err != nil { t.Fatal(err) }
 
