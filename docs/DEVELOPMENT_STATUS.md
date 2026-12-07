@@ -14710,3 +14710,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Assertions cover item visits, arithmetic results, one-time provider acquisition, GoSub/loop continuation cleanup, and procedure activation cleanup.
 - Test commit: `653e8cac`; development record: `ecba8328`.
 - Validation is pending: this session did not run Go commands, and recent Actions jobs have not exposed usable step logs. Do not claim gofmt, compilation, tests, race, or vet passed.
+
+- Follow-up source correction: `72476e49` fixes the Go string newline escapes in the new regression fixture so the test supplies actual multi-line VBA source to the parser. The earlier Actions failure belongs to the pre-correction commit and cannot validate this corrected revision; a fresh Actions run has not yet appeared in the workflow-run lookup.
