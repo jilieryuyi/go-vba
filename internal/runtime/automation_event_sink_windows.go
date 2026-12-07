@@ -231,8 +231,8 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 
 func (reference *nativeAutomationEventByRefReference) Write(value Variant) error {
 	if reference == nil { return errors.New("nil COM event ByRef reference") }
-	reference.mu.RLock()
-	defer reference.mu.RUnlock()
+	reference.mu.Lock()
+	defer reference.mu.Unlock()
 	if err := reference.validateLocked(); err != nil { return err }
 	encoded, err := VariantToAutomationValue(value)
 	if err != nil { return err }
