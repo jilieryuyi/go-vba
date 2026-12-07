@@ -56,6 +56,46 @@ type NativeAutomationEventCall struct {
 	Arguments []NativeAutomationEventArgument
 }
 
+// NativeAutomationEventParameter carries typelib-derived metadata for one
+// outgoing event parameter. Direction uses typelib's "in", "out", or "inout".
+type NativeAutomationEventParameter struct {
+	Name string
+	Direction string
+	Optional bool
+	ParameterType string
+	HasDefault bool
+	Default Variant
+}
+
+// AutomationArguments adapts the native Invoke snapshot to the runtime's
+// metadata-aware event contract. References remain borrowed and usable only
+// until the native Invoke handler returns.
+func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAutomationEventParameter) ([]AutomationEventArgument, error) {
+	if len(call.Arguments) > len(parameters) {
+		return nil, fmt.Errorf("event DISPID %d supplied %d arguments, metadata declares %d", call.DISPID, len(call.Arguments), len(parameters))
+	}
+	result := make([]AutomationEventArgument, len(call.Arguments))
+	for i, argument := range call.Arguments {
+		metadata := parameters[i]
+		direction := metadata.Direction
+		if direction == "" {
+			if argument.ByReference { direction = "inout" } else { direction = "in" }
+		}
+		result[i] = AutomationEventArgument{
+			Name: metadata.Name,
+			Value: argument.Value.Clone(),
+			ByReference: argument.ByReference,
+			Direction: direction,
+			Optional: metadata.Optional,
+			ParameterType: metadata.ParameterType,
+			HasDefault: metadata.HasDefault,
+			Default: metadata.Default.Clone(),
+			Reference: argument.Reference,
+		}
+	}
+	return result, nil
+}
+
 type NativeAutomationEventHandler func(NativeAutomationEventCall) error
 
 type NativeAutomationEventSink struct {
