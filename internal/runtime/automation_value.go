@@ -76,6 +76,12 @@ type AutomationCloneError struct {
 
 func (err *AutomationCloneError) Error() string {
 	if err == nil { return "<nil>" }
+	if err.Cause == nil {
+		if err.Cleanup != nil {
+			return "Automation value clone failed (rollback cleanup remains pending)"
+		}
+		return "Automation value clone failed"
+	}
 	if err.Cleanup != nil {
 		return fmt.Sprintf("%v (rollback cleanup remains pending)", err.Cause)
 	}
