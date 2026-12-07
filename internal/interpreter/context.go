@@ -4747,9 +4747,12 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 	}
 
 	var runRemaining func(*goSubFrameCursor) error
-	var processElement func(runtime.Variant, *goSubFrameCursor) error
+	// The boolean reports that this For Each has consumed an Exit For signal.
+	// Keeping it separate from error status prevents the pull loop from
+	// fetching another element after the loop body requests an early exit.
+	var processElement func(runtime.Variant, *goSubFrameCursor) (bool, error)
 
-	processElement = func(element runtime.Variant, cursor *goSubFrameCursor) error {
+	processElement = func(element runtime.Variant, cursor *goSubFrameCursor) (bool, error) {
 		if assignErr := c.assignForEachValue(statement.Variable, element); assignErr != nil {
 			// The enumerator has already yielded this element. Resume retries
 			// its assignment; Resume Next abandons this element and advances
@@ -4758,22 +4761,26 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 				if skipFault {
 					return runRemaining(cursor)
 				}
-				if retryErr := processElement(element, cursor); retryErr != nil {
+				stop, retryErr := processElement(element, cursor)
+				if retryErr != nil {
 					return retryErr
+				}
+				if stop {
+					return nil
 				}
 				return runRemaining(cursor)
 			})
-			return assignErr
+			return false, assignErr
 		}
 
 		bodyErr := c.executeWithGoSubFrames(statement.Body, cursor)
 		if bodyErr == nil {
-			return nil
+			return false, nil
 		}
 		var signal *controlFlowSignal
 		if errors.As(bodyErr, &signal) && signal.target == ast.ExitFor {
 			cursor.frames = nil
-			return nil
+			return true, nil
 		}
 		var nested *resumeContinuationError
 		if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
@@ -4797,7 +4804,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 				return runRemaining(cursor)
 			})
 		}
-		return bodyErr
+		return false, bodyErr
 	}
 
 	runRemaining = func(cursor *goSubFrameCursor) error {
@@ -4815,8 +4822,12 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			if !more {
 				return nil
 			}
-			if elementErr := processElement(element, cursor); elementErr != nil {
+			stop, elementErr := processElement(element, cursor)
+			if elementErr != nil {
 				return elementErr
+			}
+			if stop {
+				return nil
 			}
 		}
 	}
