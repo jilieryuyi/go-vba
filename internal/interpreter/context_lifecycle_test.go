@@ -910,3 +910,24 @@ func TestPrependContextCleanupRetriesPreservesOlderFirst(t *testing.T) {
 		}
 	}
 }
+
+
+func TestDrainContextCleanupBatchContainsPanicsAndContinues(t *testing.T) {
+	var attempted []int
+	remaining, err := drainContextCleanupBatch([]int{1, 2, 3}, func(value int) error {
+		attempted = append(attempted, value)
+		if value == 2 {
+			panic("release exploded")
+		}
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "cleanup callback panicked: release exploded") {
+		t.Fatalf("cleanup error = %v, want recovered panic", err)
+	}
+	if len(attempted) != 3 || attempted[0] != 1 || attempted[1] != 2 || attempted[2] != 3 {
+		t.Fatalf("attempted cleanup entries = %v, want [1 2 3]", attempted)
+	}
+	if len(remaining) != 1 || remaining[0] != 2 {
+		t.Fatalf("remaining cleanup entries = %v, want [2]", remaining)
+	}
+}
