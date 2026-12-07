@@ -100,3 +100,16 @@ go vet ./...
 - Windows/amd64 CI has not yet been observed for this batch; compilation and tests are not claimed as passing.
 
 - Follow-up hardening: event metadata snapshots now clone optional default Variants and reject duplicate parameter DISPIDs within one event, preventing caller mutation and ambiguous named-argument identity (`8244d3a73584f0507fdc542cdd488d8ac80a4ba7`).
+
+
+## 2026-12-07 continuation — native COM source adapter for WithEvents
+
+- Added Windows/amd64 `NativeAutomationEventSource`, implementing the runtime's existing `AutomationEventSource` contract over a caller-owned `IDispatch` source reference, an owning `NativeAutomationSTA`, an outgoing dispinterface IID, and caller/type-library supplied event metadata.
+- `SubscribeAutomationEvent` now performs FindConnectionPoint → create metadata-aware native IDispatch sink → Advise. The sink filters the subscribed event DISPID, maps the native call through `NativeAutomationEventMember.Arguments`, and invokes the interpreter callback synchronously so ByRef writes finish before COM Invoke returns.
+- Unsubscribe performs Unadvise → release connection point → release sink on the source STA. It is idempotent and retryable. Because the existing cross-platform event contract exposes a no-error `func()`, a native cleanup failure panics at this adapter boundary; the interpreter's existing WithEvents cleanup wrapper captures that panic and retains the callback for retry.
+- Added `NativeAutomationEventSourceCleanupError` with `RetryCleanup` for partial setup failures (including Advise returning a cleanup cookie) so failed native ownership cleanup is not silently discarded.
+- Source metadata is snapshotted, including cloned optional defaults, and validates event/parameter names and DISPIDs before subscriptions begin.
+- Added dispatch adapter regressions for argument-frame construction, optional Missing values, and ignoring unrelated DISPIDs.
+- Commits: adapter `43314e09740ecdd1007120a53a03436939bd1f94`; partial Advise cleanup `00b416572f351cf452ef5c196e9a7474e3e052ec`; dispatch tests `517382b9fa1f0d932c454368a182db48ad8ef5c1`; metadata/cleanup hardening `389b1ba855b3c3aab7c1f4d773ffdd3847e86a2f`; pre-subscription cleanup retention `50236b1900ead7e881aef559084f2f795a7cac98`.
+- The adapter currently targets STA-owned sources. MTA support, typelib-to-`NativeAutomationEventMember` conversion, and automatic discovery/selection among multiple outgoing source interfaces remain follow-up work.
+- Windows/amd64 CI has not yet been observed for these commits; no formatting, compilation, or test pass is claimed.
