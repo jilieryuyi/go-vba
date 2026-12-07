@@ -830,6 +830,8 @@ func TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease(t *
 	tx.assignPendingOrderLocked(pendingOwner)
 	tx.pending = append(tx.pending, pendingOwner)
 	tx.mu.Unlock()
+	pendingWrapper := pendingObject.lastClone
+	if pendingWrapper == nil { t.Fatal("pending owner was not cloned") }
 
 	commitResult := make(chan error, 1)
 	go func() { commitResult <- tx.Commit() }()
@@ -839,8 +841,8 @@ func TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease(t *
 		t.Fatal("Commit did not enter its Release callback")
 	}
 
-	if pendingObject.closeCalls != 0 {
-		t.Fatalf("concurrent RetryCleanup released a later owner during Commit: close calls=%d", pendingObject.closeCalls)
+	if pendingWrapper.closeCalls != 0 {
+		t.Fatalf("concurrent RetryCleanup released a later owner during Commit: close calls=%d", pendingWrapper.closeCalls)
 	}
 	if callbackRetryErr != nil {
 		t.Fatalf("re-entrant RetryCleanup: %v", callbackRetryErr)
@@ -854,12 +856,12 @@ func TestAutomationOwnedReferenceTransactionRetryDoesNotOverlapCommitRelease(t *
 		t.Fatal("Commit did not finish after the Release callback was unblocked")
 	}
 
-	if pendingObject.closeCalls != 0 {
-		t.Fatalf("Commit unexpectedly consumed separately queued cleanup: close calls=%d", pendingObject.closeCalls)
+	if pendingWrapper.closeCalls != 0 {
+		t.Fatalf("Commit unexpectedly consumed separately queued cleanup: close calls=%d", pendingWrapper.closeCalls)
 	}
 	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after Commit: %v", err) }
-	if pendingObject.closeCalls != 1 {
-		t.Fatalf("queued owner close calls=%d, want 1", pendingObject.closeCalls)
+	if pendingWrapper.closeCalls != 1 {
+		t.Fatalf("queued owner close calls=%d, want 1", pendingWrapper.closeCalls)
 	}
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
