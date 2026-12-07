@@ -84,3 +84,21 @@ No source implementation changes were needed based on inspection; execution is s
 ## CI observation — StageBatch re-entry and retry
 
 - Push workflow `47907916067` for `dd87f145` completed with failure. Both Go 1.23 jobs expose no steps and no job log URLs. The result does not establish whether Go commands ran; new tests remain unverified.
+
+
+## Mixed clone rollback scope and staged-owner cleanup
+
+Added `TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackAndOwnerCleanup` in `internal/runtime/automation_owned_reference_transaction_cleanup_test.go`.
+
+The regression combines two independent cleanup obligations in one failed StageBatch:
+- A successfully cloned candidate owner whose cleanup fails once when StageBatch unwinds the partially prepared batch.
+- A nested `AutomationCloneError.Cleanup` scope whose first rollback Release fails while the nested clone provider reports failure.
+
+The test checks that both obligations remain reachable by the transaction, that RetryCleanup retries each failed cleanup exactly once, and that the still-active transaction remains open until explicit Rollback.
+
+Commits:
+- `8b1dab39` — initial mixed cleanup regression.
+- `647ad6b1` — scalar baseline values for both transaction cells.
+- `f22f326c` — use a nested AutomationCloneError cleanup scope to model the real clone rollback contract.
+
+No runtime implementation change was made. Test execution remains pending.
