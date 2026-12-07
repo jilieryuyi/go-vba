@@ -726,7 +726,7 @@ func TestWithEventsAutomationCallbackConvertsHostReferencePanicToError(t *testin
 	if !errors.Is(err, panicCause) {
 		t.Fatalf("Automation event callback error = %v; want panic cause to remain discoverable", err)
 	}
-	if !strings.Contains(err.Error(), "WithEvents callback panic") {
+	if !strings.Contains(err.Error(), "host event callback panic") {
 		t.Fatalf("Automation event callback error = %v; want contextual panic conversion", err)
 	}
 	if err := ctx.ReleaseObject(sinkValue); err != nil {
