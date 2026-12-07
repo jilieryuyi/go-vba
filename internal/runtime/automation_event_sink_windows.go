@@ -9,6 +9,7 @@ import (
 	"math"
 	"math/big"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -24,6 +25,7 @@ const (
 	nativeCOMENotImpl = uintptr(0x80004001)
 	nativeCOMEInvalidArg = uintptr(0x80070057)
 	nativeCOMDispETypeMismatch = uintptr(0x80020005)
+	nativeCOMDispEUnknownName = uintptr(0x80020006)
 	nativeCOMMemCommitReserve = 0x3000
 	nativeCOMPageReadWrite = 0x04
 	nativeCOMMemRelease = 0x8000
@@ -186,6 +188,7 @@ type nativeAutomationEventSinkState struct {
 	refs atomic.Uint32
 	handler NativeAutomationEventHandler
 	outgoingIID nativeCOMGUID
+	nameIDs map[string]int32
 }
 
 var nativeAutomationEventSinks = struct {
@@ -283,7 +286,27 @@ func nativeEventGetTypeInfo(this, index, lcid, result uintptr) uintptr {
 }
 
 func nativeEventGetIDsOfNames(this, iid, names, count, lcid, dispids uintptr) uintptr {
-	return nativeCOMENotImpl
+	if count == 0 || count > 1<<16 || names == 0 || dispids == 0 { return nativeCOMEInvalidArg }
+	if iid != 0 && *(*nativeCOMGUID)(unsafe.Pointer(iid)) != (nativeCOMGUID{}) { return nativeCOMENoInterface }
+	state := nativeEventState(this)
+	if state == nil { return nativeCOMEFail }
+	namePointers := unsafe.Slice((*uintptr)(unsafe.Pointer(names)), int(count))
+	ids := unsafe.Slice((*int32)(unsafe.Pointer(dispids)), int(count))
+	for index, namePointer := range namePointers {
+		if namePointer == 0 { return nativeCOMDispEUnknownName }
+		units := make([]uint16, 0, 32)
+		for offset := uintptr(0); offset < 1<<16; offset++ {
+			unit := *(*uint16)(unsafe.Pointer(namePointer + offset*2))
+			if unit == 0 { break }
+			units = append(units, unit)
+			if offset == (1<<16)-1 { return nativeCOMDispEUnknownName }
+		}
+		name := strings.ToLower(string(utf16.Decode(units)))
+		id, ok := state.nameIDs[name]
+		if !ok { return nativeCOMDispEUnknownName }
+		ids[index] = id
+	}
+	return nativeCOMSOK
 }
 
 // Aliased VT_BYREF arguments may be represented by distinct Go wrappers that
@@ -864,17 +887,24 @@ var (
 // The handler is called synchronously on the COM caller's thread; use an STA
 // executor callback to enter the VBA runtime without blocking unrelated locks.
 func NewNativeAutomationEventSink(handler NativeAutomationEventHandler) (*NativeAutomationEventSink, error) {
-	return newNativeAutomationEventSink(nativeCOMGUID{}, handler)
+	return newNativeAutomationEventSink(nativeCOMGUID{}, handler, nil)
 }
 
 // NewNativeAutomationEventSinkForInterface creates a sink that also answers
 // QueryInterface for the outgoing dispinterface IID requested by the source
 // connection point. Pass the same IID used by FindConnectionPoint.
 func NewNativeAutomationEventSinkForInterface(outgoingIID NativeAutomationInterfaceID, handler NativeAutomationEventHandler) (*NativeAutomationEventSink, error) {
-	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler)
+	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nil)
 }
 
-func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutomationEventHandler) (*NativeAutomationEventSink, error) {
+// NewNativeAutomationEventSinkWithNameIDs enables IDispatch::GetIDsOfNames
+// for a caller-supplied outgoing dispinterface name table. Names are matched
+// case-insensitively; callers supply member and parameter names with their DISPIDs.
+func NewNativeAutomationEventSinkWithNameIDs(outgoingIID NativeAutomationInterfaceID, handler NativeAutomationEventHandler, nameIDs map[string]int32) (*NativeAutomationEventSink, error) {
+	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler, nameIDs)
+}
+
+func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutomationEventHandler, nameIDs map[string]int32) (*NativeAutomationEventSink, error) {
 	if handler == nil { return nil, errors.New("nil COM event handler") }
 	if outgoingIID == nativeCOMIIDUnknown || outgoingIID == nativeCOMIIDDispatch { return nil, errors.New("outgoing event IID must be a custom interface IID") }
 	object, err := nativeEventAlloc(24)
@@ -890,7 +920,9 @@ func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutom
 	slots[5] = nativeEventGetIDsOfNamesCallback
 	slots[6] = nativeEventInvokeCallback
 	*(*uintptr)(unsafe.Pointer(object)) = vtable
-	state := &nativeAutomationEventSinkState{pointer: object, vtable: vtable, handler: handler, outgoingIID: outgoingIID}
+	normalizedNames := make(map[string]int32, len(nameIDs))
+	for name, id := range nameIDs { if strings.TrimSpace(name) == "" { _ = nativeEventFree(vtable); _ = nativeEventFree(object); return nil, errors.New("event name cannot be empty") }; normalizedNames[strings.ToLower(name)] = id }
+	state := &nativeAutomationEventSinkState{pointer: object, vtable: vtable, handler: handler, outgoingIID: outgoingIID, nameIDs: normalizedNames}
 	state.refs.Store(1)
 	nativeAutomationEventSinks.Lock()
 	nativeAutomationEventSinks.items[object] = state
