@@ -327,3 +327,90 @@ func TestIndexedPropertySetNamedOmittedOptionalIndexKeepsImplicitObjectValueSlot
 	if err != nil { t.Fatal(err) }
 	if actual != child { t.Fatalf("stored object identity = %p, want %p", actual, child) }
 }
+
+// Property Get uses the same named-omission semantics as ordinary procedures:
+// the omitted slot receives its declaration default, while later named
+// expressions are evaluated exactly once in source order.
+func TestIndexedPropertyGetNamedOmittedOptionalArgumentEvaluatesRemainingNamedValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("NextGetColumn", ast.FunctionProcedure, nil, longType,
+			"sequence = sequence + 1\nNextGetColumn = sequence"),
+	}}); err != nil { t.Fatal(err) }
+
+	module := &ast.Module{
+		Name: "NamedOmittedOptionalGetIndex",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{
+					{Name: "row", Type: longType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByVal},
+					{Name: "column", Type: longType, Optional: true, Default: parseExpressionForContext("20"), Passing: ast.ByVal},
+				},
+				ReturnType: longType,
+				Body: parseStatementsForContext("Value = row * 100 + column"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	instance, err := ctx.Evaluate(parseExpressionForContext("New NamedOmittedOptionalGetIndex"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("item", instance); err != nil { t.Fatal(err) }
+
+	got, err := ctx.Evaluate(parseExpressionForContext("item.Value(row:=, column:=NextGetColumn())"))
+	if err != nil { t.Fatalf("named omitted Optional Property Get: %v", err) }
+	if number, _ := got.Int64(); number != 1001 {
+		t.Fatalf("Property Get result = %v, want 1001 (row default 10, column expression 1)", got)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil { t.Fatal(err) }
+	if number, _ := sequence.Int64(); number != 1 {
+		t.Fatalf("remaining named expression evaluated %v times, want exactly once", sequence)
+	}
+}
+
+// Reordered named Property Get arguments bind by parameter name, not by their
+// source position, and the supplied expressions retain source-order evaluation.
+func TestIndexedPropertyGetReorderedNamedArgumentsKeepSourceEvaluationOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	if err := ctx.DeclareVariable("sequence", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterModule(&ast.Module{Declarations: []ast.Declaration{
+		procedure("NextGetValue", ast.FunctionProcedure, nil, longType,
+			"sequence = sequence + 1\nNextGetValue = sequence"),
+	}}); err != nil { t.Fatal(err) }
+
+	module := &ast.Module{
+		Name: "ReorderedNamedPropertyGet",
+		Kind: ast.ClassModule,
+		Declarations: []*ast.ProcedureDeclaration{
+			{
+				Kind: ast.PropertyGetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByVal},
+					{Name: "second", Type: longType, Passing: ast.ByVal},
+				},
+				ReturnType: longType,
+				Body: parseStatementsForContext("Value = first * 10 + second"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	instance, err := ctx.Evaluate(parseExpressionForContext("New ReorderedNamedPropertyGet"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("item", instance); err != nil { t.Fatal(err) }
+
+	got, err := ctx.Evaluate(parseExpressionForContext("item.Value(second:=NextGetValue(), first:=NextGetValue())"))
+	if err != nil { t.Fatalf("reordered named Property Get: %v", err) }
+	if number, _ := got.Int64(); number != 21 {
+		t.Fatalf("Property Get result = %v, want 21 (second=1, first=2)", got)
+	}
+	sequence, err := ctx.Resolve("sequence")
+	if err != nil { t.Fatal(err) }
+	if number, _ := sequence.Int64(); number != 2 {
+		t.Fatalf("named Property Get expression count = %v, want 2", sequence)
+	}
+}
