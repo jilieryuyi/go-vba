@@ -286,3 +286,80 @@ func TestNativeAutomationReferenceRegisterWithClosedScopeReleasesImmediately(t *
 		})
 	}
 }
+
+func TestNativeAutomationAddRefPanicIsContained(t *testing.T) {
+	originalAddRef := nativeCOMAddRefCall
+	defer func() { nativeCOMAddRefCall = originalAddRef }()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	cause := errors.New("injected AddRef panic")
+	nativeCOMAddRefCall = func(function, got uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("AddRef pointer=%#x want=%#x", got, pointer)
+		}
+		panic(cause)
+	}
+	err := addRefNativeAutomationInterface(pointer)
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("AddRef error %T %v; want NativeAutomationCallbackPanicError", err, err)
+	}
+	if !errors.Is(err, cause) {
+		t.Fatalf("AddRef error %v does not unwrap panic cause", err)
+	}
+	if panicErr.Operation != "IUnknown::AddRef" {
+		t.Fatalf("operation=%q", panicErr.Operation)
+	}
+}
+
+func TestNativeAutomationQueryInterfacePanicReleasesPartialOutput(t *testing.T) {
+	originalQuery := nativeCOMQueryInterfaceCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeCOMQueryInterfaceCall = originalQuery
+		nativeCOMReleaseCall = originalRelease
+	}()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	output, keepOutputAlive := newFakeNativeAutomationReferencePointer()
+	defer keepOutputAlive()
+	cause := errors.New("injected QueryInterface panic")
+	nativeCOMQueryInterfaceCall = func(function, got, iid, result uintptr) uintptr {
+		if got != pointer {
+			t.Errorf("QueryInterface pointer=%#x want=%#x", got, pointer)
+		}
+		*(*uintptr)(unsafe.Pointer(result)) = output
+		panic(cause)
+	}
+	var releaseAttempts atomic.Int32
+	nativeCOMReleaseCall = func(function, got uintptr) {
+		if got != output {
+			t.Errorf("Release pointer=%#x want output=%#x", got, output)
+		}
+		if releaseAttempts.Add(1) == 1 {
+			panic(errors.New("first compensating Release panic"))
+		}
+	}
+
+	_, err := queryNativeAutomationInterface(pointer, nativeCOMIIDUnknown)
+	var queryErr *NativeAutomationQueryInterfaceError
+	if !errors.As(err, &queryErr) {
+		t.Fatalf("QueryInterface error %T %v; want retryable NativeAutomationQueryInterfaceError", err, err)
+	}
+	if !errors.Is(err, cause) {
+		t.Fatalf("QueryInterface error %v does not unwrap callback panic", err)
+	}
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("QueryInterface error %T does not preserve typed panic", err)
+	}
+	if queryErr.Cleanup == nil {
+		t.Fatal("partial QueryInterface output cleanup was not retained")
+	}
+	if err := queryErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
+	}
+	if got := releaseAttempts.Load(); got != 2 {
+		t.Fatalf("Release attempts=%d want=2", got)
+	}
+}
