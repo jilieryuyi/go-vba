@@ -383,15 +383,13 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			value.ownedByRefTransaction = tx
 		}
 		if err := tx.StageBatch(staged); err != nil {
-			var stageCleanupErr *AutomationOwnedReferenceStageCleanupError
 			rollbackErr := tx.Rollback()
-			// StageBatch may fail before returning a transaction-level cleanup
-			// error, while Rollback itself can still fail releasing the
-			// begin-time snapshots. Retain the transaction for either case;
-			// RetryCleanup owns both categories of deferred Release work.
-			if errors.As(err, &stageCleanupErr) || rollbackErr != nil {
-				value.pendingByRefTransaction = tx
-			}
+			// Every StageBatch error may carry deferred Release failures:
+			// validation/clone failures can fail while disposing newly cloned
+			// values without producing StageCleanupError. Keep the transaction
+			// reachable unconditionally; RetryCleanup is harmless when its
+			// pending queue is empty and is the only owner of these failures.
+			value.pendingByRefTransaction = tx
 			value.ownedByRefTransaction = nil
 			return errors.Join(fmt.Errorf("stage ByRef result batch: %w", err), rollbackErr)
 		}
