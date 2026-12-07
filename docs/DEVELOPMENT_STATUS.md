@@ -14701,3 +14701,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - CI run 47728431070 for public adapter integration update 3060095c again reports both Go 1.23 and Windows jobs failed with steps:null and logs unavailable. No successful compile/test evidence.
 
 - Follow-up review fixed a continuation edge: after a successful `Resume` retry of a yielded element's control-variable assignment, execution now proceeds to the remaining enumerator items instead of ending the saved continuation. Commit `ca7d05d7`.
+
+
+## 2026-12-07 continuation — Resume Next inside GoSub and Host For Each
+
+- Added `TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame` in `internal/interpreter/gosub_nested_exit_for_test.go`.
+- The regression exercises a Host-backed For Each loop whose GoSub target faults, transfers to the procedure error handler, executes `Resume Next`, completes the GoSub tail and Return, then continues the same enumerator through all remaining items.
+- Assertions cover item visits, arithmetic results, one-time provider acquisition, GoSub/loop continuation cleanup, and procedure activation cleanup.
+- Test commit: `653e8cac`; development record: `ecba8328`.
+- Validation is pending: this session did not run Go commands, and recent Actions jobs have not exposed usable step logs. Do not claim gofmt, compilation, tests, race, or vet passed.
