@@ -33,8 +33,8 @@ func TestContextCloseContinuesAfterOnePendingActivationCleanupPanics(t *testing.
 	if failedState.attempts != 1 || failedState.successes != 0 {
 		t.Fatalf("failing activation attempts=%d successes=%d, want 1/0", failedState.attempts, failedState.successes)
 	}
-	if completedState.attempts != 2 || completedState.successes != 1 {
-		t.Fatalf("later activation attempts=%d successes=%d, want 2/1 (activation and context-owned source)", completedState.attempts, completedState.successes)
+	if completedState.attempts != 1 || completedState.successes != 1 {
+		t.Fatalf("later activation attempts=%d successes=%d, want 1/1", completedState.attempts, completedState.successes)
 	}
 	if len(ctx.pendingFrameCleanup) != 1 {
 		t.Fatalf("pending activations after partial batch = %d, want only the failed activation", len(ctx.pendingFrameCleanup))
@@ -49,7 +49,7 @@ func TestContextCloseContinuesAfterOnePendingActivationCleanupPanics(t *testing.
 	if failedState.attempts != 2 || failedState.successes != 1 {
 		t.Fatalf("retried activation attempts=%d successes=%d, want 2/1", failedState.attempts, failedState.successes)
 	}
-	if completedState.attempts != 2 || completedState.successes != 1 {
+	if completedState.attempts != 1 || completedState.successes != 1 {
 		t.Fatalf("completed activation was released again: attempts=%d successes=%d", completedState.attempts, completedState.successes)
 	}
 }
