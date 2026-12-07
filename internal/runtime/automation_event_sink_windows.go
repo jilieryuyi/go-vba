@@ -57,6 +57,7 @@ type NativeAutomationEventCall struct {
 	DISPID int32
 	LCID uint32
 	Flags uint16
+	NamedArgumentDispIDs []int32
 	Arguments []NativeAutomationEventArgument
 }
 
@@ -64,6 +65,7 @@ type NativeAutomationEventCall struct {
 // outgoing event parameter. Direction uses typelib's "in", "out", or "inout".
 type NativeAutomationEventParameter struct {
 	Name string
+	DISPID int32
 	Direction string
 	Optional bool
 	ParameterType string
@@ -78,12 +80,42 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 	if len(call.Arguments) > len(parameters) {
 		return nil, fmt.Errorf("event DISPID %d supplied %d arguments, metadata declares %d", call.DISPID, len(call.Arguments), len(parameters))
 	}
+	if len(call.NamedArgumentDispIDs) > len(call.Arguments) {
+		return nil, fmt.Errorf("event DISPID %d has %d named DISPIDs for %d arguments", call.DISPID, len(call.NamedArgumentDispIDs), len(call.Arguments))
+	}
+	assigned := make([]int, len(parameters))
+	for i := range assigned { assigned[i] = -1 }
+	for argumentIndex, dispid := range call.NamedArgumentDispIDs {
+		parameterIndex := -1
+		for i := range parameters {
+			if parameters[i].DISPID == dispid { parameterIndex = i; break }
+		}
+		if parameterIndex < 0 {
+			return nil, fmt.Errorf("event DISPID %d supplied unknown named parameter DISPID %d", call.DISPID, dispid)
+		}
+		if assigned[parameterIndex] >= 0 {
+			return nil, fmt.Errorf("event DISPID %d supplied parameter %q more than once", call.DISPID, parameters[parameterIndex].Name)
+		}
+		assigned[parameterIndex] = argumentIndex
+	}
+	positionalIndex := len(call.NamedArgumentDispIDs)
+	for parameterIndex := range parameters {
+		if assigned[parameterIndex] >= 0 { continue }
+		if positionalIndex < len(call.Arguments) {
+			assigned[parameterIndex] = positionalIndex
+			positionalIndex++
+		}
+	}
+	if positionalIndex != len(call.Arguments) {
+		return nil, fmt.Errorf("event DISPID %d has %d unassigned positional arguments", call.DISPID, len(call.Arguments)-positionalIndex)
+	}
 	result := make([]AutomationEventArgument, len(parameters))
 	for i, metadata := range parameters {
 		direction := metadata.Direction
 		if direction == "" { direction = "in" }
-		if i < len(call.Arguments) {
-			argument := call.Arguments[i]
+		argumentIndex := assigned[i]
+		if argumentIndex >= 0 {
+			argument := call.Arguments[argumentIndex]
 			if metadata.Direction == "" && argument.ByReference { direction = "inout" }
 			result[i] = AutomationEventArgument{
 				Name: metadata.Name,
