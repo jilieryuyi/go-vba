@@ -5159,3 +5159,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Extended `TestCloseOwnedObjectReferencesUsesDeterministicReverseUDTFieldOrder` to assert `Alpha, Bravo, Charlie` acquisition followed by `Charlie, Bravo, Alpha` release.
 - Commits: `ea245aca` (runtime fix), `3a8b3f41` (regression).
 - CI run 13078 completed with both jobs marked failed, but the API exposes no steps or logs. Treat verification as unknown and do not claim tests passed.
+
+
+## 2026-12-07 continuation — Nested UDT panic retry regression
+
+- Added `internal/runtime/udt_object_cleanup_panic_retry_test.go` with `TestCloseOwnedObjectReferencesRetriesNestedUDTAfterFieldReleasePanic`.
+- The test makes the first release of the highest-sorted UDT field panic. It checks that the panic propagates, lower-sorted siblings have not yet been released, retry completes all releases, successful leaves are not double-released, and another close is idempotent.
+- Commit: `62501b82`.
+- GitHub Actions query for this commit returned no runs. No test execution is confirmed. Next, add equivalent coverage for nested arrays and array defaults, then revisit CI run 13078 if logs are available.
