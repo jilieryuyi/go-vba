@@ -102,3 +102,8 @@ Commits:
 - `f22f326c` — use a nested AutomationCloneError cleanup scope to model the real clone rollback contract.
 
 No runtime implementation change was made. Test execution remains pending.
+
+
+## CI observation — mixed cleanup regression
+
+- Push workflow `47908715619` for `f22f326c` completed with failure. Both Go 1.23 jobs have no step records or job log URLs. The workflow result does not show whether source commands ran; the mixed-cleanup test remains unverified.
