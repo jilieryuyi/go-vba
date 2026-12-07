@@ -801,6 +801,60 @@ func (info *NativeAutomationTypeInfo) PortableVariables() ([]typelib.Variable, e
 	return result, nil
 }
 
+
+func nativeAutomationTypeKind(kind int32) typelib.TypeKind {
+	switch kind {
+	case 0: return typelib.KindEnum
+	case 1, 7: return typelib.KindRecord
+	case 2: return typelib.KindModule
+	case 3: return typelib.KindInterface
+	case 4: return typelib.KindDispatch
+	case 5: return typelib.KindCoClass
+	case 6: return typelib.KindAlias
+	default: return ""
+	}
+}
+
+// SnapshotType reads and combines the type-level, function, variable and
+// implemented-interface metadata into one portable typelib.Type value.
+func (info *NativeAutomationTypeInfo) SnapshotType() (typelib.Type, error) {
+	var result typelib.Type
+	metadata, err := info.Metadata()
+	if err != nil { return result, err }
+	functions, err := info.Functions()
+	if err != nil { return result, err }
+	variables, err := info.Variables()
+	if err != nil { return result, err }
+	implemented, err := info.ImplementedTypes()
+	if err != nil { return result, err }
+	result = typelib.Type{
+		Name: metadata.Name,
+		Kind: nativeAutomationTypeKind(metadata.TypeKind),
+		GUID: metadata.GUID.String(),
+		Hidden: metadata.TypeFlags&0x0010 != 0,
+		Restricted: metadata.TypeFlags&0x0200 != 0,
+		Members: make([]typelib.Member, len(functions)),
+		Variables: make([]typelib.Variable, len(variables)),
+		ImplementedInterfaces: make([]typelib.ImplementedInterface, len(implemented)),
+	}
+	for i, function := range functions { result.Members[i] = nativeAutomationFunctionMember(function) }
+	for i, variable := range variables { result.Variables[i] = nativeAutomationVariable(variable) }
+	for i, value := range implemented {
+		relation := nativeAutomationImplementedInterface(value)
+		result.ImplementedInterfaces[i] = relation
+		if relation.Default {
+			result.DefaultInterface = relation.Reference.Name
+			ref := relation.Reference
+			result.DefaultInterfaceRef = &ref
+		}
+		if relation.Source {
+			result.SourceInterfaces = append(result.SourceInterfaces, relation.Reference.Name)
+			result.SourceInterfaceRefs = append(result.SourceInterfaceRefs, relation.Reference)
+		}
+	}
+	return result, nil
+}
+
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
 	mu sync.Mutex
