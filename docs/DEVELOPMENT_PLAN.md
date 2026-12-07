@@ -5556,3 +5556,20 @@ Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_HOST_COMMI
 - [ ] Run Windows/amd64 integration matrix.
 
 Commit: `b80fcb1c`. Regression execution pending.
+
+
+---
+
+## P10-HA-05 — Host commit after GoTo handler recovery (2026-12-08)
+
+Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_HOST_GOTO_HANDLER_SUCCESSFUL_COMMIT.md).
+
+- [x] Invoke public Host ByRef procedure with `On Error GoTo Handler`.
+- [x] Handle an unknown-identifier error with `Resume Next`.
+- [x] Commit the staged Host ByRef value after normal procedure return.
+- [x] Assert Begin=1, Commit=1, Rollback=0, Close=1.
+- [ ] Run gofmt and focused Go 1.23 test.
+- [ ] Run full tests, race detector, and vet.
+- [ ] Run Windows/amd64 integration matrix.
+
+Commits: `6800d11b`, `4403c566`. Regression execution pending.
