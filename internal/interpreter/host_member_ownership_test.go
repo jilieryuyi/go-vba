@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -1157,5 +1158,75 @@ func TestHostSetterPreservesCallbackPanicAndRetriesSnapshotRelease(t *testing.T)
 	}
 	if len(ctx.pendingVariantCleanup) != 0 || state.releases != 1 {
 		t.Fatalf("after retry pending/releases = %d/%d, want 0/1", len(ctx.pendingVariantCleanup), state.releases)
+	}
+}
+
+
+type orderedReleaseState struct {
+	events []int
+	failID int
+	failed bool
+}
+
+type orderedReleaseObject struct {
+	state *orderedReleaseState
+	id int
+	closed bool
+}
+
+func (o *orderedReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &orderedReleaseObject{state: o.state, id: o.id}, nil
+}
+
+func (o *orderedReleaseObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.state.events = append(o.state.events, o.id)
+	if o.id == o.state.failID && !o.state.failed {
+		o.state.failed = true
+		return errors.New("transient Release failure")
+	}
+	o.closed = true
+	return nil
+}
+
+func TestHostSetterCleanupContinuesInReverseOrderAndRetriesOnlyFailedSnapshot(t *testing.T) {
+	state := &orderedReleaseState{failID: 2}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	arguments := []runtime.Variant{
+		runtime.ObjectValue(&orderedReleaseObject{state: state, id: 1}),
+		runtime.ObjectValue(&orderedReleaseObject{state: state, id: 2}),
+	}
+
+	err := ctx.invokeHostMemberSetter(arguments, func(values []runtime.Variant) error {
+		if len(values) != 2 {
+			t.Fatalf("setter snapshot count = %d, want 2", len(values))
+		}
+		for i, value := range values {
+			if _, err := value.Object(); err != nil {
+				t.Fatalf("setter snapshot %d invalid: %v", i+1, err)
+			}
+		}
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "transient Release failure") {
+		t.Fatalf("setter cleanup error = %v, want transient Release failure", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending cleanup entries = %d, want only failed second argument", len(ctx.pendingVariantCleanup))
+	}
+	if got, want := fmt.Sprint(state.events), "[2 1]"; got != want {
+		t.Fatalf("initial Release order = %s, want %s", got, want)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close retry: %v", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("pending cleanup after retry = %d, want 0", len(ctx.pendingVariantCleanup))
+	}
+	if got, want := fmt.Sprint(state.events), "[2 1 2]"; got != want {
+		t.Fatalf("Release/retry order = %s, want %s", got, want)
 	}
 }
