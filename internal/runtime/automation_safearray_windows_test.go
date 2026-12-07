@@ -1152,3 +1152,55 @@ func TestBuildNativeAutomationSafeArrayPutPanicCleansTemporaryAndRetainsArrayFor
 		t.Fatalf("SafeArrayDestroy calls=%d, want 1 after scope cleanup", destroyCalls)
 	}
 }
+
+
+func TestNativeAutomationSafeArraySerializesConcurrentTemporaryVariantRetries(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	firstCalls, secondCalls := 0, 0
+	var firstScope, secondScope AutomationResourceScope
+	if _, err := firstScope.Own(func() error {
+		firstCalls++
+		close(started)
+		<-release
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := secondScope.Own(func() error {
+		secondCalls++
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	array := &NativeAutomationSafeArray{}
+	array.retainVariantCleanup(&firstScope)
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- array.retryVariantCleanups() }()
+	<-started
+
+	if err := array.retryVariantCleanups(); !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
+		t.Fatalf("concurrent retry error = %v, want cleanup-in-progress", err)
+	}
+	// A late failed element cleanup may be retained while the current batch
+	// is running. The active retry must drain it before reporting success.
+	array.retainVariantCleanup(&secondScope)
+	close(release)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first retry: %v", err)
+	}
+	if firstCalls != 1 || secondCalls != 1 {
+		t.Fatalf("cleanup calls: first=%d second=%d, want 1 each", firstCalls, secondCalls)
+	}
+	array.cleanupMu.Lock()
+	pending, retrying := len(array.pendingScopes), array.cleanupRetrying
+	array.cleanupMu.Unlock()
+	if pending != 0 || retrying {
+		t.Fatalf("cleanup state after retry: pending=%d retrying=%v", pending, retrying)
+	}
+	if err := array.retryVariantCleanups(); err != nil {
+		t.Fatalf("idempotent retry: %v", err)
+	}
+	if firstCalls != 1 || secondCalls != 1 {
+		t.Fatalf("successful cleanup repeated: first=%d second=%d", firstCalls, secondCalls)
+	}
+}
