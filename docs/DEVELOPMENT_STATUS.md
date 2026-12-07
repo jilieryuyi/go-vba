@@ -14981,3 +14981,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Added an integration-level Close regression proving that when a Host ByRef lease cleanup fails while registering another lease, the failed older lease is retried before the newly registered lease on the next Close call.
 - The test checks the retained queue cardinality, observable release order, and eventual closed state. Test execution is pending CI.
+
+
+## 2026-12-07 — Restore teardown depth after Class_Terminate panic
+
+- Changed Class_Terminate invocation during context shutdown to use a deferred teardown-depth guard. A panic from VBA or a Host callback still propagates, but cannot leave `EvaluationContext.teardownDepth` artificially elevated.
+- Added focused regressions for both panic and ordinary error returns; they assert the callback observes the incremented depth and the original depth is restored afterward.
+- Commits: runtime fix `ab03fe22`; tests `a2831efc`.
+- Validation is pending. No local `gofmt`, `go test`, race, or vet result is claimed; recent Actions runs have not exposed executable job steps.
