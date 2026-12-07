@@ -56,7 +56,10 @@ func BuildNativeAutomationByRefArgument(value AutomationValue, scope *Automation
 	if err != nil { return nil, err }
 	result, buildErr := buildNativeAutomationByRefArgument(value, scope, &initial)
 	if _, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() }); independentlyOwned {
-		cleanupErr := CloseOwnedAutomationValue(initial)
+		// Route snapshot cleanup through the reference cell. A failed native
+		// Release must remain reachable from the cell's retry queue because
+		// this builder returns no snapshot owner to its caller.
+		cleanupErr := closeAutomationReferenceSnapshot(value.Reference, initial)
 		if cleanupErr != nil {
 			if result != nil { cleanupErr = errors.Join(cleanupErr, result.Close()) }
 			return nil, errors.Join(buildErr, fmt.Errorf("release initial owned ByRef snapshot: %w", cleanupErr))
