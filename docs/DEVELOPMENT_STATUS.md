@@ -15705,3 +15705,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: test `81b579a0`, plan `73bb325c`, handoff `8ba1b319`.
 - No local Go execution. Compilation and tests remain unverified pending actual Actions logs.
 - Cumulative plan snapshot: **1361 / 2198** completed (**61.92%**). This is checklist completion only, not VBA/Office compatibility.
+
+
+## CI diagnosis — 2026-12-08 mixed sibling rollback batch
+
+- Workflow run `47895182614` (run #14424) failed immediately for both Linux and Windows jobs.
+- Direct Jobs API inspection shows both jobs have `steps: []`, `runner_id: 0`, empty runner names, and completion within roughly one second. No artifacts were uploaded.
+- Re-running failed jobs (attempt 2) produced the same result: both jobs again have no steps and `runner_id: 0`.
+- This is evidence that the jobs did not reach a runner; it is not evidence of a Go compilation or test failure. Source verification remains unresolved.
+- Run: https://github.com/jilieryuyi/go-vba/actions/runs/47895182614
