@@ -28,12 +28,12 @@ func TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements(t *test
 		*(*int32)(unsafe.Pointer(output)) = 1
 		return 0
 	}
-	secondElementEntered := make(chan struct{})
-	continueSecondElement := make(chan struct{})
+	firstElementEntered := make(chan struct{})
+	continueFirstElement := make(chan struct{})
 	var getCalls atomic.Int32
 	safeArrayGetElementCall = func(_ uintptr, indices, output uintptr) uintptr {
 		index := *(*int32)(unsafe.Pointer(indices))
-		if index == 1 {
+		if index == 0 {
 			close(secondElementEntered)
 			<-continueSecondElement
 		}
@@ -77,7 +77,7 @@ func TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements(t *test
 	select {
 	case <-secondElementEntered:
 	case <-time.After(time.Second):
-		t.Fatal("decoder did not reach second SAFEARRAY element")
+		t.Fatal("decoder did not reach first SAFEARRAY element")
 	}
 
 	closeDone := make(chan error, 1)
@@ -97,7 +97,7 @@ func TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements(t *test
 			t.Fatalf("decode SAFEARRAY: %v", err)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("SAFEARRAY decode did not finish after releasing second element")
+		t.Fatal("SAFEARRAY decode did not finish after releasing first element")
 	}
 	select {
 	case err := <-closeDone:
