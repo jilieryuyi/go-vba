@@ -4,7 +4,7 @@
 - `automationValueFromNativeVariantWithScope` remains the top-level entry and acquires its own lease. New internal helper `automationValueFromNativeVariantWithScopeLease` accepts an explicit lease policy; use `false` only when an outer lease already covers native reads and cleanup registration.
 - Invoke result decoding reuses the lease held by `InvokeNativeAutomationDispatch`; SAFEARRAY element decoding reuses the lease held by the per-element or full-array traversal.
 - Added `TestNativeVariantNestedDecodeReusesOuterScopeLeaseDuringClose`: Close cannot complete under the outer lease, new BeginUse is rejected, nested decode succeeds, and source VariantClear occurs only after final release.
-- Commits: Invoke `44fab3f1`, SAFEARRAY `5a28590b`, test `26f37666`, test cleanup refinement `7598dec1`; devlog `docs/DEVLOG_2026-12-08_NESTED_SCOPE_LEASE_REUSE.md`.
+- Commits: Invoke `44fab3f1`, SAFEARRAY `5a28590b`, test `26f37666`, test cleanup refinement `7598dec1`, Close synchronization correction `0e9a14c1`; devlog `docs/DEVLOG_2026-12-08_NESTED_SCOPE_LEASE_REUSE.md`.
 - Verification pending: no Go commands were run; Windows/amd64 compile, gofmt, focused/full tests, race, vet, and native COM execution remain unverified.
 
 ---
