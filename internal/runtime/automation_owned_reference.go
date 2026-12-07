@@ -615,6 +615,12 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 		}
 	}
 	if len(failed) > 0 {
+		// The pass visits pending owners in reverse acquisition order. Store
+		// failed owners in acquisition order again so the next retry preserves
+		// that same reverse-release order instead of reversing failures twice.
+		for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
+			failed[left], failed[right] = failed[right], failed[left]
+		}
 		tx.mu.Lock()
 		tx.pending = append(failed, tx.pending...)
 		tx.mu.Unlock()
