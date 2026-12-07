@@ -919,15 +919,25 @@ func nativeEventSetExceptionInfo(pointer uintptr, description string) {
 // nativeEventSetExceptionInfoFromError exports the VBA-facing error
 // metadata through COM EXCEPINFO. The caller owns the EXCEPINFO storage and
 // COM owns any BSTRs transferred into it.
-func nativeEventSetExceptionInfoFromError(pointer uintptr, err error) (hr uintptr) {
+func nativeEventSetExceptionInfoFromError(pointer uintptr, err error) uintptr {
 	if pointer == 0 {
 		return nativeCOMEInvalidArg
 	}
-	defer func() {
-		if recover() != nil {
-			hr = nativeCOMEFail
-		}
-	}()
+	var hr uintptr
+	callbackErr := runNativeAutomationCallback("native Automation EXCEPINFO conversion", func() error {
+		hr = nativeEventSetExceptionInfoFromErrorCore(pointer, err)
+		return nil
+	})
+	if callbackErr != nil {
+		return nativeCOMEFail
+	}
+	return hr
+}
+
+func nativeEventSetExceptionInfoFromErrorCore(pointer uintptr, err error) (hr uintptr) {
+	if pointer == 0 {
+		return nativeCOMEInvalidArg
+	}
 	info := (*nativeEventEXCEPINFO)(unsafe.Pointer(pointer))
 	*info = nativeEventEXCEPINFO{Scode: int32(uint32(nativeCOMEFail))}
 	if err == nil {
@@ -994,13 +1004,20 @@ func nativeEventAllocateBSTR(value string) uintptr {
 	return bstr
 }
 
-func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception, argErr uintptr) (hr uintptr) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			nativeEventSetExceptionInfo(exception, fmt.Sprintf("GoVBA event sink panic: %v", recovered))
-			hr = nativeCOMEFail
-		}
-	}()
+func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception, argErr uintptr) uintptr {
+	var hr uintptr
+	callbackErr := runNativeAutomationCallback("GoVBA event sink Invoke", func() error {
+		hr = nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, exception, argErr)
+		return nil
+	})
+	if callbackErr != nil {
+		nativeEventSetExceptionInfo(exception, fmt.Sprintf("GoVBA event sink panic: %v", callbackErr))
+		return nativeCOMEFail
+	}
+	return hr
+}
+
+func nativeEventInvokeCore(this, dispid, iid, lcid, flags, params, result, exception, argErr uintptr) (hr uintptr) {
 	state := nativeEventAcquireState(this)
 	if state == nil { return nativeCOMEFail }
 	defer nativeEventRelease(this)
