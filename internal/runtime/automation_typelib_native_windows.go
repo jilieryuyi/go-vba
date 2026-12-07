@@ -351,11 +351,11 @@ func nativeAutomationResolveTypeDesc(pointer uintptr, descriptor nativeAutomatio
 		result.VARTYPE = descriptor.VARTYPE
 		result.ArrayDimensions = array.Dimensions
 		if array.Dimensions == 0 || array.Dimensions > 32 { return result, fmt.Errorf("CARRAY has invalid dimension count %d", array.Dimensions) }
-		bounds := unsafe.Slice((*nativeAutomationArrayBoundLayout)(unsafe.Pointer(uintptr(unsafe.Pointer(descriptor.Union))+unsafe.Offsetof(array.Bounds))), int(array.Dimensions))
-		for i := uint16(0); i < array.Dimensions; i++ { result.Type += "[]" ; _ = bounds[i] }
+		for i := uint16(0); i < array.Dimensions; i++ { result.Type += "[]" }
 		return result, nil
 	case vtUserDefined:
-		if descriptor.Union == 0 { return result, errors.New("USERDEFINED TYPEDESC has zero HREFTYPE") }
+		// HREFTYPE is an opaque 32-bit token, not a pointer; zero is not
+		// interpreted as a null pointer here.
 		vtable := *(*uintptr)(unsafe.Pointer(pointer))
 		getRefTypeInfo := *(*uintptr)(unsafe.Pointer(vtable + 14*unsafe.Sizeof(uintptr(0))))
 		var referenced uintptr
