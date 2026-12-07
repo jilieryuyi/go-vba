@@ -808,6 +808,82 @@ func TestWithEventsRejectsByValHandlerForWritableAutomationParameter(t *testing.
 }
 
 
+
+func TestWithEventsAutomationMissingArgumentUsesHandlerOptionalDefault(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION-EVENT-MISSING-OPTIONAL-DEFAULT}", Version: "1.0", LCID: "0"},
+		Name: "AutomationEventMissingOptionalDefault",
+		Types: []typelib.Type{
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+				{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+					{Name: "value", Type: "LONG", Direction: typelib.DirectionIn},
+					{Name: "caption", Type: "BSTR", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: runtime.String("source default")},
+				}},
+			}},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}},
+		},
+	}
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register Type Library: %v", err)
+	}
+	sinkModule := &ast.Module{
+		Name: "AutomationMissingOptionalDefaultSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "seenCaption", Type: &ast.TypeReference{Name: "String"}}},
+			},
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess, IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "widget", Type: &ast.TypeReference{Name: "WidgetClass", IsObject: true}}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "widget_Changed",
+				Parameters: []*ast.Parameter{
+					{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+					{Name: "caption", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByVal, Optional: true, Default: parseExpressionForContext("\"handler default\"")},
+				},
+				Body: parseStatementsForContext("seenCaption = caption"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sinkModule); err != nil {
+		t.Fatalf("register sink class: %v", err)
+	}
+	sinkValue, err := ctx.Evaluate(parseExpressionForContext("New AutomationMissingOptionalDefaultSink"))
+	if err != nil {
+		t.Fatalf("create sink: %v", err)
+	}
+	sinkObject, err := sinkValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sink := sinkObject.(*classInstance)
+	source := &automationEventTestSource{}
+	if err := sink.bindWithEvents("widget", sink.fields.values["widget"], runtime.ObjectValue(source), ast.SetAssignment); err != nil {
+		t.Fatalf("bind Automation event source: %v", err)
+	}
+	err = source.fire([]runtime.AutomationEventArgument{
+		{Value: runtime.Long(7)},
+		{Name: "caption", Missing: true, Optional: true, HasDefault: true, Default: runtime.String("source default")},
+	})
+	if err != nil {
+		t.Fatalf("dispatch event with Missing optional argument: %v", err)
+	}
+	seen, err := sink.fields.values["seenCaption"].read()
+	if err != nil {
+		t.Fatalf("read handler default: %v", err)
+	}
+	if got, convErr := seen.StringValue(); convErr != nil || got != "handler default" {
+		t.Fatalf("handler Optional default = %q, %v; want handler default", got, convErr)
+	}
+	if err := ctx.ReleaseObject(sinkValue); err != nil {
+		t.Fatalf("release sink: %v", err)
+	}
+}
+
 func TestWithEventsHandlerMayOmitTrailingOptionalAutomationArguments(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	library := &typelib.Library{
