@@ -5503,3 +5503,20 @@ Detailed scope and evidence: [development plan addendum](DEVELOPMENT_PLAN_ADDEND
 - [ ] Run Windows/amd64 integration matrix.
 
 Commits: `0b2e0d09`, `47bee410`. Regression execution pending.
+
+
+---
+
+## P10-HA-02 — End-to-end Host Stage panic / rollback (2026-12-08)
+
+Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_HOST_STAGE_PANIC_ROLLBACK.md).
+
+- [x] Invoke public VBA procedure with transactional Host ByRef.
+- [x] Inject panic during Host writeback Stage.
+- [x] Preserve original panic cause and keep Host value unchanged.
+- [x] Assert Commit=0, Rollback=1, Close=1.
+- [ ] Run gofmt and focused Go 1.23 test.
+- [ ] Run full tests, race detector, and vet.
+- [ ] Run Windows/amd64 integration matrix.
+
+Commit: `8b6c0cb7`. Regression execution pending.
