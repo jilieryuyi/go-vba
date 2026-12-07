@@ -1563,6 +1563,7 @@ type atomicHostTransactionCoordinator struct {
 	stageErr error
 	rollbackErr error
 	closeErr error
+	closeErrs []error
 	readArrayErr error
 	stageArrayErr error
 	panicReadArray bool
@@ -1709,6 +1710,9 @@ func (tx *atomicHostTransaction) Close() error {
 	tx.owner.closeCalls++
 	if tx.owner.panicCloseCause != nil { panic(tx.owner.panicCloseCause) }
 	if tx.owner.panicClose { panic("close exploded") }
+	if tx.owner.closeCalls <= len(tx.owner.closeErrs) {
+		return tx.owner.closeErrs[tx.owner.closeCalls-1]
+	}
 	return tx.owner.closeErr
 }
 
@@ -4286,3 +4290,63 @@ func TestHostProcedurePreservesCanceledAndUnknownCommitOutcomeTogether(t *testin
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+func TestHostProcedureRetainsFailedTransactionCloseUntilContextTeardownRetry(t *testing.T) {
+	firstCloseErr := errors.New("transaction Close failed at invocation boundary")
+	secondCloseErr := errors.New("transaction Close failed during first context teardown")
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+		versions: map[string]uint64{"cell-A1": 1},
+		closeErrs: []error{firstCloseErr, secondCloseErr, nil},
+	}
+	location := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:A1"}
+	reference := &atomicHostTransactionReference{coordinator: coordinator, domain: "workbook-1", location: location}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(&ast.Module{
+		Name: "TransactionCloseRetry",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments("TransactionCloseRetry", "Increment", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if !errors.Is(invokeErr, firstCloseErr) {
+		t.Fatalf("invocation error = %v, want first Close failure", invokeErr)
+	}
+	if len(ctx.pendingTransactionCleanup) != 1 {
+		t.Fatalf("pending transaction cleanup callbacks = %d, want 1", len(ctx.pendingTransactionCleanup))
+	}
+	if coordinator.closeCalls != 1 {
+		t.Fatalf("Close calls after invocation = %d, want 1", coordinator.closeCalls)
+	}
+
+	if err := ctx.Close(); !errors.Is(err, secondCloseErr) {
+		t.Fatalf("first context Close = %v, want second Close failure", err)
+	}
+	if len(ctx.pendingTransactionCleanup) != 1 || ctx.closed {
+		t.Fatal("failed context cleanup was not retained for another Close attempt")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close should finish retained transaction cleanup: %v", err)
+	}
+	if coordinator.closeCalls != 3 {
+		t.Fatalf("transaction Close calls = %d, want initial failure plus two context retries", coordinator.closeCalls)
+	}
+	if len(ctx.pendingTransactionCleanup) != 0 || !ctx.closed {
+		t.Fatal("successful retry did not discharge transaction cleanup and close context")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("repeated completed context Close: %v", err)
+	}
+	if coordinator.closeCalls != 3 {
+		t.Fatalf("repeated completed Close invoked adapter again: %d", coordinator.closeCalls)
+	}
+}
+
