@@ -866,7 +866,7 @@ func TestWithEventsHandlerMayOmitTrailingOptionalAutomationArguments(t *testing.
 	// arguments, while the VBA sink intentionally declares only the first.
 	err = source.fire([]runtime.AutomationEventArgument{
 		{Value: runtime.Long(42)},
-		{Value: runtime.String("optional caption")},
+		{Value: runtime.String("optional caption"), Optional: true},
 	})
 	if err != nil {
 		t.Fatalf("dispatch event to handler omitting trailing Optional parameter: %v", err)
