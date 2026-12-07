@@ -2,6 +2,8 @@ package govba
 
 import (
 	"encoding/binary"
+	"encoding/json"
+	"hash/crc32"
 	"fmt"
 	"sync"
 	"errors"
@@ -328,3 +330,68 @@ func TestHostArgumentTransactionRegistryWALConcurrentCompactCheckpointsSerialize
 	current, err := first.CurrentRecords()
 	if err != nil || len(current) != 6 { t.Fatalf("current records=%d err=%v", len(current), err) }
 }
+
+func TestHostArgumentTransactionRegistryWALCompactCheckpointRejectsInvalidPartialInitialOverlap(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compact-invalid-partial-initial.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-invalid-prefix")
+	other := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-invalid-prefix-other")
+	if _, err := wal.Append(first); err != nil { t.Fatal(err) }
+	if _, err := wal.Append(other); err != nil { t.Fatal(err) }
+	third := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-invalid-prefix-third")
+	if _, err := wal.Append(third); err != nil { t.Fatal(err) }
+	wal.compactCheckpointEnabled = true
+	if _, err := wal.CompactCheckpoint(); err != nil { t.Fatal(err) }
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	// Construct a checksum-valid second frame that attempts to jump directly
+	// from Prepared to Committed for the first operation. Its record is
+	// individually valid, but the transition is not.
+	invalidResolution := first.Resolution
+	invalidResolution.State = HostArgumentTransactionResolutionCommitted
+	invalidResolution.CommitDecisionRecorded = true
+	invalidRecord, err := NewHostArgumentTransactionRegistryRecord(first.DomainIdentity, invalidResolution)
+	if err != nil { t.Fatal(err) }
+	eventPayload, err := json.Marshal(hostArgumentTransactionRegistryWALEvent{
+		Version: hostArgumentTransactionRegistryWALVersion,
+		Sequence: 2,
+		Record: invalidRecord,
+	})
+	if err != nil { t.Fatal(err) }
+	frame := make([]byte, 4+len(eventPayload)+4)
+	binary.BigEndian.PutUint32(frame[:4], uint32(len(eventPayload)))
+	copy(frame[4:], eventPayload)
+	binary.BigEndian.PutUint32(frame[4+len(eventPayload):], crc32.ChecksumIEEE(eventPayload))
+
+	// Retain sequence one and the semantically invalid sequence two, but less
+	// than the three-event snapshot baseline.
+	originalFirst := firstWALFrameSize(t, func() []byte {
+		data, readErr := os.ReadFile(path)
+		if readErr != nil { t.Fatal(readErr) }
+		return data
+	}())
+	prefix := make([]byte, 0, originalFirst+len(frame))
+	prefix = append(prefix, make([]byte, 0)...)
+	// The original WAL was truncated by compaction; rebuild sequence one
+	// from the same deterministic event encoding.
+	firstPayload, err := json.Marshal(hostArgumentTransactionRegistryWALEvent{
+		Version: hostArgumentTransactionRegistryWALVersion,
+		Sequence: 1,
+		Record: first,
+	})
+	if err != nil { t.Fatal(err) }
+	firstFrame := make([]byte, 4+len(firstPayload)+4)
+	binary.BigEndian.PutUint32(firstFrame[:4], uint32(len(firstPayload)))
+	copy(firstFrame[4:], firstPayload)
+	binary.BigEndian.PutUint32(firstFrame[4+len(firstPayload):], crc32.ChecksumIEEE(firstPayload))
+	if len(firstFrame) != originalFirst { t.Fatalf("rebuilt first frame size %d, original %d", len(firstFrame), originalFirst) }
+	prefix = append(prefix, firstFrame...)
+	prefix = append(prefix, frame...)
+	if err := os.WriteFile(path, prefix, 0600); err != nil { t.Fatal(err) }
+
+	if _, err := OpenHostArgumentTransactionRegistryWAL(path); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("open invalid partial overlap error = %v, want WAL corruption", err)
+	}
+}
+
