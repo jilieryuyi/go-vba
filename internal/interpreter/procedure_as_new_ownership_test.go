@@ -357,3 +357,63 @@ func TestAsNewObjectStoredInVariantArrayOutlivesItsDeclaringField(t *testing.T) 
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+func TestAsNewObjectSurvivesWholeArrayCopyIntoUDTField(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerAsNewArgumentFixture(t, ctx)
+	newAsNewParentForArgumentTest(t, ctx)
+
+	module := &ast.Module{
+		Name: "AsNewUDTArrayCopy",
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "AsNewUDTArrayHolder", Fields: []*ast.VariableDeclarator{
+				{Name: "Items", Type: &ast.TypeReference{Name: "AsNewProcedureChild", IsObject: true}, IsArray: true},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "holder", Type: &ast.TypeReference{Name: "AsNewUDTArrayHolder"}},
+				{Name: "sourceItems", Type: &ast.TypeReference{Name: "AsNewProcedureChild", IsObject: true}, IsArray: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register UDT array module: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim sourceItems(0 To 0)\n"+
+			"Set sourceItems(0) = parent.Child\n"+
+			"holder.Items = sourceItems",
+	)); err != nil {
+		t.Fatalf("copy source array into UDT field: %v", err)
+	}
+	stored, err := ctx.Evaluate(parseExpressionForContext("holder.Items(0)"))
+	if err != nil {
+		t.Fatalf("read copied UDT array element: %v", err)
+	}
+	storedObject, err := stored.Object()
+	if err != nil {
+		t.Fatalf("read copied object: %v", err)
+	}
+	child := storedObject.(*classInstance)
+	if err := runtime.CloseOwnedObjectReferences(stored); err != nil {
+		t.Fatalf("release copied element snapshot: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set parent.Child = Nothing")); err != nil {
+		t.Fatalf("clear original As New field: %v", err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("Erase sourceItems")); err != nil {
+		t.Fatalf("erase source array: %v", err)
+	}
+	if child.isDisposed() {
+		t.Fatal("clearing the original field and source array disposed an object still owned by the UDT array field")
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("Erase holder.Items")); err != nil {
+		t.Fatalf("erase UDT array field: %v", err)
+	}
+	if !child.isDisposed() {
+		t.Fatal("erasing the UDT array field did not release the final object reference")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
