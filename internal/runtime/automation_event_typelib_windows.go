@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
+	"math/big"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -158,6 +159,28 @@ func nativeAutomationEventDefault(value any) (Variant, error) {
 			return Single(float32(item.Float64)), nil
 		case typelib.VariantR8:
 			return Double(item.Float64), nil
+		case typelib.VariantDate:
+			return DateFromOADate(item.Float64)
+		case typelib.VariantCurrency:
+			rational, ok := new(big.Rat).SetString(item.Text)
+			if !ok {
+				return Variant{}, fmt.Errorf("invalid Automation Currency default %q", item.Text)
+			}
+			scaled := new(big.Rat).Mul(rational, big.NewRat(10000, 1))
+			if !scaled.IsInt() || !scaled.Num().IsInt64() {
+				return Variant{}, fmt.Errorf("Automation Currency default %q cannot be represented exactly by VBA Currency", item.Text)
+			}
+			return Currency(scaled.Num().Int64()), nil
+		case typelib.VariantDecimal:
+			rational, ok := new(big.Rat).SetString(item.Text)
+			if !ok {
+				return Variant{}, fmt.Errorf("invalid Automation Decimal default %q", item.Text)
+			}
+			return Decimal(rational)
+		case typelib.VariantVariant:
+			// Some importers retain a VT_VARIANT wrapper. Resolve the contained
+			// value recursively so Missing/Null and scalar subtypes survive.
+			return nativeAutomationEventDefault(*item.Inner)
 		case typelib.VariantBSTR:
 			return String(item.Text), nil
 		case typelib.VariantError:
