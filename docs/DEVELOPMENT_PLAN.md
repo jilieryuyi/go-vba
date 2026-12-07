@@ -4793,3 +4793,10 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [x] Verify direct Exit For stops enumeration, closes the enumerator exactly once, and continues after the loop.
 - [x] Verify nested For Each / For Exit For preserves the outer enumerator and completes all outer iterations.
 - [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows validation on runners that execute actual steps.
+
+
+## 2026-12-07 continuation — mixed For Each / Do control flow
+
+- [x] Verify Exit For crosses an inner Do and targets the enclosing For Each.
+- [x] Verify the abandoned Do tail is skipped, no further enumerator item is fetched, and the enumerator is closed exactly once.
+- [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows validation on runners that execute actual steps.
