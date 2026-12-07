@@ -897,3 +897,18 @@ func TestNativeAutomationEventCallAdaptsToRuntimeEventContract(t *testing.T) {
 	if hr!=nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
 	if target!=1 { t.Fatalf("runtime event writeback=%d want=1",target) }
 }
+func TestNativeAutomationEventSinkAddRefRejectsReferenceCountOverflow(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	pointer := sink.Pointer()
+	state := nativeEventState(pointer)
+	if state == nil { t.Fatal("event sink missing from registry") }
+	state.refs.Store(^uint32(0))
+	if got := nativeEventAddRef(pointer); got != 0 {
+		t.Fatalf("AddRef at saturated reference count=%d; want 0", got)
+	}
+	// Restore the single owner reference so normal Close can release the test sink.
+	state.refs.Store(1)
+	if err := sink.Close(); err != nil { t.Fatalf("Close after overflow check: %v", err) }
+	if nativeEventState(pointer) != nil { t.Fatal("event sink remains registered after Close") }
+}
