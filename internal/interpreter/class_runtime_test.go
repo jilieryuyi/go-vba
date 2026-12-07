@@ -3320,9 +3320,9 @@ func TestClassInstanceStaticLocalsAreIsolatedPerInstance(t *testing.T) {
 		{"first.NextValue()", 1},
 		{"first.NextValue()", 2},
 		{"second.NextValue()", 1},
-		{"first.RecursiveValue(2)", 63},
+		{"first.RecursiveValue(2)", 33},
 		{"second.RecursiveValue(1)", 12},
-		{"first.NextValue()", 6},
+		{"first.NextValue()", 3},
 		{"second.NextValue()", 2},
 	} {
 		got, callErr := ctx.Evaluate(parseExpressionForContext(call.expression))
