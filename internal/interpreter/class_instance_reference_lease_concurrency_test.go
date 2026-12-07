@@ -68,6 +68,14 @@ func TestClassInstanceReferenceLeaseSerializesConcurrentClose(t *testing.T) {
 	if got := state.calls.Load(); got != 1 {
 		t.Fatalf("owned object Close calls while first release is blocked = %d, want 1", got)
 	}
+	// A different ownership path (for example EvaluationContext.ReleaseObject)
+	// must not mistake the in-flight disposal for completed cleanup.
+	if err := instance.dispose(); !errors.Is(err, ErrClassInstanceDisposalInProgress) {
+		t.Fatalf("concurrent instance dispose error = %v, want ErrClassInstanceDisposalInProgress", err)
+	}
+	if instance.disposed {
+		t.Fatal("instance reported disposed before the active cleanup completed")
+	}
 
 	close(state.resume)
 	select {
