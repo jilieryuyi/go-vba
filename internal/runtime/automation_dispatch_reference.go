@@ -123,8 +123,8 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 			return nil, fmt.Errorf("Automation dispatch argument %d (%q): %w", index, argument.Name, err)
 		}
 		baseType := baseTypes[index]
-		if baseType&AutomationVTByRef != 0 {
-			return nil, fmt.Errorf("Automation dispatch argument %d: base VARTYPE %#x already contains VT_BYREF", index, baseType)
+		if err := validateAutomationByRefBaseType(baseType); err != nil {
+			return nil, fmt.Errorf("Automation dispatch argument %d: %w", index, err)
 		}
 		if existing, ok := byIdentity[identity]; ok {
 			if existing.Descriptor.VARTYPE != baseType|AutomationVTByRef {
@@ -136,9 +136,6 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 		initial, initialVersion, hasVersion, err := readDispatchReferenceSnapshot(argument.Reference)
 		if err != nil {
 			return nil, fmt.Errorf("read Automation dispatch ByRef argument %d (%q): %w", index, argument.Name, err)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("read Automation dispatch ByRef argument %d (%q) revision: %w", index, argument.Name, err)
 		}
 		encoded, err := VariantToAutomationValue(initial)
 		if err != nil {
