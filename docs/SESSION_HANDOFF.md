@@ -4836,3 +4836,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This specifically exercises the snapshot-visible/WAL-not-yet-truncated crash window; it does not claim to emulate actual power-loss durability semantics on every filesystem.
 - Commit: `9ed461cf`.
 - CI/local Go validation remains pending; no test or formatting pass is claimed.
+
+
+## 2026-12-07 continuation — Compact Snapshot V2 post-publication failure
+
+- Added a fault-injection regression for CompactCheckpoint where Snapshot V2 is atomically renamed into place but the subsequent directory sync reports an error.
+- The test asserts the original WAL bytes remain unchanged (no premature truncation), the still-open handle retains readable full history through snapshot/WAL overlap, and a fresh handle reconstructs the compact baseline correctly.
+- The reopened handle correctly reports historical enumeration unavailable after loading Snapshot V2, while CurrentRecords returns the recovered operation state.
+- Commit: 97789d8d.
+- CI/local Go validation is pending; no gofmt, compilation, unit-test, race, or vet success is claimed.
