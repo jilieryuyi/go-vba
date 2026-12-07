@@ -131,11 +131,8 @@ func writeAtomicWALSnapshotWithOps(path string, data []byte, ops hostArgumentTra
 		return fmt.Errorf("govba: create WAL snapshot temp: %w", err)
 	}
 	tempPath := file.Name()
-	closed := false
 	cleanup := func() {
-		if !closed {
-			_ = ops.close(file)
-		}
+		_ = ops.close(file)
 		_ = ops.remove(tempPath)
 	}
 	if err := ops.chmod(file, 0600); err != nil {
@@ -151,11 +148,9 @@ func writeAtomicWALSnapshotWithOps(path string, data []byte, ops hostArgumentTra
 		return err
 	}
 	if err := ops.close(file); err != nil {
-		closed = true
 		cleanup()
 		return err
 	}
-	closed = true
 	if err := ops.rename(tempPath, path); err != nil {
 		cleanup()
 		return fmt.Errorf("govba: publish WAL snapshot: %w", err)
