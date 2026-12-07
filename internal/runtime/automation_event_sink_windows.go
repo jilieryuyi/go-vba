@@ -834,7 +834,10 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 					}
 				}
 			}
-			if err != nil { return nativeCOMDispETypeMismatch }
+			if err != nil {
+			if argErr != 0 { *(*uint32)(unsafe.Pointer(argErr)) = rawIndex }
+			return nativeCOMDispETypeMismatch
+		}
 			call.Arguments[i] = argument
 		}
 	}
