@@ -15536,3 +15536,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 
 - Follow-up: TKIND_MODULE VARDESC entries are now promoted into `typelib.Library.Variables` instead of being left as fields on the module type. External type-library identities used by those globals are included in the library reference table. Added a focused module/global-vs-record-field mapping test.
+
+
+- CI retry verification: rerunning both failed jobs for run #14106 (attempt 2) reproduced the same pre-step failure: both jobs completed in about two seconds, `runner_id=0`, `steps=[]`, and no downloadable logs. This further confirms the current CI failure is before runner execution; source compilation remains unverified rather than failed by a reported compiler diagnostic.
