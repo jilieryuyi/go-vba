@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"unsafe"
 )
 
 // A native VARIANT may be borrowed from a call scope rather than decoded by
@@ -104,6 +103,4 @@ func TestNativeVariantDecodeHoldsScopeLeaseAcrossBorrowedPayloadRead(t *testing.
 	if result.initialized {
 		t.Fatal("source VARIANT remains initialized after scope close")
 	}
-	runtime.KeepAlive(result)
-	runtime.KeepAlive(unsafe.Pointer(pointer))
 }
