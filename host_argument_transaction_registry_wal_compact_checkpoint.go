@@ -18,6 +18,7 @@ func (w *HostArgumentTransactionRegistryWAL) CompactCheckpoint() (uint64, error)
 
 	if w.closed { return 0, ErrHostArgumentTransactionWALClosed }
 	if w.poisoned { return 0, ErrHostArgumentTransactionWALPoisoned }
+	if !w.compactCheckpointEnabled { return 0, ErrHostArgumentTransactionWALCompactCheckpointUnverified }
 	if err := w.refreshFromDiskIfChanged(); err != nil {
 		w.poisoned = true
 		return 0, err
