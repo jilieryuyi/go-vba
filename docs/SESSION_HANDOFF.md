@@ -4869,3 +4869,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - After closing and reopening, the test verifies the snapshot plus overlapping WAL prefix reconstruct both original history entries and that the next append resumes at sequence 3.
 - Commit: `7d43a6a8`.
 - Validation remains unverified: no local Go execution and no usable GitHub Actions job logs are available in this session.
+
+
+## 2026-12-07 continuation — ordinary checkpoint publication and sync fault matrix
+
+- Added `TestHostArgumentTransactionRegistryWALCheckpointPublishFailureIsRetryable`: a pre-publication failure must leave WAL bytes and readable history unchanged, and the same handle must be able to retry successfully once the injected publisher is removed.
+- Added `TestHostArgumentTransactionRegistryWALCheckpointSyncFailurePoisonsHandleAndRecovers`: after the snapshot is published and WAL truncation has occurred, an injected WAL sync failure poisons the live handle; reopening must recover both snapshot entries and continue at sequence 3.
+- These cases complement the existing ordinary-checkpoint partial-truncate and post-rename directory-sync tests, distinguishing retryable pre-publication failures from uncertain post-publication/truncation failures.
+- Commits: sync failure regression `e2727942`; publication retry regression `41290e04`.
+- Validation remains pending. The repository's Actions jobs have repeatedly returned failure without readable step summaries or downloadable logs; no local Go toolchain is available here. Do not claim tests pass until independently executed.
