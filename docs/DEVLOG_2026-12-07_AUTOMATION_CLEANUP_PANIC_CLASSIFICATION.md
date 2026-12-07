@@ -31,3 +31,10 @@ Added `automation_resources_panic_dependency_retry_test.go`. It exercises a prer
 ## Owned COM value regression: panic at a nested leaf
 
 Added `automation_owned_value_panic_retry_test.go` to exercise the full ownership path rather than only the generic resource scope. An adopted VARIANT array contains two owned COM leaves; the second leaf panics on its first Release attempt. The test verifies that the first leaf is not released again, the panic category and original cause remain discoverable, and a later owner Close retries only the failed leaf. A subsequent Close must be idempotent.
+
+
+## Isolated retry for rejected owned-value replacements
+
+Added `AutomationOwnedValue.RetryPendingCleanup`. A caller can now retry scopes retained after a rejected replacement without closing or disturbing the value currently owned by the cell. The operation serializes against owner close/cleanup, drains pending scopes outside the owner mutex so COM callbacks may re-enter safely, and restores failed scopes for later retries.
+
+Regression coverage verifies repeated failure retention, successful retry idempotence, preservation/usability of the current value, and nil-receiver safety. This is deliberately separate from `Close`, whose responsibility remains releasing the current value plus any pending rejected scopes.
