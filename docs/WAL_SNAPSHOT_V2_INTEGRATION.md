@@ -1,0 +1,52 @@
+# WAL Snapshot v2 integration contract
+
+## Current behavior that must remain stable
+
+The existing `Checkpoint()` writes a v1 snapshot containing the complete ordered WAL history. `Entries()` returns that complete history, including records already covered by checkpoints. This is observable API behavior and is used by existing recovery and adapter code. Replacing the v1 payload with a compact baseline while silently returning only a suffix from `Entries()` would be a breaking semantic change.
+
+Snapshot v2 stores a compact latest-record baseline, a global sequence high-watermark, and a prefix digest. The baseline is sufficient to continue validating future transitions and to serve `CurrentRecords()`, but it cannot reconstruct superseded historical records.
+
+## Required API boundary
+
+Compact checkpointing must therefore be explicit and opt-in:
+
+- Keep `Checkpoint()` as the history-preserving v1 operation until a separately versioned compatibility decision is made.
+- Add a distinct compact-checkpoint operation rather than changing the meaning of `Checkpoint()` silently.
+- Expose the compact baseline/high-watermark and the retained WAL tail through explicit APIs.
+- If full history has been compacted, `Entries()` must return a dedicated sentinel error (not a partial slice that looks complete). Callers can then choose the compact-state/tail APIs.
+- `CurrentRecords()` must continue to work from the compact baseline plus validated tail.
+- Existing v1 snapshots remain readable. Snapshot v2 decoding must be strict and version-dispatched.
+
+## Recovery and crash ordering
+
+The compact checkpoint protocol must follow this order:
+
+1. Validate the current baseline plus complete tail and compute the new compact baseline.
+2. Extend the digest from the previously trusted sequence/digest boundary over exactly the newly covered tail.
+3. Publish the v2 snapshot to a temporary file; write all bytes and sync the file.
+4. Atomically rename the temporary file to the snapshot path.
+5. Sync the containing directory on platforms that support directory fsync.
+6. Only then truncate the WAL and sync the WAL file.
+7. On reopen, accept either the pre-truncate WAL (verify the overlap against the snapshot digest/boundary) or the empty/post-truncate WAL. Never infer that a partially matching prefix is safe to discard.
+
+A failure before snapshot publication must leave the WAL untouched. A failure after publication but before durable WAL truncation must be recoverable from snapshot + overlapping WAL. A failure during/after truncation must reopen from the published snapshot and validated tail.
+
+## Digest and trust boundary
+
+The prefix digest is an integrity chain, not an authentication mechanism. It detects accidental changes and verifies overlap only when the old WAL prefix is available. The snapshot envelope checksum detects payload corruption but is not a signature. The trusted baseline is established by a snapshot produced from a fully validated history; a standalone compact baseline cannot independently prove the historical transitions that led to its latest records.
+
+## Compatibility and acceptance tests
+
+Before enabling compact checkpointing by default, add tests for:
+
+- v1 snapshot read compatibility and v2 snapshot strict decoding;
+- full-history API behavior before compaction and explicit unavailable-history behavior after compaction;
+- repeated compact checkpoints with previous sequence/digest chaining;
+- crash after snapshot rename but before directory sync;
+- crash after durable snapshot publication but before WAL truncate;
+- partial/failed WAL truncate and failed WAL sync;
+- overlap verification against the exact prefix digest;
+- corrupt, stale, rolled-back, same-sequence/different-digest, and truncated snapshots;
+- append and CurrentRecords after reopen from compact baseline plus tail.
+
+No WAL truncation may occur until these cases pass on Linux and Windows. Windows directory-entry durability needs a native implementation if stronger guarantees than the portable Go API can provide.
