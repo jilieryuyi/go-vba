@@ -15739,3 +15739,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The regression combines a later-cell Snapshot Clone panic with an earlier snapshot's rollback Release panic, asserts both causes remain discoverable, and verifies the failed snapshot owner remains retryable through its source cell while original source owners remain intact.
 - Commits: test `87f13e1b`, plan `95e66811`, handoff `97cbd7f5`.
 - No local Go execution; CI verification pending.
+
+
+## CI observation — Begin snapshot Release panic regression
+
+- Workflow run `47896435621` (#14435) failed immediately in both Linux and Windows jobs.
+- Jobs API reports empty `steps`, `runner_id: 0`, and empty runner names; jobs completed within about two seconds.
+- This is failure before runner execution, not evidence of a Go compilation or test failure. No test result is claimed.
+- Run: https://github.com/jilieryuyi/go-vba/actions/runs/47896435621
