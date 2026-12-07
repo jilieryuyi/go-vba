@@ -222,3 +222,10 @@ Scope boundary: this batch remains in the VBA runtime and its generic Host/Autom
 - [x] Updated procedure invocation cleanup to retain the activation whenever teardown returns an error. This prevents an unexpected cleanup panic from replacing the primary procedure panic during unwinding.
 - [x] Added focused unit coverage for ordinary cleanup errors, error-valued panic payloads, `panic(nil)`, and nil cleanup callbacks.
 - [ ] Run `gofmt`, `go test ./internal/interpreter`, `go test ./...`, race detector, and vet. Local execution was unavailable because the environment could not resolve github.com; no test pass is claimed.
+
+
+## Follow-up implementation — retry boundary symmetry
+
+- [x] Context teardown now retries retained procedure activations through the same `closeProcedureActivation` panic boundary used during normal procedure unwind.
+- [x] This keeps both cleanup paths consistent: a teardown panic is surfaced as a retryable interpreter cleanup error rather than escaping `EvaluationContext.Close` and bypassing its normal error aggregation.
+- [ ] Validate with the full Go test suite, race detector, vet, and Windows Automation runner; no execution result is available for this commit yet.
