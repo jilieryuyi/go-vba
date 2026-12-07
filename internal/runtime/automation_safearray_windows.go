@@ -455,13 +455,9 @@ func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *A
 		readErr := array.releaseRead()
 		return AutomationValue{}, errors.Join(callErr, cleanupErr, readErr)
 	}
-	readErr := array.releaseRead()
-	if readErr != nil {
-		// The element copy is independent, but a deferred parent-destroy error
-		// must still be surfaced to the caller.
-		return AutomationValue{}, readErr
-	}
-
+	// Register and decode the independent element copy before releasing the
+	// parent read pin. If deferred parent destruction fails, do not abandon a
+	// successfully copied VARIANT without first arranging its cleanup.
 	cleanupScope := scope
 	localScope := false
 	if cleanupScope == nil {
@@ -473,17 +469,19 @@ func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *A
 	}); ownErr != nil {
 		// Own attempts cleanup immediately when the scope is already closed.
 		// Do not clear the same VARIANT a second time here.
+		readErr := array.releaseRead()
 		return AutomationValue{}, errors.Join(ownErr, readErr)
 	}
 	value, decodeErr := automationValueFromNativeVariantWithScope(&native, cleanupScope)
+	var clearErr error
 	if localScope {
-		clearErr := cleanupScope.Close()
+		clearErr = cleanupScope.Close()
 		if clearErr != nil {
 			array.retainVariantCleanup(cleanupScope)
 		}
-		return value, errors.Join(decodeErr, clearErr, readErr)
 	}
-	return value, errors.Join(decodeErr, readErr)
+	readErr := array.releaseRead()
+	return value, errors.Join(decodeErr, clearErr, readErr)
 }
 
 // releaseRead drops a native descriptor pin. If Close was requested by a
