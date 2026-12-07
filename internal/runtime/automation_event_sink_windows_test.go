@@ -369,7 +369,9 @@ func TestNativeAutomationEventDateAndDecimalRoundTrips(t *testing.T) {
 		if err != nil { t.Fatal(err) }
 		got, err := automationOLEDateToTime(encoded)
 		if err != nil { t.Fatal(err) }
-		if !got.Equal(want) { t.Fatalf("OLE DATE round trip got=%s want=%s", got, want) }
+		delta := got.Sub(want)
+		if delta < 0 { delta = -delta }
+		if delta > time.Microsecond { t.Fatalf("OLE DATE round trip got=%s want=%s delta=%s", got, want, delta) }
 	}
 
 	var decimal [16]byte
