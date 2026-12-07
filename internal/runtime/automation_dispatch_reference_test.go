@@ -490,3 +490,26 @@ func TestAutomationDispatchReferenceSetRejectsReferenceExpiredAfterBind(t *testi
 		t.Fatalf("expired reference storage changed to %d, want 7", got)
 	}
 }
+
+type panicNilDispatchReference struct {
+	value Variant
+}
+
+func (reference *panicNilDispatchReference) Read() (Variant, error) { return reference.value.Clone(), nil }
+func (reference *panicNilDispatchReference) Write(value Variant) error { reference.value = value.Clone(); return nil }
+func (reference *panicNilDispatchReference) DispatchReferenceIdentity() any { panic(nil) }
+
+func TestBindAutomationDispatchReferencesConvertsNilIdentityPanic(t *testing.T) {
+	ref := &panicNilDispatchReference{value: Long(1)}
+	_, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "x", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err == nil {
+		t.Fatal("nil identity callback panic unexpectedly escaped or was accepted")
+	}
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("identity panic error %T does not expose DispatchReferenceCallbackPanicError: %v", err, err)
+	}
+}
