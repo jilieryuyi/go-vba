@@ -1,5 +1,7 @@
 ## 2026-12-07 continuation — StageBatch terminal-state consistency
 
+- CI follow-up: run `47756625202` created Linux and Windows jobs, but both ended before runner assignment (`runner_id=0`, `steps=[]`). No Go command ran; implementation and regression are not verified. Status note commit: `a943951a`.
+
 - Source review found that `StageBatch` returned nil for an empty map before checking `tx.closed`. Thus an empty batch was accepted after both Commit and Rollback, unlike all non-empty operations on a terminal transaction.
 - Moved the empty-batch fast path behind a transaction-state check. Empty maps remain no-op successes only while the transaction is active; closed transactions return the normal terminal-state error without cloning or allocating resources.
 - Added table-driven regression coverage for nil and explicit empty maps after both Rollback and Commit; verifies the underlying cell value remains unchanged and closes cleanly.
