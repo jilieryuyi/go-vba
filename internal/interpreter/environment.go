@@ -16,6 +16,7 @@ var (
 	ErrUnknownVariable    = errors.New("unknown VBA variable")
 	ErrConstantAssignment = errors.New("cannot assign to VBA constant")
 	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
+	ErrEnvironmentClosing = errors.New("VBA environment teardown is already in progress")
 	ErrObjectTypeMismatch = errors.New("VBA object type mismatch")
 	ErrUDTTypeMismatch    = errors.New("VBA user-defined type mismatch")
 )
@@ -25,6 +26,7 @@ type Environment struct {
 	order  []*variable
 	parent *Environment
 	closed bool
+	closing bool
 	lvalueCleanup []runtime.Variant
 	pendingCloneCleanup []*runtime.PendingObjectReferenceCleanup
 }
@@ -512,11 +514,15 @@ func (e *Environment) GetOwned(name string) (runtime.Variant, error) {
 // for their storage. Failed releases remain attached for a later Close retry.
 func (e *Environment) Close() error {
 	if e == nil { return nil }
-	if e.closed {
-		// A previous Close may have retained failed Release operations.
-	} else {
-		e.closed = true
+	if e.closing {
+		return ErrEnvironmentClosing
 	}
+	// Mark the scope unavailable before invoking host Release callbacks. A
+	// callback may re-enter Close; that nested call must not walk the same
+	// ownership graph while the outer teardown is still processing it.
+	e.closed = true
+	e.closing = true
+	defer func() { e.closing = false }()
 	var result error
 	seen := make(map[*variable]struct{}, len(e.values))
 	cells := make([]*variable, 0, len(e.values))
