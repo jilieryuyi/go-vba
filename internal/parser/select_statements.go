@@ -116,7 +116,14 @@ func (p *Parser) parseCaseTests() []ast.Expression {
 		if p.peek().Kind != token.Comma {
 			break
 		}
-		p.advance()
+		comma := p.advance()
+		// A comma introduces another Case test. Do not silently accept a
+		// trailing comma (or an empty item between two commas).
+		next := p.peek()
+		if next.Kind == token.EOF || next.Kind == token.Newline || next.Kind == token.Colon || next.Kind == token.Comma {
+			p.errorAt(comma, diagPAR140, "expected Case test after comma")
+			return tests
+		}
 	}
 	return tests
 }
