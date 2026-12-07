@@ -484,7 +484,7 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 			for j := len(pinned)-1; j > i; j-- {
 				if finishErr := pinned[j].owner.finishSnapshot(); finishErr != nil {
 					cleanupErr = errors.Join(cleanupErr, finishErr)
-					pinned[j].cell.retainPendingOwner(pinned[j].owner)
+					cleanupErr = errors.Join(cleanupErr, pinned[j].cell.retainPendingOwner(pinned[j].owner))
 				}
 			}
 			return nil, errors.Join(err, cleanupErr)
