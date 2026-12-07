@@ -22,11 +22,12 @@ Not verified. Actions run 47776166846 (attempt 2) failed both Go 1.23 and Window
 - Added `TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault` (commit `601aeabc`) in `internal/interpreter/gosub_nested_foreach_resume_next_test.go`: nested object-backed enumerators surround a GoSub Property Get/Let fault; Resume Next skips the failed assignment, then returns through GoSub without restarting either loop.
 - Added `TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub` (commit `cd934acf`) in the same test file: two consecutive Property Let faults are handled by bare Resume; the full assignment is re-evaluated while prior worker statements and both enumerators are preserved.
 - Added `TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGoSub` (commits `f0fd1623`, `6addcdc9`, `8b1a00de`): first failure uses bare Resume, second uses Resume Next, verifying the retry and skip paths compose across nested loops and GoSub.
+- Refactored procedure-level Resume dispatch to transfer all one-shot recovery fields with `resumeExecutionState.takeRecovery()` (`f6ba185b`, `c79f97f0`) and added an ownership/policy regression test (`a17886aa`).
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
 
 1. Obtain a CI run that actually allocates Linux and Windows runners; the latest failed run had no executed steps or logs.
-2. Validate mixed Resume then Resume Next behavior and extend nested GoSub/property recovery to other statement forms, including Err state across handler re-entry.
+2. Review and validate the atomic `takeRecovery()` transfer in `execution_frame.go` and procedure-level Resume dispatch; then extend nested GoSub/property recovery to other statement forms, including Err state across handler re-entry.
 3. Broaden Err object compatibility and procedure-local error state behavior.
 4. Keep Office-specific object models behind the existing Host Adapter boundary; do not rebuild the existing Go Office kernel.
