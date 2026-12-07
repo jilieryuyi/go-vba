@@ -163,3 +163,36 @@ func TestNativeAutomationImplementedInterfaceFlags(t *testing.T) {
 		t.Fatalf("zero-flag interface mapping = %#v", ordinary)
 	}
 }
+
+func TestNativeAutomationVariableMapping(t *testing.T) {
+	value := typelib.AutomationValue{Kind: typelib.VariantI4, Int64: 123}
+	tests := []struct {
+		name string
+		kind int32
+		want typelib.VariableKind
+	}{
+		{"instance", 0, typelib.VariablePerInstance},
+		{"static", 1, typelib.VariableStatic},
+		{"constant", 2, typelib.VariableConstant},
+		{"dispatch", 3, typelib.VariableDispatch},
+	}
+	for _, test := range tests {
+		got := nativeAutomationVariable(NativeAutomationVariableMetadata{
+			Name: "Answer", VARTYPE: 3, Kind: test.kind,
+			Flags: typelib.VarFlagReadOnly | typelib.VarFlagHidden,
+			HasValue: test.kind == 2, Value: &value, HelpString: "A constant or field",
+		})
+		if got.Name != "Answer" || got.Type != "Long" || got.Kind != test.want ||
+			got.Flags != (typelib.VarFlagReadOnly|typelib.VarFlagHidden) ||
+			got.HelpString != "A constant or field" {
+			t.Fatalf("variable mapping for %s = %#v", test.name, got)
+		}
+		if test.kind == 2 {
+			if !got.HasValue || got.Value.(typelib.AutomationValue).Int64 != 123 {
+				t.Fatalf("constant value = %#v", got)
+			}
+		} else if got.HasValue {
+			t.Fatalf("non-constant %s unexpectedly has value", test.name)
+		}
+	}
+}
