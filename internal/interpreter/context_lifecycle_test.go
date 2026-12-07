@@ -805,3 +805,67 @@ func TestEvaluationContextRetriesTransactionCleanupAfterCallbackPanic(t *testing
 		t.Fatalf("closed=%v cleanup attempts=%d, want closed and 2 attempts", ctx.closed, attempts)
 	}
 }
+
+
+func TestEvaluationContextClosePreservesCleanupRegisteredByCleanupCallbacks(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	var order []string
+
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		order = append(order, "lease-1")
+		ctx.retainPendingHostLeaseCleanup(func() error {
+			order = append(order, "lease-2")
+			return nil
+		})
+		return nil
+	})
+	ctx.retainPendingEnumeratorCleanup(func() error {
+		order = append(order, "enumerator-1")
+		ctx.retainPendingEnumeratorCleanup(func() error {
+			order = append(order, "enumerator-2")
+			return nil
+		})
+		return nil
+	})
+	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error {
+		order = append(order, "transaction-1")
+		// Public registration correctly rejects transfers during Close. This
+		// models an internal owner transferring a newly discovered obligation.
+		ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error {
+			order = append(order, "transaction-2")
+			return nil
+		})
+		return nil
+	})
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close must remain retryable when callbacks register new obligations")
+	}
+	if ctx.closed || !ctx.closing {
+		t.Fatalf("context after first Close: closed=%v closing=%v, want false/true", ctx.closed, ctx.closing)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 || len(ctx.pendingEnumeratorCleanup) != 1 || len(ctx.pendingTransactionCleanup) != 1 {
+		t.Fatalf("new cleanup obligations were lost: leases=%d enumerators=%d transactions=%d",
+			len(ctx.pendingHostLeaseCleanup), len(ctx.pendingEnumeratorCleanup), len(ctx.pendingTransactionCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	want := []string{
+		"lease-1", "enumerator-1", "transaction-1",
+		"lease-2", "enumerator-2", "transaction-2",
+	}
+	if len(order) != len(want) {
+		t.Fatalf("cleanup callback order = %v, want %v", order, want)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Fatalf("cleanup callback order = %v, want %v", order, want)
+		}
+	}
+	if !ctx.closed || len(ctx.pendingHostLeaseCleanup) != 0 || len(ctx.pendingEnumeratorCleanup) != 0 || len(ctx.pendingTransactionCleanup) != 0 {
+		t.Fatalf("final teardown state: closed=%v leases=%d enumerators=%d transactions=%d",
+			ctx.closed, len(ctx.pendingHostLeaseCleanup), len(ctx.pendingEnumeratorCleanup), len(ctx.pendingTransactionCleanup))
+	}
+}
