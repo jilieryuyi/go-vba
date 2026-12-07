@@ -31,3 +31,6 @@
 - Added host Automation HRESULT handler lifecycle coverage: error 13 is visible in the handler, `Err.Clear` resets `Err.Number`, `Error()` retains the last error description, and `Resume Next` continues execution. Commit: `26026e9e`.
 - Added regression coverage proving a failing VBA handler for a host Automation HRESULT does not recursively re-enter itself; handler failure propagates. Commit: `f8c8a7c6`.
 - CI run `47784490319` (#13267): both jobs failed; step summaries empty and log retrieval returned BlobNotFound. Root cause unknown; failed-job rerun request accepted, not yet verified passing. No local tests executed.
+
+
+- Added `internal/runtime/automation_owned_reference_cell_concurrent_retry_test.go` (commit `39715633`): concurrent cell-level `RetryCleanup` calls are serialized across an in-flight Release callback; the waiting pass must not double-release the owner, and the pending queues must drain. Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_CELL_CONCURRENT_RETRY.md`. Validation remains unconfirmed pending a runner-backed Go test result.
