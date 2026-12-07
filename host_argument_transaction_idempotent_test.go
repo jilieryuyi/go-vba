@@ -290,7 +290,6 @@ func TestHostArgumentTransactionOperationRequestBeginSkipsCanceledContext(t *tes
 
 func TestHostArgumentTransactionOperationRequestBeginRetainsRejectedHandleForCleanupRetry(t *testing.T) {
 	request := newIdempotentRequestTestRequest(t)
-	beginErr := errors.New("invalid coordinator response")
 	closeErr := errors.New("temporary Close failure")
 	tx := &idempotentRequestTrackedTransaction{closeErrs: []error{closeErr, nil}}
 	coordinator := &idempotentRequestTestCoordinator{
@@ -328,5 +327,4 @@ func TestHostArgumentTransactionOperationRequestBeginRetainsRejectedHandleForCle
 	if tx.closeCalls != 2 {
 		t.Fatalf("Close calls after discharged retry = %d, want 2", tx.closeCalls)
 	}
-	_ = beginErr
 }
