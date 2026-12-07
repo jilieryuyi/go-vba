@@ -806,3 +806,79 @@ func TestWithEventsRejectsByValHandlerForWritableAutomationParameter(t *testing.
 		})
 	}
 }
+
+
+func TestWithEventsHandlerMayOmitTrailingOptionalAutomationArguments(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION-EVENT-OPTIONAL-TRAILING}", Version: "1.0", LCID: "0"},
+		Name: "AutomationEventOptionalTrailing",
+		Types: []typelib.Type{
+			{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+				{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+					{Name: "value", Type: "LONG", Direction: typelib.DirectionIn},
+					{Name: "caption", Type: "BSTR", Direction: typelib.DirectionIn, Optional: true},
+				}},
+			}},
+			{Name: "WidgetClass", Kind: typelib.KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}},
+		},
+	}
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatalf("register Type Library: %v", err)
+	}
+	sinkModule := &ast.Module{
+		Name: "AutomationOptionalEventSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "seen", Type: &ast.TypeReference{Name: "Long"}}},
+			},
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess, IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "widget", Type: &ast.TypeReference{Name: "WidgetClass", IsObject: true}}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "widget_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("seen = value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sinkModule); err != nil {
+		t.Fatalf("register sink class: %v", err)
+	}
+	sinkValue, err := ctx.Evaluate(parseExpressionForContext("New AutomationOptionalEventSink"))
+	if err != nil {
+		t.Fatalf("create sink: %v", err)
+	}
+	sinkObject, err := sinkValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sink := sinkObject.(*classInstance)
+	source := &automationEventTestSource{}
+	if err := sink.bindWithEvents("widget", sink.fields.values["widget"], runtime.ObjectValue(source), ast.SetAssignment); err != nil {
+		t.Fatalf("bind Automation event source: %v", err)
+	}
+
+	// The host supplies both the required and optional source-interface
+	// arguments, while the VBA sink intentionally declares only the first.
+	err = source.fire([]runtime.AutomationEventArgument{
+		{Value: runtime.Long(42)},
+		{Value: runtime.String("optional caption")},
+	})
+	if err != nil {
+		t.Fatalf("dispatch event to handler omitting trailing Optional parameter: %v", err)
+	}
+	seen, err := sink.fields.values["seen"].read()
+	if err != nil {
+		t.Fatalf("read handler side effect: %v", err)
+	}
+	if got, convErr := seen.Int64(); convErr != nil || got != 42 {
+		t.Fatalf("handler received value = %v, %v; want 42", seen, convErr)
+	}
+	if err := ctx.ReleaseObject(sinkValue); err != nil {
+		t.Fatalf("release sink: %v", err)
+	}
+}
