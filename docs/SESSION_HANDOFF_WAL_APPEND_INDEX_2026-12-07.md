@@ -2,22 +2,25 @@
 
 ## Current code state
 
-The WAL append path now validates a new record against `currentRecords` instead of copying and rescanning all historical entries. Full-history validation remains in recovery/snapshot paths. The current-state projection is updated only after append and Sync succeed.
+The WAL append path validates a new record against `currentRecords` instead of making a second full-history candidate copy and validation pass. In addition, unchanged on-disk generations are served from the loaded in-memory history/projection; size/modification-time and snapshot identity/metadata changes trigger a full validated refresh. This preserves same-process multi-instance coherence while avoiding replay on cache hits.
 
 Key commits:
 - `16334326c23a2197aabce9fa630890247d94ed89`
 - `343b79be379373d675c5ae2ea97d0cb6077c2da4`
 - `1b1bbd9b2c12866fd31555a64e3a8c864bd6dc0b`
+- `2c8aac8bef5fe6016a0225f7428e6e901c8dcc95`
+- `a649fe3b20b2bfb2a3c87668c3aeb670cffed92b`
+- `bce3c8d8fc4cad2a95bade25a7204e4ca34e9a72`
 - `7d8e4986abd1a0c3c52de900d46567739aff2e38`
 
 ## Verification blocker
 
-Actions run `47719619730` had two failed jobs with no steps and no runner assignment (`runner_id=0`). No gofmt, go test, race, or vet result exists. Do not claim this batch is validated.
+Actions runs `47719619730` and `47719786565` had failed jobs with no steps and no runner assignment (`runner_id=0`). No gofmt, go test, race, or vet result exists. Do not claim this batch is validated.
 
 ## Next work
 
 - First obtain an actual Go 1.23 runner and run gofmt, focused WAL tests, full `go test ./...`, `go test -race ./...`, and `go vet ./...`.
-- Add transition-parity/property tests and append/CurrentRecords benchmarks.
+- Add transition-parity/property tests, append/CurrentRecords benchmarks, and same-size snapshot replacement invalidation coverage.
 - Only then proceed to snapshot v2 integration. Snapshot v2 codec/digest helpers currently exist, but Checkpoint/Open still use snapshot v1 and complete history; preserve crash-safe overlap semantics during migration.
 
 ## Architecture constraint
