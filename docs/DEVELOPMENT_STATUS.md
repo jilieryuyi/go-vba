@@ -16122,3 +16122,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - `TestSetFieldRejectsMutationWhileOwnedUDTIsClosing` applies the same lifecycle check to a UDT field.
 - Test commit: `5e3adafd7b180afbfeb30e5abfa80cc18956362b`.
 - GitHub Actions run `47924405831` was queued when queried; no conclusion is available yet. No local Go test or race-detector execution is claimed.
+
+## 2026-12-08 continuation — reentrant cleanup callbacks
+
+- Added `internal/runtime/object_reference_reentrant_cleanup_test.go`.
+- `TestCloseOwnedObjectReferencesRejectsReentrantCloseAndMutation` makes a Host object's Lease.Close callback re-enter both `CloseOwnedObjectReferences` and `SetArrayAt` on the same owning Array.
+- The test requires both nested operations to return `ErrObjectReferenceReleaseInProgress`, while the outer close completes and remains idempotent.
+- Test commit: `a71f7ae202f22b20e4b4ee73200584d3a47e4a2f`.
+- The workflow-run lookup returned no run for this commit at query time. No local Go test or race-detector execution is claimed.
