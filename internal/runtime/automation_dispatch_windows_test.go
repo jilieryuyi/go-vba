@@ -90,9 +90,14 @@ func TestBuildNativeDISPPARAMSRejectsNamedCountMismatch(t *testing.T) {
 }
 
 
-type nativeDispatchByRefTestReference struct { value Variant }
+type nativeDispatchByRefTestReference struct { value Variant; writes int; failWrites int }
 func (reference *nativeDispatchByRefTestReference) Read() (Variant, error) { return reference.value.Clone(), nil }
-func (reference *nativeDispatchByRefTestReference) Write(value Variant) error { reference.value = value.Clone(); return nil }
+func (reference *nativeDispatchByRefTestReference) Write(value Variant) error {
+	reference.writes++
+	if reference.failWrites > 0 { reference.failWrites--; return fmt.Errorf("transient caller writeback failure") }
+	reference.value = value.Clone()
+	return nil
+}
 func (reference *nativeDispatchByRefTestReference) DispatchReferenceIdentity() any { return "native-dispatch-byref-test" }
 
 func TestBuildNativeDISPPARAMSVariantByRefAndWriteback(t *testing.T) {
@@ -1109,4 +1114,43 @@ func TestBuildNativeDISPPARAMSNonNullInterfaceAliasRetriesWritebackWithoutExtraA
 			}
 		})
 	}
+}
+
+
+func TestNativeAutomationByRefSyncStatusTracksRetryableCallerWriteback(t *testing.T) {
+	reference := &nativeDispatchByRefTestReference{value: Long(5), failWrites: 1}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "value", Value: Long(5), ByReference: true,
+			Reference: reference, AutomationType: AutomationVTI4,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil { t.Fatal(err) }
+	status := native.ByRefStatus()
+	if status.Outcome != NativeAutomationByRefSyncPending || status.PendingArguments != 1 || status.Complete {
+		t.Fatalf("initial ByRef status = %+v", status)
+	}
+	layout := &native.arguments.layouts[0]
+	cellPointer := uintptr(binary.LittleEndian.Uint64(layout.unionBytes()))
+	if cellPointer == 0 { t.Fatal("ByRef cell pointer is NULL") }
+	binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(cellPointer)), 8), 77)
+	if err := native.SyncByReferences(); err == nil {
+		t.Fatal("first caller-storage writeback unexpectedly succeeded")
+	}
+	status = native.ByRefStatus()
+	if status.Outcome != NativeAutomationByRefSyncRetryPending || !status.Retryable || status.Complete || status.PendingArguments != 1 || status.LastError == nil {
+		t.Fatalf("retry-pending status = %+v", status)
+	}
+	if err := native.SyncByReferences(); err != nil { t.Fatalf("retry SyncByReferences: %v", err) }
+	status = native.ByRefStatus()
+	if status.Outcome != NativeAutomationByRefSyncComplete || !status.Complete || status.Retryable || status.PendingArguments != 0 || status.LastError != nil {
+		t.Fatalf("complete status = %+v", status)
+	}
+	if got, err := reference.value.Int64(); err != nil || got != 77 {
+		t.Fatalf("caller value = %d, err=%v; want 77", got, err)
+	}
+	if reference.writes != 2 { t.Fatalf("caller write attempts = %d, want 2", reference.writes) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
