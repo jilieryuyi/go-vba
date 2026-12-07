@@ -711,7 +711,11 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	sortAutomationOwnedReferenceCells(cells)
 	for _, cell := range cells { cell.mu.Lock() }
 
-	for cell, snapshot := range tx.snapshots {
+	// Validate in the same stable identity order used for lock acquisition
+	// and publication. Map iteration would make the reported first conflict
+	// vary across runs when multiple cells changed concurrently.
+	for _, cell := range cells {
+		snapshot := tx.snapshots[cell]
 		if cell.closed || cell.version != snapshot.version {
 			for i := len(cells)-1; i >= 0; i-- { cells[i].mu.Unlock() }
 			automationOwnedReferenceCommitMu.Unlock()
