@@ -106,7 +106,8 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 			// The old compact tail may itself have been partially truncated
 			// after the new snapshot was durably published. The new snapshot
 			// already contains the resulting baseline, so this shorter
-			// contiguous prefix is safe to discard.
+			// contiguous prefix is safe to discard after transition checks.
+			if err := ValidateHostArgumentTransactionRegistryWALTail(snapshot.PreviousBaseline, diskEntries); err != nil { return err }
 			break
 		}
 		priorTail := diskEntries[:int(required)]
