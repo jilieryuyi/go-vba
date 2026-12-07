@@ -243,3 +243,34 @@ func TestHostTransactionCommitPanicPropagatesUnknownOutcomeWithoutRollback(t *te
 		t.Fatalf("Host value = %d, want 11 to prove Commit may have published before panic", got)
 	}
 }
+
+
+func TestHostTransactionStagePanicRollsBackAndPreservesCauseEndToEnd(t *testing.T) {
+	stageCause := errors.New("adapter panicked while staging Host write")
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionStagePanic",
+		"value = value + 1",
+	)
+	coordinator.panicStageCause = stageCause
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionStagePanic",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("invocation succeeded after adapter Stage panic")
+	}
+	if !errors.Is(err, stageCause) {
+		t.Fatalf("invocation error %v does not preserve Stage panic cause", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Fatalf("Host value = %d, want original value 10 after rollback", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 ||
+		coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
