@@ -272,28 +272,6 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		if err != nil { return Variant{}, err }
 		if _, err := scope.Own(owned.Close); err != nil { return Variant{}, err }
 		return ObjectValue(owned), nil
-	case AutomationVTArray | AutomationVTVariant:
-		if encoded.VARTYPE != (AutomationVTArray | AutomationVTVariant) {
-			return fmt.Errorf("event ByRef target requires SAFEARRAY(VARIANT), got VARTYPE %#x", encoded.VARTYPE)
-		}
-		scope := &AutomationResourceScope{}
-		array, err := BuildNativeAutomationSafeArray(encoded, scope)
-		if err != nil { return err }
-		replacement := array.Pointer()
-		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
-		if current != 0 {
-			if err := procSafeArrayDestroy.Find(); err != nil {
-				return errors.Join(err, scope.Close())
-			}
-			hr := safeArrayDestroyCall(current)
-			if int32(uint32(hr)) < 0 {
-				return errors.Join(fmt.Errorf("SafeArrayDestroy event ByRef target failed with HRESULT %#x", uint32(hr)), scope.Close())
-			}
-		}
-		transferred, err := array.TransferToVariant()
-		if err != nil { return errors.Join(err, scope.Close()) }
-		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), uint64(transferred))
-		if err := scope.Close(); err != nil { return err }
 	case AutomationVTBool:
 		value = AutomationValue{VARTYPE: AutomationVTBool, Value: binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)) != 0}
 	case AutomationVTI1:
@@ -325,21 +303,6 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 		decimal, err := readNativeAutomationDecimal(reference.pointer)
 		if err != nil { return Variant{}, err }
 		value = AutomationValue{VARTYPE: AutomationVTDecimal, Value: decimal}
-	case AutomationVTDispatch, AutomationVTUnknown:
-		interfacePointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
-		if interfacePointer == 0 { return Nothing(), nil }
-		scope := &AutomationResourceScope{}
-		reference.scopes = append(reference.scopes, scope)
-		if reference.base == AutomationVTDispatch {
-			owned, err := NewNativeAutomationDispatchReference(interfacePointer)
-			if err != nil { return Variant{}, err }
-			if _, err := scope.Own(owned.Close); err != nil { return Variant{}, err }
-			return ObjectValue(owned), nil
-		}
-		owned, err := NewNativeAutomationUnknownReference(interfacePointer)
-		if err != nil { return Variant{}, err }
-		if _, err := scope.Own(owned.Close); err != nil { return Variant{}, err }
-		return ObjectValue(owned), nil
 	case AutomationVTArray | AutomationVTVariant:
 		arrayPointer := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
 		scope := &AutomationResourceScope{}
