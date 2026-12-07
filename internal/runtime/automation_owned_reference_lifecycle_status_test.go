@@ -115,8 +115,10 @@ func TestAutomationOwnedReferenceTransactionLifecyclePreservesConflictWithPendin
 	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
 	if err != nil { t.Fatal(err) }
 
-	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)}); err != nil {
-		t.Fatalf("concurrent Write: %v", err)
+	// Write publishes the new value before the old owner's injected Release
+	// failure is reported. The version change must still force a conflict.
+	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)}); err == nil {
+		t.Fatal("Write should report the injected old-owner Release failure")
 	}
 	commitErr := tx.Commit()
 	if commitErr == nil { t.Fatal("Commit should report conflict and snapshot cleanup failure") }
