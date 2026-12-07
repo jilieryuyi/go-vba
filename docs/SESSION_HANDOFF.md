@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — SAFEARRAY panic cleanup coverage
+
+- Audited `BuildNativeAutomationSafeArray`, `ElementWithScope`, and `finishClose`. The builder already wraps `SafeArrayPutElement` and retains the parent array in its resource scope; `finishClose` wraps `SafeArrayDestroy` and preserves the pointer when cleanup returns an error.
+- Added Windows amd64 regressions for the previously untested panic cases: `SafeArrayDestroy` panic preserves ownership and retries; `SafeArrayPutElement` panic is converted to a typed callback error, clears the temporary element VARIANT, and leaves the parent array for scope cleanup.
+- Test commit: `ddd622bae117a46789aa7fbba3a718715cce4a1c`; devlog update follows.
+- Tests remain unexecuted: current GitHub Actions jobs fail before runner assignment (`runner_id: 0`, empty steps), and no usable logs are available. No test pass is claimed.
+- Next: inspect panic/partial-write semantics around `SafeArrayGetElement` and `VariantCopy` output initialization, and check `retryVariantCleanups` against concurrent `Close`/`ElementWithScope` calls.
+
+---
+
 ## Verification update — latest VARIANT cleanup commits
 
 - Test/import formatting commits: Windows test panic/reentry coverage `36011b25`, `9c08c571`, concurrent retry expectation `d5f2f409`, import ordering `ddb89418`, fixture formatting `68810068`.
