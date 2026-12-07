@@ -448,8 +448,16 @@ func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *A
 			}); ownErr != nil {
 				cleanupErr = ownErr
 			} else if closeErr := cleanupScope.Close(); closeErr != nil {
-				array.retainVariantCleanup(cleanupScope)
-				cleanupErr = closeErr
+				if scope != nil {
+					// automationValueFromNativeSafeArray uses a short-lived
+					// descriptor wrapper. Keep failed element cleanup reachable
+					// from the caller's durable scope, not that wrapper.
+					_, retainErr := scope.Own(cleanupScope.Close)
+					cleanupErr = errors.Join(closeErr, retainErr)
+				} else {
+					array.retainVariantCleanup(cleanupScope)
+					cleanupErr = closeErr
+				}
 			}
 		}
 		readErr := array.releaseRead()
