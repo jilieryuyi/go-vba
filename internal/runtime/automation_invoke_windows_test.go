@@ -569,10 +569,16 @@ func TestInvokeNativeAutomationDispatchMapsEXCEPINFOAndRawArgumentIndex(t *testi
 	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
 	dispatch := uintptr(unsafe.Pointer(&dispatchObject[0]))
 	var scope AutomationResourceScope
-	_, invokeErr := InvokeNativeAutomationDispatch(dispatch, AutomationInvokeCall{
+	detailed, invokeErr := InvokeNativeAutomationDispatchDetailed(dispatch, AutomationInvokeCall{
 		DISPID: 19, Flags: AutomationDispatchMethod, HasLCID: true, LCID: automationLocaleUserDefault,
 	}, &scope)
 	if invokeErr == nil { t.Fatal("Invoke unexpectedly succeeded") }
+	if !detailed.Invoke.Attempted || detailed.Invoke.Succeeded || uint32(detailed.Invoke.HRESULT) != 0x80020005 {
+		t.Fatalf("detailed Invoke status = %+v", detailed.Invoke)
+	}
+	if detailed.ByRef.Outcome != NativeAutomationByRefSyncComplete || !detailed.ByRef.Complete {
+		t.Fatalf("detailed ByRef status = %+v", detailed.ByRef)
+	}
 	var automationError *AutomationExceptionError
 	if !errors.As(invokeErr, &automationError) { t.Fatalf("error chain does not expose AutomationExceptionError: %v", invokeErr) }
 	if automationError.Info.InvokeHRESULT != int32(uint32(0x80020005)) { t.Fatalf("Invoke HRESULT=%#x", uint32(automationError.Info.InvokeHRESULT)) }
