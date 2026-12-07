@@ -713,7 +713,10 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		current := uintptr(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
 		if current != 0 {
 			var releaseErr error
-			if reference.base == AutomationVTDispatch { releaseErr = releaseNativeAutomationDispatchCall(current) } else { releaseErr = releaseNativeAutomationByRefUnknownCall(current) }
+			releaseErr = runNativeAutomationCallback("release previous event ByRef interface", func() error {
+				if reference.base == AutomationVTDispatch { return releaseNativeAutomationDispatchCall(current) }
+				return releaseNativeAutomationByRefUnknownCall(current)
+			})
 			if releaseErr != nil {
 				if replacement != 0 { return cleanupNativeAutomationReferenceAfterFailure(replacement, fmt.Errorf("release previous event ByRef interface: %w", releaseErr)) }
 				return fmt.Errorf("release previous event ByRef interface: %w", releaseErr)
@@ -732,9 +735,16 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 			if err := procSafeArrayDestroy.Find(); err != nil {
 				return errors.Join(err, scope.Close())
 			}
-			hr := safeArrayDestroyCall(current)
-			if int32(uint32(hr)) < 0 {
-				return errors.Join(fmt.Errorf("SafeArrayDestroy event ByRef target failed with HRESULT %#x", uint32(hr)), scope.Close())
+			var destroyErr error
+			callbackErr := runNativeAutomationCallback("SafeArrayDestroy event ByRef target", func() error {
+				hr := safeArrayDestroyCall(current)
+				if int32(uint32(hr)) < 0 {
+					destroyErr = fmt.Errorf("SafeArrayDestroy event ByRef target failed with HRESULT %#x", uint32(hr))
+				}
+				return nil
+			})
+			if err := errors.Join(destroyErr, callbackErr); err != nil {
+				return errors.Join(err, scope.Close())
 			}
 		}
 		transferred, err := array.TransferToVariant()
@@ -796,10 +806,17 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
 			return errors.Join(err, temporary.Clear())
 		}
-		hr := variantClearCall(reference.pointer)
-		if int32(uint32(hr)) < 0 {
+		var clearErr error
+		callbackErr := runNativeAutomationCallback("VariantClear event ByRef target", func() error {
+			hr := variantClearCall(reference.pointer)
+			if int32(uint32(hr)) < 0 {
+				clearErr = fmt.Errorf("VariantClear event ByRef target failed with HRESULT %#x", uint32(hr))
+			}
+			return nil
+		})
+		if err := errors.Join(clearErr, callbackErr); err != nil {
 			temporary := &NativeAutomationVariantArg{layout: replacement, initialized: replacement.vt != uint16(AutomationVTEmpty)}
-			return errors.Join(fmt.Errorf("VariantClear event ByRef target failed with HRESULT %#x", uint32(hr)), temporary.Clear())
+			return errors.Join(err, temporary.Clear())
 		}
 		copy(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 24), unsafe.Slice((*byte)(unsafe.Pointer(&replacement)), 24))
 	case AutomationVTBSTR:
