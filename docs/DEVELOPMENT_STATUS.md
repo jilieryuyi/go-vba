@@ -15779,3 +15779,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Direct Jobs API reports `steps: []`, `runner_id: 0`, and empty runner names; both jobs completed in about three seconds.
 - The jobs did not reach runner execution. This does not establish a compile or test failure; the new regression remains unverified.
 - Run: https://github.com/jilieryuyi/go-vba/actions/runs/47897773676
+
+
+## 2026-12-08 continuation — Native Invoke panic lease safety
+
+- Added `TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics` to the Windows/amd64 native Invoke regression suite.
+- The injected syscall seam panics after the Invoke scope has acquired its use lease and registered temporary parameter/result/EXCEPINFO cleanup. The test recovers the original error-valued panic, asserts the deferred lease release returned `ActiveUses` to zero, then closes the same scope and asserts `CleanupComplete`.
+- This verifies that panic unwinding does not strand a scope lease or prevent deterministic cleanup of native call temporaries.
+- Commits: test `bf9e9e6f`, assertion refinement `5fb68316`, plan `2a0eef95`.
+- No local Windows Go execution was available. GitHub Actions results have not yet provided an allocated runner with executable job steps; compilation and test outcome remain unverified.
