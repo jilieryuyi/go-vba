@@ -1,3 +1,10 @@
+## Err.Erl test import correction
+
+- Static source review found the new test's ast/runtime import separator had been inserted as literal backslash-n text. Corrected in `ba7e8db8`.
+- This was a compile-blocking source defect; do not treat the preceding test commit as buildable.
+- New CI run for `ba7e8db8` must be inspected for actual test results. The previous run's logs/artifacts are no longer retrievable.
+- Code test remains unexecuted locally; formatting and CI status are pending.
+
 ## Latest continuation — Err.Erl nested procedure propagation
 
 - Added `TestErrErlPreservesFailingCalleeLineAtCallerHandler` in `internal/interpreter/err_object_test.go`.
