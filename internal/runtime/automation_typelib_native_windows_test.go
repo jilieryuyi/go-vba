@@ -65,6 +65,7 @@ func TestNativeAutomationTypeLibDescriptorABISizes(t *testing.T) {
 		{"PARAMDESCEX", unsafe.Sizeof(nativeAutomationParamDescExLayout{}), 32},
 		{"TLIBATTR", unsafe.Sizeof(nativeAutomationTypeLibAttrLayout{}), 32},
 		{"VARDESC", unsafe.Sizeof(nativeAutomationVarDescLayout{}), 64},
+		{"ARRAYDESC", unsafe.Sizeof(nativeAutomationArrayDescLayout{}), 32},
 	}
 	for _, check := range checks {
 		if check.got != check.want { t.Errorf("%s size = %d, want %d", check.name, check.got, check.want) }
@@ -242,7 +243,7 @@ func TestNativeAutomationTypeKindMapping(t *testing.T) {
 	tests := []struct{ code int32; want typelib.TypeKind }{
 		{0, typelib.KindEnum}, {1, typelib.KindRecord}, {2, typelib.KindModule},
 		{3, typelib.KindInterface}, {4, typelib.KindDispatch}, {5, typelib.KindCoClass},
-		{6, typelib.KindAlias}, {7, typelib.KindRecord}, {99, ""},
+		{6, typelib.KindAlias}, {7, typelib.KindUnion}, {99, ""},
 	}
 	for _, test := range tests {
 		if got := nativeAutomationTypeKind(test.code); got != test.want {
@@ -311,4 +312,36 @@ func TestNativeAutomationResolveTypeDescRejectsMalformedAndDeepTrees(t *testing.
 	if _, err := nativeAutomationResolveTypeDesc(0, nativeAutomationTypeDescLayout{VARTYPE: 3}, 33); err == nil {
 		t.Fatal("excessive TYPEDESC depth was accepted")
 	}
+}
+
+func TestNativeAutomationPortableTypePreservesAliasAndExternalReferences(t *testing.T) {
+	local := typelib.Identity{GUID: "{11111111-1111-1111-1111-111111111111}", Version: "1.0", LCID: "1033"}
+	external := typelib.Identity{GUID: "{22222222-2222-2222-2222-222222222222}", Version: "2.3", LCID: "1033"}
+	metadata := NativeAutomationTypeInfoMetadata{
+		Name: "ExternalAlias", TypeKind: 6, BaseType: "ExternalRecord",
+		BaseTypeLibrary: &external,
+	}
+	got := nativeAutomationPortableType(metadata, nil, nil, nil)
+	if got.Kind != typelib.KindAlias || got.BaseType != "ExternalRecord" ||
+		got.BaseTypeLibrary == nil || got.BaseTypeLibrary.Key() != external.Key() {
+		t.Fatalf("alias metadata = %#v", got)
+	}
+	member := nativeAutomationFunctionMember(NativeAutomationFunctionMetadata{
+		Name: "Read", ReturnVARTYPE: 29, ReturnType: "ExternalRecord",
+		ReturnTypeLibrary: &external,
+		Parameters: []NativeAutomationParameterMetadata{{
+			Name: "record", VARTYPE: 29, Type: "ExternalRecord", TypeLibrary: &external,
+		}},
+	})
+	if member.ReturnTypeLibrary == nil || member.ReturnTypeLibrary.Key() != external.Key() ||
+		member.Parameters[0].TypeLibrary == nil || member.Parameters[0].TypeLibrary.Key() != external.Key() {
+		t.Fatalf("external member references = %#v", member)
+	}
+	variable := nativeAutomationVariable(NativeAutomationVariableMetadata{
+		Name: "Current", VARTYPE: 29, Type: "ExternalRecord", TypeLibrary: &external,
+	})
+	if variable.TypeLibrary == nil || variable.TypeLibrary.Key() != external.Key() {
+		t.Fatalf("external variable reference = %#v", variable)
+	}
+	_ = local
 }
