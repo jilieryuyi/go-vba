@@ -119,3 +119,14 @@ Commits: 67918928bb65b8d50b328085496a686847977e88, bf2549b67fc286e9fc849d8a4e769
 - [ ] Execute Windows native tests and gofmt when a runner is available.
 
 Commits: 71a02725672b0c769571226c43adce62d5aa8ccf, 284518e158be12e14e82c3d0da9d0f8dea478d82.
+
+## Follow-up — ByRef transaction conflict terminality
+
+- [x] Native dispatch ByRef sync now retains the owned transaction after a failed commit so any transaction-private cleanup remains reachable and retryable.
+- [x] Distinguishes an owned commit cleanup error (publication already happened) from a version conflict (publication did not happen).
+- [x] Ordinary and owned version conflicts are terminal for the current native Invoke. Repeated SyncByReferences returns the original conflict instead of taking a fresh snapshot and replaying stale native memory over a concurrent runtime write.
+- [x] Added regression coverage that repeats SyncByReferences after an ordinary-cell version conflict and verifies the conflict remains terminal.
+- [ ] Build a true cross-family prepare/validate/publish transaction. Current owned and ordinary cell families still do not share one atomic commit boundary; a failure after one family publishes can leave partial family publication. This remains an explicit limitation, not a solved issue.
+- [ ] Run gofmt and Windows native tests when a runner is available.
+
+Commits: bc6a757eb2d6c3c371fd7964b0d8752d578beca2, 203346748611fc4a54a31cce4225326f1d0ee47e, 851cb3ce6d8c678c67905ab45ec7a8a773817b70.
