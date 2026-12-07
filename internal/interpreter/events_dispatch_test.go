@@ -364,7 +364,7 @@ func TestPublicSubscribeEventConvertsHostCallbackPanicToError(t *testing.T) {
 	if !errors.Is(err, panicCause) {
 		t.Fatalf("host event callback error = %v; want original panic cause", err)
 	}
-	if !strings.Contains(err.Error(), "WithEvents callback panic") {
+	if !strings.Contains(err.Error(), "host event callback panic") {
 		t.Fatalf("host event callback error = %v; want callback-boundary context", err)
 	}
 }
