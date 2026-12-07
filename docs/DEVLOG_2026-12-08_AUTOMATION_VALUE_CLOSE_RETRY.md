@@ -73,3 +73,11 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added `TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots`, using a second reference that panics on its conversion-time read after the first ByRef snapshot has been acquired.
 - Commits: panic-safe conversion `9fe0dd14d830816355a68313df100edbe5359050`; regression `694a034bd0b461af6b6122ff5e01e384c815954c`.
 - The new regression commit currently has no workflow run or combined status reported by GitHub. Earlier related runs remain failed with unavailable step logs; no Go tests are verified.
+
+## Follow-up — panic-safe and reentrant native VARIANT teardown
+
+- Wrapped single and contiguous-buffer `VariantClear` calls in `runNativeAutomationCallback`. A panic is converted to a retryable cleanup error; a failed element remains initialized, and buffer cleanup continues with later elements.
+- Removed the object mutex from around native `VariantClear` callbacks. `closing` state now reserves the object while callbacks execute, so reentrant cleanup returns `ErrAutomationResourceCleanupInProgress` instead of deadlocking. Concurrent cleanup can retry after the active pass completes.
+- Added Windows amd64 tests for single-value panic retry, buffer sibling continuation and retry, and reentrant calls. Updated `TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose` to assert the explicit in-progress result and then retry scope cleanup.
+- Commits: production `70a1b523`, reentrancy state `082dd16a`; tests `36011b25`, `9c08c571`, concurrency expectation `d5f2f409`.
+- GitHub Actions runs `47881491428`, `47881550110`, `47881684613`, `47881882787`, and `47881981318` all report failures in both Windows native Automation and Go 1.23 test jobs. Job metadata has no step summaries or log URLs; log download remains unavailable. No Go test result can be claimed.
