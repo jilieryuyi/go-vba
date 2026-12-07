@@ -24,7 +24,7 @@ This is an MTA executor, not an STA message pump, event sink, or marshaling laye
 
 ## Tests
 
-Added Windows tests for stable thread identity/reentrancy, queued-task draining and post-close rejection, panic isolation, same-thread resource-scope cleanup, and combined callback/cleanup errors, including panic during a scoped callback. No local Windows build or test command was run in this environment.
+Added Windows tests for stable thread identity/reentrancy, queued-task draining and post-close rejection, panic isolation, same-thread resource-scope cleanup, actual wrapper Release thread affinity, and combined callback/cleanup errors, including panic during a scoped callback. No local Windows build or test command was run in this environment.
 
 Recommended validation on Windows/amd64:
 
