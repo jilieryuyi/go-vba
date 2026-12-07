@@ -392,8 +392,8 @@ func (argument *NativeAutomationByRefArgument) Sync() error {
 }
 
 
-func closeNativeAutomationDispatchValue(value AutomationValue, preserve *NativeAutomationDispatchReference) error {
-	if value.VARTYPE != AutomationVTDispatch || value.Value == nil || value.Value == preserve { return nil }
+func closeNativeAutomationDispatchValue(value AutomationValue) error {
+	if value.VARTYPE != AutomationVTDispatch || value.Value == nil { return nil }
 	reference, ok := value.Value.(*NativeAutomationDispatchReference)
 	if !ok { return nil }
 	return reference.Close()
@@ -437,7 +437,7 @@ func (argument *NativeAutomationByRefArgument) Close() error {
 		return nil
 	}
 	if argument.pendingDispatchValue != nil {
-		if err := closeNativeAutomationDispatchValue(*argument.pendingDispatchValue, argument.initialDispatch); err != nil { return err }
+		if err := closeNativeAutomationDispatchValue(*argument.pendingDispatchValue); err != nil { return err }
 		if argument.pendingDispatchCellWritten {
 			if err := argument.cell.Write(AutomationValue{VARTYPE: AutomationVTDispatch}); err != nil { return err }
 		}
