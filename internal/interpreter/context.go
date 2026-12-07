@@ -149,6 +149,24 @@ func (e *resumeContinuationError) Unwrap() error {
 	return e.cause
 }
 
+// clone returns an independent snapshot of a suspended nested-execution
+// continuation. Host object identity remains borrowed; mutable Variant value
+// storage and all continuation/frame slices receive independent backing data.
+func (e *resumeContinuationError) clone() *resumeContinuationError {
+	if e == nil {
+		return nil
+	}
+	return &resumeContinuationError{
+		cause:         e.cause,
+		line:          e.line,
+		remaining:     cloneStatementSlice(e.remaining),
+		retry:         cloneStatementSlice(e.retry),
+		goSubFrames:   cloneGoSubReturnFrames(e.goSubFrames),
+		withStack:     cloneWithReceiverStack(e.withStack),
+		withCellStack: append([]*variable(nil), e.withCellStack...),
+	}
+}
+
 
 func (s *jumpSignal) Error() string {
 	return fmt.Sprintf("VBA jump to label: %s", s.label)
