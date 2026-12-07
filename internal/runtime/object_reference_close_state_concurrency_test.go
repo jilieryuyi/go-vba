@@ -118,3 +118,93 @@ func TestObjectReferenceCloseStateAllowsRetryAfterConcurrentReleaseError(t *test
 		t.Fatalf("release callback count after retry = %d, want 2", got)
 	}
 }
+
+func TestObjectReferenceCloseStateRemainsRetryableAfterReleasePanic(t *testing.T) {
+	state := &objectReferenceCloseState{}
+	panicValue := errors.New("native Release panic")
+	var releases atomic.Int32
+
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != panicValue {
+				t.Fatalf("Release panic = %v, want original panic value", recovered)
+			}
+		}()
+		_ = state.close(func() error {
+			releases.Add(1)
+			panic(panicValue)
+		})
+	}()
+
+	if err := state.close(func() error {
+		releases.Add(1)
+		return nil
+	}); err != nil {
+		t.Fatalf("retry after Release panic: %v", err)
+	}
+	if got := releases.Load(); got != 2 {
+		t.Fatalf("Release callback count = %d, want 2", got)
+	}
+	if err := state.close(func() error {
+		releases.Add(100)
+		return nil
+	}); err != nil {
+		t.Fatalf("close after successful retry: %v", err)
+	}
+	if got := releases.Load(); got != 2 {
+		t.Fatalf("Release callback count after idempotent close = %d, want 2", got)
+	}
+}
+
+func TestObjectReferenceCloseStateConcurrentContendersNeverDoubleRelease(t *testing.T) {
+	state := &objectReferenceCloseState{}
+	const contenders = 12
+	entered := make(chan struct{})
+	unblock := make(chan struct{})
+	var releases atomic.Int32
+	firstDone := make(chan error, 1)
+
+	go func() {
+		firstDone <- state.close(func() error {
+			releases.Add(1)
+			close(entered)
+			<-unblock
+			return nil
+		})
+	}()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("initial Release callback did not start")
+	}
+
+	start := make(chan struct{})
+	errs := make(chan error, contenders)
+	var wg sync.WaitGroup
+	for i := 0; i < contenders; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			errs <- state.close(func() error {
+				releases.Add(100)
+				return nil
+			})
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+			t.Errorf("concurrent contender error = %v, want ErrObjectReferenceReleaseInProgress", err)
+		}
+	}
+	close(unblock)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("initial Release: %v", err)
+	}
+	if got := releases.Load(); got != 1 {
+		t.Fatalf("Release callback count = %d, want exactly one", got)
+	}
+}
