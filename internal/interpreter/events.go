@@ -290,6 +290,20 @@ func (o *classInstance) detachWithEvents() {
 	}
 }
 
+// snapshotEventHandlers returns a stable, registration-ordered handler list.
+// It releases the lock before user callbacks, allowing safe subscription changes.
+func (o *classInstance) snapshotEventHandlers(eventName string) []EventHandler {
+	if o == nil { return nil }
+	o.eventMu.RLock()
+	defer o.eventMu.RUnlock()
+	listeners := o.listeners[normalizeIdentifier(eventName)]
+	ids := make([]uint64, 0, len(listeners))
+	for id, handler := range listeners { if handler != nil { ids = append(ids, id) } }
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	handlers := make([]EventHandler, 0, len(ids))
+	for _, id := range ids { if handler := listeners[id]; handler != nil { handlers = append(handlers, handler) } }
+	return handlers
+}
 func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement) error {
 	if statement == nil || c.currentObject.Kind() != runtime.ObjectKind {
 		return fmt.Errorf("%w: RaiseEvent requires a class instance procedure", ErrUnsupportedStatement)
@@ -365,22 +379,7 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 	// Snapshot the invocation list before calling user code. Event handlers may
 	// unsubscribe, subscribe, or release the source while an event is in flight.
 	// Those mutations affect the next RaiseEvent, not this dispatch.
-	instance.eventMu.RLock()
-	listeners := instance.listeners[normalizeIdentifier(event.Name)]
-	listenerIDs := make([]uint64, 0, len(listeners))
-	for id, handler := range listeners {
-		if handler != nil {
-			listenerIDs = append(listenerIDs, id)
-		}
-	}
-	sort.Slice(listenerIDs, func(i, j int) bool { return listenerIDs[i] < listenerIDs[j] })
-	handlers := make([]EventHandler, 0, len(listenerIDs))
-	for _, id := range listenerIDs {
-		if handler := listeners[id]; handler != nil {
-			handlers = append(handlers, handler)
-		}
-	}
-	instance.eventMu.RUnlock()
+	handlers := instance.snapshotEventHandlers(event.Name)
 	for _, handler := range handlers {
 		// A callback may explicitly release the event source. Once disposal
 		// begins, do not invoke additional callbacks from the stale snapshot.
