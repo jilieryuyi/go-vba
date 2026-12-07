@@ -172,3 +172,13 @@ The test deliberately causes two different cleanup obligations to panic during t
 Commits: `81a19bb00390658ce36e1959db90aac799ac21c7`, `6f6a01fb673a9ba7fa884997d124b5a1395cf358`.
 
 Execution remains unverified until a Go runner provides actual test logs.
+
+## Independent resource-scope cleanup panic aggregation
+
+Added `TestAutomationResourceScopeAggregatesIndependentCleanupPanicsAndRetriesAll` to cover the lower-level resource scope independently of the owned-reference transaction wrapper.
+
+Two separately registered cleanup callbacks panic during the same close pass. The regression verifies the aggregate error preserves both panic causes, cleanup continues in reverse-registration order, both resources remain pending, and a later Close retries both exactly once. Scope status must transition from close-requested/incomplete with two pending resources to cleanup-complete with no owned resources.
+
+Test commit: `093d01b54f71e74ed6a0d75bdf051b50f0437907`.
+
+Test execution remains unverified pending a runner that actually starts and publishes Go test logs.
