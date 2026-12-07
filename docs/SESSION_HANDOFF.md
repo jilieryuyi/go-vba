@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — Automation EXCEPINFO / Err mapping
+
+- Added platform-neutral `AutomationExceptionInfo` and `AutomationExceptionError` in `internal/runtime/errors.go`. The payload retains EXCEPINFO wCode/scode, original Invoke HRESULT, Description, Source, HelpFile, HelpContext, and raw puArgErr index.
+- Added `NewAutomationExceptionHostError` to route the payload through the existing HostError / RuntimeError mapping without introducing Windows or Office dependencies into the language runtime.
+- Error-number precedence: non-zero wCode is authoritative; otherwise scode is mapped; if scode is absent, the original Invoke HRESULT is mapped. Raw puArgErr remains in COM rgvarg order and is deliberately not guessed into formal VBA argument order.
+- Added interpreter tests for scode precedence, wCode precedence, Invoke-HRESULT fallback, preserved native metadata, raw puArgErr retention, and visibility through Err.Number / Description / Source / HelpFile / HelpContext. Devlog: `docs/DEVLOG_2026-12-07_EXCEPINFO_ERR_MAPPING.md`.
+- Commits: runtime type `292dde6d`; mapping tests `0e7cc594`; Err integration test `7920cf4e`; devlog `8c966f69`; README index `6748fef0`; formatting follow-ups `70ae361e`, `6236bd0e`, `5a757380`.
+- Verification remains pending. The prior Actions run `47838746691` failed in both jobs with `steps: null` and no job logs; no Go commands were observed. No test pass is claimed. The latest commit had no workflow run returned at inspection time.
+- Next: wire the Windows native IDispatch event sink's EXCEPINFO and puArgErr outputs into `NewAutomationExceptionHostError`, then exercise the full native Invoke -> host adapter -> interpreter Err path on Windows. Keep callback panics and callback-scoped ByRef lifetime rules intact.
+
+---
+
 ## 2026-12-07 continuation — CI runner availability and workstream reset
 
 - Inspected the current `main` head at `5f6a6c0078d7c320745395d388407acd17e31724` and its push workflow run `47838275942`.
