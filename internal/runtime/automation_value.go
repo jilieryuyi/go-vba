@@ -81,7 +81,7 @@ func (err *AutomationPanicError) Error() string {
 	if err == nil {
 		return "panic while cloning Automation value"
 	}
-	return fmt.Sprintf("panic while cloning Automation value: %v", err.Value)
+	return fmt.Sprintf("panic while cloning Automation value: %s", describeAutomationPanicValue(err.Value))
 }
 
 func (err *AutomationPanicError) Unwrap() error {
