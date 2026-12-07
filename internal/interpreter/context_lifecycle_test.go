@@ -759,3 +759,21 @@ func TestEvaluationContextAcceptsTransactionCleanupWhileRetryableTeardownIsPendi
 		t.Fatalf("cleanup attempts first=%d second=%d closed=%v", firstAttempts, secondAttempts, ctx.closed)
 	}
 }
+
+
+func TestEvaluationContextRejectsTransactionCleanupTransferDuringCloseCallback(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.closeActive = true
+	called := false
+	err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		called = true
+		return nil
+	})
+	if !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("cleanup transfer during Close error = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+	if called || len(ctx.pendingTransactionCleanup) != 0 {
+		t.Fatal("active Close accepted a cleanup callback")
+	}
+	ctx.closeActive = false
+}
