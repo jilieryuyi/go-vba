@@ -65,3 +65,8 @@ Added `TestAutomationOwnedReferenceStageBatchPartialConstructionFailureRetainsCl
 ### Transaction-terminal StageBatch rejection coverage
 
 Added a regression test that rolls back a transaction, then attempts a two-cell StageBatch using candidates whose first Release attempts fail. The test verifies the closed transaction publishes no staged entries, retains both failed candidate cleanup obligations, drains them through RetryCleanup, and leaves both source cells unchanged.
+
+
+### Empty StageBatch terminal-state consistency — 2026-12-07
+
+`AutomationOwnedReferenceTransaction.StageBatch` now checks the transaction state even when the supplied batch is empty. Empty batches remain valid no-ops while the transaction is active, but return the same terminal-state error after Commit or Rollback as non-empty batches. Added a table-driven regression covering nil and explicitly empty maps after both terminal operations. The implementation and regression are committed; execution remains unverified until CI actually runs Go steps.
