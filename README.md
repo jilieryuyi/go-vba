@@ -63,6 +63,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Complete Err metadata reset assertions](docs/DEVLOG_2026-12-08_ON_ERROR_COMPLETE_ERR_METADATA_RESET.md) | Verify HelpFile and HelpContext are also reset by each On Error form |
 | [Err.Erl nested procedure propagation](docs/DEVLOG_2026-12-08_ERR_ERL_NESTED_PROCEDURE_PROPAGATION.md) | Preserve the original failing callee line at a caller handler |
 | [Err.Source project identity fallback](docs/DEVLOG_2026-12-08_ERR_SOURCE_PROJECT_IDENTITY_FALLBACK.md) | Distinguish omitted Source from explicit empty Source |
+| [Caller recovers nested callee error across Host transaction](docs/DEVLOG_2026-12-08_HOST_NESTED_CALLEE_ERROR_CALLER_RECOVERY.md) | Verify nested VBA error propagation, Resume Next, and transactional ByRef Commit |
 | [Host Commit after GoTo handler recovery](docs/DEVLOG_2026-12-08_HOST_GOTO_HANDLER_SUCCESSFUL_COMMIT.md) | Commit ByRef after VBA handles a runtime error |
 | [Host Commit failure outside VBA handler](docs/DEVLOG_2026-12-08_HOST_COMMIT_FAILURE_OUTSIDE_VBA_HANDLER.md) | Keep post-procedure Host Commit errors visible |
 | [Host Rollback + Close panic aggregation](docs/DEVLOG_2026-12-08_HOST_ROLLBACK_CLOSE_PANIC_AGGREGATION_E2E.md) | Preserve VBA and adapter cleanup failures at invocation boundary |
