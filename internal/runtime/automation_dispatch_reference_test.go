@@ -568,3 +568,83 @@ func TestAutomationDispatchReferenceSetPreflightsAllLifecyclesBeforeWriteBack(t 
 		t.Fatalf("second caller value after retry = %d, want 101", got)
 	}
 }
+
+
+type panickingReadDispatchReference struct {
+	automationDispatchReferenceStub
+}
+
+func (r *panickingReadDispatchReference) Read() (Variant, error) {
+	panic(errors.New("read callback exploded"))
+}
+
+type panickingWriteDispatchReference struct {
+	*automationDispatchReferenceStub
+	panicAt int
+}
+
+func (r *panickingWriteDispatchReference) Write(value Variant) error {
+	r.writes++
+	if r.mutateBeforeFailure {
+		*r.value = value.Clone()
+	}
+	if r.writes == r.panicAt {
+		panic(errors.New("write callback exploded"))
+	}
+	*r.value = value.Clone()
+	return nil
+}
+
+func TestBindAutomationDispatchReferencesContainsReadCallbackPanic(t *testing.T) {
+	ref := &panickingReadDispatchReference{
+		automationDispatchReferenceStub: automationDispatchReferenceStub{
+			identity: "panic-read", value: func() *Variant { v := Long(5); return &v }(),
+		},
+	}
+	_, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "x", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference.Read" {
+		t.Fatalf("Bind error = %T %v, want contained Read callback panic", err, err)
+	}
+}
+
+func TestAutomationDispatchReferenceSetCompensatesWriteCallbackPanic(t *testing.T) {
+	firstValue, secondValue := Long(1), Long(2)
+	first := &automationDispatchReferenceStub{identity: "panic-write-first", value: &firstValue}
+	secondBase := &automationDispatchReferenceStub{
+		identity: "panic-write-second", value: &secondValue, mutateBeforeFailure: true,
+	}
+	second := &panickingWriteDispatchReference{automationDispatchReferenceStub: secondBase, panicAt: 1}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(90 + binding.ArgumentIndex)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err = set.WriteBack()
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference.Write" {
+		t.Fatalf("WriteBack error = %T %v, want contained Write callback panic", err, err)
+	}
+	if got, _ := firstValue.Int64(); got != 1 {
+		t.Fatalf("first value after compensation = %d, want 1", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("partially mutated second value after compensation = %d, want 2", got)
+	}
+	if first.writes != 2 || second.writes != 2 {
+		t.Fatalf("write counts = (%d, %d), want forward+compensation for both", first.writes, second.writes)
+	}
+}
