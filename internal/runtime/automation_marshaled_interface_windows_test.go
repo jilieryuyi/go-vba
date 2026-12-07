@@ -139,3 +139,50 @@ func TestNativeAutomationMarshaledInterfaceCloseIsIdempotent(t *testing.T) {
 	if err := lease.Close(); err != nil { t.Fatal(err) }
 	if releases != 1 { t.Fatalf("stream Release count=%d want=1", releases) }
 }
+
+func TestNativeAutomationMarshaledInterfacePreservesCustomIID(t *testing.T) {
+	source, err := NewNativeAutomationMTA()
+	if err != nil { t.Fatal(err) }
+	defer source.Close()
+	target, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer target.Close()
+	input, keepInput := newMarshaledTestCOMPointer()
+	defer keepInput()
+	stream, keepStream := newMarshaledTestCOMPointer()
+	defer keepStream()
+	output, keepOutput := newMarshaledTestCOMPointer()
+	defer keepOutput()
+	iid := NativeAutomationInterfaceID{Data1: 0x12345678, Data2: 0x1111, Data3: 0x2222, Data4: [8]byte{1,2,3,4,5,6,7,8}}
+	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	originalMarshal, originalUnmarshal := nativeCOMMarshalCall, nativeCOMUnmarshalCall
+	defer func() {
+		nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease
+		nativeCOMMarshalCall, nativeCOMUnmarshalCall = originalMarshal, originalUnmarshal
+	}()
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr { return 2 }
+	nativeCOMReleaseCall = func(function, pointer uintptr) {}
+	nativeCOMMarshalCall = func(iidPointer, pointer, streamOut uintptr) uintptr {
+		got := *(*NativeAutomationInterfaceID)(unsafe.Pointer(iidPointer))
+		if got != iid { t.Errorf("marshal IID=%+v want=%+v", got, iid) }
+		if pointer != input { t.Errorf("marshal pointer=%#x want=%#x", pointer, input) }
+		*(*uintptr)(unsafe.Pointer(streamOut)) = stream
+		return 0
+	}
+	nativeCOMUnmarshalCall = func(receivedStream, iidPointer, resultOut uintptr) uintptr {
+		got := *(*NativeAutomationInterfaceID)(unsafe.Pointer(iidPointer))
+		if got != iid { t.Errorf("unmarshal IID=%+v want=%+v", got, iid) }
+		if releaseErr := releaseNativeAutomationInterface(receivedStream); releaseErr != nil { t.Errorf("stream Release: %v", releaseErr) }
+		*(*uintptr)(unsafe.Pointer(resultOut)) = output
+		return 0
+	}
+	inputRef := &NativeAutomationInterfaceReference{pointer: input, iid: iid}
+	lease, err := source.MarshalInterfaceReference(inputRef)
+	if err != nil { t.Fatal(err) }
+	if lease.IID() != iid { t.Fatalf("lease IID=%+v want=%+v", lease.IID(), iid) }
+	result, err := target.UnmarshalInterfaceReference(lease)
+	if err != nil { t.Fatal(err) }
+	if result.IID() != iid || result.Pointer() != output { t.Fatalf("unmarshaled ref IID=%+v pointer=%#x", result.IID(), result.Pointer()) }
+	if err := target.Do(func() error { return result.Close() }); err != nil { t.Fatal(err) }
+	if err := source.Do(func() error { return inputRef.Close() }); err != nil { t.Fatal(err) }
+}
