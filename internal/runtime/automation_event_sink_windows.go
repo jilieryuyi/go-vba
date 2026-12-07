@@ -153,9 +153,12 @@ func copyNativeAutomationEventArgument(pointer uintptr) (NativeAutomationEventAr
 	case AutomationVTEmpty, AutomationVTNull, AutomationVTI1, AutomationVTUI1,
 		AutomationVTI2, AutomationVTUI2, AutomationVTI4, AutomationVTUI4,
 		AutomationVTI8, AutomationVTUI8, AutomationVTR4, AutomationVTR8,
-		AutomationVTBool, AutomationVTError, AutomationVTDate, AutomationVTCurrency,
-		AutomationVTDecimal:
+		AutomationVTBool, AutomationVTError, AutomationVTDate, AutomationVTCurrency:
 		copy(result.Scalar[:], bytes[8:24])
+	case AutomationVTDecimal:
+		// DECIMAL overlays the full VARIANT, including the leading reserved
+		// and scale/sign fields; it does not use the ordinary union offset.
+		copy(result.Scalar[:], bytes[:16])
 	case AutomationVTBSTR:
 		bstr := uintptr(binary.LittleEndian.Uint64(bytes[8:16]))
 		if bstr != 0 {
