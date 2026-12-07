@@ -53,6 +53,17 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 			propertyValue = &copy
 			continue
 		}
+		// Missing is an argument-list sentinel, not an ordinary Variant
+		// value. Keep the explicit flag and the sentinel payload consistent,
+		// and only permit it for an optional formal parameter.
+		valueIsMissing := argument.Value.Kind() == MissingKind
+		if argument.Missing != valueIsMissing {
+			return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: parameter %q has inconsistent Missing flag and value", argument.Name)
+		}
+		if argument.Missing && !argument.Optional {
+			return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: required parameter %q cannot be Missing", argument.Name)
+		}
+
 		parameterKey := strings.ToLower(strings.TrimSpace(argument.Name))
 		if parameterKey != "" {
 			if previous, exists := seenParameters[parameterKey]; exists {
