@@ -59,6 +59,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | Document | Purpose |
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
+| [EXCEPINFO BSTR ownership regression](docs/DEVLOG_2026-12-07_EXCEPINFO_BSTR_OWNERSHIP_TEST.md) | Verify callback error descriptions are transferred as COM-owned EXCEPINFO BSTRs and released by the caller |
 | [Automation EXCEPINFO to VBA Err](docs/DEVLOG_2026-12-07_EXCEPINFO_ERR_MAPPING.md) | Preserve COM exception metadata, HRESULT precedence, and raw puArgErr across the host boundary |
 | [Native EXCEPINFO integration](docs/DEVLOG_2026-12-07_NATIVE_EXCEPINFO_INTEGRATION.md) | Connect Windows IDispatch::Invoke and outgoing event errors to structured VBA Err metadata |
 | [WithEvents Err handoff](docs/DEVLOG_2026-12-07_WITH_EVENTS_ERR_HANDOFF.md) | Preserve callback failures in the interpreter's Err state while returning the original error to COM |
