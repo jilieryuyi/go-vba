@@ -563,7 +563,6 @@ func (c *EvaluationContext) InvokePublicProcedureWithHostArgumentsContext(ctx co
 				if retainErr := c.RetainHostArgumentTransactionCleanup(cleanup); retainErr != nil {
 					err = errors.Join(err, fmt.Errorf("retain failed Host transaction Close: %w", retainErr))
 				} else {
-					transactionScope.closeRetryRegistered = true
 				}
 			}
 		}()
