@@ -5883,3 +5883,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The test asserts callbacks occur exactly once in reverse acquisition order B → A → source, final `RetryCleanupStatus` is complete, and repeated Close adds no callback.
 - Commits: test `c6589ffd`, ordering assertion `bcf8c5f3`, plan `5c2f76f5`.
 - No local Go execution. Next inspect Actions run and keep test status unverified unless actual steps execute.
+## CI follow-up — latest continuation
+
+- Push workflows for commits `7de4faaf` and `35737a99` ended in failure. Both Linux and Windows jobs returned no step summaries or downloadable logs (job-log endpoint returned 404 BlobNotFound). No Go command execution can be confirmed; do not infer a source failure or a pass.
+
+---
+
