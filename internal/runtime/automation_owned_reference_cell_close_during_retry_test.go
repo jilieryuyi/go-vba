@@ -45,6 +45,8 @@ func TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner(t *testing.T
 		t.Fatal(err)
 	}
 
+	var reentrantComplete bool
+	var reentrantErr error
 	makePendingOwner := func(label string, block bool) *AutomationOwnedValue {
 		t.Helper()
 		object := &closeDuringRetryReference{onClose: func() error {
@@ -67,8 +69,6 @@ func TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner(t *testing.T
 		return owner
 	}
 
-	var reentrantComplete bool
-	var reentrantErr error
 	ownerA := makePendingOwner("A", false)
 	ownerB := makePendingOwner("B", true)
 	if err := cell.retainPendingOwner(ownerA); err != nil {
