@@ -1317,3 +1317,64 @@ func TestReadNativeSafeArrayBoundsRecoversDimensionCallbackPanics(t *testing.T) 
 		})
 	}
 }
+
+
+func TestNativeAutomationSafeArrayPanickedElementClearsBeforeDeferredDestroy(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear, oldDestroy := safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall, safeArrayDestroyCall = oldGet, oldClear, oldDestroy
+	}()
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	array := &NativeAutomationSafeArray{pointer: 0x6677}
+	var clearCalls, destroyCalls int
+	safeArrayGetElementCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		layout.vt = uint16(AutomationVTI4)
+		if err := array.Close(); !errors.Is(err, ErrAutomationResourceCleanupInProgress) {
+			t.Fatalf("reentrant Close error=%v, want cleanup-in-progress", err)
+		}
+		panic("injected GetElement panic after partial output")
+	}
+	variantClearCall = func(uintptr) uintptr {
+		clearCalls++
+		if destroyCalls != 0 {
+			t.Fatalf("temporary VARIANT cleared after parent destroy")
+		}
+		if clearCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
+		return 0
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		if pointer != 0x6677 {
+			t.Fatalf("destroy pointer=%#x, want 0x6677", pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+
+	_, err := array.Element(0)
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("Element error=%v, want callback panic error", err)
+	}
+	if clearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("cleanup ordering counts: VariantClear=%d SafeArrayDestroy=%d, want 2 and 1", clearCalls, destroyCalls)
+	}
+	if array.pointer != 0 || !array.closed || array.activeReads != 0 {
+		t.Fatalf("final array state: pointer=%#x closed=%v activeReads=%d", array.pointer, array.closed, array.activeReads)
+	}
+	if len(array.pendingScopes) != 0 {
+		t.Fatalf("pending cleanup scopes=%d, want 0", len(array.pendingScopes))
+	}
+}
