@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — transaction cleanup panic recovery
+
+- Added `TestAutomationOwnedReferenceTransactionRetryCleanupRetainsPanickingOwner`: the first cleanup callback panics, the resource layer classifies it, the transaction retains the exact owner in pending, and a later retry succeeds.
+- Assertions verify `errors.Is(err, ErrAutomationResourceCleanupPanicked)`, preservation of the original panic cause, no premature resource completion, and exactly two cleanup attempts.
+- The resource layer already recovers cleanup callback panics in `runAutomationResourceCleanup`; this is transaction-level coverage, not a new panic-recovery wrapper.
+- Commits: `4dfd18609794af2e9b4ebc0b7472ea5220234f29`; import fix `24a39eeddacdfc78846a29a8709a600380931546`.
+- No CI run for the corrected test commit has been observed. Previous runs failed before runner allocation (`runner_id=0`, `steps=[]`); no test pass is claimed.
+- Next: broaden transaction cleanup fault injection across multiple owners (panic + ordinary error in one pass), verify every callback is attempted, and verify retry ordering preserves the failed obligations while successful owners are not released twice.
+
+---
+
 ## 2026-12-07 continuation — transaction RetryCleanup reentrancy/concurrency
 
 - Added transaction-level tests for Release callback re-entry into `tx.RetryCleanup()` and for a second concurrent retry arriving while the first retry's Release callback is blocked.
