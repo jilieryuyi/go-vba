@@ -55,3 +55,40 @@ func TestHostArgumentTransactionRegistryWALRejectsTrailingSnapshotJSON(t *testin
 		}
 	})
 }
+
+
+func TestHostArgumentTransactionRegistryWALRejectsDuplicateSnapshotJSONKeys(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+	}{
+		{
+			name: "duplicate envelope field",
+			data: `{"Version":1,"Version":1,"Checksum":0,"Payload":{}}`,
+		},
+		{
+			name: "duplicate nested payload field",
+			data: `{"payload":{"baseline":{"last_sequence":1,"last_sequence":2}}}`,
+		},
+		{
+			name: "duplicate object key inside array",
+			data: `{"records":[{"operation_id":"a","operation_id":"b"}]}`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var destination map[string]any
+			if err := decodeSingleWALSnapshotJSON([]byte(test.data), &destination); err == nil {
+				t.Fatal("decoder accepted duplicate JSON object keys")
+			}
+		})
+	}
+}
+
+func TestHostArgumentTransactionRegistryWALAcceptsUniqueNestedSnapshotJSONKeys(t *testing.T) {
+	data := []byte(`{"payload":{"baseline":{"last_sequence":2,"records":[{"operation_id":"a"},{"operation_id":"b"}]}}}`)
+	var destination map[string]any
+	if err := decodeSingleWALSnapshotJSON(data, &destination); err != nil {
+		t.Fatalf("decoder rejected unique nested JSON keys: %v", err)
+	}
+}
