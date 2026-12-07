@@ -489,3 +489,40 @@ func TestMalformedMultiCounterNextAtEOFDoesNotLoseEnclosingLoopCounters(t *testi
 		t.Fatalf("got %d PAR123 diagnostics, want exactly one: %+v", count, diagnostics)
 	}
 }
+
+
+func TestMalformedMultiCounterNextRecoversThreeLevelMixedForEachNesting(t *testing.T) {
+	source := "For Each outer In values\nFor middle = 1 To 3\nFor inner = 1 To 4\nNext inner,,middle,outer\nafter = True"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	statements, diagnostics := New(tokens).ParseStatements()
+	if len(statements) != 2 {
+		t.Fatalf("got %d top-level statements, want recovered loop and following assignment: %#v", len(statements), statements)
+	}
+	outer, ok := statements[0].(*ast.ForEachStatement)
+	if !ok || outer.Variable != "outer" || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer For Each: %#v", statements[0])
+	}
+	middle, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok || middle.Variable != "middle" || len(middle.Body) != 1 {
+		t.Fatalf("unexpected middle For: %#v", outer.Body[0])
+	}
+	inner, ok := middle.Body[0].(*ast.ForStatement)
+	if !ok || inner.Variable != "inner" {
+		t.Fatalf("unexpected inner For: %#v", middle.Body[0])
+	}
+	if _, ok := statements[1].(*ast.AssignmentStatement); !ok {
+		t.Fatalf("following statement = %T, want AssignmentStatement", statements[1])
+	}
+	count := 0
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR123" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("got %d PAR123 diagnostics, want one missing counter diagnostic: %+v", count, diagnostics)
+	}
+}
