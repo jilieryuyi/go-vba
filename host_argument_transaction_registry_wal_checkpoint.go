@@ -37,11 +37,7 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 	if w.poisoned {
 		return 0, ErrHostArgumentTransactionWALPoisoned
 	}
-	if err := w.loadWALSnapshot(); err != nil {
-		w.poisoned = true
-		return 0, err
-	}
-	if err := w.replayAndRepairTail(); err != nil {
+	if err := w.refreshFromDiskIfChanged(); err != nil {
 		w.poisoned = true
 		return 0, err
 	}
@@ -92,6 +88,7 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 		w.poisoned = true
 		return 0, err
 	}
+	_ = w.rememberDiskState()
 	return w.sequence, nil
 }
 
