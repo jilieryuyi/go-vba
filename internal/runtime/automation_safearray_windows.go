@@ -400,6 +400,19 @@ func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *A
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
 
+	// The source SAFEARRAY is commonly borrowed from a scope-owned VARIANT.
+	// Keep every resource in that scope alive until this element has been
+	// copied, decoded, and its temporary cleanup has been registered.
+	var releaseScopeUse func()
+	if scope != nil {
+		var err error
+		releaseScopeUse, err = scope.BeginUse()
+		if err != nil {
+			return AutomationValue{}, fmt.Errorf("begin SAFEARRAY element scope use: %w", err)
+		}
+		defer releaseScopeUse()
+	}
+
 	// Pin the descriptor while native bounds/copy operations run, but do not
 	// hold closeMu across them: SafeArrayGetElement may VariantCopy interface
 	// values and invoke arbitrary COM AddRef implementations.
