@@ -86,6 +86,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Windows native callback panic boundary](docs/DEVLOG_2026-12-08_WINDOWS_CALLBACK_PANIC_BOUNDARY.md) | Preserve typed panics across MTA/STA tasks and COM Connection Point calls |
 | [Windows event sink panic containment](docs/DEVLOG_2026-12-08_WINDOWS_EVENT_SINK_PANIC.md) | Ensure IDispatch::Invoke and EXCEPINFO panic paths return failure HRESULTs |
 | [COM interface reference panic containment](docs/DEVLOG_2026-12-08_COM_INTERFACE_REFERENCE_PANIC.md) | Protect AddRef/Release/QueryInterface and native IDispatch ABI entrypoints |
+| [SAFEARRAY cleanup ordering and panic safety](docs/DEVLOG_2026-12-08_SAFEARRAY_CLEANUP_PANIC.md) | Preserve descriptor ownership across failed temporary cleanup and native callback panics |
 | [Automation panic payload status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-08_AUTOMATION_PANIC_PAYLOAD.md) | Implementation checklist and explicit CI validation state |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
 | [Automation partial clone ownership fix](docs/DEVLOG_2026-12-07_AUTOMATION_PARTIAL_CLONE_FIX.md) | Roll back non-nil Automation clones returned alongside provider errors |
