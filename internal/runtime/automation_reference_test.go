@@ -421,3 +421,37 @@ func TestAutomationValueByRefContainsHostReadCallbackPanic(t *testing.T) {
 		t.Fatalf("ByRef conversion error = %v, want wrapped host callback panic", err)
 	}
 }
+
+
+type panickingAutomationStringer struct{}
+
+func (panickingAutomationStringer) String() string { panic("String method panic") }
+
+func TestAutomationCallbackPanicErrorFormattingCannotRepanic(t *testing.T) {
+	panicErr := &AutomationReferenceCallbackPanicError{
+		Operation: "AutomationReference.Read",
+		Value: panickingAutomationStringer{},
+	}
+	message := panicErr.Error()
+	if !strings.Contains(message, "formatting panicked") {
+		t.Fatalf("panic diagnostic = %q, want safe formatting fallback", message)
+	}
+
+	dispatchErr := &DispatchReferenceCallbackPanicError{
+		Operation: "DispatchReference.Write",
+		Value: panickingAutomationStringer{},
+	}
+	message = dispatchErr.Error()
+	if !strings.Contains(message, "formatting panicked") {
+		t.Fatalf("dispatch panic diagnostic = %q, want safe formatting fallback", message)
+	}
+}
+
+func TestAutomationReferenceWriteContainsPanicNil(t *testing.T) {
+	reference := &nilPanicAutomationReference{}
+	err := writeAutomationReference(reference, AutomationValue{VARTYPE: AutomationVTEmpty})
+	var panicErr *AutomationReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "AutomationReference.Write" {
+		t.Fatalf("panic(nil) Write error = %#v; want typed callback panic", err)
+	}
+}
