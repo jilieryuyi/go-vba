@@ -864,6 +864,7 @@ func (info *NativeAutomationTypeInfo) SnapshotType() (typelib.Type, error) {
 	implemented, err := info.ImplementedTypes()
 	if err != nil { return result, err }
 	return nativeAutomationPortableType(metadata, functions, variables, implemented), nil
+}
 
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
