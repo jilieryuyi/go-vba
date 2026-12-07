@@ -114,6 +114,41 @@ func TestHostArgumentTransactionRegistryWALCheckpointRecoversCrashBeforeTruncate
 	}
 }
 
+
+func TestHostArgumentTransactionRegistryWALCheckpointPartialTruncateFailurePoisonsHandleAndRecovers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "checkpoint-partial-truncate.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatal(err) }
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-partial-truncate-a")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-partial-truncate-b")
+	if _, err := wal.Append(first); err != nil { t.Fatal(err) }
+	if _, err := wal.Append(second); err != nil { t.Fatal(err) }
+	oldHistory, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+
+	wal.truncateFile = func(int64) error {
+		if err := wal.file.Truncate(int64(firstWALFrameSize(t, oldHistory))); err != nil { return err }
+		return errors.New("injected checkpoint partial truncate failure")
+	}
+	if _, err := wal.Checkpoint(); err == nil { t.Fatal("expected checkpoint truncate failure") }
+	if _, err := wal.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-after-partial-truncate")); !errors.Is(err, ErrHostArgumentTransactionWALPoisoned) {
+		t.Fatalf("append after uncertain partial checkpoint truncate = %v, want poisoned WAL error", err)
+	}
+	if err := wal.Close(); err != nil { t.Fatal(err) }
+
+	recovered, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil { t.Fatalf("recover checkpoint partial truncate: %v", err) }
+	defer recovered.Close()
+	entries, err := recovered.Entries()
+	if err != nil { t.Fatalf("read recovered checkpoint history: %v", err) }
+	if len(entries) != 2 || entries[0].Record != first || entries[1].Record != second {
+		t.Fatalf("recovered checkpoint entries = %+v, want both original records", entries)
+	}
+	if seq, err := recovered.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-after-recovery")); err != nil || seq != 3 {
+		t.Fatalf("append after checkpoint recovery: sequence=%d err=%v, want 3", seq, err)
+	}
+}
+
 func TestHostArgumentTransactionRegistryWALRejectsCorruptCheckpointSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
