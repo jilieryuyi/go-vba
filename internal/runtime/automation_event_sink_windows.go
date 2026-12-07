@@ -281,6 +281,11 @@ func nativeEventAddRef(this uintptr) uintptr {
 		nativeAutomationEventSinks.Unlock()
 		return 0
 	}
+	currentRefs := state.refs.Load()
+	if currentRefs == 0 || currentRefs == ^uint32(0) {
+		nativeAutomationEventSinks.Unlock()
+		return 0
+	}
 	count := state.refs.Add(1)
 	nativeAutomationEventSinks.Unlock()
 	return uintptr(count)
