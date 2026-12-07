@@ -2,8 +2,8 @@ package govba
 
 import (
 	"errors"
-	"testing"
 	"strings"
+	"testing"
 )
 
 func TestNewHostArgumentTransactionOperationIDTrimsAndRejectsEmpty(t *testing.T) {
