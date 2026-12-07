@@ -266,6 +266,39 @@ func TestNativeAutomationEventSinkMetadataRejectsDuplicateMembers(t *testing.T) 
 	if err == nil { t.Fatal("expected duplicate event name error") }
 }
 
+func TestDispatchNativeAutomationEventMapsDeclaredArguments(t *testing.T) {
+	member := NativeAutomationEventMember{
+		Name: "BeforeSave", DISPID: 41,
+		Parameters: []NativeAutomationEventParameter{
+			{Name: "SaveAsUI", DISPID: 0, Direction: "in"},
+			{Name: "Cancel", DISPID: 1, Direction: "inout", Optional: true},
+		},
+	}
+	called := false
+	err := dispatchNativeAutomationEvent(member, NativeAutomationEventCall{
+		DISPID: 41,
+		Arguments: []NativeAutomationEventArgument{{Value: Boolean(true)}},
+	}, func(arguments []AutomationEventArgument) error {
+		called = true
+		if len(arguments) != 2 { t.Fatalf("argument count=%d want 2", len(arguments)) }
+		if arguments[0].Name != "SaveAsUI" || arguments[1].Name != "Cancel" { t.Fatalf("argument order: %+v", arguments) }
+		if !arguments[1].Missing { t.Fatalf("omitted Optional argument should be Missing: %+v", arguments[1]) }
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	if !called { t.Fatal("matching event did not invoke handler") }
+}
+
+func TestDispatchNativeAutomationEventIgnoresOtherMembers(t *testing.T) {
+	called := false
+	err := dispatchNativeAutomationEvent(NativeAutomationEventMember{Name: "Open", DISPID: 1}, NativeAutomationEventCall{DISPID: 2}, func([]AutomationEventArgument) error {
+		called = true
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	if called { t.Fatal("unrelated event invoked handler") }
+}
+
 func TestNativeAutomationEventSinkResolvesNamesCaseInsensitively(t *testing.T) {
 	sink, err := NewNativeAutomationEventSinkWithNameIDs(NativeAutomationInterfaceID{Data1: 0xAABBCCDD, Data2: 0x1234, Data3: 0x5678, Data4: [8]byte{1,2,3,4,5,6,7,8}}, func(NativeAutomationEventCall) error { return nil }, map[string]int32{
 		"Workbook_Open": 17,
