@@ -23,3 +23,10 @@ Regression coverage includes TestAutomationReferenceCallbacksContainPanics and T
 ## Validation status
 
 The code and regression tests are committed. This environment did not execute gofmt, go test ./..., go test -race ./..., go vet ./..., or Windows native Automation tests. CI runner allocation has recently failed with runner_id=0 and empty job steps; those runs are infrastructure failures, not test results.
+
+## Follow-up — safe diagnostics across Automation clone and cleanup failures
+
+- Reused describeAutomationPanicValue for AutomationResourceCleanupPanicError and AutomationPanicError.
+- Prevented a hostile panic payload String method from causing a second panic while reporting native Release/cleanup or Automation clone failures.
+- Added TestAutomationResourceCleanupPanicErrorFormattingCannotRepanic and TestAutomationClonePanicErrorFormattingCannotRepanic.
+- Validation remains pending: CI runner allocation has repeatedly failed before job steps start; no local Go toolchain was run in this environment.
