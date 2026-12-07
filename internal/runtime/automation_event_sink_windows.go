@@ -320,23 +320,20 @@ func nativeEventQueryInterfaceCore(this, iidPointer, resultPointer uintptr) uint
 	// section as registry lookup. Otherwise a final Release can remove and free
 	// the object between the lookup and AddRef, yielding S_OK without ownership.
 	nativeAutomationEventSinks.Lock()
+	defer nativeAutomationEventSinks.Unlock()
 	state := nativeAutomationEventSinks.items[this]
 	if state == nil {
-		nativeAutomationEventSinks.Unlock()
 		return nativeCOMENoInterface
 	}
 	if iid != nativeCOMIIDUnknown && iid != nativeCOMIIDDispatch && (state.outgoingIID == (nativeCOMGUID{}) || iid != state.outgoingIID) {
-		nativeAutomationEventSinks.Unlock()
 		return nativeCOMENoInterface
 	}
 	currentRefs := state.refs.Load()
 	if currentRefs == 0 || currentRefs == ^uint32(0) {
-		nativeAutomationEventSinks.Unlock()
 		return nativeCOMEFail
 	}
 	state.refs.Add(1)
 	*(*uintptr)(unsafe.Pointer(resultPointer)) = this
-	nativeAutomationEventSinks.Unlock()
 	return nativeCOMSOK
 }
 
@@ -360,16 +357,13 @@ func nativeEventAddRefCore(this uintptr) uintptr {
 	defer nativeAutomationEventSinks.Unlock()
 	state := nativeAutomationEventSinks.items[this]
 	if state == nil {
-		nativeAutomationEventSinks.Unlock()
 		return 0
 	}
 	currentRefs := state.refs.Load()
 	if currentRefs == 0 || currentRefs == ^uint32(0) {
-		nativeAutomationEventSinks.Unlock()
 		return 0
 	}
 	count := state.refs.Add(1)
-	nativeAutomationEventSinks.Unlock()
 	return uintptr(count)
 }
 
@@ -385,26 +379,33 @@ func nativeEventRelease(this uintptr) uintptr {
 }
 
 func nativeEventReleaseCore(this uintptr) uintptr {
-	nativeAutomationEventSinks.Lock()
-	defer nativeAutomationEventSinks.Unlock()
-	state := nativeAutomationEventSinks.items[this]
+	var state *nativeAutomationEventSinkState
+	var remaining uint32
+	shouldFree := false
+	func() {
+		nativeAutomationEventSinks.Lock()
+		defer nativeAutomationEventSinks.Unlock()
+		state = nativeAutomationEventSinks.items[this]
+		if state == nil {
+			return
+		}
+		count := state.refs.Load()
+		if count == 0 {
+			state = nil
+			return
+		}
+		remaining = state.refs.Add(^uint32(0))
+		if remaining == 0 {
+			delete(nativeAutomationEventSinks.items, this)
+			shouldFree = true
+		}
+	}()
 	if state == nil {
-		nativeAutomationEventSinks.Unlock()
 		return 0
 	}
-	count := state.refs.Load()
-	if count == 0 {
-		nativeAutomationEventSinks.Unlock()
-		return 0
-	}
-	remaining := state.refs.Add(^uint32(0))
-	if remaining != 0 {
-		nativeAutomationEventSinks.Unlock()
+	if !shouldFree {
 		return uintptr(remaining)
 	}
-	delete(nativeAutomationEventSinks.items, this)
-	nativeAutomationEventSinks.Unlock()
-
 	_ = nativeEventFree(state.vtable)
 	_ = nativeEventFree(state.pointer)
 	return 0
