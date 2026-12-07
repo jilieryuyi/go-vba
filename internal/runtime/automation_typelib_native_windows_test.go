@@ -2,7 +2,7 @@
 
 package runtime
 
-import "testing"
+import (\n "testing"\n "unsafe"\n)
 
 func TestNativeAutomationTypeLibGUIDString(t *testing.T) {
 	guid := NativeAutomationTypeLibGUID{
@@ -32,4 +32,17 @@ func TestNativeAutomationTypeInfoCloseIsIdempotent(t *testing.T) {
 	info := &NativeAutomationTypeInfo{}
 	if err := info.Close(); err != nil { t.Fatalf("zero-value Close: %v", err) }
 	if err := info.Close(); err != nil { t.Fatalf("second Close: %v", err) }
+}
+
+func TestNativeAutomationTypeAttrLayoutSize(t *testing.T) {
+	if got, want := unsafe.Sizeof(nativeAutomationTypeAttrLayout{}), uintptr(96); got != want {
+		t.Fatalf("TYPEATTR layout size = %d, want %d", got, want)
+	}
+}
+
+func TestNativeAutomationTypeInfoMetadataRejectsClosedHandle(t *testing.T) {
+	var nilInfo *NativeAutomationTypeInfo
+	if _, err := nilInfo.Metadata(); err == nil { t.Fatal("nil ITypeInfo unexpectedly accepted") }
+	info := &NativeAutomationTypeInfo{}
+	if _, err := info.Metadata(); err == nil { t.Fatal("closed ITypeInfo unexpectedly accepted") }
 }
