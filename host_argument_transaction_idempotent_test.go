@@ -490,6 +490,46 @@ func TestHostArgumentTransactionRejectedCleanupTransfersToContextOwner(t *testin
 	}
 }
 
+func TestHostArgumentTransactionRejectedCleanupCannotTransferToTwoOwners(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	closeErr := errors.New("temporary Close failure")
+	tx := &idempotentRequestTrackedTransaction{closeErrs: []error{closeErr, nil}}
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{
+			Transaction: tx,
+			Resolution: HostArgumentTransactionResolution{
+				State: HostArgumentTransactionResolutionCommitted,
+				OperationID: request.OperationID,
+				Fingerprint: request.Fingerprint,
+			},
+		},
+	}
+	_, err := request.Begin(context.Background(), coordinator)
+	var cleanupErr *HostArgumentTransactionRejectedCleanupError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("Begin error type = %T, want retryable cleanup error: %v", err, err)
+	}
+
+	firstOwner := &idempotentRequestCleanupOwner{}
+	if err := cleanupErr.TransferCleanupTo(firstOwner); err != nil {
+		t.Fatalf("first TransferCleanupTo: %v", err)
+	}
+	secondOwner := &idempotentRequestCleanupOwner{}
+	if err := cleanupErr.TransferCleanupTo(secondOwner); !errors.Is(err, ErrHostArgumentTransactionCleanupTransferred) {
+		t.Fatalf("second TransferCleanupTo = %v, want ownership-transferred sentinel", err)
+	}
+	if len(firstOwner.callbacks) != 1 || len(secondOwner.callbacks) != 0 {
+		t.Fatalf("callback registrations = first:%d second:%d, want first:1 second:0", len(firstOwner.callbacks), len(secondOwner.callbacks))
+	}
+	if err := firstOwner.callbacks[0](); err != nil {
+		t.Fatalf("first owner cleanup callback: %v", err)
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Close calls = %d, want initial failure plus one successful owner retry", tx.closeCalls)
+	}
+}
+
 func TestHostArgumentTransactionRejectedCleanupTransferFailureKeepsCallerOwnership(t *testing.T) {
 	request := newIdempotentRequestTestRequest(t)
 	closeErr := errors.New("temporary Close failure")
