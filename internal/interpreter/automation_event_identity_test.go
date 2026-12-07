@@ -341,3 +341,69 @@ func TestAutomationEventWriteBackRollsBackAliasedWrappersOnce(t *testing.T) {
 		}
 	}
 }
+
+
+type automationEventLifecycleReference struct {
+	value runtime.Variant
+	identity string
+	checks int
+	expireAt int
+	reads int
+	writes int
+}
+
+func (r *automationEventLifecycleReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventLifecycleReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *automationEventLifecycleReference) AutomationEventReferenceIdentity() any {
+	return r.identity
+}
+
+func (r *automationEventLifecycleReference) ValidateDispatchReference() error {
+	r.checks++
+	if r.expireAt > 0 && r.checks >= r.expireAt {
+		return fmt.Errorf("event reference scope expired")
+	}
+	return nil
+}
+
+func TestAutomationEventWriteBackRejectsExpiredReferenceBeforeSnapshot(t *testing.T) {
+	ref := &automationEventLifecycleReference{value: runtime.Long(1), identity: "event-expired-before-snapshot", expireAt: 1}
+	parameters := []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}
+	source := []runtime.AutomationEventArgument{{Value: runtime.Long(1), ByReference: true, Direction: "inout", Reference: ref}}
+	updated := []HostCallArgument{{Value: runtime.Long(2)}}
+
+	err := writeBackAutomationEventArguments("Source", "Changed", parameters, source, updated)
+	if err == nil || !strings.Contains(err.Error(), "reference is no longer valid") {
+		t.Fatalf("write-back error = %v, want expired-reference diagnostic", err)
+	}
+	if ref.reads != 0 || ref.writes != 0 {
+		t.Fatalf("expired reference calls = reads %d, writes %d; want (0, 0)", ref.reads, ref.writes)
+	}
+}
+
+func TestAutomationEventWriteBackRejectsReferenceExpiredAfterSnapshot(t *testing.T) {
+	ref := &automationEventLifecycleReference{value: runtime.Long(1), identity: "event-expires-before-write", expireAt: 2}
+	parameters := []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}
+	source := []runtime.AutomationEventArgument{{Value: runtime.Long(1), ByReference: true, Direction: "inout", Reference: ref}}
+	updated := []HostCallArgument{{Value: runtime.Long(2)}}
+
+	err := writeBackAutomationEventArguments("Source", "Changed", parameters, source, updated)
+	if err == nil || !strings.Contains(err.Error(), "reference is no longer valid") {
+		t.Fatalf("write-back error = %v, want expired-reference diagnostic", err)
+	}
+	if ref.reads != 1 || ref.writes != 0 {
+		t.Fatalf("reference calls = reads %d, writes %d; want (1, 0)", ref.reads, ref.writes)
+	}
+	if got, _ := ref.value.Int64(); got != 1 {
+		t.Fatalf("expired reference storage changed to %d, want 1", got)
+	}
+}
