@@ -2,7 +2,8 @@
 
 - [x] Add both-order regression for one caller storage location aliased as VT_UNKNOWN and VT_DISPATCH.
 - [x] Require the builder to reject incompatible native interface pointer types.
-- [ ] Add positive same-type VT_UNKNOWN / VT_DISPATCH alias ownership and writeback tests.
+- [x] Add positive same-type VT_UNKNOWN / VT_DISPATCH alias tests: one native cell and one caller writeback.
+- [ ] Add non-NULL COM object alias coverage with AddRef/Release counter assertions.
 - [ ] Execute focused and full Windows/amd64 tests; no test pass is claimed.
 - Test commit: `86c79505`; devlog: `docs/DEVLOG_2026-12-08_BYREF_INTERFACE_ALIAS_TYPE_GUARD.md`.
 
