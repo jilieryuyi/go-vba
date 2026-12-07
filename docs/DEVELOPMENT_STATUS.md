@@ -14788,3 +14788,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Actions runs `47747005445` and `47747038862` both report failure for Linux Go 1.23 and Windows native Automation jobs.
 - Job logs return GitHub `BlobNotFound`; neither run exposes uploaded diagnostic artifacts. The workflow defines checkout, Go setup, formatting, tests, and vet, but the available run metadata does not reveal which step failed or whether execution began.
 - Therefore the new regression test and implementation remain unverified by CI. No local Go toolchain was available in this session.
+
+
+## 2026-12-07 continuation — With receiver ownership boundary audit
+
+- Audited the temporary `withWithContext` scope against `resumeContinuationError` capture and GoSub frame transfer.
+- A temporary AddRef/Release pair at the lexical With scope is not safe: an error continuation can capture the receiver stack and outlive that scope. Releasing at scope exit would invalidate the continuation's Host object reference; retaining without a matching continuation teardown would leak it.
+- Reverted the premature temporary AddRef implementation and its test. The current `withWithContext` behavior remains a borrowed value snapshot, matching the existing `Variant.Clone` contract.
+- Added explicit ownership comments to `cloneWithReceiverStack` and `withWithContext`: value-storage cloning is not object-reference ownership, and ownership transfer must be implemented at the continuation-frame boundary.
+- Commits: `861ccc2f` (premature change), `ab2c8969` (test), `a34dfe00` and `4fcc9982` (reverted), `aa1ad888` (ownership contract comments).
+- No new runtime behavior is claimed from this audit. CI/local Go tests remain unavailable.
