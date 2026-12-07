@@ -16078,3 +16078,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Retrying the pending handle must release only the failed second lease. A further retry must be idempotent.
 - Test commit: `74fcb4ce07dd3c5a7b5512c3d86bebcc1a27bb64`.
 - Validation remains pending; no Go execution or formatting result is claimed.
+
+- CI observation for test commit `74fcb4ce07dd3c5a7b5512c3d86bebcc1a27bb64`: Actions run [47922796682](https://github.com/jilieryuyi/go-vba/actions/runs/47922796682) completed with failure for both Go 1.23 and Windows native Automation jobs. The jobs endpoint exposed no steps or logs URL; no diagnostic evidence is available to attribute the failure to source code or runner setup. Keep validation marked pending.
