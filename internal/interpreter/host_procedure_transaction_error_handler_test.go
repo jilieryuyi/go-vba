@@ -132,3 +132,39 @@ func TestHostCommitFailureIsNotSwallowedByCalleeResumeNext(t *testing.T) {
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostCommitFailureIsNotSwallowedAfterGoToResumeNextHandler(t *testing.T) {
+	commitFailure := errors.New("Host Commit failed after Resume Next")
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostCommitFailureAfterGoToHandler",
+		"On Error GoTo Handler\nvalue = value + 1\nmissingInCallee = 42\nGoTo Done\nHandler:\nResume Next\nDone:",
+	)
+	coordinator.commitErr = commitFailure
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostCommitFailureAfterGoToHandler",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil || !errors.Is(err, commitFailure) {
+		t.Fatalf("invocation error = %v, want Host Commit failure", err)
+	}
+	if errors.Is(err, ErrUnknownIdentifier) {
+		t.Fatalf("handled VBA error escaped the procedure: %v", err)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("invocation error type = %T, want *HostArgumentTransactionError", err)
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateCommitFailed ||
+		!transactionErr.Outcome.CommitAttempted || transactionErr.Outcome.RollbackAttempted {
+		t.Fatalf("transaction outcome = %#v, want definite post-handler Commit failure", transactionErr.Outcome)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
