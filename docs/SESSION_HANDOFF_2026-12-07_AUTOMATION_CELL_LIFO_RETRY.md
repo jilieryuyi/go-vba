@@ -150,3 +150,10 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - Regression: `internal/runtime/automation_owned_reference_read_rollback_cleanup_test.go` (commit `d8160a23`, assertion refinement `e20e3eb7`).
 - Source: `bfcec43c`. Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_READ_ROLLBACK_CLEANUP.md` (commit `f09e1381`).
 - Test execution is pending runner-backed CI.
+
+## Latest direct-cell Read/Write cleanup fix
+
+- Defect: direct cell Read pins the current owner while cloning outside the cell lock. Concurrent Write detaches and defers closing that owner. If the deferred final Release fails, the old owner could become unreachable from the cell's retry queue.
+- Fix: `AutomationOwnedReferenceCell.Read` reattaches a failed pinned owner when it has been detached; it deduplicates registration and immediately retries if the cell is already closed. A still-current owner is left in place.
+- Source: `0885923b`. Regression: `internal/runtime/automation_owned_reference_cell_read_write_cleanup_test.go` (`3bd3e5e8`). Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_CELL_READ_WRITE_CLEANUP.md` (`0d36795a`).
+- Runner-backed test execution pending.
