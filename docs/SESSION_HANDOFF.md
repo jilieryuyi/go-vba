@@ -4747,3 +4747,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added regression cases for `null`, arrays, numbers, and strings as root values. Also corrected the duplicate-key test literals to contain actual JSON quotes (not escaped quote characters inside raw Go strings).
 - Commits: object-root guard `a93fe75a`; non-object root tests `33bca26c`; duplicate-key test literal corrections `c6941016` and `4b1ad111`.
 - Verification remains outstanding: no local Go toolchain execution. GitHub Actions responses still lack step logs; compile, gofmt, unit, race, and vet are not claimed as passing. Compact checkpoint remains disabled by default.
+
+
+## 2026-12-07 continuation — bound persisted WAL JSON nesting
+
+- The recursive duplicate-key scanner had no explicit depth bound. Although the standard JSON decoder has its own nesting checks, the custom recursive walk should enforce a smaller, intentional resource bound before descending further.
+- Added `hostArgumentTransactionRegistryWALJSONMaxDepth = 256`; the scanner rejects deeper object/array nesting before recursive descent. This applies uniformly to snapshot envelopes, snapshot payloads, ordinary WAL events, and compact WAL events through the shared decoder.
+- Added boundary regression coverage: a root object with 255 nested arrays (depth 256) is accepted by the structural scanner; 256 nested arrays (depth 257) is rejected.
+- Commits: depth guard `0b519be5`; boundary test `ffaacef5`.
+- No local Go toolchain verification is available in this session. Do not claim gofmt, compilation, unit, race, or vet success until CI has assigned runners and exposed executed steps.
