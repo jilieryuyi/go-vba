@@ -87,12 +87,19 @@ func (c *AutomationReferenceCell) Write(value AutomationValue) error {
 
 // AutomationByRefValue creates a VT_BYREF descriptor that retains the cell,
 // rather than copying its current value into the descriptor.
+func validateAutomationByRefBaseType(baseType AutomationVARTYPE) error {
+	if baseType&AutomationVTByRef != 0 || (baseType&AutomationVTArray != 0 && baseType != AutomationVTArray|AutomationVTVariant) {
+		return fmt.Errorf("Automation ByRef value: unsupported base VARTYPE %#x", baseType)
+	}
+	return nil
+}
+
 func AutomationByRefValue(cell *AutomationReferenceCell, baseType AutomationVARTYPE) (AutomationValue, error) {
 	if cell == nil {
 		return AutomationValue{}, fmt.Errorf("Automation ByRef value: reference cell is nil")
 	}
-	if baseType&AutomationVTByRef != 0 || (baseType&AutomationVTArray != 0 && baseType != AutomationVTArray|AutomationVTVariant) {
-		return AutomationValue{}, fmt.Errorf("Automation ByRef value: unsupported base VARTYPE %#x", baseType)
+	if err := validateAutomationByRefBaseType(baseType); err != nil {
+		return AutomationValue{}, err
 	}
 	cell.mu.Lock()
 	defer cell.mu.Unlock()
