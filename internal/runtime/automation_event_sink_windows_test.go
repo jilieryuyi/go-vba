@@ -168,6 +168,35 @@ func TestNativeAutomationEventSinkInvokeSnapshotsReversedScalarAndBSTRArguments(
 	}
 }
 
+func TestNativeAutomationEventSinkPopulatesEXCEPINFOForHandlerFailures(t *testing.T) {
+	tests := []struct {
+		name string
+		handler NativeAutomationEventHandler
+		want string
+	}{
+		{name: "error", handler: func(NativeAutomationEventCall) error { return errors.New("event callback rejected") }, want: "event callback rejected"},
+		{name: "panic", handler: func(NativeAutomationEventCall) error { panic("event callback exploded") }, want: "GoVBA event sink panic: event callback exploded"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			sink, err := NewNativeAutomationEventSink(test.handler)
+			if err != nil { t.Fatal(err) }
+			defer sink.Close()
+			var exception nativeEventEXCEPINFO
+			nullIID := nativeCOMGUID{}
+			hr := nativeEventInvoke(sink.Pointer(), 3, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(&exception)), 0)
+			if hr != nativeCOMEFail { t.Fatalf("Invoke HRESULT=%#x want=%#x", hr, nativeCOMEFail) }
+			if exception.Scode != int32(uint32(nativeCOMEFail)) { t.Fatalf("EXCEPINFO scode=%#x", uint32(exception.Scode)) }
+			if exception.Description == 0 { t.Fatal("EXCEPINFO description is NULL") }
+			length, _, _ := nativeEventSysStringLen.Call(exception.Description)
+			units := unsafe.Slice((*uint16)(unsafe.Pointer(exception.Description)), int(length))
+			got := string(utf16.Decode(units))
+			if got != test.want { t.Fatalf("EXCEPINFO description=%q want=%q", got, test.want) }
+			nativeEventSysFreeString.Call(exception.Description)
+		})
+	}
+}
+
 func TestNativeAutomationEventSinkRejectsMissingArgumentStorage(t *testing.T) {
 	called := false
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
