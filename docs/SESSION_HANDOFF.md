@@ -4822,3 +4822,8 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The test requires exactly one successful transition, requires the losing writer to receive ErrHostArgumentTransactionStateConflict, and verifies both already-open registry instances converge on the single persisted winner.
 - This exercises the registry-level shared-path read/modify/write lock and the WAL append refresh together, rather than only testing unique sequence allocation.
 - CI and local Go validation are pending; no formatting, compilation, race, or test pass is claimed.
+
+
+- Added a two-registry compare-and-transition race test: two handles concurrently attempt Prepared → CommitDecided and Prepared → Unknown for the same operation. It asserts exactly one winner, a state-conflict error for the loser, and convergence of both open instances on the persisted winner.
+- Commits: race regression b061cabd; import correction a0275701.
+- CI run 47734293705 reports Linux and Windows jobs failed, but GitHub returned no step records and no job log URLs. Treat this as unclassified infrastructure/runner failure, not evidence of a source test failure. Local Go execution is not available in this session; formatting, compilation, tests, race, and vet remain unverified.
