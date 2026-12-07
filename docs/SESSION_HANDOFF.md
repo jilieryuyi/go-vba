@@ -1,3 +1,14 @@
+## Next handoff — For Each assignment and recovery
+
+- `executeForEachWithGoSubCursor` now preserves the active enumerator for `Next()` recovery and retains a yielded item if control-variable assignment fails.
+- `assignForEachValue` was added after source review found the call lacked an implementation: object elements use `ast.SetAssignment`; scalar/Variant elements use `ast.LetAssignment`.
+- New transient enumerator Resume/Resume Next tests are in `internal/interpreter/foreach_resume_next_error_test.go`. The handler assertion was corrected to check only `ctx.resumeState.handlerActive`.
+- Commits: `4bc3f3a8`, `e700e9ba`, `2a438c9b`, `f15853c9`; devlog `697b0be6`.
+- Validation remains blocked: run `47740258501` has both jobs failed with `steps: null` and `logs_url: null`. Do not report tests or compilation as passed.
+- Next: review and test object-valued For Each control variables, assignment-error Resume/Resume Next, and nested enumerator continuation ordering; obtain executable Linux/Windows CI results.
+
+---
+
 ## CI follow-up — For Each recovery validation blocked
 
 - Actions run `47739698260` failed both Linux and Windows jobs before step details/logs were available (`steps: null`, `logs_url: null`). Retried failed jobs as attempt 2; same pre-step failure.
