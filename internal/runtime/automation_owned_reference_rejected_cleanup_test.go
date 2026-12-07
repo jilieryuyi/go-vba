@@ -496,6 +496,7 @@ func TestAutomationOwnedReferenceConcurrentRetryCleanupDoesNotDoubleRelease(t *t
 	var callbackCalls int
 	source := &reentrantAutomationOwnedValueObject{onClose: func() error {
 		callbackCalls++
+		if callbackCalls == 1 { return nil }
 		close(entered)
 		<-resume
 		return nil
