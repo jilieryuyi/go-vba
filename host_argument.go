@@ -271,6 +271,7 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) BeginOperation(
 		OperationKind: operation.OperationKind,
 		ModuleName: operation.ModuleName,
 		ProcedureName: operation.ProcedureName,
+		Metadata: append([]byte(nil), operation.Metadata...),
 	}
 	transaction, err := coordinator.BeginOperation(ctx, domain, publicOperation, publicLocations)
 	if isNilInterface(transaction) {
@@ -469,7 +470,7 @@ func (s *Session) InvokePublicProcedureWithHostArguments(moduleName, procedureNa
 // complete transaction lifecycle. Rollback remains cancellation-detached so
 // staged writes can be discarded after the caller cancels the invocation.
 func (s *Session) InvokePublicProcedureWithHostArgumentsContext(ctx context.Context, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
-	return s.invokePublicProcedureWithHostArgumentsContext(ctx, "", moduleName, procedureName, supplied)
+	return s.invokePublicProcedureWithHostArgumentsContext(ctx, "", nil, moduleName, procedureName, supplied)
 }
 
 // InvokePublicProcedureWithHostArgumentsOperationContext invokes a Host ByRef
@@ -479,14 +480,22 @@ func (s *Session) InvokePublicProcedureWithHostArgumentsContext(ctx context.Cont
 // HostArgumentOperationCoordinator; this method never falls back to legacy
 // non-idempotent Begin.
 func (s *Session) InvokePublicProcedureWithHostArgumentsOperationContext(ctx context.Context, operationID, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
+	return s.InvokePublicProcedureWithHostArgumentsOperationMetadataContext(ctx, operationID, nil, moduleName, procedureName, supplied)
+}
+
+// InvokePublicProcedureWithHostArgumentsOperationMetadataContext additionally
+// binds caller-defined canonical request metadata into the operation fingerprint.
+// Use metadata to distinguish logical invocations that target the same Host
+// locations but carry different business inputs. The byte slice is copied.
+func (s *Session) InvokePublicProcedureWithHostArgumentsOperationMetadataContext(ctx context.Context, operationID string, metadata []byte, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
 	id, err := NewHostArgumentTransactionOperationID(operationID)
 	if err != nil {
 		return Value{}, append([]HostProcedureArgument(nil), supplied...), err
 	}
-	return s.invokePublicProcedureWithHostArgumentsContext(ctx, id.String(), moduleName, procedureName, supplied)
+	return s.invokePublicProcedureWithHostArgumentsContext(ctx, id.String(), metadata, moduleName, procedureName, supplied)
 }
 
-func (s *Session) invokePublicProcedureWithHostArgumentsContext(ctx context.Context, operationID, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
+func (s *Session) invokePublicProcedureWithHostArgumentsContext(ctx context.Context, operationID string, metadata []byte, moduleName, procedureName string, supplied []HostProcedureArgument) (Value, []HostProcedureArgument, error) {
 	updated := append([]HostProcedureArgument(nil), supplied...)
 	if ctx == nil { ctx = context.Background() }
 	if contextErr := ctx.Err(); contextErr != nil {
@@ -517,7 +526,7 @@ func (s *Session) invokePublicProcedureWithHostArgumentsContext(ctx context.Cont
 	var value runtime.Variant
 	var committed []interpreter.HostCallArgument
 	if operationID != "" {
-		value, committed, err = s.context.InvokePublicProcedureWithHostArgumentsOperationContext(ctx, operationID, moduleName, procedureName, internal)
+		value, committed, err = s.context.InvokePublicProcedureWithHostArgumentsOperationMetadataContext(ctx, operationID, metadata, moduleName, procedureName, internal)
 	} else {
 		value, committed, err = s.context.InvokePublicProcedureWithHostArgumentsContext(ctx, moduleName, procedureName, internal)
 	}
