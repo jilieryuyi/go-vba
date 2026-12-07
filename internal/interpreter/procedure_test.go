@@ -271,6 +271,24 @@ func TestByRefRejectsNonVariableAndConstants(t *testing.T) {
 	}
 }
 
+func TestByRefArgumentPreservesUnderlyingLValueResolutionError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("TouchUnknown", ast.SubProcedure,
+			[]*ast.Parameter{{Name: "item", Passing: ast.ByRef}}, nil, "item = 3"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ctx.Evaluate(parseExpressionForContext("TouchUnknown(unknownValue)"))
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("ByRef binding error = %v, want ErrUnsupportedArgument", err)
+	}
+	if !errors.Is(err, ErrUnknownVariable) {
+		t.Fatalf("ByRef binding error = %v, want underlying ErrUnknownVariable to remain discoverable", err)
+	}
+}
+
 func TestOptionalParameterUsesDeclaredDefault(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Declarations: []ast.Declaration{
