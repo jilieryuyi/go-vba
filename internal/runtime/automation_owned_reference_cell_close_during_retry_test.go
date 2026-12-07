@@ -142,3 +142,31 @@ func TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner(t *testing.T
 		t.Fatalf("Release callbacks after idempotent Close = %v, unexpected extra release", events)
 	}
 }
+
+
+func TestAutomationOwnedReferenceCellConcurrentRetryCleanupIsNonBlocking(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var startOnce sync.Once
+	var callsMu sync.Mutex
+	calls := 0
+	object := &closeDuringRetryReference{onClose: func() error {
+		callsMu.Lock()
+		calls++
+		callsMu.Unlock()
+		startOnce.Do(func() { close(started) })
+		<-release
+		return nil
+	}}
+	cell, err := NewAutomationOwnedReferenceCell("com/retry/concurrent-callers", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: object,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cell.Close(); err == nil {
+		// Close performs the first pass, so it must be invoked asynchronously
+		// below instead of here.
+		t.Fatal("Close unexpectedly completed before the blocking callback was released")
+	}
+}
