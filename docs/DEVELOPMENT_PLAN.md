@@ -4836,3 +4836,7 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 
 - [x] Preserve FIFO ordering when a cleanup callback registers new obligations while older detached entries fail; add regression coverage.
 - [ ] Diagnose and restore actionable CI logs, then run focused lifecycle tests and the full Go 1.23 matrix.
+
+- [x] Isolate cleanup panics per entry so one faulty resource cannot prevent later entries from being released.
+- [x] Retain panicking entries for a later Close retry and cover continue-on-panic behavior.
+- [ ] Diagnose CI failure and obtain actionable Go 1.23 test logs.
