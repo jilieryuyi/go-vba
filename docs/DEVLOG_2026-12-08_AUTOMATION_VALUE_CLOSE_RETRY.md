@@ -58,3 +58,5 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 
 - Added `TestAutomationValueToVariantRetainsNestedByRefRollbackFailure`: a later array conversion error triggers rollback, the nested snapshot Release fails once, the originating reference cell retains the obligation, and `RetryCleanup` succeeds without repeating completed releases.
 - Test commit: `42298b2e522c0ee18b5c0e9c5cd6b9afd6b39fde`.
+
+- Refined the rollback-retry regression so the validation-time snapshot Release succeeds and the subsequent conversion-time snapshot Release fails. This proves the new conversion transaction—not only pre-conversion validation—retains and retries the exact failed snapshot obligation. Test commit: `423839d7d8ed1fd786d5c7533b746a3bebb18efd`.
