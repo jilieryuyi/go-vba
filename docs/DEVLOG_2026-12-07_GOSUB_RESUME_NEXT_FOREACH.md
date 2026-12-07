@@ -37,3 +37,14 @@ The regression's arithmetic expectation was corrected: the first division fails 
 A second test, `TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames`, exercises the same recovery from the inner of two nested GoSub targets. It verifies that the inner and outer tails both execute, both Return frames are consumed, the outer loop advances without reacquiring the Host enumerator, and procedure execution state is cleaned up.
 
 Commits: `a71f3034`, `e0292ae7`. CI has not yet surfaced a run for these revisions, so the tests are committed but not reported as passing.
+
+
+## Procedure recovery-state snapshot isolation
+
+Procedure activation previously saved `resumeExecutionState` with a plain struct assignment. That copied slice headers without isolating their backing arrays or nested GoSub label maps. Added a dedicated `clone()` method and switched the procedure-boundary snapshot to use it.
+
+The snapshot independently owns continuation and retry statement slices, GoSub return-frame statement slices and label maps, and saved With receiver/With-cell slices. The continuation callback remains the same function value, and With-cell pointers intentionally preserve variable identity.
+
+`TestResumeExecutionStateCloneOwnsMutableRecoveryStorage` checks these ownership rules.
+
+Commits: `db6325af`, `1b0bfdc0`. CI has not yet reported a run for these commits; no test-pass claim is made.
