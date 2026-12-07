@@ -672,6 +672,135 @@ func (info *NativeAutomationTypeInfo) PortableImplementedInterfaces() ([]typelib
 	return result, nil
 }
 
+
+type nativeAutomationVarDescLayout struct {
+	MemberID int32
+	_ uint32
+	Schema uintptr
+	Value uintptr
+	Element nativeAutomationElemDescLayout
+	Flags uint16
+	_2 uint16
+	VariableKind int32
+}
+
+type NativeAutomationVariableMetadata struct {
+	Name string
+	VARTYPE uint16
+	Kind int32
+	Flags uint16
+	HasValue bool
+	Value *typelib.AutomationValue
+	HelpString string
+}
+
+func nativeAutomationVariable(value NativeAutomationVariableMetadata) typelib.Variable {
+	kind := typelib.VariablePerInstance
+	switch value.Kind {
+	case 1:
+		kind = typelib.VariableStatic
+	case 2:
+		kind = typelib.VariableConstant
+	case 3:
+		kind = typelib.VariableDispatch
+	}
+	result := typelib.Variable{
+		Name: value.Name,
+		Type: nativeAutomationVARTYPEName(value.VARTYPE),
+		Kind: kind,
+		Flags: value.Flags,
+		HasValue: value.HasValue,
+		HelpString: value.HelpString,
+	}
+	if value.Value != nil { result.Value = *value.Value }
+	return result
+}
+
+// Variables copies all VARDESC entries before releasing their descriptors.
+// Constant VARIANTs are borrowed from the descriptor and are never cleared
+// independently; only their scalar/string payload is copied.
+func (info *NativeAutomationTypeInfo) Variables() ([]NativeAutomationVariableMetadata, error) {
+	if info == nil { return nil, errors.New("ITypeInfo is nil") }
+	info.mu.Lock()
+	defer info.mu.Unlock()
+	if info.pointer == 0 { return nil, errors.New("ITypeInfo is closed") }
+	pointer := info.pointer
+	vtable := *(*uintptr)(unsafe.Pointer(pointer))
+	getAttr := *(*uintptr)(unsafe.Pointer(vtable + 3*unsafe.Sizeof(uintptr(0))))
+	releaseAttr := *(*uintptr)(unsafe.Pointer(vtable + 19*unsafe.Sizeof(uintptr(0))))
+	var attrPointer uintptr
+	hr, _, _ := syscall.SyscallN(getAttr, pointer, uintptr(unsafe.Pointer(&attrPointer)))
+	if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetTypeAttr failed: HRESULT 0x%08X", uint32(hr)) }
+	if attrPointer == 0 { return nil, errors.New("ITypeInfo.GetTypeAttr returned nil TYPEATTR") }
+	attr := *(*nativeAutomationTypeAttrLayout)(unsafe.Pointer(attrPointer))
+	count := attr.VariableCount
+	syscall.SyscallN(releaseAttr, pointer, attrPointer)
+
+	getVarDesc := *(*uintptr)(unsafe.Pointer(vtable + 6*unsafe.Sizeof(uintptr(0))))
+	releaseVarDesc := *(*uintptr)(unsafe.Pointer(vtable + 21*unsafe.Sizeof(uintptr(0))))
+	getNames := *(*uintptr)(unsafe.Pointer(vtable + 7*unsafe.Sizeof(uintptr(0))))
+	getDocumentation := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
+	result := make([]NativeAutomationVariableMetadata, 0, count)
+	for index := uint16(0); index < count; index++ {
+		var descPointer uintptr
+		hr, _, _ = syscall.SyscallN(getVarDesc, pointer, uintptr(index), uintptr(unsafe.Pointer(&descPointer)))
+		if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d) failed: HRESULT 0x%08X", index, uint32(hr)) }
+		if descPointer == 0 { return nil, fmt.Errorf("ITypeInfo.GetVarDesc(%d) returned nil VARDESC", index) }
+		desc := *(*nativeAutomationVarDescLayout)(unsafe.Pointer(descPointer))
+		entry := NativeAutomationVariableMetadata{
+			VARTYPE: desc.Element.Type.VARTYPE,
+			Kind: desc.VariableKind,
+			Flags: desc.Flags,
+		}
+		if desc.VariableKind == 2 {
+			if desc.Value == 0 {
+				syscall.SyscallN(releaseVarDesc, pointer, descPointer)
+				return nil, fmt.Errorf("VARDESC %d is constant but has nil VARIANT pointer", index)
+			}
+			raw := *(*nativeAutomationVariantLayout)(unsafe.Pointer(desc.Value))
+			decoded, decodeErr := nativeAutomationVariantDefault(raw)
+			if decodeErr != nil {
+				syscall.SyscallN(releaseVarDesc, pointer, descPointer)
+				return nil, fmt.Errorf("VARDESC %d constant: %w", index, decodeErr)
+			}
+			entry.HasValue = true
+			entry.Value = &decoded
+		}
+		var names [1]uintptr
+		var namesReturned uint32
+		hr, _, _ = syscall.SyscallN(getNames, pointer, uintptr(uint32(desc.MemberID)),
+			uintptr(unsafe.Pointer(&names[0])), uintptr(1), uintptr(unsafe.Pointer(&namesReturned)))
+		if int32(hr) >= 0 && namesReturned > 0 { entry.Name = nativeAutomationCopyBSTR(names[0]) }
+		nativeAutomationFreeBSTR(names[0])
+		var memberName, help, helpFile uintptr
+		var helpContext uint32
+		hr, _, _ = syscall.SyscallN(getDocumentation, pointer, uintptr(uint32(desc.MemberID)),
+			uintptr(unsafe.Pointer(&memberName)), uintptr(unsafe.Pointer(&help)),
+			uintptr(unsafe.Pointer(&helpContext)), uintptr(unsafe.Pointer(&helpFile)))
+		if int32(hr) >= 0 {
+			if entry.Name == "" { entry.Name = nativeAutomationCopyBSTR(memberName) }
+			entry.HelpString = nativeAutomationCopyBSTR(help)
+		}
+		if entry.Name == "" { entry.Name = fmt.Sprintf("variable_%d", desc.MemberID) }
+		nativeAutomationFreeBSTR(memberName)
+		nativeAutomationFreeBSTR(help)
+		nativeAutomationFreeBSTR(helpFile)
+		syscall.SyscallN(releaseVarDesc, pointer, descPointer)
+		result = append(result, entry)
+	}
+	runtime.KeepAlive(info)
+	return result, nil
+}
+
+// PortableVariables adapts copied VARDESC metadata to typelib.Variable.
+func (info *NativeAutomationTypeInfo) PortableVariables() ([]typelib.Variable, error) {
+	values, err := info.Variables()
+	if err != nil { return nil, err }
+	result := make([]typelib.Variable, len(values))
+	for i, value := range values { result[i] = nativeAutomationVariable(value) }
+	return result, nil
+}
+
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
 	mu sync.Mutex
