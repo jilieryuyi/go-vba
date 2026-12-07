@@ -14,6 +14,7 @@ import (
 var (
 	nativeCOMCoMarshalInterThreadInterfaceInStream = nativeCOMOle32.NewProc("CoMarshalInterThreadInterfaceInStream")
 	nativeCOMCoGetInterfaceAndReleaseStream = nativeCOMOle32.NewProc("CoGetInterfaceAndReleaseStream")
+	nativeCOMCoReleaseMarshalData = nativeCOMOle32.NewProc("CoReleaseMarshalData")
 )
 
 var (
@@ -23,6 +24,10 @@ var (
 	}
 	nativeCOMUnmarshalCall = func(stream, iid, resultOut uintptr) uintptr {
 		hr, _, _ := syscall.SyscallN(nativeCOMCoGetInterfaceAndReleaseStream.Addr(), stream, iid, resultOut)
+		return hr
+	}
+	nativeCOMReleaseMarshalDataCall = func(stream uintptr) uintptr {
+		hr, _, _ := syscall.SyscallN(nativeCOMCoReleaseMarshalData.Addr(), stream)
 		return hr
 	}
 )
@@ -41,6 +46,8 @@ type NativeAutomationMarshaledInterface struct {
 	iid NativeAutomationInterfaceID
 	consumed bool
 	closed bool
+	closing bool
+	marshalDataReleased bool
 }
 
 // MarshalDispatchReference marshals a separately AddRef'd IDispatch pointer
@@ -220,6 +227,7 @@ func consumeNativeAutomationMarshaledInterface(lease *NativeAutomationMarshaledI
 	if lease == nil { return 0, errors.New("nil marshaled COM interface lease") }
 	lease.mu.Lock()
 	if lease.consumed { lease.mu.Unlock(); return 0, ErrNativeAutomationMarshaledInterfaceConsumed }
+	if lease.closing { lease.mu.Unlock(); return 0, errors.New("marshaled COM interface close is in progress") }
 	if lease.closed || lease.stream == 0 { lease.mu.Unlock(); return 0, ErrNativeAutomationMarshaledInterfaceClosed }
 	stream := lease.stream
 	lease.stream = 0
@@ -240,9 +248,9 @@ func consumeNativeAutomationMarshaledInterface(lease *NativeAutomationMarshaledI
 	return result, nil
 }
 
-// Close releases an unconsumed marshaling stream. Call it from the apartment
-// context that owns the stream if the lease is abandoned before unmarshaling.
-// After unmarshal, the lease is consumed and Close is a no-op.
+// Close releases marshal data and the stream for an unconsumed lease.
+// It must run in the source apartment. Prefer CloseMarshaledInterface so the
+// owning executor enforces that apartment affinity.
 func (lease *NativeAutomationMarshaledInterface) Close() error {
 	if lease == nil { return nil }
 	lease.mu.Lock()
@@ -251,13 +259,37 @@ func (lease *NativeAutomationMarshaledInterface) Close() error {
 		lease.mu.Unlock()
 		return nil
 	}
+	if lease.closing {
+		lease.mu.Unlock()
+		return errors.New("marshaled COM interface close is already in progress")
+	}
+	lease.closing = true
 	stream := lease.stream
-	lease.stream = 0
-	lease.closed = true
+	marshalDataReleased := lease.marshalDataReleased
 	lease.mu.Unlock()
-	err := releaseNativeAutomationInterface(stream)
+
+	if !marshalDataReleased {
+		hr := nativeCOMReleaseMarshalDataCall(stream)
+		if int32(uint32(hr)) < 0 {
+			lease.mu.Lock()
+			lease.closing = false
+			lease.mu.Unlock()
+			return fmt.Errorf("CoReleaseMarshalData failed: HRESULT %#x", uint32(hr))
+		}
+		lease.mu.Lock()
+		lease.marshalDataReleased = true
+		lease.mu.Unlock()
+	}
+	releaseErr := releaseNativeAutomationInterface(stream)
+	lease.mu.Lock()
+	if releaseErr == nil {
+		lease.stream = 0
+		lease.closed = true
+	}
+	lease.closing = false
+	lease.mu.Unlock()
 	runtime.KeepAlive(lease)
-	return err
+	return releaseErr
 }
 
 // Consumed reports whether the one-shot stream has been passed to COM for
