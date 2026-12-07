@@ -18,6 +18,7 @@ EvaluationContext already owns retryable cleanup registries for Host leases, tem
 ## Regression coverage
 
 - Root package: successful transfer, manual retry rejection after transfer, repeated owner callback idempotency, preservation of the original Close error, and failed-transfer caller retry.
+- Cross-package integration: a real `internal/interpreter.EvaluationContext` adopts the typed error returned by `HostArgumentTransactionOperationRequest.Begin`, retries the adapter Close during teardown, and does not close the handle again on repeated context Close.
 - Interpreter package: Close retries a failed transaction cleanup; a closed context rejects late adoption; a context left in retryable teardown can accept another cleanup obligation and discharge both on the next Close.
 
 ## Ordering and ownership contract
@@ -32,6 +33,7 @@ The files and targeted tests are committed, but this session did not execute loc
 
 ## Commits
 
+- Real EvaluationContext integration regression: `fb1b488`
 - Context cleanup registry: `d034aa4`, `aa3487a`
 - Transaction error transfer API: `fbdaf02`
 - Root transfer tests: `4624bf8`
