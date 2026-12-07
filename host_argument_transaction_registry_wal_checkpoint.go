@@ -274,12 +274,12 @@ func validateUniqueWALSnapshotJSONKeys(data []byte) error {
 }
 
 func scanWALSnapshotJSONValue(decoder *json.Decoder, token json.Token, depth int) error {
-	if depth > hostArgumentTransactionRegistryWALJSONMaxDepth {
-		return fmt.Errorf("WAL JSON nesting exceeds maximum depth %d", hostArgumentTransactionRegistryWALJSONMaxDepth)
-	}
 	delimiter, ok := token.(json.Delim)
 	if !ok {
 		return nil
+	}
+	if depth > hostArgumentTransactionRegistryWALJSONMaxDepth {
+		return fmt.Errorf("WAL JSON nesting exceeds maximum depth %d", hostArgumentTransactionRegistryWALJSONMaxDepth)
 	}
 	switch delimiter {
 	case '{':
