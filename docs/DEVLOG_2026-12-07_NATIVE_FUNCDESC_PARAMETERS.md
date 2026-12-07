@@ -36,3 +36,9 @@ Windows/amd64 ABI and scalar conversion tests were added. CI execution is requir
 The initial reader now also exposes `FunctionMembers()`, which adapts copied native function metadata into the repository's existing `typelib.Member` and `typelib.Parameter` types. The mapping preserves DISPID, invocation form, calling-convention code, function flags, optional-parameter count, vtable offset where applicable, parameter directions/flags, by-reference status, LCID/retval markers and copied default values.
 
 The mapping was extracted into a pure helper and covered by a focused test for method/property-get, hidden flags, stdcall metadata, optional defaults and retval/out parameters. This makes the model conversion testable without constructing a live COM object.
+
+## Implemented-interface relationships
+
+The native reader now also enumerates implemented-type relationships through ITypeInfo.GetRefTypeOfImplType, GetImplTypeFlags and GetRefTypeInfo. Each referenced ITypeInfo is independently released after its metadata has been copied. A portable adapter maps FDEFAULT, FSOURCE, FRESTRICTED and FDEFAULTVTABLE into the existing typelib.ImplementedInterface model, allowing a later CoClass import pass to feed the existing event-source interface resolver.
+
+The flag mapping is covered by a platform-independent helper test. Live COM reference resolution still requires Windows integration coverage.
