@@ -214,3 +214,22 @@ func TestNestedForEachMissingNextPreservesOuterWend(t *testing.T) {
 		t.Fatalf("recovered spans: inner=%+v outer=%+v", inner.GetSpan(), outer.GetSpan())
 	}
 }
+
+func TestMissingEndIfPreservesEnclosingWend(t *testing.T) {
+	source := "While outerReady\n    If innerReady Then\n        value = 1\nWend"
+	statements, diagnosticCount := parseWhileSource(t, source)
+	if diagnosticCount == 0 || len(statements) != 1 {
+		t.Fatalf("statements=%#v diagnostics=%d, want recovered outer While and missing End If diagnostic", statements, diagnosticCount)
+	}
+	outer, ok := statements[0].(*ast.WhileStatement)
+	if !ok || len(outer.Body) != 1 {
+		t.Fatalf("outer statement = %#v", statements[0])
+	}
+	inner, ok := outer.Body[0].(*ast.IfStatement)
+	if !ok || len(inner.Branches) != 1 || len(inner.Branches[0].Body) != 1 {
+		t.Fatalf("nested statement = %#v, want recovered If AST", outer.Body[0])
+	}
+	if inner.GetSpan().End.Line != 3 || outer.GetSpan().End.Line != 4 {
+		t.Fatalf("recovered spans: If=%+v While=%+v", inner.GetSpan(), outer.GetSpan())
+	}
+}
