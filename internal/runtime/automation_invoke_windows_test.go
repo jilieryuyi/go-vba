@@ -579,6 +579,9 @@ func TestInvokeNativeAutomationDispatchMapsEXCEPINFOAndRawArgumentIndex(t *testi
 	if detailed.ByRef.Outcome != NativeAutomationByRefSyncComplete || !detailed.ByRef.Complete {
 		t.Fatalf("detailed ByRef status = %+v", detailed.ByRef)
 	}
+	if detailed.Resources.CloseRequested || detailed.Resources.OwnedResources == 0 || detailed.Resources.CleanupComplete {
+		t.Fatalf("detailed resource ownership snapshot = %+v", detailed.Resources)
+	}
 	var automationError *AutomationExceptionError
 	if !errors.As(invokeErr, &automationError) { t.Fatalf("error chain does not expose AutomationExceptionError: %v", invokeErr) }
 	if automationError.Info.InvokeHRESULT != int32(uint32(0x80020005)) { t.Fatalf("Invoke HRESULT=%#x", uint32(automationError.Info.InvokeHRESULT)) }
