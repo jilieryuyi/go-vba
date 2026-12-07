@@ -54,6 +54,10 @@ func (o *classInstance) SubscribeEvent(eventName string, handler func([]runtime.
 	}
 	key := normalizeIdentifier(event.Name)
 	o.eventMu.Lock()
+	if o.eventClosed || o.listeners == nil {
+		o.eventMu.Unlock()
+		return nil, ErrObjectDisposed
+	}
 	o.nextListener++
 	id := o.nextListener
 	if o.listeners[key] == nil {
