@@ -14847,3 +14847,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Removed the redundant `continuation_lifecycle_test.go`, which declared the same test name and would cause a Go test-package redeclaration error.
 - The canonical existing test remains unchanged. Commit: `4e4746af`.
 - The earlier CI failure is consistent with this compile-time collision, but the run exposed no step logs, so the precise failure cause is not confirmed from CI output. A fresh run for the corrective commit is required.
+
+
+## 2026-12-07 continuation — duplicate test correction and nil receiver coverage
+
+- Removed the redundant `internal/interpreter/continuation_lifecycle_test.go`; the repository already had a more complete `TestResumeContinuationErrorCloneOwnsRecoverySnapshots` in `resume_state_clone_test.go`. Keeping both declarations would fail compilation.
+- Added `TestResumeContinuationErrorNilReceiverIsSafe` to the existing canonical test file. It covers nil-receiver Clone, Error, and Unwrap behavior.
+- Commits: `4e4746af` (remove duplicate file), `8c88b37b` (nil receiver regression test), `59ce64e1` (status update).
+- CI run `47749485538` for the latest test commit completed as failure, but both jobs returned `steps: null` and no downloadable diagnostic artifacts. This is not enough evidence to attribute the failure to source code or to claim a pass. A runner/diagnostics issue remains unresolved.
