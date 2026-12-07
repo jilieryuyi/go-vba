@@ -1009,3 +1009,55 @@ func TestNativeAutomationInvokeStatusSeparatesHRESULTFromByRefSync(t *testing.T)
 		t.Fatalf("successful HRESULT status = %+v", status)
 	}
 }
+
+func TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics(t *testing.T) {
+	originalInvoke := nativeAutomationInvokeSyscallN
+	defer func() { nativeAutomationInvokeSyscallN = originalInvoke }()
+
+	panicCause := errors.New("synthetic native Invoke panic")
+	nativeAutomationInvokeSyscallN = func(_ uintptr, _ ...uintptr) (uintptr, uintptr, syscall.Errno) {
+		panic(panicCause)
+	}
+
+	var vtable [7]uintptr
+	vtable[6] = 0x1234
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	dispatch := uintptr(unsafe.Pointer(&dispatchObject[0]))
+
+	var scope AutomationResourceScope
+	func() {
+		defer func() {
+			recovered := recover()
+			if !errors.Is(asError(recovered), panicCause) {
+				t.Fatalf("Invoke panic = %#v, want panic cause %v", recovered, panicCause)
+			}
+		}()
+		_, _ = InvokeNativeAutomationDispatch(dispatch, AutomationInvokeCall{
+			DISPID: 7,
+			Flags:  AutomationDispatchMethod,
+		}, &scope)
+	}()
+
+	status := scope.Status()
+	if status.ActiveUses != 0 {
+		t.Fatalf("scope ActiveUses after panic = %d, want 0", status.ActiveUses)
+	}
+	if !status.CloseRequested && status.CleanupComplete {
+		t.Fatalf("scope reported impossible cleanup state after panic: %+v", status)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("scope cleanup after Invoke panic: %v", err)
+	}
+	status = scope.Status()
+	if !status.CleanupComplete {
+		t.Fatalf("scope cleanup incomplete after panic: %+v", status)
+	}
+}
+
+func asError(value any) error {
+	if err, ok := value.(error); ok {
+		return err
+	}
+	return nil
+}
+
