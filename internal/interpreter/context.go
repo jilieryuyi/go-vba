@@ -4692,7 +4692,7 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 // semantics; scalar and Variant values use ordinary Let assignment.
 func (c *EvaluationContext) assignForEachValue(name string, value runtime.Variant) error {
 	kind := ast.LetAssignment
-	if value.Kind() == runtime.ObjectKind {
+	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
 		kind = ast.SetAssignment
 	}
 	return c.assign(name, value, kind)
