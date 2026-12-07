@@ -4,6 +4,7 @@ package runtime
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -1203,4 +1204,75 @@ func TestBuildNativeDISPPARAMSUnknownAliasRetriesPendingReleaseAfterWritebackFai
 		t.Fatalf("Release calls after retry=%d, want 3 (cell clone, failed pending wrapper, retry)", releases)
 	}
 	if addRefs != 1 { t.Fatalf("AddRef calls=%d, want 1", addRefs) }
+}
+
+
+type panickingNativeDispatchByRefTestReference struct {
+	*nativeDispatchByRefTestReference
+	panicRead  bool
+	panicWrite bool
+}
+
+func (reference *panickingNativeDispatchByRefTestReference) Read() (Variant, error) {
+	if reference.panicRead {
+		panic(errors.New("native ByRef read callback exploded"))
+	}
+	return reference.nativeDispatchByRefTestReference.Read()
+}
+
+func (reference *panickingNativeDispatchByRefTestReference) Write(value Variant) error {
+	if reference.panicWrite {
+		panic(errors.New("native ByRef writeback callback exploded"))
+	}
+	return reference.nativeDispatchByRefTestReference.Write(value)
+}
+
+func TestBuildNativeDISPPARAMSContainsCallerReadPanic(t *testing.T) {
+	reference := &panickingNativeDispatchByRefTestReference{
+		nativeDispatchByRefTestReference: &nativeDispatchByRefTestReference{value: Long(1)},
+		panicRead: true,
+	}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "value", Value: Long(1), ByReference: true,
+			Reference: reference, AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	_, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference.Read" {
+		t.Fatalf("BuildNativeAutomationDispatchParameters error = %T %v, want contained caller Read panic", err, err)
+	}
+}
+
+func TestNativeDISPPARAMSContainsCallerWritebackPanic(t *testing.T) {
+	reference := &panickingNativeDispatchByRefTestReference{
+		nativeDispatchByRefTestReference: &nativeDispatchByRefTestReference{value: Long(1)},
+		panicWrite: true,
+	}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "value", Value: Long(1), ByReference: true,
+			Reference: reference, AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[0].unionBytes()))
+	cell := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "updated"}, cell); err != nil {
+		t.Fatal(err)
+	}
+	err = native.SyncByReferences()
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference.Write" {
+		t.Fatalf("SyncByReferences error = %T %v, want contained caller Write panic", err, err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
 }
