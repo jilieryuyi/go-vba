@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — typed-nil Automation event identities
+
+- Hardened `automationEventReferenceKeyFor`: a stable identity stored in an interface is now rejected when its dynamic value is nil (including typed-nil pointers and unsafe pointers). The code falls back to the comparable reference handle rather than merging unrelated host locations.
+- Added `TestAutomationEventReferenceKeyRejectsTypedNilStableIdentity`, covering distinct reference handles that return the same typed-nil identity.
+- Related prior fix: staged event alias identities no longer derive from formatting adapter-owned identity values; regression coverage proves custom `fmt.Formatter` collisions cannot merge distinct locations.
+- Commits: typed-nil runtime guard `8b3a8e39`, test `efb4d786`, unsafe-pointer extension `094608c7`, devlog `6bd43bd2`, README index `3e772b8d`.
+- Verification remains pending: no local Go commands were run and no successful Actions job has been confirmed. Do not report gofmt, tests, race, vet, or Windows Automation as passed.
+- Next: validate identity semantics with focused tests, then inspect Automation event write-back under duplicate aliases and failure/rollback paths.
+
+---
+
 ## CI follow-up — For Each assignment suite remains unverified
 
 - Latest run `47741064727` failed both Linux and Windows jobs before steps/logs were created (`steps: null`, `logs_url: null`). No compile or test command ran; this is not evidence of a code failure or success.
