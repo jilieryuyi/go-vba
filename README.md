@@ -59,6 +59,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | Document | Purpose |
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
+| [EXCEPINFO allocation boundaries](docs/DEVLOG_2026-12-07_EXCEPINFO_ALLOCATION_BOUNDARIES.md) | Exercise rollback when each staged COM error BSTR allocation fails |
 | [Atomic EXCEPINFO BSTR rollback](docs/DEVLOG_2026-12-07_EXCEPINFO_ATOMIC_BSTR_ROLLBACK.md) | Stage COM error BSTRs atomically and release partial allocations on failure |
 | [Typed COM event exception metadata](docs/DEVLOG_2026-12-07_TYPED_EVENT_EXCEPTION_METADATA.md) | Verify WCode, SCODE, HelpContext and COM-owned Description/Source/HelpFile BSTRs |
 | [EXCEPINFO BSTR ownership regression](docs/DEVLOG_2026-12-07_EXCEPINFO_BSTR_OWNERSHIP_TEST.md) | Verify callback error descriptions are transferred as COM-owned EXCEPINFO BSTRs and released by the caller |
