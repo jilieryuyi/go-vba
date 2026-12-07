@@ -45,3 +45,8 @@ CI validation is pending; this commit must be tested on allocated Linux and Wind
 
 
 Follow-up refinement: deferred Close requests are recorded only while `RetryPendingCleanup` is operating on an otherwise-active owner. Re-entrant Close during an already-started Close remains a no-op, preventing accidental immediate retries of failed Release callbacks and preserving explicit retry semantics.
+
+
+### Owned reference Write/Close race — 2026-12-07
+
+Updated `AutomationOwnedReferenceCell.Write` so a failed Release of the superseded owner, arriving after concurrent Close has already drained pending cleanup, triggers another serialized cleanup drain. Added a deterministic blocked-callback regression test asserting the old owner is retried and no pending cleanup remains. The first Release failure is still returned to the Write caller, preserving accurate error reporting.
