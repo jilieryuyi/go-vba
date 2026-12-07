@@ -43,6 +43,11 @@ func TestAutomationOwnedReferenceRetryCleanupStatusReportsActivePass(t *testing.
 		t.Fatal("Commit did not enter the old owner's Release callback")
 	}
 
+	state, cleanupComplete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionCommitted || cleanupComplete {
+		t.Fatalf("lifecycle during Commit Release = (%s, %v), want (committed, false)", state, cleanupComplete)
+	}
+
 	complete, retryErr := tx.RetryCleanupStatus()
 	if retryErr != nil {
 		t.Fatalf("RetryCleanupStatus during active callback: %v", retryErr)
