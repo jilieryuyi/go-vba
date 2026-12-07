@@ -78,23 +78,44 @@ func (call NativeAutomationEventCall) AutomationArguments(parameters []NativeAut
 	if len(call.Arguments) > len(parameters) {
 		return nil, fmt.Errorf("event DISPID %d supplied %d arguments, metadata declares %d", call.DISPID, len(call.Arguments), len(parameters))
 	}
-	result := make([]AutomationEventArgument, len(call.Arguments))
-	for i, argument := range call.Arguments {
-		metadata := parameters[i]
+	result := make([]AutomationEventArgument, len(parameters))
+	for i, metadata := range parameters {
 		direction := metadata.Direction
-		if direction == "" {
-			if argument.ByReference { direction = "inout" } else { direction = "in" }
+		if direction == "" { direction = "in" }
+		if i < len(call.Arguments) {
+			argument := call.Arguments[i]
+			if metadata.Direction == "" && argument.ByReference { direction = "inout" }
+			result[i] = AutomationEventArgument{
+				Name: metadata.Name,
+				Value: argument.Value.Clone(),
+				ByReference: argument.ByReference,
+				Direction: direction,
+				Optional: metadata.Optional,
+				ParameterType: metadata.ParameterType,
+				HasDefault: metadata.HasDefault,
+				Default: metadata.Default.Clone(),
+				Reference: argument.Reference,
+			}
+			continue
+		}
+		if !metadata.Optional {
+			return nil, fmt.Errorf("event DISPID %d omitted required parameter %q at index %d", call.DISPID, metadata.Name, i)
+		}
+		value := Missing()
+		missing := true
+		if metadata.HasDefault {
+			value = metadata.Default.Clone()
+			missing = false
 		}
 		result[i] = AutomationEventArgument{
 			Name: metadata.Name,
-			Value: argument.Value.Clone(),
-			ByReference: argument.ByReference,
+			Value: value,
+			Missing: missing,
 			Direction: direction,
-			Optional: metadata.Optional,
+			Optional: true,
 			ParameterType: metadata.ParameterType,
 			HasDefault: metadata.HasDefault,
 			Default: metadata.Default.Clone(),
-			Reference: argument.Reference,
 		}
 	}
 	return result, nil
