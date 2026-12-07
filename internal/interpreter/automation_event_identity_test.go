@@ -243,6 +243,7 @@ type automationEventSharedStorage struct {
 	reads int
 	writes int
 	writeValues []int64
+	failNextWrite bool
 }
 
 type automationEventSharedReference struct {
@@ -260,6 +261,10 @@ func (r *automationEventSharedReference) Write(value runtime.Variant) error {
 	r.storage.writes++
 	r.storage.writeValues = append(r.storage.writeValues, number)
 	r.storage.value = value.Clone()
+	if r.storage.failNextWrite {
+		r.storage.failNextWrite = false
+		return fmt.Errorf("simulated partial write failure")
+	}
 	return nil
 }
 
@@ -295,5 +300,44 @@ func TestAutomationEventWriteBackCommitsAliasedWrappersOnce(t *testing.T) {
 	}
 	if len(storage.writeValues) != 1 || storage.writeValues[0] != 20 {
 		t.Fatalf("write values = %v; want [20]", storage.writeValues)
+	}
+}
+
+
+func TestAutomationEventWriteBackRollsBackAliasedWrappersOnce(t *testing.T) {
+	storage := &automationEventSharedStorage{value: runtime.Long(5), failNextWrite: true}
+	first := &automationEventSharedReference{identity: "same-location", storage: storage}
+	second := &automationEventSharedReference{identity: "same-location", storage: storage}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{Name: "first", Value: runtime.Long(5), ByReference: true, Direction: "inout", Reference: first},
+		{Name: "second", Value: runtime.Long(5), ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{{Value: runtime.Long(10)}, {Value: runtime.Long(20)}}
+
+	err := writeBackAutomationEventArguments("Source", "Changed", parameters, source, updated)
+	if err == nil {
+		t.Fatal("expected partial write failure")
+	}
+	if storage.reads != 1 {
+		t.Fatalf("shared location was snapshotted %d times; want 1", storage.reads)
+	}
+	if storage.writes != 2 {
+		t.Fatalf("shared location received %d writes; want failed update plus one rollback", storage.writes)
+	}
+	if got, _ := storage.value.Int64(); got != 5 {
+		t.Fatalf("shared location = %d after rollback; want 5", got)
+	}
+	want := []int64{20, 5}
+	if len(storage.writeValues) != len(want) {
+		t.Fatalf("write values = %v; want %v", storage.writeValues, want)
+	}
+	for i := range want {
+		if storage.writeValues[i] != want[i] {
+			t.Fatalf("write values = %v; want %v", storage.writeValues, want)
+		}
 	}
 }
