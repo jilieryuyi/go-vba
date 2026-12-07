@@ -5124,7 +5124,8 @@ Acceptance: rollback order is the exact reverse of successful/partial lease acqu
 - [x] Add an outer UDT containing multiple Array elements, each holding a nested UDT with independently acquired object-reference leases.
 - [x] Inject a retain panic in a later Array branch after earlier branches acquired leases; assert the subsequent Array element is not visited.
 - [x] Assert global reverse-acquisition rollback order across outer UDT and Array elements, retained cleanup obligations, original panic discoverability, retry order, and idempotence.
-- [ ] Extend to multiple nested arrays and mixed error/panic failures in separate branches; execute focused tests, full suite, race detector, vet, and Windows Automation on a functioning runner.
+- [x] Add a multi-level nested Array → Array → UDT regression combining a partial lease-plus-error with a later Retain panic; assert reverse-order rollback, pending cleanup retry, and idempotence.
+- [ ] Extend to mixed error/panic failures in separate sibling branches; execute focused tests, full suite, race detector, vet, and Windows Automation on a functioning runner.
 
 Acceptance: resource rollback is globally LIFO across all visited nested branches; later branches are not evaluated after a panic; every acquired lease remains represented by either successful cleanup or a retryable pending obligation.
 
