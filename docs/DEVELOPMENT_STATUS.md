@@ -16192,3 +16192,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/interpreter/argument_binding_plan_test.go`, `internal/interpreter/argument_binding_integration_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_BYVAL_ARRAY_PREFLIGHT_PARITY.md`.
 - Verification remains pending; current Actions failures occur before runner allocation.
+
+## 2026-12-08 continuation — Optional placeholder defaults
+
+- [x] Distinguish an omitted argument placeholder from a runtime Missing value.
+- [x] Route omitted slots through the declaration-default binder.
+- [x] Preserve Missing for Optional Variant parameters without defaults.
+- [x] Cover typed Optional defaults, middle positional omission, and Variant Missing behavior.
+- [ ] Run focused interpreter tests and full Go/Windows Automation CI on an available runner.
+- Implementation: `internal/interpreter/argument_binding_plan.go`, `internal/interpreter/argument_binding_execute.go`.
+- Tests: `internal/interpreter/argument_binding_plan_test.go`, `internal/interpreter/module_optional_default_integration_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_PLACEHOLDER_DEFAULTS.md`.
+- Verification remains pending until GitHub Actions obtains a runner and executes test steps.
