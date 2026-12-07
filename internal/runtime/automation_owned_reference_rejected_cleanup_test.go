@@ -1195,3 +1195,69 @@ func TestAutomationOwnedReferenceCellWriteCanReenterDuringRelease(t *testing.T) 
 	if !resource.isDone() { t.Fatal("reentrant Release resource was not discharged") }
 	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceCellsCrossCloseReentryCompletes(t *testing.T) {
+	cellA, err := NewAutomationOwnedReferenceCell("com/cell/cross-a", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+	cellB, err := NewAutomationOwnedReferenceCell("com/cell/cross-b", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(2),
+	})
+	if err != nil { t.Fatal(err) }
+
+	callsA, callsB := 0, 0
+	scopeA := &AutomationResourceScope{}
+	resourceA, err := scopeA.Own(func() error {
+		callsA++
+		return cellB.Close()
+	})
+	if err != nil { t.Fatal(err) }
+	scopeB := &AutomationResourceScope{}
+	resourceB, err := scopeB.Own(func() error {
+		callsB++
+		return cellA.Close()
+	})
+	if err != nil { t.Fatal(err) }
+	ownerA := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(3)},
+		cleanup: scopeA,
+		resources: []*AutomationResource{resourceA},
+	}
+	ownerB := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(4)},
+		cleanup: scopeB,
+		resources: []*AutomationResource{resourceB},
+	}
+	cellA.mu.Lock()
+	cellA.pending = append(cellA.pending, ownerA)
+	cellA.mu.Unlock()
+	cellB.mu.Lock()
+	cellB.pending = append(cellB.pending, ownerB)
+	cellB.mu.Unlock()
+
+	done := make(chan error, 1)
+	go func() { done <- cellA.RetryCleanup() }()
+	select {
+	case retryErr := <-done:
+		if retryErr != nil { t.Fatalf("cell A RetryCleanup: %v", retryErr) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("cross-cell Release callbacks deadlocked")
+	}
+	for name, cell := range map[string]*AutomationOwnedReferenceCell{"A": cellA, "B": cellB} {
+		cell.mu.Lock()
+		closed := cell.closed
+		current := cell.owner
+		pending := len(cell.pending)
+		scopes := len(cell.pendingCleanup)
+		cell.mu.Unlock()
+		if !closed || current != nil || pending != 0 || scopes != 0 {
+			t.Fatalf("cell %s state: closed=%v owner=%v pending=%d scopes=%d", name, closed, current != nil, pending, scopes)
+		}
+	}
+	if callsA != 1 || callsB != 1 { t.Fatalf("Release callbacks A=%d B=%d, want 1 each", callsA, callsB) }
+	if !resourceA.isDone() || !resourceB.isDone() { t.Fatal("cross-cell resources were not discharged") }
+	if err := cellA.Close(); err != nil { t.Fatalf("idempotent close A: %v", err) }
+	if err := cellB.Close(); err != nil { t.Fatalf("idempotent close B: %v", err) }
+}
