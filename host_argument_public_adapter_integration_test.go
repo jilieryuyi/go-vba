@@ -26,6 +26,14 @@ type publicAliasCoordinator struct {
 }
 
 func (c *publicAliasCoordinator) Identity() string { return "public-alias-coordinator" }
+func (c *publicAliasCoordinator) ResolveHostArgumentTransaction(_ context.Context, _ string, operationID govba.HostArgumentTransactionOperationID, fingerprint string) (govba.HostArgumentTransactionResolution, error) {
+	return govba.HostArgumentTransactionResolution{
+		State: govba.HostArgumentTransactionResolutionUnknown,
+		OperationID: operationID,
+		Fingerprint: fingerprint,
+	}, nil
+}
+
 
 func (c *publicAliasCoordinator) BeginOperation(ctx context.Context, domain string, operation govba.HostArgumentTransactionOperation, locations []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
 	c.operationBeginCount++
