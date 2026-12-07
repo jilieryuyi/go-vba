@@ -162,6 +162,7 @@ type EvaluationContext struct {
 	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
 	pendingLValueCleanup     []runtime.Variant
 	pendingHostLeaseCleanup  []func() error
+	pendingEnumeratorCleanup []func() error
 	pendingTransactionCleanup []func() error
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
@@ -4716,7 +4717,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			return
 		}
 		cleanupRegistered = true
-		c.retainPendingHostLeaseCleanup(func() error {
+		c.retainPendingEnumeratorCleanup(func() error {
 			if closed {
 				return nil
 			}
