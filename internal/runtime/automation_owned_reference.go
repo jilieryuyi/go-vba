@@ -512,7 +512,19 @@ func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferen
 	value, err := owner.beginSnapshot()
 	tx.mu.Unlock()
 	if err != nil { return AutomationValue{}, err }
-	return owner.snapshotPinned(value)
+	snapshot, snapshotErr := owner.snapshotPinned(value)
+	if snapshotErr != nil {
+		// Rollback may have detached and closed this owner while the read's
+		// snapshot pin was active. If the final Release fails when that pin
+		// drains, the local Read frame is the last holder of the owner; retain
+		// it on the transaction so RetryCleanup can still reach the obligation.
+		tx.mu.Lock()
+		if tx.closed {
+			tx.mergePendingLocked([]*AutomationOwnedValue{owner})
+		}
+		tx.mu.Unlock()
+	}
+	return snapshot, snapshotErr
 }
 
 // Stage creates a private owned copy. Re-staging releases the previous staged
