@@ -323,7 +323,7 @@ func readNativeSafeArrayBounds(pointer uintptr) ([]ArrayBound, error) {
 	}); err != nil {
 		return nil, err
 	}
-	if dims == 0 || dims > uintptr(^uint(0)>>1) {
+	if dims == 0 || dims > uintptr(^uint16(0)) {
 		return nil, fmt.Errorf("SafeArrayGetDim returned invalid dimension count %d", dims)
 	}
 	bounds := make([]ArrayBound, int(dims))
