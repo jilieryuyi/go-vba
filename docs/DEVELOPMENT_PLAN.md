@@ -4868,3 +4868,14 @@ Acceptance: cleanup registered into an already-drained queue during teardown is 
 - [x] Reject recursive Close on the same Environment with ErrEnvironmentClosing while the outer teardown owns the resource walk.
 - [x] Add a regression where an owned host object's Close callback re-enters its Environment.Close; assert one Release, a deterministic sentinel error, and idempotent later Close.
 - [ ] Execute focused interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually execute steps.
+
+
+## 2026-12-07 continuation — Class reference lease concurrent Close
+
+- [x] Serialize each class-instance reference lease's Close attempt with an explicit in-progress state, without holding the lease mutex while executing Class_Terminate or field cleanup.
+- [x] Return a stable ErrClassInstanceReleaseInProgress sentinel to concurrent or reentrant Close callers.
+- [x] Preserve retry semantics after a failed dispose attempt and idempotence after successful release.
+- [x] Add a deterministic blocking-Release regression proving a second concurrent Close cannot enter disposal or release the same owned object twice.
+- [ ] Execute focused Interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually execute steps.
+
+Acceptance: one lease can have at most one active release/dispose attempt; a concurrent caller gets a discoverable sentinel; the reference decrement is committed at most once; failed disposal remains retryable.
