@@ -179,7 +179,7 @@ func nativeEventInvoke(this, dispid, iid, lcid, flags, params, result, exception
 	if state == nil || state.handler == nil { return nativeCOMEFail }
 	if iid != 0 {
 		requested := *(*nativeCOMGUID)(unsafe.Pointer(iid))
-		if requested != nativeCOMIIDUnknown { return nativeCOMENoInterface }
+		if requested != (nativeCOMGUID{}) { return nativeCOMENoInterface }
 	}
 	var call NativeAutomationEventCall
 	call.DISPID = int32(dispid)
