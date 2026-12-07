@@ -37,3 +37,10 @@ No local Go commands were run. No push workflow run or combined status was retur
 
 - Workflow run `47739698260` was created for the latest README push. Both Go 1.23 Linux and Windows jobs failed without job steps or downloadable logs (`steps: null`, `logs_url: null`). Re-running failed jobs (attempt 2) produced the same pre-step failure.
 - This provides no evidence that the Go code failed or passed; the new implementation and tests remain unverified until Actions jobs actually execute.
+
+## Follow-up source review
+
+- A second source pass found that the For Each control-variable assignment call had no implementation in the interpreter package. Added `assignForEachValue` to apply `SetAssignment` for object elements and `LetAssignment` for scalar/Variant values, delegating to the normal variable assignment path.
+- Corrected the new regression test to inspect the procedure-scoped `resumeState.handlerActive` field only; `EvaluationContext` has no top-level `handlerActive` field.
+- Follow-up runtime commit: `f15853c9fa54a062c21515fc6188dcc5128ff705`; test assertion correction: `2a438c9b35307ca5c1ae960eada4fc471821e11d`.
+- Latest Actions run `47740258501` again failed before steps/logs were available on both Linux and Windows jobs. No code-level test result is available.
