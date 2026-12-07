@@ -15591,3 +15591,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestCloneOwnedAutomationValueRetainsRollbackReleasePanicForRetry`: later clone panic plus earlier rollback Release panic; both causes remain discoverable; pending cleanup retries successfully and is idempotent.
 - Production commit: `863d1d81`; test commits: `14219c7d`, `404d4e1f`, `5462ce8b`, `e8ccd66c`.
 - No local Go toolchain execution. CI verification is pending; do not claim tests passed.
+
+
+## Cumulative progress snapshot — 2026-12-08 rollback Release panic batch
+
+- Development plan checklist: **1356 / 2192** completed (**61.86%**). This is checklist completion only, not VBA or Office compatibility.
+- This batch adds three completed checklist items for panic-safe rollback Release and regression coverage; execution/CI validation remains open.
+- GitHub Actions run `47865635972`: Go and Windows native Automation jobs both reported failure, but both expose `steps: null` and no job log URL. The run therefore does not establish whether source compilation or tests failed; local Go execution was not performed.
