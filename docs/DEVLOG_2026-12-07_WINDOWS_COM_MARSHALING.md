@@ -41,3 +41,11 @@ go vet ./...
 ```
 
 This is the first dispatch-interface transport path. General IID marshaling, event connection-point ownership, cancellation/timeouts, and end-to-end Office activation remain future work.
+
+## Follow-up: arbitrary IID transport
+
+The lease now stores the requested `NativeAutomationInterfaceID`, rather than assuming `IID_IDispatch`. Added `MarshalInterfaceReference` and `UnmarshalInterfaceReference` on both STA and MTA executors. Generic unmarshal adopts a `NativeAutomationInterfaceReference` preserving the IID. Dispatch-specific unmarshal rejects a lease carrying a different IID before consuming it.
+
+A regression test exercises a custom IID through MTA-to-STA transport and verifies that the exact IID reaches both COM marshaling calls and remains attached to the returned wrapper.
+
+Additional commits: generic IID retention `01568290`; arbitrary IID transport `b24188f4`; dispatch IID guard `84fe3eb2`; custom IID round-trip test `c522d6d3`.
