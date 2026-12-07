@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Provider panic-safe Automation conversion
+
+- Wrapped the full `AutomationValueToVariant` transaction in a panic boundary. Provider callback panics become `AutomationValueConversionPanicError`; every ByRef snapshot already registered in the temporary resource scope is rolled back before returning.
+- Added `TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots`. The second reference panics on its third read, after root validation and after the first ByRef snapshot has been acquired by conversion.
+- Commits: implementation `9fe0dd14`; regression `694a034b`; devlog update follows.
+- GitHub reported no workflow run or combined status for regression commit `694a034b`. Earlier related runs failed in Linux and Windows jobs but exposed no usable step logs. No local Go toolchain/test execution has been performed.
+- Next: inspect native Windows `VARIANT`/SAFEARRAY decode and encode paths for panic/error cleanup gaps; then obtain an actionable CI runner result before claiming this branch is verified.
+
+---
+
 ## CI diagnostic — 2026-12-08 nested ByRef conversion commits
 
 - GitHub Actions runs `47880302586` (test commit `423839d7`) and `47880342351` (devlog commit `fe76cd8f`) both report failure in Linux Go 1.23 and Windows native Automation jobs.
