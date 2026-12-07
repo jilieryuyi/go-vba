@@ -472,7 +472,7 @@ func SnapshotAutomationVariantResult(owner *AutomationOwnedValue) (Variant, erro
 	if err != nil { return Variant{}, err }
 	value, err := AutomationValueToVariant(snapshot)
 	if err != nil {
-		return Variant{}, errors.Join(err, owned.retainSnapshotCleanup(snapshot))
+		return Variant{}, errors.Join(err, owner.retainSnapshotCleanup(snapshot))
 	}
 	return value, nil
 }
