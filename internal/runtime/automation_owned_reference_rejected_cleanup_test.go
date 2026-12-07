@@ -539,3 +539,47 @@ func TestAutomationOwnedReferenceConcurrentRetryCleanupDoesNotDoubleRelease(t *t
 	if err := tx.Rollback(); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceTransactionRetryCleanupRetainsPanickingOwner(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-panic", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	panicCause := errors.New("native Release panic")
+	attempts := 0
+	scope := &AutomationResourceScope{}
+	resource, err := scope.Own(func() error {
+		attempts++
+		if attempts == 1 { panic(panicCause) }
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	owner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(99)},
+		cleanup: scope,
+		resources: []*AutomationResource{resource},
+	}
+	tx.pending = append(tx.pending, owner)
+
+	err = tx.RetryCleanup()
+	if !errors.Is(err, ErrAutomationResourceCleanupPanicked) {
+		t.Fatalf("first RetryCleanup error = %v, want cleanup panic classification", err)
+	}
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("first RetryCleanup error = %v, want original panic cause", err)
+	}
+	if len(tx.pending) != 1 || tx.pending[0] != owner {
+		t.Fatalf("pending after panic = %#v, want original owner retained", tx.pending)
+	}
+	if resource.isDone() { t.Fatal("resource marked done after Release panic") }
+	if attempts != 1 { t.Fatalf("Release attempts = %d, want 1", attempts) }
+
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after panic: %v", err) }
+	if len(tx.pending) != 0 { t.Fatalf("pending after successful retry = %d, want 0", len(tx.pending)) }
+	if !resource.isDone() { t.Fatal("resource not discharged after successful retry") }
+	if attempts != 2 { t.Fatalf("Release attempts after retry = %d, want 2", attempts) }
+	if err := tx.Rollback(); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
