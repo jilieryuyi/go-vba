@@ -15060,3 +15060,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The test checks reverse acquisition order, retry of Beta, and idempotent retry. This is a regression test of existing rollback safeguards; no production implementation change was needed in this pass.
 - Commit: `515e3b25`.
 - CI status: not yet observed for this commit; local test execution is unavailable, so no pass is claimed.
+
+
+## 2026-12-07 — Retain panic plus rollback Release panic
+
+- Added `internal/runtime/object_reference_transaction_retain_panic_test.go`.
+- `TestCloneOwnedObjectReferencesPreservesRetainPanicAndRollbackCleanup` acquires Alpha, then injects a panic from Beta's `RetainObjectReference`. Alpha's rollback Release also panics. The test verifies the original Retain panic remains discoverable with `errors.Is`, the joined panic exposes `PendingObjectReferenceCleanup` with `errors.As`, and the retained lease can be retried exactly once successfully.
+- Commit: `afbcd37a`.
+- This is regression coverage for existing panic-safe rollback behavior; no production code changed. CI and local execution are still unverified.
