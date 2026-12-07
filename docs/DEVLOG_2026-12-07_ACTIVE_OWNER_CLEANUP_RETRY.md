@@ -12,3 +12,12 @@ Validation: pending runner-backed Go, race, vet, and Windows Automation executio
 Added `TestAutomationOwnedReferenceCellRetryCleanupReentrantCloseDuringActiveOwnerRetry`. The nested snapshot rollback Release callback re-enters `cell.Close()` while the cell-level cleanup pass is already active. The regression asserts that the cell closes without deadlock, the rollback clone is released exactly once, the source owner is subsequently released exactly once, and a later retry is idempotent.
 
 Commit: `c4eb43a0`. Validation remains pending because recent GitHub Actions jobs have failed before runner allocation (`runner_id=0`, no job steps); no successful Go/race/vet/Windows result is claimed.
+
+
+## Cell cleanup completion status API
+
+Added `AutomationOwnedReferenceCell.RetryCleanupStatus() (complete bool, err error)`, matching the transaction cleanup-status contract. `RetryCleanup()` remains source-compatible and delegates to the status API. A concurrent/re-entrant pass now reports `complete=false` rather than returning a nil error that callers could mistake for a fully drained cell. Completion also checks the active owner's retained cleanup scopes and in-progress state; any cleanup error keeps the status incomplete for that pass.
+
+Regression: `TestAutomationOwnedReferenceCellRetryCleanupStatusReportsReentrantPassIncomplete` forces a nested clone rollback Release failure, retries it, and checks that a callback re-entering the status API sees an incomplete pass while the outer pass eventually reports complete. Commits: `b1674c0d` (API), `c9d214e0` (test), `8c5ef2f4` (conservative completion result).
+
+Validation: the latest test and API Actions runs failed before runner allocation (`runner_id=0`, zero steps). No Go test, race, vet, or Windows native test has been executed by those runs.
