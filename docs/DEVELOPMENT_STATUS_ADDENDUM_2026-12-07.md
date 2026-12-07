@@ -73,3 +73,10 @@ Added a regression test that rolls back a transaction, then attempts a two-cell 
 
 
 CI follow-up for the empty-batch terminal-state fix: Actions run `47756625202` created Linux and Windows jobs, but both completed before runner assignment (`runner_id=0`, `steps=[]`). No formatting, compilation, or tests executed. The implementation and regression remain unverified; this is an infrastructure startup failure, not a code-level test failure or pass.
+
+
+### StageBatch replacement cleanup failure regression — 2026-12-07
+
+Added `TestAutomationOwnedReferenceStageBatchReplacementCleanupFailureKeepsNewBatch`. It stages an object-bearing batch, replaces it with a scalar batch while the superseded object's Release fails, asserts the typed `AutomationOwnedReferenceStageCleanupError`, verifies both new staged values remain visible together, retries the retained cleanup, and commits the new batch. Test commit: `8d73af03`.
+
+CI run `47756914534` again failed before runner assignment on both Linux and Windows (`runner_id=0`, `steps=[]`). No Go formatting, compilation, or test execution occurred; this regression is committed but unverified.
