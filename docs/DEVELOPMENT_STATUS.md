@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — nested Exit For runtime regression coverage
+
+- Added interpreter-level tests proving `Exit For` exits only the innermost active loop for nested `For` / `For` and `For Each` / `For` combinations.
+- Assertions cover inner-body visit counts, outer-loop continuation/tail counts, and execution after the outer loop. No runtime implementation was changed in this increment.
+- Commits: `ba60d9c134a19330c3b1940cd1d1ee046fb9397d`, `d12c57c65cba79ce7f03041be6f64f9942c580a6`, `740e81b8dca4ad36d9c0a8692a96e63630a45efb`; devlog `334f332754b30e12199d1b2a172175fcd2454c21`.
+- CI workflow `.github/workflows/ci.yml` is active and defines Linux format/test/race/vet plus Windows native Automation test jobs. No run was returned for the new commits, so validation remains unverified.
+- Next: obtain actual runner results; extend nearest-loop targeting coverage to mixed three-level nesting and Exit Do crossing an inner For.
+
+---
+
 ## 2026-12-07 continuation — Next recovery separators and mixed nesting
 
 - Added parser regression cases for malformed multi-counter Next followed by a colon-separated statement and by a trailing comment.
