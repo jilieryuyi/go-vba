@@ -158,7 +158,15 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			} else {
 				descriptor, err = AutomationByRefValue(cell.(*AutomationReferenceCell), baseType)
 			}
-			if err != nil { return nil, fmt.Errorf("prepare ByRef argument %d: %w", i, err) }
+			if err != nil {
+				// The owned cell is not attached to a native argument yet, so
+				// no scope resource can close it if descriptor validation fails.
+				// Retire it here and preserve any failed COM releases for retry.
+				if ownedCell, ok := cell.(*AutomationOwnedReferenceCell); ok {
+					err = errors.Join(err, ownedCell.Close(), ownedCell.RetryCleanup())
+				}
+				return nil, fmt.Errorf("prepare ByRef argument %d: %w", i, err)
+			}
 			values[i] = AutomationValue{VARTYPE:AutomationVTEmpty}
 			native := nativeByCell[cell]
 			if native == nil {
