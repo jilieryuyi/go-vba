@@ -387,3 +387,57 @@ func TestAutomationOwnedReferenceStageConcurrentTerminalRejectsLateCandidate(t *
 		})
 	}
 }
+
+
+func TestAutomationOwnedReferenceCommitAndRollbackHaveSingleWinner(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/terminal-winner", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(19),
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+	if err := tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTI4, Value: int32(29)}); err != nil {
+		t.Fatal(err)
+	}
+
+	start := make(chan struct{})
+	results := make(chan struct {
+		name string
+		err error
+	}, 2)
+	go func() { <-start; results <- struct{name string; err error}{"commit", tx.Commit()} }()
+	go func() { <-start; results <- struct{name string; err error}{"rollback", tx.Rollback()} }()
+	close(start)
+
+	var commitWon, rollbackWon bool
+	for i := 0; i < 2; i++ {
+		select {
+		case result := <-results:
+			if result.err == nil {
+				switch result.name {
+				case "commit": commitWon = true
+				case "rollback": rollbackWon = true
+				}
+			} else if !strings.Contains(result.err.Error(), "transaction is closed") {
+				t.Fatalf("%s returned unexpected error: %v", result.name, result.err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("terminal operation did not finish")
+		}
+	}
+	if commitWon == rollbackWon {
+		t.Fatalf("terminal winners: Commit=%v Rollback=%v; want exactly one winner", commitWon, rollbackWon)
+	}
+
+	value, version, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	want := int32(19)
+	wantVersion := uint64(0)
+	if commitWon { want, wantVersion = 29, 1 }
+	if value.VARTYPE != AutomationVTI4 || value.Value != want || version != wantVersion {
+		t.Fatalf("cell after terminal race = (%#x, %#v), version %d; want VT_I4 %d, version %d", value.VARTYPE, value.Value, version, want, wantVersion)
+	}
+	if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup after terminal race: %v", err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
