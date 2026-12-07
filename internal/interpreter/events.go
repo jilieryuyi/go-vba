@@ -204,6 +204,9 @@ func (o *classInstance) rollbackWithEventsSubscriptions(key string, subscription
 		// bind or instance disposal can retry it; successful callbacks are
 		// deliberately not retained.
 		o.eventMu.Lock()
+		if o.withEventsUnsubs == nil {
+			o.withEventsUnsubs = make(map[string][]func())
+		}
 		o.withEventsUnsubs[key] = append(o.withEventsUnsubs[key], failed...)
 		o.eventMu.Unlock()
 	}
