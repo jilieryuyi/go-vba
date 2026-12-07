@@ -19,9 +19,20 @@ type publicAliasStore struct {
 	locations   []govba.HostArgumentLocation
 }
 
-type publicAliasCoordinator struct{ store *publicAliasStore }
+type publicAliasCoordinator struct {
+	store *publicAliasStore
+	operation govba.HostArgumentTransactionOperation
+	operationBeginCount int
+}
 
 func (c *publicAliasCoordinator) Identity() string { return "public-alias-coordinator" }
+
+func (c *publicAliasCoordinator) BeginOperation(ctx context.Context, domain string, operation govba.HostArgumentTransactionOperation, locations []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
+	c.operationBeginCount++
+	operation.Metadata = append([]byte(nil), operation.Metadata...)
+	c.operation = operation
+	return c.Begin(ctx, domain, locations)
+}
 
 func (c *publicAliasCoordinator) Begin(_ context.Context, domain string, locations []govba.HostArgumentLocation) (govba.HostArgumentTransaction, error) {
 	if domain != "document-1" {
@@ -107,3 +118,42 @@ End Sub`
 		t.Fatal("VBA updates were not staged")
 	}
 }
+
+func TestExternalSessionRecoverableInvocationPassesStableOperationEnvelope(t *testing.T) {
+	store := &publicAliasStore{value: govba.Long(8)}
+	coordinator := &publicAliasCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("sheet1!B4", "opaque-B4")
+	if err != nil { t.Fatal(err) }
+	session := govba.NewSession()
+	if err := session.RegisterModule("RecoverablePublic", `Public Sub AddOne(ByRef value As Long)
+    value = value + 1
+End Sub`); err != nil { t.Fatal(err) }
+	reference := &publicAliasReference{coordinator: coordinator, location: location}
+	metadata := []byte("request=payment-812;version=3")
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsOperationMetadataContext(
+		context.Background(), "payment-op-812", metadata, "RecoverablePublic", "AddOne",
+		[]govba.HostProcedureArgument{{Reference: reference, Value: govba.Empty()}},
+	)
+	if err != nil { t.Fatalf("recoverable invocation: %v", err) }
+	if coordinator.operationBeginCount != 1 || store.beginCount != 1 {
+		t.Fatalf("operation Begin / regular Begin = %d/%d, want 1/1", coordinator.operationBeginCount, store.beginCount)
+	}
+	operation := coordinator.operation
+	if operation.OperationID.String() != "payment-op-812" {
+		t.Fatalf("operation ID = %q", operation.OperationID)
+	}
+	if operation.OperationKind != "vba-procedure-call" || operation.ModuleName != "recoverablepublic" || operation.ProcedureName != "addone" {
+		t.Fatalf("operation identity = %+v", operation)
+	}
+	if len(operation.Fingerprint) != 64 {
+		t.Fatalf("fingerprint = %q, want 64 hex characters", operation.Fingerprint)
+	}
+	if string(operation.Metadata) != string(metadata) {
+		t.Fatalf("metadata = %q, want %q", operation.Metadata, metadata)
+	}
+	metadata[0] = 'X'
+	if operation.Metadata[0] == 'X' {
+		t.Fatal("adapter metadata aliases caller memory")
+	}
+}
+
