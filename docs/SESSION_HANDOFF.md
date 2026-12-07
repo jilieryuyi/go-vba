@@ -3,8 +3,8 @@
 - Added `TestBuildNativeDISPPARAMSRejectsAliasedUnknownAndDispatchByRef`, covering both argument orders when the same caller reference is declared as VT_UNKNOWN and VT_DISPATCH.
 - The builder must reject this incompatible typed alias instead of merging unlike interface-pointer cells. A partially built resource scope is also closed in the test. Added positive coverage for both VT_UNKNOWN and VT_DISPATCH: same-type aliases share one native cell and invoke caller writeback exactly once. Added non-NULL simulated interface-pointer coverage asserting one staging-cell AddRef, one staging-cell Release, one caller-wrapper Release, and one writeback.
 - Test commits: `86c7950526a7b1aebf848ff9eedc1ba4648472f4`, `121923a78b4ed0ac36caa207054cd7596742db92`, `fdb37a1961e1afc84c90c4a671a6861b615d49af`; devlog: `docs/DEVLOG_2026-12-08_BYREF_INTERFACE_ALIAS_TYPE_GUARD.md`.
-- No Windows/amd64 test command was run; execution remains unverified.
-- Next: execute Windows tests, then inject caller writeback and Release failures into the non-NULL alias scenario to verify retry-safe ownership transfer.
+- CI run `47892618459` was created for the non-NULL test commit; both Go 1.23 and Windows native Automation jobs report failure, but the job records expose no step details/log URLs. Cause unknown; do not classify this as either a code assertion failure or a passing verification.
+- Next: restore actionable CI diagnostics or run tests in a Windows/amd64 environment; diagnose the failed jobs before extending failure injection. Then cover caller writeback and Release retry in the non-NULL alias scenario.
 
 ---
 
