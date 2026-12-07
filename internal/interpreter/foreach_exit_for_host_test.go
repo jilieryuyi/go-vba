@@ -251,8 +251,7 @@ func TestHostForEachRetainsFailedEnumeratorCloseForContextTeardown(t *testing.T)
 		t.Fatal(err)
 	}
 	program := parseStatementsForContext("For Each item In items\nNext item")
-	// The close error is configured after the provider creates its enumerator.
-	// A collection wrapper installs it lazily so the first Close fails.
+	// The enumerator fails its first Close and succeeds on the context retry.
 	if err := ctx.Execute(program); err == nil {
 		t.Fatal("expected enumerator close failure")
 	} else if !errors.Is(err, closeFailure) {
