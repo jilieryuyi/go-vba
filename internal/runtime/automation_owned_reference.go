@@ -270,12 +270,23 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 func closeOwnedValueList(values []*AutomationOwnedValue) ([]*AutomationOwnedValue, error) {
 	var result error
 	failed := make([]*AutomationOwnedValue, 0, len(values))
-	for _, owner := range values {
-		if owner == nil { continue }
+	// Pending owners are stored in acquisition order. Release newest owners
+	// first, matching the LIFO contract used by transaction cleanup.
+	for i := len(values) - 1; i >= 0; i-- {
+		owner := values[i]
+		if owner == nil {
+			continue
+		}
 		if err := owner.Close(); err != nil {
 			result = errors.Join(result, err)
 			failed = append(failed, owner)
 		}
+	}
+	// RetryCleanup prepends failed owners to work registered reentrantly
+	// while Release callbacks ran. Restore acquisition order so the next
+	// retry again walks the complete pending set in reverse.
+	for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
+		failed[left], failed[right] = failed[right], failed[left]
 	}
 	return failed, result
 }
