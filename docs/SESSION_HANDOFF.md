@@ -1,3 +1,14 @@
+## Latest continuation — end-to-end Host Commit panic / unknown outcome
+
+- Added `TestHostTransactionCommitPanicPropagatesUnknownOutcomeWithoutRollback` to `internal/interpreter/host_procedure_transaction_outcome_test.go`.
+- A public VBA procedure mutates a transactional Host ByRef argument. The adapter fixture simulates publication (Host value becomes 11), then panics during Commit.
+- Asserted structured `commit-outcome-unknown`, original panic cause, no Rollback after Commit dispatch, exactly one successful Close, and preservation of the published Host value.
+- Commits: `0b2e0d09`, `47bee410`; devlog: `docs/DEVLOG_2026-12-08_HOST_COMMIT_PANIC_UNKNOWN_OUTCOME_E2E.md`.
+- Regression is committed but unexecuted; no gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Next: validate on Go 1.23, then add public-invocation Stage/Rollback/Close failure paths and script-level On Error interaction coverage.
+
+---
+
 ## Latest continuation — StageBatch cleanup panic during callback re-entry
 
 - Added `TestAutomationOwnedReferenceTransactionStageBatchCleanupPanicReentryQueuesDisplacedOwner` to `internal/runtime/automation_owned_reference_transaction_cleanup_test.go`.
