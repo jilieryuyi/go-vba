@@ -142,6 +142,17 @@ func callIdempotentCoordinatorBegin(
 	return coordinator.BeginHostArgumentTransaction(ctx, domain, locations, operationID, fingerprint)
 }
 
+// ErrHostArgumentTransactionCleanupTransferred indicates that a rejected
+// transaction cleanup obligation has been adopted by an EvaluationContext.
+var ErrHostArgumentTransactionCleanupTransferred = errors.New("Host transaction cleanup ownership transferred")
+
+// HostArgumentTransactionCleanupOwner accepts retryable cleanup callbacks for
+// execution during EvaluationContext.Close. Implementations must queue the
+// callback and must not invoke it before the registration method returns.
+type HostArgumentTransactionCleanupOwner interface {
+	RetainHostArgumentTransactionCleanup(cleanup func() error) error
+}
+
 // HostArgumentTransactionRejectedCleanupError reports that Begin returned a
 // transaction handle that GoVBA had to reject, but the first Close attempt
 // failed. It retains the exact handle so the caller can retry cleanup instead
@@ -155,6 +166,7 @@ type HostArgumentTransactionRejectedCleanupError struct {
 	transaction HostArgumentTransaction
 	cause       error
 	initialCloseErr error
+	transferred     bool
 }
 
 // Error describes both the rejected Begin response and its cleanup failure.
@@ -190,6 +202,48 @@ func (e *HostArgumentTransactionRejectedCleanupError) RetryCleanup() error {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.transferred {
+		return ErrHostArgumentTransactionCleanupTransferred
+	}
+	return e.retryCleanupLocked()
+}
+
+// TransferCleanupTo moves the cleanup obligation into an EvaluationContext.
+// After a successful transfer, the caller must not retry it manually; the
+// context invokes the retained callback during Close and keeps it for later
+// Close attempts if the adapter still reports a cleanup failure.
+func (e *HostArgumentTransactionRejectedCleanupError) TransferCleanupTo(owner HostArgumentTransactionCleanupOwner) error {
+	if e == nil {
+		return fmt.Errorf("%w: nil rejected cleanup error", ErrInvalidHostArgumentTransaction)
+	}
+	if isNilInterface(owner) {
+		return fmt.Errorf("%w: cleanup owner is required", ErrInvalidHostArgumentTransaction)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.transferred {
+		return ErrHostArgumentTransactionCleanupTransferred
+	}
+	if isNilInterface(e.transaction) {
+		return nil
+	}
+	if err := owner.RetainHostArgumentTransactionCleanup(e.retryCleanupFromOwner); err != nil {
+		return fmt.Errorf("transfer rejected transaction cleanup: %w", err)
+	}
+	e.transferred = true
+	return nil
+}
+
+func (e *HostArgumentTransactionRejectedCleanupError) retryCleanupFromOwner() error {
+	if e == nil {
+		return fmt.Errorf("%w: nil rejected cleanup error", ErrInvalidHostArgumentTransaction)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.retryCleanupLocked()
+}
+
+func (e *HostArgumentTransactionRejectedCleanupError) retryCleanupLocked() error {
 	if isNilInterface(e.transaction) {
 		return nil
 	}
