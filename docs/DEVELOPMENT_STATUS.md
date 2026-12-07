@@ -15017,3 +15017,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic` to verify panic propagation, queue restoration, retry success, and no duplicate Release after completion.
 - Commits: `fc3903c1` (runtime fix), `2e0ecd56` (regression test).
 - No workflow run was returned for the test commit at the time of this update; validation remains pending.
+
+
+## 2026-12-07 — Deterministic UDT object-reference acquisition
+
+- Found a determinism mismatch in `cloneOwnedObjectReferences`: UDT fields were retained by ranging over a Go map (random order), while teardown intentionally releases fields by descending name. This made acquisition/rollback order nondeterministic and could violate strict reverse-acquisition ordering.
+- UDT field cloning now sorts field names ascending before retaining nested references. Existing descending-name teardown is therefore the exact reverse order, including transaction rollback after partial acquisition.
+- Extended `TestCloseOwnedObjectReferencesUsesDeterministicReverseUDTFieldOrder` to assert both ascending acquisition and descending release.
+- Commits: `ea245aca` (implementation), `3a8b3f41` (test).
+- CI run 13078 reports Linux and Windows jobs failed, but job details/logs are unavailable (`steps:null`, `logs_url:null`). Validation remains unknown; do not interpret this as a source-level test failure without logs.
