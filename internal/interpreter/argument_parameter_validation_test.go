@@ -308,3 +308,14 @@ func TestRegisterModuleByValArrayFailureDoesNotReserveModuleOrProcedure(t *testi
 		t.Fatalf("RegisterModule(corrected) after rejected batch = %v", err)
 	}
 }
+
+func TestValidateProcedureParametersRejectsEmptyNames(t *testing.T) {
+	for _, name := range []string{"", " ", "\t"} {
+		parameters := []*ast.Parameter{{
+			Name: name, Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal,
+		}}
+		if _, _, err := validateProcedureParameters(parameters, true); !errors.Is(err, ErrUnsupportedArgument) {
+			t.Fatalf("parameter name %q: error = %v, want ErrUnsupportedArgument", name, err)
+		}
+	}
+}
