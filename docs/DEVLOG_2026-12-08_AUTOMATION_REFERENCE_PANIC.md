@@ -46,3 +46,10 @@ The code and regression tests are committed. This environment did not execute go
 - A cleanup callback that panics with nil is now converted into a retryable InterpreterCallbackPanicError rather than being mistaken for a successful cleanup.
 - Reused the interpreter's defensive panic-payload formatter so hostile Stringer payloads cannot trigger a second panic during cleanup diagnostics.
 - Added an explicit nil-payload diagnostic regression test.
+
+## Object-reference callback panic containment
+
+- Extended completion-flag panic detection to the interpreter's shared object-reference AddRef and Release boundaries.
+- Clone/AddRef callback panics and Release callback panics, including `panic(nil)` under `GODEBUG=panicnil=1`, are now represented as `InterpreterCallbackPanicError` values with operation-specific diagnostics.
+- Added direct regression coverage and subprocess compatibility coverage for both callback directions.
+- This protects environment declaration/assignment, temporary argument cleanup, returned-object retention, and procedure-frame teardown paths that share these helpers.
