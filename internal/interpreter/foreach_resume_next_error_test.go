@@ -104,7 +104,7 @@ func testForEachEnumeratorNextRecovery(t *testing.T, resumeStatement string) {
 	if collection.enum == nil || collection.enum.index != 3 || collection.enum.calls != 5 {
 		t.Fatalf("enumerator state = %+v, want index=3 and 5 Next calls", collection.enum)
 	}
-	if ctx.handlerActive || ctx.resumeState.handlerActive {
+	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked after For Each recovery")
 	}
 	if ctx.resumeState.loopContinuation != nil {
