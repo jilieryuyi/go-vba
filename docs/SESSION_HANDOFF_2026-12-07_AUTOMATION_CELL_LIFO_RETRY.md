@@ -142,3 +142,11 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - Deterministically blocks Stage's candidate clone, executes Rollback, then resumes the clone. The test verifies terminal-state rejection, exactly-once cleanup of the rejected candidate, and empty staged/snapshot/pending transaction state.
 - Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_ROLLBACK_STAGE_RACE.md` (commit `32d61081`).
 - This is a regression-coverage addition; no source defect was confirmed in the inspected Stage/Rollback path. Runner-backed execution remains pending.
+
+## Latest Read/Rollback cleanup fix
+
+- Defect: a Read-held snapshot pin could defer the snapshot owner's final Close until after Rollback detached it. If that final Release failed, the Read stack returned while the owner-level retry scope was no longer reachable from the transaction.
+- Fix: `AutomationOwnedReferenceTransaction.Read` now re-enqueues the pinned owner when `snapshotPinned` fails after the transaction has become closed. It does not enqueue live owners on failures in an open transaction.
+- Regression: `internal/runtime/automation_owned_reference_read_rollback_cleanup_test.go` (commit `d8160a23`, assertion refinement `e20e3eb7`).
+- Source: `bfcec43c`. Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_READ_ROLLBACK_CLEANUP.md` (commit `f09e1381`).
+- Test execution is pending runner-backed CI.
