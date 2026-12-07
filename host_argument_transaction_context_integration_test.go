@@ -13,13 +13,13 @@ import (
 type contextTransferTestTransaction struct {
 	govba.HostArgumentTransaction
 	closeCalls int
-	firstErr   error
+	closeErrs  []error
 }
 
 func (tx *contextTransferTestTransaction) Close() error {
 	tx.closeCalls++
-	if tx.closeCalls == 1 {
-		return tx.firstErr
+	if tx.closeCalls <= len(tx.closeErrs) {
+		return tx.closeErrs[tx.closeCalls-1]
 	}
 	return nil
 }
@@ -78,7 +78,8 @@ func TestRejectedIdempotentBeginCleanupTransfersIntoRealEvaluationContext(t *tes
 	}
 
 	initialCloseErr := errors.New("transient adapter Close failure")
-	tx := &contextTransferTestTransaction{firstErr: initialCloseErr}
+	contextCloseErr := errors.New("context teardown Close still unavailable")
+	tx := &contextTransferTestTransaction{closeErrs: []error{initialCloseErr, contextCloseErr, nil}}
 	coordinator := &contextTransferTestCoordinator{transaction: tx}
 	_, beginErr := request.Begin(context.Background(), coordinator)
 	if !errors.Is(beginErr, govba.ErrInvalidHostArgumentTransaction) || !errors.Is(beginErr, initialCloseErr) {
@@ -99,16 +100,22 @@ func TestRejectedIdempotentBeginCleanupTransfersIntoRealEvaluationContext(t *tes
 	if err := cleanupErr.RetryCleanup(); !errors.Is(err, govba.ErrHostArgumentTransactionCleanupTransferred) {
 		t.Fatalf("manual retry after transfer = %v, want ownership-transferred error", err)
 	}
-	if err := ctx.Close(); err != nil {
-		t.Fatalf("EvaluationContext.Close should retry transaction cleanup: %v", err)
+	if err := ctx.Close(); !errors.Is(err, contextCloseErr) {
+		t.Fatalf("first EvaluationContext.Close error = %v, want retained adapter Close failure", err)
 	}
 	if tx.closeCalls != 2 {
-		t.Fatalf("adapter Close calls after context teardown = %d, want exactly 2", tx.closeCalls)
+		t.Fatalf("adapter Close calls after first context teardown = %d, want 2", tx.closeCalls)
 	}
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("repeated EvaluationContext.Close: %v", err)
+		t.Fatalf("second EvaluationContext.Close should finish transaction cleanup: %v", err)
 	}
-	if tx.closeCalls != 2 {
-		t.Fatalf("repeated context Close called adapter Close again: %d", tx.closeCalls)
+	if tx.closeCalls != 3 {
+		t.Fatalf("adapter Close calls after second context teardown = %d, want exactly 3", tx.closeCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("repeated completed EvaluationContext.Close: %v", err)
+	}
+	if tx.closeCalls != 3 {
+		t.Fatalf("repeated completed context Close called adapter Close again: %d", tx.closeCalls)
 	}
 }
