@@ -869,3 +869,30 @@ func TestEvaluationContextClosePreservesCleanupRegisteredByCleanupCallbacks(t *t
 			ctx.closed, len(ctx.pendingHostLeaseCleanup), len(ctx.pendingEnumeratorCleanup), len(ctx.pendingTransactionCleanup))
 	}
 }
+
+
+func TestDrainContextCleanupBatchContinuesAndRetainsFailedEntries(t *testing.T) {
+	firstFailure := errors.New("release two failed")
+	secondFailure := errors.New("release three failed")
+	var attempted []int
+	remaining, err := drainContextCleanupBatch([]int{1, 2, 3, 4}, func(value int) error {
+		attempted = append(attempted, value)
+		switch value {
+		case 2:
+			return firstFailure
+		case 3:
+			return secondFailure
+		default:
+			return nil
+		}
+	})
+	if !errors.Is(err, firstFailure) || !errors.Is(err, secondFailure) {
+		t.Fatalf("joined cleanup error = %v, want both failures", err)
+	}
+	if len(attempted) != 4 {
+		t.Fatalf("attempted cleanup entries = %v, want all four entries", attempted)
+	}
+	if len(remaining) != 2 || remaining[0] != 2 || remaining[1] != 3 {
+		t.Fatalf("remaining cleanup entries = %v, want [2 3]", remaining)
+	}
+}
