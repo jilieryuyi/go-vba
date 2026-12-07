@@ -138,7 +138,7 @@ func CloneOwnedAutomationValue(value AutomationValue) (AutomationValue, error) {
 	var rollbackFailures []AutomationOwnedObjectReference
 	var rollbackErr error
 	for i := len(acquired)-1; i >= 0; i-- {
-		if closeErr := acquired[i].Close(); closeErr != nil {
+		if closeErr := runAutomationResourceCleanup(acquired[i].Close); closeErr != nil {
 			rollbackFailures = append(rollbackFailures, acquired[i])
 			rollbackErr = errors.Join(rollbackErr, fmt.Errorf("rollback COM reference %d: %w", i, closeErr))
 		}
@@ -219,7 +219,7 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 				} else if closer, canClose := clone.(interface{ Close() error }); canClose {
 					// A malformed partial clone cannot participate in the normal
 					// typed rollback slice, but it still must not be abandoned.
-					if closeErr := closer.Close(); closeErr != nil {
+					if closeErr := runAutomationResourceCleanup(closer.Close); closeErr != nil {
 						contractErr := fmt.Errorf("clone COM object reference: %w", err)
 						contractErr = errors.Join(contractErr, fmt.Errorf("release partial COM clone: %w", closeErr))
 						var cleanup AutomationResourceScope
