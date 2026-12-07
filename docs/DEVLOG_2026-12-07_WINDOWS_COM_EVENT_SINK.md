@@ -47,3 +47,9 @@ go vet ./...
 A race was found between obtaining the sink pointer and entering the apartment-bound Advise call: another goroutine could close the initial sink reference in that interval. Added `AddRefPointer`/`ReleasePointer` and changed both STA/MTA `AdviseEventSink` helpers to hold a temporary reference for the entire handoff and native Advise call. A regression test closes the original wrapper while the temporary pin remains and verifies Invoke still works until the pin is released.
 
 Additional commits: temporary pin `2752b5d3`; Advise handoff integration `3e71fa20`; lifetime regression test `bfe78a5e`.
+
+## Outgoing dispinterface IID compatibility
+
+The first sink version only answered QueryInterface for IID_IUnknown and IID_IDispatch. Connection points for Office events query the sink for their own outgoing dispinterface IID, so that behavior would prevent a real event subscription. Added `NewNativeAutomationEventSinkForInterface`, which accepts the same custom IID supplied to `FindConnectionPoint`; the sink now answers QueryInterface for that IID as well. The connection-point wrapper retains its outgoing IID, and STA/MTA `AdviseEventSink` verifies that the sink advertises the matching IID before calling Advise. IID_NULL is explicitly rejected by QueryInterface.
+
+Regression tests cover custom outgoing IID support, reserved-IID rejection, and IID_NULL rejection. Commits: outgoing IID implementation `31ee0f40`; tests `a725e071`; connection-point IID validation `67f60e3c`; capability query `708ee6cb`; IID_NULL correction `db7c6ce3`; IID_NULL test `e9be981e`.
