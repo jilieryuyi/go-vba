@@ -260,3 +260,11 @@ Scope boundary: this batch remains in the VBA runtime and its generic Host/Autom
 - [x] Added the corresponding nested UDT-field case to verify ownership cleanup traverses composite values, not only top-level Object Variants.
 - [x] In both cases, injected a transient Release failure and verified the activation remains retryable until `EvaluationContext.Close` completes cleanup.
 - [ ] Execute focused and full Go test/race/vet suites in a Go-enabled environment; no execution result is available yet.
+
+
+## Follow-up regression coverage — panic during composite ByVal cloning
+
+- [x] Added a procedure-level Array ByVal case where an early element clone succeeds and a later element's host clone callback panics.
+- [x] Verified the panic is converted at the interpreter callback boundary, while the partial-clone rollback handle remains discoverable and attached to the activation environment.
+- [x] Injected two transient Release failures to exercise both immediate rollback and activation teardown; the remaining acquisition is then released by `EvaluationContext.Close`.
+- [ ] Execute focused and full Go test/race/vet suites in a Go-enabled environment; no execution result is available yet.
