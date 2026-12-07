@@ -434,16 +434,32 @@ func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *A
 		return nil
 	})
 	runtime.KeepAlive(indices)
-	readErr := array.releaseRead()
 	if callErr != nil {
 		// A normal failed HRESULT guarantees no owned output VARIANT. A
-		// recovered Go panic has an indeterminate output buffer; clear the
-		// zero-initialized/partially written VARIANT best-effort before return.
+		// recovered Go panic leaves the output buffer indeterminate. Keep the
+		// parent descriptor pinned until that buffer has been cleared: a COM
+		// callback may have re-entered Close while GetElement was in flight.
 		var panicErr *NativeAutomationCallbackPanicError
+		var cleanupErr error
 		if errors.As(callErr, &panicErr) {
-			callErr = errors.Join(callErr, clearTemporaryNativeVariant(&native, "panicked SAFEARRAY element read"))
+			cleanupScope := &AutomationResourceScope{}
+			if _, ownErr := cleanupScope.Own(func() error {
+				return clearTemporaryNativeVariant(&native, "panicked SAFEARRAY element read")
+			}); ownErr != nil {
+				cleanupErr = ownErr
+			} else if closeErr := cleanupScope.Close(); closeErr != nil {
+				array.retainVariantCleanup(cleanupScope)
+				cleanupErr = closeErr
+			}
 		}
-		return AutomationValue{}, errors.Join(callErr, readErr)
+		readErr := array.releaseRead()
+		return AutomationValue{}, errors.Join(callErr, cleanupErr, readErr)
+	}
+	readErr := array.releaseRead()
+	if readErr != nil {
+		// The element copy is independent, but a deferred parent-destroy error
+		// must still be surfaced to the caller.
+		return AutomationValue{}, readErr
 	}
 
 	cleanupScope := scope
