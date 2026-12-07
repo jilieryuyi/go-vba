@@ -83,7 +83,10 @@ func TestSetFieldRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t *t
 
 func TestSetArrayAtRejectsConcurrentMutationWhilePreviousReferenceIsReleasing(t *testing.T) {
 	state := &blockingMutationLeaseState{entered: make(chan struct{}), release: make(chan struct{})}
-	array := ArrayWithBounds([]Variant{Empty()}, Empty())
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Empty())
+	if err != nil {
+		t.Fatalf("create array: %v", err)
+	}
 	if err := array.SetArrayAt([]int64{0}, ObjectValue(&blockingMutationOwner{state: state})); err != nil {
 		t.Fatalf("initialize array element: %v", err)
 	}
