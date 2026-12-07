@@ -10,6 +10,7 @@
 - [x] Keep ByRef arrays valid.
 - [x] Keep final ByVal Variant ParamArray valid.
 - [ ] Confirm module/class registration rejects invalid declarations.
+- [x] Confirm module registration rejects invalid declarations.
 - [ ] Focused and full interpreter test suites pass.
 
 Implementation: `internal/interpreter/argument_parameter_validation.go`.
