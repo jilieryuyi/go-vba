@@ -4984,3 +4984,11 @@ Lifecycle acceptance now includes panic recovery at both the transaction-level p
 - [ ] Run focused runtime tests, full Go 1.23 suite, race detector, vet, and Windows Automation on a functioning runner.
 
 The UDT ownership invariant is now deterministic across map iteration, teardown, and partial-clone rollback.
+
+
+## 2026-12-07 continuation — Nested UDT panic retry coverage
+
+- [x] Add a nested UDT Release-panic regression covering retained field ownership and retry behavior.
+- [x] Assert successful sibling releases are not repeated and completed cleanup remains idempotent.
+- [ ] Obtain CI execution for commit `62501b82` and investigate prior run 13078 failures when logs become available.
+- [ ] Extend equivalent panic/retry coverage to nested Array elements and array defaults.
