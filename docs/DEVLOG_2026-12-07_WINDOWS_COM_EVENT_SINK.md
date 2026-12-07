@@ -86,3 +86,15 @@ go vet ./...
 - Commits: name lookup `f697e49837b9a0fe1e9583f44321b1fa7d3e2e9c`; explicit IID validation `e089a538bfb0c0ccfb999b139660bc3e29703d30`; regression `2bb9138a7d722b68386e4038542d17509daefc4f`; explicit IID test correction `62dfff878ebf2a5e13b7e6c8d3a8ce4f74f02dde`.
 - This is name resolution metadata only. Native `ITypeInfo` and `ITypeLib` objects, type descriptions, and typelib-driven automatic parameter binding are still not implemented.
 - Validation has not yet run on Windows/amd64; no gofmt, compile, or test success is claimed.
+
+
+## 2026-12-07 continuation — structured outgoing event metadata
+
+- Added `NativeAutomationEventMember` to keep an outgoing event's name, member DISPID, and ordered parameter metadata together.
+- Added `NewNativeAutomationEventSinkWithMetadata`. It validates non-empty and unique event names/member DISPIDs, and non-empty unique parameter names within each event. Parameter names are intentionally scoped to their owning member: COM dispinterfaces commonly reuse names such as `Cancel` across multiple events.
+- Extended `GetIDsOfNames` to resolve the first name as an event member and subsequent names against that member's parameter list, matching IDispatch name lookup semantics.
+- Added `NativeAutomationEventMember.Arguments` to verify the invoked member DISPID and map native arguments to the declared VBA parameter order, including optional defaults and ByRef direction metadata.
+- Added Windows/amd64 tests for member-scoped parameter name resolution, duplicate event metadata rejection, and conversion to a VBA argument frame (including optional default and ByRef metadata).
+- Commits: metadata `51b3b1674d49a120306c7038966c8fffa3e3dbe0`; member-scoped parameter lookup `805043ed823e8d40805a53910da9e49a5f723aee`; metadata lookup tests `a30d3c167f6c22bce4f5abc0dbc5d73b8261eac7`; argument-frame adapter `11e3313a879768ccc1a5b3a9fe7a4fbb9bc4609e`; argument-frame tests `0449714a1feadbae4af4565e003dab5567244e8d`; test API correction `8405d68205ea78823b7c60bd1cb5718c158110cb`.
+- This remains caller-supplied dispatch metadata, not a native `ITypeInfo` implementation or automatic type-library importer. The COM handler still receives the raw call; the host/runtime event bridge calls `member.Arguments(call)` to build its VBA frame.
+- Windows/amd64 CI has not yet been observed for this batch; compilation and tests are not claimed as passing.
