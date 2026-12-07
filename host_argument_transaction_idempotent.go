@@ -162,6 +162,11 @@ func (e *HostArgumentTransactionRejectedCleanupError) Error() string {
 	if e == nil {
 		return "<nil>"
 	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.closeErr == nil {
+		return e.cause.Error()
+	}
 	return errors.Join(e.cause, fmt.Errorf("close rejected idempotent transaction: %w", e.closeErr)).Error()
 }
 
@@ -171,6 +176,8 @@ func (e *HostArgumentTransactionRejectedCleanupError) Unwrap() []error {
 	if e == nil {
 		return nil
 	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	return []error{e.cause, e.closeErr}
 }
 
