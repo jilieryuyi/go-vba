@@ -113,3 +113,25 @@ func TestNativeAutomationEventSinkTemporaryReferenceSurvivesConcurrentClose(t *t
 	sink.ReleasePointer(pointer)
 	if nativeEventState(pointer) != nil { t.Fatal("final temporary Release did not destroy native sink") }
 }
+
+func TestNativeAutomationEventSinkSupportsOutgoingDispinterfaceIID(t *testing.T) {
+	outgoing := NativeAutomationInterfaceID{
+		Data1: 0x12345678, Data2: 0x1234, Data3: 0x5678,
+		Data4: [8]byte{0x90, 0xab, 0xcd, 0xef, 1, 2, 3, 4},
+	}
+	sink, err := NewNativeAutomationEventSinkForInterface(outgoing, func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	iid := nativeCOMGUID(outgoing)
+	var queried uintptr
+	hr := nativeEventQueryInterface(sink.Pointer(), uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&queried)))
+	if hr != nativeCOMSOK { t.Fatalf("outgoing IID QueryInterface HRESULT=%#x", hr) }
+	if queried != sink.Pointer() { t.Fatalf("outgoing IID pointer=%#x want=%#x", queried, sink.Pointer()) }
+	if got := nativeEventRelease(queried); got != 1 { t.Fatalf("release queried outgoing IID count=%d want=1", got) }
+}
+
+func TestNativeAutomationEventSinkRejectsIUnknownAsOutgoingIID(t *testing.T) {
+	if _, err := NewNativeAutomationEventSinkForInterface(NativeAutomationInterfaceID{}, func(NativeAutomationEventCall) error { return nil }); err == nil {
+		t.Fatal("expected reserved IID rejection")
+	}
+}
