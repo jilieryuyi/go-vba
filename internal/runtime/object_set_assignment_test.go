@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -116,5 +117,93 @@ func TestSetObjectReferenceRejectsScalarWithoutMutation(t *testing.T) {
 	}
 	if owner.retainCalls != 1 || lease.calls != 0 {
 		t.Fatalf("rejected assignment touched ownership: retain=%d release=%d", owner.retainCalls, lease.calls)
+	}
+}
+
+
+type typedSetAssignmentOwner struct {
+	setAssignmentOwner
+	typeName string
+	interfaces map[string]bool
+	panicType bool
+	panicInterface bool
+}
+
+func (owner *typedSetAssignmentOwner) VBATypeName() string {
+	if owner.panicType { panic("injected type-name panic") }
+	return owner.typeName
+}
+
+func (owner *typedSetAssignmentOwner) ImplementsVBAType(name string) bool {
+	if owner.panicInterface { panic("injected interface-query panic") }
+	return owner.interfaces[strings.ToLower(name)]
+}
+
+func TestSetObjectReferenceAsAcceptsMatchingClassAndNothing(t *testing.T) {
+	lease := &setAssignmentLease{}
+	owner := &typedSetAssignmentOwner{
+		setAssignmentOwner: setAssignmentOwner{lease: lease},
+		typeName: "Excel.Worksheet",
+	}
+	target := Nothing()
+	if err := target.SetObjectReferenceAs(ObjectValue(owner), "excel.worksheet"); err != nil {
+		t.Fatalf("assign matching class: %v", err)
+	}
+	if err := target.SetObjectReferenceAs(Nothing(), "Excel.Worksheet"); err != nil {
+		t.Fatalf("assign Nothing to typed object variable: %v", err)
+	}
+	if lease.calls != 1 {
+		t.Fatalf("Release calls = %d, want 1", lease.calls)
+	}
+}
+
+func TestSetObjectReferenceAsAcceptsImplementedInterface(t *testing.T) {
+	owner := &typedSetAssignmentOwner{
+		setAssignmentOwner: setAssignmentOwner{lease: &setAssignmentLease{}},
+		typeName: "ConcreteWidget",
+		interfaces: map[string]bool{"iview": true},
+	}
+	target := Nothing()
+	if err := target.SetObjectReferenceAs(ObjectValue(owner), "IView"); err != nil {
+		t.Fatalf("assign implemented interface: %v", err)
+	}
+}
+
+func TestSetObjectReferenceAsRejectsIncompatibleObjectWithoutMutation(t *testing.T) {
+	oldLease := &setAssignmentLease{}
+	oldOwner := &typedSetAssignmentOwner{
+		setAssignmentOwner: setAssignmentOwner{lease: oldLease},
+		typeName: "ExpectedClass",
+	}
+	wrongOwner := &typedSetAssignmentOwner{
+		setAssignmentOwner: setAssignmentOwner{lease: &setAssignmentLease{}},
+		typeName: "OtherClass",
+	}
+	target, err := CloneOwnedObjectReferences(ObjectValue(oldOwner))
+	if err != nil { t.Fatal(err) }
+	if err := target.SetObjectReferenceAs(ObjectValue(wrongOwner), "ExpectedClass"); err == nil {
+		t.Fatal("incompatible object assignment unexpectedly succeeded")
+	}
+	got, err := target.Object()
+	if err != nil || got != oldOwner {
+		t.Fatalf("failed typed assignment changed target = (%v, %v)", got, err)
+	}
+	if oldOwner.retainCalls != 1 || oldLease.calls != 0 || wrongOwner.retainCalls != 0 {
+		t.Fatalf("typed rejection touched ownership: old retain=%d old release=%d new retain=%d",
+			oldOwner.retainCalls, oldLease.calls, wrongOwner.retainCalls)
+	}
+}
+
+func TestSetObjectReferenceAsConvertsHostTypeCallbackPanicToError(t *testing.T) {
+	owner := &typedSetAssignmentOwner{
+		setAssignmentOwner: setAssignmentOwner{lease: &setAssignmentLease{}},
+		panicType: true,
+	}
+	target := Nothing()
+	if err := target.SetObjectReferenceAs(ObjectValue(owner), "ExpectedClass"); err == nil {
+		t.Fatal("panicking VBATypeName callback unexpectedly accepted")
+	}
+	if owner.retainCalls != 0 {
+		t.Fatalf("Retain calls = %d, want zero after type callback panic", owner.retainCalls)
 	}
 }
