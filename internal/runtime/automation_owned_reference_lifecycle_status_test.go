@@ -100,7 +100,11 @@ func TestAutomationOwnedReferenceTransactionLifecyclePreservesRollbackWithPendin
 	if state != AutomationOwnedReferenceTransactionRolledBack || !complete {
 		t.Fatalf("after retry lifecycle = (%s, %v), want (rolled_back, true)", state, complete)
 	}
-	if err := cell.Close(); err != nil { t.Fatalf("cell Close: %v", err) }
+	// The source owner is distinct from the transaction snapshot and has its
+	// own fail-first Release. Cell.Close must retain that late obligation too.
+	if err := cell.Close(); err == nil {
+		t.Fatal("cell Close should report the source owner's injected Release failure")
+	}
 	if complete, err := cell.RetryCleanupStatus(); err != nil || !complete {
 		t.Fatalf("cell RetryCleanupStatus = (%v, %v), want (true, nil)", complete, err)
 	}
