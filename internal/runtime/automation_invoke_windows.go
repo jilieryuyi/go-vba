@@ -455,7 +455,7 @@ func automationValueFromNativeSafeArray(pointer uintptr, scope *AutomationResour
 	array := &NativeAutomationSafeArray{pointer:pointer}
 	items := make([]AutomationValue, count)
 	for i := range items {
-		items[i], err = array.ElementWithScope(i, scope)
+		items[i], err = array.elementWithScope(i, scope, false)
 		if err != nil {
 			var cleanupErr error
 			for j := i-1; j >= 0; j-- {
