@@ -1,3 +1,4 @@
+- Follow-up: applied the same failed-slice reversal directly to the separate `RetryCleanup` method; the earlier patch had updated `closeOwners` only. Commit: `450258583795429f347ab7a3b5a3262fb04c0c9f`. Both paths now preserve retry order.
 ## 2026-12-07 continuation — multi-owner cleanup failure ordering
 
 - Added `TestAutomationOwnedReferenceRetryCleanupContinuesAndPreservesFailureOrder` with four owners (A/B/C/D), where C panics and B returns an ordinary error on the first pass while A/D succeed.
