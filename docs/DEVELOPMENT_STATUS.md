@@ -14975,3 +14975,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - Follow-up correctness fix: failed entries from a detached batch are now prepended ahead of obligations registered by callbacks during that batch. This preserves FIFO retry order and prevents newly registered work from overtaking older failed releases.
 - Added `TestPrependContextCleanupRetriesPreservesOlderFirst` for this ordering contract. Runtime test execution remains unconfirmed because the latest GitHub Actions job-log endpoint returned 404 (BlobNotFound); both Go 1.23 jobs are marked failed.
+
+- Cleanup batch panic isolation: each entry now runs behind a recover boundary. A panicking cleanup is converted to an error, retained for retry, and does not prevent later entries in the same batch from being attempted.
+- Added `TestDrainContextCleanupBatchContainsPanicsAndContinues`; execution remains pending CI confirmation.
