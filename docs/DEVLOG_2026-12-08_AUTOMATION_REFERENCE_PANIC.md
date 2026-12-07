@@ -30,3 +30,12 @@ The code and regression tests are committed. This environment did not execute go
 - Prevented a hostile panic payload String method from causing a second panic while reporting native Release/cleanup or Automation clone failures.
 - Added TestAutomationResourceCleanupPanicErrorFormattingCannotRepanic and TestAutomationClonePanicErrorFormattingCannotRepanic.
 - Validation remains pending: CI runner allocation has repeatedly failed before job steps start; no local Go toolchain was run in this environment.
+
+## Interpreter boundary follow-up — callback panic containment
+
+- Added InterpreterCallbackPanicError and a defensive panic-payload formatter for interpreter/Host callback diagnostics.
+- Context cleanup callbacks now use completion flags around recover, correctly classifying panic(nil) even with GODEBUG=panicnil=1.
+- Host ByRef identity callbacks and transactional adapter write-back now use completion flags and preserve panic payloads, including nil.
+- Host capability, adapter, and invocation panic errors no longer format untrusted panic payloads directly.
+- Added tests for hostile Stringer payloads, cleanup callback panic(nil), Host adapter panic(nil), and a subprocess with GODEBUG=panicnil=1.
+- Validation remains pending until an allocated CI runner or local Go toolchain is available.
