@@ -5,7 +5,9 @@
 - [x] Add positive same-type VT_UNKNOWN / VT_DISPATCH alias tests: one native cell and one caller writeback.
 - [x] Add non-NULL simulated COM interface alias coverage with AddRef/Release counter assertions for VT_UNKNOWN and VT_DISPATCH.
 - [ ] Resolve CI verification: run `47892618459` reports failure for both jobs, but has no step/log details; root cause remains unknown.
-- [ ] Add failure-injection coverage for caller writeback and Release retry in the non-NULL alias scenario.
+- [x] Add caller writeback failure/retry coverage for non-NULL VT_UNKNOWN / VT_DISPATCH aliases; retry must not perform another AddRef.
+- [ ] Add Release failure/retry injection to the non-NULL alias scenario.
+- [ ] Restore CI runner availability and execute Windows/amd64 tests. Current jobs fail before runner startup (runner_id=0, no steps); no test execution is confirmed.
 - [ ] Execute focused and full Windows/amd64 tests; no test pass is claimed.
 - Test commit: `86c79505`; devlog: `docs/DEVLOG_2026-12-08_BYREF_INTERFACE_ALIAS_TYPE_GUARD.md`.
 
