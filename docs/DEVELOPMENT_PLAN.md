@@ -1,3 +1,6 @@
+- [x] Preserve the active For Each enumerator across `Enumerator.Next()` errors during `Resume` / `Resume Next`; retain an already-yielded element across loop-variable assignment recovery.
+- [ ] Add assignment-failure recovery tests and obtain actual Go 1.23 Linux/Windows runner results for the For Each recovery changes.
+
 - [ ] Restore GitHub Actions runner execution and obtain real Linux / Windows results for the mixed three-level loop-control regressions (latest run `47739068504` failed before any job step started, including after retry).
 - [x] Add mixed three-level loop regressions: `Exit Do` crossing an inner `For`, and nearest-loop `Exit For` in `For -> Do While -> For`.
 - [ ] Obtain Linux and Windows runner results; investigate and fix any loop-control or continuation defects revealed by execution.
