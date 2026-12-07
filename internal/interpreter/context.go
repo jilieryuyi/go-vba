@@ -101,10 +101,6 @@ type resumeExecutionState struct {
 // cloneWithReceiverStack snapshots the mutable Variant payloads held by a
 // suspended With context. Variant.Clone preserves Host object identity while
 // detaching arrays and UDT storage from the active execution stack.
-// cloneWithReceiverStack snapshots mutable Variant value storage, not Host
-// reference ownership. Object identity is preserved without AddRef/Release;
-// callers must keep the owning Environment/frame alive for the full lifetime
-// of any continuation that retains this stack.
 // insertContinuationBlock inserts a suspended nested statement tail as one
 // block in the owning procedure stream and shifts labels at or after the
 // insertion point. The continuation statements are copied so subsequent
@@ -125,6 +121,10 @@ func insertContinuationBlock(statements []ast.Statement, labels map[string]int, 
 	return statements
 }
 
+// cloneWithReceiverStack snapshots mutable Variant value storage, not Host
+// reference ownership. Object identity is preserved without AddRef/Release;
+// callers must keep the owning Environment/frame alive for the full lifetime
+// of any continuation that retains this stack.
 func cloneWithReceiverStack(values []runtime.Variant) []runtime.Variant {
 	if len(values) == 0 {
 		return nil
