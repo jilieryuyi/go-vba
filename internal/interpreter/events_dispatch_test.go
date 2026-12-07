@@ -271,3 +271,54 @@ func TestRaiseEventStopsSnapshotWhenEventIngressCloses(t *testing.T) {
 	}
 }
 
+func TestRaiseEventConvertsHandlerPanicToError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	sourceClass := &ast.Module{
+		Name: "PanicEventHandler",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed"},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+				Body: parseStatementsForContext("RaiseEvent Changed"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil {
+		t.Fatal(err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New PanicEventHandler"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("source", source); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	if _, err := ctx.SubscribeEvent(source, "Changed", func([]runtime.Variant) error {
+		panic("host callback exploded")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.SubscribeEvent(source, "Changed", func([]runtime.Variant) error {
+		calls++
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	err = ctx.Execute(parseStatementsForContext("source.Fire()"))
+	if err == nil || !strings.Contains(err.Error(), "event handler panic: host callback exploded") {
+		t.Fatalf("RaiseEvent error = %v; want converted panic error", err)
+	}
+	if calls != 0 {
+		t.Fatalf("callbacks after panic = %d; want dispatch stopped", calls)
+	}
+	object, err := source.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if object.(*classInstance).isDisposed() {
+		t.Fatal("handler panic must not dispose the event source")
+	}
+}
+
