@@ -306,12 +306,17 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 		batchFailed, batchErr := closeOwnedValueList(pending)
 		result = errors.Join(result, batchErr)
 		failed = append(failed, batchFailed...)
+		batchFailedScopes := make([]*AutomationResourceScope, 0, len(scopes))
 		for i := len(scopes) - 1; i >= 0; i-- {
 			if closeErr := scopes[i].Close(); closeErr != nil {
 				result = errors.Join(result, closeErr)
-				failedScopes = append(failedScopes, scopes[i])
+				batchFailedScopes = append(batchFailedScopes, scopes[i])
 			}
 		}
+		for left, right := 0, len(batchFailedScopes)-1; left < right; left, right = left+1, right-1 {
+			batchFailedScopes[left], batchFailedScopes[right] = batchFailedScopes[right], batchFailedScopes[left]
+		}
+		failedScopes = append(failedScopes, batchFailedScopes...)
 		// Failed work is retained for a later explicit retry. Continue only
 		// with newly queued obligations, such as the cell owner detached by
 		// a Close call re-entered from an external Release callback.
