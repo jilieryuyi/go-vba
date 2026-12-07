@@ -107,3 +107,54 @@ func TestNativeAutomationEventSourcesRejectsBlankInterfaceName(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent(t *testing.T) {
+	sources, err := NewNativeAutomationEventSources(new(NativeAutomationSTA), new(NativeAutomationDispatchReference), []NativeAutomationEventInterfaceMetadata{
+		{
+			Identity: typelib.TypeIdentity{Name: "IPrimaryEvents"},
+			IID: NativeAutomationInterfaceID{Data1: 1},
+			DefaultSource: true,
+			Members: []NativeAutomationEventMember{
+				{Name: "Changed", DISPID: 1},
+				{Name: "Opened", DISPID: 2},
+			},
+		},
+		{
+			Identity: typelib.TypeIdentity{Name: "ISecondaryEvents"},
+			IID: NativeAutomationInterfaceID{Data1: 2},
+			Members: []NativeAutomationEventMember{
+				{Name: "Changed", DISPID: 3},
+				{Name: "Closed", DISPID: 4},
+			},
+		},
+		{
+			Identity: typelib.TypeIdentity{Name: "ITertiaryEvents"},
+			IID: NativeAutomationInterfaceID{Data1: 3},
+			Members: []NativeAutomationEventMember{
+				{Name: "Changed", DISPID: 5},
+				{Name: "Saved", DISPID: 6},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	primary := sources.byInterface["iprimaryevents"]
+	secondary := sources.byInterface["isecondaryevents"]
+		if sources.byEvent["changed"] != primary {
+		t.Fatal("duplicate event was not routed to the sole default source")
+	}
+	if sources.byEvent["opened"] != primary {
+		t.Fatal("unique default-source event was not routed to its declaring interface")
+	}
+	if sources.byEvent["closed"] != secondary {
+		t.Fatal("unique non-default event was not routed to its declaring interface")
+	}
+	if sources.byEvent["saved"] != sources.byInterface["itertiaryevents"] {
+		t.Fatal("unique tertiary event was not routed to its declaring interface")
+	}
+	if len(sources.ambiguous["changed"]) != 0 {
+		t.Fatalf("default-selected event remains ambiguous: %v", sources.ambiguous["changed"])
+	}
+}
+
