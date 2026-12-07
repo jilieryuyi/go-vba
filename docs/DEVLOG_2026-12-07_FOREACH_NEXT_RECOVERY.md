@@ -50,3 +50,10 @@ No local Go commands were run. No push workflow run or combined status was retur
 ## Latest CI observation
 
 - Workflow run `47740476046` for the latest documentation commit completed with both Linux and Windows jobs failed before any steps/logs (`steps: null`, `logs_url: null`). No compiler/test execution evidence is available.
+
+## Object-reference assignment edge case
+
+- Corrected `assignForEachValue`: both `ObjectKind` and `NothingKind` now use `SetAssignment`. In VBA, `Nothing` is an object-reference value and must not be sent through Let assignment.
+- Added direct regression coverage for assigning both an object and `Nothing` to a For Each control variable.
+- Commits: tests `23554b09de38ba0c8faee5586e5c7608f299f1fe`; runtime `bfac4f035e0e162d3ffcbfb7bae3735cb491eee8`.
+- Tests have not been executed locally; CI result is pending.
