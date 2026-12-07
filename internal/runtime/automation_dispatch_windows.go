@@ -78,7 +78,7 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 			return nil, fmt.Errorf("identify ByRef input %q: %w", argument.Name, err)
 		}
 		if _, exists := initialByRefValues[identity]; exists { continue }
-		initial, err := argument.Reference.Read()
+		initial, err := readDispatchReference(argument.Reference)
 		if err != nil { return nil, fmt.Errorf("read ByRef input %q: %w", argument.Name, err) }
 		initialByRefValues[identity] = initial.Clone()
 	}
@@ -98,7 +98,7 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 					variant = initial.Clone()
 				} else {
 					var err error
-					variant, err = argument.Reference.Read()
+					variant, err = readDispatchReference(argument.Reference)
 					if err != nil { return nil, fmt.Errorf("read ByRef argument %d: %w", i, err) }
 				}
 			} else {
@@ -197,7 +197,10 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				}
 				if ownedCell, ok := cell.(*AutomationOwnedReferenceCell); ok { native.ownedCell = ownedCell }
 				if writebackByRefIdentity[identity] {
-					native.SetWriteback(argument.Reference.Write)
+					reference := argument.Reference
+					native.SetWriteback(func(value Variant) error {
+						return writeDispatchReference(reference, value)
+					})
 				}
 				nativeByCell[cell] = native
 			}
