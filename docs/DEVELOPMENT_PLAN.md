@@ -4962,3 +4962,14 @@ Acceptance: no cleanup obligation registered during a release callback is overwr
 - [ ] Execute focused interpreter/runtime tests, full Go 1.23 tests, race, vet, and Windows Automation tests on a runner with accessible logs.
 
 Acceptance: every cleanup queue uses detached batches when invoking Host code; callbacks cannot overwrite newly registered obligations; failed and unattempted references remain retryable in deterministic order.
+
+
+## 2026-12-07 continuation — Nested Variant cleanup panic recovery
+
+- [x] Restore detached `objectReferenceCleanupState` pending batches when nested Host Release panics.
+- [x] Clear the `draining` guard before propagating the panic so future cleanup attempts are not permanently rejected.
+- [x] Preserve reentrant registrations behind the older detached batch and rely on per-leaf idempotent close state for safe retry.
+- [x] Add a regression for nested Variant cleanup panic, retry, and idempotent completion.
+- [ ] Confirm CI execution and run focused runtime/interpreter tests, race detector, vet, and Windows Automation tests.
+
+Lifecycle acceptance now includes panic recovery at both the transaction-level pending handle and the composite Variant cleanup-state queue.
