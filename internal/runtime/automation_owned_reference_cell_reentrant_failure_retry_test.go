@@ -35,6 +35,7 @@ func TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable(t *
 	reentrantCalls := 0
 	activeCalls := 0
 	injected := errors.New("injected active Release failure")
+	injectedReentrant := errors.New("injected reentrant Release failure")
 	active := &closeDuringRetryReference{onClose: func() error {
 		record("active")
 		mu.Lock()
@@ -57,7 +58,7 @@ func TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable(t *
 				defer mu.Unlock()
 				reentrantCalls++
 				if reentrantCalls <= 2 {
-					return errors.New("injected reentrant Release failure")
+					return injectedReentrant
 				}
 				return nil
 			}},
@@ -101,8 +102,8 @@ func TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable(t *
 
 	select {
 	case err := <-firstDone:
-		if !errors.Is(err, injected) {
-			t.Fatalf("first RetryCleanup error = %v, want injected active Release failure", err)
+		if !errors.Is(err, injected) || !errors.Is(err, injectedReentrant) {
+			t.Fatalf("first RetryCleanup error = %v, want both active and reentrant Release failures", err)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("active RetryCleanup did not drain reentrant work")
@@ -120,8 +121,8 @@ func TestAutomationOwnedReferenceCellReentrantOwnerReleaseFailureIsRetryable(t *
 	if err != nil || complete {
 		t.Fatalf("status after failed active/reentrant releases = (%v, %v), want (false, nil)", complete, err)
 	}
-	if err := cell.RetryCleanup(); err == nil {
-		t.Fatal("second RetryCleanup succeeded; want reentrant owner's injected failure")
+	if err := cell.RetryCleanup(); !errors.Is(err, injectedReentrant) {
+		t.Fatalf("second RetryCleanup error = %v, want reentrant owner failure", err)
 	}
 	complete, err = cell.RetryCleanupStatus()
 	if err != nil || complete {
