@@ -1,3 +1,10 @@
+## CI follow-up — For Each recovery jobs did not start
+
+- Actions run `47739698260` for the latest main push failed on both Go 1.23 Linux and Windows jobs with `steps: null` and `logs_url: null`. Re-running failed jobs (attempt 2) produced the same result.
+- No Go command executed; this is not a test failure or a passing result. For Each recovery implementation and tests remain unverified.
+
+---
+
 ## 2026-12-07 continuation — For Each Next-error recovery
 
 - Fixed a Resume gap in `executeForEachWithGoSubCursor`: failures from `Enumerator.Next()` now preserve the exact enumerator in a loop continuation instead of replaying `VBAForEach` on Resume.
