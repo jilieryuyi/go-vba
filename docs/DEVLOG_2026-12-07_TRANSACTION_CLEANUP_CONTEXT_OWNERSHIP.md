@@ -19,7 +19,7 @@ EvaluationContext already owns retryable cleanup registries for Host leases, tem
 
 - Root package: successful transfer, manual retry rejection after transfer, repeated owner callback idempotency, preservation of the original Close error, and failed-transfer caller retry.
 - Cross-package integration: a real `internal/interpreter.EvaluationContext` adopts the typed error returned by `HostArgumentTransactionOperationRequest.Begin`, retries the adapter Close during teardown, and does not close the handle again on repeated context Close.
-- Interpreter package: Close retries a failed transaction cleanup; a closed context rejects late adoption; a context left in retryable teardown can accept another cleanup obligation and discharge both on the next Close.
+- Interpreter package: Close retries a failed transaction cleanup; a closed context rejects late adoption; a context left in retryable teardown can accept another cleanup obligation and discharge both on the next Close; callback panic is recovered and the retained callback is retried.
 
 ## Ordering and ownership contract
 
@@ -49,3 +49,4 @@ The files and targeted tests are committed, but this session did not execute loc
 - Additional regression `TestEvaluationContextRejectsTransactionCleanupTransferDuringCloseCallback` distinguishes reentrant adoption from adoption after a completed Close.
 
 Latest CI observation: Actions run `47725013983` for commit `d6b56707` reports both Go 1.23 and Windows native Automation jobs as failure with `steps: null`. No job logs are available from the workflow job API. This does not establish a Go test failure or a pass; no local Go commands were executed.
+- Added `TestEvaluationContextRetriesTransactionCleanupAfterCallbackPanic` to verify a panicking cleanup callback is retained and can succeed on a later Close.
