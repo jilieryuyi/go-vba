@@ -573,6 +573,20 @@ func TestNativeAutomationEventDateAndDecimalRoundTrips(t *testing.T) {
 		if delta > time.Microsecond { t.Fatalf("OLE DATE round trip got=%s want=%s delta=%s", got, want, delta) }
 	}
 
+	endpoints := []time.Time{
+		time.Date(100, time.January, 1, 12, 0, 0, 0, time.UTC),
+		time.Date(9999, time.December, 31, 18, 0, 0, 0, time.UTC),
+	}
+	for _, want := range endpoints {
+		encoded, err := automationTimeToOLEDate(want)
+		if err != nil { t.Fatal(err) }
+		got, err := automationOLEDateToTime(encoded)
+		if err != nil { t.Fatal(err) }
+		delta := got.Sub(want)
+		if delta < 0 { delta = -delta }
+		if delta > time.Millisecond { t.Fatalf("OLE DATE endpoint round trip got=%s want=%s delta=%s", got, want, delta) }
+	}
+
 	var decimal [16]byte
 	if err := writeNativeAutomationDecimal(uintptr(unsafe.Pointer(&decimal[0])), "123.45"); err != nil { t.Fatal(err) }
 	gotDecimal, err := readNativeAutomationDecimal(uintptr(unsafe.Pointer(&decimal[0])))
