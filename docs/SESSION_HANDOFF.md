@@ -1,3 +1,12 @@
+## 2026-12-07 continuation — nested Exit For runtime regression coverage
+
+- Added `internal/interpreter/nested_loop_control_test.go` proving `Exit For` exits only the innermost active loop in nested `For` / `For` and `For Each` / `For` combinations. Tests assert the inner body runs once per outer iteration, the outer tail runs every time, and code after the outer loop executes.
+- Commits: tests `ba60d9c134a19330c3b1940cd1d1ee046fb9397d`, `d12c57c65cba79ce7f03041be6f64f9942c580a6`, `740e81b8dca4ad36d9c0a8692a96e63630a45efb`; devlog `334f332754b30e12199d1b2a172175fcd2454c21`; status `80421276dbcf5df29f14f786f7cd202bb296dcc7`; plan `f4a40f2ceb18e4bb2da198051b12056832cc0248`.
+- No runtime code changed. CI workflow is active, but no workflow run was returned for these commits. Formatting, tests, race, vet, and Windows Automation are not verified.
+- Next: extend nearest-loop targeting to three levels and `Exit Do` crossing an inner `For`, then obtain real runner results.
+
+---
+
 ## 2026-12-07 continuation — Next recovery separators and mixed nesting
 
 - Added source-level regression coverage for malformed multi-counter `Next` clauses followed by a colon-separated statement or trailing comment.
