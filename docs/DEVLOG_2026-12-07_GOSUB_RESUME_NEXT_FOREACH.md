@@ -91,3 +91,12 @@ Commit: `aa1ad888`. No runtime behavior change is claimed from this audit.
 Extended `TestResumeExecutionStateCloneOwnsMutableRecoveryStorage` with a UDT receiver whose `Items` field is an Array. The source array is mutated after the recovery state is cloned; the cloned With receiver must still expose the original element. This covers the nested UDT → Array value-storage isolation path without changing Host reference ownership semantics.
 
 Commit: `a73df35b`. CI run `47747881282` failed and its logs were unavailable; local Go tests were not run. The result is therefore unverified.
+
+
+## Nested continuation snapshot contract
+
+Centralized the nested execution continuation copy contract in `resumeContinuationError.clone()`. It detaches statement tails, retry tails, GoSub return frame storage/maps, With receiver value storage, and the With-cell slice while preserving the original cause and source line. The regression test mutates every source collection and a nested UDT → Array receiver to verify the cloned recovery payload remains stable.
+
+This remains a value-storage snapshot only; Host object identity is borrowed and COM reference ownership transfer is not implemented by this change.
+
+Commits: `ae042cef`, `1bad5e35`. Test status is unverified until CI/local Go validation is available.
