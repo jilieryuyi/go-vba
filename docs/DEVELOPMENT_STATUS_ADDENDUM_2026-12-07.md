@@ -175,3 +175,10 @@ Follow-up implementation audit: the final helper was added in `10173960b4d49c142
 After the snapshot/Close race acceptance items were added, the current `docs/DEVELOPMENT_PLAN.md` contains 1,252 completed tasks out of 2,038 registered tasks (61.43%). This recount supersedes the earlier 1,190/1,943 snapshot near the top of this addendum. It remains a registered-task delivery ratio, not a VBA or Office compatibility percentage.
 
 Latest code CI: Actions run `47767135678` for `10173960b4d49c1429feb7b17690069200e13249` failed before runner allocation on both Go 1.23 Linux and Windows native Automation jobs (`runner_id=0`, `steps=[]`). No formatting, compilation, test, race, vet, or Windows Automation command executed; the code and regression remain unverified.
+
+
+## Interpreter teardown callback reentrancy — 2026-12-07
+
+Added `internal/interpreter/context_cleanup_reentrant_variant_frame_test.go` with two integration regressions. A temporary Variant's Release callback registers a new pending Variant cleanup after that queue's detached batch has been drained; a retained procedure-frame object's Release callback similarly registers a second frame. Both tests assert that the first Context.Close remains sealed and retryable, does not execute the late obligation in the wrong pass, and that a second Close releases it exactly once.
+
+Commit: `7eb95b3158f60925cf72c30cf4690e6e8e2630b0`. The latest workflow's failed jobs were explicitly re-run (GitHub accepted the rerun); execution results are pending. No Go test pass is claimed yet.
