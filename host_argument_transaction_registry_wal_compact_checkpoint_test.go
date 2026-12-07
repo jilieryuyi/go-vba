@@ -661,15 +661,22 @@ func TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointC
 	second.compactCheckpointEnabled = true
 
 	const writesPerInstance = 12
+	firstRecords := make([]HostArgumentTransactionRegistryRecord, writesPerInstance)
+	secondRecords := make([]HostArgumentTransactionRegistryRecord, writesPerInstance)
+	for i := 0; i < writesPerInstance; i++ {
+		firstRecords[i] = newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, fmt.Sprintf("mixed-first-%02d", i))
+		secondRecords[i] = newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, fmt.Sprintf("mixed-second-%02d", i))
+	}
+	postRecoveryRecord := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "mixed-after-reopen")
+
 	start := make(chan struct{})
 	errs := make(chan error, writesPerInstance*2+8)
 	var wg sync.WaitGroup
 
-	appendRecords := func(wal *HostArgumentTransactionRegistryWAL, prefix string) {
+	appendRecords := func(wal *HostArgumentTransactionRegistryWAL, prefix string, records []HostArgumentTransactionRegistryRecord) {
 		defer wg.Done()
 		<-start
-		for i := 0; i < writesPerInstance; i++ {
-			record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, fmt.Sprintf("%s-%02d", prefix, i))
+		for i, record := range records {
 			if _, err := wal.Append(record); err != nil {
 				errs <- fmt.Errorf("%s append %d: %w", prefix, i, err)
 				return
@@ -678,8 +685,8 @@ func TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointC
 	}
 
 	wg.Add(2)
-	go appendRecords(first, "mixed-first")
-	go appendRecords(second, "mixed-second")
+	go appendRecords(first, "mixed-first", firstRecords)
+	go appendRecords(second, "mixed-second", secondRecords)
 
 	wg.Add(1)
 	go func() {
@@ -720,7 +727,7 @@ func TestHostArgumentTransactionRegistryWALConcurrentAppendAndCompactCheckpointC
 	if len(recovered) != writesPerInstance*2 {
 		t.Fatalf("recovered record count = %d, want %d", len(recovered), writesPerInstance*2)
 	}
-	if sequence, err := reopened.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "mixed-after-reopen")); err != nil || sequence != writesPerInstance*2+1 {
+	if sequence, err := reopened.Append(postRecoveryRecord); err != nil || sequence != writesPerInstance*2+1 {
 		t.Fatalf("append after mixed recovery: sequence=%d err=%v, want %d", sequence, err, writesPerInstance*2+1)
 	}
 }
