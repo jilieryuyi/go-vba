@@ -65,3 +65,5 @@ Regression tests cover Boolean Cancel-style writeback, LONG writeback, alias ide
 Current limitation: callback-scoped native ByRef proxies support only VT_BOOL* and VT_I4*. Other ByRef base types, including VT_VARIANT*, BSTR*, interface**, and SAFEARRAY**, remain explicitly rejected. Non-ByRef values are converted to VBA Variant for Empty, Null, integer, floating-point, Boolean, Error, and BSTR types; unsupported payload types fail Invoke rather than appearing as Empty.
 
 Commits: ByRef proxy `5fc9e547`; scalar decoding and alias identity `b0c63d55`; exact-width write fix `333c3080`; runtime event argument adapter `29a9894b`; tests `bf110621` and `509d85e6`.
+
+The borrowed-reference proxy serializes Read/Write against callback expiry with an RWMutex. Invoke teardown waits for an in-flight scalar access to finish; accesses beginning after teardown fail without dereferencing the caller's expired address. This protects the Go wrapper lifecycle boundary, but callers must still keep event work synchronous and must not intentionally retain the borrowed reference beyond Invoke.
