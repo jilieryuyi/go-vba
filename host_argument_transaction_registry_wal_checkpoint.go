@@ -95,41 +95,72 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 	return w.sequence, nil
 }
 
+type hostArgumentTransactionWALSnapshotFileOps struct {
+	chmod     func(*os.File, os.FileMode) error
+	write     func(*os.File, []byte) error
+	syncFile  func(*os.File) error
+	close     func(*os.File) error
+	rename    func(string, string) error
+	syncDir   func(string) error
+	remove    func(string) error
+}
+
+func defaultHostArgumentTransactionWALSnapshotFileOps() hostArgumentTransactionWALSnapshotFileOps {
+	return hostArgumentTransactionWALSnapshotFileOps{
+		chmod: func(file *os.File, mode os.FileMode) error { return file.Chmod(mode) },
+		write: func(file *os.File, data []byte) error { return writeAll(file, data) },
+		syncFile: func(file *os.File) error { return file.Sync() },
+		close: func(file *os.File) error { return file.Close() },
+		rename: os.Rename,
+		syncDir: syncWALSnapshotDirectory,
+		remove: os.Remove,
+	}
+}
+
 func writeAtomicWALSnapshot(path string, data []byte) error {
+	return writeAtomicWALSnapshotWithOps(path, data, defaultHostArgumentTransactionWALSnapshotFileOps())
+}
+
+// writeAtomicWALSnapshotWithOps keeps the publication ordering explicit and
+// injectable: the old snapshot remains authoritative until rename; after
+// rename, a directory-sync error is reported without attempting rollback,
+// because the new name may already be visible and WAL truncation is forbidden.
+func writeAtomicWALSnapshotWithOps(path string, data []byte, ops hostArgumentTransactionWALSnapshotFileOps) error {
 	file, err := os.CreateTemp(filepath.Dir(path), ".wal-snapshot-*.tmp")
 	if err != nil {
 		return fmt.Errorf("govba: create WAL snapshot temp: %w", err)
 	}
 	tempPath := file.Name()
+	closed := false
 	cleanup := func() {
-		_ = os.Remove(tempPath)
+		if !closed {
+			_ = ops.close(file)
+		}
+		_ = ops.remove(tempPath)
 	}
-	if err := file.Chmod(0600); err != nil {
-		_ = file.Close()
+	if err := ops.chmod(file, 0600); err != nil {
 		cleanup()
 		return err
 	}
-	if err := writeAll(file, data); err != nil {
-		_ = file.Close()
+	if err := ops.write(file, data); err != nil {
 		cleanup()
 		return err
 	}
-	if err := file.Sync(); err != nil {
-		_ = file.Close()
+	if err := ops.syncFile(file); err != nil {
 		cleanup()
 		return err
 	}
-	if err := file.Close(); err != nil {
+	if err := ops.close(file); err != nil {
+		closed = true
 		cleanup()
 		return err
 	}
-	if err := os.Rename(tempPath, path); err != nil {
+	closed = true
+	if err := ops.rename(tempPath, path); err != nil {
 		cleanup()
 		return fmt.Errorf("govba: publish WAL snapshot: %w", err)
 	}
-	// The file contents are synced above. Persist the directory entry as a
-	// separate durability step before Checkpoint is allowed to truncate WAL.
-	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil {
+	if err := ops.syncDir(filepath.Dir(path)); err != nil {
 		return err
 	}
 	return nil
