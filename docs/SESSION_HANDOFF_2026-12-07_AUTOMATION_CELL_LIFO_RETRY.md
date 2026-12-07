@@ -28,6 +28,7 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - Added `internal/interpreter/nested_handler_secondary_raise_test.go` (commit `2013af08`): verifies an explicit Err.Raise inside a callee's active handler unwinds to the caller handler with secondary Number/Source/Description and Error() metadata intact; caller Resume Next skips the failed call and resumes after it.
 - Added `internal/interpreter/multi_level_handler_unwind_test.go` (commit `6a2c065a`): verifies a leaf handler's secondary error reaches the middle handler, a second Err.Raise from that handler reaches the outermost handler, and the outer handler sees the newest error metadata before Resume Next.
 - Added `internal/interpreter/recursive_handler_secondary_raise_test.go` (commit `9e749d98`): recursively enters three independent error-handler activations; the deepest primary error is replaced by a secondary Err.Raise at each activation, and the outermost secondary error propagates with frame cleanup and Err metadata intact.
+- Added `internal/interpreter/caller_resume_retries_recursive_call_test.go` (commit `10e3e045`): caller-level bare Resume replays the complete three-level recursive procedure call after the deepest activation fails. The second traversal must create six total activations with fresh per-activation locals, preserve first-traversal side effects, and complete each worker tail only on the successful traversal.
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
