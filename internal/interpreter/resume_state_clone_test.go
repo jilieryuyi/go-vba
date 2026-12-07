@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -193,3 +194,41 @@ func TestResumeContinuationErrorNilReceiverIsSafe(t *testing.T) {
 		t.Fatal("nil continuation must not unwrap to an error")
 	}
 }
+
+func TestCloneResumeContinuationErrorDetachesWrappedPayload(t *testing.T) {
+	cause := errors.New("nested failure")
+	original := &resumeContinuationError{
+		cause:     cause,
+		line:      17,
+		remaining: []ast.Statement{&ast.LabelStatement{Name: "Tail"}},
+	}
+
+	snapshot, gotErr := cloneResumeContinuationError(fmt.Errorf("outer execution: %w", original))
+	if snapshot == nil || snapshot == original {
+		t.Fatal("wrapped continuation was not detached into a new snapshot")
+	}
+	if gotErr != cause {
+		t.Fatalf("unwrapped error = %v, want original cause %v", gotErr, cause)
+	}
+	if snapshot.line != original.line || len(snapshot.remaining) != 1 {
+		t.Fatalf("continuation metadata was not preserved: %+v", snapshot)
+	}
+	snapshot.remaining[0] = &ast.LabelStatement{Name: "Changed"}
+	if got := original.remaining[0].(*ast.LabelStatement).Name; got != "Tail" {
+		t.Fatalf("snapshot mutation changed original continuation to %q", got)
+	}
+}
+
+func TestCloneResumeContinuationErrorIgnoresTypedNilPayload(t *testing.T) {
+	var typedNil *resumeContinuationError
+	wrapped := fmt.Errorf("outer execution: %w", typedNil)
+
+	snapshot, gotErr := cloneResumeContinuationError(wrapped)
+	if snapshot != nil {
+		t.Fatalf("typed-nil continuation snapshot = %#v, want nil", snapshot)
+	}
+	if gotErr != wrapped {
+		t.Fatalf("error chain was replaced: got %v, want original %v", gotErr, wrapped)
+	}
+}
+
