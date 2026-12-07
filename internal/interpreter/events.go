@@ -311,6 +311,7 @@ func (o *classInstance) detachWithEvents() {
 	o.withEventsMu.Lock()
 	defer o.withEventsMu.Unlock()
 	o.eventMu.Lock()
+	o.eventClosed = true
 	subscriptionsByField := o.withEventsUnsubs
 	o.withEventsUnsubs = make(map[string][]func())
 	for key := range subscriptionsByField {
