@@ -63,3 +63,13 @@ func TestResolveNativeAutomationEventInterfacesRejectsMissingSource(t *testing.T
 		t.Fatal("expected CoClass without source interface to fail")
 	}
 }
+
+func TestNativeAutomationEventDefaultConversionChecksRanges(t *testing.T) {
+	if _, err := nativeAutomationEventDefault(int64(1)); err != nil { t.Fatal(err) }
+	if _, err := nativeAutomationEventDefault(int64(1 << 40)); err != nil { t.Fatal(err) }
+	if _, err := nativeAutomationEventDefault(int(1 << 40)); err == nil { t.Fatal("expected overflowing int default to fail") }
+	if _, err := nativeAutomationEventDefault(uint32(^uint32(0))); err == nil { t.Fatal("expected overflowing uint32 default to fail") }
+	value, err := nativeAutomationEventDefault(float32(1.25))
+	if err != nil { t.Fatal(err) }
+	if value.Kind() != SingleKind { t.Fatalf("float32 default kind = %v, want Single", value.Kind()) }
+}
