@@ -23,14 +23,19 @@ func (c *transientForEachCollection) VBAForEach() (runtime.Enumerator, error) {
 }
 
 type transientForEachEnumerator struct {
-	values []runtime.Variant
-	index  int
-	calls  int
-	failed bool
+	values     []runtime.Variant
+	index      int
+	calls      int
+	failed     bool
+	closed     bool
+	closeCalls int
 }
 
 func (e *transientForEachEnumerator) Next() (runtime.Variant, bool, error) {
 	e.calls++
+	if e.closed {
+		return runtime.Variant{}, false, errors.New("Next called after enumerator Close")
+	}
 	if !e.failed {
 		e.failed = true
 		return runtime.Variant{}, false, errTransientForEachNext
@@ -41,6 +46,12 @@ func (e *transientForEachEnumerator) Next() (runtime.Variant, bool, error) {
 	value := e.values[e.index]
 	e.index++
 	return value, true, nil
+}
+
+func (e *transientForEachEnumerator) Close() error {
+	e.closeCalls++
+	e.closed = true
+	return nil
 }
 
 func TestForEachResumeRetriesTransientEnumeratorNextWithoutRestart(t *testing.T) {
@@ -103,6 +114,9 @@ func testForEachEnumeratorNextRecovery(t *testing.T, resumeStatement string) {
 	}
 	if collection.enum == nil || collection.enum.index != 3 || collection.enum.calls != 5 {
 		t.Fatalf("enumerator state = %+v, want index=3 and 5 Next calls", collection.enum)
+	}
+	if !collection.enum.closed || collection.enum.closeCalls != 1 {
+		t.Errorf("enumerator lifecycle = closed:%v closeCalls:%d; want closed exactly once after recovery", collection.enum.closed, collection.enum.closeCalls)
 	}
 	if ctx.resumeState.handlerActive {
 		t.Fatal("error handler state leaked after For Each recovery")
