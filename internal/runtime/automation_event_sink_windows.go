@@ -189,6 +189,11 @@ func nativeEventGetIDsOfNames(this, iid, names, count, lcid, dispids uintptr) ui
 	return nativeCOMENotImpl
 }
 
+// Aliased VT_BYREF arguments may be represented by distinct Go wrappers that
+// point at the same caller-owned native storage. Per-wrapper locks alone do
+// not protect that shared memory, so serialize native reads/writes separately.
+var nativeAutomationEventByRefMemoryMu sync.RWMutex
+
 type nativeAutomationEventByRefReference struct {
 	mu sync.RWMutex
 	pointer uintptr
@@ -217,6 +222,8 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 	reference.mu.RLock()
 	defer reference.mu.RUnlock()
 	if err := reference.validateLocked(); err != nil { return Variant{}, err }
+	nativeAutomationEventByRefMemoryMu.RLock()
+	defer nativeAutomationEventByRefMemoryMu.RUnlock()
 	var value AutomationValue
 	switch reference.base {
 	case AutomationVTBool:
@@ -234,6 +241,8 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 	reference.mu.Lock()
 	defer reference.mu.Unlock()
 	if err := reference.validateLocked(); err != nil { return err }
+	nativeAutomationEventByRefMemoryMu.Lock()
+	defer nativeAutomationEventByRefMemoryMu.Unlock()
 	encoded, err := VariantToAutomationValue(value)
 	if err != nil { return err }
 	if encoded.VARTYPE != reference.base {
