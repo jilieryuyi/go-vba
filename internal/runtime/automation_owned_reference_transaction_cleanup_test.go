@@ -532,7 +532,7 @@ func TestAutomationOwnedReferenceTransactionStageBatchRetainsMixedCloneRollbackA
 	if err != nil {
 		t.Fatal(err)
 	}
-	cellB, err := NewAutomationOwnedReferenceCell("com/transaction/mixed-cleanup/b", AutomationValue{VARTYPE: AutomationVTArray | AutomationVTVariant, Value: []AutomationValue{}})
+	cellB, err := NewAutomationOwnedReferenceCell("com/transaction/mixed-cleanup/b", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
 	if err != nil {
 		t.Fatal(err)
 	}
