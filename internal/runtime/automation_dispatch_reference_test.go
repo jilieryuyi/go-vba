@@ -190,7 +190,7 @@ func TestAutomationDispatchReferenceSetReportsCompensationFailure(t *testing.T) 
 	// The first reference accepts its forward write but rejects the
 	// compensation write that follows the second reference's failure.
 	first := &automationDispatchReferenceStub{identity: "first", value: &firstValue, failWriteAt: 2}
-	second := &automationDispatchReferenceStub{identity: "second", value: &secondValue, failWrite: true}
+	second := &automationDispatchReferenceStub{identity: "second", value: &secondValue, failWriteAt: 1}
 	set, err := BindAutomationDispatchReferences(
 		[]DispatchArgument{
 			{Name: "first", ByReference: true, Reference: first},
@@ -220,8 +220,8 @@ func TestAutomationDispatchReferenceSetReportsCompensationFailure(t *testing.T) 
 	if got, _ := secondValue.Int64(); got != 2 {
 		t.Fatalf("second caller value after rejected write = %d, want original value 2", got)
 	}
-	if first.writes != 2 || second.writes != 1 {
-		t.Fatalf("write attempts = (%d, %d), want (2, 1)", first.writes, second.writes)
+	if first.writes != 2 || second.writes != 2 {
+		t.Fatalf("write attempts = (%d, %d), want (2, 2) including failed-target compensation", first.writes, second.writes)
 	}
 	if err := set.RetryCompensation(); err != nil {
 		t.Fatalf("retry failed compensation: %v", err)
