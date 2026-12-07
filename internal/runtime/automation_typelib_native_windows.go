@@ -540,59 +540,61 @@ func nativeAutomationCallingConvention(code int32) typelib.CallingConvention {
 // FunctionMembers adapts the copied native function metadata to the existing
 // portable typelib.Member model. Unknown VARTYPEs remain explicit rather than
 // being silently coerced to Variant.
+func nativeAutomationFunctionMember(function NativeAutomationFunctionMetadata) typelib.Member {
+	member := typelib.Member{
+		Name: function.Name, Kind: typelib.MemberMethod,
+		InvokeKind: typelib.InvokeMethod, CallingConvention: nativeAutomationCallingConvention(function.CallingConvention),
+		CallingConventionCode: function.CallingConvention, HasCallingConventionCode: true,
+		FunctionFlags: function.FunctionFlags, OptionalParameterCount: function.OptionalParameterCount,
+		DISPID: function.MemberID, HasDISPID: true,
+		ReturnType: nativeAutomationVARTYPEName(function.ReturnVARTYPE),
+		HelpString: function.HelpString,
+		Hidden: function.FunctionFlags&typelib.FuncFlagHidden != 0,
+		Restricted: function.FunctionFlags&typelib.FuncFlagRestricted != 0,
+	}
+	if function.FunctionKind != 4 {
+		member.VTableOffset = function.VTableOffset
+		member.HasVTableOffset = true
+	}
+	switch function.InvokeKind {
+	case 2:
+		member.Kind = typelib.MemberProperty
+		member.InvokeKind = typelib.InvokePropertyGet
+	case 4:
+		member.Kind = typelib.MemberProperty
+		member.InvokeKind = typelib.InvokePropertyPut
+	case 8:
+		member.Kind = typelib.MemberProperty
+		member.InvokeKind = typelib.InvokePropertyPutRef
+	}
+	member.Parameters = make([]typelib.Parameter, len(function.Parameters))
+	for i, parameter := range function.Parameters {
+		flags := parameter.Flags
+		direction := typelib.DirectionIn
+		if flags&typelib.ParamFlagOut != 0 {
+			direction = typelib.DirectionOut
+			if flags&typelib.ParamFlagIn != 0 { direction = typelib.DirectionInOut }
+		}
+		member.Parameters[i] = typelib.Parameter{
+			Name: parameter.Name, Type: nativeAutomationVARTYPEName(parameter.VARTYPE),
+			Direction: direction, ParamFlags: flags, HasParamFlags: true,
+			Optional: flags&typelib.ParamFlagOptional != 0,
+			ByReference: flags&typelib.ParamFlagOut != 0 || parameter.VARTYPE&0x0fff == 26,
+			HasDefault: parameter.HasDefault, IsRetval: flags&typelib.ParamFlagRetval != 0,
+			IsLCID: flags&typelib.ParamFlagLCID != 0,
+		}
+		if parameter.Default != nil { member.Parameters[i].Default = *parameter.Default }
+	}
+	return member
+}
+
+// FunctionMembers adapts copied native function metadata to the portable model.
 func (info *NativeAutomationTypeInfo) FunctionMembers() ([]typelib.Member, error) {
 	functions, err := info.Functions()
 	if err != nil { return nil, err }
-	members := make([]typelib.Member, 0, len(functions))
-	for _, function := range functions {
-		member := typelib.Member{
-			Name: function.Name, Kind: typelib.MemberMethod,
-			InvokeKind: typelib.InvokeMethod, CallingConvention: nativeAutomationCallingConvention(function.CallingConvention),
-			CallingConventionCode: function.CallingConvention, HasCallingConventionCode: true,
-			FunctionFlags: function.FunctionFlags, OptionalParameterCount: function.OptionalParameterCount,
-			DISPID: function.MemberID, HasDISPID: true,
-			ReturnType: nativeAutomationVARTYPEName(function.ReturnVARTYPE),
-			HelpString: function.HelpString,
-			Hidden: function.FunctionFlags&typelib.FuncFlagHidden != 0,
-			Restricted: function.FunctionFlags&typelib.FuncFlagRestricted != 0,
-		}
-		if function.FunctionKind != 4 {
-			member.VTableOffset = function.VTableOffset
-			member.HasVTableOffset = true
-		}
-		switch function.InvokeKind {
-		case 2:
-			member.Kind = typelib.MemberProperty
-			member.InvokeKind = typelib.InvokePropertyGet
-		case 4:
-			member.Kind = typelib.MemberProperty
-			member.InvokeKind = typelib.InvokePropertyPut
-		case 8:
-			member.Kind = typelib.MemberProperty
-			member.InvokeKind = typelib.InvokePropertyPutRef
-		}
-		member.Parameters = make([]typelib.Parameter, len(function.Parameters))
-		for i, parameter := range function.Parameters {
-			flags := parameter.Flags
-			direction := typelib.DirectionIn
-			if flags&typelib.ParamFlagOut != 0 {
-				direction = typelib.DirectionOut
-				if flags&typelib.ParamFlagIn != 0 { direction = typelib.DirectionInOut }
-			}
-			member.Parameters[i] = typelib.Parameter{
-				Name: parameter.Name, Type: nativeAutomationVARTYPEName(parameter.VARTYPE),
-				Direction: direction, ParamFlags: flags, HasParamFlags: true,
-				Optional: flags&typelib.ParamFlagOptional != 0,
-				ByReference: flags&typelib.ParamFlagOut != 0 || parameter.VARTYPE&0x0fff == 26,
-				HasDefault: parameter.HasDefault, IsRetval: flags&typelib.ParamFlagRetval != 0,
-				IsLCID: flags&typelib.ParamFlagLCID != 0,
-			}
-			if parameter.Default != nil { member.Parameters[i].Default = *parameter.Default }
-		}
-		members = append(members, member)
-	}
+	members := make([]typelib.Member, len(functions))
+	for i, function := range functions { members[i] = nativeAutomationFunctionMember(function) }
 	return members, nil
-}
 
 // NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
