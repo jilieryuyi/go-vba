@@ -886,6 +886,126 @@ func ownedValueMapValues(cells []*AutomationOwnedReferenceCell, owners map[*Auto
 	return result
 }
 
+
+ // commitAutomationByRefTransactions publishes ordinary and owned reference
+ // cells under one validation boundary. Both transaction snapshots are checked
+ // before either family is mutated. External Release callbacks run only after
+ // all cell locks and commit locks have been released.
+ func commitAutomationByRefTransactions(owned *AutomationOwnedReferenceTransaction, ordinary *AutomationReferenceTransaction) error {
+	if owned == nil && ordinary == nil { return nil }
+	if owned == nil { return ordinary.Commit() }
+	if ordinary == nil { return owned.Commit() }
+
+	ordinary.mu.Lock()
+	owned.mu.Lock()
+	if ordinary.closed || owned.closed {
+		owned.mu.Unlock()
+		ordinary.mu.Unlock()
+		return fmt.Errorf("ByRef transaction coordinator: transaction is closed")
+	}
+
+	// Use a fixed global-lock order. Cell writes take only their own family's
+	// commit lock, so no reverse nested acquisition exists.
+	automationReferenceCommitMu.Lock()
+	automationOwnedReferenceCommitMu.Lock()
+
+	ordinaryCells := make([]*AutomationReferenceCell, 0, len(ordinary.snapshots))
+	for cell := range ordinary.snapshots { ordinaryCells = append(ordinaryCells, cell) }
+	sortAutomationReferenceCells(ordinaryCells)
+	ownedCells := make([]*AutomationOwnedReferenceCell, 0, len(owned.snapshots))
+	for cell := range owned.snapshots { ownedCells = append(ownedCells, cell) }
+	sortAutomationOwnedReferenceCells(ownedCells)
+
+	for _, cell := range ordinaryCells { cell.mu.Lock() }
+	for _, cell := range ownedCells { cell.mu.Lock() }
+
+	var conflict error
+	for _, cell := range ordinaryCells {
+		if cell.version != ordinary.snapshots[cell].version {
+			conflict = fmt.Errorf("Automation reference transaction conflict at %q", cell.identity)
+			break
+		}
+	}
+	if conflict == nil {
+		for _, cell := range ownedCells {
+			if cell.closed || cell.version != owned.snapshots[cell].version {
+				conflict = fmt.Errorf("owned Automation transaction conflict at %q", cell.identity)
+				break
+			}
+		}
+	}
+	if conflict == nil {
+		for cell, next := range ordinary.staged {
+			if cell.hasDeclaredType && cell.declaredType != AutomationVTVariant && next.VARTYPE != cell.declaredType {
+				conflict = fmt.Errorf("Automation reference transaction: cell %q requires VARTYPE %#x, got %#x", cell.identity, cell.declaredType, next.VARTYPE)
+				break
+			}
+		}
+	}
+	if conflict == nil {
+		for cell, next := range owned.staged {
+			if next == nil { continue }
+			if cell.hasDeclaredType && cell.declaredType != AutomationVTVariant && next.value.VARTYPE != cell.declaredType {
+				conflict = fmt.Errorf("owned Automation transaction: cell %q requires VARTYPE %#x, got %#x", cell.identity, cell.declaredType, next.value.VARTYPE)
+				break
+			}
+		}
+	}
+
+	if conflict != nil {
+		for i := len(ownedCells)-1; i >= 0; i-- { ownedCells[i].mu.Unlock() }
+		for i := len(ordinaryCells)-1; i >= 0; i-- { ordinaryCells[i].mu.Unlock() }
+		automationOwnedReferenceCommitMu.Unlock()
+		automationReferenceCommitMu.Unlock()
+		ordinary.closed = true
+		owned.closed = true
+		owned.state = AutomationOwnedReferenceTransactionConflicted
+		owners := owned.detachPrivateOwnersLocked()
+		ordinary.staged = nil
+		ordinary.snapshots = nil
+		owned.reserveCleanupOrderLocked(owners)
+		owned.mu.Unlock()
+		ordinary.mu.Unlock()
+		return errors.Join(conflict, owned.closeOwners(owners))
+	}
+
+	// All potentially failing validation has completed. Publication below is
+	// pointer/value assignment only; no user callbacks or native releases run.
+	for cell, next := range ordinary.staged {
+		cell.value = next
+		cell.version++
+	}
+	ownersToClose := make([]*AutomationOwnedValue, 0, len(owned.staged)+len(owned.snapshots))
+	for _, cell := range ownedCells {
+		next := owned.staged[cell]
+		if next == nil { continue }
+		if cell.owner != nil { ownersToClose = append(ownersToClose, cell.owner) }
+		cell.owner = next
+		cell.version++
+		delete(owned.pendingOrder, next)
+		owned.staged[cell] = nil
+	}
+	for i := len(ownedCells)-1; i >= 0; i-- { ownedCells[i].mu.Unlock() }
+	for i := len(ordinaryCells)-1; i >= 0; i-- { ordinaryCells[i].mu.Unlock() }
+	automationOwnedReferenceCommitMu.Unlock()
+	automationReferenceCommitMu.Unlock()
+
+	ordinary.closed = true
+	ordinary.staged = nil
+	ordinary.snapshots = nil
+	owned.closed = true
+	owned.state = AutomationOwnedReferenceTransactionCommitted
+	ownersToClose = append(ownersToClose, owned.detachPrivateOwnersLocked()...)
+	owned.reserveCleanupOrderLocked(ownersToClose)
+	owned.mu.Unlock()
+	ordinary.mu.Unlock()
+
+	if err := owned.closeOwners(ownersToClose); err != nil {
+		return &AutomationOwnedReferenceCommitCleanupError{Err: err}
+	}
+	return nil
+}
+
 // Commit validates every version before transferring any staged owner. Once
 // published, old cell values and transaction snapshots are released outside
 // tx.mu: COM Release callbacks are external code and may re-enter this object.
