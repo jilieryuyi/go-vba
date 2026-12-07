@@ -1,3 +1,9 @@
+## CI follow-up — For Each assignment suite remains unverified
+
+- Latest run `47741064727` failed both Linux and Windows jobs before steps/logs were created (`steps: null`, `logs_url: null`). No compile or test command ran; this is not evidence of a code failure or success.
+
+---
+
 ## For Each Nothing integration regression
 
 - Added an end-to-end array iteration test with `Nothing` followed by an object; it verifies both iterations complete and the final object reference is preserved.
