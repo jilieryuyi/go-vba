@@ -167,3 +167,12 @@ go vet ./...
 - Commits: preserve default source flags `85940b4871989681baafdfd6e116a8d22ef36eec`; TypeLib projection `d6e79da1df4dde237d10c324df07a65b1a9c3da2`; aggregate routing `617d54044f53308b02e6a2c14f22908cbb1ad0ae`; aggregate tests `572203c304d1a5117f86f15c3cf1c5035acfe12f`; TypeLib tests `60bb8a60d44d6911189dce963e7470368435f422`; Windows metadata test `64d303aa273f4d239243e61f5f0c5b4ecc9a7305`.
 - This selection follows COM's explicit default-source flag; it does not infer a default from declaration order.
 - CI has not yet been checked for this commit batch.
+
+
+## 2026-12-07 continuation — event argument ABI projection
+
+- Corrected TypeLib-to-Invoke metadata projection to exclude `[lcid]` and `[retval]` parameters. These describe the native Automation ABI but are not entries in the script-visible `DISPPARAMS` argument list.
+- Event parameter DISPIDs are now assigned from the filtered, script-visible argument order, keeping `GetIDsOfNames`, named arguments, and `DISPPARAMS` mapping aligned.
+- Expanded the resolver fixture with both hidden parameter forms and verified only the two visible event arguments are exposed.
+- Commits: exclude ABI-only parameters `ff8e41d622e2c2e70d3ef56d42f6895813839f95`; regression fixture `56a998f5e82db0a645de484f701ea9336b727074`.
+- This is a metadata projection fix only; native ITypeInfo invocation and platform execution still require Windows CI validation.
