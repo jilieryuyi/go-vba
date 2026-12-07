@@ -26,3 +26,12 @@ Actions runs `47719619730` and `47719786565` had failed jobs with no steps and n
 ## Architecture constraint
 
 GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not reimplement the user's existing Go Office kernel; Office integration remains behind adapters.
+
+
+## Latest continuation — 2026-12-07
+
+- Added compact-baseline/full-history validator parity coverage for the Prepared → CommitDecided → Committed and Prepared → Unknown → Aborted paths. The test checks structurally valid candidate states at every prefix.
+- Added append benchmarks with 100, 1,000, and 10,000 pre-seeded history entries; seed creation is outside the timed region.
+- Commits: `8a9f538d`, `3ec08042`, `9e608aa3`, `9329deb1`, `4f1512e4`.
+- Latest Actions run `47720116055` failed before any steps on both Linux and Windows (`runner_id=0`, `steps=[]`). Tests and benchmarks remain unverified.
+- Next: get a functioning runner, then address v2 checkpoint/recovery integration. Do not compact or truncate history as part of v2 until baseline-tail validation, digest chaining, crash overlap, and rollback behavior are tested end-to-end.
