@@ -100,3 +100,12 @@ Latest Actions run 47872237828 failed before runner allocation (runner_id=0, ste
 Commits: bbb724be6ef0909480bd6d51d657ddac3e9b504b, cf7c8c9c71167abbb5def7cf95050904e7fcbd39, 15694bc775df6e7eabd2f0d38144f0554b169675, 014bd3f71eb7ecf3988c40df40adbccffb99e7af, 5dc65593e2d5abf9960ed9918b6d9e1c5388d618.
 
 Latest Actions run 47873090300 failed before runner allocation (runner_id=0, steps=0); no test result is available.
+
+## Follow-up — native ByRef cleanup panic containment
+
+- [x] Native ByRef VARIANT cell cleanup now uses the shared callback panic boundary. A panic is returned as a typed callback error and the native cell remains allocated for retry.
+- [x] ByRef Close and pure [out] initialization now protect BSTR release, IDispatch/IUnknown Release, and SAFEARRAY destruction from panics. Pointer cells are zeroed only after successful cleanup.
+- [x] Added Windows regressions for VariantClear panic during Close and SafeArrayDestroy panic during pure [out] initialization; both verify pointer retention and successful retry.
+- [ ] Run gofmt and Windows native tests when a runner is available.
+
+Commits: 67918928bb65b8d50b328085496a686847977e88, bf2549b67fc286e9fc849d8a4e769ae80dfd377f, f1777259ac7c63cb99e47ced8c8f92866c7ffbb8.
