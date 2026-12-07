@@ -306,27 +306,50 @@ func (o *classInstance) withEventsGenerationMatches(key string, generation uint6
 	return !o.eventClosed && o.withEventsGeneration[key] == generation
 }
 
-func (o *classInstance) detachWithEvents() {
+func (o *classInstance) detachWithEvents() error {
 	if o == nil {
-		return
+		return nil
 	}
 	o.withEventsMu.Lock()
 	defer o.withEventsMu.Unlock()
 	o.eventMu.Lock()
+	alreadyClosed := o.eventClosed
 	o.eventClosed = true
 	subscriptionsByField := o.withEventsUnsubs
 	o.withEventsUnsubs = make(map[string][]func())
-	for key := range subscriptionsByField {
-		o.withEventsGeneration[key]++
+	if !alreadyClosed {
+		for key := range subscriptionsByField {
+			o.withEventsGeneration[key]++
+		}
 	}
 	o.eventMu.Unlock()
-	for _, subscriptions := range subscriptionsByField {
+
+	var result error
+	failed := make(map[string][]func())
+	for key, subscriptions := range subscriptionsByField {
 		for _, unsubscribe := range subscriptions {
-			if unsubscribe != nil {
-				unsubscribe()
+			if unsubscribe == nil {
+				continue
+			}
+			if err := invokeContextCleanup(unsubscribe, func(remove func()) error {
+				remove()
+				return nil
+			}); err != nil {
+				failed[key] = append(failed[key], unsubscribe)
+				result = errors.Join(result, fmt.Errorf("unsubscribe WithEvents field %s: %w", key, err))
 			}
 		}
 	}
+	if len(failed) > 0 {
+		// Successful removals are not retried. Keep only failed callbacks
+		// attached so a later disposal attempt can finish the event teardown.
+		o.eventMu.Lock()
+		for key, subscriptions := range failed {
+			o.withEventsUnsubs[key] = append(o.withEventsUnsubs[key], subscriptions...)
+		}
+		o.eventMu.Unlock()
+	}
+	return result
 }
 
 // snapshotEventHandlers returns a stable, registration-ordered handler list.
