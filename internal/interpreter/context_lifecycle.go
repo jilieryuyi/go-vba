@@ -73,6 +73,10 @@ func retryContextCleanup(release func() error) (err error) {
 func invokeContextCleanup[T any](item T, cleanup func(T) error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("cleanup callback panicked: %w", cause)
+				return
+			}
 			err = fmt.Errorf("cleanup callback panicked: %v", recovered)
 		}
 	}()
@@ -202,7 +206,9 @@ func (c *EvaluationContext) Close() error {
 		if instance == nil {
 			continue
 		}
-		if err := instance.dispose(); err != nil {
+		if err := invokeContextCleanup(instance, func(instance *classInstance) error {
+			return instance.dispose()
+		}); err != nil {
 			result = errors.Join(result, fmt.Errorf("dispose class instance %s: %w", instance.className(), err))
 		}
 	}
