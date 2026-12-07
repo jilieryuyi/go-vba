@@ -99,6 +99,9 @@ func TestClassInitializeFailureDoesNotReturnInstance(t *testing.T) {
 	if _, err := ctx.Evaluate(parseExpressionForContext("New BrokenLifecycle")); err == nil {
 		t.Fatal("expected Class_Initialize failure")
 	}
+	if len(ctx.classInstances) != 0 {
+		t.Fatalf("failed construction left %d fully-cleaned class instance(s) registered", len(ctx.classInstances))
+	}
 }
 
 func TestClassTerminateInvalidSignatureRejectedAtRegistration(t *testing.T) {
