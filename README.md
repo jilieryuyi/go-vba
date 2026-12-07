@@ -61,6 +61,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
 | [Nested For counter Resume Next devlog](docs/DEVLOG_2026-12-07_NESTED_FOR_COUNTER_RESUME_NEXT.md) | Nested For counter overflow recovery without replaying the completed body |
+| [For Each Exit For across nested Do](internal/interpreter/foreach_resume_next_error_test.go) | Mixed-loop Exit For target selection and enumerator cleanup |
 | [For Each Exit For cleanup tests](internal/interpreter/foreach_resume_next_error_test.go) | Enumerator release on early exit and nested-loop continuation regressions |
 | [GoSub Resume Next and For Each devlog](docs/DEVLOG_2026-12-07_GOSUB_RESUME_NEXT_FOREACH.md) | Preserve Host enumerator and GoSub return state when Resume Next handles an error inside a GoSub target |
 | [For Each Next-error recovery](docs/DEVLOG_2026-12-07_FOREACH_NEXT_RECOVERY.md) |
