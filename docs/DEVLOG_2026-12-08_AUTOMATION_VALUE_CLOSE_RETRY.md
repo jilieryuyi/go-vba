@@ -113,3 +113,11 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added `TestNativeAutomationSafeArrayPanickedElementClearsBeforeDeferredDestroy`, which injects reentrant Close, partial output, a first VariantClear failure, and verifies the successful retry occurs before parent destruction.
 - Commits: implementation `e1775f80`; regression test `b7dea41c`.
 - Windows tests remain unexecuted until a runner is available. This change is committed but not verified by execution.
+
+## Follow-up — keep successful GetElement copies owned before releasing the read pin
+
+- A second edge case remained after the panic-path ordering fix: successful `SafeArrayGetElement` copied a VARIANT, then `releaseRead` could finish a reentrant parent `Close` and return a `SafeArrayDestroy` error. The previous early return on that error abandoned the copied VARIANT before it had been registered for cleanup.
+- Changed the success path to register the temporary VARIANT with its cleanup scope, decode it, and close a local scope before releasing the parent read pin. Any deferred parent-destroy error is now joined with decode/temporary cleanup errors rather than bypassing cleanup.
+- Added `TestNativeAutomationSafeArrayElementClearsTemporaryBeforeDeferredDestroyFailure`, covering reentrant Close, successful copied scalar, first parent destroy failure, and successful retry without a second VariantClear.
+- Commits: implementation `0ee09df7`; regression test `86b4ac2a`.
+- This is committed but not yet executed; Windows CI runner assignment remains unavailable.
