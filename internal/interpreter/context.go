@@ -126,12 +126,12 @@ func (s resumeExecutionState) clone() resumeExecutionState {
 }
 
 type resumeContinuationError struct {
-	cause       error
-	line        int
-	remaining   []ast.Statement
-	retry       []ast.Statement
-	goSubFrames []goSubReturnFrame
-	withStack   []runtime.Variant
+	cause         error
+	line          int
+	remaining     []ast.Statement
+	retry         []ast.Statement
+	goSubFrames   []goSubReturnFrame
+	withStack     []runtime.Variant
 	withCellStack []*variable
 }
 
