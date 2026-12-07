@@ -93,7 +93,8 @@ type HostArgumentTransactionOperation struct {
 
 // HostArgumentOperationCoordinator is an optional extension implemented by
 // adapters that durably reserve a logical invocation before returning its
-// transaction snapshot. Reusing an OperationID with a different fingerprint
+// transaction snapshot and also implement HostArgumentTransactionRecovery for
+// restart-time resolution. Reusing an OperationID with a different fingerprint
 // must return ErrHostArgumentTransactionFingerprintMismatch. An already
 // reserved/in-progress/completed operation must return
 // ErrHostArgumentTransactionOperationAlreadyReserved; the caller must resolve
