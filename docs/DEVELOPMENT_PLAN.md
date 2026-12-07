@@ -5357,3 +5357,15 @@ Acceptance: independent cleanup failures are aggregated without short-circuiting
 - [ ] Run the focused runtime test, full Go suite, race detector, vet, and Windows native Automation suite on an allocated runner.
 
 Acceptance: ownership is tracked per Array storage position rather than deduplicated by Host identity; a failed default cleanup remains retryable without repeating successful element cleanup.
+
+
+## 2026-12-08 continuation — partial retain failure during composite clone
+
+- [x] Exercise an owner returning a non-nil object-reference lease together with a retain error.
+- [x] Verify the partial lease is included in reverse-order transaction rollback.
+- [x] Verify a Release error does not short-circuit cleanup of earlier successful acquisitions.
+- [x] Verify the failed rollback obligation is returned as `PendingObjectReferenceCleanup`.
+- [x] Verify retry releases only the failed lease and a subsequent retry is idempotent.
+- [ ] Run the focused regression, full Go suite, race detector, vet, and Windows Automation suite on allocated runners.
+
+Acceptance: a partially successful AddRef/retain callback cannot leak its returned lease, and rollback remains complete and retryable even when Release itself fails.
