@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"reflect"
+	"sync"
 	"testing"
 	"unsafe"
 )
@@ -217,6 +218,40 @@ func TestNativeAutomationEventSinkByRefWritesStayWithinCallerStorage(t *testing.
 	hr:=nativeEventInvoke(sink.Pointer(),2,uintptr(unsafe.Pointer(&nullIID)),0,1,uintptr(unsafe.Pointer(&params)),0,0,0)
 	if hr!=nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x",hr) }
 	if guarded.value!=-1 || guarded.sentinel!=0x1234 { t.Fatalf("guarded storage after writeback=%+v",guarded) }
+}
+
+
+func TestNativeAutomationEventByRefAliasesSynchronizeConcurrentAccess(t *testing.T) {
+	var callerValue int32
+	pointer := uintptr(unsafe.Pointer(&callerValue))
+	first, err := newNativeAutomationEventByRefReference(pointer, AutomationVTI4)
+	if err != nil { t.Fatal(err) }
+	second, err := newNativeAutomationEventByRefReference(pointer, AutomationVTI4)
+	if err != nil { t.Fatal(err) }
+	defer first.close()
+	defer second.close()
+
+	var workers sync.WaitGroup
+	errors := make(chan error, 4)
+	for worker, reference := range []*nativeAutomationEventByRefReference{first, second} {
+		workers.Add(1)
+		go func(worker int, reference *nativeAutomationEventByRefReference) {
+			defer workers.Done()
+			for i := 0; i < 1000; i++ {
+				if err := reference.Write(Long(int32(worker*1000+i))); err != nil {
+					errors <- err
+					return
+				}
+				if _, err := reference.Read(); err != nil {
+					errors <- err
+					return
+				}
+			}
+		}(worker, reference)
+	}
+	workers.Wait()
+	close(errors)
+	for err := range errors { t.Error(err) }
 }
 
 func TestNativeAutomationEventCallAdaptsToRuntimeEventContract(t *testing.T) {
