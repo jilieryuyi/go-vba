@@ -18,6 +18,12 @@ Also added `TestBuildNativeDISPPARAMSSameInterfaceByRefAliasSharesCellAndWritesO
 
 - Positive alias test commit: `121923a78b4ed0ac36caa207054cd7596742db92`.
 
+## Non-NULL COM ownership coverage
+
+Added `TestBuildNativeDISPPARAMSInterfaceAliasBalancesNonNullObjectReferences` for both VT_UNKNOWN and VT_DISPATCH. The test writes one simulated non-NULL interface pointer into the shared ByRef cell, synchronizes it, and checks the reference accounting: one AddRef for the staging-cell clone, one Release when the staging cell closes, and one final Release when the caller-owned wrapper closes. It also asserts a single caller writeback.
+
+- Non-NULL reference accounting test commit: `fdb37a1961e1afc84c90c4a671a6861b615d49af`.
+
 ## Verification
 
 No Windows/amd64 test command was run. The new test is committed but remains unverified by execution.
