@@ -4353,6 +4353,9 @@ func TestHostProcedureRetainsFailedTransactionCloseUntilContextTeardownRetry(t *
 	if coordinator.closeCalls != 3 {
 		t.Fatalf("transaction Close calls = %d, want initial failure plus two context retries", coordinator.closeCalls)
 	}
+	if coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 {
+		t.Fatalf("terminal transaction calls after cleanup retries = Commit:%d Rollback:%d, want 1/0", coordinator.commitCalls, coordinator.rollbackCalls)
+	}
 	if len(ctx.pendingTransactionCleanup) != 0 || !ctx.closed {
 		t.Fatal("successful retry did not discharge transaction cleanup and close context")
 	}
