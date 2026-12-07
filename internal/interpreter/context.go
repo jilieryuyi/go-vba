@@ -4932,7 +4932,7 @@ func (c *EvaluationContext) withWithContext(withStack []runtime.Variant, withCel
 	}
 	previousWithStack := cloneWithReceiverStack(c.withStack)
 	previousWithCellStack := append([]*variable(nil), c.withCellStack...)
-	c.withStack = append(c.withStack, withStack...)
+	c.withStack = append(c.withStack, cloneWithReceiverStack(withStack)...)
 	c.withCellStack = append(c.withCellStack, withCellStack...)
 	defer func() {
 		c.withStack = previousWithStack
