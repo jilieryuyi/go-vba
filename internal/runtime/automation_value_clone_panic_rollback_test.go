@@ -21,7 +21,7 @@ func (reference *panicCloneAutomationReference) CloneAutomationObjectReference()
 	if reference.panicValue != nil {
 		panic(reference.panicValue)
 	}
-	return &panicCloneAutomationReference{state: reference.state, failFirstClose: reference.failFirstClose}, nil
+	return &panicCloneAutomationReference{state: reference.state, failFirstClose: reference.failFirstClose, panicClose: reference.panicClose, closePanic: reference.closePanic}, nil
 }
 
 func (reference *panicCloneAutomationReference) Close() error {
