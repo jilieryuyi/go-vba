@@ -5219,3 +5219,12 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Preserve raw `rgvarg` argument indices without incorrectly presenting them as formal VBA parameter positions.
 - [x] Add portable tests for HRESULT preservation, metadata propagation, error-number precedence, and wrapped argument-index inspection.
 - [ ] Run portable runtime tests and Windows/amd64 Invoke tests on an allocated runner.
+
+
+## 2026-12-08 continuation — Two-phase ByRef caller publication
+
+- [x] Stage and convert every unique ByRef result cell before invoking any caller-storage Write callback.
+- [x] Keep the reference set open when internal result preparation fails, allowing a clean retry without publishing or compensating caller values.
+- [x] Preserve reverse-order compensation for failures that occur after external publication has begun.
+- [x] Add regression coverage proving a later cell-read failure causes zero caller writes and that restoring the cell permits a successful retry.
+- [ ] Run the portable runtime suite, race detector, and Windows/amd64 Automation tests on an allocated runner.
