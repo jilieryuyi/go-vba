@@ -194,3 +194,26 @@ func TestHostArgumentTransactionRegistryWALBaselineTailMatchesFullHistoryValidat
 		})
 	}
 }
+
+
+func TestValidateHostArgumentTransactionRegistryWALBaselineRejectsNonCanonicalRecordOrder(t *testing.T) {
+	first := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "baseline-order-a")
+	second := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "baseline-order-b")
+	baseline, err := BuildHostArgumentTransactionRegistryWALBaseline([]HostArgumentTransactionRegistryWALEntry{
+		{Sequence: 1, Record: first},
+		{Sequence: 2, Record: second},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALTail(baseline, nil); err != nil {
+		t.Fatalf("canonical baseline rejected: %v", err)
+	}
+	if len(baseline.Records) != 2 {
+		t.Fatalf("baseline records = %d, want 2", len(baseline.Records))
+	}
+	baseline.Records[0], baseline.Records[1] = baseline.Records[1], baseline.Records[0]
+	if err := ValidateHostArgumentTransactionRegistryWALTail(baseline, nil); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("non-canonical baseline order error = %v, want WAL corruption", err)
+	}
+}
