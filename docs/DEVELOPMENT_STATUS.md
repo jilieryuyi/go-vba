@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — Windows COM apartment-affinity contract
+
+- Clarified on native dispatch, IUnknown, and arbitrary-interface wrappers that mutexes and active-call pins protect Go wrapper lifetime only; they do not initialize COM, marshal pointers, or make apartment-threaded objects agile.
+- Documented that Invoke, QueryInterface, AddRef, and Release must occur in a COM-permitted apartment context, and that resource-scope cleanup runs on the thread calling Close. Callers must close scopes containing apartment-bound references on an appropriate thread.
+- Deliberately did not add implicit OS-thread pinning or an apartment dispatcher: no adapter-owned event sink currently defines COM initialization, marshaling, dispatch, and uninitialization ownership end-to-end.
+- Commits: dispatch wrapper contract `692cf425`; interface wrapper contract `c793f63c`; IUnknown wrapper contract `33586e8b`; devlog `2f7a06c0`; README index `3292ef10`.
+- No local Go commands were executed. Windows/amd64 native tests remain necessary; Linux tests cannot establish COM apartment correctness.
+- Previous event-borrowing workflow `47798603757` marked both jobs failed, but GitHub returned no step metadata and both job-log downloads returned 404. Root cause remains unknown.
+- Next: design an adapter-owned apartment dispatcher/lease only after identifying the native event source and its connection-point ownership. Avoid thread pinning a goroutine without a corresponding COM initialization/uninitialization and shutdown contract.
+
+---
+
 ## 2026-12-07 CI follow-up — event borrowing continuation
 
 - Workflow run `47798603757` was created for the event-borrowing continuation and completed with both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` marked failed.
