@@ -57,3 +57,12 @@ A follow-up inspection found that copying the `withStack` slice alone still shar
 The clone regression now mutates an array held by the source state after snapshot and verifies the saved state still reads the original element.
 
 Commits: `fa4ee67e`, `b31c5908`. CI is pending lookup; tests are committed but not yet reported as passing.
+
+
+## With stack snapshot consistency
+
+Centralized mutable With receiver snapshotting in `cloneWithReceiverStack`. The helper now backs procedure recovery-state snapshots, nested error-continuation capture, GoSub handler-frame transfer, resumed continuation capture, and temporary With-context restoration. This removes the remaining shallow slice copies of `[]runtime.Variant` in the interpreter context.
+
+The helper intentionally uses `Variant.Clone`: arrays and UDT payloads are detached, while ordinary Host objects retain language-level identity. COM reference acquisition is not silently added here; it needs an explicit paired release lifecycle.
+
+Commit: `2dae4b83`. CI and local Go tests remain pending.
