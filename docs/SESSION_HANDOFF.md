@@ -1,3 +1,15 @@
+## Latest continuation — end-to-end Host Stage panic / rollback
+
+- Added `TestHostTransactionStagePanicRollsBackAndPreservesCauseEndToEnd` to `internal/interpreter/host_procedure_transaction_outcome_test.go`.
+- A public VBA procedure mutates a transactional Host ByRef argument; the adapter panics during Stage of the writeback.
+- Asserted original panic cause is preserved, Host value remains unchanged, Commit=0, Rollback=1, Close=1.
+- Commit: `8b6c0cb7`; devlog: `docs/DEVLOG_2026-12-08_HOST_STAGE_PANIC_ROLLBACK_E2E.md`.
+- Test is committed but not executed; no gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Complements P10-HA-01: failures before Commit can roll back; panic during Commit has unknown publication outcome and must not roll back.
+- Next: public-invocation Rollback/Close panic aggregation and actionable Go 1.23 validation.
+
+---
+
 ## Latest continuation — end-to-end Host Commit panic / unknown outcome
 
 - Added `TestHostTransactionCommitPanicPropagatesUnknownOutcomeWithoutRollback` to `internal/interpreter/host_procedure_transaction_outcome_test.go`.
