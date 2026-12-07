@@ -64,6 +64,11 @@ Both object-backed enumerators must remain live (one outer enumerator, two inner
 
 ## Mixed Resume then Resume Next in nested GoSub loops
 
-Added `TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGoSub` in `internal/interpreter/gosub_nested_foreach_resume_next_test.go` (commit `f0fd1623`, expected-count correction `6addcdc9`). The first Property Let failure is retried with bare `Resume`; the second failure is skipped with `Resume Next`. This checks that the retry continuation can be consumed before a later skip continuation is applied, without losing either nested Enumerator or the GoSub Return address.
+Added `TestResumeThenResumeNextAcrossRepeatedPropertyLetFaultInsideNestedForEachGoSub` in `internal/interpreter/gosub_nested_foreach_resume_next_test.go` (commits `f0fd1623`, `6addcdc9`, and tail-count correction `8b1a00de`). The first Property Let failure is retried with bare `Resume`; the second failure is skipped with `Resume Next`. This checks that the retry continuation can be consumed before a later skip continuation is applied, without losing either nested Enumerator or the GoSub Return address.
 
-Expected totals: four worker entries and tails, two handler entries, four GoSub returns, five getter/setter calls (two attempts for the first element plus one for each of the remaining three), one outer enumerator and two inner enumerators. This test is committed but not yet confirmed by a successful Go test run.
+Expected totals: four worker entries, three worker tails (the second fault is skipped), two handler entries, four GoSub returns, five getter/setter calls (two attempts for the first element plus one for each of the remaining three), one outer enumerator and two inner enumerators. This test is committed but not yet confirmed by a successful Go test run.
+
+
+## CI runner diagnosis
+
+The rerun of workflow `47776166846` completed both jobs as failures in approximately two seconds, but the raw GitHub job payloads contain `steps: []`, `runner_id: 0`, and no runner name. The run produced no artifacts; the job-log endpoint returned `BlobNotFound`. This indicates the jobs failed before a runner executed workflow steps, so the result does not diagnose a Go compile/test failure. Keep validation marked unverified until a run actually allocates a runner and reports steps.
