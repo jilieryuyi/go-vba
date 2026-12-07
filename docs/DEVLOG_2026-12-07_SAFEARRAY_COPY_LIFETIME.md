@@ -6,7 +6,7 @@ Follow-up to the reentrant SAFEARRAY close change. This change verifies the owne
 
 ## Regression
 
-Added `internal/runtime/automation_safearray_copy_lifetime_windows_test.go`.
+Added `internal/runtime/automation_safearray_copy_lifetime_windows_test.go`. It exercises both VT_DISPATCH and VT_UNKNOWN using the same explicit fake-COM reference accounting.
 
 The test uses a minimal fake IDispatch vtable and explicit reference-count accounting:
 
@@ -29,3 +29,5 @@ This verifies the intended lifetime chain without requiring a live Office instal
 ## Verification boundary
 
 The test is Windows/amd64 build-tagged. GitHub Actions run `47848282704` failed for both Go 1.23 and Windows native Automation jobs, with no step metadata or logs exposed. No test execution success is claimed. Formatting, compilation, focused tests, full suite, race, and vet remain unverified.
+
+Follow-up test commit: `aca74563b953069de7556b7233893acfddff54d3`.
