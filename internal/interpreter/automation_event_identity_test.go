@@ -203,3 +203,36 @@ func TestAutomationEventWriteBackRollsBackFailedAndPriorWritesInReverseOrder(t *
 		}
 	}
 }
+
+
+func TestAutomationEventWriteBackReportsRollbackFailure(t *testing.T) {
+	var writes []string
+	first := &automationEventWriteBackReference{name: "first", value: runtime.Long(1), writes: &writes, failValue: 1, failCount: 1}
+	second := &automationEventWriteBackReference{name: "second", value: runtime.Long(2), writes: &writes, failValue: 20, failCount: 1}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{Name: "first", Value: runtime.Long(1), ByReference: true, Direction: "inout", Reference: first},
+		{Name: "second", Value: runtime.Long(2), ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{{Value: runtime.Long(10)}, {Value: runtime.Long(20)}}
+
+	err := writeBackAutomationEventArguments("Source", "Changed", parameters, source, updated)
+	if err == nil {
+		t.Fatal("expected write-back and rollback failure")
+	}
+	if !strings.Contains(err.Error(), "rollback incomplete") || !strings.Contains(err.Error(), "first rejected 1") {
+		t.Fatalf("rollback failure was not preserved: %v", err)
+	}
+	want := []string{"first:10", "second:20", "second:2", "first:1"}
+	if len(writes) != len(want) {
+		t.Fatalf("write sequence = %v; want %v", writes, want)
+	}
+	for i := range want {
+		if writes[i] != want[i] {
+			t.Fatalf("write sequence = %v; want %v", writes, want)
+		}
+	}
+}
