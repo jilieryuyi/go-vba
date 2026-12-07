@@ -5295,3 +5295,10 @@ Acceptance: one cleanup panic must not prevent another independent cleanup oblig
 - [ ] Execute the focused test, full Go suite, race detector, vet, and Windows Automation suite on allocated runners.
 
 Acceptance: independent cleanup failures are aggregated without short-circuiting later cleanup, and every failed obligation remains retryable.
+
+## 2026-12-08 continuation — multi-level dependency graph
+
+- [x] Add a three-level prerequisite chain (root → middle → leaf) with an independent resource.
+- [x] Verify a root cleanup failure blocks all descendants without blocking independent cleanup.
+- [x] Verify retry releases the root first, then middle and leaf in dependency order.
+- [ ] Run focused, full, race, vet, and Windows Automation validation on an allocated CI runner.
