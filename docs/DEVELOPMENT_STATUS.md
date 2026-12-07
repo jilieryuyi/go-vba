@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — IUnknown ByRef pending cleanup
+
+- [x] Add regression for VT_UNKNOWN ByRef pending wrapper cleanup after caller writeback failure.
+- [x] Verify in test assertions that pending and cell-owned clones are both released when the failed writeback is abandoned.
+- [ ] Run Windows/amd64 compile and focused/full tests on a real runner.
+- Test commit: `675fa2cb`; devlog: `docs/DEVLOG_2026-12-08_BYREF_UNKNOWN_PENDING_CLEANUP_TEST.md`.
+- Verification pending; no test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — ByRef dispatch cleanup compile fix
 
 - [x] Remove stale `initialDispatch` field reference from `NativeAutomationByRefArgument.Close`.
