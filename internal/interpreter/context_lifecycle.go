@@ -108,46 +108,50 @@ func (c *EvaluationContext) Close() error {
 
 	// Host leases protect external storage, so retry failed unlocks before
 	// invoking class termination or releasing any dependent object graph.
-	pendingHostLeases := c.pendingHostLeaseCleanup[:0]
-	for _, release := range c.pendingHostLeaseCleanup {
+	// Detach each queue before invoking callbacks. A callback may transfer a
+	// second cleanup obligation to this context; ranging over a slice reused
+	// with [:0] would let append overwrite the active batch and silently lose
+	// that newly registered obligation.
+	pendingHostLeases := c.pendingHostLeaseCleanup
+	c.pendingHostLeaseCleanup = nil
+	for _, release := range pendingHostLeases {
 		if release == nil {
 			continue
 		}
 		if err := retryContextCleanup(release); err != nil {
-			pendingHostLeases = append(pendingHostLeases, release)
+			c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, release)
 			result = errors.Join(result, fmt.Errorf("retry Host ByRef lease cleanup: %w", err))
 		}
 	}
-	c.pendingHostLeaseCleanup = pendingHostLeases
 
 	// Host enumerators may own cursors or adapter resources. Their cleanup is
 	// independent of ByRef leases and is retried before dependent transactions.
-	pendingEnumerators := c.pendingEnumeratorCleanup[:0]
-	for _, release := range c.pendingEnumeratorCleanup {
+	pendingEnumerators := c.pendingEnumeratorCleanup
+	c.pendingEnumeratorCleanup = nil
+	for _, release := range pendingEnumerators {
 		if release == nil {
 			continue
 		}
 		if err := retryContextCleanup(release); err != nil {
-			pendingEnumerators = append(pendingEnumerators, release)
+			c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, release)
 			result = errors.Join(result, fmt.Errorf("retry Host For Each enumerator cleanup: %w", err))
 		}
 	}
-	c.pendingEnumeratorCleanup = pendingEnumerators
 
 	// Rejected idempotent Begin handles own adapter-side resources even though
 	// the response was not accepted. Retry these before dependent context
 	// resources, retaining every failed callback for the next Close attempt.
-	pendingTransactions := c.pendingTransactionCleanup[:0]
-	for _, cleanup := range c.pendingTransactionCleanup {
+	pendingTransactions := c.pendingTransactionCleanup
+	c.pendingTransactionCleanup = nil
+	for _, cleanup := range pendingTransactions {
 		if cleanup == nil {
 			continue
 		}
 		if err := retryContextCleanup(cleanup); err != nil {
-			pendingTransactions = append(pendingTransactions, cleanup)
+			c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, cleanup)
 			result = errors.Join(result, fmt.Errorf("retry rejected Host transaction cleanup: %w", err))
 		}
 	}
-	c.pendingTransactionCleanup = pendingTransactions
 
 	// Snapshot the registry before invoking user code. Class_Terminate may
 	// explicitly release another instance, which mutates the live registry;
@@ -299,6 +303,12 @@ func (c *EvaluationContext) Close() error {
 		}
 	}
 
+	// A cleanup callback can transfer a new obligation while Close is
+	// running. Such obligations were not part of the detached batches above;
+	// keep the context retryable rather than marking it closed with live work.
+	if len(c.pendingHostLeaseCleanup) > 0 || len(c.pendingEnumeratorCleanup) > 0 || len(c.pendingTransactionCleanup) > 0 {
+		result = errors.Join(result, errors.New("cleanup obligations were registered during context teardown; call Close again"))
+	}
 	if result != nil {
 		// Keep the context sealed against new work. A subsequent Close retries
 		// only the resources that remain attached after successful cleanup.
