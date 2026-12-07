@@ -59,3 +59,57 @@ func TestHostArgumentTransactionRegistryWALAppendValidatesAgainstCurrentIndex(t 
 		t.Fatalf("append valid Unknown transition after rejection: sequence=%d err=%v", sequence, err)
 	}
 }
+
+func TestHostArgumentTransactionRegistryWALRefreshesOnlyWhenSharedPathChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared-refresh.wal")
+	first, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	second, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+
+	recordA := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "shared-refresh-a")
+	if sequence, err := first.Append(recordA); err != nil || sequence != 1 {
+		t.Fatalf("first instance append: sequence=%d err=%v", sequence, err)
+	}
+	entries, err := second.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Record != recordA {
+		t.Fatalf("second instance did not refresh first append: %+v", entries)
+	}
+
+	recordB := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "shared-refresh-b")
+	if sequence, err := second.Append(recordB); err != nil || sequence != 2 {
+		t.Fatalf("second instance append: sequence=%d err=%v", sequence, err)
+	}
+	records, err := first.CurrentRecords()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 2 {
+		t.Fatalf("first instance current records after peer append = %d, want 2", len(records))
+	}
+
+	if sequence, err := second.Checkpoint(); err != nil || sequence != 2 {
+		t.Fatalf("peer checkpoint: sequence=%d err=%v", sequence, err)
+	}
+	entries, err = first.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[0].Record != recordA || entries[1].Record != recordB {
+		t.Fatalf("first instance did not refresh peer checkpoint: %+v", entries)
+	}
+
+	recordC := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "shared-refresh-c")
+	if sequence, err := first.Append(recordC); err != nil || sequence != 3 {
+		t.Fatalf("append after peer checkpoint: sequence=%d err=%v", sequence, err)
+	}
+}
