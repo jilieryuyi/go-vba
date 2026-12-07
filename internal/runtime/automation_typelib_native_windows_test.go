@@ -101,3 +101,10 @@ func TestNativeAutomationVariantDefaultRejectsIndirectValues(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeAutomationVARTYPENameAndCallingConvention(t *testing.T) {
+	if got := nativeAutomationVARTYPEName(8); got != "String" { t.Fatalf("BSTR type name = %q", got) }
+	if got := nativeAutomationVARTYPEName(0x1234); got != "VARTYPE(0x1234)" { t.Fatalf("unknown type name = %q", got) }
+	if got := nativeAutomationCallingConvention(4); got != typelib.CallConventionStdCall { t.Fatalf("stdcall mapping = %q", got) }
+	if got := nativeAutomationCallingConvention(99); got != "" { t.Fatalf("unknown calling convention = %q", got) }
+}
