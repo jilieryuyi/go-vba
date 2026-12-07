@@ -92,7 +92,7 @@
 
 - [x] Cover malformed multi-counter `Next` recovery with colon-separated continuation and trailing comments.
 - [x] Cover malformed counter recovery across mixed `For Each` / `For` nesting and assert the diagnostic.
-- [ ] Execute focused parser tests on an actual Go runner; inspect malformed counters at EOF and deeper nesting.
+- [ ] Execute focused parser tests on an actual Go runner; source-level coverage now includes three-level nested For, mixed For Each/For nesting, malformed omitted counters, trailing comments, and EOF.
 
 ## 2026-12-07 continuation — malformed multi-counter Next recovery
 
