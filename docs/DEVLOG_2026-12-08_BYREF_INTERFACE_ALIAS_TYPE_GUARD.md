@@ -12,6 +12,12 @@ This pins down an important COM boundary: IUnknown and IDispatch pointers may re
 
 - Regression test: `86c7950526a7b1aebf848ff9eedc1ba4648472f4`.
 
+## Positive alias coverage
+
+Also added `TestBuildNativeDISPPARAMSSameInterfaceByRefAliasSharesCellAndWritesOnce`. It covers both VT_UNKNOWN and VT_DISPATCH with two arguments referencing the same caller storage, asserting that both arguments point to one native cell and the caller receives exactly one writeback.
+
+- Positive alias test commit: `121923a78b4ed0ac36caa207054cd7596742db92`.
+
 ## Verification
 
 No Windows/amd64 test command was run. The new test is committed but remains unverified by execution.
