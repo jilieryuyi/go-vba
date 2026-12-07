@@ -22,3 +22,18 @@ The change is limited to parser error recovery. It does not broaden the accepted
 ## Verification
 
 No local Go toolchain execution is available in this session. No push workflow run was returned for the final test commit at the time of this record. Therefore gofmt, focused tests, full `go test ./...`, race, vet, and Windows Automation remain unverified.
+
+## Deeper nesting and EOF recovery coverage
+
+Extended `internal/parser/for_statements_test.go` with three-level malformed counter cases:
+- Missing middle counter with remaining valid middle/outer counters.
+- Missing innermost counter while preserving both enclosing counters.
+- Trailing comment after a recovered three-counter clause.
+- A malformed three-level clause at EOF, proving pending enclosing counters still close the AST correctly.
+- Mixed `For Each -> For -> For` nesting with a missing counter, preserving the following statement and emitting exactly one `PAR123`.
+
+Test commits:
+- `738025c330041530af057fba335e2f60f379afaa`
+- `b86b3c41b5672534bb8c5584bc74d692d7c098ca`
+
+These are source-level parser regressions. No Go execution success is claimed; actual runner validation remains open.
