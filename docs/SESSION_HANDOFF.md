@@ -4878,3 +4878,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - These cases complement the existing ordinary-checkpoint partial-truncate and post-rename directory-sync tests, distinguishing retryable pre-publication failures from uncertain post-publication/truncation failures.
 - Commits: sync failure regression `e2727942`; publication retry regression `41290e04`.
 - Validation remains pending. The repository's Actions jobs have repeatedly returned failure without readable step summaries or downloadable logs; no local Go toolchain is available here. Do not claim tests pass until independently executed.
+
+
+## 2026-12-07 continuation — Select Case Else clause validation
+
+- Returned to VBA language compatibility work and tightened parser validation for `Select Case`.
+- The parser now reports `PAR137` when a Select block contains more than one `Case Else`, and `PAR138` when any Case clause follows a `Case Else`. The parser still constructs the Select AST to preserve recovery and editor diagnostics.
+- Added table-driven parser regressions for duplicate Else and ordinary Case after Else.
+- Commits: parser validation `45140cd8`; regression tests `927f2e42`.
+- Validation pending; no local Go test run is available. Check CI job logs before attributing any failure to the source.
