@@ -47,3 +47,13 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 
 
 - Added `TestSyncWALSnapshotDirectory` in commit `8ed36341`; latest CI run `47720529573` still had no allocated runners (`runner_id=0`, no steps) on both Linux and Windows. The test has not executed.
+
+
+## Latest continuation — v2 snapshot overlap verifier
+
+- Added `ValidateHostArgumentTransactionRegistryWALSnapshotV2Overlap` in `host_argument_transaction_registry_wal_digest.go`. It verifies complete history and both digest boundaries against the full pre-truncation WAL prefix.
+- Added `host_argument_transaction_registry_wal_snapshot_v2_overlap_test.go` for valid overlap, truncation rejection, and same-sequence content substitution.
+- Commits: `3160b46a`, `bc27da0d`.
+- This helper is not yet connected to Open/replay. The existing v1 path remains the only active snapshot recovery path.
+- No tests are claimed as passing; CI runner allocation remains unresolved.
+- Next: integrate version-dispatched snapshot loading, baseline + tail replay, and history-compacted API semantics. Do not truncate WAL based on v2 until overlap verification is wired into recovery.
