@@ -14879,3 +14879,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: `b936d353` (shared helper and For/For Each/resumable-loop integration), `2aff340a` (regression tests), `c520e87e` (Do-loop integration).
 - A source scan of `context.go` after the final runtime commit found no remaining direct `errors.As(..., &nested)` or local `var nested *resumeContinuationError` extraction sites.
 - CI run `47750175395` (run 12737, for the regression-test commit) completed with failure; the diagnostic log endpoint has previously returned `BlobNotFound`. The final Do-loop integration commit has no workflow run visible yet. Compilation and tests remain unverified; no pass is claimed.
+
+- Follow-up CI run `47750222512` (run 12738, for the final Do-loop integration commit `c520e87e`) also completed with failure. Both jobs report `steps: null`; the available GitHub job-log endpoint returns `BlobNotFound`. The CI failure remains unclassified, not evidence that these specific tests failed.
