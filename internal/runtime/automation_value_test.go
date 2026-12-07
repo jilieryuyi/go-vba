@@ -1170,3 +1170,16 @@ func TestAutomationValueToVariantRecoversProviderPanicAndRollsBackSnapshots(t *t
 		t.Fatalf("close source reference cell: %v", err)
 	}
 }
+
+
+type panickingAutomationCloneStringer struct{}
+
+func (panickingAutomationCloneStringer) String() string { panic("clone String panic") }
+
+func TestAutomationClonePanicErrorFormattingCannotRepanic(t *testing.T) {
+	err := &AutomationPanicError{Value: panickingAutomationCloneStringer{}}
+	message := err.Error()
+	if !strings.Contains(message, "formatting panicked") {
+		t.Fatalf("clone panic diagnostic = %q, want safe formatting fallback", message)
+	}
+}
