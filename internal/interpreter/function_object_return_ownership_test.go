@@ -192,14 +192,14 @@ func TestFunctionVariantArrayReturnTransfersNestedObjectOwnership(t *testing.T) 
 	if !returned.IsArrayAllocated() {
 		t.Fatalf("Function result is not an allocated array: kind=%s", returned.Kind())
 	}
-	marker, err := returned.ArrayAt([]int64{0})
+	marker, err := returned.ArrayAt([]int64{1})
 	if err != nil {
 		t.Fatalf("read returned array marker: %v", err)
 	}
 	if value, valueErr := marker.Int64(); valueErr != nil || value != 41 {
 		t.Fatalf("returned array marker = %d, err=%v; want 41", value, valueErr)
 	}
-	objectValue, err := returned.ArrayAt([]int64{1})
+	objectValue, err := returned.ArrayAt([]int64{2})
 	if err != nil {
 		t.Fatalf("read returned array object: %v", err)
 	}
