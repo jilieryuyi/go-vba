@@ -1,3 +1,11 @@
+## 2026-12-08 continuation — unhandled nested handler failure rollback
+
+- Added `TestHostTransactionRollsBackWhenNestedCalleeHandlerErrorIsUnhandled` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- This is the inverse of caller recovery: the callee's active `On Error GoTo` handler itself raises a second unknown-identifier error, while the caller has no active handler.
+- The test expects the second error to escape the public invocation, the Host-backed ByRef value to remain 10, the caller not to continue, and the transaction lifecycle to be Begin/Rollback/Close exactly once.
+- Test commit: `89d2629e790948f8acc12b633d71e539ad40173a`.
+- Verification remains pending; no test pass is claimed. The preceding commit had no associated GitHub Actions workflow run.
+
 ## 2026-12-08 continuation — error raised inside nested callee handler
 
 - Added `TestHostTransactionCallerHandlerReceivesErrorRaisedInsideCalleeHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
