@@ -5276,3 +5276,13 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [ ] Run the focused regression, full Go suite, race detector, vet, and Windows Automation tests on an allocated runner.
 
 Acceptance: the test proves typed panic-payload preservation, retryability, and lifecycle semantics without treating an open transaction as terminal.
+
+
+## 2026-12-08 continuation — independent StageBatch cleanup panics
+
+- [x] Add a StageBatch regression where nested clone rollback and candidate-owner cleanup independently panic during the same failed batch.
+- [x] Assert both original panic causes and the shared cleanup-panic classification remain discoverable.
+- [x] Assert both callbacks are attempted, retry independently in deterministic order, and complete without duplicate successful cleanup.
+- [ ] Execute the focused regression, full Go suite, race detector, vet, and Windows Automation on runners that actually start.
+
+Acceptance: one cleanup panic must not prevent another independent cleanup obligation from being attempted or retained for retry.
