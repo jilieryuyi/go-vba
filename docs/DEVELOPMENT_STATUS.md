@@ -15566,3 +15566,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 - 当前开发计划登记 **1349 / 2183** 项已完成，清单完成率 **61.80%**。此比例只反映开发计划勾选情况，不代表 VBA/Office 兼容率或代码质量。
 - 本轮新增一项已完成回归测试任务；测试代码已提交，但没有本地 Go 工具链执行证据，不能标记为测试通过。
+
+
+## 2026-12-08 continuation — Automation clone panic rollback
+
+- Fixed `CloneOwnedAutomationValue` so a panic from provider-supplied `CloneAutomationObjectReference` is converted into a clone error and enters the existing reverse-acquisition rollback path. Error-valued panic causes remain discoverable with `errors.Is`.
+- Added `TestCloneOwnedAutomationValueRollsBackEarlierReferencesWhenLaterClonePanics`: earlier acquired reference rollback is attempted, a failed Release is retained by `AutomationCloneError.Cleanup`, retry completes, and repeated retry is idempotent.
+- Added `TestAutomationOwnedReferenceBeginReleasesSnapshotPinAfterClonePanic`: failed Begin snapshot cloning balances the source owner's active snapshot pin, proven by subsequent source-cell Close.
+- Commits: production `9e28b708`, formatting correction `0857300b`, tests `e4172e5d` and `70348a04`; devlog `f966e803`.
+- No local Go command was run. Actions run `47864618089` was queued at the time of this update; verification remains pending.
