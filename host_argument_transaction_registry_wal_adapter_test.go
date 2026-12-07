@@ -1,9 +1,10 @@
 package govba
 
 import (
-	"strings"
-	"strings"
 	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
 	"path/filepath"
 	"testing"
 )
@@ -127,7 +128,7 @@ func TestWALHostArgumentTransactionRegistryRejectsMalformedAbortEvidence(t *test
 	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil { t.Fatal(err) }
 	for _, evidence := range []HostArgumentTransactionAbortEvidence{
-		{Authority: "host\\nforged", Reference: "record-1"},
+		{Authority: "host" + string(rune(10)) + "forged", Reference: "record-1"},
 		{Authority: "host", Reference: strings.Repeat("r", maxHostArgumentTransactionAbortReferenceBytes+1)},
 	} {
 		if _, err := registry.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint, evidence); !errors.Is(err, ErrHostArgumentTransactionAbortEvidenceRequired) {
