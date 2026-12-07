@@ -1,3 +1,9 @@
+## CI follow-up — latest For Each changes
+
+- Latest run `47741064727` failed both Linux and Windows jobs before steps/logs (`steps: null`, `logs_url: null`). No compilation or tests executed. For Each `Nothing` assignment and enumerator recovery remain unverified pending a functioning runner.
+
+---
+
 ## Latest For Each object assignment regression
 
 - Added `TestForEachArrayCanYieldNothingThenObject` to exercise the real interpreter path over an array containing `Nothing` and an object, checking two loop iterations and preservation of the final object reference.
