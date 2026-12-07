@@ -384,3 +384,27 @@ func TestMalformedNextCounterRecoveryAcrossForEachAndForNesting(t *testing.T) {
 		t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
 	}
 }
+
+func TestMalformedNextCounterRecoveryReportsDiagnosticInMixedNesting(t *testing.T) {
+	source := "For Each item In items\nFor index = 1 To 2\nNext index,,item\nafter = True"
+	tokens, lexDiagnostics := lexer.New(source).Scan()
+	if len(lexDiagnostics) != 0 {
+		t.Fatalf("lexer diagnostics: %+v", lexDiagnostics)
+	}
+	stmts, diagnostics := New(tokens).ParseStatements()
+	if len(stmts) != 2 {
+		t.Fatalf("got %d statements, want loop and following assignment: %#v", len(stmts), stmts)
+	}
+	count := 0
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "PAR123" {
+			count++
+			if !diagnostic.IsValid() {
+				t.Errorf("invalid malformed-counter diagnostic: %+v", diagnostic)
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("got %d PAR123 diagnostics, want exactly one: %+v", count, diagnostics)
+	}
+}
