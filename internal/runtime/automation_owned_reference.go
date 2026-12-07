@@ -464,6 +464,9 @@ type AutomationOwnedReferenceTransaction struct {
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
 	pendingCloneCleanup []*AutomationCloneError
+	// inFlightCloneCleanup prevents callbacks from re-enqueuing the same
+	// clone obligation while it is detached and being processed.
+	inFlightCloneCleanup map[*AutomationCloneError]struct{}
 	pendingOrder map[*AutomationOwnedValue]uint64
 	pendingCloneOrder map[*AutomationCloneError]uint64
 	nextPendingOrder uint64
@@ -730,6 +733,13 @@ func (tx *AutomationOwnedReferenceTransaction) assignCloneCleanupOrderLocked(clo
 
 func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupLocked(cloneErr *AutomationCloneError) {
 	if cloneErr == nil || cloneErr.Cleanup == nil {
+		return
+	}
+	// A detached obligation remains owned by this transaction while its
+	// callback is executing. Re-enqueueing that same identity is redundant:
+	// ResourceScope.Close observes resources registered during its active
+	// close pass, and a failed pass is re-queued by RetryCleanupStatus.
+	if _, inFlight := tx.inFlightCloneCleanup[cloneErr]; inFlight {
 		return
 	}
 	for _, existing := range tx.pendingCloneCleanup {
@@ -1108,6 +1118,14 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	tx.pending = nil
 	cloneCleanup := tx.pendingCloneCleanup
 	tx.pendingCloneCleanup = nil
+	if tx.inFlightCloneCleanup == nil {
+		tx.inFlightCloneCleanup = make(map[*AutomationCloneError]struct{}, len(cloneCleanup))
+	}
+	for _, cloneErr := range cloneCleanup {
+		if cloneErr != nil {
+			tx.inFlightCloneCleanup[cloneErr] = struct{}{}
+		}
+	}
 	type cleanupItem struct {
 		sequence uint64
 		owner *AutomationOwnedValue
@@ -1142,6 +1160,13 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 		}
 	}
 	tx.mu.Lock()
+	// The detached batch has finished. Clear in-flight identities before
+	// re-queuing failures so enqueueCloneCleanupLocked can restore them.
+	for _, cloneErr := range cloneCleanup {
+		if cloneErr != nil {
+			delete(tx.inFlightCloneCleanup, cloneErr)
+		}
+	}
 	failedSet := make(map[*AutomationOwnedValue]struct{}, len(failed))
 	for _, owner := range failed {
 		failedSet[owner] = struct{}{}
