@@ -248,6 +248,7 @@ func TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame(t *testin
 				"Worker:\n"+
 				"  visits = visits + 1\n"+
 				"  total = total + item / divisor\n"+
+				"  errAfterResume = Err.Number\n"+
 				"  workerTail = workerTail + 1\n"+
 				"  Return\n"+
 				"Handler:\n"+
@@ -263,6 +264,7 @@ func TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame(t *testin
 		"items": runtime.ObjectValue(collection),
 		"item": runtime.Empty(),
 		"divisor": runtime.Long(0),
+		"errAfterResume": runtime.Long(-1),
 		"visits": runtime.Long(0),
 		"total": runtime.Long(0),
 		"workerTail": runtime.Long(0),
@@ -278,7 +280,8 @@ func TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame(t *testin
 	}
 	for name, want := range map[string]int64{
 		"visits": 3,
-		"total": 6,
+		"total": 5,
+		"errAfterResume": 0,
 		"workerTail": 3,
 		"afterWorker": 3,
 		"finished": 1,
