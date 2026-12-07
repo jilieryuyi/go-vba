@@ -7,13 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strconv"
 	"runtime"
-	"github.com/jilieryuyi/go-vba/internal/typelib"
+	"strconv"
 	"sync"
 	"syscall"
 	"unicode/utf16"
 	"unsafe"
+
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 var (
