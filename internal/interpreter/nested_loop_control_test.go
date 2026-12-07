@@ -51,3 +51,48 @@ func TestExitForInNestedForExitsOnlyInnermostLoop(t *testing.T) {
 		}
 	}
 }
+
+
+func TestExitForInNestedForEachExitsOnlyInnermostLoop(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"i": runtime.Long(0),
+		"item": runtime.Long(0),
+		"items": runtime.Array([]runtime.Variant{runtime.Long(4), runtime.Long(5), runtime.Long(6)}),
+		"innerVisits": runtime.Long(0),
+		"outerTail": runtime.Long(0),
+		"after": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"For i = 1 To 2\n" +
+			"  For Each item In items\n" +
+			"    innerVisits = innerVisits + 1\n" +
+			"    Exit For\n" +
+			"  Next item\n" +
+			"  outerTail = outerTail + 1\n" +
+			"Next i\n" +
+			"after = 31",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("nested For Each Exit For: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"innerVisits": 2,
+		"outerTail": 2,
+		"after": 31,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+}
