@@ -1162,7 +1162,7 @@ func (p *PendingObjectReferenceCleanup) Error() string {
 	return fmt.Sprintf("pending cleanup for %d acquired object reference(s)", len(p.values))
 }
 
-func (p *PendingObjectReferenceCleanup) Retry() error {
+func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	if p == nil {
 		return nil
 	}
@@ -1176,8 +1176,22 @@ func (p *PendingObjectReferenceCleanup) Retry() error {
 	p.values = nil
 	p.mu.Unlock()
 
+	// A Host Release callback may panic. Restore the complete detached batch
+	// before propagating the panic: successfully released leaves are safe to
+	// encounter again because each owned leaf remembers its closed state.
+	// Without this recovery boundary the handle would remain permanently
+	// marked retrying and the detached references would be lost.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			p.mu.Lock()
+			p.values = append(original, p.values...)
+			p.retrying = false
+			p.mu.Unlock()
+			panic(recovered)
+		}
+	}()
+
 	remaining := make([]Variant, 0, len(original))
-	var result error
 	for i := len(original) - 1; i >= 0; i-- {
 		value := original[i]
 		if err := closeOwnedObjectReferencesForRollback(value); err != nil {
