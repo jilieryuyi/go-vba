@@ -1334,3 +1334,63 @@ func TestNativeAutomationByRefInitializeOutputRetainsSafeArrayAfterDestroyPanic(
 	if calls != 2 { t.Fatalf("SafeArrayDestroy calls=%d, want 2", calls) }
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeAutomationUnknownByRefCloseDisposesPendingAfterWritebackFailure(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("byref-unknown-pending-close", AutomationValue{VARTYPE: AutomationVTUnknown})
+	if err != nil { t.Fatal(err) }
+	descriptor, err := AutomationByRefValue(cell, AutomationVTUnknown)
+	if err != nil { t.Fatal(err) }
+	var scope AutomationResourceScope
+	argument, err := BuildNativeAutomationByRefArgumentUninitialized(descriptor, &scope)
+	if err != nil { t.Fatal(err) }
+
+	vtable := [3]uintptr{1, 2, 3}
+	object := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	pointer := uintptr(unsafe.Pointer(&object[0]))
+	storage := unsafe.Slice((*byte)(unsafe.Pointer(argument.Pointer())), 8)
+	binary.LittleEndian.PutUint64(storage, uint64(pointer))
+
+	originalAddRef, originalRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() { nativeCOMAddRefCall, nativeCOMReleaseCall = originalAddRef, originalRelease }()
+	addRefs, releases := 0, 0
+	nativeCOMAddRefCall = func(uintptr, uintptr) uintptr { addRefs++; return 2 }
+	nativeCOMReleaseCall = func(uintptr, uintptr) { releases++ }
+
+	writebacks := 0
+	argument.SetWriteback(func(Variant) error {
+		writebacks++
+		return fmt.Errorf("injected caller writeback failure")
+	})
+	if err := argument.Sync(); err == nil {
+		t.Fatal("Sync succeeded despite injected caller writeback failure")
+	}
+	if got := binary.LittleEndian.Uint64(storage); got != 0 {
+		t.Fatalf("native IUnknown cell after adoption = %#x, want NULL", got)
+	}
+	if argument.pendingValue == nil || !argument.pendingCellWritten {
+		t.Fatal("decoded IUnknown was not retained after failed writeback")
+	}
+	value, _, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	reference, ok := value.Value.(*NativeAutomationUnknownReference)
+	if !ok || reference.Pointer() != pointer {
+		t.Fatalf("published IUnknown value = %#v", value.Value)
+	}
+	if addRefs != 1 { t.Fatalf("AddRef calls after failed writeback = %d, want 1", addRefs) }
+
+	if err := argument.Close(); err != nil { t.Fatalf("Close pending IUnknown: %v", err) }
+	if reference.Pointer() != 0 {
+		t.Fatalf("pending IUnknown pointer after Close = %#x, want NULL", reference.Pointer())
+	}
+	value, _, err = cell.Read()
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE != AutomationVTUnknown || value.Value != nil {
+		t.Fatalf("cell after abandoning pending IUnknown = %#v, want NULL VT_UNKNOWN", value)
+	}
+	if addRefs != 1 || releases != 2 {
+		t.Fatalf("AddRef/Release calls = %d/%d, want 1/2", addRefs, releases)
+	}
+	if writebacks != 1 { t.Fatalf("writeback calls = %d, want 1", writebacks) }
+	if err := scope.Close(); err != nil { t.Fatal(err) }
+}
