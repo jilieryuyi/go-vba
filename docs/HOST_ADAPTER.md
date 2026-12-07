@@ -78,6 +78,50 @@ result, err := client.InvokeReferencedPublicProcedure(
 )
 ```
 
+## Host-backed For Each 枚举器生命周期
+
+解释器内部的 Host 集合枚举协议由 ForEachProvider、Enumerator 和可选的
+EnumeratorCloser 组成。它是语言运行时与宿主集合之间的边界，不要求宿主
+实现 Excel、Word 或 PowerPoint 的对象模型。
+
+```go
+type Enumerator interface {
+    Next() (value Variant, ok bool, err error)
+}
+
+type ForEachProvider interface {
+    VBAForEach() (Enumerator, error)
+}
+
+type EnumeratorCloser interface {
+    Close() error
+}
+```
+
+适配器实现时应遵守以下约定：
+
+- 每次 VBAForEach 返回一个独立枚举会话；不得把同一可变游标隐式共享给
+  同一集合的多个嵌套或重入循环。
+- Next 返回 ok=false, err=nil 表示正常耗尽；适配器应保持耗尽状态稳定，
+  不得在后续调用中意外重新开始枚举。
+- 返回的 Variant 必须遵循 GoVBA 的值所有权约定。若元素包含需要显式释放的
+  Host 对象引用，必须使用对应的 Variant/对象引用所有权协议，不能依赖
+  Enumerator.Close 代替逐个元素的引用释放。
+- 如果枚举器持有 COM cursor、数据库游标、文件句柄或其他外部资源，应实现
+  可选的 Close() error。不持有外部资源的轻量枚举器无需实现它。
+- Close 成功后应幂等；返回错误或发生 panic 表示释放尚未确认，调用方可能
+  再次调用。适配器必须保证重试不会重复释放已成功释放的底层资源。
+- 枚举器在 VBA 错误等待 Resume / Resume Next 时仍由原循环持有。
+  不得在第一次 Next、元素赋值或循环体失败时提前关闭，也不得在恢复时
+  重新调用 VBAForEach，否则会跳过或重复元素。
+- 正常耗尽与 Exit For 会结束该枚举会话；嵌套循环按内层先结束、外层后结束
+  的顺序释放。若执行错误使循环无法继续，EvaluationContext 接管未完成的
+  cleanup，并在 Close() 时重试。
+
+EnumeratorCloser 是可选能力，不改变最小 Enumerator 接口，因此已有
+Host enumerator 不需要为了兼容而增加方法。该内部协议目前不等同于根包的
+公开 API；外部集成应使用仓库公开支持的 Session/HostObject 接口，不能导入
+Go 的 internal/* 包。
 ## 当前边界
 
 当前公开 Session 支持注册 Class Module 与标准模块源码、创建类实例、注册宿主对象工厂、调用公开过程、传递 ByRef 变量引用，以及跨 Session 项目引用。它还不是完整的 VBA Project 文件加载器：工程文件导入、模块自动发现、Type Library 引用解析、项目初始化/终止顺序和完整生命周期管理仍待实现。公开 Value 已覆盖常用标量、Decimal、Date、Array 和基础 UDT 字段；更完整的类型元数据、带声明身份的 UDT/枚举构造及高级数组分配策略仍待完善。公开事件订阅和 WithEvents 桥接也尚未完成。
