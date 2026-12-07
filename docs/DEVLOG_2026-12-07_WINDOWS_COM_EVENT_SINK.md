@@ -66,8 +66,11 @@ go vet ./...
 
 ## 2026-12-07 continuation — EXCEPINFO for callback failures
 
-- `IDispatch::Invoke` now populates caller-provided `EXCEPINFO` when the Go event handler returns an error or panics. The HRESULT remains `E_FAIL`; `scode` carries the same HRESULT and `bstrDescription` carries the error/panic text as a newly allocated BSTR.
+- `IDispatch::Invoke` populates caller-provided `EXCEPINFO` when the Go event handler returns an error or panics. The HRESULT remains `E_FAIL`; `scode` carries the same HRESULT and `bstrDescription` carries the error/panic text as a newly allocated BSTR. The panic boundary now records the recovered panic rather than returning only a generic HRESULT.
+- When native argument conversion fails, `Invoke` writes the offending `rgvarg` index to `puArgErr` before returning `DISP_E_TYPEMISMATCH`.
 - The description BSTR is transferred to COM ownership; the caller is responsible for freeing it. The helper tolerates a NULL EXCEPINFO pointer and contains its own panic boundary so error reporting cannot escape the COM callback.
 - Added regression coverage for both returned errors and recovered panics, including decoding the BSTR description and freeing it after assertion.
-- Commits: implementation `0db556562b130c88d604eb4133c52c75bfa27856`; BSTR cleanup proc `281453b36334d08976c03a716cbc62ee3b868c08`; tests `0ca7591afff3481afb8c6c68ae1e65a38c6df666`.
+- Commits: EXCEPINFO implementation `0db556562b130c88d604eb4133c52c75bfa27856`; BSTR cleanup proc `281453b36334d08976c03a716cbc62ee3b868c08`; tests `0ca7591afff3481afb8c6c68ae1e65a38c6df666`; panic reporting correction `2d4fcf46496207e331f40673fcd3aae44778ef71`; `puArgErr` implementation `8701de12214382093e4b5707d5afc7944599e2b7`; regression `60774ca9a79dfc469c4de78f40f3f46390fa6bb4`.
 - Validation remains pending a Windows/amd64 runner. The new native layout and SysAllocStringLen ownership path have not yet been compiled or executed on Windows.
+
+- Validation remains pending a successful Windows/amd64 runner; no formatting, compile, or test pass is claimed.
