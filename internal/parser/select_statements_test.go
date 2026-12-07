@@ -139,3 +139,21 @@ func TestSelectCaseEmptyCommaItemReportsDiagnostic(t *testing.T) {
 		t.Fatalf("statements=%#v diagnostics=%d, want diagnostic for empty Case item", statements, diagnostics)
 	}
 }
+
+func TestSelectCaseElseRejectsTrailingTestList(t *testing.T) {
+	statements, diagnostics := parseSelectSource(t, "Select Case score\nCase Else, 1\n result = 0\nEnd Select")
+	if len(statements) != 1 || diagnostics == 0 {
+		t.Fatalf("statements=%#v diagnostics=%d, want recovered Select and diagnostic", statements, diagnostics)
+	}
+	selectStmt, ok := statements[0].(*ast.SelectStatement)
+	if !ok || len(selectStmt.Cases) != 1 || !selectStmt.Cases[0].IsElse {
+		t.Fatalf("unexpected recovered Select AST: %#v", statements[0])
+	}
+}
+
+func TestSelectCaseElseAllowsColonBody(t *testing.T) {
+	statements, diagnostics := parseSelectSource(t, "Select Case score\nCase Else: result = 0\nEnd Select")
+	if len(statements) != 1 || diagnostics != 0 {
+		t.Fatalf("statements=%#v diagnostics=%d, want valid inline Case Else body", statements, diagnostics)
+	}
+}
