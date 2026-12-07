@@ -124,6 +124,11 @@ func writeAtomicWALSnapshot(path string, data []byte) error {
 		cleanup()
 		return fmt.Errorf("govba: publish WAL snapshot: %w", err)
 	}
+	// The file contents are synced above. Persist the directory entry as a
+	// separate durability step before Checkpoint is allowed to truncate WAL.
+	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil {
+		return err
+	}
 	return nil
 }
 
