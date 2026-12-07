@@ -587,8 +587,8 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		operation = &runtime.HostArgumentTransactionOperation{
 			OperationID: operationID,
 			OperationKind: "vba-procedure-call",
-			ModuleName: normalizeIdentifier(moduleName),
-			ProcedureName: normalizeIdentifier(procedureName),
+			ModuleName: strings.ToLower(strings.TrimSpace(moduleName)),
+			ProcedureName: strings.ToLower(strings.TrimSpace(procedureName)),
 			Metadata: append([]byte(nil), metadata...),
 		}
 	}
