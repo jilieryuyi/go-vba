@@ -315,7 +315,14 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	o.withEventsGeneration[key] = nextGeneration
 	o.withEventsUnsubs[key] = nextUnsubs
 	o.eventMu.Unlock()
-	return o.rollbackWithEventsSubscriptions(key, oldUnsubs)
+	if err := o.rollbackWithEventsSubscriptions(key, oldUnsubs); err != nil {
+		// The new binding is already committed. Report the old-source cleanup
+		// failure explicitly so callers are not misled into assuming that the
+		// assignment itself was rolled back.
+		return fmt.Errorf("WithEvents %s binding committed, but previous subscription cleanup failed: %w",
+			fieldName, err)
+	}
+	return nil
 }
 
 func (o *classInstance) withEventsGenerationMatches(key string, generation uint64) bool {
