@@ -652,3 +652,55 @@ func TestAutomationOwnedReferenceRetryCleanupContinuesAndPreservesFailureOrder(t
 	if err := tx.Rollback(); err != nil { t.Fatal(err) }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceRetryCleanupPreservesReentrantPendingOwner(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/retry-reentrant-pending", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	var callbackCalls int
+	var nestedStageErr error
+	reentered := false
+	nestedSource := &reentrantAutomationOwnedValueObject{
+		failFirst: true,
+		onClose: func() error {
+			callbackCalls++
+			if reentered { return nil }
+			reentered = true
+			nestedStageErr = tx.Stage(cell, AutomationValue{VARTYPE: AutomationVTUnknown, Value: &reentrantAutomationOwnedValueObject{
+				failFirst: true,
+				onClose: func() error { callbackCalls++; return nil },
+			}})
+			return nil
+		},
+	}
+	// The first owner is the active cleanup callback. It stages a replacement
+	// with an incompatible VARTYPE; rejection cleanup fails once and queues a
+	// second owner while the original RetryCleanup pass is in progress.
+	outerScope := &AutomationResourceScope{}
+	outerResource, err := outerScope.Own(func() error {
+		return nestedSource.Close()
+	})
+	if err != nil { t.Fatal(err) }
+	outerOwner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(5)},
+		cleanup: outerScope,
+		resources: []*AutomationResource{outerResource},
+	}
+	tx.pending = append(tx.pending, outerOwner)
+
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("first RetryCleanup: %v", err) }
+	if nestedStageErr == nil { t.Fatal("reentrant Stage should report its incompatible VARTYPE and failed cleanup") }
+	if len(tx.pending) != 1 { t.Fatalf("pending after reentrant Stage = %d, want 1", len(tx.pending)) }
+	queued := tx.pending[0]
+	if queued == outerOwner { t.Fatal("active outer owner was incorrectly re-queued") }
+	if outerResource.isDone() == false { t.Fatal("outer cleanup did not complete") }
+
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("retry reentrant pending owner: %v", err) }
+	if len(tx.pending) != 0 { t.Fatalf("pending after second retry = %d, want 0", len(tx.pending)) }
+	if callbackCalls != 2 { t.Fatalf("nested cleanup callback calls = %d, want 2", callbackCalls) }
+	if err := tx.Rollback(); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
