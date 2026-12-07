@@ -109,6 +109,9 @@ func ValidateHostArgumentTransactionRegistryWALTail(
 		if entry.Sequence != expected {
 			return fmt.Errorf("%w: expected tail sequence %d at entry %d, got %d", ErrHostArgumentTransactionWALCorrupt, expected, index, entry.Sequence)
 		}
+		if expected == ^uint64(0) && index < len(tail)-1 {
+			return fmt.Errorf("%w: WAL tail sequence exhausted before end of tail", ErrHostArgumentTransactionWALCorrupt)
+		}
 		expected++
 		if err := ValidateHostArgumentTransactionRegistryRecord(entry.Record); err != nil {
 			return fmt.Errorf("%w: invalid tail record at sequence %d: %v", ErrHostArgumentTransactionWALCorrupt, entry.Sequence, err)
