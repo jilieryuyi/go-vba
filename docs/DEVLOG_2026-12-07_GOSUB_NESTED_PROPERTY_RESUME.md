@@ -39,3 +39,10 @@ This is committed regression coverage only; no successful Go runner or formattin
 Added TestResumeNextSkipsForEachWritebackInsideGoSub in internal/interpreter/gosub_foreach_writeback_resume_test.go (commit 1febb88e). The first yielded element's Host-backed control-variable writeback fails; Resume Next must abandon only that element, continue the same enumerator with the next element, finish the loop, and preserve the GoSub Return frame.
 
 Expected write attempts [2, 3], worker visits 1, worker total 3, worker tail 1, handler count 1, post-GoSub count 1, and no residual procedure/Resume/GoSub frames. This complements the bare Resume retry test in the same file. It is committed regression coverage; no Go runner result is claimed.
+
+
+## Nested For Each + GoSub + Property Let under Resume Next
+
+Added `TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault` in `internal/interpreter/gosub_nested_foreach_resume_next_test.go` (commit `601aeabc`). Two live object-backed enumerators surround a GoSub worker that performs a Property Get/Let assignment. The first Property Let raises a trappable error; the procedure-level handler executes `Resume Next`.
+
+The regression expects four worker entries and four GoSub returns, but only three worker tails because the failing assignment statement is skipped. Both outer and inner enumerators are created only once per their lexical loop (1 outer, 2 inner), and the later successful setter stores the final getter value. It also checks Err metadata and complete cleanup of procedure, handler, loop, and GoSub recovery state. This is committed test coverage; no local Go runner is available and no passing result is claimed.
