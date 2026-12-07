@@ -232,9 +232,8 @@ func (r *WALHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgument
 	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
 		return HostArgumentTransactionResolution{}, err
 	}
-	evidence.Authority = strings.TrimSpace(evidence.Authority)
-	evidence.Reference = strings.TrimSpace(evidence.Reference)
-	if evidence.Authority == "" || evidence.Reference == "" {
+	if validateHostArgumentRecoveryText(evidence.Authority, "abort evidence authority", maxHostArgumentTransactionAbortAuthorityBytes) != nil ||
+		validateHostArgumentRecoveryText(evidence.Reference, "abort evidence reference", maxHostArgumentTransactionAbortReferenceBytes) != nil {
 		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionAbortEvidenceRequired
 	}
 	key := hostArgumentTransactionRegistryKey{
