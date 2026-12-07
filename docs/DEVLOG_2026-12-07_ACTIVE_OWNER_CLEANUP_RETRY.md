@@ -68,3 +68,5 @@ Commits: `5b05e887` (rollback/conflict lifecycle tests), `945854a3` (assert publ
 
 
 Test refinement: the rollback lifecycle regression now separately verifies that the still-active source Cell owner has its own independent fail-first Release obligation after the transaction snapshot has been retried. Cell.Close surfaces that late failure and Cell.RetryCleanupStatus drains it. Commit: `8fe073ed4098c17c75b495d881913825525b0e47`.
+
+The conflict-path regression additionally reads the Cell after Write reports the injected old-owner Release failure and asserts that value/version are already published as `(2, 1)`. Commit: `f03ff8c55ed10f2a854a2216fde96ac30dae4d8c`.
