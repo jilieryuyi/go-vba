@@ -4738,3 +4738,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: normal replay decoder hardening `21a429b9`; regression test `7cd5eacc`.
 - All three persisted JSON entry points now share the same strict rules: Snapshot decode, ordinary WAL replay, and Snapshot-V2 compact WAL replay.
 - No local Go compile/test/gofmt/race/vet execution is available in this environment. Do not treat the source changes as verified until a runner produces usable logs. Compact checkpoint remains disabled by default.
+
+
+## 2026-12-07 continuation — require object roots in persisted WAL JSON
+
+- A further strict-decoder audit found that Go's `encoding/json` accepts JSON `null` when decoding into a struct and leaves the destination at its zero value. In the Snapshot V2 payload path, a checksummed literal `null` could therefore decode as an empty zero-value baseline and pass structural validation, despite the persisted schema being an object.
+- Updated the shared token scanner to require a top-level JSON object before recursively checking duplicate keys. This applies consistently to snapshot envelopes/payloads and both ordinary and compact WAL events.
+- Added regression cases for `null`, arrays, numbers, and strings as root values. Also corrected the duplicate-key test literals to contain actual JSON quotes (not escaped quote characters inside raw Go strings).
+- Commits: object-root guard `a93fe75a`; non-object root tests `33bca26c`; duplicate-key test literal corrections `c6941016` and `4b1ad111`.
+- Verification remains outstanding: no local Go toolchain execution. GitHub Actions responses still lack step logs; compile, gofmt, unit, race, and vet are not claimed as passing. Compact checkpoint remains disabled by default.
