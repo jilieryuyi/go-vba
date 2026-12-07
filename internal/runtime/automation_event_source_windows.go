@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-
 )
 
 // NativeAutomationEventSource adapts a COM connection point to the
@@ -42,7 +41,6 @@ type NativeAutomationEventSource struct {
 	source *NativeAutomationDispatchReference
 	outgoingIID NativeAutomationInterfaceID
 	members map[string]NativeAutomationEventMember
-	membersByID map[int32]NativeAutomationEventMember
 }
 
 // NewNativeAutomationEventSource creates a metadata-aware event source for a
@@ -62,11 +60,23 @@ func NewNativeAutomationEventSource(apartment *NativeAutomationSTA, source *Nati
 		if _, exists := byID[member.DISPID]; exists { return nil, fmt.Errorf("duplicate outgoing event DISPID %d", member.DISPID) }
 		member.Name = strings.TrimSpace(member.Name)
 		member.Parameters = append([]NativeAutomationEventParameter(nil), member.Parameters...)
-		for i := range member.Parameters { member.Parameters[i].Default = member.Parameters[i].Default.Clone() }
+		parameterNames := make(map[string]struct{}, len(member.Parameters))
+		parameterIDs := make(map[int32]struct{}, len(member.Parameters))
+		for i := range member.Parameters {
+			parameter := &member.Parameters[i]
+			parameter.Name = strings.TrimSpace(parameter.Name)
+			if parameter.Name == "" { return nil, fmt.Errorf("event %q has an empty parameter name", member.Name) }
+			nameKey := strings.ToLower(parameter.Name)
+			if _, exists := parameterNames[nameKey]; exists { return nil, fmt.Errorf("event %q has duplicate parameter name %q", member.Name, parameter.Name) }
+			if _, exists := parameterIDs[parameter.DISPID]; exists { return nil, fmt.Errorf("event %q has duplicate parameter DISPID %d", member.Name, parameter.DISPID) }
+			parameterNames[nameKey] = struct{}{}
+			parameterIDs[parameter.DISPID] = struct{}{}
+			parameter.Default = parameter.Default.Clone()
+		}
 		byName[key] = member
 		byID[member.DISPID] = member
 	}
-	return &NativeAutomationEventSource{apartment: apartment, source: source, outgoingIID: outgoingIID, members: byName, membersByID: byID}, nil
+	return &NativeAutomationEventSource{apartment: apartment, source: source, outgoingIID: outgoingIID, members: byName}, nil
 }
 
 // SubscribeAutomationEvent attaches a synchronous event callback. The
@@ -90,7 +100,12 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 		sink, err = NewNativeAutomationEventSinkWithMetadata(source.outgoingIID, func(call NativeAutomationEventCall) error {
 			return dispatchNativeAutomationEvent(member, call, handler)
 		}, []NativeAutomationEventMember{member})
-		if err != nil { return errors.Join(err, point.Close()) }
+		if err != nil {
+			if closeErr := point.Close(); closeErr != nil {
+				return &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, closeErr), Apartment: source.apartment, Point: point}
+			}
+			return err
+		}
 		subscription, err = source.apartment.AdviseEventSink(point, sink)
 		if err != nil {
 			if subscription != nil {
