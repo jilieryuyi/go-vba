@@ -575,19 +575,13 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		return nil
 	}
 
-	// A newline after Then begins a block If. Otherwise parse a single-line If.
+	// A newline after Then begins a block If. Otherwise parse all
+	// colon-separated statements belonging to each single-line branch.
 	if p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
-		var body []ast.Statement
-		if stmt := p.parseStatement(); stmt != nil {
-			p.applyCurrentErlLine(stmt)
-			body = append(body, stmt)
-		}
+		body := p.parseSingleLineIfBody(true)
 		var elseBody []ast.Statement
 		if p.matchKeyword("else") {
-			if stmt := p.parseStatement(); stmt != nil {
-				p.applyCurrentErlLine(stmt)
-				elseBody = append(elseBody, stmt)
-			}
+			elseBody = p.parseSingleLineIfBody(false)
 		}
 		end := condition.GetSpan().End
 		if len(body) > 0 {
@@ -653,6 +647,42 @@ func (p *Parser) parseIfStatement() ast.Statement {
 		Branches: branches,
 		ElseBody: elseBody,
 	}
+}
+
+// parseSingleLineIfBody parses the colon-separated statements in one
+// single-line If branch. The Else keyword terminates the Then branch but
+// remains an ordinary identifier-like token in the Else branch.
+func (p *Parser) parseSingleLineIfBody(stopAtElse bool) []ast.Statement {
+	var body []ast.Statement
+	for p.peek().Kind != token.Newline && p.peek().Kind != token.EOF {
+		if stopAtElse && p.matchKeyword("else") {
+			p.current--
+			break
+		}
+		if p.peek().Kind == token.Colon {
+			p.advance()
+			continue
+		}
+		if p.peek().Kind == token.Comment {
+			p.advance()
+			break
+		}
+		before := p.current
+		stmt := p.parseStatement()
+		if stmt != nil {
+			p.applyCurrentErlLine(stmt)
+			body = append(body, stmt)
+		}
+		if p.current == before {
+			p.errorAt(p.peek(), diagPAR101, "unable to make progress while parsing single-line If branch")
+			p.advance()
+		}
+		if p.peek().Kind != token.Colon && p.peek().Kind != token.Newline &&
+			p.peek().Kind != token.EOF && !(stopAtElse && strings.EqualFold(p.peek().Lexeme, "else")) {
+			p.synchronizeStatement()
+		}
+	}
+	return body
 }
 
 func (p *Parser) parseForStatement() ast.Statement {
