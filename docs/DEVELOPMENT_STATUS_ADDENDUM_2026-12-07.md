@@ -168,3 +168,10 @@ Commits: `24bbb89a458a6458cc94296f3850e14a0518b773` (fix), `749e47726b38f6a0fdf2
 
 
 Follow-up implementation audit: the final helper was added in `10173960b4d49c1429feb7b17690069200e13249`, and the regression fixture was corrected in `546acbfe4a6a5f43055f78ba92d838dceac20631` to count only rollback-object releases. The change remains unverified until CI executes Go steps.
+
+
+## Current registered-plan recount — 2026-12-07
+
+After the snapshot/Close race acceptance items were added, the current `docs/DEVELOPMENT_PLAN.md` contains 1,252 completed tasks out of 2,038 registered tasks (61.43%). This recount supersedes the earlier 1,190/1,943 snapshot near the top of this addendum. It remains a registered-task delivery ratio, not a VBA or Office compatibility percentage.
+
+Latest code CI: Actions run `47767135678` for `10173960b4d49c1429feb7b17690069200e13249` failed before runner allocation on both Go 1.23 Linux and Windows native Automation jobs (`runner_id=0`, `steps=[]`). No formatting, compilation, test, race, vet, or Windows Automation command executed; the code and regression remain unverified.
