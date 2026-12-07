@@ -1209,3 +1209,47 @@ func TestNativeAutomationEventExceptionInfoRollsBackPartialBSTRAllocation(t *tes
 		t.Fatalf("EXCEPINFO.scode=%#x want=%#x", uint32(info.Scode), uint32(nativeCOMEOutOfMemory))
 	}
 }
+
+
+func TestNativeAutomationEventExceptionInfoRollsBackAtEveryBSTRAllocationBoundary(t *testing.T) {
+	oldAllocate := nativeEventAllocateBSTRForException
+	oldFree := nativeEventFreeBSTRForException
+	t.Cleanup(func() {
+		nativeEventAllocateBSTRForException = oldAllocate
+		nativeEventFreeBSTRForException = oldFree
+	})
+
+	for failAt := 1; failAt <= 3; failAt++ {
+		t.Run(fmt.Sprintf("failure_%d", failAt), func(t *testing.T) {
+			attempts := 0
+			nativeEventAllocateBSTRForException = func(string) uintptr {
+				attempts++
+				if attempts == failAt { return 0 }
+				return uintptr(0x2000 + attempts)
+			}
+			var freed []uintptr
+			nativeEventFreeBSTRForException = func(pointer uintptr) { freed = append(freed, pointer) }
+
+			var info nativeEventEXCEPINFO
+			err := NewHostError(438, "member unavailable", "Fixture.Widget", "widget.chm", 73, nil)
+			hr := nativeEventSetExceptionInfoFromError(uintptr(unsafe.Pointer(&info)), err)
+			if hr != nativeCOMEOutOfMemory {
+				t.Fatalf("export HRESULT=%#x want=%#x", hr, nativeCOMEOutOfMemory)
+			}
+			if attempts != failAt {
+				t.Fatalf("allocation attempts=%d want=%d", attempts, failAt)
+			}
+			wantFreed := make([]uintptr, failAt-1)
+			for i := range wantFreed { wantFreed[i] = uintptr(0x2001 + i) }
+			if !reflect.DeepEqual(freed, wantFreed) {
+				t.Fatalf("freed pointers=%#v want=%#v", freed, wantFreed)
+			}
+			if info.Source != 0 || info.HelpFile != 0 || info.Description != 0 {
+				t.Fatalf("EXCEPINFO retained a partially allocated BSTR: %+v", info)
+			}
+			if got := uint32(info.Scode); got != uint32(nativeCOMEOutOfMemory) {
+				t.Fatalf("SCODE=%#x want=%#x", got, uint32(nativeCOMEOutOfMemory))
+			}
+		})
+	}
+}
