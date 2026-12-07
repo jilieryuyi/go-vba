@@ -723,14 +723,27 @@ func (p *Parser) parseNextClause(variable token.Token, diagnosticCode, message s
 		if p.peek().Kind == token.Identifier {
 			actual = p.advance()
 			end = actual.Span.End
-			for p.peek().Kind == token.Comma {
-				comma := p.advance()
-				if p.peek().Kind != token.Identifier {
-					p.errorAt(comma, diagnosticCode, "expected loop variable after comma in Next clause")
-					break
+		} else if p.peek().Kind == token.Comma {
+			// Preserve the positional meaning of a malformed multi-counter
+			// clause: "Next , outer" omits the current (innermost) counter,
+			// but the following counter can still close an enclosing loop.
+			comma := p.advance()
+			p.errorAt(comma, diagnosticCode, "expected loop variable before comma in Next clause")
+		}
+		for p.peek().Kind == token.Comma {
+			comma := p.advance()
+			if p.peek().Kind != token.Identifier {
+				p.errorAt(comma, diagnosticCode, "expected loop variable after comma in Next clause")
+				// Continue over repeated commas so a later valid counter is
+				// still associated with its enclosing For statement.
+				if p.peek().Kind == token.Comma {
+					continue
 				}
-				p.pendingNext = append(p.pendingNext, p.advance())
+				break
 			}
+			nextCounter := p.advance()
+			p.pendingNext = append(p.pendingNext, nextCounter)
+			end = nextCounter.Span.End
 		}
 	}
 	if actual.Kind == token.Identifier && !strings.EqualFold(actual.Lexeme, variable.Lexeme) {
