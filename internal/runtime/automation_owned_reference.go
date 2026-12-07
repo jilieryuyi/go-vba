@@ -321,6 +321,34 @@ type automationOwnedReferenceSnapshot struct {
 
 var automationOwnedReferenceCommitMu sync.Mutex
 
+// cleanupBeginSnapshots releases snapshots created by a partially failed Begin.
+// A failed Release is transferred to the corresponding source cell's retry queue;
+// otherwise Begin would return no transaction through which the caller could retry.
+func (tx *AutomationOwnedReferenceTransaction) cleanupBeginSnapshots() error {
+	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
+	for cell := range tx.snapshots {
+		cells = append(cells, cell)
+	}
+	sortAutomationOwnedReferenceCells(cells)
+
+	var result error
+	for i := len(cells) - 1; i >= 0; i-- {
+		cell := cells[i]
+		snapshot := tx.snapshots[cell].owner
+		if snapshot == nil {
+			continue
+		}
+		if err := snapshot.Close(); err != nil {
+			result = errors.Join(result, err)
+			cell.mu.Lock()
+			cell.pending = append(cell.pending, snapshot)
+			cell.mu.Unlock()
+		}
+		delete(tx.snapshots, cell)
+	}
+	return result
+}
+
 // BeginAutomationOwnedReferenceTransaction snapshots each distinct cell once.
 // Repeated pointers are aliases; distinct cells must have distinct identities.
 func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReferenceCell) (*AutomationOwnedReferenceTransaction, error) {
@@ -381,12 +409,7 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 		snapshot, err := item.owner.snapshotPinned(item.value)
 		if err != nil {
 			var cleanupErr error
-			priorCells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
-			for cell := range tx.snapshots { priorCells = append(priorCells, cell) }
-			sortAutomationOwnedReferenceCells(priorCells)
-			for j := len(priorCells)-1; j >= 0; j-- {
-				cleanupErr = errors.Join(cleanupErr, tx.snapshots[priorCells[j]].owner.Close())
-			}
+			cleanupErr = errors.Join(cleanupErr, tx.cleanupBeginSnapshots())
 			for j := len(pinned)-1; j > i; j-- {
 				cleanupErr = errors.Join(cleanupErr, pinned[j].owner.finishSnapshot())
 			}
@@ -395,12 +418,7 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 		owner, err := AdoptAutomationOwnedValue(snapshot)
 		if err != nil {
 			cleanupErr := CloseOwnedAutomationValue(snapshot)
-			priorCells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
-			for cell := range tx.snapshots { priorCells = append(priorCells, cell) }
-			sortAutomationOwnedReferenceCells(priorCells)
-			for j := len(priorCells)-1; j >= 0; j-- {
-				cleanupErr = errors.Join(cleanupErr, tx.snapshots[priorCells[j]].owner.Close())
-			}
+			cleanupErr = errors.Join(cleanupErr, tx.cleanupBeginSnapshots())
 			for j := len(pinned)-1; j > i; j-- {
 				cleanupErr = errors.Join(cleanupErr, pinned[j].owner.finishSnapshot())
 			}
