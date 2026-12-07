@@ -140,7 +140,7 @@ func TestProcedurePanicRestoresCallerResumeAndStaticActivationState(t *testing.T
 	if ctx.currentModule != nil || ctx.Variables != ctx.rootVariables {
 		t.Fatal("caller module or variable environment was not restored")
 	}
-	if !ctx.Options.Explicit || !ctx.Options.CompareText {
+	if !ctx.Options.Explicit || ctx.Options.Compare != semantic.CompareText {
 		t.Fatalf("caller module options were not restored: %+v", ctx.Options)
 	}
 	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 || ctx.projectExecution.depth() != 0 {
