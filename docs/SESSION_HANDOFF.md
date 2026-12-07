@@ -1,3 +1,13 @@
+## Latest continuation — borrowed native VARIANT decode scope lease
+
+- Added a scope lease at the start of `automationValueFromNativeVariantWithScope` whenever a caller scope is supplied. It protects borrowed native VARIANT payload reads, BSTR copying, interface AddRef, nested SAFEARRAY decoding, validation, and cleanup registration against concurrent source-scope Close.
+- Added Windows regression `TestNativeVariantDecodeHoldsScopeLeaseAcrossBorrowedPayloadRead`; it blocks BSTR length access and asserts the source VARIANT is not cleared until decoding releases its lease.
+- Production commit: `2b073f822e214bf913ec181a9fce0f7c7b19a06f`; test commits: `23b3ddbd17026492444527170234efef1796a7d6`, `ef8865491a0c21cf9b56bf0674e4b67afa7d59aa`; devlog: `docs/DEVLOG_2026-12-08_NATIVE_VARIANT_DECODE_SCOPE_LEASE.md`.
+- Verification is pending. No local Go command was run; Windows/amd64 compile, gofmt, focused/full tests, race, vet, and native Automation execution remain unverified. Latest Actions runner allocation failure is not a source-level test result.
+- Next: audit all borrowed native VARIANT and SAFEARRAY decode entry points. Confirm the lease starts before the first pointer dereference and remains held until decoded references and retryable cleanup are registered in a durable owner.
+
+---
+
 ## Latest CI observation — whole-decode SAFEARRAY scope lease
 
 - Actions run `47887330697` for the SAFEARRAY lease test-fixture correction failed before execution. Both jobs have `runner_id: 0`, no runner name, and no steps. This is not evidence of a Go compile/test failure.
