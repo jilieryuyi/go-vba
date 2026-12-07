@@ -66,6 +66,7 @@ type nativeAutomationEventSinkState struct {
 	vtable uintptr
 	refs atomic.Uint32
 	handler NativeAutomationEventHandler
+	outgoingIID nativeCOMGUID
 }
 
 var nativeAutomationEventSinks = struct {
@@ -105,7 +106,7 @@ func nativeEventQueryInterface(this, iidPointer, resultPointer uintptr) uintptr 
 	state := nativeEventState(this)
 	if state == nil || iidPointer == 0 { return nativeCOMENoInterface }
 	iid := *(*nativeCOMGUID)(unsafe.Pointer(iidPointer))
-	if iid != nativeCOMIIDUnknown && iid != nativeCOMIIDDispatch { return nativeCOMENoInterface }
+	if iid != nativeCOMIIDUnknown && iid != nativeCOMIIDDispatch && iid != state.outgoingIID { return nativeCOMENoInterface }
 	*(*uintptr)(unsafe.Pointer(resultPointer)) = this
 	return nativeEventAddRef(this)
 }
@@ -220,7 +221,19 @@ var (
 // The handler is called synchronously on the COM caller's thread; use an STA
 // executor callback to enter the VBA runtime without blocking unrelated locks.
 func NewNativeAutomationEventSink(handler NativeAutomationEventHandler) (*NativeAutomationEventSink, error) {
+	return newNativeAutomationEventSink(nativeCOMGUID{}, handler)
+}
+
+// NewNativeAutomationEventSinkForInterface creates a sink that also answers
+// QueryInterface for the outgoing dispinterface IID requested by the source
+// connection point. Pass the same IID used by FindConnectionPoint.
+func NewNativeAutomationEventSinkForInterface(outgoingIID NativeAutomationInterfaceID, handler NativeAutomationEventHandler) (*NativeAutomationEventSink, error) {
+	return newNativeAutomationEventSink(nativeCOMGUID(outgoingIID), handler)
+}
+
+func newNativeAutomationEventSink(outgoingIID nativeCOMGUID, handler NativeAutomationEventHandler) (*NativeAutomationEventSink, error) {
 	if handler == nil { return nil, errors.New("nil COM event handler") }
+	if outgoingIID == nativeCOMIIDUnknown || outgoingIID == nativeCOMIIDDispatch { return nil, errors.New("outgoing event IID must be a custom interface IID") }
 	object, err := nativeEventAlloc(24)
 	if err != nil { return nil, err }
 	vtable, err := nativeEventAlloc(7 * unsafe.Sizeof(uintptr(0)))
@@ -234,7 +247,7 @@ func NewNativeAutomationEventSink(handler NativeAutomationEventHandler) (*Native
 	slots[5] = nativeEventGetIDsOfNamesCallback
 	slots[6] = nativeEventInvokeCallback
 	*(*uintptr)(unsafe.Pointer(object)) = vtable
-	state := &nativeAutomationEventSinkState{pointer: object, vtable: vtable, handler: handler}
+	state := &nativeAutomationEventSinkState{pointer: object, vtable: vtable, handler: handler, outgoingIID: outgoingIID}
 	state.refs.Store(1)
 	nativeAutomationEventSinks.Lock()
 	nativeAutomationEventSinks.items[object] = state
