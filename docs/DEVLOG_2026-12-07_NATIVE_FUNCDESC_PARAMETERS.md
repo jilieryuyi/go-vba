@@ -30,3 +30,9 @@ This is a first member-level slice, not a complete TypeLib importer:
 ## Verification
 
 Windows/amd64 ABI and scalar conversion tests were added. CI execution is required; do not treat source-level assertions as proof that native COM calls have passed.
+
+## Portable model bridge follow-up
+
+The initial reader now also exposes `FunctionMembers()`, which adapts copied native function metadata into the repository's existing `typelib.Member` and `typelib.Parameter` types. The mapping preserves DISPID, invocation form, calling-convention code, function flags, optional-parameter count, vtable offset where applicable, parameter directions/flags, by-reference status, LCID/retval markers and copied default values.
+
+The mapping was extracted into a pure helper and covered by a focused test for method/property-get, hidden flags, stdcall metadata, optional defaults and retval/out parameters. This makes the model conversion testable without constructing a live COM object.
