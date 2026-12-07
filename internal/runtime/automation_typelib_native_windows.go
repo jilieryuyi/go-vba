@@ -304,7 +304,10 @@ func nativeAutomationContainingLibrary(info *NativeAutomationTypeInfo) (*typelib
 	hr, _, _ := syscall.SyscallN(method, pointer,
 		uintptr(unsafe.Pointer(&libraryPointer)), uintptr(unsafe.Pointer(&index)))
 	runtime.KeepAlive(info)
-	if int32(hr) < 0 { return nil, fmt.Errorf("ITypeInfo.GetContainingTypeLib failed: HRESULT 0x%08X", uint32(hr)) }
+	if int32(hr) < 0 {
+		if libraryPointer != 0 { nativeAutomationReleaseCOMPointer(libraryPointer) }
+		return nil, fmt.Errorf("ITypeInfo.GetContainingTypeLib failed: HRESULT 0x%08X", uint32(hr))
+	}
 	if libraryPointer == 0 { return nil, errors.New("GetContainingTypeLib returned nil ITypeLib") }
 	library := &NativeAutomationTypeLibrary{pointer: libraryPointer}
 	defer library.Close()
