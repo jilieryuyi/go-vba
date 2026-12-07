@@ -1,3 +1,12 @@
+## Latest continuation — automatic Err.Clear semantics
+
+- Added `TestOnErrorStatementsAutomaticallyClearErrProperties` covering `On Error GoTo Handler`, `On Error Resume Next`, and `On Error GoTo 0`.
+- Each case seeds Err.Number, Description, Source, and Erl, then asserts all public properties are reset by the On Error statement.
+- This matches Microsoft VBA's Clear method specification; no production code change.
+- Code commit: `fd97988f`; devlog/status/plan commits: `d9e1a249`, `46d5a2d8`, `e11e637b`.
+- Previous nested Err.Erl test source had an import separator defect fixed in `ba7e8db8`; map alignment follow-up `ff8bf7ed`.
+- Test execution and gofmt remain pending. Recent Actions runs report failure but job steps/logs are unavailable (job-log download returns BlobNotFound); do not infer the failure cause.
+
 ## Follow-up source hygiene
 
 - Corrected the literal import separator in `ba7e8db8`; aligned the new test's map literal in `ff8bf7ed`.
