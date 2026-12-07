@@ -16042,3 +16042,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation commits: `18ee6da5`, `173396bf`, `51a95f8c`.
 - Test commit: `9fa83a85`.
 - CI validation remains pending actual runner allocation.
+
+## 2026-12-08 continuation — native ByRef descriptor preflight
+
+- Added `validateNativeAutomationByRefDescriptor` to validate scope, VT_BYREF presence, reference presence, payload shape, portable base-VARTYPE rules, and native adapter support before any caller-storage read.
+- Both `BuildNativeAutomationByRefArgument` and the internal initialized/uninitialized allocation path use the same preflight. The public initialized builder no longer invokes `Reference.Read` for a descriptor that cannot be marshaled.
+- Added Windows regression test `TestNativeAutomationByRefPreflightsDescriptorBeforeReadingCaller` covering missing VT_BYREF, unsupported typed arrays, and invalid payload placement; each case asserts zero reads.
+- Implementation commit: `caee4be5`.
+- Test commit: `2b24781f`.
+- Windows-native execution remains unverified until a Windows runner is allocated.
