@@ -5141,3 +5141,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestVariableRetryObjectCleanupPreservesReentrantRegistration` covering a failed outer release that registers a second owned Variant; both obligations survive and are released on the next pass.
 - Commits: `8ea2eb40` (implementation), `88b2284f` (regression).
 - CI run 13068 has failed Linux and Windows jobs, but its log artifacts return BlobNotFound. Treat validation as unknown; do not claim tests passed or infer the failure cause.
+
+
+## 2026-12-07 continuation — Nested Variant cleanup panic recovery
+
+- Inspection of `internal/runtime/variant.go` found another detached-batch hazard: `objectReferenceCleanupState.drainPending` set `draining=true` and detached `pending`, but a panic during nested Release skipped queue restoration and left `draining` stuck.
+- Added panic recovery that restores the complete original batch before re-panicking, clears `draining`, and preserves obligations registered reentrantly during the callback. Successfully closed leaves are safe to revisit due to their per-leaf close state.
+- Added `TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic` covering propagation, restoration, retry, and idempotency.
+- Commits: `fc3903c1` (runtime fix), `2e0ecd56` (test).
+- Workflow lookup returned no run for the test commit yet. Do not claim validation has passed; run focused runtime tests and the complete CI matrix next.
