@@ -247,6 +247,45 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) Identity() string {
 	return c.identity
 }
 
+func (c *publicHostArgumentTransactionCoordinatorAdapter) BeginOperation(
+	ctx context.Context,
+	domain string,
+	operation runtime.HostArgumentTransactionOperation,
+	locations []runtime.HostArgumentTransactionLocation,
+) (runtime.HostArgumentTransaction, error) {
+	coordinator, ok := c.coordinator.(HostArgumentOperationCoordinator)
+	if !ok {
+		return nil, fmt.Errorf("%w: coordinator does not support recoverable invocation operations", ErrInvalidHostArgumentTransaction)
+	}
+	publicLocations := make([]HostArgumentLocation, len(locations))
+	for i, location := range locations {
+		converted, err := NewHostArgumentLocation(location.Identity, location.Handle)
+		if err != nil {
+			return nil, err
+		}
+		publicLocations[i] = converted
+	}
+	publicOperation := HostArgumentTransactionOperation{
+		OperationID: HostArgumentTransactionOperationID(operation.OperationID),
+		Fingerprint: operation.Fingerprint,
+		OperationKind: operation.OperationKind,
+		ModuleName: operation.ModuleName,
+		ProcedureName: operation.ProcedureName,
+	}
+	transaction, err := coordinator.BeginOperation(ctx, domain, publicOperation, publicLocations)
+	if isNilInterface(transaction) {
+		if err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: recoverable coordinator returned a nil transaction", ErrInvalidHostArgumentTransaction)
+	}
+	adapted := &publicHostArgumentTransactionAdapter{transaction: transaction}
+	if err != nil {
+		return adapted, err
+	}
+	return adapted, nil
+}
+
 func (c *publicHostArgumentTransactionCoordinatorAdapter) Begin(ctx context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
 	publicLocations := make([]HostArgumentLocation, len(locations))
 	for i, location := range locations {
