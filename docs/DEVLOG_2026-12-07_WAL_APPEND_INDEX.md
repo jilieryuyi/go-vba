@@ -79,3 +79,15 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Commits: `271cd0bb`, `3248d27e`, `b81e4164`, `e5cf2fa2`, `4d12c790`.
 - Important limitation: these are compact-state and digest-chain primitives only. They are not yet wired into `Open`, `replayAndRepairTail`, `Entries`, or a destructive compact-checkpoint operation. The existing v1 lifecycle remains active.
 - Tests remain unexecuted; latest Actions run `47721172958` for this batch failed before job steps. Both Linux and Windows reported `runner_id=0` and `steps=[]`; no Go command ran.
+
+
+## Snapshot v2 lifecycle integration
+
+- Added `PreviousBaseline` to the v2 payload. This preserves the prior trusted compact state needed to validate the old WAL tail when a repeated compact snapshot is published before truncation.
+- `loadWALSnapshot()` now dispatches v1/v2. V1 restores full history; v2 restores the compact projection and marks `Entries()` history unavailable.
+- Added `replayCompactSnapshotTail()` to recover empty WAL, complete sequence-one overlap, prior-baseline overlap, and post-baseline tail. It checks transitions, digest, and exact rebuilt baseline before accepting the published snapshot.
+- Added explicit `CompactCheckpoint()`. It can compact from full v1 history or from a prior v2 baseline plus tail. `Checkpoint()` remains history-preserving and now refuses to serialize a compact tail as complete history.
+- Added `ErrHostArgumentTransactionWALHistoryUnavailable`; `Entries()` returns it after compaction while `CurrentRecords()` and append remain supported.
+- Added integration tests for first/repeated compaction, reopen, API semantics, and the crash window after publishing a repeated compact snapshot but before truncating its prior tail.
+- Commits: `7498c00b` (prior baseline in v2 payload), `cc13b8e3` (WAL state boundary), `66a977b8` (v2 loading), `a6d6ecaa` (compact replay), `ef3f589f` (CompactCheckpoint), `aa85bd5d` (tests), `ea3128f7` / `18586c2d` (preserve/test v1 Checkpoint semantics).
+- Tests remain unverified: GitHub Actions runner allocation has repeatedly failed before steps. Do not claim tests passed.
