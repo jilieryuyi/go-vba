@@ -73,3 +73,10 @@ The code and regression tests are committed. This environment did not execute go
 - The caller starts with a non-empty Resume Next continuation and its own Static-local activation context. The callee installs a different `On Error GoTo` handler and then triggers an unexpected Host panic.
 - The regression verifies that unwinding restores the caller's Resume mode and continuation metadata, Static-local environment and Static flag, module/variable scope, module options, local call stack, execute depth, and shared project coordinator depth.
 - This complements the resource-release retry tests by checking interpreter control state isolation at the procedure boundary.
+
+## Nested class invocation preserves the enclosing Me after panic
+
+- Added `TestNestedClassMethodPanicRestoresEnclosingMe` in `internal/interpreter/class_me_test.go`.
+- An outer class method invokes an inner class method that panics. A host builtin recovers at the nested boundary and verifies that `currentObject` has already returned to the outer instance.
+- The outer method then reads its own field through `Me`; the test also checks that the top-level object, variable environment, call depth, execute depth, and call stack are restored.
+- This exercises the existing panic-safe restoration in `classInstance.invokeBound` across a genuinely nested class call rather than only inspecting saved context fields.
