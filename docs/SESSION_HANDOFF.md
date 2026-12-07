@@ -4782,3 +4782,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added regression tests for both ordinary and compact replay: a valid-CRC illegal Prepared -> Committed transition followed by a two-byte torn tail must fail as WAL corruption and leave the WAL byte-for-byte unchanged.
 - Commits: ordinary replay fix `d9555370`; compact replay fix `ece7d2b6`; ordinary regression test `52ab0187`; compact regression test `b8a8367d`.
 - CI run `47733283199` reports Linux Go 1.23 and Windows native Automation jobs as failures, but both job records have no steps/log URLs; fetching job logs returns BlobNotFound. No local Go toolchain is available, so gofmt, compile, tests, race, and vet remain unverified. Do not interpret this CI result as a test assertion failure without logs.
+
+
+- Additional failed-refresh isolation fix: `refreshFromDiskIfChanged` now clears `loaded` before resetting/loading snapshot and replaying. If replay fails after applying one or more valid frames to in-memory projections, the old disk fingerprint can no longer cause the next read to skip reload and expose that partial projection.
+- Added a regression test that starts from a one-entry WAL, externally changes it to contain a valid sequence-2 frame followed by a bad-CRC sequence-3 frame, triggers a failed refresh, restores the exact original bytes and cached modification time, and verifies the next read reloads only the original sequence-1 state.
+- Commits: failed-refresh cache invalidation `39f93e56`; regression test `2758ce9f`.
+- CI run `47733283199` for the earlier tail-repair regression commits reports both Linux and Windows jobs failed, but the job records have no steps and downloading logs returns BlobNotFound. The later cache-invalidation commits have not produced a visible workflow run yet. No local Go toolchain is available; no compile or test pass is claimed.
