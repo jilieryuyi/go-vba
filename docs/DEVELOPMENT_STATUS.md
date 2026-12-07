@@ -1,3 +1,16 @@
+## 2026-12-07 continuation — native IDispatch event sink
+
+- Added `NativeAutomationEventSink`, a native seven-slot IDispatch vtable (IUnknown + IDispatch) backed by VirtualAlloc object/vtable memory. Go heap objects are not exposed directly as COM interface storage.
+- Implemented QueryInterface for IID_IUnknown/IID_IDispatch, AddRef/Release, GetTypeInfoCount, GetTypeInfo, GetIDsOfNames, and Invoke callback entry points. Type information/name lookup currently return E_NOTIMPL.
+- Invoke validates IID_NULL, copies scalar VARIANTARG data and counted BSTR payloads into Go-owned event snapshots, and reverses COM rgvarg into formal parameter order. Unsupported object, SAFEARRAY, and BYREF arguments are rejected instead of leaking borrowed pointers.
+- Handler errors and panics are contained and mapped to HRESULT. Added STA/MTA `AdviseEventSink` helpers to register the native sink with a connection point.
+- Tests cover QueryInterface/refcount lifetime, scalar+BSTR snapshots, argument order, unsupported object rejection, and handler error/panic containment.
+- Files: `internal/runtime/automation_event_sink_windows.go`, `internal/runtime/automation_event_sink_windows_test.go`, and `docs/DEVLOG_2026-12-07_WINDOWS_COM_EVENT_SINK.md`.
+- Not yet validated on Windows. Event callbacks execute synchronously on the COM caller's thread; VBA runtime dispatch/reentrancy policy, EXCEPINFO, argument error index, object/array/ByRef inbound conversion, and `WithEvents` integration remain pending.
+- Commits: Sink implementation `555693ea`; IID_NULL Invoke correction `86a8fc6e`; tests `a9077b4e`; apartment Advise helpers `cca445fd`; event-sink devlog `b3d156a8`.
+
+---
+
 ## 2026-12-07 continuation — COM marshal-data cleanup and connection points
 
 - Corrected abandoned marshaling lease cleanup: source-apartment Close now calls `CoReleaseMarshalData` before `IStream::Release`, tracks the two phases independently, and retries either failed phase without repeating successful work. Added retry and idempotency tests.
