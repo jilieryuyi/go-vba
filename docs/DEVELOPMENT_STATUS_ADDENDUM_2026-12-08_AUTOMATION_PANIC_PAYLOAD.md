@@ -199,3 +199,16 @@ Validation follow-up commits: `9dc0d94af7390494b9e3f5d6ecbbd5bf356de2ba`, `fc3c0
 - [x] Added procedure-panic restoration coverage for caller Resume Next continuation metadata, Static-local activation state, module options/scope, variable environment, and project/call/execute depths after a callee installs its own error handler and panics.
 
 - [x] Added nested class-method panic coverage proving the enclosing `Me` object is restored before the caller continues after recovering a nested panic.
+
+
+## Next implementation batch — activation cleanup failure isolation
+
+The panic-restoration regressions now cover caller execution metadata and nested class `Me` restoration. The next batch should move beyond successful cleanup during unwinding and exercise cleanup failures that occur while a procedure activation is already unwinding:
+
+- [ ] Define and test the precedence rule when both the procedure body and a ByVal/object/temporary cleanup callback panic. Preserve the primary execution panic and retain every failed cleanup obligation for retry.
+- [ ] Verify cleanup is attempted in reverse acquisition order, stops or continues only according to the documented ownership dependency, and never releases the same reference twice after a partial retry.
+- [ ] Add table-driven coverage for cleanup callback outcomes: ordinary error, error-valued panic, non-error panic payload, and `panic(nil)` under `GODEBUG=panicnil=1`.
+- [ ] Verify the caller's module, variable environment, `Me`, `On Error` continuation, Static-local activation, and execution depths remain restored even when cleanup itself fails.
+- [ ] Run focused interpreter tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows native Automation tests. Do not mark validation complete until a runner actually executes test steps.
+
+Scope boundary: this batch remains in the VBA runtime and its generic Host/Automation boundary. It must not introduce an Office object model or duplicate the separate Go Office kernel.
