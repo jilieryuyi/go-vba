@@ -95,6 +95,40 @@ func TestNativeAutomationEventSinkHandlerErrorAndPanicBecomeHRESULT(t *testing.T
 	}
 }
 
+func TestNativeAutomationEventSinkConcurrentAddRefReleaseKeepsBaseReference(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+	pointer := sink.Pointer()
+
+	const workers = 16
+	const iterations = 500
+	var group sync.WaitGroup
+	errors := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			for j := 0; j < iterations; j++ {
+				if nativeEventAddRef(pointer) == 0 {
+					errors <- errors.New("AddRef failed while base reference was alive")
+					return
+				}
+				if nativeEventRelease(pointer) == 0 {
+					errors <- errors.New("temporary Release unexpectedly destroyed base reference")
+					return
+				}
+			}
+		}()
+	}
+	group.Wait()
+	close(errors)
+	for err := range errors { t.Error(err) }
+	state := nativeEventState(pointer)
+	if state == nil { t.Fatal("base reference disappeared during concurrent AddRef/Release") }
+	if got := state.refs.Load(); got != 1 { t.Fatalf("reference count=%d want=1", got) }
+}
+
 func TestNativeAutomationEventSinkTemporaryReferenceSurvivesConcurrentClose(t *testing.T) {
 	calls := 0
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
