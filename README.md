@@ -71,6 +71,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Extended TypeLib defaults](docs/DEVLOG_2026-12-07_EXTENDED_TYPELIB_DEFAULTS.md) | Preserve Currency, Decimal, Date, nested Variant, and FOPT-only metadata |
 | [Pointer-backed TypeLib defaults](docs/DEVLOG_2026-12-07_POINTER_TYPELIB_DEFAULTS.md) | Accept cloned AutomationValue pointers and reject nil or ByRef defaults |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
+| [Partial Automation clone rollback](docs/DEVLOG_2026-12-07_PARTIAL_AUTOMATION_CLONE_RETRY.md) | Retryable cleanup when Automation clone returns both a non-nil clone and an error |
+| [Partial Automation clone status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07_PARTIAL_AUTOMATION_CLONE.md) | Regression and outstanding validation status |
+| [Partial Automation clone handoff](docs/SESSION_HANDOFF_2026-12-07_PARTIAL_AUTOMATION_CLONE.md) | Next ownership-boundary audit tasks |
 | [Partial lease plus later Retain panic](docs/DEVLOG_2026-12-07_PARTIAL_LEASE_LATER_RETAIN_PANIC.md) | Regression for non-nil partial lease, later retain panic, rollback failures, and retry drainage |
 | [Partial lease panic status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07_PARTIAL_LEASE_PANIC.md) | Implementation status and outstanding validation for the combined rollback scenario |
 | [Partial lease panic handoff](docs/SESSION_HANDOFF_2026-12-07_PARTIAL_LEASE_PANIC.md) | Next-session context and remaining ownership-boundary audit tasks |
