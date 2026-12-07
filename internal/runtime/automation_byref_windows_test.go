@@ -1430,6 +1430,7 @@ func TestNativeAutomationUnknownByRefCloseRetriesPendingReleaseFailure(t *testin
 	if !ok || pending.Pointer() != pointer { t.Fatalf("pending IUnknown after failed Release = %#v", argument.pendingValue.Value) }
 	if argument.Pointer() == 0 { t.Fatal("native ByRef storage was freed while pending Release failed") }
 	if argument.pendingCellWritten { t.Fatal("shared cell was not reset before pending Release retry") }
+	if releases != 2 { t.Fatalf("Release calls after failed pending cleanup = %d, want 2 (cell clone plus failed pending wrapper)", releases) }
 
 	if err := scope.Close(); err != nil { t.Fatalf("scope Close retry: %v", err) }
 	if argument.pendingValue != nil { t.Fatal("pending IUnknown retained after successful Release retry") }
