@@ -205,9 +205,11 @@ func nativeAutomationValueDefault(item typelib.AutomationValue) (Variant, error)
 				return Missing(), nil
 			}
 			return ErrorValue(item.ErrorCode), nil
-		default:
-			return Variant{}, fmt.Errorf("unsupported Automation default kind %q", item.Kind)
-		}
+	default:
+		return Variant{}, fmt.Errorf("unsupported Automation default kind %q", item.Kind)
+	}
+}
+
 func nativeAutomationEventDefaultScalar(value any) (Variant, error) {
 	switch item := value.(type) {
 	case nil: return Empty(), nil
