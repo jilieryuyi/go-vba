@@ -287,6 +287,12 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 						// rejects excess positional arguments.
 						argumentCount := len(arguments)
 						if argumentCount > len(handler.Parameters) {
+							for i := len(handler.Parameters); i < argumentCount; i++ {
+								if !arguments[i].Optional {
+									return fmt.Errorf("WithEvents %s.%s received undeclared non-Optional Automation argument %d (%s)",
+										fieldName, eventName, i+1, arguments[i].Name)
+								}
+							}
 							argumentCount = len(handler.Parameters)
 						}
 						supplied := make([]HostCallArgument, argumentCount)
