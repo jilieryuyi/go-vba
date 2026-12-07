@@ -1682,3 +1682,51 @@ func TestErrErlPreservesFailingCalleeLineAtCallerHandler(t *testing.T) {
 	}
 	assertProcedureFrameRestored(t, ctx)
 }
+
+
+func TestOnErrorStatementsAutomaticallyClearErrProperties(t *testing.T) {
+	tests := []struct {
+		name      string
+		statement string
+	}{
+		{name: "GoTo label", statement: "On Error GoTo Handler"},
+		{name: "Resume Next", statement: "On Error Resume Next"},
+		{name: "GoTo zero", statement: "On Error GoTo 0"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			ctx.recordRuntimeErrorAt(&runtime.RuntimeError{
+				Number: 742, Description: "previous failure", Source: "previous.source",
+			}, 123)
+
+			if err := ctx.Execute(parseStatementsForContext(test.statement)); err != nil {
+				t.Fatalf("%s: %v", test.statement, err)
+			}
+			for name, want := range map[string]string{
+				"Number": "0", "Description": "", "Source": "", "Erl": "0",
+			} {
+				value, err := ctx.Evaluate(parseExpressionForContext("Err." + name))
+				if err != nil {
+					t.Fatalf("read Err.%s: %v", name, err)
+				}
+				var got string
+				if name == "Number" || name == "Erl" {
+					n, valueErr := value.Int64()
+					if valueErr != nil {
+						t.Fatalf("read Err.%s as Long: %v", name, valueErr)
+					}
+					got = fmt.Sprint(n)
+				} else {
+					got, err = value.Text()
+					if err != nil {
+						t.Fatalf("read Err.%s as String: %v", name, err)
+					}
+				}
+				if got != want {
+					t.Errorf("Err.%s after %s = %q, want %q", name, test.statement, got, want)
+				}
+			}
+		})
+	}
+}
