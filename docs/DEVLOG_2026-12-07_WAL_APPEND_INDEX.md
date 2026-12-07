@@ -112,3 +112,8 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Added tests for partial initial and repeated truncation, snapshot publish failure (WAL remains intact), partial truncate failure (new snapshot restores current state), and WAL Sync failure after truncation (new snapshot restores current state).
 - The production `CompactCheckpoint()` gate remains closed. These tests are committed but not yet executed successfully in CI.
 - Commits: `c1a3e35d` (partial-truncate recovery), `958051fd` (partial-truncate tests), `f6b5edbf` (publish/truncate/sync fault injection).
+
+
+- Tightened the partial-prefix rule: before discarding a truncated initial prefix, recovery validates its complete transition sequence from genesis; before discarding a truncated prior-baseline tail, it validates every surviving transition against `PreviousBaseline`. A recognized start boundary alone is not sufficient.
+- Latest Actions run `47722599942` again failed before executing steps (`runner_id=0`, empty steps on both Linux and Windows). No Go test has run successfully in this validation window.
+- Follow-up hardening commit: `bc0a4ddb`.
