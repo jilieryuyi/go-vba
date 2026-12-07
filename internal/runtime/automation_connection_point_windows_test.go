@@ -1,0 +1,135 @@
+//go:build windows && amd64
+
+package runtime
+
+import (
+	"errors"
+	"sync"
+	"testing"
+	"unsafe"
+)
+
+type fakeNativeCOMObject struct {
+	vtable []uintptr
+	object [1]uintptr
+}
+
+func newFakeNativeCOMObject(slots int) (*fakeNativeCOMObject, uintptr) {
+	object := &fakeNativeCOMObject{vtable: make([]uintptr, slots)}
+	object.object[0] = uintptr(unsafe.Pointer(&object.vtable[0]))
+	for i := range object.vtable { object.vtable[i] = uintptr(i+1) }
+	return object, uintptr(unsafe.Pointer(&object.object[0]))
+}
+
+func TestNativeAutomationConnectionPointLifecycleOnSTA(t *testing.T) {
+	sta, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer sta.Close()
+	sourceObject, sourcePointer := newFakeNativeCOMObject(3)
+	containerObject, containerPointer := newFakeNativeCOMObject(5)
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer func() { runtime.KeepAlive(sourceObject); runtime.KeepAlive(containerObject); runtime.KeepAlive(pointObject) }()
+	source := &NativeAutomationInterfaceReference{pointer: sourcePointer}
+	outgoingIID := NativeAutomationInterfaceID{Data1: 0xABCDEF01, Data2: 0x1234}
+	var mu sync.Mutex
+	var queryThread, findThread, adviseThread, unadviseThread uint32
+	containerReleases, pointReleases := 0, 0
+	originalQuery, originalFind := nativeCOMQueryInterfaceCall, nativeCOMFindConnectionPointCall
+	originalAdvise, originalUnadvise := nativeCOMAdviseCall, nativeCOMUnadviseCall
+	originalRelease := nativeCOMReleaseCall
+	defer func() {
+		nativeCOMQueryInterfaceCall, nativeCOMFindConnectionPointCall = originalQuery, originalFind
+		nativeCOMAdviseCall, nativeCOMUnadviseCall = originalAdvise, originalUnadvise
+		nativeCOMReleaseCall = originalRelease
+	}()
+	nativeCOMQueryInterfaceCall = func(function, pointer, iidPointer, result uintptr) uintptr {
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		queryThread = uint32(id)
+		if pointer != sourcePointer { t.Errorf("QI pointer=%#x want source %#x", pointer, sourcePointer) }
+		got := *(*NativeAutomationInterfaceID)(unsafe.Pointer(iidPointer))
+		if got != NativeAutomationIIDConnectionPointContainer { t.Errorf("QI IID=%+v", got) }
+		*(*uintptr)(unsafe.Pointer(result)) = containerPointer
+		return 0
+	}
+	nativeCOMFindConnectionPointCall = func(function, container, iidPointer, result uintptr) uintptr {
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		findThread = uint32(id)
+		if container != containerPointer { t.Errorf("container=%#x want %#x", container, containerPointer) }
+		got := *(*NativeAutomationInterfaceID)(unsafe.Pointer(iidPointer))
+		if got != outgoingIID { t.Errorf("outgoing IID=%+v want %+v", got, outgoingIID) }
+		*(*uintptr)(unsafe.Pointer(result)) = pointPointer
+		return 0
+	}
+	nativeCOMAdviseCall = func(function, point, sink, cookie uintptr) uintptr {
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		adviseThread = uint32(id)
+		if point != pointPointer || sink == 0 { t.Errorf("Advise point=%#x sink=%#x", point, sink) }
+		*(*uint32)(unsafe.Pointer(cookie)) = 73
+		return 0
+	}
+	nativeCOMUnadviseCall = func(function, point, cookie uintptr) uintptr {
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		unadviseThread = uint32(id)
+		if point != pointPointer || cookie != 73 { t.Errorf("Unadvise point=%#x cookie=%d", point, cookie) }
+		return 0
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch pointer {
+		case containerPointer: containerReleases++
+		case pointPointer: pointReleases++
+		case sourcePointer:
+		default: t.Errorf("unexpected COM Release %#x", pointer)
+		}
+	}
+	var point *NativeAutomationConnectionPoint
+	var subscription *NativeAutomationEventSubscription
+	err = sta.Do(func() error {
+		var err error
+		point, err = findNativeAutomationConnectionPoint(source, outgoingIID)
+		if err != nil { return err }
+		if err := point.Close(); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) && point.activeSubscriptions != 0 {
+			return errors.New("unexpected close state before Advise")
+		}
+		subscription, err = point.Advise(sourcePointer)
+		return err
+	})
+	if err != nil { t.Fatal(err) }
+	if subscription.Cookie() != 73 { t.Fatalf("cookie=%d want=73", subscription.Cookie()) }
+	if err := sta.CloseConnectionPoint(point); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) {
+		t.Fatalf("Close with active subscription error=%v", err)
+	}
+	if err := sta.UnadviseEventSubscription(subscription); err != nil { t.Fatal(err) }
+	if subscription.Cookie() != 0 { t.Fatal("cookie not cleared after Unadvise") }
+	if err := sta.CloseConnectionPoint(point); err != nil { t.Fatal(err) }
+	if err := sta.Do(func() error { return source.Close() }); err != nil { t.Fatal(err) }
+	if queryThread != sta.threadID || findThread != sta.threadID || adviseThread != sta.threadID || unadviseThread != sta.threadID {
+		t.Fatalf("thread affinity mismatch: QI=%d Find=%d Advise=%d Unadvise=%d STA=%d", queryThread, findThread, adviseThread, unadviseThread, sta.threadID)
+	}
+	if containerReleases != 1 || pointReleases != 1 { t.Fatalf("Release counts container=%d point=%d", containerReleases, pointReleases) }
+}
+
+func TestNativeAutomationEventSubscriptionUnadviseFailureIsRetryable(t *testing.T) {
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer, activeSubscriptions: 1}
+	subscription := &NativeAutomationEventSubscription{connectionPoint: point, cookie: 19}
+	originalUnadvise := nativeCOMUnadviseCall
+	defer func() { nativeCOMUnadviseCall = originalUnadvise }()
+	calls := 0
+	nativeCOMUnadviseCall = func(function, pointer, cookie uintptr) uintptr {
+		calls++
+		if calls == 1 { return 0x80004005 }
+		return 0
+	}
+	if err := subscription.Unadvise(); err == nil { t.Fatal("expected first Unadvise failure") }
+	if subscription.Cookie() != 19 { t.Fatal("failed Unadvise discarded cookie") }
+	if point.activeSubscriptions != 1 { t.Fatal("failed Unadvise decremented active subscription count") }
+	if err := point.Close(); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) {
+		t.Fatalf("Close while subscription pending error=%v", err)
+	}
+	if err := subscription.Unadvise(); err != nil { t.Fatal(err) }
+	if subscription.Cookie() != 0 || point.activeSubscriptions != 0 { t.Fatal("successful retry did not clear subscription") }
+	if calls != 2 { t.Fatalf("Unadvise calls=%d want=2", calls) }
+}
