@@ -354,8 +354,11 @@ func (o *functionReturnFrameCleanupObject) Close() error {
 	o.state.closeCalls[o.name][o.generation]++
 	// Generation three belongs to the Function result cell. Fail its first
 	// frame cleanup so the invocation must discard its already-cloned result.
-	if o.name == "first" && o.generation == 3 && o.state.closeCalls[o.name][o.generation] == 1 {
-		return errors.New("Function result-cell Release failed once")
+	// Also fail the discarded generation-four result once to exercise the
+	// context-level temporary cleanup retry queue.
+	if o.name == "first" && (o.generation == 3 || o.generation == 4) &&
+		o.state.closeCalls[o.name][o.generation] == 1 {
+		return errors.New("Function return-path Release failed once")
 	}
 	o.closed = true
 	return nil
@@ -411,15 +414,15 @@ func TestFunctionReturnIsReleasedWhenActivationCleanupFails(t *testing.T) {
 	if len(ctx.pendingFrameCleanup) != 1 {
 		t.Fatalf("pending activation frames = %d, want 1 for failed result-cell cleanup", len(ctx.pendingFrameCleanup))
 	}
-	if len(ctx.pendingVariantCleanup) != 0 {
-		t.Fatalf("pending discarded return values = %d, want 0 because detached result Release succeeded", len(ctx.pendingVariantCleanup))
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending discarded return values = %d, want 1 after its Release fails", len(ctx.pendingVariantCleanup))
 	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("Context.Close should retry the failed result-cell cleanup: %v", err)
 	}
-	if got := state.closeCalls["first"][4]; got != 1 {
-		t.Fatalf("discarded return was released again during context teardown: %d calls", got)
+	if got := state.closeCalls["first"][4]; got != 2 {
+		t.Fatalf("discarded return Release attempts after retry = %d, want 2", got)
 	}
 	if got := state.closeCalls["first"][3]; got != 2 {
 		t.Fatalf("result-cell Release attempts after retry = %d, want 2", got)
