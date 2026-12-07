@@ -182,6 +182,15 @@ type NativeAutomationEventMember struct {
 	Parameters []NativeAutomationEventParameter
 }
 
+// Arguments maps a native Invoke call to this event's declared VBA argument
+// order, applying named arguments, optional defaults and ByRef lifetimes.
+func (member NativeAutomationEventMember) Arguments(call NativeAutomationEventCall) ([]AutomationEventArgument, error) {
+	if call.DISPID != member.DISPID {
+		return nil, fmt.Errorf("event metadata DISPID %d does not match Invoke DISPID %d", member.DISPID, call.DISPID)
+	}
+	return call.AutomationArguments(member.Parameters)
+}
+
 type NativeAutomationEventHandler func(NativeAutomationEventCall) error
 
 type NativeAutomationEventSink struct {
