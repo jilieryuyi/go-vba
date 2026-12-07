@@ -5778,3 +5778,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commit: `afbcd37a`. This adds regression coverage without a production-code change.
 - CI/local test execution remains unverified. The latest workflow runs queried around prior docs commits have both Linux and Windows jobs failing with no step/log metadata and no uploaded artifacts; investigate runner/workflow failure independently rather than treating it as a code-test failure.
 - Next: inspect other acquisition panic boundaries (clone fallback and nested array/UDT acquisition), and obtain usable CI diagnostics before claiming test success.
+
+
+## 2026-12-08 continuation — Multi-level nested Array rollback
+
+- Added `internal/runtime/object_reference_transaction_nested_arrays_rollback_test.go`.
+- Test: `TestCloneOwnedObjectReferencesRollsBackAcrossNestedArraysWithPartialLeaseErrorAndPanic`.
+- Scenario: an outer UDT owns Alpha; an outer Array contains a nested Array whose UDT returns Beta's non-nil lease together with an error, followed by Gamma's Retain panic; a later nested Array branch must not be visited.
+- The regression asserts the panic remains discoverable, cleanup is exposed as `PendingObjectReferenceCleanup`, rollback follows reverse acquisition order (Beta → Alpha), failed releases can be retried, and a second retry is idempotent.
+- Commits: test `c9b7d3a9`, assertion refinement `5b36e350`, plan update `caa89748`.
+- No local Go toolchain was run and no successful workflow execution is established. Treat compilation and test status as unverified.
+- Next: cover mixed returned-error and panic failures in separate sibling branches, then obtain an Actions run with actual job steps/logs and execute focused runtime tests, full Go 1.23 suite, race detector, vet, and Windows native Automation tests.
