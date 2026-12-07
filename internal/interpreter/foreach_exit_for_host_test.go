@@ -149,12 +149,14 @@ type closeTrackingForEachCollection struct {
 	values []runtime.Variant
 	providerCalls int
 	enumerator *closeTrackingEnumerator
+	enumerators []*closeTrackingEnumerator
 	closeErr error
 }
 
 func (c *closeTrackingForEachCollection) VBAForEach() (runtime.Enumerator, error) {
 	c.providerCalls++
 	c.enumerator = &closeTrackingEnumerator{values: c.values, closeErr: c.closeErr}
+	c.enumerators = append(c.enumerators, c.enumerator)
 	return c.enumerator, nil
 }
 
@@ -376,5 +378,105 @@ func TestHostForEachCloseFailureResumeNextSkipsCleanupErrorWithoutReplayingLoop(
 	}
 	if collection.enumerator.closeCalls != 2 {
 		t.Errorf("Close calls after context teardown = %d, want retry", collection.enumerator.closeCalls)
+	}
+}
+
+func TestNestedHostForEachClosesInnerEnumeratorsBeforeOuter(t *testing.T) {
+	inner := &closeTrackingForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2)}}
+	outer := &closeTrackingForEachCollection{values: []runtime.Variant{runtime.Long(10), runtime.Long(20)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outerItems": runtime.ObjectValue(outer),
+		"innerItems": runtime.ObjectValue(inner),
+		"outerItem": runtime.Empty(),
+		"innerItem": runtime.Empty(),
+		"visits": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"For Each outerItem In outerItems\n"+
+			"  For Each innerItem In innerItems\n"+
+			"    visits = visits + 1\n"+
+			"  Next innerItem\n"+
+			"Next outerItem",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute nested Host For Each: %v", err)
+	}
+	if outer.providerCalls != 1 || len(outer.enumerators) != 1 {
+		t.Fatalf("outer provider/enumerator count = %d/%d, want 1/1", outer.providerCalls, len(outer.enumerators))
+	}
+	if inner.providerCalls != 2 || len(inner.enumerators) != 2 {
+		t.Fatalf("inner provider/enumerator count = %d/%d, want 2/2", inner.providerCalls, len(inner.enumerators))
+	}
+	for i, enumerator := range inner.enumerators {
+		if enumerator.closeCalls != 1 {
+			t.Errorf("inner enumerator %d Close calls = %d, want 1", i, enumerator.closeCalls)
+		}
+		if enumerator.nextCalls != 3 {
+			t.Errorf("inner enumerator %d Next calls = %d, want 3", i, enumerator.nextCalls)
+		}
+	}
+	if outer.enumerator.closeCalls != 1 || outer.enumerator.nextCalls != 3 {
+		t.Errorf("outer enumerator = %+v, want one Close and three Next calls", outer.enumerator)
+	}
+	value, err := ctx.Resolve("visits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 4 {
+		t.Errorf("visits = %v, %v; want 4", value, valueErr)
+	}
+}
+
+func TestNestedHostForEachExitForClosesOnlyInnerThenContinuesOuter(t *testing.T) {
+	inner := &closeTrackingForEachCollection{values: []runtime.Variant{runtime.Long(1), runtime.Long(2), runtime.Long(3)}}
+	outer := &closeTrackingForEachCollection{values: []runtime.Variant{runtime.Long(10), runtime.Long(20)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"outerItems": runtime.ObjectValue(outer),
+		"innerItems": runtime.ObjectValue(inner),
+		"outerItem": runtime.Empty(),
+		"innerItem": runtime.Empty(),
+		"visits": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	program := parseStatementsForContext(
+		"For Each outerItem In outerItems\n"+
+			"  For Each innerItem In innerItems\n"+
+			"    visits = visits + 1\n"+
+			"    Exit For\n"+
+			"  Next innerItem\n"+
+			"Next outerItem",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute nested Host For Each with inner Exit For: %v", err)
+	}
+	if inner.providerCalls != 2 || len(inner.enumerators) != 2 {
+		t.Fatalf("inner provider/enumerator count = %d/%d, want 2/2", inner.providerCalls, len(inner.enumerators))
+	}
+	for i, enumerator := range inner.enumerators {
+		if enumerator.closeCalls != 1 || enumerator.nextCalls != 1 {
+			t.Errorf("inner enumerator %d = %+v, want one Next and one Close", i, enumerator)
+		}
+	}
+	if outer.providerCalls != 1 || outer.enumerator == nil {
+		t.Fatalf("outer provider/enumerator = %d/%v, want one", outer.providerCalls, outer.enumerator)
+	}
+	if outer.enumerator.closeCalls != 1 || outer.enumerator.nextCalls != 3 {
+		t.Errorf("outer enumerator = %+v, want three Next and one Close", outer.enumerator)
+	}
+	value, err := ctx.Resolve("visits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 2 {
+		t.Errorf("visits = %v, %v; want 2", value, valueErr)
 	}
 }
