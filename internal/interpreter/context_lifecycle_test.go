@@ -681,3 +681,81 @@ func TestEvaluationContextCloseRejectsReentrantCloseFromHostLeaseCleanup(t *test
 		t.Fatalf("lease cleanup callback repeated after Close: calls=%d, want 1", calls)
 	}
 }
+
+
+func TestEvaluationContextRetainsRejectedTransactionCleanupUntilCloseRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	attempts := 0
+	cleanupErr := errors.New("transient transaction Close failure")
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		attempts++
+		if attempts == 1 {
+			return cleanupErr
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("RetainHostArgumentTransactionCleanup: %v", err)
+	}
+	if err := ctx.Close(); !errors.Is(err, cleanupErr) {
+		t.Fatalf("first Close error = %v, want transaction cleanup failure", err)
+	}
+	if ctx.closed || len(ctx.pendingTransactionCleanup) != 1 {
+		t.Fatal("failed transaction cleanup was not retained by the context")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if !ctx.closed || len(ctx.pendingTransactionCleanup) != 0 || attempts != 2 {
+		t.Fatalf("context teardown state: closed=%v pending=%d attempts=%d", ctx.closed, len(ctx.pendingTransactionCleanup), attempts)
+	}
+}
+
+func TestEvaluationContextRejectsTransactionCleanupTransferAfterClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	called := false
+	err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		called = true
+		return nil
+	})
+	if !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("late cleanup transfer error = %v, want ErrEvaluationContextClosed", err)
+	}
+	if called || len(ctx.pendingTransactionCleanup) != 0 {
+		t.Fatal("closed context accepted or executed a late cleanup callback")
+	}
+}
+
+func TestEvaluationContextAcceptsTransactionCleanupWhileRetryableTeardownIsPending(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	firstAttempts, secondAttempts := 0, 0
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		firstAttempts++
+		if firstAttempts == 1 {
+			return errors.New("first cleanup temporarily unavailable")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close should retain an outstanding transaction cleanup")
+	}
+	if !ctx.closing || ctx.closed || ctx.closeActive {
+		t.Fatal("context did not return to retryable sealed state")
+	}
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		secondAttempts++
+		return nil
+	}); err != nil {
+		t.Fatalf("register cleanup during retryable teardown: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if firstAttempts != 2 || secondAttempts != 1 || !ctx.closed {
+		t.Fatalf("cleanup attempts first=%d second=%d closed=%v", firstAttempts, secondAttempts, ctx.closed)
+	}
+}
