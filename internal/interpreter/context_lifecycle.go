@@ -136,7 +136,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, remainingHostLeases...)
+	c.pendingHostLeaseCleanup = append(remainingHostLeases, c.pendingHostLeaseCleanup...)
 	result = errors.Join(result, cleanupErr)
 
 	// Host enumerators may own cursors or adapter resources. Their cleanup is
@@ -152,7 +152,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, remainingEnumerators...)
+	c.pendingEnumeratorCleanup = append(remainingEnumerators, c.pendingEnumeratorCleanup...)
 	result = errors.Join(result, cleanupErr)
 
 	// Rejected idempotent Begin handles own adapter-side resources even though
@@ -169,7 +169,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, remainingTransactions...)
+	c.pendingTransactionCleanup = append(remainingTransactions, c.pendingTransactionCleanup...)
 	result = errors.Join(result, cleanupErr)
 
 	// Snapshot the registry before invoking user code. Class_Terminate may
@@ -207,7 +207,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingCloneCleanup = append(c.pendingCloneCleanup, remainingClones...)
+	c.pendingCloneCleanup = append(remainingClones, c.pendingCloneCleanup...)
 	result = errors.Join(result, cleanupErr)
 
 	// Host member argument/result temporaries are normally released at the
@@ -221,7 +221,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingVariantCleanup = append(c.pendingVariantCleanup, remainingVariants...)
+	c.pendingVariantCleanup = append(remainingVariants, c.pendingVariantCleanup...)
 	result = errors.Join(result, cleanupErr)
 
 	// Procedure activations normally close during invocation unwind. If a
@@ -238,7 +238,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingFrameCleanup = append(c.pendingFrameCleanup, remainingFrames...)
+	c.pendingFrameCleanup = append(remainingFrames, c.pendingFrameCleanup...)
 	result = errors.Join(result, cleanupErr)
 
 	// Pending procedure activations are closed before persistent l-value
@@ -252,7 +252,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingLValueCleanup = append(c.pendingLValueCleanup, remainingLValues...)
+	c.pendingLValueCleanup = append(remainingLValues, c.pendingLValueCleanup...)
 	result = errors.Join(result, cleanupErr)
 
 	// The module reset helper already implements retry-safe Static cleanup.
