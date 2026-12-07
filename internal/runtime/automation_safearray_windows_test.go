@@ -973,3 +973,51 @@ func TestBuildNativeAutomationSafeArrayRetriesNestedArrayVariantClearBeforeOuter
 	if err := scope.Close(); err != nil { t.Fatalf("scope.Close after retry: %v", err) }
 	if clearCalls != 2 { t.Fatalf("VariantClear repeated after success: %d", clearCalls) }
 }
+
+func TestNativeAutomationSafeArrayDoesNotDestroyBeforeTemporaryCleanupRetry(t *testing.T) {
+	oldDestroy := safeArrayDestroyCall
+	defer func() { safeArrayDestroyCall = oldDestroy }()
+	clearCalls := 0
+	destroyCalls := 0
+	var temporaryScope AutomationResourceScope
+	if _, err := temporaryScope.Own(func() error {
+		clearCalls++
+		if clearCalls == 1 {
+			return fmt.Errorf("injected temporary VARIANT clear failure")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	safeArrayDestroyCall = func(pointer uintptr) uintptr {
+		if pointer != 0x7788 {
+			t.Errorf("SafeArrayDestroy pointer=%#x, want 0x7788", pointer)
+		}
+		destroyCalls++
+		return 0
+	}
+	array := &NativeAutomationSafeArray{
+		pointer:       0x7788,
+		pendingScopes: []*AutomationResourceScope{&temporaryScope},
+	}
+
+	if err := array.Close(); err == nil {
+		t.Fatal("first Close succeeded despite temporary VARIANT cleanup failure")
+	}
+	if destroyCalls != 0 {
+		t.Fatalf("SafeArrayDestroy ran before temporary cleanup succeeded: calls=%d", destroyCalls)
+	}
+	if array.Pointer() != 0x7788 {
+		t.Fatalf("failed cleanup lost SAFEARRAY ownership: pointer=%#x", array.Pointer())
+	}
+
+	if err := array.Close(); err != nil {
+		t.Fatalf("second Close retry: %v", err)
+	}
+	if clearCalls != 2 || destroyCalls != 1 {
+		t.Fatalf("clear calls=%d destroy calls=%d, want 2 and 1", clearCalls, destroyCalls)
+	}
+	if array.Pointer() != 0 {
+		t.Fatalf("successful close retained pointer %#x", array.Pointer())
+	}
+}
