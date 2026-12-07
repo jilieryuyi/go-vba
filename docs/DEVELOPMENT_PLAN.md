@@ -4672,3 +4672,15 @@ Acceptance: repeated compaction can advance baseline state and digest using only
 - [ ] Obtain actual Go test execution on supported CI runners; runner allocation failures do not count as test passes.
 
 Acceptance: v1 snapshots and `Entries()` semantics remain unchanged before compaction; v2 state is compact and appendable; no v1 checkpoint can misrepresent a compact tail as full history; pre-truncation overlap is verified before it is accepted.
+
+
+## 2026-12-07 continuation — partial WAL truncation and fault injection
+
+- [x] Recover a shorter valid sequence-one prefix left by an interrupted first compact truncation.
+- [x] Recover a shorter valid previous-baseline tail left by an interrupted repeated compact truncation.
+- [x] Inject snapshot publication failure and verify the old WAL/history remain intact.
+- [x] Inject partial WAL truncation failure and verify recovery from the already-published compact snapshot.
+- [x] Inject WAL Sync failure after truncation and verify recovery from the compact snapshot.
+- [ ] Run all new cases on actual Linux and Windows runners before enabling destructive compaction for normal callers.
+
+Safety boundary: only a contiguous, structurally valid prefix at a recognized old-WAL start boundary may be discarded in this crash window. Full overlap remains digest-verified; malformed complete frames and invalid boundaries remain errors.
