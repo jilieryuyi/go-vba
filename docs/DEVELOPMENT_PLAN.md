@@ -4824,3 +4824,12 @@ Acceptance: the explicit recoverable invocation path never generates an Operatio
 - [x] Include all seven retry queues in the final "new obligations remain" guard.
 - [ ] Add focused callback-reentrancy tests for retained Variant/frame cleanup where a Host Release callback can register another obligation.
 - [ ] Run interpreter lifecycle tests, full Go tests, race detector, vet, and Windows Automation validation on runners with executed steps.
+
+
+## 2026-12-07 continuation — shared cleanup primitive
+
+- [x] Centralize detached-batch draining for all seven retryable cleanup queues.
+- [x] Preserve resource-specific release ordering and error context at each queue boundary.
+- [x] Add a focused test for continue-on-error, joined errors, and failed-entry retention.
+- [ ] Compile and run focused lifecycle tests, then full Go tests, race detector, vet, and Windows Automation.
+- [ ] After validation, evaluate whether queue metadata/labels can be unified without erasing distinct ownership and dependency semantics.
