@@ -2710,7 +2710,7 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 		return nil
 	}
 	o.terminating = false
-	o.detachWithEvents()
+	detachErr := o.detachWithEvents()
 	o.eventMu.Lock()
 	activeCallbacks := o.activeEventCallbacks
 	if activeCallbacks == 0 {
@@ -2718,10 +2718,11 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	}
 	o.eventMu.Unlock()
 	if activeCallbacks != 0 {
-		return fmt.Errorf("%w: %d callback(s) still executing", ErrClassInstanceCallbacksInProgress, activeCallbacks)
+		return errors.Join(detachErr, fmt.Errorf("%w: %d callback(s) still executing", ErrClassInstanceCallbacksInProgress, activeCallbacks))
 	}
 
 	var cleanupErr error
+	cleanupErr = errors.Join(cleanupErr, detachErr)
 	if err := o.retryTemporaryArgumentCleanup(); err != nil {
 		cleanupErr = errors.Join(cleanupErr, err)
 	}
