@@ -264,6 +264,17 @@ func (sink *NativeAutomationEventSink) Pointer() uintptr {
 	return sink.pointer
 }
 
+// SupportsOutgoingInterface reports whether this sink accepts the given
+// connection-point outgoing IID in QueryInterface.
+func (sink *NativeAutomationEventSink) SupportsOutgoingInterface(iid NativeAutomationInterfaceID) bool {
+	if sink == nil { return false }
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if sink.closed || sink.pointer == 0 { return false }
+	state := nativeEventState(sink.pointer)
+	return state != nil && state.outgoingIID == nativeCOMGUID(iid)
+}
+
 // AddRefPointer pins the native sink across an apartment handoff or Advise call.
 // The caller must balance the returned pointer with ReleasePointer.
 func (sink *NativeAutomationEventSink) AddRefPointer() (uintptr, error) {
