@@ -182,3 +182,64 @@ func TestAutomationResourceScopeOwnAfterRejectsRegistrationAfterClose(t *testing
 		t.Fatalf("cleanup calls = %d, want 0", cleanupCalls)
 	}
 }
+
+
+func TestAutomationResourceScopeMultiLevelDependenciesBlockDescendantsAndRetry(t *testing.T) {
+	rootFailure := errors.New("root release failed")
+	rootAttempts := 0
+	var events []string
+	var scope AutomationResourceScope
+
+	root, err := scope.Own(func() error {
+		rootAttempts++
+		events = append(events, "root")
+		if rootAttempts == 1 {
+			return rootFailure
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	middle, err := scope.OwnAfter(func() error {
+		events = append(events, "middle")
+		return nil
+	}, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.OwnAfter(func() error {
+		events = append(events, "leaf")
+		return nil
+	}, middle); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scope.Own(func() error {
+		events = append(events, "independent")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := scope.Close(); !errors.Is(err, rootFailure) {
+		t.Fatalf("first Close error = %v, want root failure", err)
+	}
+	if got, want := events, []string{"independent", "root"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("first cleanup order = %v, want %v; descendants must remain untouched", got, want)
+	}
+	status := scope.Status()
+	if status.PendingResources != 3 || status.CleanupComplete {
+		t.Fatalf("status after prerequisite failure = %+v, want three pending resources", status)
+	}
+
+	if err := scope.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if got, want := events, []string{"independent", "root", "root", "middle", "leaf"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("cleanup order across retry = %v, want %v", got, want)
+	}
+	status = scope.Status()
+	if !status.CleanupComplete || status.PendingResources != 0 {
+		t.Fatalf("status after retry = %+v, want complete", status)
+	}
+}
