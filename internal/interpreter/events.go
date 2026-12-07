@@ -575,7 +575,8 @@ func automationEventReferenceKeyFor(reference runtime.DispatchReference) (automa
 			identityKind := identityValue.Kind()
 			isNilIdentity := (identityKind == reflect.Chan || identityKind == reflect.Func ||
 				identityKind == reflect.Interface || identityKind == reflect.Map ||
-				identityKind == reflect.Ptr || identityKind == reflect.Slice) && identityValue.IsNil()
+				identityKind == reflect.Ptr || identityKind == reflect.Slice ||
+				identityKind == reflect.UnsafePointer) && identityValue.IsNil()
 			if !isNilIdentity && reflect.TypeOf(identity).Comparable() {
 				return automationEventReferenceKey{kind: 1, value: identity}, true
 			}
