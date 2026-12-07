@@ -1,0 +1,43 @@
+# Windows COM one-shot interface marshaling
+
+Date: 2026-12-07
+
+## Implementation
+
+Added `NativeAutomationMarshaledInterface`, a one-shot transport lease around the `IStream` returned by `CoMarshalInterThreadInterfaceInStream`.
+
+Both `NativeAutomationSTA` and `NativeAutomationMTA` now expose:
+
+- `MarshalDispatchReference`: executes on the source apartment, obtains a temporary AddRef'd IDispatch pointer, calls the COM marshaler, and releases the temporary reference before returning.
+- `UnmarshalDispatchReference`: executes on the destination apartment, consumes the stream with `CoGetInterfaceAndReleaseStream`, and adopts the returned IDispatch reference.
+- `CloseMarshaledInterface`: releases an abandoned, unconsumed stream from the source apartment.
+
+The lease has synchronized one-shot state. It marks the stream consumed before entering `CoGetInterfaceAndReleaseStream`; COM owns stream release during that call, including an HRESULT failure. A second consume is rejected. An abandoned lease can be closed exactly once. If marshal succeeds but temporary AddRef cleanup fails, the newly-created stream is also released rather than being lost.
+
+The transport token contains only the stream pointer and lifecycle state. The unmarshaled interface wrapper is created inside the destination callback and must continue to be used and released through that destination apartment. This API does not make a wrapper apartment-neutral.
+
+## Regression coverage
+
+Added Windows/amd64 tests for:
+- STA-to-MTA marshaling and unmarshal thread affinity.
+- Temporary source AddRef cleanup.
+- Stream release by `CoGetInterfaceAndReleaseStream`.
+- Exactly-once lease consumption and duplicate-consume rejection.
+- Unmarshal HRESULT failure while preserving consumed state.
+- Idempotent close of an abandoned stream.
+
+The native calls are replaceable in tests so ownership and thread-affinity behavior can be exercised without starting an external Office process.
+
+## Validation and limitations
+
+No local Windows/amd64 Go commands were run. The source and tests are committed but remain unverified until a Windows runner succeeds. Required checks:
+
+```sh
+gofmt -w internal/runtime/automation_marshaled_interface_windows.go internal/runtime/automation_marshaled_interface_windows_test.go
+go test ./internal/runtime -run '^TestNativeAutomationMarshaledInterface' -count=1
+go test ./...
+go test -race ./internal/runtime
+go vet ./...
+```
+
+This is the first dispatch-interface transport path. General IID marshaling, event connection-point ownership, cancellation/timeouts, and end-to-end Office activation remain future work.
