@@ -4687,6 +4687,17 @@ func (c *EvaluationContext) executeForEach(statement *ast.ForEachStatement) erro
 	return c.executeForEachWithGoSubCursor(statement, &goSubFrameCursor{})
 }
 
+// assignForEachValue applies VBA's object/value assignment distinction to
+// the control variable of a For Each statement. Object elements require Set
+// semantics; scalar and Variant values use ordinary Let assignment.
+func (c *EvaluationContext) assignForEachValue(name string, value runtime.Variant) error {
+	kind := ast.LetAssignment
+	if value.Kind() == runtime.ObjectKind {
+		kind = ast.SetAssignment
+	}
+	return c.assign(name, value, kind)
+}
+
 func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEachStatement, cursor *goSubFrameCursor) error {
 	if statement == nil || statement.Collection == nil || strings.TrimSpace(statement.Variable) == "" {
 		return ErrUnsupportedStatement
