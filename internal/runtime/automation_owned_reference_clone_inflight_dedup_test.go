@@ -9,6 +9,7 @@ func TestAutomationOwnedReferenceCloneCleanupDoesNotRequeueItsInFlightIdentity(t
 	t.Run("successful in-flight self enqueue is coalesced", func(t *testing.T) {
 		tx := &AutomationOwnedReferenceTransaction{state: AutomationOwnedReferenceTransactionCommitted}
 		calls := 0
+		var cloneErr *AutomationCloneError
 		scope := &AutomationResourceScope{}
 		if _, err := scope.Own(func() error {
 			calls++
