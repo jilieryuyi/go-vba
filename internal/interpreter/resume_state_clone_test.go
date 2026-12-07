@@ -1,0 +1,76 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+func TestResumeExecutionStateCloneOwnsMutableRecoveryStorage(t *testing.T) {
+	first := ast.Statement(&ast.LabelStatement{Name: "Original"})
+	second := ast.Statement(&ast.LabelStatement{Name: "Retry"})
+	cell := &variable{}
+	continuationCalled := false
+	state := resumeExecutionState{
+		resumeNext:        true,
+		errorLabel:        "Handler",
+		handlerActive:     true,
+		index:             7,
+		continuation:      []ast.Statement{first},
+		retryContinuation: []ast.Statement{second},
+		loopContinuation: func(bool, *goSubFrameCursor) error {
+			continuationCalled = true
+			return nil
+		},
+		goSubFrames: []goSubReturnFrame{{
+			statements: []ast.Statement{first, second},
+			labels:     map[string]int{"worker": 1},
+			pc:         2,
+		}},
+		withStack:     []runtime.Variant{runtime.Long(42)},
+		withCellStack: []*variable{cell},
+	}
+
+	clone := state.clone()
+	if clone.loopContinuation == nil {
+		t.Fatal("clone lost loop continuation")
+	}
+	if err := clone.loopContinuation(false, &goSubFrameCursor{}); err != nil {
+		t.Fatalf("invoke cloned continuation: %v", err)
+	}
+	if !continuationCalled {
+		t.Fatal("cloned continuation did not preserve callback")
+	}
+
+	state.continuation[0] = &ast.LabelStatement{Name: "Mutated"}
+	state.retryContinuation[0] = &ast.LabelStatement{Name: "MutatedRetry"}
+	state.goSubFrames[0].statements[0] = &ast.LabelStatement{Name: "MutatedFrame"}
+	state.goSubFrames[0].labels["worker"] = 99
+	state.goSubFrames[0].pc = 99
+	state.withStack[0] = runtime.Long(99)
+	state.withCellStack[0] = &variable{}
+
+	if got := clone.continuation[0].(*ast.LabelStatement).Name; got != "Original" {
+		t.Errorf("continuation snapshot changed to %q", got)
+	}
+	if got := clone.retryContinuation[0].(*ast.LabelStatement).Name; got != "Retry" {
+		t.Errorf("retry snapshot changed to %q", got)
+	}
+	frame := clone.goSubFrames[0]
+	if got := frame.statements[0].(*ast.LabelStatement).Name; got != "Original" {
+		t.Errorf("GoSub statement snapshot changed to %q", got)
+	}
+	if frame.labels["worker"] != 1 || frame.pc != 2 {
+		t.Errorf("GoSub return snapshot changed: labels=%v pc=%d", frame.labels, frame.pc)
+	}
+	if got, _ := clone.withStack[0].Int64(); got != 42 {
+		t.Errorf("With receiver snapshot changed to %d", got)
+	}
+	if clone.withCellStack[0] != cell {
+		t.Fatal("With cell snapshot no longer points at the original variable cell")
+	}
+	if !clone.resumeNext || clone.errorLabel != "Handler" || !clone.handlerActive || clone.index != 7 {
+		t.Fatalf("scalar recovery policy was not preserved: %+v", clone)
+	}
+}
