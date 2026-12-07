@@ -17,7 +17,8 @@ AutomationReference is an adapter-facing storage contract. Its Read and Write me
 Regression coverage includes TestAutomationReferenceCallbacksContainPanics and TestAutomationValueByRefContainsHostReadCallbackPanic:
 - non-error payload preservation for Read;
 - errors.As classification and errors.Is unwrapping for an error-valued Write panic;
-- detection of panic(nil).
+- detection of panic(nil) from both Read and Write;
+- safe error formatting when the panic payload implements a panicking String method.
 
 ## Validation status
 
