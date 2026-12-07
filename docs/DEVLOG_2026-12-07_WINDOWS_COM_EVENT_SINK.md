@@ -41,3 +41,9 @@ go test ./...
 go test -race ./internal/runtime
 go vet ./...
 ```
+
+## Advise lifetime pin
+
+A race was found between obtaining the sink pointer and entering the apartment-bound Advise call: another goroutine could close the initial sink reference in that interval. Added `AddRefPointer`/`ReleasePointer` and changed both STA/MTA `AdviseEventSink` helpers to hold a temporary reference for the entire handoff and native Advise call. A regression test closes the original wrapper while the temporary pin remains and verifies Invoke still works until the pin is released.
+
+Additional commits: temporary pin `2752b5d3`; Advise handoff integration `3e71fa20`; lifetime regression test `bfe78a5e`.
