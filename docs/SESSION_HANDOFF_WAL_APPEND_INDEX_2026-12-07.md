@@ -44,3 +44,6 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 - Commits: `e4dfc757`, `9066a7f8`, `e6c4f126`, `3dbe1a8a`, `e14e7342`.
 - No tests are claimed as passing. Run Go 1.23 Linux and Windows tests, checkpoint fault tests, race detector, and vet on allocated runners.
 - Next: add fault injection for directory-sync failure; then implement the explicit compact-checkpoint API and recovery dispatch while retaining v1 read compatibility and exact crash-overlap verification.
+
+
+- Added `TestSyncWALSnapshotDirectory` in commit `8ed36341`; latest CI run `47720529573` still had no allocated runners (`runner_id=0`, no steps) on both Linux and Windows. The test has not executed.
