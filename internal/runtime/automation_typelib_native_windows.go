@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"sync"
 	"syscall"
+	"unicode/utf16"
 	"unsafe"
 )
 
@@ -218,7 +219,8 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 	nativeAutomationFreeBSTR(helpFile)
 	return result, nil
 }
-\n// NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
+
+// NativeAutomationTypeInfo owns an ITypeInfo reference returned by GetTypeInfo.
 type NativeAutomationTypeInfo struct {
 	mu sync.Mutex
 	pointer uintptr
