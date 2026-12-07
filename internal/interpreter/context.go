@@ -189,7 +189,7 @@ func (e *resumeContinuationError) clone() *resumeContinuationError {
 
 
 
- // cloneResumeContinuationError detaches a nested recovery payload from an
+// cloneResumeContinuationError detaches a nested recovery payload from an
  // arbitrary error chain before the caller mutates or transfers its cursors.
  // A typed-nil continuation is not a usable payload and must remain an ordinary
  // error instead of becoming a nil-pointer dereference during error unwinding.
