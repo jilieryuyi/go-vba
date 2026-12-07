@@ -77,3 +77,13 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 
 
 - Latest Actions run `47721172958` for the baseline-extension tests again failed before any steps: both Windows and Linux jobs had `runner_id=0`, `steps=[]`. Do not report these tests as passing.
+
+
+## Latest handoff — Snapshot v2 lifecycle is now wired into WAL
+
+- `loadWALSnapshot()` dispatches v1/v2. V1 remains full-history; v2 restores compact baseline and disables complete `Entries()` enumeration.
+- `replayAndRepairTail()` uses `replayCompactSnapshotTail()` for v2. The v2 payload now stores `PreviousBaseline`, enabling validation of a repeated compact checkpoint's prior WAL tail before truncation.
+- `CompactCheckpoint()` is implemented and repeatable. `Entries()` returns `ErrHostArgumentTransactionWALHistoryUnavailable`; `CurrentRecords()` and `Append()` continue from baseline + tail. `Checkpoint()` rejects compact history rather than writing a false full-history v1 snapshot.
+- New integration tests cover first/repeated compaction, reopen, and a crash after publishing a repeated compact snapshot but before truncating the old tail.
+- Commits: `7498c00b`, `cc13b8e3`, `66a977b8`, `a6d6ecaa`, `ef3f589f`, `aa85bd5d`, `ea3128f7`, `18586c2d`, `d613d76b`, `9da983f9`.
+- Do not claim tests pass until Actions actually executes Go steps. Remaining work: fault injection for publish/dirsync/partial truncate/WAL sync; Windows and Linux runner execution.
