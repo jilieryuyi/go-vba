@@ -2756,6 +2756,21 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	return cleanupErr
 }
 
+// invokeDuringContextTeardown brackets a lifecycle callback with the context's
+// teardown depth. The defer is intentional: a panic from user VBA or a Host
+// callback must not leave the context permanently marked as nested in teardown.
+func invokeDuringContextTeardown(context *EvaluationContext, invoke func() error) error {
+	if invoke == nil {
+		return ErrUnsupportedArgument
+	}
+	if context == nil || !context.closing {
+		return invoke()
+	}
+	context.teardownDepth++
+	defer func() { context.teardownDepth-- }()
+	return invoke()
+}
+
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
 // automatic reference-counted destruction is intentionally not implied.
 func (o *classInstance) dispose() error {
@@ -2798,13 +2813,10 @@ func (o *classInstance) dispose() error {
 				terminationErr = fmt.Errorf("%w: Class_Terminate must not declare parameters", ErrUnsupportedArgument)
 			} else {
 				o.terminating = true
-				if o.context != nil && o.context.closing {
-					o.context.teardownDepth++
-				}
-				_, terminationErr = o.invoke(terminator, nil)
-				if o.context != nil && o.context.closing && o.context.teardownDepth > 0 {
-					o.context.teardownDepth--
-				}
+				_, terminationErr = invokeDuringContextTeardown(o.context, func() error {
+					_, err := o.invoke(terminator, nil)
+					return err
+				})
 			}
 		}
 	}
