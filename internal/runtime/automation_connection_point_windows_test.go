@@ -4,8 +4,8 @@ package runtime
 
 import (
 	"errors"
-	"sync"
 	"strings"
+	"sync"
 	"testing"
 	"unsafe"
 )
