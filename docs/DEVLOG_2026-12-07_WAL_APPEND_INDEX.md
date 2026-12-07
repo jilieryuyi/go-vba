@@ -91,3 +91,11 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 - Added integration tests for first/repeated compaction, reopen, API semantics, and the crash window after publishing a repeated compact snapshot but before truncating its prior tail.
 - Commits: `7498c00b` (prior baseline in v2 payload), `cc13b8e3` (WAL state boundary), `66a977b8` (v2 loading), `a6d6ecaa` (compact replay), `ef3f589f` (CompactCheckpoint), `aa85bd5d` (tests), `ea3128f7` / `18586c2d` (preserve/test v1 Checkpoint semantics).
 - Tests remain unverified: GitHub Actions runner allocation has repeatedly failed before steps. Do not claim tests passed.
+
+
+## Safety gate pending supported-platform test execution
+
+- `CompactCheckpoint()` now fails closed by default with `ErrHostArgumentTransactionWALCompactCheckpointUnverified`. The destructive implementation is exercised only by package tests that explicitly enable its internal gate.
+- Added a regression test proving the default call does not truncate WAL or alter full-history `Entries()`.
+- Expanded recovery tests to cover initial sequence-one overlap and a post-baseline append tail after reopen.
+- The latest Actions run still has no allocated runners; keep the gate closed until Linux and Windows actually execute and pass the recovery suite.
