@@ -16217,3 +16217,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/parser/parser_test.go`, `internal/interpreter/module_optional_default_integration_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_NAMED_OPTIONAL_OMISSION.md`.
 - Verification remains pending runner execution.
+
+## 2026-12-08 continuation — Named Optional Property setter indices
+
+- [x] Property Let accepts a named omitted Optional index and keeps the assignment RHS in the implicit final value slot.
+- [x] Property Set accepts a named omitted Optional index and preserves object assignment identity.
+- [x] Reject named attempts to supply the setter's implicit final value parameter before evaluating index or RHS expressions.
+- [ ] Execute targeted interpreter tests and full Go/Windows Automation CI on an available runner.
+- Tests: `internal/interpreter/property_optional_default_test.go`, `internal/interpreter/property_setter_binding_atomicity_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_NAMED_OPTIONAL_PROPERTY_SETTERS.md`.
+- Verification remains pending runner execution.
