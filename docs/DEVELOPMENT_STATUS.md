@@ -16051,3 +16051,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation commit: `caee4be5`.
 - Test commit: `2b24781f`.
 - Windows-native execution remains unverified until a Windows runner is allocated.
+
+## 2026-12-08 continuation — DECIMAL ByRef output initialization
+
+- Fixed `NativeAutomationByRefArgument.InitializeOutput`: `VT_DECIMAL` points to a 16-byte DECIMAL structure, but the generic scalar branch previously cleared only eight bytes. The dedicated DECIMAL branch now clears all 16 bytes.
+- Added `TestNativeAutomationDecimalByRefInitializeOutputClearsFullStructure`, which fills all 16 bytes with a nonzero sentinel, initializes the output, and checks every byte.
+- Implementation commit: `94bc8cf1`.
+- Test commit: `463c5bf5`.
+- Windows-native execution remains unverified pending runner allocation.
