@@ -29,7 +29,7 @@ func (o *nestedCloneRollbackObject) Close() error {
 	return nil
 }
 
-func TestAutomationOwnedValueSnapshotRetainsNestedCloneRollbackFailure(t *testing.T) {
+func TestAutomationOwnedReferenceBeginRetainsNestedCloneRollbackFailure(t *testing.T) {
 	rollbackCalls := 0
 	first := &nestedCloneRollbackObject{closeCalls: &rollbackCalls, failFirstClose: true}
 	second := &nestedCloneRollbackObject{failClone: true}
@@ -41,30 +41,33 @@ func TestAutomationOwnedValueSnapshotRetainsNestedCloneRollbackFailure(t *testin
 			{VARTYPE: AutomationVTDispatch, Value: second},
 		},
 	}
-	owner, err := AdoptAutomationOwnedValue(value)
+	cell, err := NewAutomationOwnedReferenceCell("com/transaction/nested-clone-rollback", value)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = owner.Snapshot()
+	_, err = BeginAutomationOwnedReferenceTransaction(cell)
 	if err == nil {
-		t.Fatal("Snapshot should fail when the second nested clone fails")
+		t.Fatal("Begin should fail when the second nested clone fails")
 	}
 	var cloneErr *AutomationCloneError
 	if !errors.As(err, &cloneErr) || cloneErr.Cleanup == nil {
-		t.Fatalf("Snapshot error should expose retained clone cleanup, got %T: %v", err, err)
+		t.Fatalf("Begin error should expose retained clone cleanup, got %T: %v", err, err)
 	}
 	if rollbackCalls != 1 {
 		t.Fatalf("rollback Release attempts = %d, want 1", rollbackCalls)
 	}
+	if len(cell.pending) != 1 {
+		t.Fatalf("retained source owners = %d, want 1", len(cell.pending))
+	}
 
-	if err := owner.RetryPendingCleanup(); err != nil {
-		t.Fatalf("RetryPendingCleanup: %v", err)
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup: %v", err)
 	}
-	if rollbackCalls != 2 {
-		t.Fatalf("rollback Release attempts after retry = %d, want 2", rollbackCalls)
+	if rollbackCalls != 3 {
+		t.Fatalf("Release attempts after retry = %d, want 3 (source plus failed clone)", rollbackCalls)
 	}
-	if err := owner.Close(); err != nil {
-		t.Fatalf("Close source owner: %v", err)
+	if len(cell.pending) != 0 {
+		t.Fatalf("pending owners after retry = %d, want 0", len(cell.pending))
 	}
 }
