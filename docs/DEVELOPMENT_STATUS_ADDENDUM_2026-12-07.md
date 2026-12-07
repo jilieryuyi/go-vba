@@ -4,6 +4,6 @@ This addendum records the WAL append-validation and unchanged-generation refresh
 
 See [the implementation devlog](DEVLOG_2026-12-07_WAL_APPEND_INDEX.md) for code paths, regression coverage, commits, CI evidence, limitations, and next acceptance criteria.
 
-The current plan contains seven additional unchecked acceptance items across indexed append validation and WAL generation caching. They remain unchecked because Actions did not allocate a runner and no local Go test execution was available.
+The current plan contains eight additional unchecked acceptance items across indexed append validation and WAL generation caching. They remain unchecked because Actions did not allocate a runner and no local Go test execution was available.
 
-The plan's task-checkbox count after these additions is 1,184 completed / 1,915 total (61.83%). This is the completion rate of currently registered plan tasks only; it is not a VBA compatibility percentage, Office compatibility claim, or release-readiness measure.
+The plan's task-checkbox count after these additions is 1,184 completed / 1,916 total (61.80%). This is the completion rate of currently registered plan tasks only; it is not a VBA compatibility percentage, Office compatibility claim, or release-readiness measure.
