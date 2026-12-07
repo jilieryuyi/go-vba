@@ -132,6 +132,54 @@ func ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload hostArg
 	return nil
 }
 
+// ValidateHostArgumentTransactionRegistryWALSnapshotV2Overlap verifies a
+// pre-truncation WAL against a v2 snapshot. The overlap must contain the
+// complete history from sequence one through the snapshot high-watermark.
+// This deliberately rejects a suffix-only or truncated overlap: without the
+// complete prefix, the snapshot's digest boundary cannot be independently
+// reconstructed from the WAL bytes.
+func ValidateHostArgumentTransactionRegistryWALSnapshotV2Overlap(
+	payload hostArgumentTransactionRegistryWALSnapshotV2Payload,
+	overlap []HostArgumentTransactionRegistryWALEntry,
+) error {
+	if err := ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload); err != nil {
+		return err
+	}
+	if uint64(len(overlap)) != payload.Baseline.LastSequence {
+		return fmt.Errorf("%w: snapshot overlap has %d entries, want complete prefix of %d",
+			ErrHostArgumentTransactionWALCorrupt, len(overlap), payload.Baseline.LastSequence)
+	}
+	if err := ValidateHostArgumentTransactionRegistryWALEntries(overlap); err != nil {
+		return fmt.Errorf("%w: invalid snapshot overlap history: %v", ErrHostArgumentTransactionWALCorrupt, err)
+	}
+	for index, entry := range overlap {
+		if entry.Sequence != uint64(index+1) {
+			return fmt.Errorf("%w: non-contiguous snapshot overlap at index %d", ErrHostArgumentTransactionWALCorrupt, index)
+		}
+	}
+	boundary := int(payload.PreviousSequence)
+	if uint64(boundary) != payload.PreviousSequence || boundary > len(overlap) {
+		return fmt.Errorf("%w: snapshot overlap boundary is out of range", ErrHostArgumentTransactionWALCorrupt)
+	}
+	previousDigest, err := ComputeHostArgumentTransactionRegistryWALPrefixDigest(overlap[:boundary])
+	if err != nil {
+		return err
+	}
+	if previousDigest != payload.PreviousDigest {
+		return fmt.Errorf("%w: snapshot overlap previous digest mismatch", ErrHostArgumentTransactionWALCorrupt)
+	}
+	finalDigest, err := AdvanceHostArgumentTransactionRegistryWALPrefixDigest(
+		previousDigest, payload.PreviousSequence, overlap[boundary:],
+	)
+	if err != nil {
+		return err
+	}
+	if finalDigest != payload.PrefixDigest {
+		return fmt.Errorf("%w: snapshot overlap prefix digest mismatch", ErrHostArgumentTransactionWALCorrupt)
+	}
+	return nil
+}
+
 // ComputeHostArgumentTransactionRegistryWALPrefixDigest computes the digest
 // chain for a complete journal prefix beginning at sequence one.
 func ComputeHostArgumentTransactionRegistryWALPrefixDigest(entries []HostArgumentTransactionRegistryWALEntry) (string, error) {
