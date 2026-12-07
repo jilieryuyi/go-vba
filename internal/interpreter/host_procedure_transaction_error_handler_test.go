@@ -168,3 +168,33 @@ func TestHostCommitFailureIsNotSwallowedAfterGoToResumeNextHandler(t *testing.T)
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionCommitsAfterCalleeGoToHandlerResumeNext(t *testing.T) {
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionGoToHandlerCommit",
+		"On Error GoTo Handler\nvalue = value + 1\nmissingInCallee = 42\nGoTo Done\nHandler:\nResume Next\nDone:",
+	)
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionGoToHandlerCommit",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("handled VBA error should allow Host transaction Commit: %v", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+		t.Fatalf("Host value = %d, want committed value 11", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("adapter lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if evaluation.errState.number != runtime.ErrNumberObjectRequired &&
+		evaluation.errState.number == 0 {
+		t.Fatalf("Err state = %#v; expected the handled runtime error metadata to remain observable", evaluation.errState)
+	}
+}
