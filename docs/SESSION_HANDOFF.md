@@ -5820,3 +5820,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: test `e753a646`, plan `1d837340`.
 - No local Go toolchain execution. CI verification is pending; the repository's recent Actions runs have not allocated runners (empty steps and runner_id 0), so no test result is claimed.
 - Next: continue auditing Begin rollback when partial snapshot cleanup itself fails, including a Release panic on an earlier snapshot and preservation of source-cell retry ownership.
+
+
+## 2026-12-08 continuation — Begin snapshot Release panic retry
+
+- Added `internal/runtime/automation_owned_reference_begin_snapshot_release_panic_retry_test.go`.
+- Test: `TestAutomationOwnedReferenceBeginClonePanicRetainsEarlierSnapshotReleasePanicForRetry`.
+- Cell A's snapshot clone succeeds. Cell B's later snapshot clone panics. During Begin rollback, Cell A's snapshot Release also panics. The test verifies both panic causes remain discoverable, the failed snapshot owner is retained in Cell A's pending queue, RetryCleanup succeeds exactly once, and both original source owners remain independently closable.
+- Commits: test `87f13e1b`, plan `95e66811`.
+- No local Go toolchain execution. CI outcome must be checked; prior runs failed before allocating a runner (empty steps, runner_id 0).
+- Next: cover multiple partial snapshots where more than one Release panics during Begin rollback, and ensure all failed snapshot obligations remain independently retryable in reverse acquisition order.
