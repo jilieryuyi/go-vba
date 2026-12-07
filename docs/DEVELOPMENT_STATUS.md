@@ -14579,3 +14579,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: validator d6f47a9a; Resolve boundary 8573b2ea; shared Begin validation ca8d56cf; tests bc352dc1; identity validation 9c04c6b3; compatibility sentinel d1fca1c3; devlog 0e8e5f59; plan 78c335dc; README index 9fc1e8f9.
 - CI run 47726899032 for test commit d1fca1c3 reports Go 1.23 and Windows native Automation jobs failed; both expose steps:null and logs_url:null. No local Go commands were run. Formatting, compilation, tests, race, and vet remain unverified.
 - Current task checklist: 1211 checked / 1974 total = 61.35%. This is registered task completion only, not VBA compatibility or release readiness.
+
+## 2026-12-07 continuation — recoverable VBA invocation identity bridge
+
+- Added explicit caller-supplied operation identity APIs on Session and EvaluationContext: InvokePublicProcedureWithHostArgumentsOperationContext and metadata-capable variants. Legacy invocation remains unchanged.
+- Added optional HostArgumentOperationCoordinator.BeginOperation. Explicit recoverable invocation does not silently fall back to legacy Begin; the public bridge reports unsupported capability if the underlying adapter does not implement the extension.
+- The operation envelope contains the caller's OperationID, a SHA-256 fingerprint, operation kind, normalized module/procedure names, and copied caller metadata.
+- Fingerprint binds coordinator identity, domain, procedure identity, sorted unique Host location identities, and canonical metadata. Exposed ComputeHostArgumentInvocationFingerprint so callers can reconstruct the exact recovery request after restart.
+- Defined duplicate semantics: different fingerprint for the same ID returns ErrHostArgumentTransactionFingerprintMismatch; already reserved/in-progress/completed IDs return ErrHostArgumentTransactionOperationAlreadyReserved and must be resolved, never re-executed.
+- Added interpreter tests for operation propagation, fingerprint determinism and metadata/target sensitivity, plus public Session integration coverage that verifies the adapter envelope and public fingerprint helper agree.
+- Commits: runtime operation contract a7233401; public API 3ad81adc; adapter bridge 6b0d0f20; interpreter entry point ebc2b863; BeginOperation integration d383a4a1; Session API 89c7c73b; metadata propagation 9e75f9b3 / e3b099dd / ef1e55e7; interpreter tests 40141486; public integration f1e2dd64; public fingerprint helper f31fb71f; fingerprint parity test 4110f322; duplicate sentinel 9b80d2f5; adapter duplicate contract 43fb5706; devlog 00047a06; README index b835a32a; plan 18aae192.
+- CI run 47727904048 for public integration test commit 4110f322 completed with both Go 1.23 and Windows native Automation jobs failed. Job metadata has steps:null; downloading either job log returns BlobNotFound. Earlier runs 47727692878 and 47727803949 also failed. No local Go commands were executed; compilation, gofmt, tests, race, and vet remain unverified.
+- Current task checklist: 1217 checked / 1981 total = 61.43%. This is registered plan completion only, not VBA compatibility or release readiness.
