@@ -1,8 +1,8 @@
 package govba
 
 import (
-	"strings"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
