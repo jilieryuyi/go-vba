@@ -46,6 +46,24 @@ func NewAutomationOwnedValue(value AutomationValue) (*AutomationOwnedValue, erro
 	return AdoptAutomationOwnedValue(clone)
 }
 
+// retainPendingCleanup keeps a failed cleanup scope reachable and, when the
+// owner has already been closed, immediately drains the newly retained work.
+// A cleanup already in progress will merge this scope into its retry queue.
+func (owned *AutomationOwnedValue) retainPendingCleanup(scope *AutomationResourceScope) error {
+	if owned == nil || scope == nil {
+		return nil
+	}
+	owned.mu.Lock()
+	owned.pendingCleanup = append(owned.pendingCleanup, scope)
+	closed := owned.closed
+	closing := owned.closing
+	owned.mu.Unlock()
+	if closed && !closing {
+		return owned.Close()
+	}
+	return nil
+}
+
 // Snapshot returns a separately owned copy. The returned value must be
 // closed with CloseOwnedAutomationValue or adopted by another owner.
 func (owned *AutomationOwnedValue) beginSnapshot() (AutomationValue, error) {
@@ -85,9 +103,7 @@ func (owned *AutomationOwnedValue) snapshotPinned(value AutomationValue) (Automa
 		}
 		releaseErr := scope.Close()
 		if releaseErr != nil {
-			owned.mu.Lock()
-			owned.pendingCleanup = append(owned.pendingCleanup, scope)
-			owned.mu.Unlock()
+			releaseErr = errors.Join(releaseErr, owned.retainPendingCleanup(scope))
 		}
 		return AutomationValue{}, errors.Join(cleanupErr, releaseErr)
 	}
