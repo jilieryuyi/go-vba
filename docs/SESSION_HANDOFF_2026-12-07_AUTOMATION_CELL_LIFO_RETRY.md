@@ -43,6 +43,7 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 
 - Hardened `EvaluationContext.Close` so a panic from one instance's `Class_Terminate` is captured as a cleanup error, does not prevent later instances from being disposed, and retains the failed instance for a subsequent Close retry. `invokeContextCleanup` now preserves `error` panic payloads with `%w` (commit `e2893def`). Added `context_class_terminate_panic_test.go` (commits `6f5dd094`, `40b68495`, `981da86b`) to verify `errors.Is` on the original panic cause, continuation to a later instance, and no repeated successful termination during retry.
 
+- Latest Actions run `47780459482` (commit `de1f6043`) again failed before executing either job: Linux Go 1.23 and Windows native Automation both report `runner_id: 0`, empty runner names, and empty `steps`. This is not evidence of a Go test failure and does not validate the new Class_Terminate panic regression.
 - Validation remains unconfirmed; no successful Go test or formatting run is claimed.
 
 ## Next work
