@@ -58,3 +58,8 @@ Latest CI observation: Actions run `47725013983` for commit `d6b56707` reports b
 - Re-ran failed jobs for workflow run `47725288360` (commit `9c8e9d44`) using GitHub Actions. The rerun again completed with failure in both Windows native Automation and Go 1.23 test jobs.
 - The rerun job records still report `steps: null`, and both log downloads return storage `BlobNotFound` (404). This prevents distinguishing runner startup failure from a real build/test failure.
 - The integration regression is committed, but no successful compile/test evidence is available. Do not mark this work as verified.
+
+## Single-owner transfer invariant
+
+- Added `TestHostArgumentTransactionRejectedCleanupCannotTransferToTwoOwners` in commit `fbe3c64`. It proves that after one owner accepts the callback, a second owner cannot register the same cleanup obligation; the first owner remains the only callback holder and can discharge the handle exactly once.
+- This complements the existing tests for rejected transfer (caller retains ownership), successful transfer (manual retry is prohibited), and repeated callback invocation (idempotent after successful Close).
