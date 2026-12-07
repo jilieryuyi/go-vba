@@ -60,15 +60,21 @@ func NewAutomationExceptionHostError(info AutomationExceptionInfo) error {
 		primaryHRESULT = info.InvokeHRESULT
 	}
 	number := 0
-	if primaryHRESULT != 0 {
-		number, _ = VBAErrorNumberFromHRESULT(int64(primaryHRESULT))
-	}
-	if number == 0 {
+	if info.SCODE != 0 {
+		number, _ = VBAErrorNumberFromHRESULT(int64(info.SCODE))
+	} else {
+		// EXCEPINFO.wCode is authoritative when scode is zero. In
+		// particular, do not let the generic DISP_E_EXCEPTION Invoke
+		// HRESULT mask a server-provided VBA error number.
 		code := info.WCode
 		if code == 0 {
 			code = info.Code
 		}
-		number = int(code)
+		if code != 0 {
+			number = int(code)
+		} else if info.InvokeHRESULT != 0 {
+			number, _ = VBAErrorNumberFromHRESULT(int64(info.InvokeHRESULT))
+		}
 	}
 	description := info.Description
 	if description == "" {
