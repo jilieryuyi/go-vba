@@ -277,7 +277,6 @@ type nativeAutomationFuncDescLayout struct {
 	OptionalParameterCount int16
 	VTableOffset int16
 	SCodesCount int16
-	Parameters uintptr
 	FunctionKind int32
 	InvokeKind int32
 	CallingConvention int32
