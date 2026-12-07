@@ -10,10 +10,6 @@ type partialAutomationCloneObject struct {
 	failFirst bool
 }
 
-func (object *partialAutomationCloneObject) CloneAutomationObjectReference() (Object, error) {
-	return nil, errors.New("unexpected clone on returned clone")
-}
-
 func (object *partialAutomationCloneObject) Close() error {
 	object.closeCalls++
 	if object.failFirst && object.closeCalls == 1 {
