@@ -121,10 +121,10 @@ func AutomationOwnedByRefValue(cell *AutomationOwnedReferenceCell, baseType Auto
 	if cloneErr != nil { return AutomationValue{}, cloneErr }
 	if baseType != AutomationVTVariant && current.VARTYPE != baseType {
 		actual := current.VARTYPE
-		cleanupErr := CloseOwnedAutomationValue(current)
+		cleanupErr := cell.closeSnapshot(current)
 		return AutomationValue{}, errors.Join(fmt.Errorf("owned Automation ByRef value: cell contains VARTYPE %#x, descriptor requires %#x", actual, baseType), cleanupErr)
 	}
-	if err := CloseOwnedAutomationValue(current); err != nil {
+	if err := cell.closeSnapshot(current); err != nil {
 		return AutomationValue{}, fmt.Errorf("owned Automation ByRef value: release validation snapshot: %w", err)
 	}
 
