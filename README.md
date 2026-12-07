@@ -67,6 +67,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Error raised inside nested callee handler](docs/DEVLOG_2026-12-08_HOST_NESTED_HANDLER_ERROR_PROPAGATION.md) | Verify second error escapes active callee handler to caller and preserves Host transaction semantics |
 | [Unhandled nested handler error rollback](docs/DEVLOG_2026-12-08_UNHANDLED_NESTED_HANDLER_ROLLBACK.md) | Verify an unhandled second error escapes the call and rolls back Host-backed ByRef state |
 | [Resume retry within Host transaction](docs/DEVLOG_2026-12-08_HOST_RESUME_RETRY_TRANSACTION.md) | Verify Resume retries only the failed statement without replaying earlier ByRef writes |
+| [Resume Next and Resume label Host transactions](docs/DEVLOG_2026-12-08_HOST_RESUME_NEXT_LABEL_TRANSACTION.md) | Verify skip and label-transfer recovery preserve earlier Host ByRef writes and commit correctly |
 | [Host Commit after GoTo handler recovery](docs/DEVLOG_2026-12-08_HOST_GOTO_HANDLER_SUCCESSFUL_COMMIT.md) | Commit ByRef after VBA handles a runtime error |
 | [Host Commit failure outside VBA handler](docs/DEVLOG_2026-12-08_HOST_COMMIT_FAILURE_OUTSIDE_VBA_HANDLER.md) | Keep post-procedure Host Commit errors visible |
 | [Host Rollback + Close panic aggregation](docs/DEVLOG_2026-12-08_HOST_ROLLBACK_CLOSE_PANIC_AGGREGATION_E2E.md) | Preserve VBA and adapter cleanup failures at invocation boundary |
