@@ -55,3 +55,11 @@ go test ./...
 go test -race ./internal/runtime
 go vet ./...
 ```
+
+## 2026-12-07 continuation — malformed DISPPARAMS storage
+
+- Source review found that `Invoke` bounded `cArgs` and checked `cNamedArgs <= cArgs`, but did not reject a nonzero argument count paired with a NULL `rgvarg` pointer. The subsequent native dereference would be caught by the panic boundary and reported as generic E_FAIL, obscuring malformed caller input.
+- Added an explicit validation before slicing/dereferencing: nonzero `ArgCount` requires non-NULL `Args`; malformed DISPPARAMS returns E_INVALIDARG and the handler is not entered. Zero-argument events remain valid with a NULL `Args`.
+- Added Windows/amd64 regression `TestNativeAutomationEventSinkRejectsMissingArgumentStorage`.
+- Commits: implementation `4746f07cd496bb2f47fa24c79a026e705e86eaa9`; regression `bf4b08d7eb2044a24e6e0db75dc37a52ce121bd6`.
+- Validation is pending an actual Windows runner. No formatting, compile, test, race, or vet pass is claimed.
