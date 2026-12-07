@@ -151,3 +151,14 @@ Commits: 1c8c544efe0023c411cb335b18012a4298d5661c, dba41869edf301bb068dfdf72ea9f
 - [ ] Execute focused tests, race detector, gofmt, Windows native tests, and Linux full/vet suites on an allocated runner.
 
 Commits: 53501c9d835d409117fabaae24eb7844c378cd52, ffba591db9768e36d8a635baf73a4dbccc09fe0e, 19a522db8cc579128686e00e1b24444b890d14e1.
+
+
+## Follow-up — StageBatch clone rollback panic payload assertions
+
+- [x] Preserve the original cleanup panic payload in the StageBatch regression and assert it through `errors.Is` and `AutomationResourceCleanupPanicError.Value`.
+- [x] Assert lifecycle state before and after RetryCleanup, distinguishing cleanup completion from transaction terminality.
+- [ ] Execute focused tests and the full validation matrix on runners that actually start.
+
+Test commit: `8671306790423db917470ddd38d7bcb314af646d`.
+
+CI run `47910646958` failed for both Go 1.23 jobs with `runner_id=0` and empty step lists. Documentation run `47910738998` also failed before runner allocation. These are infrastructure failures with no source-level test output; the regression remains unverified.
