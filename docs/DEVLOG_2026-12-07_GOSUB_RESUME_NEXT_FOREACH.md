@@ -75,3 +75,12 @@ A final aliasing boundary remained in `withWithContext`: it copied the previous 
 Added a regression test that mutates an array receiver and an array nested in a UDT during the temporary context, then verifies both original values remain unchanged.
 
 Commits: `bd0faa63` (implementation), `7c715c5c` (test). CI pending; local Go tests unavailable.
+
+
+## With receiver ownership audit
+
+The temporary With scope was examined as a possible AddRef/Release boundary. That approach is unsafe by itself: `resumeContinuationError` and GoSub return frames can retain the With receiver stack after the lexical helper exits. Releasing at that point can invalidate a suspended continuation; retaining the AddRef without explicit continuation teardown leaks it.
+
+The short-lived AddRef implementation and its test were therefore reverted. `withWithContext` continues to install borrowed snapshots. Comments now make the distinction explicit: `cloneWithReceiverStack` detaches mutable Array/UDT storage but does not acquire Host object ownership. The next correct implementation must add explicit ownership transfer and cleanup to the continuation frame lifecycle, not the lexical With helper.
+
+Commit: `aa1ad888`. No runtime behavior change is claimed from this audit.
