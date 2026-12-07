@@ -186,7 +186,15 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 		return fmt.Errorf("%w: WithEvents field %s requires Set assignment", ErrInvalidAssignment, fieldName)
 	}
 	key := normalizeIdentifier(fieldName)
+	o.withEventsMu.Lock()
+	defer o.withEventsMu.Unlock()
+	o.eventMu.RLock()
+	if o.eventClosed {
+		o.eventMu.RUnlock()
+		return ErrObjectDisposed
+	}
 	nextGeneration := o.withEventsGeneration[key] + 1
+	o.eventMu.RUnlock()
 	var nextUnsubs []func()
 	if value.Kind() == runtime.ObjectKind {
 		object, err := value.Object()
@@ -224,7 +232,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			var unsubscribe func()
 			if hasAutomationEvents {
 				unsubscribe, err = automationSource.SubscribeAutomationEvent(eventName, func(arguments []runtime.AutomationEventArgument) error {
-					if o.isDisposed() || o.withEventsGeneration[key] != generation {
+					if o.isDisposed() || !o.withEventsGenerationMatches(key, generation) {
 						return nil
 					}
 					if err := o.ensureAlive(); err != nil {
@@ -246,7 +254,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 				})
 			} else {
 				unsubscribe, err = source.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
-					if o.disposed || o.withEventsGeneration[key] != generation {
+					if o.isDisposed() || !o.withEventsGenerationMatches(key, generation) {
 						return nil
 					}
 					if err := o.ensureAlive(); err != nil {
@@ -271,26 +279,50 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 		}
 		return err
 	}
-	for _, remove := range o.withEventsUnsubs[key] {
-		remove()
+	o.eventMu.Lock()
+	if o.eventClosed {
+		o.eventMu.Unlock()
+		for _, remove := range nextUnsubs {
+			if remove != nil { remove() }
+		}
+		return ErrObjectDisposed
 	}
+	oldUnsubs := o.withEventsUnsubs[key]
 	o.withEventsGeneration[key] = nextGeneration
 	o.withEventsUnsubs[key] = nextUnsubs
+	o.eventMu.Unlock()
+	for _, remove := range oldUnsubs {
+		if remove != nil { remove() }
+	}
 	return nil
+}
+
+func (o *classInstance) withEventsGenerationMatches(key string, generation uint64) bool {
+	if o == nil { return false }
+	o.eventMu.RLock()
+	defer o.eventMu.RUnlock()
+	return !o.eventClosed && o.withEventsGeneration[key] == generation
 }
 
 func (o *classInstance) detachWithEvents() {
 	if o == nil {
 		return
 	}
-	for key, subscriptions := range o.withEventsUnsubs {
+	o.withEventsMu.Lock()
+	defer o.withEventsMu.Unlock()
+	o.eventMu.Lock()
+	subscriptionsByField := o.withEventsUnsubs
+	o.withEventsUnsubs = make(map[string][]func())
+	for key := range subscriptionsByField {
+		o.withEventsGeneration[key]++
+	}
+	o.eventMu.Unlock()
+	for _, subscriptions := range subscriptionsByField {
 		for _, unsubscribe := range subscriptions {
 			if unsubscribe != nil {
 				unsubscribe()
 			}
 		}
-		delete(o.withEventsUnsubs, key)
-		o.withEventsGeneration[key]++
 	}
 }
 
