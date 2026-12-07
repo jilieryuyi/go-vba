@@ -5010,3 +5010,13 @@ The UDT ownership invariant is now deterministic across map iteration, teardown,
 - [ ] Obtain CI execution for commit `5e1fde9f`; the commit query returned no workflow run.
 - [ ] Diagnose the recurring Go/Windows workflow failures using uploaded diagnostic artifacts or a workflow run with accessible job logs.
 - [ ] Extend mixed nesting to multiple array entries and failures in different nested branches; execute focused tests, full suite, race detector, vet, and Windows Automation.
+
+
+## 2026-12-07 continuation — Transaction rollback under partial acquisition
+
+- [x] Cover multiple acquired references followed by a retain failure that returns a partial lease.
+- [x] Inject a Release panic during rollback and verify rollback continues to release earlier acquisitions.
+- [x] Verify only the failed lease is retained by `PendingObjectReferenceCleanup` and can be retried idempotently.
+- [ ] Obtain CI execution for commit `515e3b25`; verify Go tests, race detector, vet, and Windows Automation.
+- [ ] Add coverage for AddRef/Retain panic (not just returned retain error) after earlier successful acquisitions, and ensure original panic plus rollback cleanup errors remain inspectable.
+- [ ] Audit transaction rollback ordering for nested arrays/UDTs and ownership-lease implementations.
