@@ -329,3 +329,58 @@ func TestMalformedNextCounterListRecoversLaterEnclosingCounter(t *testing.T) {
 		})
 	}
 }
+
+
+func TestMalformedNextRecoveryWithColonAndTrailingComment(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+	}{
+		{
+			name: "colon after recovered counters",
+			source: "For i = 1 To 2\nFor j = 1 To 3\nNext j,,i: after = True",
+		},
+		{
+			name: "trailing comment after recovered counters",
+			source: "For i = 1 To 2\nFor j = 1 To 3\nNext j,,i ' trailing comment\nafter = True",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stmts := parseStatements(t, tt.source)
+			if len(stmts) != 2 {
+				t.Fatalf("got %d top-level statements, want loop and following assignment: %#v", len(stmts), stmts)
+			}
+			outer, ok := stmts[0].(*ast.ForStatement)
+			if !ok || outer.Variable != "i" || len(outer.Body) != 1 {
+				t.Fatalf("unexpected outer loop: %#v", stmts[0])
+			}
+			inner, ok := outer.Body[0].(*ast.ForStatement)
+			if !ok || inner.Variable != "j" {
+				t.Fatalf("unexpected inner loop: %#v", outer.Body[0])
+			}
+			if _, ok := stmts[1].(*ast.AssignmentStatement); !ok {
+				t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
+			}
+		})
+	}
+}
+
+func TestMalformedNextCounterRecoveryAcrossForEachAndForNesting(t *testing.T) {
+	source := "For Each item In items\nFor index = 1 To 2\nvalue = item\nNext index,,item\nafter = True"
+	stmts := parseStatements(t, source)
+	if len(stmts) != 2 {
+		t.Fatalf("got %d top-level statements, want For Each and following assignment: %#v", len(stmts), stmts)
+	}
+	outer, ok := stmts[0].(*ast.ForEachStatement)
+	if !ok || outer.Variable != "item" || len(outer.Body) != 1 {
+		t.Fatalf("unexpected outer For Each: %#v", stmts[0])
+	}
+	inner, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok || inner.Variable != "index" {
+		t.Fatalf("unexpected inner For: %#v", outer.Body[0])
+	}
+	if _, ok := stmts[1].(*ast.AssignmentStatement); !ok {
+		t.Fatalf("following statement = %T, want AssignmentStatement", stmts[1])
+	}
+}
