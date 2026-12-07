@@ -305,3 +305,90 @@ func TestForEachResumeNextInsideGoSubPreservesEnumeratorAndReturnFrame(t *testin
 			ctx.callDepth, ctx.executeDepth, ctx.callStack)
 	}
 }
+
+
+// Resume Next in a procedure-level handler must preserve every nested GoSub
+// return frame while the active Host-backed For Each enumerator remains owned
+// by the loop.
+func TestForEachResumeNextInsideNestedGoSubPreservesAllReturnFrames(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	collection := &testForEachCollection{values: []runtime.Variant{
+		runtime.Long(1), runtime.Long(2), runtime.Long(3),
+	}}
+	module := &ast.Module{Name: "NestedGoSubResumeNextForEach", Declarations: []ast.Declaration{
+		procedure("RunWorker", ast.SubProcedure, nil, nil,
+			"On Error GoTo Handler\n"+
+				"For Each item In items\n"+
+				"  GoSub OuterWorker\n"+
+				"  afterCall = afterCall + 1\n"+
+				"Next item\n"+
+				"GoTo Done\n"+
+				"OuterWorker:\n"+
+				"  outerVisits = outerVisits + 1\n"+
+				"  GoSub InnerWorker\n"+
+				"  outerTail = outerTail + 1\n"+
+				"  Return\n"+
+				"InnerWorker:\n"+
+				"  innerVisits = innerVisits + 1\n"+
+				"  total = total + item / divisor\n"+
+				"  innerTail = innerTail + 1\n"+
+				"  Return\n"+
+				"Handler:\n"+
+				"  handlerCalls = handlerCalls + 1\n"+
+				"  divisor = 1\n"+
+				"  Resume Next\n"+
+				"Done:\n"+
+				"  finished = 1"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"items": runtime.ObjectValue(collection),
+		"item": runtime.Empty(),
+		"divisor": runtime.Long(0),
+		"outerVisits": runtime.Long(0),
+		"innerVisits": runtime.Long(0),
+		"outerTail": runtime.Long(0),
+		"innerTail": runtime.Long(0),
+		"afterCall": runtime.Long(0),
+		"handlerCalls": runtime.Long(0),
+		"total": runtime.Long(0),
+		"finished": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("RunWorker")); err != nil {
+		t.Fatalf("Resume Next in nested GoSub target: %v", err)
+	}
+	for name, want := range map[string]int64{
+		"outerVisits": 3,
+		"innerVisits": 3,
+		"outerTail": 3,
+		"innerTail": 3,
+		"afterCall": 3,
+		"handlerCalls": 1,
+		"total": 5,
+		"finished": 1,
+	} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+		}
+	}
+	if collection.calls != 1 {
+		t.Errorf("VBAForEach calls = %d, want 1", collection.calls)
+	}
+	if len(ctx.resumeState.goSubFrames) != 0 || ctx.resumeState.loopContinuation != nil {
+		t.Errorf("Resume/GoSub continuation leaked: %+v", ctx.resumeState)
+	}
+	if ctx.callDepth != 0 || ctx.executeDepth != 0 || len(ctx.callStack) != 0 {
+		t.Errorf("procedure activation leaked: depth=%d execute=%d stack=%#v",
+			ctx.callDepth, ctx.executeDepth, ctx.callStack)
+	}
+}
