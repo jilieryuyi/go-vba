@@ -13,3 +13,5 @@ Commit: `35b8c8cf`.
 ## Verification
 
 Not verified locally. No successful gofmt, compile, focused test, full test, race, vet, or Windows Automation result is claimed. The repository's recent Actions runs have repeatedly failed before allocating runners (`runner_id=0`, no job steps); this test needs a runner-backed result.
+
+CI run `47784758314` (#13270) completed with both Windows native Automation and Go Test jobs failing before any steps were created (`steps: null`, `logs_url: null`). A failed-job rerun request was accepted; this is not yet a passing validation result. Root cause remains unknown.
