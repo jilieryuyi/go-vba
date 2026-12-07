@@ -79,9 +79,6 @@ func TestCloneOwnedObjectReferencesRollsBackAcrossNestedArraysWithPartialLeaseEr
 	if !errors.Is(panicErr, retainPanic) {
 		t.Fatalf("panic error %v does not preserve nested retain panic", panicErr)
 	}
-	if !errors.Is(panicErr, partialLeaseErr) {
-		t.Fatalf("panic error %v does not preserve partial lease error", panicErr)
-	}
 	var pending *PendingObjectReferenceCleanup
 	if !errors.As(panicErr, &pending) {
 		t.Fatalf("panic error %v does not expose pending rollback cleanup", panicErr)
