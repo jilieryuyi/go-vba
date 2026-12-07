@@ -5830,3 +5830,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: test `87f13e1b`, plan `95e66811`.
 - No local Go toolchain execution. CI outcome must be checked; prior runs failed before allocating a runner (empty steps, runner_id 0).
 - Next: cover multiple partial snapshots where more than one Release panics during Begin rollback, and ensure all failed snapshot obligations remain independently retryable in reverse acquisition order.
+
+
+## 2026-12-08 continuation — Multiple Begin snapshot Release panics
+
+- Added `internal/runtime/automation_owned_reference_begin_multiple_snapshot_release_panics_test.go`.
+- Test: `TestAutomationOwnedReferenceBeginRetainsMultipleSnapshotReleasePanicsIndependently`.
+- Three cells are supplied in reverse identity order. A and B snapshots are acquired; C's Clone panics. During rollback, B and A snapshot Release each panic independently. The test checks reverse rollback order, preservation of all three panic causes, one pending owner in each source cell, independent RetryCleanup success, and later exactly-once source-owner close.
+- Commits: test `d0d39e4f`, fixture isolation `4dbf013d`, counter clarity `5fc21137`, plan `6fa760de`.
+- Local test execution unavailable: this environment has Go 1.23.2 but cannot resolve github.com to clone the repository. No test result is claimed.
+- CI must be inspected after the latest test commit. Previous Actions jobs have failed before runner allocation (empty steps, runner_id 0).
+- Next: add deterministic concurrency coverage for Cell.Close racing with RetryCleanup on two independently retained snapshot owners; verify no owner is released twice or stranded after Close returns.
