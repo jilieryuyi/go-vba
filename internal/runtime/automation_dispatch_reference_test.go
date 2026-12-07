@@ -648,3 +648,53 @@ func TestAutomationDispatchReferenceSetCompensatesWriteCallbackPanic(t *testing.
 		t.Fatalf("write counts = (%d, %d), want forward+compensation for both", first.writes, second.writes)
 	}
 }
+
+
+func TestAutomationDispatchReferenceSetRetryCompensationContainsWritePanic(t *testing.T) {
+	firstValue, secondValue, thirdValue := Long(1), Long(2), Long(3)
+	first := &automationDispatchReferenceStub{identity: "retry-panic-first", value: &firstValue}
+	secondBase := &automationDispatchReferenceStub{
+		identity: "retry-panic-second", value: &secondValue, mutateBeforeFailure: true,
+	}
+	second := &panickingWriteDispatchReference{automationDispatchReferenceStub: secondBase, panicAt: 2}
+	third := &automationDispatchReferenceStub{
+		identity: "retry-panic-third", value: &thirdValue, failWrite: true,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+			{Name: "third", ByReference: true, Reference: third},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(70 + binding.ArgumentIndex)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("WriteBack unexpectedly succeeded")
+	}
+	if second.writes != 2 {
+		t.Fatalf("second reference writes = %d, want forward write and panicking compensation", second.writes)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("second value after panicking compensation = %d, want restored value 2", got)
+	}
+
+	err = set.RetryCompensation()
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference.Write" {
+		t.Fatalf("RetryCompensation error = %T %v, want contained Write callback panic", err, err)
+	}
+	if err := set.RetryCompensation(); err != nil {
+		t.Fatalf("RetryCompensation after transient panic: %v", err)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("second value after retry = %d, want 2", got)
+	}
+}
