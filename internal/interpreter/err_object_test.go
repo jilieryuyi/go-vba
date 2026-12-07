@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/ast"\n\t"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
