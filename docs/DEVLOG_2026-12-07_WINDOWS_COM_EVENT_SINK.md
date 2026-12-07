@@ -37,7 +37,7 @@ A focused regression now verifies that adapting an object-bearing ByRef event ar
 
 ## Deliberate limitations
 
-- GetTypeInfo and GetIDsOfNames return E_NOTIMPL; connection-point event sources normally invoke outgoing dispinterfaces by DISPID.
+- GetTypeInfo remains E_NOTIMPL and GetTypeInfoCount reports zero. GetIDsOfNames now supports an optional caller-supplied, case-insensitive name-to-DISPID table; it is not a substitute for a real ITypeInfo/type library implementation.
 - Event handlers execute synchronously on the COM caller's thread. The caller must keep work bounded and must not hold unrelated Go locks across COM calls. VBA runtime dispatch/reentrancy policy still needs an explicit bridge.
 - EXCEPINFO description/scode population for handler errors and panics is implemented. `puArgErr` now reports the offending native `rgvarg` slot for argument-conversion failures. Event-interface type information and complete typelib-driven WithEvents integration remain pending.
 - Native ByRef support is limited to the explicitly decoded and ownership-tracked base VARTYPEs in the Windows implementation; unsupported bases fail rather than silently coercing.
@@ -75,3 +75,14 @@ go vet ./...
 - Validation remains pending a Windows/amd64 runner. The new native layout and SysAllocStringLen ownership path have not yet been compiled or executed on Windows.
 
 - Validation remains pending a successful Windows/amd64 runner; no formatting, compile, or test pass is claimed.
+
+
+## 2026-12-07 continuation — outgoing dispinterface name resolution
+
+- Added `NewNativeAutomationEventSinkWithNameIDs`, which binds a caller-supplied outgoing interface IID and a copied name-to-DISPID table to the sink. The table can include event member names and parameter names; matching is case-insensitive.
+- Implemented `IDispatch::GetIDsOfNames`: validates the requested IID_NULL, argument pointers and count; resolves every supplied OLECHAR name; returns `DISP_E_UNKNOWNNAME` for missing names and `E_INVALIDARG` for malformed calls.
+- Existing constructors remain compatible and retain their empty name table. The new metadata constructor rejects a zero outgoing IID.
+- Added a Windows/amd64 regression covering case-insensitive member/parameter name lookup and unknown-name HRESULT.
+- Commits: name lookup `f697e49837b9a0fe1e9583f44321b1fa7d3e2e9c`; explicit IID validation `e089a538bfb0c0ccfb999b139660bc3e29703d30`; regression `2bb9138a7d722b68386e4038542d17509daefc4f`; explicit IID test correction `62dfff878ebf2a5e13b7e6c8d3a8ce4f74f02dde`.
+- This is name resolution metadata only. Native `ITypeInfo` and `ITypeLib` objects, type descriptions, and typelib-driven automatic parameter binding are still not implemented.
+- Validation has not yet run on Windows/amd64; no gofmt, compile, or test success is claimed.
