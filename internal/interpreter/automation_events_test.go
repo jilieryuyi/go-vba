@@ -733,3 +733,74 @@ func TestWithEventsAutomationCallbackConvertsHostReferencePanicToError(t *testin
 		t.Fatalf("release sink after callback panic (callback lease should be returned): %v", err)
 	}
 }
+
+
+func TestWithEventsRejectsByValHandlerForWritableAutomationParameter(t *testing.T) {
+	tests := []struct {
+		name      string
+		direction typelib.ParameterDirection
+		byRef     bool
+	}{
+		{name: "explicit by-reference inout", direction: typelib.DirectionInOut, byRef: true},
+		{name: "out direction without redundant by-reference flag", direction: typelib.DirectionOut},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			library := &typelib.Library{
+				Identity: typelib.Identity{GUID: "{AUTOMATION-EVENT-WRITABLE-SIGNATURE-" + strings.ToUpper(strings.ReplaceAll(test.name, " ", "-")) + "}", Version: "1.0", LCID: "0"},
+				Name: "AutomationEventWritableSignature",
+				Types: []typelib.Type{
+					{Name: "IWidgetEvents", Kind: typelib.KindDispatch, SourceInterface: true, Members: []typelib.Member{
+						{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+							{Name: "value", Type: "LONG", Direction: test.direction, ByReference: test.byRef},
+						}},
+					}},
+					{Name: "WidgetClass", Kind: typelib.KindCoClass, SourceInterfaces: []string{"IWidgetEvents"}},
+				},
+			}
+			if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+				t.Fatalf("register Type Library: %v", err)
+			}
+			sinkModule := &ast.Module{
+				Name: "AutomationWritableSignatureSink",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.VariableDeclaration{
+						Access: ast.PrivateAccess, IsWithEvents: true,
+						Variables: []*ast.VariableDeclarator{{Name: "widget", Type: &ast.TypeReference{Name: "WidgetClass", IsObject: true}}},
+					},
+					&ast.ProcedureDeclaration{
+						Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "widget_Changed",
+						Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal}},
+						Body: parseStatementsForContext("Debug.Print value"),
+					},
+				},
+			}
+			if err := ctx.RegisterClassModule(sinkModule); err != nil {
+				t.Fatalf("register sink class: %v", err)
+			}
+			sinkValue, err := ctx.Evaluate(parseExpressionForContext("New AutomationWritableSignatureSink"))
+			if err != nil {
+				t.Fatalf("create sink: %v", err)
+			}
+			sinkObject, err := sinkValue.Object()
+			if err != nil {
+				t.Fatal(err)
+			}
+			sink := sinkObject.(*classInstance)
+			source := &automationEventTestSource{}
+			err = sink.bindWithEvents("widget", sink.fields.values["widget"], runtime.ObjectValue(source), ast.SetAssignment)
+			if err == nil || !strings.Contains(err.Error(), "must be ByRef") {
+				t.Fatalf("binding mismatched event signature error = %v; want ByRef validation error", err)
+			}
+			if source.handler != nil {
+				t.Fatal("event subscription was installed despite an incompatible handler signature")
+			}
+			if releaseErr := ctx.ReleaseObject(sinkValue); releaseErr != nil {
+				t.Fatalf("release sink: %v", releaseErr)
+			}
+		})
+	}
+}
