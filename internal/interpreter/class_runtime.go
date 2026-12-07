@@ -39,6 +39,7 @@ type classInstance struct {
 	terminationDone      bool
 	disposed             bool
 	disposing            bool
+	eventMu              sync.RWMutex
 	listeners            map[string]map[uint64]EventHandler
 	nextListener         uint64
 	withEventsUnsubs     map[string][]func()
@@ -2659,7 +2660,9 @@ func (o *classInstance) finishDispose() error {
 	}
 	o.terminating = false
 	o.detachWithEvents()
+	o.eventMu.Lock()
 	o.listeners = nil
+	o.eventMu.Unlock()
 
 	var cleanupErr error
 	if err := o.retryTemporaryArgumentCleanup(); err != nil {
