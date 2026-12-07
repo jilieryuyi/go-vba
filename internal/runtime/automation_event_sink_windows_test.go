@@ -141,6 +141,28 @@ func TestNativeAutomationEventCallRejectsInvalidNamedArgumentDISPIDs(t *testing.
 	}
 }
 
+func TestNativeAutomationEventCallRejectsDuplicateParameterMetadataDISPIDs(t *testing.T) {
+	call := NativeAutomationEventCall{
+		DISPID: 92,
+		NamedArgumentDispIDs: []int32{7},
+		Arguments: []NativeAutomationEventArgument{{Value: Long(1)}},
+	}
+	parameters := []NativeAutomationEventParameter{
+		{Name: "First", DISPID: 7},
+		{Name: "Second", DISPID: 7},
+	}
+	arguments, err := call.AutomationArguments(parameters)
+	if err == nil {
+		t.Fatalf("AutomationArguments = %+v, want duplicate metadata DISPID error", arguments)
+	}
+	if !strings.Contains(err.Error(), "metadata assigns parameter DISPID 7 to both") {
+		t.Fatalf("unexpected duplicate metadata error: %v", err)
+	}
+	if arguments != nil {
+		t.Fatalf("arguments = %+v; want nil for ambiguous parameter metadata", arguments)
+	}
+}
+
 func TestNativeAutomationEventCallMaterializesOmittedOptionalParameters(t *testing.T) {
 	call := NativeAutomationEventCall{DISPID: 91}
 	parameters := []NativeAutomationEventParameter{
