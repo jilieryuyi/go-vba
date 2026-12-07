@@ -15722,3 +15722,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The test supplies cells in reverse identity order, verifies stable A→B snapshot traversal, injects a provider Clone panic at B after A's snapshot was acquired, checks A's snapshot is released, and then confirms both original source owners can still be closed normally.
 - Commits: test `e753a646`, plan `1d837340`, handoff `42112088`.
 - No local Go execution. Compilation and test outcome remain unverified pending an Actions runner that actually starts job steps.
+
+
+## CI observation — multi-cell Begin regression
+
+- Workflow run `47895990445` (#14430) failed immediately for Linux and Windows jobs.
+- Direct Jobs API confirms both jobs have empty `steps`, `runner_id: 0`, and no runner name; completion occurred within roughly two seconds.
+- This is another runner-allocation/execution-start failure, not a Go test failure. No compilation or test result can be inferred.
+- Current plan checklist snapshot: **1363 / 2201** completed (**61.93%**).
+- Run: https://github.com/jilieryuyi/go-vba/actions/runs/47895990445
