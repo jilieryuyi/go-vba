@@ -723,3 +723,29 @@ func TestAutomationResourceTransferChainKeepsSingleCleanupOwner(t *testing.T) {
 		t.Fatalf("repeated destination close ran cleanup again: %d", cleanupCalls)
 	}
 }
+
+
+func TestAutomationResourceScopeStatusTracksOwnershipAndCleanupRetry(t *testing.T) {
+	attempts := 0
+	var scope AutomationResourceScope
+	if _, err := scope.Own(func() error {
+		attempts++
+		if attempts == 1 { return errors.New("temporary cleanup failure") }
+		return nil
+	}); err != nil { t.Fatal(err) }
+
+	status := scope.Status()
+	if status.CloseRequested || status.Closing || status.OwnedResources != 1 || status.PendingResources != 1 || status.CleanupComplete {
+		t.Fatalf("initial scope status = %+v", status)
+	}
+	if err := scope.Close(); err == nil { t.Fatal("first Close unexpectedly succeeded") }
+	status = scope.Status()
+	if !status.CloseRequested || status.Closing || status.OwnedResources != 1 || status.PendingResources != 1 || status.CleanupComplete || status.LastCloseError == nil {
+		t.Fatalf("failed-close scope status = %+v", status)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("retry Close: %v", err) }
+	status = scope.Status()
+	if !status.CloseRequested || status.Closing || status.OwnedResources != 0 || status.PendingResources != 0 || !status.CleanupComplete || status.LastCloseError != nil {
+		t.Fatalf("completed scope status = %+v", status)
+	}
+}
