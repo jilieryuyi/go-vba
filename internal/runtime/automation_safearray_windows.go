@@ -396,6 +396,14 @@ func (array *NativeAutomationSafeArray) Element(flatIndex int) (AutomationValue,
 // native cleanup with scope. When scope is nil, cleanup is attempted locally
 // and retained by the SAFEARRAY if it fails.
 func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *AutomationResourceScope) (AutomationValue, error) {
+	return array.elementWithScope(flatIndex, scope, true)
+}
+
+// elementWithScope optionally acquires its own scope lease. Bulk decoders hold
+// one outer lease across the complete traversal and disable per-element lease
+// acquisition so a Close that begins between elements cannot reject the next
+// read while the outer lease is still protecting the source VARIANT.
+func (array *NativeAutomationSafeArray) elementWithScope(flatIndex int, scope *AutomationResourceScope, acquireScopeLease bool) (AutomationValue, error) {
 	if array == nil {
 		return AutomationValue{}, fmt.Errorf("SAFEARRAY is nil or closed")
 	}
@@ -404,7 +412,7 @@ func (array *NativeAutomationSafeArray) ElementWithScope(flatIndex int, scope *A
 	// Keep every resource in that scope alive until this element has been
 	// copied, decoded, and its temporary cleanup has been registered.
 	var releaseScopeUse func()
-	if scope != nil {
+	if scope != nil && acquireScopeLease {
 		var err error
 		releaseScopeUse, err = scope.BeginUse()
 		if err != nil {
