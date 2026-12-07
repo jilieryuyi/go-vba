@@ -49,9 +49,10 @@ func TestCloneOwnedObjectReferencesRollsBackAcrossMultipleArrayBranches(t *testi
 	firstRecord := UserDefinedValueWithIdentity("FirstRecord", "multi-branch:First", map[string]Variant{
 		"Beta": object("Beta"),
 	})
+	retainPanic := errors.New("second array branch retain panic")
 	secondRecord := UserDefinedValueWithIdentity("SecondRecord", "multi-branch:Second", map[string]Variant{
 		"Gamma": object("Gamma"),
-		"Omega": ObjectValue(&multiBranchRollbackOwner{panicValue: errors.New("second array branch retain panic")}),
+		"Omega": ObjectValue(&multiBranchRollbackOwner{panicValue: retainPanic}),
 	})
 	thirdRecord := UserDefinedValueWithIdentity("ThirdRecord", "multi-branch:Third", map[string]Variant{
 		"NeverReached": object("NeverReached"),
@@ -74,8 +75,8 @@ func TestCloneOwnedObjectReferencesRollsBackAcrossMultipleArrayBranches(t *testi
 	if !ok {
 		t.Fatalf("recovered panic = %T (%v), want error", recovered, recovered)
 	}
-	if !errors.Is(panicErr, errors.Unwrap(panicErr)) && panicErr.Error() == "" {
-		t.Fatalf("panic error does not preserve a useful cause: %v", panicErr)
+	if !errors.Is(panicErr, retainPanic) {
+		t.Fatalf("panic error %v does not preserve the second-branch retain panic", panicErr)
 	}
 	var pending *PendingObjectReferenceCleanup
 	if !errors.As(panicErr, &pending) {
