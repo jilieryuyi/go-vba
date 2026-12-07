@@ -15513,3 +15513,16 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Limitations remain: recursive TYPEDESC/VT_USERDEFINED resolution, external library reference enumeration, DECIMAL/SAFEARRAY/BYREF/nested VARIANT constants, module-level globals/custom data and a live Windows TypeLib fixture.
 - Code commits: `fb801079`, `dfab572d`, `332489be`, `3ac6a277`, `7f3b9426`, `d12c8943`, `27a8c057`, `280ca654`; devlog: `389e3245`.
 - Native Windows execution remains unverified pending a green Windows CI run.
+
+
+## 2026-12-07 continuation — recursive TYPEDESC and external identities
+
+- Added recursive native TYPEDESC resolution for VT_PTR, VT_SAFEARRAY, VT_CARRAY and VT_USERDEFINED, including a nesting limit and malformed descriptor checks.
+- VT_USERDEFINED now resolves through GetRefTypeInfo and GetContainingTypeLib, preserving qualified type-library identity.
+- Wired resolved names/identities into FUNCDESC returns and parameters, VARDESC variables, TYPEATTR alias targets, and implemented-interface relationships.
+- Native library snapshots now collect, de-duplicate and deterministically sort external references before portable Library.Validate.
+- Added portable KindUnion to preserve TKIND_UNION instead of incorrectly classifying it as a record.
+- Added descriptor recursion, CARRAY rank, external identity, alias mapping and ARRAYDESC ABI tests.
+- Limitations: CARRAY bound values are not yet represented; referenced alias graph expansion and richer structured type nodes remain future work; complex VARIANT defaults and live Windows fixture remain outstanding.
+- Code commits: `2a5a3ff7`, `adc89960`, `965c46a7`, `45886825`, `140dc1f2`, `9ce87ea8`, `2a0ddc1d`, `effda228`, `33fe1dba`, `b0dbadde`; devlog: `4d53fb37`.
+- Native Windows build/test execution is still unverified; CI diagnostics have not been available.
