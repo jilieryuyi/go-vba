@@ -137,3 +137,14 @@ go vet ./...
 - Commits: aggregate adapter `703f043fded74848f9d26f1b7411530b132b1f88`; API cleanup `9cae0bb92fb1607ef7f926fda978cf04c45a20c9`; routing tests `39acb145375619ffae97f4d537ddabe4f06b673b`.
 - The aggregate currently rejects implicit subscriptions for duplicate event names rather than guessing an interface. The existing interpreter event contract does not carry a source-interface qualifier, so explicit routing is available on the native aggregate API but not yet expressible through plain `WithEvents` binding.
 - Windows/amd64 CI and local compilation have not been verified for this batch.
+
+
+## 2026-12-07 continuation — multi-interface routing and default-value hardening
+
+- Added a unified `NativeAutomationEventSources` adapter over every source interface of a CoClass. Unique event names route to their owning interface; duplicate names are rejected as ambiguous unless the caller explicitly selects the interface.
+- The aggregate is lazy: creating it allocates only Go metadata wrappers and does not advise COM connection points until an event handler is subscribed.
+- Hardened TypeLib default-value projection: `float32` now remains VBA Single instead of widening to Double; native `int` and unsigned integer inputs are range-checked before narrowing to VBA Integer/Long.
+- Added tests for multiple source interface routing, ambiguous names, unknown events, and default conversion range handling.
+- Commits: multi-interface adapter `703f043fded74848f9d26f1b7411530b132b1f88`; routing tests `39acb145375619ffae97f4d537ddabe4f06b673b`; default conversion hardening `a3e2a5acb9ff52afa6ed5cfc72c94caaddf070c2`; conversion tests `aa28aa835b254ba4987aaeb1aac7294046245387`; final log update follows.
+- The plain interpreter `AutomationEventSource` contract does not identify a source-interface name. Therefore duplicate event names cannot be selected automatically through ordinary `WithEvents`; native callers can use the explicit interface-selection method until the interpreter contract is extended compatibly.
+- Windows/amd64 CI remains unverified for this batch.
