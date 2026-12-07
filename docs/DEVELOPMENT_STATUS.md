@@ -14855,3 +14855,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestResumeContinuationErrorNilReceiverIsSafe` to the existing canonical test file. It covers nil-receiver Clone, Error, and Unwrap behavior.
 - Commits: `4e4746af` (remove duplicate file), `8c88b37b` (nil receiver regression test), `59ce64e1` (status update).
 - CI run `47749485538` for the latest test commit completed as failure, but both jobs returned `steps: null` and no downloadable diagnostic artifacts. This is not enough evidence to attribute the failure to source code or to claim a pass. A runner/diagnostics issue remains unresolved.
+
+ 
+## 2026-12-07 — typed-nil continuation unwind protection
+
+- Centralized nested continuation extraction in `cloneResumeContinuationError`. It snapshots a valid continuation before the outer execution frame mutates its recovery cursors.
+- Guarded typed-nil `*resumeContinuationError` values found through `errors.As`; these remain ordinary errors instead of causing a nil dereference during unwind.
+- Added tests for wrapped continuation detachment, snapshot slice isolation, and typed-nil error-chain preservation.
+- Commits: `2e4d13df` (runtime), `5a54ecfd` (regression tests), `f962d865` (comment formatting).
+- The earlier historical note that listed `continuation_lifecycle_test.go` as present is superseded by the duplicate-test correction above; that redundant file is deleted.
+- Validation is pending CI. No local Go test pass is claimed.
