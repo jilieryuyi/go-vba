@@ -126,3 +126,11 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 - Added low-level and adapter tests asserting real-path and symlink-path opens share lock objects and can append sequentially.
 - Commits: `7da3f337`, `753e4b24`, `5f0b245e`.
 - Cross-process locking remains explicitly unsupported; compact-checkpoint gate remains closed until CI actually runs the Linux and Windows suites.
+
+
+## Latest continuation — partial initial-overlap semantic validation
+
+- Corrected compact replay's sequence-one short-prefix branch: it now validates the complete surviving prefix against the registry transition state machine before discarding it as a crash-truncation residue.
+- Added regression coverage for a checksum-valid, individually valid record that illegally skips `CommitDecided` and attempts `Prepared -> Committed` in a partial overlap.
+- Commits: `bc08389f`, `b86285e6`, `953aa296`.
+- CI has not executed the tests because runners are not assigned. Keep the compact-checkpoint production gate disabled.
