@@ -216,6 +216,29 @@ func TestNativeAutomationEventSinkReportsArgumentErrorIndex(t *testing.T) {
 	if argErr != 0 { t.Fatalf("argument error index=%d want=0", argErr) }
 }
 
+func TestNativeAutomationEventMemberBuildsVBAArgumentFrame(t *testing.T) {
+	member := NativeAutomationEventMember{
+		Name: "BeforeSave",
+		DISPID: 23,
+		Parameters: []NativeAutomationEventParameter{
+			{Name: "SaveAsUI", DISPID: 0, Direction: "in", ParameterType: "Boolean"},
+			{Name: "Cancel", DISPID: 1, Direction: "inout", ParameterType: "Boolean"},
+			{Name: "Reason", DISPID: 2, Direction: "in", Optional: true, HasDefault: true, Default: String("user")},
+		},
+	}
+	call := NativeAutomationEventCall{DISPID: 23, Arguments: []NativeAutomationEventArgument{
+		{Value: Bool(true)},
+		{Value: Bool(false), ByReference: true},
+	}}
+	arguments, err := member.Arguments(call)
+	if err != nil { t.Fatal(err) }
+	if len(arguments) != 3 { t.Fatalf("argument count=%d want 3", len(arguments)) }
+	if arguments[0].Name != "SaveAsUI" || arguments[1].Name != "Cancel" || arguments[2].Name != "Reason" { t.Fatalf("argument order=%q, %q, %q", arguments[0].Name, arguments[1].Name, arguments[2].Name) }
+	if !arguments[1].ByReference || arguments[1].Direction != "inout" { t.Fatalf("ByRef metadata lost: %+v", arguments[1]) }
+	if arguments[2].Value.StringValue() != "user" { t.Fatalf("optional default=%v want user", arguments[2].Value) }
+	if _, err := member.Arguments(NativeAutomationEventCall{DISPID: 99}); err == nil { t.Fatal("expected mismatched DISPID error") }
+}
+
 func TestNativeAutomationEventSinkUsesMemberScopedParameterNames(t *testing.T) {
 	iid := NativeAutomationInterfaceID{Data1: 0x10203040, Data2: 0x1122, Data3: 0x3344, Data4: [8]byte{1,2,3,4,5,6,7,8}}
 	sink, err := NewNativeAutomationEventSinkWithMetadata(iid, func(NativeAutomationEventCall) error { return nil }, []NativeAutomationEventMember{
