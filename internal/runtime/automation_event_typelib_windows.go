@@ -135,78 +135,78 @@ func nativeAutomationValueDefault(item typelib.AutomationValue) (Variant, error)
 		return Variant{}, fmt.Errorf("Automation default cannot be VT_BYREF")
 	}
 	switch item.Kind {
-		case typelib.VariantEmpty:
-			return Empty(), nil
-		case typelib.VariantNull:
-			return Null(), nil
-		case typelib.VariantMissing:
+	case typelib.VariantEmpty:
+		return Empty(), nil
+	case typelib.VariantNull:
+		return Null(), nil
+	case typelib.VariantMissing:
+		return Missing(), nil
+	case typelib.VariantBool:
+		return Boolean(item.Bool), nil
+	case typelib.VariantI1:
+		return Integer(int16(item.Int64)), nil
+	case typelib.VariantI2:
+		return Integer(int16(item.Int64)), nil
+	case typelib.VariantI4:
+		return Long(int32(item.Int64)), nil
+	case typelib.VariantI8:
+		return LongLong(item.Int64), nil
+	case typelib.VariantUI1:
+		return Byte(byte(item.Uint64)), nil
+	case typelib.VariantUI2:
+		if item.Uint64 > math.MaxInt16 {
+			return Variant{}, fmt.Errorf("unsigned 16-bit default %d is outside VBA Integer range", item.Uint64)
+		}
+		return Integer(int16(item.Uint64)), nil
+	case typelib.VariantUI4:
+		if item.Uint64 > math.MaxInt32 {
+			return Variant{}, fmt.Errorf("unsigned 32-bit default %d is outside VBA Long range", item.Uint64)
+		}
+		return Long(int32(item.Uint64)), nil
+	case typelib.VariantUI8:
+		if item.Uint64 > math.MaxInt64 {
+			return Variant{}, fmt.Errorf("unsigned 64-bit default %d is outside VBA LongLong range", item.Uint64)
+		}
+		return LongLong(int64(item.Uint64)), nil
+	case typelib.VariantR4:
+		return Single(float32(item.Float64)), nil
+	case typelib.VariantR8:
+		return Double(item.Float64), nil
+	case typelib.VariantDate:
+		return DateFromOADate(item.Float64)
+	case typelib.VariantCurrency:
+		rational, ok := new(big.Rat).SetString(item.Text)
+		if !ok {
+			return Variant{}, fmt.Errorf("invalid Automation Currency default %q", item.Text)
+		}
+		scaled := new(big.Rat).Mul(rational, big.NewRat(10000, 1))
+		if !scaled.IsInt() || !scaled.Num().IsInt64() {
+			return Variant{}, fmt.Errorf("Automation Currency default %q cannot be represented exactly by VBA Currency", item.Text)
+		}
+		return Currency(scaled.Num().Int64()), nil
+	case typelib.VariantDecimal:
+		rational, ok := new(big.Rat).SetString(item.Text)
+		if !ok {
+			return Variant{}, fmt.Errorf("invalid Automation Decimal default %q", item.Text)
+		}
+		return Decimal(rational)
+	case typelib.VariantVariant:
+		// Some importers retain a VT_VARIANT wrapper. Resolve the contained
+		// value recursively so Missing/Null and scalar subtypes survive.
+		return nativeAutomationEventDefault(*item.Inner)
+	case typelib.VariantBSTR:
+		return String(item.Text), nil
+	case typelib.VariantError:
+		// COM uses DISP_E_PARAMNOTFOUND as the canonical value for an
+		// omitted optional argument. Preserve it as VBA's Missing sentinel
+		// rather than exposing it as an ordinary CVErr value.
+		const dispEParamNotFound int32 = -2147352572
+		if item.ErrorCode == dispEParamNotFound {
 			return Missing(), nil
-		case typelib.VariantBool:
-			return Boolean(item.Bool), nil
-		case typelib.VariantI1:
-			return Integer(int16(item.Int64)), nil
-		case typelib.VariantI2:
-			return Integer(int16(item.Int64)), nil
-		case typelib.VariantI4:
-			return Long(int32(item.Int64)), nil
-		case typelib.VariantI8:
-			return LongLong(item.Int64), nil
-		case typelib.VariantUI1:
-			return Byte(byte(item.Uint64)), nil
-		case typelib.VariantUI2:
-			if item.Uint64 > math.MaxInt16 {
-				return Variant{}, fmt.Errorf("unsigned 16-bit default %d is outside VBA Integer range", item.Uint64)
-			}
-			return Integer(int16(item.Uint64)), nil
-		case typelib.VariantUI4:
-			if item.Uint64 > math.MaxInt32 {
-				return Variant{}, fmt.Errorf("unsigned 32-bit default %d is outside VBA Long range", item.Uint64)
-			}
-			return Long(int32(item.Uint64)), nil
-		case typelib.VariantUI8:
-			if item.Uint64 > math.MaxInt64 {
-				return Variant{}, fmt.Errorf("unsigned 64-bit default %d is outside VBA LongLong range", item.Uint64)
-			}
-			return LongLong(int64(item.Uint64)), nil
-		case typelib.VariantR4:
-			return Single(float32(item.Float64)), nil
-		case typelib.VariantR8:
-			return Double(item.Float64), nil
-		case typelib.VariantDate:
-			return DateFromOADate(item.Float64)
-		case typelib.VariantCurrency:
-			rational, ok := new(big.Rat).SetString(item.Text)
-			if !ok {
-				return Variant{}, fmt.Errorf("invalid Automation Currency default %q", item.Text)
-			}
-			scaled := new(big.Rat).Mul(rational, big.NewRat(10000, 1))
-			if !scaled.IsInt() || !scaled.Num().IsInt64() {
-				return Variant{}, fmt.Errorf("Automation Currency default %q cannot be represented exactly by VBA Currency", item.Text)
-			}
-			return Currency(scaled.Num().Int64()), nil
-		case typelib.VariantDecimal:
-			rational, ok := new(big.Rat).SetString(item.Text)
-			if !ok {
-				return Variant{}, fmt.Errorf("invalid Automation Decimal default %q", item.Text)
-			}
-			return Decimal(rational)
-		case typelib.VariantVariant:
-			// Some importers retain a VT_VARIANT wrapper. Resolve the contained
-			// value recursively so Missing/Null and scalar subtypes survive.
-			return nativeAutomationEventDefault(*item.Inner)
-		case typelib.VariantBSTR:
-			return String(item.Text), nil
-		case typelib.VariantError:
-			// COM uses DISP_E_PARAMNOTFOUND as the canonical value for an
-			// omitted optional argument. Preserve it as VBA's Missing sentinel
-			// rather than exposing it as an ordinary CVErr value.
-			const dispEParamNotFound int32 = -2147352572
-			if item.ErrorCode == dispEParamNotFound {
-				return Missing(), nil
-			}
-			return ErrorValue(item.ErrorCode), nil
+		}
+		return ErrorValue(item.ErrorCode), nil
 	default:
-		return Variant{}, fmt.Errorf("unsupported Automation default kind %q", item.Kind)
+	return Variant{}, fmt.Errorf("unsupported Automation default kind %q", item.Kind)
 	}
 }
 
