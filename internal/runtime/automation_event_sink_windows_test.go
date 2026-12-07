@@ -13,6 +13,45 @@ import (
 	"unsafe"
 )
 
+func TestNativeAutomationEventSinkMapsNativeNamedAndPositionalSlots(t *testing.T) {
+	parameters := []NativeAutomationEventParameter{
+		{Name: "First", DISPID: 10},
+		{Name: "NamedSecond", DISPID: 42},
+		{Name: "Third", DISPID: 30},
+	}
+	var got []AutomationEventArgument
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		arguments, err := call.AutomationArguments(parameters)
+		if err != nil { return err }
+		got = arguments
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	var native [3]nativeVARIANTARGLayout
+	values := []int32{200, 300, 100} // named second, positional third, positional first
+	for i, value := range values {
+		if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTI4, Value: value}, &native[i]); err != nil { t.Fatal(err) }
+	}
+	namedIDs := []int32{42}
+	params := nativeEventDISPPARAMS{
+		Args: uintptr(unsafe.Pointer(&native[0])),
+		NamedArgs: uintptr(unsafe.Pointer(&namedIDs[0])),
+		ArgCount: 3,
+		NamedArgCount: 1,
+	}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventInvoke(sink.Pointer(), 94, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
+	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x", hr) }
+	if len(got) != 3 { t.Fatalf("formal argument count=%d want=3", len(got)) }
+	for i, want := range []int64{100, 200, 300} {
+		actual, err := got[i].Value.Int64()
+		if err != nil { t.Fatal(err) }
+		if actual != want { t.Fatalf("formal argument %d=%d want=%d", i, actual, want) }
+	}
+}
+
 func TestNativeAutomationEventCallMapsNamedArgumentsByDISPID(t *testing.T) {
 	call := NativeAutomationEventCall{
 		DISPID: 92,
