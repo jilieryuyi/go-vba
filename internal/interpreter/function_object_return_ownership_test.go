@@ -151,3 +151,73 @@ func TestNestedFunctionObjectReturnTransfersOwnershipAcrossEachFrame(t *testing.
 		t.Fatalf("nested Function object references unbalanced: AddRef=%d Release=%d", state.clones, state.releases)
 	}
 }
+
+
+// Variant Function results may contain object references several levels below
+// the result slot. Returning the aggregate must retain every nested object
+// independently before the activation closes its ByVal parameter and result.
+func TestFunctionVariantArrayReturnTransfersNestedObjectOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	module := &ast.Module{
+		Name: "FunctionVariantArrayReturnOwnershipProbe",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "EchoValues",
+				Parameters: []*ast.Parameter{{Name: "values", Type: variantType, Passing: ast.ByVal}},
+				ReturnType: variantType,
+				Body: parseStatementsForContext("EchoValues = values"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	state := &environmentOwnedObjectState{}
+	array := runtime.ArrayWithLowerBound([]runtime.Variant{
+		runtime.Long(41),
+		runtime.ObjectValue(&environmentOwnedObject{state: state}),
+	}, 1)
+	if err := ctx.DeclareVariable("sourceValues", array); err != nil {
+		t.Fatalf("declare source array: %v", err)
+	}
+
+	returned, err := ctx.Evaluate(parseExpressionForContext("EchoValues(sourceValues)"))
+	if err != nil {
+		t.Fatalf("invoke Variant-returning Function: %v", err)
+	}
+	if !returned.IsArrayAllocated() {
+		t.Fatalf("Function result is not an allocated array: kind=%s", returned.Kind())
+	}
+	marker, err := returned.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatalf("read returned array marker: %v", err)
+	}
+	if value, valueErr := marker.Int64(); valueErr != nil || value != 41 {
+		t.Fatalf("returned array marker = %d, err=%v; want 41", value, valueErr)
+	}
+	objectValue, err := returned.ArrayAt([]int64{1})
+	if err != nil {
+		t.Fatalf("read returned array object: %v", err)
+	}
+	if _, err := objectValue.Object(); err != nil {
+		t.Fatalf("returned nested object was invalidated by frame cleanup: %v", err)
+	}
+	// Source array and final returned array are the only remaining owners.
+	if live := state.clones - state.releases; live != 2 {
+		t.Fatalf("live nested object references after return = %d (AddRef=%d Release=%d); want source + caller result", live, state.clones, state.releases)
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(returned); err != nil {
+		t.Fatalf("release caller-owned array result: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	if state.clones != state.releases {
+		t.Fatalf("Variant array Function return left unbalanced references: AddRef=%d Release=%d", state.clones, state.releases)
+	}
+}
