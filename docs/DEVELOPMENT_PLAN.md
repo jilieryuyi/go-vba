@@ -5231,3 +5231,13 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 
 
 - [x] Release already-converted object snapshots in reverse order if a later ByRef preparation step fails.
+
+
+## 2026-12-08 continuation — Optimistic caller ByRef revision guard
+
+- [x] Add an optional revision capability for host-backed dispatch references.
+- [x] Capture the caller-storage revision when binding a ByRef argument.
+- [x] Reject writeback when a host reports that caller storage changed during Invoke, before any caller write callback runs.
+- [x] Add a regression test proving an intervening host-side update is preserved and produces no writeback.
+- [ ] Add host-level serialization or compare-and-write support where race-free publication is required; revision preflight alone cannot make multiple external locations atomically commit.
+- [ ] Run portable and Windows Automation tests on an allocated CI runner.
