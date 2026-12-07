@@ -23,6 +23,7 @@ func (p *Parser) parseSelectStatement() ast.Statement {
 	p.skipSeparators()
 
 	var clauses []*ast.CaseClause
+	sawElse := false
 	for p.peek().Kind != token.EOF && !p.isEndSelect() {
 		if !p.matchKeyword("case") {
 			p.errorAt(p.peek(), diagPAR131, "expected Case or End Select")
@@ -31,8 +32,15 @@ func (p *Parser) parseSelectStatement() ast.Statement {
 		}
 		caseToken := p.tokens[p.current-1]
 		clause := &ast.CaseClause{}
+		if sawElse {
+			p.errorAt(caseToken, diagPAR138, "Case Else must be the final Case clause")
+		}
 		if p.matchKeyword("else") {
 			clause.IsElse = true
+			if sawElse {
+				p.errorAt(caseToken, diagPAR137, "Select Case may contain only one Case Else clause")
+			}
+			sawElse = true
 		} else {
 			clause.Tests = p.parseCaseTests()
 			if len(clause.Tests) == 0 {
