@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 // ErrHostArgumentTransactionIdempotencyUnsupported indicates that a caller
@@ -141,30 +142,90 @@ func callIdempotentCoordinatorBegin(
 	return coordinator.BeginHostArgumentTransaction(ctx, domain, locations, operationID, fingerprint)
 }
 
+// HostArgumentTransactionRejectedCleanupError reports that Begin returned a
+// transaction handle that GoVBA had to reject, but the first Close attempt
+// failed. It retains the exact handle so the caller can retry cleanup instead
+// of losing the remaining resource obligation with the rejected Begin result.
+//
+// RetryCleanup is safe for concurrent callers. The adapter's Close contract
+// must guarantee that a non-nil error leaves unreleased resources owned by the
+// handle and permits the same Close operation to be retried.
+type HostArgumentTransactionRejectedCleanupError struct {
+	mu          sync.Mutex
+	transaction HostArgumentTransaction
+	cause       error
+	closeErr    error
+}
+
+// Error describes both the rejected Begin response and its cleanup failure.
+func (e *HostArgumentTransactionRejectedCleanupError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	return errors.Join(e.cause, fmt.Errorf("close rejected idempotent transaction: %w", e.closeErr)).Error()
+}
+
+// Unwrap preserves errors.Is/errors.As for the original Begin/validation and
+// first cleanup errors.
+func (e *HostArgumentTransactionRejectedCleanupError) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
+	return []error{e.cause, e.closeErr}
+}
+
+// RetryCleanup retries Close on the retained rejected transaction. A nil
+// result means the cleanup obligation has been discharged. Once successful,
+// later calls are no-ops and never invoke Close again.
+func (e *HostArgumentTransactionRejectedCleanupError) RetryCleanup() error {
+	if e == nil {
+		return fmt.Errorf("%w: nil rejected cleanup error", ErrInvalidHostArgumentTransaction)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if isNilInterface(e.transaction) {
+		return nil
+	}
+	closeErr := closeHostArgumentTransaction(e.transaction)
+	if closeErr != nil {
+		e.closeErr = closeErr
+		return fmt.Errorf("retry rejected idempotent transaction cleanup: %w", closeErr)
+	}
+	e.transaction = nil
+	e.closeErr = nil
+	return nil
+}
+
 // A coordinator may return a partially initialized handle together with an
 // error, or an invalid handle/resolution pair. The caller owns that returned
-// handle and must close it before rejecting the response.
+// handle and must close it before rejecting the response. If Close fails, the
+// returned typed error retains the handle and exposes RetryCleanup.
 func closeRejectedIdempotentTransaction(tx HostArgumentTransaction, cause error) error {
 	if isNilInterface(tx) {
 		return cause
 	}
-	var closeErr error
-	func() {
-		defer func() {
-			if recovered := recover(); recovered != nil {
-				if panicErr, ok := recovered.(error); ok {
-					closeErr = fmt.Errorf("close rejected idempotent transaction panicked: %w", panicErr)
-				} else {
-					closeErr = fmt.Errorf("close rejected idempotent transaction panicked: %v", recovered)
-				}
-			}
-		}()
-		closeErr = tx.Close()
-	}()
-	if closeErr != nil {
-		closeErr = fmt.Errorf("close rejected idempotent transaction: %w", closeErr)
+	closeErr := closeHostArgumentTransaction(tx)
+	if closeErr == nil {
+		return cause
 	}
-	return errors.Join(cause, closeErr)
+	return &HostArgumentTransactionRejectedCleanupError{
+		transaction: tx,
+		cause:       cause,
+		closeErr:    closeErr,
+	}
+}
+
+func closeHostArgumentTransaction(tx HostArgumentTransaction) (closeErr error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if panicErr, ok := recovered.(error); ok {
+				closeErr = fmt.Errorf("Close panicked: %w", panicErr)
+			} else {
+				closeErr = fmt.Errorf("Close panicked: %v", recovered)
+			}
+		}
+	}()
+	return tx.Close()
 }
 
 func sampleIdempotentCoordinatorIdentity(coordinator HostArgumentTransactionCoordinator) (identity string, err error) {
