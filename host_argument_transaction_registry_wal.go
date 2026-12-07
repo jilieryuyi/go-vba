@@ -243,19 +243,40 @@ func (w *HostArgumentTransactionRegistryWAL) refreshFromDiskIfChanged() error {
 		sameHostArgumentTransactionWALSnapshotInfo(w.loadedSnapshotInfo, snapshotInfo) {
 		return nil
 	}
-	// A failed reload may have partially populated in-memory projections.
-	// Never let the previous disk fingerprint make that partial state look loaded.
-	w.loaded = false
-	if err := w.loadWALSnapshot(); err != nil {
+	// Recover into an isolated staging value. Snapshot loading and WAL replay
+	// mutate their receiver as they proceed; keeping those mutations off the
+	// live instance makes every failed recovery atomic from readers' point of
+	// view, even before the public caller poisons the handle.
+	staged := &HostArgumentTransactionRegistryWAL{
+		path: w.path,
+		file: w.file,
+		lock: w.lock,
+		currentRecords: make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord),
+	}
+	if err := staged.loadWALSnapshot(); err != nil {
 		return err
 	}
-	if err := w.replayAndRepairTail(); err != nil {
+	if err := staged.replayAndRepairTail(); err != nil {
 		return err
 	}
-	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
+	if _, err := staged.file.Seek(0, io.SeekEnd); err != nil {
 		return fmt.Errorf("govba: seek transaction WAL end: %w", err)
 	}
-	return w.rememberDiskState()
+	if err := staged.rememberDiskState(); err != nil {
+		return err
+	}
+
+	w.entries = staged.entries
+	w.currentRecords = staged.currentRecords
+	w.sequence = staged.sequence
+	w.snapshotV2 = staged.snapshotV2
+	w.snapshotV2Payload = staged.snapshotV2Payload
+	w.historyAvailable = staged.historyAvailable
+	w.loaded = staged.loaded
+	w.loadedWALSize = staged.loadedWALSize
+	w.loadedWALModTime = staged.loadedWALModTime
+	w.loadedSnapshotInfo = staged.loadedSnapshotInfo
+	return nil
 }
 
 func (w *HostArgumentTransactionRegistryWAL) rememberDiskState() error {
