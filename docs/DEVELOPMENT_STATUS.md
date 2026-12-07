@@ -14838,3 +14838,4 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - This is a regression-test expansion only; no Host AddRef/Release semantics were changed. Host object references in With receiver Variants remain borrowed according to the existing ownership contract.
 - Commit: `bcb34eaa` (test), `7cf260ab` (assert immutable AST sharing).
 - Verification: Go formatting/compilation/tests have not been executed in this environment; CI status must be checked separately.
+- Follow-up: the snapshot test also mutates the cloned GoSub program counter and verifies the source frame cursor is unchanged. Commit: `32289623`.
