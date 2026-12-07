@@ -93,3 +93,23 @@ func TestNativeAutomationEventSinkHandlerErrorAndPanicBecomeHRESULT(t *testing.T
 		})
 	}
 }
+
+func TestNativeAutomationEventSinkTemporaryReferenceSurvivesConcurrentClose(t *testing.T) {
+	calls := 0
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		calls++
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	pointer, err := sink.AddRefPointer()
+	if err != nil { t.Fatal(err) }
+	if err := sink.Close(); err != nil { t.Fatal(err) }
+	if nativeEventState(pointer) == nil { t.Fatal("temporary reference did not keep native sink alive") }
+	nullIID := nativeCOMGUID{}
+	if hr := nativeEventInvoke(pointer, 9, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, 0, 0); hr != nativeCOMSOK {
+		t.Fatalf("Invoke after initial Close HRESULT=%#x", hr)
+	}
+	if calls != 1 { t.Fatalf("handler calls=%d want=1", calls) }
+	sink.ReleasePointer(pointer)
+	if nativeEventState(pointer) != nil { t.Fatal("final temporary Release did not destroy native sink") }
+}
