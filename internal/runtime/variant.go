@@ -987,6 +987,12 @@ func (v *Variant) SetField(name string, value Variant) error {
 // reference remains queued on the slot for a later mutation or close to retry.
 // Nothing is a valid source; scalar and non-object values are rejected.
 func (v *Variant) SetObjectReference(source Variant) error {
+	return v.SetObjectReferenceAs(source, "")
+}
+
+// SetObjectReferenceAs applies VBA Set assignment with an optional declared
+// class or interface constraint. Validation occurs before ownership changes.
+func (v *Variant) SetObjectReferenceAs(source Variant, expectedType string) error {
 	if v == nil {
 		return fmt.Errorf("Set object reference: target is nil")
 	}
@@ -995,6 +1001,9 @@ func (v *Variant) SetObjectReference(source Variant) error {
 	}
 	if source.kind != NothingKind && source.kind != ObjectKind {
 		return conversionError(ErrNumberTypeMismatch, "Object required", ErrTypeMismatch)
+	}
+	if err := ValidateObjectAssignment(source, expectedType); err != nil {
+		return conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
 	}
 
 	state := v.cleanupState()
