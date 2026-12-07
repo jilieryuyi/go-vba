@@ -67,6 +67,12 @@ func (r HostArgumentTransactionOperationRequest) Begin(
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	// Avoid entering an adapter's transaction boundary when cancellation is
+	// already observable. The adapter must still honor cancellation that races
+	// with or follows this check.
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionBeginResult{}, err
+	}
 	result, err := callIdempotentCoordinatorBegin(
 		ctx, coordinator, r.DomainIdentity, append([]HostArgumentLocation(nil), r.Locations...),
 		r.OperationID, r.Fingerprint,
