@@ -105,6 +105,26 @@ type resumeExecutionState struct {
 // reference ownership. Object identity is preserved without AddRef/Release;
 // callers must keep the owning Environment/frame alive for the full lifetime
 // of any continuation that retains this stack.
+// insertContinuationBlock inserts a suspended nested statement tail as one
+// block in the owning procedure stream and shifts labels at or after the
+// insertion point. The continuation statements are copied so subsequent
+// recovery mutations cannot alias the suspended payload.
+func insertContinuationBlock(statements []ast.Statement, labels map[string]int, index int, continuation []ast.Statement) []ast.Statement {
+	if len(continuation) == 0 || index < 0 || index > len(statements) {
+		return statements
+	}
+	block := &ast.BlockStatement{Statements: cloneStatementSlice(continuation)}
+	statements = append(statements, nil)
+	copy(statements[index+1:], statements[index:len(statements)-1])
+	statements[index] = block
+	for label, pc := range labels {
+		if pc >= index {
+			labels[label] = pc + 1
+		}
+	}
+	return statements
+}
+
 func cloneWithReceiverStack(values []runtime.Variant) []runtime.Variant {
 	if len(values) == 0 {
 		return nil
@@ -5536,6 +5556,18 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		}
 		c.recordRuntimeErrorAt(err, line)
 		if c.resumeState.resumeNext {
+			if nestedContinuation != nil {
+				// Resume Next skips the failing nested statement, not the rest of
+				// the nested statement stream. Reinsert that tail into the owning
+				// procedure frame before advancing its program counter.
+				frame.goSubReturnStack = cloneGoSubReturnFrames(nestedContinuation.goSubFrames)
+				if len(nestedContinuation.remaining) > 0 {
+					insertAt := frame.pc + 1
+					frame.resumeState.withStack = cloneWithReceiverStack(nestedContinuation.withStack)
+					frame.resumeState.withCellStack = append([]*variable(nil), nestedContinuation.withCellStack...)
+					frame.statements = insertContinuationBlock(frame.statements, frame.labels, insertAt, nestedContinuation.remaining)
+				}
+			}
 			frame.pc++
 			continue
 		}
