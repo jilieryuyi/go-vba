@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 )
 
@@ -326,5 +327,49 @@ func TestHostArgumentTransactionOperationRequestBeginRetainsRejectedHandleForCle
 	}
 	if tx.closeCalls != 2 {
 		t.Fatalf("Close calls after discharged retry = %d, want 2", tx.closeCalls)
+	}
+}
+
+
+func TestHostArgumentTransactionRejectedCleanupRetrySerializesConcurrentCallers(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	closeErr := errors.New("temporary Close failure")
+	tx := &idempotentRequestTrackedTransaction{closeErrs: []error{closeErr, nil}}
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{
+			Transaction: tx,
+			Resolution: HostArgumentTransactionResolution{
+				State: HostArgumentTransactionResolutionCommitted,
+				OperationID: request.OperationID,
+				Fingerprint: request.Fingerprint,
+			},
+		},
+	}
+	_, err := request.Begin(context.Background(), coordinator)
+	var cleanupErr *HostArgumentTransactionRejectedCleanupError
+	if !errors.As(err, &cleanupErr) {
+		t.Fatalf("Begin error type = %T, want retryable cleanup error: %v", err, err)
+	}
+
+	const callers = 32
+	var wg sync.WaitGroup
+	errCh := make(chan error, callers)
+	wg.Add(callers)
+	for i := 0; i < callers; i++ {
+		go func() {
+			defer wg.Done()
+			errCh <- cleanupErr.RetryCleanup()
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for retryErr := range errCh {
+		if retryErr != nil {
+			t.Errorf("concurrent RetryCleanup() error = %v", retryErr)
+		}
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Close calls = %d, want initial failure plus exactly one successful retry", tx.closeCalls)
 	}
 }
