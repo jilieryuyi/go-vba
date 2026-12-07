@@ -1,12 +1,9 @@
 package govba
 
 import (
-	"bytes"
 	"encoding/binary"
-	"encoding/json"
 	"fmt"
 	"hash/crc32"
-	"io"
 	"reflect"
 )
 
@@ -53,14 +50,8 @@ func (w *HostArgumentTransactionRegistryWAL) replayCompactSnapshotTail() error {
 			return fmt.Errorf("%w: compact WAL checksum mismatch at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
 		}
 		var event hostArgumentTransactionRegistryWALEvent
-		decoder := json.NewDecoder(bytes.NewReader(payload))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&event); err != nil {
+		if err := decodeSingleWALSnapshotJSON(payload, &event); err != nil {
 			return fmt.Errorf("%w: decode compact WAL event at offset %d: %v", ErrHostArgumentTransactionWALCorrupt, offset, err)
-		}
-		var trailing any
-		if err := decoder.Decode(&trailing); err != io.EOF {
-			return fmt.Errorf("%w: trailing compact WAL event data at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
 		}
 		if event.Version != hostArgumentTransactionRegistryWALVersion {
 			return fmt.Errorf("%w: unexpected compact WAL event version at offset %d", ErrHostArgumentTransactionWALCorrupt, offset)
