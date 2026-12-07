@@ -99,3 +99,39 @@ func TestNativeAutomationSTAContainsTaskPanicAndContinues(t *testing.T) {
 		t.Fatalf("STA did not continue after panic: %v", err)
 	}
 }
+
+func TestNativeAutomationSTAWithDispatchReferenceAcquiresUsesAndReleasesOnApartment(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	defer apartment.Close()
+	pointer, keepAlive := newFakeNativeAutomationReferencePointer()
+	defer keepAlive()
+	originalRelease := nativeCOMReleaseCall
+	var acquireThread, useThread, releaseThread uint32
+	releaseCount := 0
+	nativeCOMReleaseCall = func(function, released uintptr) {
+		if released != pointer { t.Errorf("Release pointer = %#x, want %#x", released, pointer) }
+		id, _, _ := nativeCOMGetCurrentThreadID.Call()
+		releaseThread = uint32(id)
+		releaseCount++
+	}
+	defer func() { nativeCOMReleaseCall = originalRelease }()
+	err = apartment.WithDispatchReference(
+		func() (*NativeAutomationDispatchReference, error) {
+			id, _, _ := nativeCOMGetCurrentThreadID.Call()
+			acquireThread = uint32(id)
+			return AdoptNativeAutomationDispatchReference(pointer)
+		},
+		func(reference *NativeAutomationDispatchReference) error {
+			id, _, _ := nativeCOMGetCurrentThreadID.Call()
+			useThread = uint32(id)
+			if reference.Pointer() != pointer { return errors.New("unexpected IDispatch pointer") }
+			return nil
+		},
+	)
+	if err != nil { t.Fatal(err) }
+	if acquireThread != apartment.threadID || useThread != apartment.threadID || releaseThread != apartment.threadID {
+		t.Fatalf("thread IDs acquire=%d use=%d release=%d STA=%d", acquireThread, useThread, releaseThread, apartment.threadID)
+	}
+	if releaseCount != 1 { t.Fatalf("Release count = %d, want 1", releaseCount) }
+}
