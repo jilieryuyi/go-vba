@@ -1262,3 +1262,59 @@ func TestExecuteRSetUDTFixedLengthStringField(t *testing.T) {
 	value,err:=record.Field("Name");if err!=nil {t.Fatal(err)}
 	actual,err:=value.Text();if err!=nil||actual!="  abc" {t.Fatalf("record.Name=%q, %v; want %q",actual,err,"  abc")}
 }
+
+
+func TestSelectStatementEvaluatesSelectorOnceAndStopsAtFirstMatchingTest(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	selectorCalls := 0
+	testCalls := make([]int64, 0, 4)
+	if err := ctx.RegisterBuiltinFunction("SelectorValue", func([]runtime.Variant) (runtime.Variant, error) {
+		selectorCalls++
+		return runtime.Long(2), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterBuiltinFunction("CaseValue", func(arguments []runtime.Variant) (runtime.Variant, error) {
+		if len(arguments) != 1 {
+			t.Fatalf("CaseValue received %d arguments, want one", len(arguments))
+		}
+		value, err := arguments[0].Int64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		testCalls = append(testCalls, value)
+		return runtime.Long(value), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("result", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+
+	program := parseStatementsForContext(
+		"Select Case SelectorValue()\n" +
+			"Case CaseValue(1), CaseValue(2), CaseValue(3)\n" +
+			" result = 42\n" +
+			"Case CaseValue(4)\n" +
+			" result = 99\n" +
+			"Case Else\n" +
+			" result = -1\n" +
+			"End Select",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute Select Case: %v", err)
+	}
+	if selectorCalls != 1 {
+		t.Fatalf("selector evaluated %d times, want exactly once", selectorCalls)
+	}
+	if len(testCalls) != 2 || testCalls[0] != 1 || testCalls[1] != 2 {
+		t.Fatalf("evaluated Case tests = %v, want [1 2] only", testCalls)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := result.Int64(); valueErr != nil || got != 42 {
+		t.Fatalf("result = %v, %v; want 42", result, valueErr)
+	}
+}
