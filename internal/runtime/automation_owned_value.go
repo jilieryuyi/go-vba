@@ -403,6 +403,12 @@ func (err *AutomationAdoptionError) Error() string {
 	if err == nil {
 		return "<nil>"
 	}
+	if err.Cause == nil {
+		if err.Cleanup != nil {
+			return "Automation Variant adoption failed (rollback cleanup remains pending)"
+		}
+		return "Automation Variant adoption failed"
+	}
 	if err.Cleanup != nil {
 		return fmt.Sprintf("%v (adoption rollback cleanup remains pending)", err.Cause)
 	}
