@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — compensate the failing Automation ByRef target
+
+- Fixed `AutomationDispatchReferenceSet.WriteBack`: the binding whose host `Write` returns an error is now included in compensation before the call begins. This handles adapters that mutate caller storage and then report an error.
+- Compensation continues in reverse write order. Failed restores remain in the existing retry queue and are subject to the existing `DispatchReferenceLifecycle` guard during retry.
+- Added `TestAutomationDispatchReferenceSetCompensatesPartiallyFailedCurrentWrite`; updated compensation failure expectations to include the failing target's restoration attempt.
+- Commits: runtime fix `5fcc416e`; regression test `7f01a6d2`; compensation test expectations `70c3ece1`; devlog `1bb47adf`; README index `eae26d9e`.
+- No local gofmt, Go tests, race tests, vet, or Windows Automation tests were executed.
+- Next: audit compensation ordering and duplicate physical-location identity behavior in the runtime dispatch set, including alias bindings and retry de-duplication.
+
+---
+
 ## 2026-12-07 continuation — aliased Automation event write-back
 
 - Added tests for distinct DispatchReference wrappers that report the same stable physical-location identity.
