@@ -79,7 +79,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [SAFEARRAY reentrant cleanup fix](docs/DEVLOG_2026-12-07_SAFEARRAY_REENTRANT_CLOSE.md) | Native read pinning and deferred destruction across COM callbacks |
 | [SAFEARRAY reentrancy status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07_SAFEARRAY_REENTRANT_CLOSE.md) | Implementation and Windows validation status |
 | [SAFEARRAY reentrancy handoff](docs/SESSION_HANDOFF_2026-12-07_SAFEARRAY_REENTRANT_CLOSE.md) | Follow-up native VARIANT and ownership audit |
-| [SAFEARRAY copied interface lifetime](docs/DEVLOG_2026-12-07_SAFEARRAY_COPY_LIFETIME.md) | VT_DISPATCH and VT_UNKNOWN survive source array destruction |
+| [SAFEARRAY copied interface lifetime](docs/DEVLOG_2026-12-07_SAFEARRAY_COPY_LIFETIME.md) | VT_DISPATCH, VT_UNKNOWN, nested arrays, and deferred destroy retry |
 | [SAFEARRAY copy lifetime handoff](docs/SESSION_HANDOFF_2026-12-07_SAFEARRAY_COPY_LIFETIME.md) | VT_UNKNOWN, nested arrays, deferred destroy retry, and partial decode cleanup |
 | [Partial Automation clone rollback](docs/DEVLOG_2026-12-07_PARTIAL_AUTOMATION_CLONE_RETRY.md) | Retryable cleanup when Automation clone returns both a non-nil clone and an error |
 | [Partial Automation clone status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07_PARTIAL_AUTOMATION_CLONE.md) | Regression and outstanding validation status |
