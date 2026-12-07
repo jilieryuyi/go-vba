@@ -160,8 +160,12 @@ func TestMissingNextPreservesOuterLoop(t *testing.T) {
 	if !ok || len(outer.Body) != 1 {
 		t.Fatalf("outer statement = %#v", statements[0])
 	}
-	if _, ok := outer.Body[0].(*ast.ForStatement); !ok {
+	inner, ok := outer.Body[0].(*ast.ForStatement)
+	if !ok {
 		t.Fatalf("nested statement = %#v, want ForStatement", outer.Body[0])
+	}
+	if inner.GetSpan().End.Line != 3 || outer.GetSpan().End.Line != 4 {
+		t.Fatalf("recovered spans: For=%+v Do=%+v", inner.GetSpan(), outer.GetSpan())
 	}
 }
 
