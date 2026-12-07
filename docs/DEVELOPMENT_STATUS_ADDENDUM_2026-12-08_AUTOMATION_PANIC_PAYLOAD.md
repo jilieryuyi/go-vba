@@ -167,11 +167,14 @@ CI run `47910646958` failed for both Go 1.23 jobs with `runner_id=0` and empty s
 
 - [x] Added typed AutomationReferenceCallbackPanicError with operation context and original panic payload.
 - [x] Guarded AutomationReference.Read and AutomationReference.Write with completion-state detection, including panic(nil).
-- [x] Routed native ByRef initial snapshot reads, synchronization writes, and cleanup-time zeroing writes through the guarded boundary.
-- [x] Added cross-platform regression coverage for structured panic payloads, error unwrapping, and panic(nil).
+- [x] Routed ByRef reads during AutomationValue validation/conversion and native ByRef initial snapshot construction through the guarded read boundary.
+- [x] Routed native ByRef synchronization writes and cleanup-time zeroing writes through the guarded write boundary.
+- [x] Added cross-platform regression coverage for structured panic payloads, error unwrapping, panic(nil), and ByRef validation/conversion integration.
 - [ ] Execute formatting, focused/full tests, race detector, vet, and Windows native Automation tests on allocated runners.
 
 Implementation commit: d0e9302f4697b3576bd4093ca9ea302e0cc53a26.
 Windows bridge commit: cc7632015cc1d20950cec19a25479257985be0c1.
 Regression commits: 512237a9c61076be75763f0df6ff3237660c0be9, 24a1487ae4cd624cabe817635025d2148a3c189a.
 Documentation commit: c034880ac20b5d15a318e2442c2f129a302770da.
+
+Validation follow-up commits: `9dc0d94af7390494b9e3f5d6ecbbd5bf356de2ba`, `fc3c0e22e445bdb5e402994371e2bc6cebc26a23`.
