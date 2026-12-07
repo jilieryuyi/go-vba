@@ -15477,3 +15477,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: metadata reader `db29ec51`; ABI/lifecycle tests `c1f4a3a0`; devlog: `adb7054a`.
 - Still pending: FUNCDESC/ELEMDESC/PARAMDESCEX decoding and integration into the portable typelib importer.
 - Windows/amd64 execution remains unverified; no CI run was returned.
+
+- Follow-up source hygiene: corrected UTF-16 import and escaped newline artifacts in the new Windows reader/tests; see fixes `8e074eab` and `2fbc7632`. Windows compilation is still pending.
