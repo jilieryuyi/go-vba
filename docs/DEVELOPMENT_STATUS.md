@@ -1,7 +1,7 @@
 ## 2026-12-07 continuation — Windows COM MTA executor
 
 - Added Windows/amd64 `NativeAutomationMTA`: a dedicated goroutine locked to one OS thread, initialized with `CoInitializeEx(COINIT_MULTITHREADED)`, serial callback queue, inline reentrant dispatch, panic-to-error isolation, graceful queue drain, and same-thread `CoUninitialize`.
-- Added `WithResourceScope`, which creates and closes an `AutomationResourceScope` inside the MTA callback, ensuring registered cleanup runs on the executor thread. Callback and cleanup errors are joined. Added tests for same-thread cleanup and combined failures.
+- Added `WithResourceScope`, which creates and closes an `AutomationResourceScope` inside the MTA callback, ensuring registered cleanup runs on the executor thread. Callback errors, recovered panics, and cleanup errors are joined. Added tests for same-thread cleanup and combined failures. Added tests for same-thread cleanup and combined failures.
 - Added Windows tests for stable thread identity/reentrancy, queued task draining and post-close rejection, and panic isolation.
 - Contract limitation: this executor only provides an MTA-owned execution context. It does not marshal STA pointers, pump STA messages, automatically bind resource-scope cleanup, or own event sinks. COM references must be acquired and released in a permitted apartment context.
 - Commits: executor `a6d39630`; import cleanup `b7977399`; tests `c183d314`; devlog `0499bd75`; README index `c838f773`.
