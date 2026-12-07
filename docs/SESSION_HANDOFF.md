@@ -1,3 +1,14 @@
+## Latest continuation — reentrant cleanup status while a Release callback is active
+
+- Strengthened `TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner` in `internal/runtime/automation_owned_reference_cell_close_during_retry_test.go`.
+- While the newest pending owner's Release callback blocks, both callback re-entry and an external caller query `RetryCleanupStatus`. Both must return promptly with `(false, nil)`; neither may deadlock or claim completion.
+- The active drain must still consume the owner registered by concurrent Close, release exactly B → A → source, and finish with complete status and idempotent Close.
+- Commits: `ecf80b04`, `642974da`, `39fed993`; devlog: `docs/DEVLOG_2026-12-08_REENTRANT_CLEANUP_STATUS.md`.
+- Verification is unexecuted. Do not claim tests, race, vet, or Windows builds pass.
+- Next: cover two simultaneous RetryCleanup callers during a blocked Release and reentrant registration of another pending owner after Close.
+
+---
+
 ## Latest continuation — aliased IUnknown ByRef cleanup retry
 
 - Added `TestBuildNativeDISPPARAMSUnknownAliasRetriesPendingReleaseAfterWritebackFailure` in `internal/runtime/automation_dispatch_windows_test.go`.
