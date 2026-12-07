@@ -1254,3 +1254,42 @@ func TestNativeAutomationEventExceptionInfoRollsBackAtEveryBSTRAllocationBoundar
 		})
 	}
 }
+
+func TestNativeAutomationEventByRefVariantClearPanicPreservesCallerAndCleansReplacement(t *testing.T) {
+	var caller nativeVARIANTARGLayout
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "before"}, &caller); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
+		}
+	}()
+
+	reference, err := newNativeAutomationEventByRefReference(uintptr(unsafe.Pointer(&caller)), AutomationVTVariant)
+	if err != nil { t.Fatal(err) }
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	calls := 0
+	cause := errors.New("injected event ByRef VariantClear panic")
+	variantClearCall = func(pointer uintptr) uintptr {
+		calls++
+		if calls == 1 { panic(cause) }
+		return original(pointer)
+	}
+	err = reference.Write(Long(1234))
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) { t.Fatalf("Write error %T %v; want callback panic error", err, err) }
+	if !errors.Is(err, cause) { t.Fatalf("Write error %v does not unwrap panic cause", err) }
+	if AutomationVARTYPE(caller.vt) != AutomationVTBSTR {
+		t.Fatalf("caller VARIANT changed after failed clear: VARTYPE=%#x", caller.vt)
+	}
+	variantClearCall = original
+	if err := reference.Write(Long(1234)); err != nil { t.Fatalf("Write retry: %v", err) }
+	if AutomationVARTYPE(caller.vt) != AutomationVTI4 {
+		t.Fatalf("caller VARIANT VARTYPE=%#x, want VT_I4", caller.vt)
+	}
+	if got := int32(binary.LittleEndian.Uint32(caller.unionBytes()[:4])); got != 1234 {
+		t.Fatalf("caller LONG=%d, want 1234", got)
+	}
+}
