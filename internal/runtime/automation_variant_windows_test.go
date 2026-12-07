@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"errors"
 	"encoding/binary"
 	"math"
 	"math/big"
@@ -856,5 +857,79 @@ func TestNativeAutomationVariantArgBufferClearSerializesWithScopeClose(t *testin
 	clearCallsMu.Unlock()
 	if gotCalls != 1 {
 		t.Fatalf("VariantClear repeated after completion: calls=%d", gotCalls)
+	}
+}
+
+
+func TestNativeAutomationVariantArgBufferContinuesAfterVariantClearPanicAndRetries(t *testing.T) {
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	buffer := &NativeAutomationVariantArgBuffer{
+		layouts:            make([]nativeVARIANTARGLayout, 3),
+		elementInitialized: []bool{true, true, true},
+		initialized:        true,
+	}
+	base := uintptr(unsafe.Pointer(&buffer.layouts[0]))
+	var offsets []uintptr
+	panicked := false
+	variantClearCall = func(pointer uintptr) uintptr {
+		offset := pointer - base
+		offsets = append(offsets, offset)
+		if offset == NativeAutomationVariantArgSize() && !panicked {
+			panicked = true
+			panic(errors.New("injected VariantClear panic"))
+		}
+		return 0
+	}
+
+	err := buffer.Clear()
+	var panicErr *NativeAutomationCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("Clear error = %v, want NativeAutomationCallbackPanicError", err)
+	}
+	if want := []bool{false, true, false}; !reflect.DeepEqual(buffer.elementInitialized, want) {
+		t.Fatalf("initialized elements after panic = %v, want %v", buffer.elementInitialized, want)
+	}
+	if !buffer.initialized {
+		t.Fatal("buffer marked cleared despite one panicking element")
+	}
+	if err := buffer.Clear(); err != nil {
+		t.Fatalf("retry Clear: %v", err)
+	}
+	if buffer.initialized {
+		t.Fatal("buffer remains initialized after successful retry")
+	}
+	wantOffsets := []uintptr{2 * NativeAutomationVariantArgSize(), NativeAutomationVariantArgSize(), 0, NativeAutomationVariantArgSize()}
+	if !reflect.DeepEqual(offsets, wantOffsets) {
+		t.Fatalf("VariantClear offsets = %v, want %v", offsets, wantOffsets)
+	}
+}
+
+func TestNativeAutomationVariantArgClearRetainsPanicForRetry(t *testing.T) {
+	original := variantClearCall
+	defer func() { variantClearCall = original }()
+	variant := &NativeAutomationVariantArg{initialized: true}
+	calls := 0
+	variantClearCall = func(pointer uintptr) uintptr {
+		if pointer != uintptr(unsafe.Pointer(&variant.layout)) {
+			t.Fatalf("VariantClear pointer = %#x, want %#x", pointer, uintptr(unsafe.Pointer(&variant.layout)))
+		}
+		calls++
+		if calls == 1 {
+			panic("injected single VariantClear panic")
+		}
+		return 0
+	}
+	if err := variant.Clear(); err == nil {
+		t.Fatal("first Clear succeeded despite injected panic")
+	}
+	if !variant.initialized {
+		t.Fatal("variant lost cleanup obligation after panic")
+	}
+	if err := variant.Clear(); err != nil {
+		t.Fatalf("retry Clear: %v", err)
+	}
+	if variant.initialized || calls != 2 {
+		t.Fatalf("initialized = %v, calls = %d; want false and 2", variant.initialized, calls)
 	}
 }
