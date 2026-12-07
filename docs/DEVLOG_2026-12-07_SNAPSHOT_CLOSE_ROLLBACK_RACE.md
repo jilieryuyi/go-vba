@@ -66,3 +66,10 @@ Extended regression in `internal/interpreter/class_instance_reference_lease_conc
 ### Disposal state synchronization follow-up
 
 The instance-wide disposal guard also requires the completion flag to share the same synchronization domain: `finishDispose` now publishes `disposed` under `referenceMu`, and `dispose` reads it under that mutex. This keeps `RetainObjectReference`'s disposed/disposal checks synchronized with teardown completion. Commit: `34884926491c09c260768445efd5c69ad5cc89a8`.
+
+
+## Concurrent class event subscription lifecycle — 2026-12-07
+
+Protected `classInstance.listeners` and `nextListener` with a dedicated `eventMu`. Subscribe/unsubscribe now mutate under the write lock; unsubscribe is independently serialized and idempotent. `RaiseEvent` obtains a registration-ordered handler snapshot under the read lock and invokes callbacks after releasing it, preserving the existing rule that callback subscription changes affect the next dispatch. Teardown marks the event source closed before detaching subscriptions and rejects late host subscriptions with `ErrObjectDisposed`. Added `internal/interpreter/class_event_subscription_concurrency_test.go` to race subscription/unsubscription against handler snapshots and verify late registration rejection.
+
+Commits: `9a188b7cd1029a38dd4e848c9e8d66a0d064b189`, `8748fb45099689173bc7752ddf0aed8c806d3e88`, `7fb8bca560c2d55707244e83425cc5976962aeba`, `3b0dea8eda0310efe7c9baed1fdb144994608abb`, `d8e9873c94db9be22d457d4ae8345ef3f8b08375`, `1cfaa628ffe74f65c65cf385548eff9b2725039c`, `2a2e8f1eac98665e5e97e84ec496dfbefc960ffc`, `25a819ca45db7f29b8b6227c47a71d01224417c1`. CI/test execution not verified; no passing test claim is made.
