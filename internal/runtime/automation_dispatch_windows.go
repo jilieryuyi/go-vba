@@ -396,16 +396,18 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		if err := tx.Commit(); err != nil {
 			var cleanupErr *AutomationOwnedReferenceCommitCleanupError
 			if errors.As(err, &cleanupErr) {
-				// Commit's typed cleanup error guarantees publication already
-				// happened. Remember that fact and retain the transaction so a
-				// later SyncByReferences call can retry cleanup without publishing
-				// the same values a second time.
-				value.pendingByRefTransaction = tx
+				// This typed outcome guarantees publication already happened.
+				// Remember that fact so retries never publish these owners twice.
 				for _, reference := range arguments {
 					if reference.ownedCell == nil { continue }
 					if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
 				}
 			}
+			// Commit also closes a transaction on version conflict. Retain it
+			// for cleanup retries and discard the active handle so a later Sync
+			// can create a fresh snapshot and retry the still-pending writeback.
+			value.pendingByRefTransaction = tx
+			value.ownedByRefTransaction = nil
 			return fmt.Errorf("commit ByRef result batch: %w", err)
 		}
 		value.ownedByRefTransaction = nil
@@ -452,6 +454,10 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 			return errors.Join(fmt.Errorf("stage ordinary ByRef result batch: %w", err), tx.Rollback())
 		}
 		if err := tx.Commit(); err != nil {
+			// Commit closes the ordinary transaction on a version conflict.
+			// Drop the unusable handle: pending decoded values remain attached
+			// to their ByRef arguments and the next Sync can take a fresh snapshot.
+			value.ordinaryByRefTransaction = nil
 			return fmt.Errorf("commit ordinary ByRef result batch: %w", err)
 		}
 		value.ordinaryByRefTransaction = nil
