@@ -36,7 +36,7 @@ func (reference *beginMultiSnapshotReleasePanicReference) CloneAutomationObjectR
 
 func (reference *beginMultiSnapshotReleasePanicReference) Close() error {
     if reference.releasePanic != nil {
-        *reference.releaseCalls++
+        (*reference.releaseCalls)++
         *reference.events = append(*reference.events, reference.label)
         if *reference.releaseCalls == 1 {
             panic(reference.releasePanic)
