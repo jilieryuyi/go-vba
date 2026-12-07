@@ -59,3 +59,10 @@ The code and regression tests are committed. This environment did not execute go
 - Added an end-to-end procedure invocation test where a ByVal object's Release callback panics with nil while the procedure is already unwinding an unrelated Host panic.
 - The test asserts that the original procedure panic remains the propagated value, the failed activation Environment is retained in `pendingFrameCleanup`, call/execute depths and the caller's call stack are restored, and a later EvaluationContext.Close retries the exact activation cleanup before releasing the caller's source slot.
 - This exercises the full ownership path rather than only testing the shared AddRef/Release boundary in isolation.
+
+## panic(nil) at the full procedure-activation boundary
+
+- Added `TestProcedureFramePanicNilReleaseIsRetriedByContextClose` to `internal/interpreter/procedure_frame_panic_cleanup_retry_test.go`.
+- The procedure body first propagates an unrelated Host panic; during activation unwind, the ByVal object's first Release panics with nil.
+- The regression asserts that the original Host panic remains observable, the activation Environment is retained for retry, interpreter call/execute state is restored, and a later context Close retries activation cleanup before releasing the caller-owned reference.
+- The test checks the full three-attempt ownership sequence: failed activation Release, successful activation retry, successful caller-slot Release.
