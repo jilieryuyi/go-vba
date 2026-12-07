@@ -43,10 +43,10 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 	return nil
 }
 
-func retryHostLeaseCleanup(release func() error) (err error) {
+func retryContextCleanup(release func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("Host lease cleanup panicked: %v", recovered)
+			err = fmt.Errorf("context cleanup callback panicked: %v", recovered)
 		}
 	}()
 	return release()
@@ -102,7 +102,7 @@ func (c *EvaluationContext) Close() error {
 		if release == nil {
 			continue
 		}
-		if err := retryHostLeaseCleanup(release); err != nil {
+		if err := retryContextCleanup(release); err != nil {
 			pendingHostLeases = append(pendingHostLeases, release)
 			result = errors.Join(result, fmt.Errorf("retry Host ByRef lease cleanup: %w", err))
 		}
