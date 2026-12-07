@@ -1060,3 +1060,50 @@ func TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork(t *testi
 	if err := tx.Rollback(); err != nil { t.Fatalf("Rollback: %v", err) }
 	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceCellRetryCleanupCanReenterSameCell(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/cell/retry-reentrant", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+
+	callbackDone := make(chan struct{})
+	var nestedErr error
+	scope := &AutomationResourceScope{}
+	resource, err := scope.Own(func() error {
+		nestedErr = cell.RetryCleanup()
+		close(callbackDone)
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	owner := &AutomationOwnedValue{
+		value: AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)},
+		cleanup: scope,
+		resources: []*AutomationResource{resource},
+	}
+	cell.mu.Lock()
+	cell.pending = append(cell.pending, owner)
+	cell.mu.Unlock()
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- cell.RetryCleanup() }()
+	select {
+	case <-callbackDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Release callback deadlocked while re-entering cell RetryCleanup")
+	}
+	select {
+	case retryErr := <-retryDone:
+		if retryErr != nil { t.Fatalf("outer RetryCleanup: %v", retryErr) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("outer RetryCleanup did not finish after reentrant callback returned")
+	}
+	if nestedErr != nil { t.Fatalf("reentrant RetryCleanup: %v", nestedErr) }
+	cell.mu.Lock()
+	pending := len(cell.pending)
+	cell.mu.Unlock()
+	if pending != 0 { t.Fatalf("pending owners after cleanup = %d, want 0", pending) }
+	if !resource.isDone() { t.Fatal("resource was not discharged") }
+	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
+}
