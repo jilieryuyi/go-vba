@@ -42,3 +42,9 @@ Follow-up commits:
 - Panic recovery regression: `f389b30e3e7bbe6336f717d62a1021a04ff895b9`
 - Remove redundant mutable state: `6aa05e58d82f293050c671ca647bc1b19193351b`
 - Normalize test imports: `a7a7b1c8827f0349bbbe263c97eee4a611126d13`
+
+## CI observation for follow-up hardening
+
+- Push workflow run `47724224011` was created for commit `52edf9ab08eff6603907cf719aef091a2c9ff797` and completed with failure in both the Go 1.23 test job and Windows native Automation job.
+- GitHub's job-log download returned 404 (BlobNotFound), and the job-step endpoint returned no step details. The failure cause is therefore unavailable from the current GitHub responses; it is not safe to attribute the failure to these changes or to infrastructure.
+- Local `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` were not run in this session. Treat validation as unresolved until logs or a successful local/CI run are available.
