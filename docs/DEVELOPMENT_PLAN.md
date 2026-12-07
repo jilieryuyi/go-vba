@@ -4901,3 +4901,10 @@ Acceptance: every disposal entry point observes one instance-wide teardown guard
 - [ ] Execute focused Interpreter tests, full Go 1.23 suite, race detector, vet, and Windows native Automation validation on runners that actually execute steps.
 
 Acceptance: concurrent subscription changes cannot race with listener snapshots; callbacks execute without holding the listener lock; teardown rejects late subscriptions and does not mutate a nil listener map.
+
+
+## 2026-12-07 continuation — Disposal-state synchronization closure
+
+- [x] Route disposed-state reads through the instance reference mutex, including event callbacks and RaiseEvent dispatch checks.
+- [x] Protect the standalone finishDispose guard with the same synchronization domain used by dispose.
+- [ ] Run the concurrent event and class disposal tests under the race detector once CI runners are available.
