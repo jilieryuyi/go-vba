@@ -21,7 +21,7 @@ This differed from the explicit Automation owner and clone rollback paths, which
 
 ## Verification
 
-Production commit: `e7e4d3fbaf5b780d369e67e99b1a4840381a098e`.
+Production commits: `e7e4d3fbaf5b780d369e67e99b1a4840381a098e` (scope-based teardown) and `7d3c7ba93467ceffd4e2ba6817054f77827da42b` (remove superseded direct-release walker).
 
 Test commit: `b02bd65414be96d453922fc8a78d906ed5f2b6af`.
 
