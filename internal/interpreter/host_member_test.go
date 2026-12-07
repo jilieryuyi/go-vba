@@ -2037,3 +2037,79 @@ func TestExternalHRESULTErrorMapsIntoVBAHandler(t *testing.T) {
 		got, valueErr := value.Text(); if valueErr != nil || got != want { t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want) }
 	}
 }
+
+
+type failingAutomationHostObject struct {
+	testHostObject
+}
+
+func (o *failingAutomationHostObject) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Fail") {
+		return runtime.Variant{}, fmt.Errorf("unsupported host invocation %s", name)
+	}
+	cause := errors.New("native Automation type mismatch")
+	hresult := runtime.NewHRESULTError(int32(-2147352571), cause) // DISP_E_TYPEMISMATCH
+	return runtime.Variant{}, runtime.NewHostError(
+		0,
+		"",
+		"Office.Range.Value",
+		"office-help.chm",
+		1305,
+		hresult,
+	)
+}
+
+func TestOnErrorResumeNextMapsHostAutomationFailureIntoErrObject(t *testing.T) {
+	host := &failingAutomationHostObject{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"obj": runtime.ObjectValue(host),
+		"ignored": runtime.Empty(),
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"capturedSource": runtime.String(""),
+		"capturedHelpFile": runtime.String(""),
+		"capturedHelpContext": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	source := "On Error Resume Next\n" +
+		"ignored = obj.Fail()\n" +
+		"capturedNumber = Err.Number\n" +
+		"capturedDescription = Err.Description\n" +
+		"capturedSource = Err.Source\n" +
+		"capturedHelpFile = Err.HelpFile\n" +
+		"capturedHelpContext = Err.HelpContext"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("Execute with Resume Next: %v", err)
+	}
+	assertLong := func(name string, want int64) {
+		t.Helper()
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != want {
+			t.Errorf("%s = %v (%v), want %d", name, value, err, want)
+		}
+	}
+	assertText := func(name, want string) {
+		t.Helper()
+		value, err := ctx.Variables.Get(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		got, err := value.Text()
+		if err != nil || got != want {
+			t.Errorf("%s = %q (%v), want %q", name, got, err, want)
+		}
+	}
+	assertLong("capturedNumber", 13)
+	assertText("capturedDescription", "Type mismatch")
+	assertText("capturedSource", "Office.Range.Value")
+	assertText("capturedHelpFile", "office-help.chm")
+	assertLong("capturedHelpContext", 1305)
+}
