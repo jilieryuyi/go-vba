@@ -15806,3 +15806,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added portable tests for metadata round-trip, raw `puArgErr` inspection through wrapping, HRESULT discoverability, and SCODE-over-WCode precedence.
 - Commits: exception model `62395ba6`, native metadata type alignment `cee99354`, mapping tests `cc401c7b`, WCode precedence `d08ed1a2`, precedence assertion `d137e54c`.
 - Test execution is not yet verified; CI has not supplied a runner result with executed steps.
+
+
+## 2026-12-08 continuation — Two-phase ByRef caller publication
+
+- Changed `AutomationDispatchReferenceSet.WriteBack` to prepare all final cell values and convert them to Variants before setting the set closed or invoking external caller-storage callbacks.
+- A cell read or conversion failure now returns during preparation: no caller variables have been modified, no compensation is needed, and the set remains open for retry. Once publication starts, the existing lifecycle revalidation and reverse-order compensation behavior remains in force.
+- Added `TestAutomationDispatchReferenceSetStagesAllValuesBeforeCallerWriteback`, which forces the later binding's cell read to fail, asserts both caller write counts remain zero and the set remains bound/open, then restores the cell and verifies a successful retry publishes each value once.
+- Commits: implementation `1a77904c`, regression test `0bb66b51`.
+- Test execution is not verified; no allocated CI runner result is available.
