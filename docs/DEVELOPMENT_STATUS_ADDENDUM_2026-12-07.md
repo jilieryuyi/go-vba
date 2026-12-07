@@ -306,3 +306,7 @@ The earlier workflow run (run 13678) had both jobs fail before any runner was as
 Added nativeEventAcquireState, which atomically looks up a registered event sink and increments its COM reference count under the registry lock. IDispatch::Invoke and GetIDsOfNames now hold this temporary reference for the full duration of their native entry-point work and release it on every return path. This prevents a concurrent final Release/owner Close from unregistering and freeing the native COM allocation while a callback is still executing.
 
 Added TestNativeAutomationEventSinkInvokePinsSinkUntilHandlerReturns. The test blocks inside the event handler, closes the owning Go sink concurrently, verifies the temporary callback reference keeps the sink registered, then unblocks the handler and verifies the final temporary release removes the sink. Windows execution remains subject to the current Actions runner-allocation issue; no passing test result is claimed.
+
+### Event sink Advise argument validation — 2026-12-07
+
+Hardened both STA and MTA `AdviseEventSink` entry points. They now reject a nil apartment and nil `IConnectionPoint` before dereferencing the point's outgoing IID or attempting to pin the sink. Added `TestNativeAutomationAdviseEventSinkRejectsNilArguments` to cover nil STA/MTA receivers and nil connection-point arguments. This closes a public-API panic path and makes invalid lifecycle inputs return ordinary errors consistently.
