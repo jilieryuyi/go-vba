@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — pending IUnknown Release retry
+
+- [x] Add regression for pending VT_UNKNOWN wrapper Release failure during ByRef Close.
+- [x] Assert pending ownership and native allocation survive failure and are cleared after scope retry.
+- [ ] Confirm callback ordering/count and test behavior on Windows/amd64.
+- [ ] Run focused/full tests, race detector, and vet.
+- Test commit: `7e6d249f`; devlog: `docs/DEVLOG_2026-12-08_BYREF_UNKNOWN_RELEASE_RETRY.md`.
+- Verification pending; no test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — IUnknown ByRef pending cleanup
 
 - [x] Add regression for VT_UNKNOWN ByRef pending wrapper cleanup after caller writeback failure.
