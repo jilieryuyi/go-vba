@@ -5267,3 +5267,12 @@ Acceptance: no provider-supplied Release callback in the clone traversal's inval
 - [x] Isolate host-provided type/interface callbacks from panics and report type mismatch without acquiring references.
 - [x] Add regression tests for matching classes, implemented interfaces, Nothing, incompatible objects, and callback panic.
 - [ ] Run Linux formatting/tests/race/vet and Windows Automation tests through GitHub Actions.
+
+
+## 2026-12-08 continuation — StageBatch clone rollback panic payload assertions
+
+- [x] Preserve the original cleanup panic payload in the StageBatch clone rollback regression and assert it through both `errors.Is` and `AutomationResourceCleanupPanicError.Value`.
+- [x] Assert lifecycle status before and after retry so cleanup completion is distinguished from transaction terminality.
+- [ ] Run the focused regression, full Go suite, race detector, vet, and Windows Automation tests on an allocated runner.
+
+Acceptance: the test proves typed panic-payload preservation, retryability, and lifecycle semantics without treating an open transaction as terminal.
