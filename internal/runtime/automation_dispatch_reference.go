@@ -135,10 +135,14 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		if err != nil {
 			return s.compensate(written, fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 		}
+		// A host Write may mutate caller storage before reporting an error.
+		// Include the current binding in compensation before invoking Write so
+		// the failure path restores both prior writes and this possibly-partial
+		// write in reverse order.
+		written = append(written, binding)
 		if err := binding.Reference.Write(converted); err != nil {
 			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 		}
-		written = append(written, binding)
 	}
 	return nil
 }
