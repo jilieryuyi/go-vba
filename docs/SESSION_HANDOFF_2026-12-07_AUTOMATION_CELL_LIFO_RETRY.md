@@ -128,3 +128,10 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - Source fix commit: `a536e641`; regression commits: `748b26cb`, `7ac2cee6`, `f96919c9`.
 - Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_SNAPSHOT_CLOSE_RACE.md`.
 - Test execution remains pending runner-backed CI.
+
+## Latest late pinned-snapshot cleanup fix
+
+- Fixed a second late-cleanup path in transaction Begin: `retainPendingOwner` now deduplicates and immediately invokes `RetryCleanup` when the source cell is already closed. Begin's pin/snapshot/adoption failure paths now preserve any retry error in their returned error.
+- Regression: `internal/runtime/automation_owned_reference_late_pinned_cleanup_test.go`.
+- Source commits: `21eaf124`, `c1c14a0a`; regression: `bb311b95`; devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_LATE_PINNED_CLEANUP.md`.
+- Runner-backed test execution remains pending.
