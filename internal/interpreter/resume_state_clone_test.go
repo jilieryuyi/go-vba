@@ -179,3 +179,17 @@ func TestResumeContinuationErrorCloneOwnsRecoverySnapshots(t *testing.T) {
 		t.Fatal("continuation clone lost its wrapped cause")
 	}
 }
+
+
+func TestResumeContinuationErrorNilReceiverIsSafe(t *testing.T) {
+	var continuation *resumeContinuationError
+	if continuation.clone() != nil {
+		t.Fatal("nil continuation clone must remain nil")
+	}
+	if got := continuation.Error(); got != "VBA nested execution continuation" {
+		t.Fatalf("nil continuation error = %q", got)
+	}
+	if continuation.Unwrap() != nil {
+		t.Fatal("nil continuation must not unwrap to an error")
+	}
+}
