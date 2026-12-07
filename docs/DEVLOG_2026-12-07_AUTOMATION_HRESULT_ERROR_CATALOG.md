@@ -33,3 +33,8 @@ Commit: `84c22c53191572b0e4d588fdec07b2b2ce99cf09`.
 ## CI result for interpreter-boundary tests
 
 GitHub Actions run `47783860589` (#13254) concluded `failure` in both Go Test and Windows native Automation jobs. The jobs API returned `steps: null` and no usable logs, so the failure cause is unknown and cannot be attributed to these new tests. A failed-job rerun request was accepted: `{"success":true}`; this is not evidence of a passing rerun. No local Go test/race run was performed.
+
+## End-to-end Resume Next host failure test
+
+Added `TestOnErrorResumeNextMapsHostAutomationFailureIntoErrObject` to `internal/interpreter/host_member_test.go`. A test host object's `Fail` member returns a HostError carrying `DISP_E_TYPEMISMATCH`; VBA code invokes it under `On Error Resume Next` and then reads `Err.Number`, `Err.Description`, `Err.Source`, `Err.HelpFile`, and `Err.HelpContext`. The assertions require error 13 / Type mismatch and preservation of all host metadata. This exercises the actual statement execution and Err-object path, rather than only calling the mapping helper. Commit: `1302f43fb2771b2f0b24c5dcb117dfd7e8313f22`.
+
