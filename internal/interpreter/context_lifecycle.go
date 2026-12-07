@@ -76,6 +76,12 @@ func drainContextCleanupBatch[T any](pending []T, cleanup func(T) error) (remain
 	return remaining, result
 }
 
+// prependContextCleanupRetries keeps older failed obligations ahead of work
+// registered by cleanup callbacks while the detached batch was running.
+func prependContextCleanupRetries[T any](remaining, newlyRegistered []T) []T {
+	return append(remaining, newlyRegistered...)
+}
+
 // registerClassInstance records an instance as owned by this context.
 func (c *EvaluationContext) registerClassInstance(instance *classInstance) {
 	if c == nil || instance == nil {
@@ -136,7 +142,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingHostLeaseCleanup = append(remainingHostLeases, c.pendingHostLeaseCleanup...)
+	c.pendingHostLeaseCleanup = prependContextCleanupRetries(remainingHostLeases, c.pendingHostLeaseCleanup)
 	result = errors.Join(result, cleanupErr)
 
 	// Host enumerators may own cursors or adapter resources. Their cleanup is
@@ -152,7 +158,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingEnumeratorCleanup = append(remainingEnumerators, c.pendingEnumeratorCleanup...)
+	c.pendingEnumeratorCleanup = prependContextCleanupRetries(remainingEnumerators, c.pendingEnumeratorCleanup)
 	result = errors.Join(result, cleanupErr)
 
 	// Rejected idempotent Begin handles own adapter-side resources even though
@@ -169,7 +175,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingTransactionCleanup = append(remainingTransactions, c.pendingTransactionCleanup...)
+	c.pendingTransactionCleanup = prependContextCleanupRetries(remainingTransactions, c.pendingTransactionCleanup)
 	result = errors.Join(result, cleanupErr)
 
 	// Snapshot the registry before invoking user code. Class_Terminate may
@@ -207,7 +213,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingCloneCleanup = append(remainingClones, c.pendingCloneCleanup...)
+	c.pendingCloneCleanup = prependContextCleanupRetries(remainingClones, c.pendingCloneCleanup)
 	result = errors.Join(result, cleanupErr)
 
 	// Host member argument/result temporaries are normally released at the
@@ -221,7 +227,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingVariantCleanup = append(remainingVariants, c.pendingVariantCleanup...)
+	c.pendingVariantCleanup = prependContextCleanupRetries(remainingVariants, c.pendingVariantCleanup)
 	result = errors.Join(result, cleanupErr)
 
 	// Procedure activations normally close during invocation unwind. If a
@@ -238,7 +244,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingFrameCleanup = append(remainingFrames, c.pendingFrameCleanup...)
+	c.pendingFrameCleanup = prependContextCleanupRetries(remainingFrames, c.pendingFrameCleanup)
 	result = errors.Join(result, cleanupErr)
 
 	// Pending procedure activations are closed before persistent l-value
@@ -252,7 +258,7 @@ func (c *EvaluationContext) Close() error {
 		}
 		return nil
 	})
-	c.pendingLValueCleanup = append(remainingLValues, c.pendingLValueCleanup...)
+	c.pendingLValueCleanup = prependContextCleanupRetries(remainingLValues, c.pendingLValueCleanup)
 	result = errors.Join(result, cleanupErr)
 
 	// The module reset helper already implements retry-safe Static cleanup.
