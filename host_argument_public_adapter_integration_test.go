@@ -148,6 +148,14 @@ End Sub`); err != nil { t.Fatal(err) }
 	if len(operation.Fingerprint) != 64 {
 		t.Fatalf("fingerprint = %q, want 64 hex characters", operation.Fingerprint)
 	}
+	expectedFingerprint, err := govba.ComputeHostArgumentInvocationFingerprint(
+		coordinator.Identity(), "document-1", "RecoverablePublic", "AddOne",
+		[]govba.HostArgumentLocation{location}, metadata,
+	)
+	if err != nil { t.Fatalf("compute public invocation fingerprint: %v", err) }
+	if operation.Fingerprint != expectedFingerprint {
+		t.Fatalf("adapter fingerprint = %q, public recovery fingerprint = %q", operation.Fingerprint, expectedFingerprint)
+	}
 	if string(operation.Metadata) != string(metadata) {
 		t.Fatalf("metadata = %q, want %q", operation.Metadata, metadata)
 	}
