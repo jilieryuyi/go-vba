@@ -117,7 +117,7 @@ func (c *EvaluationContext) Close() error {
 		if cleanup == nil {
 			continue
 		}
-		if err := retryHostLeaseCleanup(cleanup); err != nil {
+		if err := retryContextCleanup(cleanup); err != nil {
 			pendingTransactions = append(pendingTransactions, cleanup)
 			result = errors.Join(result, fmt.Errorf("retry rejected Host transaction cleanup: %w", err))
 		}
