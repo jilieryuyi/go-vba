@@ -139,6 +139,12 @@ func TestParseNestedForLoopsWithCommaSeparatedNextCounters(t *testing.T) {
 	if !ok || inner.Variable != "j" || len(inner.Body) != 1 {
 		t.Fatalf("unexpected inner loop: %#v", outer.Body[0])
 	}
+	if inner.GetSpan().End.Column != 11 {
+		t.Errorf("inner loop ends at column %d, want 11 (after Next j, excluding outer counter)", inner.GetSpan().End.Column)
+	}
+	if outer.GetSpan().End.Column != 14 {
+		t.Errorf("outer loop ends at column %d, want 14 (after Next i)", outer.GetSpan().End.Column)
+	}
 }
 
 func TestMultiCounterNextClosesAllNestedLoopsBeforeFollowingStatement(t *testing.T) {
