@@ -120,3 +120,11 @@ Not verified. Actions run `47777263769` failed both Go 1.23 and Windows native A
 - The test closes every read snapshot and verifies the final value/version pair.
 - Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_READ_WRITE_COHERENCE.md`.
 - Test execution remains unverified until CI obtains a runner and executes Go steps.
+
+## Latest snapshot cleanup/Close race fix
+
+- Fixed `AutomationOwnedReferenceCell.closeSnapshot`: when a snapshot Release fails after the cell has closed, the failed owner (or fallback cleanup scope) is retained and an immediate serialized `RetryCleanup` is triggered. This prevents late snapshot cleanup from remaining stranded after Close's final drain.
+- Regression: `internal/runtime/automation_owned_reference_snapshot_close_race_test.go`.
+- Source fix commit: `a536e641`; regression commits: `748b26cb`, `7ac2cee6`, `f96919c9`.
+- Devlog: `docs/DEVLOG_2026-12-07_AUTOMATION_SNAPSHOT_CLOSE_RACE.md`.
+- Test execution remains pending runner-backed CI.
