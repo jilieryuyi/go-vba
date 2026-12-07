@@ -1473,3 +1473,56 @@ func TestAutomationOwnedReferenceCellReadWriteRetainsFinalReleaseFailure(t *test
 	if err := CloseOwnedAutomationValue(currentValue); err != nil { t.Fatalf("close current snapshot: %v", err) }
 	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceCellReadCloseRetriesFinalReleaseFailure(t *testing.T) {
+	cloneEntered := make(chan struct{})
+	allowClone := make(chan struct{})
+	object := &reentrantOwnedReferenceObject{
+		failFirst: true,
+		onClone: func() error {
+			close(cloneEntered)
+			<-allowClone
+			return nil
+		},
+	}
+	cell, err := NewAutomationOwnedReferenceCell("com/cell/read-close-release-failure", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: object,
+	})
+	if err != nil { t.Fatal(err) }
+	type readResult struct {
+		value AutomationValue
+		version uint64
+		err error
+	}
+	readDone := make(chan readResult, 1)
+	go func() {
+		value, version, readErr := cell.Read()
+		readDone <- readResult{value: value, version: version, err: readErr}
+	}()
+	select {
+	case <-cloneEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Read did not enter clone callback")
+	}
+	if err := cell.Close(); err != nil { close(allowClone); t.Fatalf("Close while snapshot pinned: %v", err) }
+	if object.closeCalls != 0 { close(allowClone); t.Fatalf("owner released before final snapshot pin: calls=%d", object.closeCalls) }
+	close(allowClone)
+	var read readResult
+	select {
+	case read = <-readDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Read did not finish after clone resumed")
+	}
+	if read.err == nil { t.Fatal("Read succeeded despite final old-owner Release failure") }
+	if object.closeCalls != 2 { t.Fatalf("old owner Release attempts = %d, want failed attempt plus immediate retry", object.closeCalls) }
+	cell.mu.Lock()
+	pending := len(cell.pending)
+	closed := cell.closed
+	owner := cell.owner
+	cell.mu.Unlock()
+	if !closed || owner != nil { t.Fatalf("cell closed=%v owner-present=%v, want closed and detached", closed, owner != nil) }
+	if pending != 0 { t.Fatalf("pending old owners after automatic retry = %d, want 0", pending) }
+	if read.value.VARTYPE != 0 { t.Fatalf("failed Read returned VARTYPE %#x, want zero value", read.value.VARTYPE) }
+	if err := cell.RetryCleanup(); err != nil { t.Fatalf("idempotent RetryCleanup: %v", err) }
+}
