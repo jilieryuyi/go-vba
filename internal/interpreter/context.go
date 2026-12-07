@@ -191,12 +191,22 @@ func (e *resumeContinuationError) clone() *resumeContinuationError {
 // arbitrary error chain before the caller mutates or transfers its cursors.
  // A typed-nil continuation is not a usable payload and must remain an ordinary
  // error instead of becoming a nil-pointer dereference during error unwinding.
-func cloneResumeContinuationError(err error) (*resumeContinuationError, error) {
+// snapshotResumeContinuationError safely extracts a detached recovery
+// payload without changing the caller's error chain. Loop handlers use this
+// form because the original error must continue outward to the procedure-level
+// Resume handler after the loop continuation has been registered.
+func snapshotResumeContinuationError(err error) *resumeContinuationError {
 	var continuation *resumeContinuationError
 	if !errors.As(err, &continuation) || continuation == nil {
-		return nil, err
+		return nil
 	}
-	snapshot := continuation.clone()
+	return continuation.clone()
+}
+
+// cloneResumeContinuationError detaches a nested recovery payload and unwraps
+// its cause for the procedure-level error handler.
+func cloneResumeContinuationError(err error) (*resumeContinuationError, error) {
+	snapshot := snapshotResumeContinuationError(err)
 	if snapshot == nil {
 		return nil, err
 	}
@@ -4737,8 +4747,8 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 					cursor.frames = nil
 					return nil
 				}
-				var nested *resumeContinuationError
-				if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+				nested := snapshotResumeContinuationError(bodyErr)
+				if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
 					retry := append([]ast.Statement(nil), nested.retry...)
 					remaining := append([]ast.Statement(nil), nested.remaining...)
 					c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
@@ -4916,8 +4926,8 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			cursor.frames = nil
 			return true, nil
 		}
-		var nested *resumeContinuationError
-		if errors.As(bodyErr, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+		nested := snapshotResumeContinuationError(bodyErr)
+		if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
 			retry := append([]ast.Statement(nil), nested.retry...)
 			remaining := append([]ast.Statement(nil), nested.remaining...)
 			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
@@ -5059,8 +5069,8 @@ func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitT
 						cursor.frames = nil
 						return nil
 					}
-					var nested *resumeContinuationError
-					if errors.As(err, &nested) && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+					nested := snapshotResumeContinuationError(err)
+					if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
 						schedule(nested.retry, nested.remaining)
 					}
 					return err
