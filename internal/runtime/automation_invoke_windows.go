@@ -132,7 +132,7 @@ func InvokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 	if err := clearNativeEXCEPINFO(&exception); err != nil {
 		return Variant{}, fmt.Errorf("clear successful Invoke EXCEPINFO: %w", err)
 	}
-	value, err := automationValueFromNativeVariantWithScope(&result.layout, scope)
+	value, err := automationValueFromNativeVariantWithScopeLease(&result.layout, scope, false)
 	if err != nil {
 		return Variant{}, fmt.Errorf("decode IDispatch::Invoke result: %w", err)
 	}
@@ -183,6 +183,16 @@ func automationValueFromNativeVariant(layout *nativeVARIANTARGLayout) (Automatio
 }
 
 func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, scope *AutomationResourceScope) (AutomationValue, error) {
+	return automationValueFromNativeVariantWithScopeLease(layout, scope, true)
+}
+
+// automationValueFromNativeVariantWithScopeLease decodes a borrowed VARIANT.
+// acquireScopeLease must be false only when the caller already holds a lease
+// covering this read and all cleanup registration (for example, the Invoke
+// call or an enclosing SAFEARRAY traversal). Re-acquiring after Close has
+// started would incorrectly reject nested work even though the outer lease
+// still prevents destruction of the borrowed source.
+func automationValueFromNativeVariantWithScopeLease(layout *nativeVARIANTARGLayout, scope *AutomationResourceScope, acquireScopeLease bool) (AutomationValue, error) {
 	if layout == nil {
 		return AutomationValue{}, fmt.Errorf("nil native VARIANT result")
 	}
@@ -190,7 +200,7 @@ func automationValueFromNativeVariantWithScope(layout *nativeVARIANTARGLayout, s
 	// result. Hold the scope alive across every payload read and any AddRef
 	// performed while wrapping interface values; otherwise Close can clear
 	// the source VARIANT while this decoder is still dereferencing it.
-	if scope != nil {
+	if scope != nil && acquireScopeLease {
 		releaseScopeUse, err := scope.BeginUse()
 		if err != nil {
 			return AutomationValue{}, fmt.Errorf("begin native VARIANT decode scope use: %w", err)
