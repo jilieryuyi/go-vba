@@ -91,7 +91,10 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 		w.poisoned = true
 		return 0, err
 	}
-	_ = w.rememberDiskState()
+	if err := w.rememberDiskState(); err != nil {
+		w.poisoned = true
+		return 0, fmt.Errorf("govba: record checkpointed WAL disk state: %w", err)
+	}
 	return w.sequence, nil
 }
 
