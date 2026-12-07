@@ -103,3 +103,12 @@ Actions runs `47719619730` and `47719786565` failed before executing any job ste
 
 - Added further integration coverage for the initial full sequence-one overlap and for replaying an appended tail after reopening a compact snapshot. Fixed the first/repeated compact test setup to explicitly enable the internal test-only gate.
 - Latest Actions run `47722204826` for commit `7c8ede4a` failed before executing any steps: Linux and Windows both reported `runner_id=0`, `steps=[]`. No Go tests ran.
+
+
+## Partial WAL truncation recovery and fault injection
+
+- Updated `replayCompactSnapshotTail()` to accept and discard a shorter, contiguous old-WAL prefix when it starts at sequence one or at the prior compact baseline boundary. This models a crash during destructive truncation after the new snapshot and its directory entry have already been durably published.
+- Full overlaps are still digest-verified; complete malformed frames, invalid records, unexpected sequence boundaries, and digest mismatches remain fatal corruption.
+- Added tests for partial initial and repeated truncation, snapshot publish failure (WAL remains intact), partial truncate failure (new snapshot restores current state), and WAL Sync failure after truncation (new snapshot restores current state).
+- The production `CompactCheckpoint()` gate remains closed. These tests are committed but not yet executed successfully in CI.
+- Commits: `c1a3e35d` (partial-truncate recovery), `958051fd` (partial-truncate tests), `f6b5edbf` (publish/truncate/sync fault injection).
