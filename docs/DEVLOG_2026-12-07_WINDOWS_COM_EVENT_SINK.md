@@ -98,3 +98,5 @@ go vet ./...
 - Commits: metadata `51b3b1674d49a120306c7038966c8fffa3e3dbe0`; member-scoped parameter lookup `805043ed823e8d40805a53910da9e49a5f723aee`; metadata lookup tests `a30d3c167f6c22bce4f5abc0dbc5d73b8261eac7`; argument-frame adapter `11e3313a879768ccc1a5b3a9fe7a4fbb9bc4609e`; argument-frame tests `0449714a1feadbae4af4565e003dab5567244e8d`; test API correction `8405d68205ea78823b7c60bd1cb5718c158110cb`.
 - This remains caller-supplied dispatch metadata, not a native `ITypeInfo` implementation or automatic type-library importer. The COM handler still receives the raw call; the host/runtime event bridge calls `member.Arguments(call)` to build its VBA frame.
 - Windows/amd64 CI has not yet been observed for this batch; compilation and tests are not claimed as passing.
+
+- Follow-up hardening: event metadata snapshots now clone optional default Variants and reject duplicate parameter DISPIDs within one event, preventing caller mutation and ambiguous named-argument identity (`8244d3a73584f0507fdc542cdd488d8ac80a4ba7`).
