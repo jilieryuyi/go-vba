@@ -1,3 +1,15 @@
+## 2026-12-07 continuation — aliased Automation event write-back
+
+- Added tests for distinct DispatchReference wrappers that report the same stable physical-location identity.
+- Success path asserts one begin-time snapshot and one host write for the alias group; the final alias parameter value is the single committed value.
+- Failure path injects a write that mutates backing storage before returning an error, then asserts exactly one rollback using the shared original snapshot.
+- Tests: `TestAutomationEventWriteBackCommitsAliasedWrappersOnce`, `TestAutomationEventWriteBackRollsBackAliasedWrappersOnce`.
+- Commits: success-path test `24071239`; partial-write rollback test `ca00cfbd`; devlog `662dff8f`; README index `1b92682c`.
+- No local gofmt, Go tests, race tests, vet, or native Windows Automation tests were executed. Downloading the previous Actions logs returned 404, so that run's failure reason remains unknown.
+- Next: inspect whether stable identity equality alone is sufficient when adapters can recycle identities across lifetimes; define a generation/lease component if host reference lifetimes require it, and test stale-wrapper reuse.
+
+---
+
 ## 2026-12-07 continuation — Automation event ByRef rollback regression coverage
 
 - Added a shared operation log test proving multi-location write-back rollback is attempted in strict reverse order and includes the reference whose Write returned an error (because adapters may mutate before returning that error).
