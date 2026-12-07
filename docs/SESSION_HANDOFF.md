@@ -4811,3 +4811,6 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Append now returns a wrapped disk-state recording error and poisons the live handle when post-sync fingerprint capture fails. The frame may already be durable, so callers must reopen and inspect recovery rather than retrying on the same handle.
 - Added an injectable disk-state capture seam and a regression test proving: the first append reports the injected error, subsequent appends are rejected as poisoned, and reopening recovers exactly the durable record.
 - Validation remains pending: no local Go toolchain is available; do not claim formatting, compilation, unit, race, or vet success until CI exposes executed steps.
+
+
+- Extended the Append failure regression to continue appending after reopen, asserting sequence continuity and a legal Prepared → CommitDecided transition rather than only checking that the first durable frame can be read.
