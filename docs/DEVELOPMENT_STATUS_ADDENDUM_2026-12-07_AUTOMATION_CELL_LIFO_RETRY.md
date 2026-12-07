@@ -1,3 +1,4 @@
+- [x] Update re-entrant Commit/Stage regression for serialized deferred Release callbacks (`49a46711`).
 ## 2026-12-07 — Serialize single-owner transaction cleanup
 
 - [x] Include Stage replacement and rejected-stage single-owner Release callbacks in transaction cleanupMu serialization.
