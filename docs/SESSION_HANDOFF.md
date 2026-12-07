@@ -1,3 +1,14 @@
+## Latest continuation — unhandled nested handler failure rolls back Host transaction
+
+- Added `TestHostTransactionRollsBackWhenNestedCalleeHandlerErrorIsUnhandled` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Scenario: callee's `On Error GoTo` catches an initial runtime error, but a second error occurs inside that active handler. The caller has no handler.
+- Assertions: second error propagates as `ErrUnknownIdentifier`; caller does not continue; Host value remains 10; transaction is Begin/Rollback/Close once, with no Commit.
+- Test commit: `89d2629e790948f8acc12b633d71e539ad40173a`.
+- Not executed yet. No CI run was associated with the previous push.
+- Next: validate both nested-handler tests. If they expose an interpreter defect, fix handler activation/propagation and preserve the primary/secondary error semantics; then add explicit `Resume` versus `Resume Next` retry-position coverage.
+
+---
+
 ## Latest continuation — error raised inside nested callee handler
 
 - Added `TestHostTransactionCallerHandlerReceivesErrorRaisedInsideCalleeHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
