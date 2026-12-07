@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -28,6 +29,9 @@ func TestHostArgumentTransactionRegistryWALLifecycleAfterClose(t *testing.T) {
 
 
 func TestHostArgumentTransactionRegistryWALDetectsReplacedPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not permit renaming an open WAL file")
+	}
 	path := filepath.Join(t.TempDir(), "registry.wal")
 	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
 	if err != nil {
