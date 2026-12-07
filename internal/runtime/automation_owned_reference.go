@@ -281,14 +281,26 @@ func (cell *AutomationOwnedReferenceCell) Close() error {
 // The cleanup mutex serializes drain/restore cycles, while cell.mu is never held
 // across an Automation Release callback. Host callbacks may re-enter the cell
 // (for example, to inspect its closed state) without deadlocking the owner.
+// RetryCleanup retries releases that previously failed during Write or Close.
+// Call RetryCleanupStatus when the caller must distinguish an idle/in-flight
+// cleanup pass from a fully drained cell.
 func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
-	if cell == nil { return nil }
-	// Release callbacks are external code and may re-enter this cell.
-	// Do not wait on an active cleanup pass: its detached batch will merge
-	// any newly registered obligations back into pending before it returns.
-	// A later explicit RetryCleanup call can drain that work.
+	_, err := cell.RetryCleanupStatus()
+	return err
+}
+
+// RetryCleanupStatus performs a non-blocking cleanup retry. complete is false
+// if another pass is active or any owner/scope remains pending when this pass
+// finishes. Release callbacks run without cell.mu held and may re-enter Close.
+func (cell *AutomationOwnedReferenceCell) RetryCleanupStatus() (complete bool, err error) {
+	if cell == nil {
+		return true, nil
+	}
+	// Do not wait for an active callback. A re-entrant caller must not wait on
+	// the callback that invoked it, and an external caller gets an explicit
+	// incomplete result rather than a misleading nil-success signal.
 	if !cell.cleanupMu.TryLock() {
-		return nil
+		return false, nil
 	}
 	defer cell.cleanupMu.Unlock()
 
@@ -305,9 +317,8 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 		cell.mu.Unlock()
 
 		// Snapshot cloning can fail after acquiring nested COM references.
-		// snapshotPinned retains that rollback scope on the still-active
-		// source owner because no detached cell owner exists to receive it.
-		// Make the cell-level retry API drain that obligation as well.
+		// snapshotPinned retains that rollback scope on the still-active source
+		// owner because no detached cell owner exists to receive it.
 		if activeOwner != nil {
 			result = errors.Join(result, activeOwner.RetryPendingCleanup())
 		}
@@ -325,9 +336,7 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 			batchFailedScopes[left], batchFailedScopes[right] = batchFailedScopes[right], batchFailedScopes[left]
 		}
 		failedScopes = append(failedScopes, batchFailedScopes...)
-		// Failed work is retained for a later explicit retry. Continue only
-		// with newly queued obligations, such as the cell owner detached by
-		// a Close call re-entered from an external Release callback.
+
 		cell.mu.Lock()
 		hasNewWork := len(cell.pending) != 0 || len(cell.pendingCleanup) != 0
 		if !hasNewWork {
@@ -336,8 +345,17 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanup() error {
 			}
 			cell.pending = append(failed, cell.pending...)
 			cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
+			currentOwner := cell.owner
+			complete = len(cell.pending) == 0 && len(cell.pendingCleanup) == 0
 			cell.mu.Unlock()
-			return result
+
+			if currentOwner != nil {
+				currentOwner.mu.Lock()
+				ownerPending := len(currentOwner.pendingCleanup) != 0 || currentOwner.closing
+				currentOwner.mu.Unlock()
+				complete = complete && !ownerPending
+			}
+			return complete, result
 		}
 		cell.mu.Unlock()
 	}
