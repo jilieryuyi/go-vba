@@ -27,3 +27,28 @@ func TestAutomationCloneErrorFormatsNilCause(t *testing.T) {
 		})
 	}
 }
+
+
+func TestAutomationCloneErrorNilReceiverIsSafe(t *testing.T) {
+	var cloneErr *AutomationCloneError
+	if got := cloneErr.Error(); got != "<nil>" {
+		t.Fatalf("Error() = %q, want %q", got, "<nil>")
+	}
+	if got := cloneErr.Unwrap(); got != nil {
+		t.Fatalf("Unwrap() = %v, want nil", got)
+	}
+	if err := cloneErr.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup() = %v, want nil", err)
+	}
+}
+
+func TestAutomationCloneErrorUnwrapPreservesCause(t *testing.T) {
+	cause := errors.New("clone provider failed")
+	cloneErr := &AutomationCloneError{Cause: cause}
+	if got := cloneErr.Unwrap(); got != cause {
+		t.Fatalf("Unwrap() = %v, want original cause %v", got, cause)
+	}
+	if !errors.Is(cloneErr, cause) {
+		t.Fatal("errors.Is did not find the original clone cause")
+	}
+}
