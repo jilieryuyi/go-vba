@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — transaction RetryCleanup reentrancy/concurrency
+
+- Added transaction-level tests for Release callback re-entry into `tx.RetryCleanup()` and for a second concurrent retry arriving while the first retry's Release callback is blocked.
+- Assertions cover no deadlock, no duplicate Release call for the in-flight owner, and no pending-owner loss after successful cleanup.
+- Commits: `5debb73c08080743ec98fd8b505a6a2c2cb3e8db`; callback-gate correction `59e5d91cce0b0fb8258540ccd9bfe6b1460a2152`.
+- CI run `47757721613` for the initial test commit had Linux and Windows jobs fail before runner allocation (`runner_id=0`, `steps=[]`). The corrected commit has no observed run yet; no test pass is claimed.
+- Next: inspect panic behavior from COM Release callbacks and ensure a panic cannot permanently lose a detached transaction pending owner. Preserve the rule that external callbacks execute outside `tx.mu`.
+
+---
+
 ## 2026-12-07 continuation — transaction RetryCleanup reentrancy and concurrency
 
 - Added `TestAutomationOwnedReferenceRetryCleanupReleaseCanReenterTransaction`: a retained staged owner retries Release, whose callback re-enters transaction RetryCleanup; the nested retry must not deadlock or duplicate the in-flight release.
