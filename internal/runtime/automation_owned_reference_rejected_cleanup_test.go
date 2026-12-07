@@ -205,3 +205,62 @@ func TestAutomationOwnedReferenceStageBatchEmptyRespectsTerminalState(t *testing
 		})
 	}
 }
+
+
+func TestAutomationOwnedReferenceStageBatchConcurrentRollbackRejectsLateBatch(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/batch/rollback-race", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(7),
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	cloneStarted := make(chan struct{})
+	allowClone := make(chan struct{})
+	source := &snapshotReentrantOwnedObject{clone: func() (Object, error) {
+		close(cloneStarted)
+		<-allowClone
+		return &snapshotReentrantOwnedObject{}, nil
+	}}
+	stageDone := make(chan error, 1)
+	go func() {
+		stageDone <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cell: {VARTYPE: AutomationVTUnknown, Value: source},
+		})
+	}()
+
+	select {
+	case <-cloneStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("StageBatch did not enter the candidate Clone callback")
+	}
+
+	// Rollback must not wait for user/COM Clone code: StageBatch has not
+	// acquired tx.mu yet and therefore cannot block the terminal transition.
+	rollbackDone := make(chan error, 1)
+	go func() { rollbackDone <- tx.Rollback() }()
+	select {
+	case err := <-rollbackDone:
+		if err != nil { t.Fatalf("Rollback during candidate clone: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("Rollback deadlocked behind StageBatch Clone callback")
+	}
+
+	close(allowClone)
+	select {
+	case err := <-stageDone:
+		if err == nil { t.Fatal("StageBatch succeeded after concurrent Rollback") }
+	case <-time.After(2 * time.Second):
+		t.Fatal("StageBatch did not finish after Clone callback was released")
+	}
+
+	if len(tx.staged) != 0 { t.Fatalf("staged entries after concurrent Rollback = %d, want 0", len(tx.staged)) }
+	if len(tx.pending) != 0 { t.Fatalf("pending owners after successful rejected-candidate cleanup = %d, want 0", len(tx.pending)) }
+	value, version, err := cell.Read()
+	if err != nil { t.Fatal(err) }
+	if value.VARTYPE != AutomationVTI4 || value.Value != int32(7) || version != 0 {
+		t.Fatalf("cell after concurrent Rollback = (%#x, %#v), version %d; want VT_I4 7, version 0", value.VARTYPE, value.Value, version)
+	}
+	if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
+	if err := cell.Close(); err != nil { t.Fatal(err) }
+}
