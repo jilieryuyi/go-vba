@@ -789,3 +789,45 @@ func TestNativeDISPPARAMSCloseTransactionsReleasesAbandonedSnapshots(t *testing.
 	}
 	if err := scope.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestNativeDISPPARAMSCloseTransactionsRetainsFailedOwnedRollback(t *testing.T) {
+	source := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell("dispatch/rollback/retry", AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value: source,
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+	snapshot := source.lastClone
+	if snapshot == nil { t.Fatal("transaction did not clone the owned reference snapshot") }
+	snapshot.failClose = true
+
+	native := &NativeAutomationDispatchParameters{ownedByRefTransaction: tx}
+	if err := native.CloseTransactions(); err == nil {
+		t.Fatal("CloseTransactions succeeded despite snapshot Release failure")
+	}
+	if native.ownedByRefTransaction != nil {
+		t.Fatal("owned transaction remained in active slot after rollback attempt")
+	}
+	if native.pendingByRefTransaction != tx {
+		t.Fatal("failed rollback transaction was not retained for retry")
+	}
+	if snapshot.closed != 1 {
+		t.Fatalf("snapshot Release attempts = %d, want 1", snapshot.closed)
+	}
+
+	snapshot.failClose = false
+	if err := native.CloseTransactions(); err != nil {
+		t.Fatalf("retry abandoned transaction cleanup: %v", err)
+	}
+	if native.pendingByRefTransaction != nil {
+		t.Fatal("pending transaction remained after successful cleanup retry")
+	}
+	if snapshot.closed != 2 {
+		t.Fatalf("snapshot Release attempts after retry = %d, want 2", snapshot.closed)
+	}
+	if err := cell.Close(); err != nil { t.Fatalf("close source cell: %v", err) }
+	if source.closed != 1 { t.Fatalf("source Release attempts = %d, want 1", source.closed) }
+}
