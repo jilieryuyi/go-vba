@@ -39,3 +39,9 @@ The files and targeted tests are committed, but this session did not execute loc
 - Root transfer tests: `4624bf8`
 - Context lifecycle tests: `a78a021`
 - Shared panic guard: `4184e9e`, `9445d40`
+
+## CI observation
+
+- Push workflow run `47724888970` was created for the handoff head and completed with failure for both Go 1.23 and Windows native Automation jobs.
+- Both jobs expose `steps: null`; downloading either job log returned GitHub storage `BlobNotFound` (404). The failure cause cannot be diagnosed from the available response.
+- No local Go formatting, compile, test, race, or vet command was run in this session. The new regressions are committed but remain unverified until an actual runner executes them.
