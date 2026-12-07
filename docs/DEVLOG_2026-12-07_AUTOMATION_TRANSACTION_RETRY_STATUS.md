@@ -28,8 +28,12 @@ then verifies that a subsequent retry drains the failed owner.
 
 ## Verification
 
-The source and test are committed. No local Go toolchain checkout or matching
-CI result has been confirmed in this session. Run:
+The source, test, and README index are committed. The GitHub Actions workflow was
+triggered for the commits, but the observed runs failed before exposing any job
+steps or diagnostic logs; the logs endpoint returned no artifact. This is not a
+passing test result, and the failure cannot be attributed to the code from the
+available evidence. No local Go toolchain checkout is available in this session.
+Run:
 
 ```sh
 gofmt -w internal/runtime/automation_owned_reference.go internal/runtime/automation_owned_reference_retry_status_test.go
