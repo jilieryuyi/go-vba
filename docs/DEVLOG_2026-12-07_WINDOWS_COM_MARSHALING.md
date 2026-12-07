@@ -55,3 +55,10 @@ Additional commits: generic IID retention `01568290`; arbitrary IID transport `b
 Failed cleanup of either the temporary source AddRef or an abandoned marshaling stream is routed through `cleanupNativeAutomationReferenceAfterFailure`. If Release still fails on its retry attempt, the returned `NativeAutomationReferenceCleanupError` retains an `AutomationResourceScope` so the exact pointer Release can be retried without repeating the marshal/unmarshal operation. Dispatch unmarshal also rejects a custom-IID lease before consuming it; a regression test confirms the caller can still close that lease on the source apartment.
 
 Additional commits: failed cleanup retention `54aec76b`; IID mismatch regression `4823dee7`.
+
+## Follow-up: release abandoned marshal data
+
+An unconsumed stream must not be disposed by calling only `IStream::Release`. The lease now calls `CoReleaseMarshalData` in the source apartment first, then releases the stream. The lease records successful marshal-data revocation separately from stream Release, so a failed Release can be retried without calling `CoReleaseMarshalData` twice. A failed `CoReleaseMarshalData` retains the stream unchanged. Added retry/idempotency tests for both failure points.
+
+Additional commits: `CoReleaseMarshalData` lifecycle fix `dca1bb14`; lifecycle tests `6d39f3bc`; source-apartment cleanup test fix `cb1e5b03`.
+
