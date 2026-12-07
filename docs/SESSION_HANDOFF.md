@@ -4711,3 +4711,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: validator `f6bf069f`; regression test `32076b0e` (initial implementation was immediately optimized from a map scan to a linear previous-key check in `f6bf069f`).
 - This prevents multiple serialized representations of the same compact state from being accepted, improving deterministic snapshot validation and reviewability. It is structural canonicalization, not cryptographic authentication.
 - No local checkout or Go test execution is available; gofmt, compile, unit tests, race, and vet remain unverified. The public compact-checkpoint gate remains closed pending supported-platform execution.
+
+## 2026-12-07 continuation — reject duplicate snapshot JSON keys
+
+- Audited the existing Snapshot V1/V2 decode path and confirmed it already rejects unknown fields and trailing JSON values; compact WAL overlap recovery and baseline consistency also already have dedicated tests.
+- Closed a remaining parser ambiguity: Go's standard `encoding/json` decoder accepts duplicate object keys and silently keeps the later value. A valid CRC therefore did not guarantee a unique JSON interpretation.
+- Added a recursive token-level duplicate-key scan to `decodeSingleWALSnapshotJSON`. It checks every object at every nesting depth, including objects inside arrays, before the existing typed decoder applies `DisallowUnknownFields` and single-value checks.
+- Added regression coverage for duplicate envelope fields, nested payload fields, duplicate keys inside array elements, and a valid nested object.
+- Commits: implementation `d3d5be5a`; tests `d135c77c`.
+- Verification: no local Go toolchain execution was performed. GitHub Actions runner step logs have been unavailable in prior runs; compile, gofmt, unit, race, and vet are not claimed as passing. Compact checkpoint remains fail-closed by default.
