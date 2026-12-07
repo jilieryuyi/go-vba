@@ -955,3 +955,82 @@ func TestCloseOwnedAutomationValueContinuesAfterReleasePanicAndRetries(t *testin
 		t.Fatalf("successful Release repeated: %d calls", panicking.calls)
 	}
 }
+
+
+func TestAutomationValueToVariantRollsBackEarlierNestedByRefSnapshotsOnLaterFailure(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/nested-byref-transaction",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell},
+			{VARTYPE: AutomationVTDecimal, Value: strings.Repeat("9", 100)},
+		},
+	}
+
+	if _, err := AutomationValueToVariant(value); err == nil {
+		t.Fatal("expected later array element Decimal conversion to fail")
+	}
+	if object.lastClone == nil {
+		t.Fatal("nested ByRef conversion did not create an independent snapshot")
+	}
+	if object.lastClone.closed != 1 {
+		t.Fatalf("earlier successful ByRef snapshot Release calls = %d, want 1 after later failure", object.lastClone.closed)
+	}
+	if object.closed != 0 {
+		t.Fatal("failed array conversion released the reference cell's source object")
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
+
+func TestAutomationValueToVariantTransfersNestedByRefSnapshotsOnSuccess(t *testing.T) {
+	object := &automationOwnedObjectFixture{}
+	cell, err := NewAutomationOwnedReferenceCell(
+		"convert/nested-byref-success",
+		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds:  []ArrayBound{{Lower: 0, Upper: 0}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown | AutomationVTByRef, Reference: cell},
+		},
+	}
+	converted, err := AutomationValueToVariant(value)
+	if err != nil {
+		t.Fatalf("convert nested ByRef array: %v", err)
+	}
+	if object.lastClone == nil || object.lastClone.closed != 0 {
+		t.Fatalf("successful conversion snapshot should remain owned by result; clone=%v", object.lastClone)
+	}
+	if err := CloseAutomationVariantObjects(converted); err != nil {
+		t.Fatalf("close converted Variant objects: %v", err)
+	}
+	if object.lastClone.closed != 1 {
+		t.Fatalf("converted snapshot Release calls = %d, want 1", object.lastClone.closed)
+	}
+	if object.closed != 0 {
+		t.Fatal("closing converted result released the reference cell's source object")
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close source reference cell: %v", err)
+	}
+	if object.closed != 1 {
+		t.Fatalf("source object Release calls = %d, want 1", object.closed)
+	}
+}
