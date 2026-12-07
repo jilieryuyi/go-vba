@@ -1,44 +1,123 @@
 package runtime
 
+import (
+	"errors"
+	"fmt"
+)
+
 // AutomationExceptionInfo is the portable subset of COM EXCEPINFO. A Windows
 // adapter copies BSTR fields before clearing the native EXCEPINFO structure.
+// InvokeHRESULT is the HRESULT returned by IDispatch::Invoke; SCODE is the
+// server-provided exception HRESULT and takes precedence for VBA classification.
 type AutomationExceptionInfo struct {
-	Code uint16
-	Source string
-	Description string
-	HelpFile string
-	HelpContext uint32
-	SCODE int32
+	Code            uint16
+	WCode           uint16
+	Source          string
+	Description     string
+	HelpFile        string
+	HelpContext     uint32
+	SCODE           int32
+	InvokeHRESULT   int32
+	ArgumentIndex   uint32
+	HasArgumentIndex bool
 }
 
-// NewAutomationExceptionError converts an Invoke failure and optional
-// EXCEPINFO into the existing HostError/HRESULTError chain. EXCEPINFO's SCODE
-// takes precedence over Code; Code is used as a host/VBA error number only
-// when SCODE is absent. The original HRESULT remains discoverable with
-// errors.As when supplied.
+// AutomationExceptionError preserves the complete COM exception payload while
+// exposing a HostError/HRESULTError through Unwrap for normal VBA error mapping.
+type AutomationExceptionError struct {
+	Info  AutomationExceptionInfo
+	cause error
+}
+
+func (e *AutomationExceptionError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	if e.Info.Description != "" {
+		return e.Info.Description
+	}
+	if e.cause != nil {
+		return e.cause.Error()
+	}
+	return "Automation error"
+}
+
+func (e *AutomationExceptionError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
+}
+
+// NewAutomationExceptionHostError converts a copied EXCEPINFO payload and the
+// Invoke HRESULT into an inspectable host error. SCODE has priority; when it is
+// absent, WCode/Code is treated as the server's VBA-compatible error number.
+// puArgErr is retained as diagnostic metadata and is never mistaken for a
+// formal parameter index (it indexes raw DISPPARAMS.rgvarg order).
+func NewAutomationExceptionHostError(info AutomationExceptionInfo) error {
+	primaryHRESULT := info.SCODE
+	if primaryHRESULT == 0 {
+		primaryHRESULT = info.InvokeHRESULT
+	}
+	number := 0
+	if primaryHRESULT != 0 {
+		number, _ = VBAErrorNumberFromHRESULT(int64(primaryHRESULT))
+	}
+	if number == 0 {
+		code := info.WCode
+		if code == 0 {
+			code = info.Code
+		}
+		number = int(code)
+	}
+	description := info.Description
+	if description == "" {
+		if definition, ok := ErrorDefinitionFor(number); ok {
+			description = definition.Description
+		} else {
+			description = "Automation error"
+		}
+	}
+	var cause error
+	if primaryHRESULT != 0 {
+		cause = NewHRESULTError(primaryHRESULT, nil)
+	}
+	host := NewHostError(number, description, info.Source, info.HelpFile, int(info.HelpContext), cause)
+	return &AutomationExceptionError{Info: info, cause: host}
+}
+
+// NewAutomationExceptionError is the platform-neutral convenience conversion
+// for callers that have the traditional EXCEPINFO fields but not puArgErr.
 func NewAutomationExceptionError(invokeHRESULT int32, info *AutomationExceptionInfo) error {
 	if info == nil {
 		return NewHRESULTError(invokeHRESULT, nil)
 	}
-	var cause error
-	number := 0
-	if info.SCODE != 0 {
-		cause = NewHRESULTError(info.SCODE, nil)
-	} else if info.Code != 0 {
-		number = int(info.Code)
-	} else {
-		cause = NewHRESULTError(invokeHRESULT, nil)
+	copy := *info
+	copy.InvokeHRESULT = invokeHRESULT
+	// Preserve compatibility with callers that populated Code before WCode
+	// was represented explicitly.
+	if copy.WCode == 0 {
+		copy.WCode = copy.Code
 	}
-	description := info.Description
-	if description == "" {
-		if number != 0 {
-			if definition, ok := ErrorDefinitionFor(number); ok {
-				description = definition.Description
-			}
-		}
-		if description == "" {
-			description = "Automation error"
-		}
+	return NewAutomationExceptionHostError(copy)
+}
+
+// IsAutomationArgumentError reports whether the exception identifies a raw
+// rgvarg slot. The returned index is intentionally not reordered.
+func IsAutomationArgumentError(err error) (uint32, bool) {
+	var automationError *AutomationExceptionError
+	if !errors.As(err, &automationError) || automationError == nil {
+		return 0, false
 	}
-	return NewHostError(number, description, info.Source, info.HelpFile, int(info.HelpContext), cause)
+	return automationError.Info.ArgumentIndex, automationError.Info.HasArgumentIndex
+}
+
+// FormatAutomationArgumentError formats the raw COM argument index without
+// claiming it is a one-based VBA formal-parameter position.
+func FormatAutomationArgumentError(err error) string {
+	index, ok := IsAutomationArgumentError(err)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("raw rgvarg index %d", index)
 }
