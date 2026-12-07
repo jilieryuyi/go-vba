@@ -880,6 +880,7 @@ func TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup(t *t
 	var nestedStageErr error
 	var tx *AutomationOwnedReferenceTransaction
 	var cellForReentrantCommit *AutomationOwnedReferenceCell
+	var err error
 	original := &reentrantAutomationOwnedValueObject{
 		failFirst: true,
 		onClose: func() error {
