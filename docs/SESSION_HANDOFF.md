@@ -1,3 +1,11 @@
+## Latest CI observation — 2026-12-08 SAFEARRAY bounds hardening
+
+- Latest main head `e437dd66b39ab9c94f215c1167fc82e026966501` triggered Actions run `47884169761`.
+- Both Go 1.23 jobs failed before execution: `runner_id: 0`, empty runner name, no steps, and completion within approximately 2–3 seconds. This is not evidence of a compile/test failure because no runner started.
+- The SAFEARRAY bounds/Len changes and regression tests are committed but remain unexecuted. Local clone/testing remains unavailable because the execution environment cannot resolve `github.com`.
+
+---
+
 ## 2026-12-08 continuation — SAFEARRAY bounds read pinning
 
 - Fixed `NativeAutomationSafeArray.Len` holding `closeMu` across native bounds calls. It now pins `activeReads`, releases the mutex for native calls, and uses `releaseRead` so reentrant `Close` is deferred until the descriptor read ends.
