@@ -2,10 +2,10 @@ package govba
 
 import (
 	"encoding/json"
-	"strings"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
