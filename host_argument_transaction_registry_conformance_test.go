@@ -89,6 +89,40 @@ func TestHostArgumentTransactionRegistryConformance(t *testing.T) {
 			if err != nil || got != aborted {
 				t.Fatalf("Get = (%+v, %v), want %+v", got, err, aborted)
 			}
+
+			// A recorded commit decision must survive Unknown and must never
+			// be downgraded to Aborted, regardless of registry implementation.
+			commitID := newRegistryTestID(t, "conformance-commit-"+factory.name)
+			if _, created, err := registry.Reserve("workbook", commitID, registryTestFingerprint); err != nil || !created {
+				t.Fatalf("commit-path Reserve created=%v err=%v", created, err)
+			}
+			decided, err := registry.CompareAndTransition("workbook", commitID, registryTestFingerprint,
+				HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "")
+			if err != nil || decided.State != HostArgumentTransactionResolutionCommitDecided || !decided.CommitDecisionRecorded {
+				t.Fatalf("Prepared -> CommitDecided = (%+v, %v)", decided, err)
+			}
+			unknownAfterDecision, err := registry.CompareAndTransition("workbook", commitID, registryTestFingerprint,
+				HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
+			if err != nil || unknownAfterDecision.State != HostArgumentTransactionResolutionUnknown || !unknownAfterDecision.CommitDecisionRecorded {
+				t.Fatalf("CommitDecided -> Unknown = (%+v, %v)", unknownAfterDecision, err)
+			}
+			if _, err := resolver.ResolveUnknownHostArgumentTransactionAsAborted("workbook", commitID, registryTestFingerprint,
+				HostArgumentTransactionAbortEvidence{Authority: "host-wal", Reference: "commit-must-not-abort"}); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+				t.Fatalf("abort after commit decision error = %v, want invalid state", err)
+			}
+			stillUnknown, err := registry.Get("workbook", commitID, registryTestFingerprint)
+			if err != nil || stillUnknown != unknownAfterDecision {
+				t.Fatalf("rejected abort changed commit decision: (%+v, %v)", stillUnknown, err)
+			}
+			committed, err := registry.CompareAndTransition("workbook", commitID, registryTestFingerprint,
+				HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionCommitted, "recovered-result")
+			if err != nil || committed.State != HostArgumentTransactionResolutionCommitted || !committed.CommitDecisionRecorded || committed.ResultToken != "recovered-result" {
+				t.Fatalf("Unknown -> Committed = (%+v, %v)", committed, err)
+			}
+			if _, err := registry.CompareAndTransition("workbook", commitID, registryTestFingerprint,
+				HostArgumentTransactionResolutionCommitted, HostArgumentTransactionResolutionCommitted, "different-result"); !errors.Is(err, ErrHostArgumentTransactionStateConflict) {
+				t.Fatalf("committed result token replacement error = %v, want state conflict", err)
+			}
 		})
 	}
 }
