@@ -20,6 +20,46 @@ var (
 
 const nativeCOMInitMultiThreaded = 0x0
 
+// NativeAutomationCallbackPanicError preserves panic payloads crossing a
+// native Automation callback boundary. Value may be nil for panic(nil).
+type NativeAutomationCallbackPanicError struct {
+	Operation string
+	Value any
+}
+
+func (err *NativeAutomationCallbackPanicError) Error() string {
+	if err == nil {
+		return "native Automation callback panicked"
+	}
+	if err.Operation == "" {
+		return fmt.Sprintf("native Automation callback panicked: %v", err.Value)
+	}
+	return fmt.Sprintf("%s panicked: %v", err.Operation, err.Value)
+}
+
+func (err *NativeAutomationCallbackPanicError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	cause, _ := err.Value.(error)
+	return cause
+}
+
+// runNativeAutomationCallback converts callback panics into typed errors.
+// The completion flag is required because recover may return nil for
+// panic(nil) when GODEBUG=panicnil=1.
+func runNativeAutomationCallback(operation string, fn func() error) (err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			err = &NativeAutomationCallbackPanicError{Operation: operation, Value: recover()}
+		}
+	}()
+	err = fn()
+	completed = true
+	return err
+}
+
 var (
     ErrNativeAutomationApartmentClosed = errors.New("native Automation apartment is closed")
     ErrNativeAutomationApartmentCloseFromWorker = errors.New("cannot close native Automation apartment from its worker thread")
@@ -77,19 +117,12 @@ func (apartment *NativeAutomationMTA) Do(fn func() error) error {
 // callbacks registered in the scope run on the same apartment thread.
 func (apartment *NativeAutomationMTA) WithResourceScope(fn func(*AutomationResourceScope) error) error {
     if fn == nil { return errors.New("nil Automation resource scope callback") }
-    return apartment.Do(func() (err error) {
+    return apartment.Do(func() error {
         scope := &AutomationResourceScope{}
-        defer func() {
-            if recovered := recover(); recovered != nil {
-                if cause, ok := recovered.(error); ok {
-                    err = errors.Join(err, fmt.Errorf("native Automation resource callback panicked: %w", cause))
-                } else {
-                    err = errors.Join(err, fmt.Errorf("native Automation resource callback panicked: %v", recovered))
-                }
-            }
-            err = errors.Join(err, scope.Close())
-        }()
-        return fn(scope)
+        callbackErr := runNativeAutomationCallback("native Automation MTA resource callback", func() error {
+            return fn(scope)
+        })
+        return errors.Join(callbackErr, scope.Close())
     })
 }
 // WithDispatchReference acquires and uses one owned IDispatch reference entirely
@@ -170,12 +203,7 @@ func (apartment *NativeAutomationMTA) loop() {
     }
 }
 
-func runNativeAutomationApartmentTask(fn func() error) (err error) {
-    defer func() {
-        if recovered := recover(); recovered != nil {
-            if cause, ok := recovered.(error); ok { err = fmt.Errorf("native Automation apartment task panicked: %w", cause) } else { err = fmt.Errorf("native Automation apartment task panicked: %v", recovered) }
-        }
-    }()
-    return fn()
+func runNativeAutomationApartmentTask(fn func() error) error {
+    return runNativeAutomationCallback("native Automation apartment task", fn)
 }
 
