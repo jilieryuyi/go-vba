@@ -8,7 +8,6 @@ import (
     "runtime"
     "sync"
     "syscall"
-    "unsafe"
 )
 
 var (
@@ -73,6 +72,17 @@ func (apartment *NativeAutomationMTA) Do(fn func() error) error {
     return <-task.done
 }
 
+// WithResourceScope creates a call scope inside the apartment callback and
+// closes it before the callback returns. This guarantees native cleanup
+// callbacks registered in the scope run on the same apartment thread.
+func (apartment *NativeAutomationMTA) WithResourceScope(fn func(*AutomationResourceScope) error) error {
+    if fn == nil { return errors.New("nil Automation resource scope callback") }
+    return apartment.Do(func() (err error) {
+        scope := &AutomationResourceScope{}
+        defer func() { err = errors.Join(err, scope.Close()) }()
+        return fn(scope)
+    })
+}
 // Close stops accepting work, drains queued tasks, and calls CoUninitialize
 // on the same OS thread that called CoInitializeEx. It is safe to call twice.
 func (apartment *NativeAutomationMTA) Close() error {
