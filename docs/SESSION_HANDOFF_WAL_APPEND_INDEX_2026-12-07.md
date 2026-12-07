@@ -87,3 +87,10 @@ GoVBA remains the VBA interpreter/runtime and Host Adapter boundary. It must not
 - New integration tests cover first/repeated compaction, reopen, and a crash after publishing a repeated compact snapshot but before truncating the old tail.
 - Commits: `7498c00b`, `cc13b8e3`, `66a977b8`, `a6d6ecaa`, `ef3f589f`, `aa85bd5d`, `ea3128f7`, `18586c2d`, `d613d76b`, `9da983f9`.
 - Do not claim tests pass until Actions actually executes Go steps. Remaining work: fault injection for publish/dirsync/partial truncate/WAL sync; Windows and Linux runner execution.
+
+
+## Safety status after lifecycle wiring
+
+- `CompactCheckpoint()` is deliberately gated off by default with `ErrHostArgumentTransactionWALCompactCheckpointUnverified`. The package tests explicitly enable the internal gate to exercise destructive-path behavior; ordinary callers cannot trigger WAL truncation yet.
+- Added tests for the initial full-history overlap, a post-baseline append tail after reopen, and proof that the default gate leaves the WAL and `Entries()` history untouched.
+- Keep the gate closed until Linux and Windows execute and pass the compact recovery suite. Latest Actions runner allocation remains unavailable.
