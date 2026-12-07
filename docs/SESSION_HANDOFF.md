@@ -1,3 +1,14 @@
+## Latest continuation — nested Callee Resume isolation
+
+- Added `TestHostTransactionNestedCalleeResumeKeepsCallerHandlerAndContinuation` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Callee performs its own GoTo/Resume retry after a division-by-zero error; Caller continues after return and independently handles a later Err.Raise.
+- Checks Host ByRef remains 11 (not replayed), quotient=5, Caller continuation=1, Caller Err.Number=723, exactly one Commit, no Rollback, and no leaked handler-active state.
+- Commit: `9ed0708668ac034917a701aededbf1b38125232f`.
+- Tests have not been executed; GitHub status has not yet been confirmed.
+- Next: test Callee Resume Next and Resume label in nested calls, including caller-side handler isolation and unhandled-error rollback.
+
+---
+
 ## Latest continuation — Resume Next and Resume label transaction coverage
 
 - Added two Host-backed ByRef regression tests in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
