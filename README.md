@@ -60,6 +60,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
+| [Automation ByRef cell LIFO cleanup retry](docs/DEVLOG_2026-12-07_AUTOMATION_CELL_LIFO_RETRY.md) | Reverse-acquisition cleanup order for failed owned cell values |
+| [Automation cell LIFO session handoff](docs/SESSION_HANDOFF_2026-12-07_AUTOMATION_CELL_LIFO_RETRY.md) | Delivery, verification limits, and next implementation steps |
 | [Nested For counter Resume Next devlog](docs/DEVLOG_2026-12-07_NESTED_FOR_COUNTER_RESUME_NEXT.md) | Nested For counter overflow recovery without replaying the completed body |
 | [For Each Exit For across nested Do](internal/interpreter/foreach_resume_next_error_test.go) | Mixed-loop Exit For target selection and enumerator cleanup |
 | [Shared cleanup batch primitive](internal/interpreter/context_lifecycle.go) | Common retry-batch draining across all seven resource queues, retaining failed entries, joining errors, and preserving FIFO retry order |
