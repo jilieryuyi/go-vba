@@ -277,3 +277,13 @@ The test blocks the first native Unadvise call and verifies that:
 
 The fake native release callback is isolated so the test never invokes a real COM vtable. This is a deterministic Windows/amd64 lifecycle unit test; it is not evidence of live Office integration. Commit: `f6deb7d7` (test implementation and harness isolation). Runner-backed Windows execution is still pending.
 
+### COM Advise/Unadvise panic containment and cleanup preservation — 2026-12-07
+
+Hardened the native connection-point calls in `internal/runtime/automation_connection_point_windows.go`:
+
+- A panic from `IConnectionPoint::Advise` is converted into a Go error instead of escaping the runtime.
+- If the Advise call wrote a non-zero cookie before panicking, the runtime retains that cookie in `NativeAutomationAdviseError` and keeps the active-subscription reservation. The caller can clean it up through `RetryCleanup`.
+- A panic from `IConnectionPoint::Unadvise` is converted into an error. The subscription cookie and active-subscription count remain intact, and the in-progress flag is cleared so the caller can retry.
+
+Added Windows/amd64 regression tests for both panic paths, including the difficult Advise case where the native call writes a cookie before panicking. These tests use injected native-call functions; they do not replace live COM/Office integration testing. Windows runner execution remains unconfirmed.
+
