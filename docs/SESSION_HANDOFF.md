@@ -5177,3 +5177,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commit: `393e355e`.
 - CI run 13086 completed with both Go 1.23 and Windows native Automation jobs marked failed. Job metadata contains no steps or log URL, so the failure is undiagnosed and test execution outcome cannot be established.
 - Next: mixed nested Array/UDT panic recovery tests, then inspect CI configuration and workflow diagnostics rather than assuming source tests are the cause.
+
+
+## 2026-12-07 continuation — Mixed nested Array/UDT cleanup
+
+- Added `internal/runtime/mixed_nested_object_cleanup_panic_retry_test.go`.
+- Test `TestCloseOwnedObjectReferencesRetriesMixedNestedArrayUDTAfterPanic` builds Outer UDT → Array → Inner UDT → Object. The first cleanup panics at the nested inner UDT leaf and confirms no later sibling has been released. Retry must release the failed leaf successfully, then the remaining inner UDT field and outer UDT field in deterministic order. Repeated close must not add releases.
+- Commit: `5e1fde9f`.
+- The GitHub Actions query returned no run for this commit. Local execution is unavailable, so the test is added but not verified.
+- The CI workflow `.github/workflows/ci.yml` runs gofmt, Go 1.23 tests, Linux race tests, vet, and Windows native Automation tests; it also uploads diagnostic artifacts. Prior run metadata showed both jobs failed but returned no steps/log URLs. Next investigation should retrieve run artifacts or inspect a fresh run rather than guessing the failure cause.
