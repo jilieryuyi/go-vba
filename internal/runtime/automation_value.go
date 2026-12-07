@@ -566,8 +566,24 @@ func CloseAutomationVariantObjects(value Variant) error {
 }
 
 // AutomationValueToVariant converts a validated portable Automation payload
-// back into a VBA Variant. VT_BYREF descriptors read through their retained cell.
+// back into a VBA Variant. Independently-owned VT_BYREF snapshots are tracked
+// as one conversion transaction: an error in a later array element releases
+// snapshots produced by earlier elements, while success transfers them to the
+// returned Variant's caller.
 func AutomationValueToVariant(value AutomationValue) (Variant, error) {
+	cleanup := &AutomationResourceScope{}
+	var resources []*AutomationResource
+	converted, err := automationValueToVariant(value, cleanup, &resources)
+	if err != nil {
+		return Variant{}, errors.Join(err, cleanup.Close())
+	}
+	if err := disownAutomationResources(resources); err != nil {
+		return Variant{}, errors.Join(fmt.Errorf("transfer converted Automation snapshots: %w", err), cleanup.Close())
+	}
+	return converted, nil
+}
+
+func automationValueToVariant(value AutomationValue, cleanup *AutomationResourceScope, resources *[]*AutomationResource) (Variant, error) {
 	if value.VARTYPE&AutomationVTByRef != 0 {
 		if value.Reference == nil || value.Value != nil || len(value.Bounds) != 0 {
 			return Variant{}, fmt.Errorf("invalid VT_BYREF descriptor")
@@ -576,22 +592,24 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 		if err != nil {
 			return Variant{}, err
 		}
-		baseType := value.VARTYPE &^ AutomationVTByRef
 		_, independentlyOwned := value.Reference.(interface{ ownsAutomationReferenceSnapshots() })
+		if independentlyOwned {
+			resource, ownErr := cleanup.Own(func() error {
+				return closeAutomationReferenceSnapshot(value.Reference, current)
+			})
+			if ownErr != nil {
+				return Variant{}, errors.Join(ownErr, closeAutomationReferenceSnapshot(value.Reference, current))
+			}
+			*resources = append(*resources, resource)
+		}
+		baseType := value.VARTYPE &^ AutomationVTByRef
 		if baseType != AutomationVTVariant && current.VARTYPE != baseType {
-			conversionErr := fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
-			if independentlyOwned { return Variant{}, errors.Join(conversionErr, closeAutomationReferenceSnapshot(value.Reference, current)) }
-			return Variant{}, conversionErr
+			return Variant{}, fmt.Errorf("VT_BYREF reference contains VARTYPE %#x, descriptor requires %#x", current.VARTYPE, baseType)
 		}
 		if err := current.Validate(); err != nil {
-			if independentlyOwned { return Variant{}, errors.Join(err, closeAutomationReferenceSnapshot(value.Reference, current)) }
 			return Variant{}, err
 		}
-		converted, conversionErr := AutomationValueToVariant(current)
-		if conversionErr != nil && independentlyOwned {
-			conversionErr = errors.Join(conversionErr, closeAutomationReferenceSnapshot(value.Reference, current))
-		}
-		return converted, conversionErr
+		return automationValueToVariant(current, cleanup, resources)
 	}
 	if err := value.Validate(); err != nil {
 		return Variant{}, err
@@ -601,8 +619,10 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 		converted := make([]Variant, len(items))
 		for i := range items {
 			var err error
-			converted[i], err = AutomationValueToVariant(items[i])
-			if err != nil { return Variant{}, fmt.Errorf("Automation array element %d: %w", i, err) }
+			converted[i], err = automationValueToVariant(items[i], cleanup, resources)
+			if err != nil {
+				return Variant{}, fmt.Errorf("Automation array element %d: %w", i, err)
+			}
 		}
 		if len(value.Bounds) == 0 {
 			return UnallocatedArray(), nil
@@ -616,7 +636,9 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 		return Null(), nil
 	case AutomationVTError:
 		v := value.Value.(int32)
-		if v == -2147352572 { return Missing(), nil }
+		if v == -2147352572 {
+			return Missing(), nil
+		}
 		return ErrorValue(v), nil
 	case AutomationVTBool:
 		return Boolean(value.Value.(bool)), nil
@@ -650,7 +672,9 @@ func AutomationValueToVariant(value AutomationValue) (Variant, error) {
 	case AutomationVTBSTR:
 		return String(value.Value.(string)), nil
 	case AutomationVTDispatch, AutomationVTUnknown:
-		if value.Value == nil { return Nothing(), nil }
+		if value.Value == nil {
+			return Nothing(), nil
+		}
 		return ObjectValue(value.Value.(Object)), nil
 	default:
 		return Variant{}, fmt.Errorf("unsupported Automation VARTYPE %#x", value.VARTYPE)
