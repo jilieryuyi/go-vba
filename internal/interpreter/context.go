@@ -4804,6 +4804,7 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 				}
 				return runRemaining(cursor)
 			})
+			registerEnumeratorCleanup()
 			return false, assignErr
 		}
 
