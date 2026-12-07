@@ -1940,6 +1940,17 @@ func validateModuleProcedureTypes(module *ast.Module, context *EvaluationContext
 		if err := validate(procedure, "return", procedure.ReturnType); err != nil {
 			return err
 		}
+		// Validate ordinary callable signatures while declarations are staged,
+		// not only when a call eventually reaches the invocation boundary. This
+		// keeps invalid procedures out of both standard-module and class
+		// registries. Property setters are checked by their dedicated validator:
+		// their final value parameter follows optional index parameters.
+		switch procedure.Kind {
+		case ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure:
+			if _, _, err := validateProcedureParameters(procedure.Parameters, true); err != nil {
+				return fmt.Errorf("procedure %s signature: %w", procedure.Name, err)
+			}
+		}
 		for index, parameter := range procedure.Parameters {
 			if parameter == nil {
 				return fmt.Errorf("procedure %s parameter %d is incomplete", procedure.Name, index+1)
