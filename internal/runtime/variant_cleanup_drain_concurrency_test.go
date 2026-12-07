@@ -134,3 +134,98 @@ func TestVariantCleanupDrainSerializesConcurrentDrains(t *testing.T) {
 		t.Fatalf("cleanup state after concurrent drain: pending=%d draining=%t", pending, draining)
 	}
 }
+
+func TestVariantCleanupDrainPreservesReferencesRetainedDuringDrain(t *testing.T) {
+	state := &objectReferenceCleanupState{}
+	firstEntered := make(chan struct{})
+	continueFirst := make(chan struct{})
+	var orderMu sync.Mutex
+	var order []string
+
+	first := &cleanupReentrantOwner{
+		onClose: func() error {
+			orderMu.Lock()
+			order = append(order, "first")
+			orderMu.Unlock()
+			close(firstEntered)
+			<-continueFirst
+			return nil
+		},
+	}
+	second := &cleanupReentrantOwner{
+		onClose: func() error {
+			orderMu.Lock()
+			order = append(order, "second")
+			orderMu.Unlock()
+			return nil
+		},
+	}
+	firstOwned, err := CloneOwnedObjectReferences(ObjectValue(first))
+	if err != nil {
+		t.Fatalf("clone first reference: %v", err)
+	}
+	secondOwned, err := CloneOwnedObjectReferences(ObjectValue(second))
+	if err != nil {
+		t.Fatalf("clone second reference: %v", err)
+	}
+	state.retain(firstOwned)
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- state.drainForClose() }()
+	select {
+	case <-firstEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first Release callback did not start")
+	}
+
+	// A failed cleanup elsewhere may enqueue another value while this batch
+	// is detached. The active drain must not overwrite this newly retained work.
+	state.retain(secondOwned)
+	state.mu.Lock()
+	pendingWhileDraining, drainingWhileRetaining := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pendingWhileDraining != 1 || !drainingWhileRetaining {
+		t.Fatalf("state while retaining during drain: pending=%d draining=%t, want 1/true", pendingWhileDraining, drainingWhileRetaining)
+	}
+
+	close(continueFirst)
+	select {
+	case err := <-firstDone:
+		if err != nil {
+			t.Fatalf("first drain: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("first drain did not finish")
+	}
+
+	state.mu.Lock()
+	pendingAfterFirstDrain, drainingAfterFirstDrain := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pendingAfterFirstDrain != 1 || drainingAfterFirstDrain {
+		t.Fatalf("state after first drain: pending=%d draining=%t, want 1/false", pendingAfterFirstDrain, drainingAfterFirstDrain)
+	}
+	if got := first.closes.Load(); got != 1 {
+		t.Fatalf("first lease Close count = %d, want 1", got)
+	}
+	if got := second.closes.Load(); got != 0 {
+		t.Fatalf("second lease Close count before retry = %d, want 0", got)
+	}
+	if err := state.drainForClose(); err != nil {
+		t.Fatalf("second drain: %v", err)
+	}
+	if got := second.closes.Load(); got != 1 {
+		t.Fatalf("second lease Close count after retry = %d, want 1", got)
+	}
+	orderMu.Lock()
+	gotOrder := append([]string(nil), order...)
+	orderMu.Unlock()
+	if len(gotOrder) != 2 || gotOrder[0] != "first" || gotOrder[1] != "second" {
+		t.Fatalf("Release order = %v, want [first second]", gotOrder)
+	}
+	state.mu.Lock()
+	pending, draining := len(state.pending), state.draining
+	state.mu.Unlock()
+	if pending != 0 || draining {
+		t.Fatalf("final cleanup state: pending=%d draining=%t, want 0/false", pending, draining)
+	}
+}
