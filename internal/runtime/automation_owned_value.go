@@ -68,7 +68,20 @@ func (owned *AutomationOwnedValue) snapshotPinned(value AutomationValue) (Automa
 		return AutomationValue{}, errors.Join(cloneErr, cleanupErr)
 	}
 	if cleanupErr != nil {
-		return AutomationValue{}, errors.Join(cleanupErr, CloseOwnedAutomationValue(snapshot))
+		// Keep a failed snapshot Release retryable through the source owner.
+		// Begin may not return a transaction on this path, so dropping this
+		// scope would permanently lose the cleanup obligation.
+		scope, _, scopeErr := automationValueCleanupScope(snapshot)
+		if scopeErr != nil {
+			return AutomationValue{}, errors.Join(cleanupErr, scopeErr)
+		}
+		releaseErr := scope.Close()
+		if releaseErr != nil {
+			owned.mu.Lock()
+			owned.pendingCleanup = append(owned.pendingCleanup, scope)
+			owned.mu.Unlock()
+		}
+		return AutomationValue{}, errors.Join(cleanupErr, releaseErr)
 	}
 	return snapshot, nil
 }
