@@ -5325,3 +5325,11 @@ Acceptance: independent cleanup failures are aggregated without short-circuiting
 - [x] Reject named, ByRef, reference-bearing, ParamArray, or variadic metadata slots.
 - [x] Preserve one valid LCID slot and one valid retval slot as non-marshaled metadata.
 - [ ] Run focused dispatch tests, full Go suite, race detector, vet, and Windows Automation suite on allocated CI runners.
+
+## 2026-12-08 continuation — ByRef base VARTYPE preflight
+
+- [x] Centralize Automation ByRef base-VARTYPE validation in one runtime helper.
+- [x] Validate each actual ByRef argument's base VARTYPE before lifecycle, identity, or storage callbacks.
+- [x] Keep unused base-type entries for ByVal arguments semantically irrelevant.
+- [x] Add regression coverage for pre-callback rejection of nested VT_BYREF and unsupported typed-array base types.
+- [ ] Run focused dispatch tests, full Go suite, race detector, vet, and Windows Automation suite on allocated CI runners.
