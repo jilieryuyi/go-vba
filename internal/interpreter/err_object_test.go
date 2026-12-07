@@ -1430,6 +1430,7 @@ func TestOnErrorGoToMinusOneResetsActiveErrorAndRetainsPolicy(t *testing.T) {
 func TestErrClearInsideResumeNextHandlerPreservesLastRaisedError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for name, value := range map[string]runtime.Variant{
+		"result": runtime.Double(0),
 		"handlerNumber": runtime.Long(0),
 		"handlerDescription": runtime.String(""),
 		"handlerLastError": runtime.String(""),
@@ -1444,7 +1445,7 @@ func TestErrClearInsideResumeNextHandlerPreservesLastRaisedError(t *testing.T) {
 
 	program := parseStatementsForContext(
 		"On Error GoTo Handler\n"+
-			"missing = 1 / 0\n"+
+			"result = 1 / 0\n"+
 			"afterResume = 1\n"+
 			"GoTo Finished\n"+
 			"Handler:\n"+
