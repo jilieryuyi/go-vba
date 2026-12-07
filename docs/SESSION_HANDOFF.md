@@ -5957,3 +5957,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 ---
 
+## CI observation — mixed cleanup regression
+
+- Workflow `47908715619` for `f22f326c` failed in both Go 1.23 jobs, but the jobs expose no steps or log URLs. No source-level diagnosis is available.
+
+---
+
