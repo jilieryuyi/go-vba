@@ -105,3 +105,11 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added tests for Len panic cleanup, reentrant Close during Len, over-limit dimension count, and panic recovery from all three bounds callbacks.
 - Commits: implementation `1383418f`, ABI guard `2e5e9507`; tests `94644e36`, `6a833edf`, `7c2c7497`.
 - Windows tests remain unexecuted while GitHub Actions jobs fail before runner assignment; no passing result is claimed.
+
+## Follow-up — keep parent SAFEARRAY pinned through panicked element cleanup
+
+- Found an ordering hazard in `ElementWithScope`: after a `SafeArrayGetElement` callback panic it released the descriptor read pin before clearing the indeterminate/partially written output VARIANT. If COM re-entered `Close` during the native read, the final reader could destroy the parent SAFEARRAY before the temporary VARIANT was cleared.
+- Reordered the panic path: register and attempt temporary VARIANT cleanup while the parent read pin is still held; retain the cleanup scope on failure; only then call `releaseRead`. A deferred parent close therefore retries the temporary cleanup before `SafeArrayDestroy`.
+- Added `TestNativeAutomationSafeArrayPanickedElementClearsBeforeDeferredDestroy`, which injects reentrant Close, partial output, a first VariantClear failure, and verifies the successful retry occurs before parent destruction.
+- Commits: implementation `e1775f80`; regression test `b7dea41c`.
+- Windows tests remain unexecuted until a runner is available. This change is committed but not verified by execution.
