@@ -8,12 +8,13 @@ AutomationReference is an adapter-facing storage contract. Its Read and Write me
 
 - Added AutomationReferenceCallbackPanicError, retaining the operation name and original panic payload.
 - Added guarded readAutomationReference and writeAutomationReference helpers. They use an explicit completion flag, so panic(nil) is detected as well as non-nil panic values.
-- Routed native ByRef initial snapshot reads, staged-cell writes, and cleanup-time zeroing writes through the guarded helpers.
+- Routed ByRef reads during AutomationValue validation/conversion and native ByRef initial snapshot construction through the guarded read helper.
+- Routed native ByRef staged-cell writes and cleanup-time zeroing writes through the guarded write helper.
 - Kept write panics as errors at the boundary. A host write may have mutated storage before panicking; existing ByRef retry/cleanup ownership remains responsible for resolving the partially completed operation.
 
 ## Regression coverage
 
-TestAutomationReferenceCallbacksContainPanics covers:
+Regression coverage includes TestAutomationReferenceCallbacksContainPanics and TestAutomationValueByRefContainsHostReadCallbackPanic:
 - non-error payload preservation for Read;
 - errors.As classification and errors.Is unwrapping for an error-valued Write panic;
 - detection of panic(nil).
