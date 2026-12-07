@@ -5942,3 +5942,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 ---
 
+## CI observation — StageBatch re-entry and retry
+
+- Workflow `47907916067` for `dd87f145` failed in both Go 1.23 jobs, with no step records or job log URLs. No actionable source-level test output is available.
+
+---
+
