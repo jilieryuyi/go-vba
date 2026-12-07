@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — SAFEARRAY bounds read pinning
+
+- Fixed `NativeAutomationSafeArray.Len` holding `closeMu` across native bounds calls. It now pins `activeReads`, releases the mutex for native calls, and uses `releaseRead` so reentrant `Close` is deferred until the descriptor read ends.
+- Wrapped `SafeArrayGetDim`, `SafeArrayGetLBound`, and `SafeArrayGetUBound` callback seams in `runNativeAutomationCallback`; panics are converted into typed errors. Enforced the SAFEARRAY `USHORT cDims` maximum before allocating or iterating bounds.
+- Added tests: `TestNativeAutomationSafeArrayLenRecoversBoundsCallbackPanicAndReleasesPin`, `TestNativeAutomationSafeArrayLenAllowsReentrantCloseDuringBoundsRead`, `TestReadNativeSafeArrayBoundsRejectsDimensionCountBeyondUSHORT`, and `TestReadNativeSafeArrayBoundsRecoversDimensionCallbackPanics`.
+- Commits: `1383418f`, `2e5e9507`, `94644e36`, `6a833edf`, `7c2c7497`; devlog update follows.
+- Validation is still blocked by Actions runner assignment; Windows-specific code/tests have not run. Do not report them as passing.
+- Next: examine whether `SafeArrayGetElement` can leave an ambiguous partially initialized VARIANT after panic and design a conservative cleanup contract; add bounds API HRESULT/panic tests if uncovered. Also review read pin release if cleanup callbacks reenter `Close` after the native copy.
+
+---
+
 ## Latest CI observation — 2026-12-08 SAFEARRAY retry fix
 
 - Latest code/docs head `188b7609ec42ce698852aa57b968648668c1775a` triggered Actions run `47883440716`.
