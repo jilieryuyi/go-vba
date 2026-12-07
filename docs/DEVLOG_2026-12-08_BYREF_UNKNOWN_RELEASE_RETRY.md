@@ -12,7 +12,7 @@ The test drives a failed caller writeback so the decoded IUnknown remains pendin
 - a later resource-scope Close retries the still-owned pending reference;
 - successful retry clears pending state and frees the native ByRef allocation.
 
-The injected Release callback is expected to observe three attempts in total: releasing the shared-cell clone, the failed pending wrapper release, and the successful pending wrapper retry.
+The test now checks the intermediate count as well: after the first failed Close there must have been two Release callbacks (the shared-cell clone and the pending wrapper's failed attempt); after retry there must be three total (the successful pending wrapper retry). This makes the ownership-release ordering explicit rather than checking only the final count.
 
 ## Commit
 
