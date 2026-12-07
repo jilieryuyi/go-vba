@@ -1,3 +1,14 @@
+## Latest continuation — Host Commit failure outside procedure-local On Error
+
+- Added `TestHostCommitFailureIsNotSwallowedByCalleeResumeNext` to `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- The VBA procedure handles its own unknown-identifier error with `On Error Resume Next` and returns normally; the Host adapter then rejects Commit.
+- Asserted the handled VBA error does not leak, the later Commit failure remains visible, outcome is definite `commit-failed`, no post-dispatch Rollback occurs, and Close runs once.
+- Commit: `b80fcb1c`; devlog: `docs/DEVLOG_2026-12-08_HOST_COMMIT_FAILURE_OUTSIDE_VBA_HANDLER.md`.
+- Regression is committed but unexecuted. No gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Next: add equivalent `On Error GoTo` / `Resume Next` coverage, then validate on runners with actionable Go 1.23 and Windows logs.
+
+---
+
 ## Latest continuation — Rollback + Close panic aggregation at public invocation
 
 - Added `TestHostTransactionRollbackAndClosePanicsAggregateAtPublicBoundary` to `internal/interpreter/host_procedure_transaction_outcome_test.go`.
