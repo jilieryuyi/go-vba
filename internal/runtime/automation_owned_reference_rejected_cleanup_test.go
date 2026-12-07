@@ -1,6 +1,6 @@
 package runtime
 
-import "testing"
+import (\n\t"strings"\n\t"testing"\n\t"time"\n)
 
 func TestAutomationOwnedReferenceCellWriteRejectedValueCleanupCanBeRetried(t *testing.T) {
 	cell, err := NewAutomationOwnedReferenceCell("com/reject/closed", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
