@@ -70,3 +70,16 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 - Validate formatting and Windows build/test execution.
 - Audit event sink COM entrypoints and EXCEPINFO conversion for panic(nil), preserving HRESULT failure mapping.
 - Continue to SAFEARRAY and event sink ownership/retry semantics after this callback boundary is validated.
+
+## Follow-up — Windows event sink and EXCEPINFO panic containment
+
+- Native IDispatch::Invoke now runs through runNativeAutomationCallback; panic(nil) maps to E_FAIL rather than accidentally returning success.
+- The Invoke core remains responsible for callback-scoped ByRef cleanup and temporary sink reference release.
+- EXCEPINFO conversion now uses the same panic boundary. Panics from error formatting/metadata mapping return E_FAIL.
+- Added an event handler panic(nil) HRESULT regression.
+- Commits: bd85453994e142e309bd16e9cd7bbc265971f103, d8f3a9da76f3f3c535071126dd57ce91ec749920.
+
+## Next
+
+- Review remaining native IDispatch entrypoints (QueryInterface, AddRef, Release, GetTypeInfo, GetIDsOfNames) for panic containment and HRESULT guarantees.
+- Then inspect SAFEARRAY and event ByRef cleanup ownership paths.
