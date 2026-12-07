@@ -4578,3 +4578,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: context registry `d034aa4`, context field `aa3487a`, error transfer API `fbdaf02`, transfer tests `4624bf8`, context tests `a78a021`, panic guard `4184e9e` / `9445d40`, devlog `4f6c86f`, README `0f86214`.
 - No local gofmt, unit tests, race detector, or vet run is claimed. Check the latest Actions job's runner assignment and executed steps before treating this as verified.
 - Next: add direct integration coverage using a real EvaluationContext as the cleanup owner, then inspect API export surface and ensure close-time callbacks cannot be registered after teardown's transaction-cleanup pass has already completed.
+
+- Follow-up integration regression `fb1b488` now exercises the public transaction request/error API against a real `internal/interpreter.EvaluationContext`: failed initial Close is adopted, context Close retries it, and repeated context Close does not re-close the handle. Devlog updated in `6bceffb`.
