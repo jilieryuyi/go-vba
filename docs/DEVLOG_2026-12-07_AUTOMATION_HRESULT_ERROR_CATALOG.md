@@ -41,3 +41,8 @@ Added `TestOnErrorResumeNextMapsHostAutomationFailureIntoErrObject` to `internal
 ## CI result for Resume Next integration test
 
 GitHub Actions run `47784129490` (#13259) failed in both Go Test and Windows native Automation jobs. The jobs API returned `steps: null` and no usable logs, so the cause remains unknown. Failed-job rerun request response: `{"success":true}`; acceptance is not a passing result. No local Go test/race run was performed.
+
+## Err.Clear lifecycle after a handled host HRESULT
+
+Added `TestHostAutomationErrorHandlerErrClearRetainsLastErrorDescription` to `internal/interpreter/host_member_test.go`. It exercises a host member returning `DISP_E_TYPEMISMATCH` under `On Error GoTo Handler`, verifies the handler sees VBA error 13 and its canonical description, then calls `Err.Clear`. The test requires `Err.Number` to become zero while the `Error()` function continues to expose the last error description, and confirms `Resume Next` reaches the following statement. This pins down the distinction between clearing the current Err object and retaining the last raised error description. Commit: `26026e9ee509f7c2922035cc40bd4c8f8cbdb838`.
+
