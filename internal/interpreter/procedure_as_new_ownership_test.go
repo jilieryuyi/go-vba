@@ -92,7 +92,6 @@ func TestFailedClassInitializationReleasesAsNewChild(t *testing.T) {
 	}
 }
 
-
 func registerAsNewArgumentProcedures(t *testing.T, ctx *EvaluationContext) {
 	t.Helper()
 	module := &ast.Module{Declarations: []ast.Declaration{
@@ -229,7 +228,6 @@ func TestAsNewFieldPassedByRefCanBeClearedAndRecreated(t *testing.T) {
 		t.Fatal("context close did not release recreated As New child")
 	}
 }
-
 
 func TestAsNewObjectReferencesSurviveIndependentObjectAndVariantCopies(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
