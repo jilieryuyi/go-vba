@@ -4694,3 +4694,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added TestHostArgumentTransactionWALPrefixDigestRejectsNonCanonicalHex to cover both incremental digest extension and Snapshot V2 payload validation.
 - Commits: d2eb09da (canonical validation), 774d5f17 (regression test).
 - No full local checkout; compile, gofmt, unit tests, race, and vet remain unverified.
+
+
+## 2026-12-07 continuation — WAL recovery boundary audit
+
+- Re-read the current WAL append/replay path and Snapshot V2 compact-checkpoint publication path against the latest handoff, rather than repeating the already-landed digest/sequence guards.
+- Confirmed the key crash ordering: Snapshot V2 publication (including parent-directory sync) must complete before WAL truncation; any publication error must leave the old WAL history intact because a post-rename directory-sync failure can mean the new snapshot is visible but not durably named. A truncation or WAL-sync failure after publication must poison the live instance and require reopen, where snapshot/WAL overlap recovery decides the authoritative state.
+- Confirmed that the public compact-checkpoint gate remains intentionally closed pending supported-platform execution; tests exercising the internal enabled path are not evidence that the feature is ready for general use.
+- Verification limitation remains unchanged: latest commit `59ba4a7` has no trustworthy local test run in this environment, and earlier Actions responses frequently had unassigned runners/empty steps. Do not report compile, gofmt, unit, race, or vet as passed without executed logs.
+- Next implementation batch: inspect and harden Snapshot V2 load/replay against malformed-but-checksummed snapshot JSON, duplicate/unknown fields, trailing JSON values, baseline record ordering/duplication, and snapshot/WAL overlap corruption. Add table-driven corruption tests at the decode, validation, overlap, and restart boundaries; preserve the distinction between recoverable incomplete WAL tail and complete corrupt frames.
