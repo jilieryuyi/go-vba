@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"strings"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -112,5 +113,28 @@ func TestWALHostArgumentTransactionOperationRegistryInstancesRefreshSharedJourna
 	got, err = first.Get("workbook", id, registryTestFingerprint)
 	if err != nil || got.State != HostArgumentTransactionResolutionCommitDecided {
 		t.Fatalf("first instance did not observe transition: (%+v, %v)", got, err)
+	}
+}
+
+func TestWALHostArgumentTransactionRegistryRejectsMalformedAbortEvidence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "invalid-abort-evidence.wal")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	defer registry.Close()
+	id := newRegistryTestID(t, "wal-invalid-abort-evidence")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, ""); err != nil { t.Fatal(err) }
+	for _, evidence := range []HostArgumentTransactionAbortEvidence{
+		{Authority: "host\\nforged", Reference: "record-1"},
+		{Authority: "host", Reference: strings.Repeat("r", maxHostArgumentTransactionAbortReferenceBytes+1)},
+	} {
+		if _, err := registry.ResolveUnknownHostArgumentTransactionAsAborted("workbook", id, registryTestFingerprint, evidence); !errors.Is(err, ErrHostArgumentTransactionAbortEvidenceRequired) {
+			t.Fatalf("malformed evidence %+v error = %v", evidence, err)
+		}
+	}
+	got, err := registry.Get("workbook", id, registryTestFingerprint)
+	if err != nil || got.State != HostArgumentTransactionResolutionUnknown {
+		t.Fatalf("invalid evidence mutated WAL registry: (%+v, %v)", got, err)
 	}
 }
