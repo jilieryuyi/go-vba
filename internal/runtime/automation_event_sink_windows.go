@@ -229,7 +229,10 @@ type nativeAutomationEventByRefReference struct {
 func newNativeAutomationEventByRefReference(pointer uintptr, base AutomationVARTYPE) (*nativeAutomationEventByRefReference, error) {
 	if pointer == 0 { return nil, errors.New("NULL VT_BYREF target") }
 	switch base {
-	case AutomationVTBool, AutomationVTI4, AutomationVTBSTR, AutomationVTVariant:
+	case AutomationVTBool, AutomationVTI1, AutomationVTUI1, AutomationVTI2, AutomationVTUI2,
+		AutomationVTI4, AutomationVTUI4, AutomationVTI8, AutomationVTUI8,
+		AutomationVTR4, AutomationVTR8, AutomationVTError, AutomationVTCurrency,
+		AutomationVTDate, AutomationVTDecimal, AutomationVTBSTR, AutomationVTVariant:
 	default:
 		return nil, fmt.Errorf("event VT_BYREF base VARTYPE %#x is not yet supported", base)
 	}
@@ -252,9 +255,36 @@ func (reference *nativeAutomationEventByRefReference) Read() (Variant, error) {
 	var value AutomationValue
 	switch reference.base {
 	case AutomationVTBool:
-		value = AutomationValue{VARTYPE:AutomationVTBool, Value:binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)),2)) != 0}
-	case AutomationVTI4:
-		value = AutomationValue{VARTYPE:AutomationVTI4, Value:int32(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)),4)))}
+		value = AutomationValue{VARTYPE: AutomationVTBool, Value: binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)) != 0}
+	case AutomationVTI1:
+		value = AutomationValue{VARTYPE: AutomationVTI1, Value: int8(*(*uint8)(unsafe.Pointer(reference.pointer)))}
+	case AutomationVTUI1:
+		value = AutomationValue{VARTYPE: AutomationVTUI1, Value: *(*uint8)(unsafe.Pointer(reference.pointer))}
+	case AutomationVTI2:
+		value = AutomationValue{VARTYPE: AutomationVTI2, Value: int16(binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)))}
+	case AutomationVTUI2:
+		value = AutomationValue{VARTYPE: AutomationVTUI2, Value: binary.LittleEndian.Uint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2))}
+	case AutomationVTI4, AutomationVTError:
+		value = AutomationValue{VARTYPE: reference.base, Value: int32(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4)))}
+	case AutomationVTUI4:
+		value = AutomationValue{VARTYPE: AutomationVTUI4, Value: binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4))}
+	case AutomationVTI8, AutomationVTCurrency:
+		value = AutomationValue{VARTYPE: reference.base, Value: int64(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))}
+	case AutomationVTUI8:
+		value = AutomationValue{VARTYPE: AutomationVTUI8, Value: binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8))}
+	case AutomationVTR4:
+		value = AutomationValue{VARTYPE: AutomationVTR4, Value: math.Float32frombits(binary.LittleEndian.Uint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4)))}
+	case AutomationVTR8:
+		value = AutomationValue{VARTYPE: AutomationVTR8, Value: math.Float64frombits(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))}
+	case AutomationVTDate:
+		date := math.Float64frombits(binary.LittleEndian.Uint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8)))
+		converted, err := automationOLEDateToTime(date)
+		if err != nil { return Variant{}, err }
+		value = AutomationValue{VARTYPE: AutomationVTDate, Value: converted}
+	case AutomationVTDecimal:
+		decimal, err := readNativeAutomationDecimal(reference.pointer)
+		if err != nil { return Variant{}, err }
+		value = AutomationValue{VARTYPE: AutomationVTDecimal, Value: decimal}
 	case AutomationVTVariant:
 		argument, err := copyNativeAutomationEventArgument(reference.pointer)
 		if err != nil { return Variant{}, err }
@@ -294,10 +324,32 @@ func (reference *nativeAutomationEventByRefReference) Write(value Variant) error
 		bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2)
 		clear(bytes)
 		if encoded.Value.(bool) { binary.LittleEndian.PutUint16(bytes, 0xffff) }
-	case AutomationVTI4:
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4)
-		clear(bytes)
-		binary.LittleEndian.PutUint32(bytes, uint32(encoded.Value.(int32)))
+	case AutomationVTI1:
+		*(*uint8)(unsafe.Pointer(reference.pointer)) = uint8(encoded.Value.(int8))
+	case AutomationVTUI1:
+		*(*uint8)(unsafe.Pointer(reference.pointer)) = encoded.Value.(uint8)
+	case AutomationVTI2:
+		binary.LittleEndian.PutUint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2), uint16(encoded.Value.(int16)))
+	case AutomationVTUI2:
+		binary.LittleEndian.PutUint16(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 2), encoded.Value.(uint16))
+	case AutomationVTI4, AutomationVTError:
+		binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4), uint32(encoded.Value.(int32)))
+	case AutomationVTUI4:
+		binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4), encoded.Value.(uint32))
+	case AutomationVTI8, AutomationVTCurrency:
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), uint64(encoded.Value.(int64)))
+	case AutomationVTUI8:
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), encoded.Value.(uint64))
+	case AutomationVTR4:
+		binary.LittleEndian.PutUint32(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 4), math.Float32bits(encoded.Value.(float32)))
+	case AutomationVTR8:
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), math.Float64bits(encoded.Value.(float64)))
+	case AutomationVTDate:
+		date, err := automationTimeToOLEDate(encoded.Value.(time.Time))
+		if err != nil { return err }
+		binary.LittleEndian.PutUint64(unsafe.Slice((*byte)(unsafe.Pointer(reference.pointer)), 8), math.Float64bits(date))
+	case AutomationVTDecimal:
+		if err := writeNativeAutomationDecimal(reference.pointer, encoded.Value.(string)); err != nil { return err }
 	case AutomationVTVariant:
 		var replacement nativeVARIANTARGLayout
 		if err := populateNativeAutomationVariantArg(encoded, &replacement); err != nil {
