@@ -224,7 +224,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			var unsubscribe func()
 			if hasAutomationEvents {
 				unsubscribe, err = automationSource.SubscribeAutomationEvent(eventName, func(arguments []runtime.AutomationEventArgument) error {
-					if o.disposed || o.withEventsGeneration[key] != generation {
+					if o.isDisposed() || o.withEventsGeneration[key] != generation {
 						return nil
 					}
 					if err := o.ensureAlive(); err != nil {
@@ -387,7 +387,7 @@ func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement
 	for _, handler := range handlers {
 		// A callback may explicitly release the event source. Once disposal
 		// begins, do not invoke additional callbacks from the stale snapshot.
-		if instance.disposed {
+		if instance.isDisposed() {
 			break
 		}
 		copied := make([]runtime.Variant, len(arguments))
