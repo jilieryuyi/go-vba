@@ -43,6 +43,7 @@ type HostArgumentTransactionOperation struct {
 	OperationKind string
 	ModuleName string
 	ProcedureName string
+	Metadata []byte
 }
 
 // HostArgumentOperationCoordinator is an opt-in extension for adapters that
