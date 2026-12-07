@@ -57,6 +57,93 @@ func TestResolveNativeAutomationEventInterfacesFromTypeLibrary(t *testing.T) {
 	}
 }
 
+func TestResolveNativeAutomationEventInterfacesResolvesMultipleSourcesAndInheritedMembers(t *testing.T) {
+	identity := typelib.Identity{GUID: "{10000000-0000-0000-0000-000000000010}", Version: "1.0", LCID: "0"}
+	library := &typelib.Library{
+		Identity: identity,
+		Name: "MultiSourceEvents",
+		Types: []typelib.Type{
+			{
+				Name: "IBaseEvents",
+				Kind: typelib.KindDispatch,
+				GUID: "{20000000-0000-0000-0000-000000000010}",
+				Members: []typelib.Member{
+					{Name: "BaseChanged", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 10, HasDISPID: true},
+				},
+			},
+			{
+				Name: "IWidgetEvents",
+				Kind: typelib.KindDispatch,
+				GUID: "{20000000-0000-0000-0000-000000000011}",
+				ImplementedInterfaces: []typelib.ImplementedInterface{
+					{Reference: typelib.TypeReference{Name: "IBaseEvents"}},
+				},
+				Members: []typelib.Member{
+					{Name: "Changed", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 20, HasDISPID: true, Parameters: []typelib.Parameter{
+						{Name: "Value", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int16(5)},
+					}},
+				},
+			},
+			{
+				Name: "WidgetClass",
+				Kind: typelib.KindCoClass,
+				ImplementedInterfaces: []typelib.ImplementedInterface{
+					{Reference: typelib.TypeReference{Name: "IWidgetEvents"}, Source: true, Default: true},
+					{Reference: typelib.TypeReference{Name: "IBaseEvents"}, Source: true},
+				},
+			},
+		},
+	}
+	provider := typelib.NewRegistry()
+	if err := provider.Register(library); err != nil {
+		t.Fatalf("register fixture: %v", err)
+	}
+	metadata, err := ResolveNativeAutomationEventInterfaces(context.Background(), library, provider, "WidgetClass")
+	if err != nil {
+		t.Fatalf("resolve source interfaces: %v", err)
+	}
+	if len(metadata) != 2 {
+		t.Fatalf("source interface count=%d want 2: %+v", len(metadata), metadata)
+	}
+	byName := make(map[string]NativeAutomationEventInterfaceMetadata, len(metadata))
+	for _, source := range metadata {
+		byName[source.Identity.Name] = source
+	}
+	derived, ok := byName["IWidgetEvents"]
+	if !ok {
+		t.Fatal("derived source interface missing")
+	}
+	if !derived.DefaultSource {
+		t.Fatal("derived default source flag was not preserved")
+	}
+	if len(derived.Members) != 2 {
+		t.Fatalf("derived source should include own and inherited events, got %+v", derived.Members)
+	}
+	if derived.Members[0].Name != "Changed" || derived.Members[1].Name != "BaseChanged" {
+		t.Fatalf("derived/inherited event order = [%s, %s], want [Changed, BaseChanged]", derived.Members[0].Name, derived.Members[1].Name)
+	}
+	if len(derived.Members[0].Parameters) != 1 {
+		t.Fatalf("Changed parameters = %+v", derived.Members[0].Parameters)
+	}
+	parameter := derived.Members[0].Parameters[0]
+	if parameter.DISPID != 0 || !parameter.Optional || !parameter.HasDefault {
+		t.Fatalf("optional/default parameter metadata = %+v", parameter)
+	}
+	if value, err := parameter.Default.Int64(); err != nil || value != 5 {
+		t.Fatalf("parameter default = %v, %v; want 5", parameter.Default, err)
+	}
+	base, ok := byName["IBaseEvents"]
+	if !ok {
+		t.Fatal("second source interface missing")
+	}
+	if base.DefaultSource {
+		t.Fatal("non-default source interface was marked default")
+	}
+	if len(base.Members) != 1 || base.Members[0].Name != "BaseChanged" {
+		t.Fatalf("base source members = %+v", base.Members)
+	}
+}
+
 func TestResolveNativeAutomationEventInterfacesRejectsMissingSource(t *testing.T) {
 	identity := typelib.Identity{GUID:"{10000000-0000-0000-0000-000000000002}", Version:"1.0", LCID:"0"}
 	library := &typelib.Library{Identity:identity, Name:"NoEvents", Types:[]typelib.Type{{Name:"WidgetClass", Kind:typelib.KindCoClass}}}
