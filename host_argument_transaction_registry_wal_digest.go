@@ -43,7 +43,7 @@ func advanceHostArgumentTransactionRegistryWALDigest(previous string, entry Host
 	var prior [sha256.Size]byte
 	if previous != "" {
 		decoded, err := hex.DecodeString(previous)
-		if err != nil || len(decoded) != sha256.Size {
+		if err != nil || len(decoded) != sha256.Size || hex.EncodeToString(decoded) != previous {
 			return "", fmt.Errorf("%w: invalid WAL prefix digest", ErrHostArgumentTransactionWALCorrupt)
 		}
 		copy(prior[:], decoded)
@@ -78,7 +78,7 @@ func BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(
 	}
 	if previousSequence > 0 {
 		decoded, decodeErr := hex.DecodeString(previousDigest)
-		if decodeErr != nil || len(decoded) != sha256.Size {
+		if decodeErr != nil || len(decoded) != sha256.Size || hex.EncodeToString(decoded) != previousDigest {
 			return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: invalid previous checkpoint digest", ErrHostArgumentTransactionWALCorrupt)
 		}
 		actualPreviousDigest, digestErr := ComputeHostArgumentTransactionRegistryWALPrefixDigest(entries[:int(previousSequence)])
@@ -127,7 +127,7 @@ func ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload hostArg
 		}
 	} else {
 		decoded, err := hex.DecodeString(payload.PreviousDigest)
-		if err != nil || len(decoded) != sha256.Size {
+		if err != nil || len(decoded) != sha256.Size || hex.EncodeToString(decoded) != payload.PreviousDigest {
 			return fmt.Errorf("%w: invalid previous checkpoint digest", ErrHostArgumentTransactionWALCorrupt)
 		}
 		if payload.PreviousBaseline.LastSequence != payload.PreviousSequence {
@@ -143,7 +143,7 @@ func ValidateHostArgumentTransactionRegistryWALSnapshotV2Payload(payload hostArg
 		}
 	} else {
 		decoded, err := hex.DecodeString(payload.PrefixDigest)
-		if err != nil || len(decoded) != sha256.Size {
+		if err != nil || len(decoded) != sha256.Size || hex.EncodeToString(decoded) != payload.PrefixDigest {
 			return fmt.Errorf("%w: invalid checkpoint prefix digest", ErrHostArgumentTransactionWALCorrupt)
 		}
 	}
@@ -235,7 +235,7 @@ func AdvanceHostArgumentTransactionRegistryWALPrefixDigest(previous string, prev
 	}
 	if previousSequence > 0 {
 		decoded, err := hex.DecodeString(previous)
-		if err != nil || len(decoded) != sha256.Size {
+		if err != nil || len(decoded) != sha256.Size || hex.EncodeToString(decoded) != previous {
 			return "", fmt.Errorf("%w: invalid previous WAL prefix digest", ErrHostArgumentTransactionWALCorrupt)
 		}
 	}
@@ -324,7 +324,7 @@ func BuildHostArgumentTransactionRegistryWALSnapshotV2FromBaselineAndTail(
 		}
 	} else {
 		decoded, err := hex.DecodeString(previousDigest)
-		if err != nil || len(decoded) != sha256.Size {
+		if err != nil || len(decoded) != sha256.Size || hex.EncodeToString(decoded) != previousDigest {
 			return hostArgumentTransactionRegistryWALSnapshotV2Payload{}, fmt.Errorf("%w: invalid previous checkpoint digest", ErrHostArgumentTransactionWALCorrupt)
 		}
 	}
