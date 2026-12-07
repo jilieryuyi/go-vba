@@ -4,6 +4,7 @@
 - [x] Cover both IsArray and explicit Dimensions AST representations.
 - [x] Preserve ByRef arrays.
 - [x] Preserve the final ByVal Variant ParamArray exception.
+- [x] Verify module registration rejects invalid ByVal array procedure signatures.
 - [ ] Run focused interpreter tests.
 - [ ] Run full Go suite, race detector, and vet.
 - [ ] Review Windows and cross-platform CI results.
