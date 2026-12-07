@@ -140,3 +140,19 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 - Reconcile the owned-cell and ordinary-cell result transactions so one transaction cannot commit while the other later fails.
 - Inspect event ByRef SAFEARRAY replacement and multi-argument publication for retryable staged ownership.
 - Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
+
+## Follow-up — COM event ByRef replacement panic safety
+
+- Interface ByRef replacement now catches panic during previous IDispatch/IUnknown Release; the caller pointer is not replaced on failure and the newly AddRef'd pointer follows retry-aware cleanup.
+- SAFEARRAY ByRef replacement catches panic during previous SafeArrayDestroy and closes the staged replacement scope without overwriting caller storage.
+- VARIANT ByRef replacement catches panic during VariantClear; the original caller VARIANT remains intact and the staged replacement is cleared.
+- Added regression: VariantClear panic preserves the original caller VARIANT and a subsequent Write retry succeeds.
+- Commits: 71a02725672b0c769571226c43adce62d5aa8ccf, 284518e158be12e14e82c3d0da9d0f8dea478d82.
+- Validation pending Windows native runner; no test pass is claimed.
+
+## Next work
+
+- Extend panic-injection tests to event interface and SAFEARRAY replacement paths.
+- Inspect SyncByReferences cross-family transaction ordering: owned cells and ordinary cells currently use separate commit objects, so a failure between commits can expose partial publication. Design a unified prepare/validate/publish boundary before changing semantics.
+- Review caller-storage writeback callbacks and event multi-argument writeback for explicit staging and compensation.
+- Run gofmt, Linux full/race/vet, and Windows native tests when runners are available.
