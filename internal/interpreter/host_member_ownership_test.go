@@ -1440,3 +1440,57 @@ func TestNestedHostMemberOuterResultRetainFailureRollsBackInnerResult(t *testing
 			resultState.releases, outerArgumentState.releases)
 	}
 }
+
+
+func TestThreeLevelHostMemberResultRetentionFailureRollsBackEveryOwnershipLayer(t *testing.T) {
+	argumentStates := []*environmentOwnedObjectState{
+		{}, {}, {},
+	}
+	resultState := &failOnCloneCallState{failAt: 3}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	arguments := make([]runtime.Variant, len(argumentStates))
+	for i, state := range argumentStates {
+		argument, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&environmentOwnedObject{state: state}))
+		if err != nil {
+			t.Fatalf("clone argument %d: %v", i+1, err)
+		}
+		arguments[i] = argument
+	}
+
+	_, err := ctx.invokeHostMemberCall([]runtime.Variant{arguments[0]}, func() (runtime.Variant, error) {
+		return ctx.invokeHostMemberCall([]runtime.Variant{arguments[1]}, func() (runtime.Variant, error) {
+			return ctx.invokeHostMemberCall([]runtime.Variant{arguments[2]}, func() (runtime.Variant, error) {
+				return runtime.ObjectValue(&failOnCloneCallObject{state: resultState}), nil
+			})
+		})
+	})
+	if err == nil || !strings.Contains(err.Error(), "simulated outer AddRef failure") {
+		t.Fatalf("three-level nested Host error = %v, want third AddRef failure", err)
+	}
+	if resultState.cloneCalls != 3 {
+		t.Fatalf("result AddRef attempts = %d, want 3 (inner, middle, outer)", resultState.cloneCalls)
+	}
+	if resultState.releases != 3 {
+		t.Fatalf("result Releases = %d, want 3 (raw result and two retained layers rolled back)", resultState.releases)
+	}
+	for i, state := range argumentStates {
+		if state.releases != 1 {
+			t.Errorf("argument %d Releases = %d, want 1", i+1, state.releases)
+		}
+	}
+	if len(ctx.pendingVariantCleanup) != 0 || len(ctx.pendingCloneCleanup) != 0 {
+		t.Fatalf("pending cleanup after three-level rollback: variants=%d clone=%d",
+			len(ctx.pendingVariantCleanup), len(ctx.pendingCloneCleanup))
+	}
+	if closeErr := ctx.Close(); closeErr != nil {
+		t.Fatalf("context Close after three-level rollback: %v", closeErr)
+	}
+	if resultState.releases != 3 {
+		t.Fatalf("result Releases after Close = %d, want 3", resultState.releases)
+	}
+	for i, state := range argumentStates {
+		if state.releases != 1 {
+			t.Errorf("argument %d Releases after Close = %d, want 1", i+1, state.releases)
+		}
+	}
+}
