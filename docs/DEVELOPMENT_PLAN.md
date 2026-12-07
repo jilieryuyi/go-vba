@@ -4692,3 +4692,12 @@ Safety boundary: only a contiguous, structurally valid prefix at a recognized ol
 - [x] Verify a stale open WAL instance refreshes Snapshot v2 before appending after another instance compacts.
 - [x] Verify concurrent compact checkpoints across two open handles serialize and preserve the current-state projection.
 - [ ] Execute the expanded compact-recovery suite on Linux and Windows before enabling destructive compaction for normal callers.
+
+
+## 2026-12-07 continuation — canonical WAL path identity
+
+- [x] Canonicalize existing WAL symlinks before selecting the process-local path lock.
+- [x] Resolve parent-directory symlinks for not-yet-created WAL files.
+- [x] Use the resolved WAL path for adapter-level registry read/modify/write locking.
+- [x] Add low-level and adapter tests for real-path versus symlink-path lock identity.
+- [ ] Execute symlink alias and WAL compaction suites on Linux and Windows; retain the destructive compact-checkpoint gate until successful execution.
