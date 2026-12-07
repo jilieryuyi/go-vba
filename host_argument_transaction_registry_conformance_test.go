@@ -57,7 +57,7 @@ func TestHostArgumentTransactionRegistryConformance(t *testing.T) {
 				t.Fatalf("fingerprint mismatch error = %v", err)
 			}
 			if _, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
-				HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionAborted, ""); !errors.Is(err, ErrHostArgumentTransactionStateConflict) {
+				HostArgumentTransactionResolutionCommitDecided, ""); !errors.Is(err, ErrHostArgumentTransactionStateConflict) {
 				t.Fatalf("wrong expected state error = %v", err)
 			}
 			unknown, err := registry.CompareAndTransition("workbook", id, registryTestFingerprint,
