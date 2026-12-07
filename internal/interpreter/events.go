@@ -296,13 +296,14 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 							argumentCount = len(handler.Parameters)
 						}
 						supplied := make([]HostCallArgument, argumentCount)
+						stagedReferences := automationEventStagedReferences(handler.Parameters, arguments[:argumentCount])
 						for i := 0; i < argumentCount; i++ {
 							argument := arguments[i]
 							value := argument.Value.Clone()
 							if argument.Missing {
 								value = runtime.Missing()
 							}
-							supplied[i] = HostCallArgument{Value: value}
+							supplied[i] = HostCallArgument{Value: value, Reference: stagedReferences[i]}
 						}
 						_, updated, invokeErr := o.invokeNamedProcedure(handler, supplied)
 						if invokeErr != nil {
@@ -580,6 +581,54 @@ func automationEventReferenceKeyFor(reference runtime.DispatchReference) (automa
 	return automationEventReferenceKey{}, false
 }
 
+type automationEventStagedReference struct {
+	value    *runtime.Variant
+	identity string
+}
+
+func (r *automationEventStagedReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *automationEventStagedReference) Write(value runtime.Variant) error {
+	*r.value = value.Clone()
+	return nil
+}
+
+func (r *automationEventStagedReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+// automationEventStagedReferences gives the VBA handler local references that
+// preserve event-argument aliases without writing to the Automation source.
+// The outer event write-back remains the sole operation that mutates host storage.
+func automationEventStagedReferences(parameters []*ast.Parameter, source []runtime.AutomationEventArgument) []runtime.ArgumentReference {
+	result := make([]runtime.ArgumentReference, len(source))
+	groups := make(map[automationEventReferenceKey]*runtime.Variant)
+	for i, argument := range source {
+		if i >= len(parameters) || parameters[i] == nil ||
+			parameters[i].Passing != ast.ByRef || argument.Missing ||
+			!argument.ByReference ||
+			(argument.Direction != "out" && argument.Direction != "inout") ||
+			argument.Reference == nil {
+			continue
+		}
+		key, ok := automationEventReferenceKeyFor(argument.Reference)
+		if !ok {
+			key = automationEventReferenceKey{kind: 3, value: i}
+		}
+		value := groups[key]
+		if value == nil {
+			initial := argument.Value.Clone()
+			value = &initial
+			groups[key] = value
+		}
+		identity := fmt.Sprintf("automation-event:%d:%T:%#v", key.kind, key.value, key.value)
+		result[i] = &automationEventStagedReference{value: value, identity: identity}
+	}
+	return result
+}
+
 func writeBackAutomationEventArguments(fieldName, eventName string, parameters []*ast.Parameter, source []runtime.AutomationEventArgument, updated []HostCallArgument) error {
 	type pendingWrite struct {
 		name      string
@@ -590,6 +639,7 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 		after     runtime.Variant
 	}
 	pending := make([]pendingWrite, 0, len(parameters))
+	pendingByKey := make(map[automationEventReferenceKey]int)
 	// Adapters may wrap one physical storage location in different Go
 	// objects. A stable comparable identity makes those wrappers one
 	// transaction; legacy comparable references retain exact-handle behavior.
@@ -618,10 +668,22 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 				snapshots[key] = before
 			}
 		}
+		if hasKey {
+			if pendingIndex, exists := pendingByKey[key]; exists {
+				// Aliased VBA parameters share one staged value. Retain one
+				// host write per physical location, using the final parameter
+				// snapshot as a defensive fallback for adapters.
+				pending[pendingIndex].after = updated[i].Value.Clone()
+				continue
+			}
+		}
 		pending = append(pending, pendingWrite{
 			name: parameter.Name, reference: reference, key: key, hasKey: hasKey,
 			before: before.Clone(), after: updated[i].Value.Clone(),
 		})
+		if hasKey {
+			pendingByKey[key] = len(pending) - 1
+		}
 	}
 	for i, write := range pending {
 		if err := write.reference.Write(write.after); err != nil {
