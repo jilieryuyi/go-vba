@@ -63,3 +63,17 @@ func TestNativeAutomationEventSourcesKeepsAmbiguousWithoutDefault(t *testing.T) 
 		t.Fatal("duplicate event without default source must remain ambiguous")
 	}
 }
+
+func TestNativeAutomationEventSourcesRejectsMultipleDefaultInterfaces(t *testing.T) {
+	sources, err := NewNativeAutomationEventSources(new(NativeAutomationSTA), new(NativeAutomationDispatchReference), []NativeAutomationEventInterfaceMetadata{
+		{Identity:typelib.TypeIdentity{Name:"IFirstDefault"}, IID:NativeAutomationInterfaceID{Data1:1}, DefaultSource:true, Members:[]NativeAutomationEventMember{{Name:"Changed", DISPID:1}}},
+		{Identity:typelib.TypeIdentity{Name:"ISecondDefault"}, IID:NativeAutomationInterfaceID{Data1:2}, DefaultSource:true, Members:[]NativeAutomationEventMember{{Name:"Changed", DISPID:2}}},
+	})
+	if err != nil { t.Fatal(err) }
+	if len(sources.ambiguous["changed"]) == 0 {
+		t.Fatal("multiple default source interfaces must remain ambiguous")
+	}
+	if _, err := sources.SubscribeAutomationEvent("Changed", func([]AutomationEventArgument) error { return nil }); err == nil {
+		t.Fatal("expected ambiguous multiple-default event subscription to fail")
+	}
+}
