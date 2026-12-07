@@ -896,3 +896,17 @@ func TestDrainContextCleanupBatchContinuesAndRetainsFailedEntries(t *testing.T) 
 		t.Fatalf("remaining cleanup entries = %v, want [2 3]", remaining)
 	}
 }
+
+
+func TestPrependContextCleanupRetriesPreservesOlderFirst(t *testing.T) {
+	got := prependContextCleanupRetries([]string{"older-failed-1", "older-failed-2"}, []string{"registered-during-cleanup"})
+	want := []string{"older-failed-1", "older-failed-2", "registered-during-cleanup"}
+	if len(got) != len(want) {
+		t.Fatalf("merged cleanup queue = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("merged cleanup queue = %v, want %v", got, want)
+		}
+	}
+}
