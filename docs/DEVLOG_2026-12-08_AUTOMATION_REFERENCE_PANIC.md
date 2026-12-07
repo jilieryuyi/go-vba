@@ -1,0 +1,23 @@
+# 2026-12-08 — Contain AutomationReference host callback panics
+
+## Problem
+
+AutomationReference is an adapter-facing storage contract. Its Read and Write methods are external callbacks, but the Windows native ByRef bridge invoked them directly. A host panic could therefore unwind through native ByRef construction, synchronization, or cleanup instead of becoming a runtime error.
+
+## Changes
+
+- Added AutomationReferenceCallbackPanicError, retaining the operation name and original panic payload.
+- Added guarded readAutomationReference and writeAutomationReference helpers. They use an explicit completion flag, so panic(nil) is detected as well as non-nil panic values.
+- Routed native ByRef initial snapshot reads, staged-cell writes, and cleanup-time zeroing writes through the guarded helpers.
+- Kept write panics as errors at the boundary. A host write may have mutated storage before panicking; existing ByRef retry/cleanup ownership remains responsible for resolving the partially completed operation.
+
+## Regression coverage
+
+TestAutomationReferenceCallbacksContainPanics covers:
+- non-error payload preservation for Read;
+- errors.As classification and errors.Is unwrapping for an error-valued Write panic;
+- detection of panic(nil).
+
+## Validation status
+
+The code and regression tests are committed. This environment did not execute gofmt, go test ./..., go test -race ./..., go vet ./..., or Windows native Automation tests. CI runner allocation has recently failed with runner_id=0 and empty job steps; those runs are infrastructure failures, not test results.
