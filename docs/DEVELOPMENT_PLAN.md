@@ -5309,3 +5309,11 @@ Acceptance: independent cleanup failures are aggregated without short-circuiting
 - [x] Reject property-value slots that collide with reserved LCID or retval metadata.
 - [x] Add table-driven regression coverage for every malformed slot shape.
 - [ ] Run focused dispatch tests, full Go suite, race detector, vet, and Windows Automation tests on allocated runners.
+
+## 2026-12-08 continuation — optional Missing argument contract
+
+- [x] Require the DispatchArgument.Missing flag to agree with the Variant Missing sentinel.
+- [x] Reject Missing for required parameters.
+- [x] Reject Missing sentinels for Property Put / Property PutRef assigned values.
+- [x] Preserve correctly represented optional Missing arguments and positional holes.
+- [ ] Validate the focused dispatch test suite and full platform matrix on allocated CI runners.
