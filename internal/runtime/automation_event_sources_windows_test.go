@@ -141,7 +141,7 @@ func TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent(t *testing.T) {
 
 	primary := sources.byInterface["iprimaryevents"]
 	secondary := sources.byInterface["isecondaryevents"]
-		if sources.byEvent["changed"] != primary {
+	if sources.byEvent["changed"] != primary {
 		t.Fatal("duplicate event was not routed to the sole default source")
 	}
 	if sources.byEvent["opened"] != primary {
