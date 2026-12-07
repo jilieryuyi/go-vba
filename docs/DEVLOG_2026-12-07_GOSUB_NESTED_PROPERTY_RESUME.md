@@ -53,3 +53,10 @@ The regression expects four worker entries and four GoSub returns, but only thre
 Added `TestResumeNextInsideGoSubPreservesNestedForEachAroundPropertyLetFault` in `internal/interpreter/gosub_nested_foreach_resume_next_test.go` (commit `601aeabc`). Two live object-backed enumerators surround a GoSub worker that performs a Property Get/Let assignment. The first Property Let raises a trappable error; the procedure-level handler executes `Resume Next`.
 
 The regression expects four worker entries and four GoSub returns, but only three worker tails because the failing assignment statement is skipped. Both outer and inner enumerators are created only once per their lexical loop (1 outer, 2 inner), and the later successful setter stores the final getter value. It also checks Err metadata and complete cleanup of procedure, handler, loop, and GoSub recovery state. This is committed test coverage; no local Go runner is available and no passing result is claimed.
+
+
+## Repeated Resume across nested For Each + GoSub + Property Get/Let
+
+Added `TestResumeRetriesRepeatedPropertyLetFaultInsideNestedForEachGoSub` in `internal/interpreter/gosub_nested_foreach_resume_next_test.go` (commit `cd934acf`). The first two Property Let attempts raise trappable errors; the caller-level handler uses bare `Resume` each time. The test verifies that the entire assignment is re-evaluated (getter and setter each run six times across four loop elements), while statements before the fault are not replayed (`workerVisits` remains four), and the worker tail/GoSub return execute once per element.
+
+Both object-backed enumerators must remain live (one outer enumerator, two inner enumerators), and all procedure/handler/Resume/GoSub state must be restored after the third setter attempt succeeds. This is committed regression coverage; no successful Go runner or CI result is claimed.
