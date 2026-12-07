@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sort"
 )
 
 // AutomationOwnedReferenceCell is an ownership-aware counterpart to
@@ -308,6 +309,8 @@ type AutomationOwnedReferenceTransaction struct {
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
+	pendingOrder map[*AutomationOwnedValue]uint64
+	nextPendingOrder uint64
 	closed bool
 }
 
@@ -474,8 +477,42 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 func (tx *AutomationOwnedReferenceTransaction) retainPending(owner *AutomationOwnedValue) {
 	if tx == nil || owner == nil { return }
 	tx.mu.Lock()
-	tx.pending = append(tx.pending, owner)
+	tx.mergePendingLocked([]*AutomationOwnedValue{owner})
 	tx.mu.Unlock()
+}
+
+// assignPendingOrderLocked gives each cleanup obligation a stable acquisition
+// sequence. The sequence survives detach/retry cycles and is independent of
+// which concurrent cleanup pass happens to finish first.
+func (tx *AutomationOwnedReferenceTransaction) assignPendingOrderLocked(owner *AutomationOwnedValue) {
+	if owner == nil { return }
+	if tx.pendingOrder == nil {
+		tx.pendingOrder = make(map[*AutomationOwnedValue]uint64)
+	}
+	if _, exists := tx.pendingOrder[owner]; exists { return }
+	tx.nextPendingOrder++
+	tx.pendingOrder[owner] = tx.nextPendingOrder
+}
+
+// mergePendingLocked adds obligations once and restores their acquisition
+// order. tx.mu must be held. Release callbacks are never invoked here.
+func (tx *AutomationOwnedReferenceTransaction) mergePendingLocked(owners []*AutomationOwnedValue) {
+	present := make(map[*AutomationOwnedValue]struct{}, len(tx.pending)+len(owners))
+	for _, owner := range tx.pending {
+		if owner == nil { continue }
+		tx.assignPendingOrderLocked(owner)
+		present[owner] = struct{}{}
+	}
+	for _, owner := range owners {
+		if owner == nil { continue }
+		if _, exists := present[owner]; exists { continue }
+		tx.assignPendingOrderLocked(owner)
+		tx.pending = append(tx.pending, owner)
+		present[owner] = struct{}{}
+	}
+	sort.SliceStable(tx.pending, func(i, j int) bool {
+		return tx.pendingOrder[tx.pending[i]] < tx.pendingOrder[tx.pending[j]]
+	})
 }
 
 // StageBatch clones and validates every replacement before changing the
@@ -654,7 +691,7 @@ func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationO
 			failed[left], failed[right] = failed[right], failed[left]
 		}
 		tx.mu.Lock()
-		tx.pending = append(failed, tx.pending...)
+		tx.mergePendingLocked(failed)
 		tx.mu.Unlock()
 	}
 	return result
@@ -681,6 +718,9 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
 	if tx == nil { return nil }
 	tx.mu.Lock()
+	// Assign order to any legacy/directly seeded pending entries before
+	// detaching the batch. Normal enqueue paths assign it at acquisition time.
+	for _, owner := range tx.pending { tx.assignPendingOrderLocked(owner) }
 	pending := tx.pending
 	tx.pending = nil
 	tx.mu.Unlock()
@@ -694,17 +734,17 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
 			failed = append(failed, pending[i])
 		}
 	}
-	if len(failed) > 0 {
-		// The pass visits pending owners in reverse acquisition order. Restore
-		// acquisition order before re-queueing so the next pass retries the
-		// remaining owners in the same reverse-release order.
-		for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
-			failed[left], failed[right] = failed[right], failed[left]
+	tx.mu.Lock()
+	failedSet := make(map[*AutomationOwnedValue]struct{}, len(failed))
+	for _, owner := range failed { failedSet[owner] = struct{}{} }
+	for _, owner := range pending {
+		if owner == nil { continue }
+		if _, remainsPending := failedSet[owner]; !remainsPending {
+			delete(tx.pendingOrder, owner)
 		}
-		tx.mu.Lock()
-		tx.pending = append(failed, tx.pending...)
-		tx.mu.Unlock()
 	}
+	tx.mergePendingLocked(failed)
+	tx.mu.Unlock()
 	return result
 }
 
