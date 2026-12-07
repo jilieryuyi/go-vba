@@ -173,3 +173,35 @@ func TestAutomationOwnedReferenceStageBatchAfterRollbackRetainsRejectedCleanup(t
 	if err := left.Close(); err != nil { t.Fatal(err) }
 	if err := right.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceStageBatchEmptyRespectsTerminalState(t *testing.T) {
+	for _, terminal := range []struct {
+		name string
+		finish func(*AutomationOwnedReferenceTransaction) error
+	}{
+		{name: "rollback", finish: (*AutomationOwnedReferenceTransaction).Rollback},
+		{name: "commit", finish: (*AutomationOwnedReferenceTransaction).Commit},
+	} {
+		t.Run(terminal.name, func(t *testing.T) {
+			cell, err := NewAutomationOwnedReferenceCell("com/batch/empty/"+terminal.name, AutomationValue{
+				VARTYPE: AutomationVTI4, Value: int32(7),
+			})
+			if err != nil { t.Fatal(err) }
+			tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+			if err != nil { t.Fatal(err) }
+			if err := terminal.finish(tx); err != nil { t.Fatalf("%s: %v", terminal.name, err) }
+			if err := tx.StageBatch(nil); err == nil {
+				t.Fatal("empty StageBatch succeeded after transaction became terminal")
+			}
+			if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{}); err == nil {
+				t.Fatal("explicit empty StageBatch succeeded after transaction became terminal")
+			}
+			value, _, err := cell.Read()
+			if err != nil { t.Fatal(err) }
+			if value.Value != int32(7) { t.Fatalf("cell value = %v, want 7", value.Value) }
+			if err := CloseOwnedAutomationValue(value); err != nil { t.Fatal(err) }
+			if err := cell.Close(); err != nil { t.Fatal(err) }
+		})
+	}
+}
