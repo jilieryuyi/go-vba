@@ -4752,24 +4752,12 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 					retry := append([]ast.Statement(nil), nested.retry...)
 					remaining := append([]ast.Statement(nil), nested.remaining...)
 					c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
-						continuation := retry
-						if skipFault {
-							continuation = remaining
-						}
-						if len(continuation) > 0 {
-							if continuationErr := c.executeWithGoSubFrames(continuation, cursor); continuationErr != nil {
-								var exit *controlFlowSignal
-								if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
-									cursor.frames = nil
-									return nil
-								}
-								return continuationErr
+						return c.resumeLoopStatementTail(retry, remaining, cursor, ast.ExitFor, nil, func() error {
+							if advanceErr := advance(); advanceErr != nil {
+								return advanceErr
 							}
-						}
-						if advanceErr := advance(); advanceErr != nil {
-							return advanceErr
-						}
-						return runFromCurrent(cursor)
+							return runFromCurrent(cursor)
+						})
 					})
 				}
 				return bodyErr
@@ -4931,21 +4919,9 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 			retry := append([]ast.Statement(nil), nested.retry...)
 			remaining := append([]ast.Statement(nil), nested.remaining...)
 			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
-				continuation := retry
-				if skipFault {
-					continuation = remaining
-				}
-				if len(continuation) > 0 {
-					if continuationErr := c.executeWithGoSubFrames(continuation, cursor); continuationErr != nil {
-						var exit *controlFlowSignal
-						if errors.As(continuationErr, &exit) && exit.target == ast.ExitFor {
-							cursor.frames = nil
-							return finishEnumerator()
-						}
-						return continuationErr
-					}
-				}
-				return runRemaining(cursor)
+				return c.resumeLoopStatementTail(retry, remaining, cursor, ast.ExitFor, finishEnumerator, func() error {
+					return runRemaining(cursor)
+				})
 			})
 		}
 		registerEnumeratorCleanup()
@@ -5050,6 +5026,43 @@ func (c *EvaluationContext) pushLoopContinuation(continuation func(skipFault boo
 		}
 		return continuation(skipFault, cursor)
 	}
+}
+
+// resumeLoopStatementTail resumes a suspended statement tail inside a
+// loop. If replay faults again with another nested continuation, that inner
+// tail is scheduled before onDone, so the loop cannot advance prematurely.
+func (c *EvaluationContext) resumeLoopStatementTail(retry, remaining []ast.Statement, cursor *goSubFrameCursor, exitTarget ast.ExitTarget, onExit, onDone func() error) error {
+	continuation := retry
+	if len(continuation) == 0 {
+		continuation = remaining
+	}
+	if len(continuation) > 0 {
+		if err := c.executeWithGoSubFrames(continuation, cursor); err != nil {
+			var signal *controlFlowSignal
+			if exitTarget != 0 && errors.As(err, &signal) && signal.target == exitTarget {
+				cursor.frames = nil
+				if onExit != nil {
+					return onExit()
+				}
+				return nil
+			}
+			nested := snapshotResumeContinuationError(err)
+			if nested != nil && (len(nested.retry) > 0 || len(nested.remaining) > 0) {
+				c.pushLoopContinuation(func(skipFault bool, nextCursor *goSubFrameCursor) error {
+					nextRetry := nested.retry
+					if skipFault {
+						nextRetry = nested.remaining
+					}
+					return c.resumeLoopStatementTail(nextRetry, nil, nextCursor, exitTarget, onExit, onDone)
+				})
+			}
+			return err
+		}
+	}
+	if onDone != nil {
+		return onDone()
+	}
+	return nil
 }
 
 func (c *EvaluationContext) executeResumableLoopBody(body []ast.Statement, exitTarget ast.ExitTarget, allowExit bool, cursor *goSubFrameCursor, continueLoop func(*goSubFrameCursor) error) error {
