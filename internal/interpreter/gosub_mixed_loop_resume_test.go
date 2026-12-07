@@ -93,25 +93,25 @@ func TestResumeNextInsideGoSubNestedInMixedLoopsPreservesBothLoops(t *testing.T)
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Name: "MixedLoopResumeNext", Declarations: []ast.Declaration{
 		procedure("RunMixedLoopResumeNext", ast.SubProcedure, nil, nil,
-			"On Error GoTo Failed\\n"+
-				"For i = 1 To 2\\n"+
-				"  j = 0\\n"+
-				"  Do While j < 2\\n"+
-				"    j = j + 1\\n"+
-				"    GoSub Worker\\n"+
-				"    afterReturn = afterReturn + i + j\\n"+
-				"  Loop\\n"+
-				"  outerTail = outerTail + 1\\n"+
-				"Next i\\n"+
-				"completed = 1\\n"+
-				"Exit Sub\\n"+
-				"Worker:\\n"+
-				"  workerVisits = workerVisits + 1\\n"+
-				"  Err.Raise 754, \\"mixed.loop.resume.next\\", \\"skip worker fault\\"\\n"+
-				"  workerTotal = workerTotal + i * 10 + j\\n"+
-				"  Return\\n"+
-				"Failed:\\n"+
-				"  handlerVisits = handlerVisits + 1\\n"+
+			"On Error GoTo Failed\n"+
+				"For i = 1 To 2\n"+
+				"  j = 0\n"+
+				"  Do While j < 2\n"+
+				"    j = j + 1\n"+
+				"    GoSub Worker\n"+
+				"    afterReturn = afterReturn + i + j\n"+
+				"  Loop\n"+
+				"  outerTail = outerTail + 1\n"+
+				"Next i\n"+
+				"completed = 1\n"+
+				"Exit Sub\n"+
+				"Worker:\n"+
+				"  workerVisits = workerVisits + 1\n"+
+				"  Err.Raise 754, \"mixed.loop.resume.next\", \"skip worker fault\"\n"+
+				"  workerTotal = workerTotal + i * 10 + j\n"+
+				"  Return\n"+
+				"Failed:\n"+
+				"  handlerVisits = handlerVisits + 1\n"+
 				"  Resume Next"),
 	}}
 	if err := ctx.RegisterModule(module); err != nil {
