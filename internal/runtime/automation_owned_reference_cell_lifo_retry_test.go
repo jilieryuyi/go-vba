@@ -57,3 +57,83 @@ func TestAutomationOwnedReferenceCellRetryCleanupUsesReverseAcquisitionOrder(t *
 		t.Fatalf("Release order after idempotent retry = %v, want no additional callbacks", events)
 	}
 }
+
+func TestAutomationOwnedReferenceCellRetryCleanupKeepsReentrantOwnerNewest(t *testing.T) {
+	var events []string
+	var cell *AutomationOwnedReferenceCell
+	var reentrantOwner *AutomationOwnedValue
+	retrying := false
+	registered := false
+
+	makeSource := func(label string, failFirst bool, callback func() error) *reentrantOwnedReferenceObject {
+		return &reentrantOwnedReferenceObject{
+			failFirst: failFirst,
+			onClose: func() error {
+				events = append(events, label)
+				if callback != nil {
+					return callback()
+				}
+				return nil
+			},
+		}
+	}
+
+	sourceA := makeSource("A", true, nil)
+	var err error
+	cell, err = NewAutomationOwnedReferenceCell("com/retry/reentrant-lifo", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: sourceA,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sourceB := makeSource("B", true, func() error {
+		if retrying && !registered {
+			registered = true
+			cell.retainPendingOwner(reentrantOwner)
+		}
+		return nil
+	})
+	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTUnknown, Value: sourceB}); err == nil {
+		t.Fatal("replacing A should retain its failed cleanup")
+	}
+
+	sourceC := makeSource("C", true, nil)
+	if err := cell.Write(AutomationValue{VARTYPE: AutomationVTUnknown, Value: sourceC}); err == nil {
+		t.Fatal("replacing B should retain its failed cleanup")
+	}
+	if err := cell.Close(); err == nil {
+		t.Fatal("closing C should retain its failed cleanup")
+	}
+
+	newest := makeSource("D", false, nil)
+	reentrantOwner, err = AdoptAutomationOwnedValue(AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: newest,
+	})
+	if err != nil {
+		t.Fatalf("adopt reentrant owner: %v", err)
+	}
+
+	events = nil
+	retrying = true
+	if err := cell.RetryCleanup(); err == nil {
+		t.Fatal("first retry should report transient failures for A and B")
+	}
+	if !reflect.DeepEqual(events, []string{"C", "B", "A"}) {
+		t.Fatalf("first retry callbacks = %v, want [C B A]", events)
+	}
+	if len(cell.pending) != 3 {
+		t.Fatalf("pending after reentrant retry = %d, want failed A/B plus reentrant D", len(cell.pending))
+	}
+
+	events = nil
+	if err := cell.RetryCleanup(); err != nil {
+		t.Fatalf("second RetryCleanup: %v", err)
+	}
+	if !reflect.DeepEqual(events, []string{"D", "B", "A"}) {
+		t.Fatalf("second retry callbacks = %v, want [D B A] (newest reentrant owner first)", events)
+	}
+	if len(cell.pending) != 0 {
+		t.Fatalf("pending after second retry = %d, want 0", len(cell.pending))
+	}
+}
