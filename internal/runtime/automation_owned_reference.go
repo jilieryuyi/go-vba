@@ -334,6 +334,10 @@ func (err *AutomationOwnedReferenceStageCleanupError) Unwrap() error {
 // transfers staged owners into cells only after every version check succeeds.
 type AutomationOwnedReferenceTransaction struct {
 	mu sync.Mutex
+	// cleanupMu serializes external Release callbacks across Commit/Rollback
+	// cleanup and RetryCleanup. TryLock keeps callback re-entry non-blocking:
+	// re-entrant work is queued for the next cleanup pass.
+	cleanupMu sync.Mutex
 	snapshots map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot
 	staged map[*AutomationOwnedReferenceCell]*AutomationOwnedValue
 	pending []*AutomationOwnedValue
@@ -791,6 +795,18 @@ func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrderLocked(owners 
 }
 
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
+	if tx == nil { return nil }
+	if !tx.cleanupMu.TryLock() {
+		// Another cleanup pass is executing an external Release callback.
+		// Queue this later batch rather than running callbacks concurrently
+		// or blocking a callback that has re-entered the transaction.
+		tx.mu.Lock()
+		tx.reserveCleanupOrderLocked(owners)
+		tx.mergePendingLocked(owners)
+		tx.mu.Unlock()
+		return nil
+	}
+	defer tx.cleanupMu.Unlock()
 	// Idempotently reserve any owners supplied by legacy/internal callers.
 	// Main transfer paths reserve while still holding their source-state lock.
 	tx.reserveCleanupOrder(owners)
@@ -849,6 +865,12 @@ func (tx *AutomationOwnedReferenceTransaction) Rollback() error {
 // reentrant callbacks are merged rather than overwritten.
 func (tx *AutomationOwnedReferenceTransaction) RetryCleanup() error {
 	if tx == nil { return nil }
+	if !tx.cleanupMu.TryLock() {
+		// A Release callback is already active. Do not deadlock if that callback
+		// re-enters RetryCleanup; the active pass will preserve any queued work.
+		return nil
+	}
+	defer tx.cleanupMu.Unlock()
 	tx.mu.Lock()
 	// Assign order to any legacy/directly seeded pending entries before
 	// detaching the batch. Normal enqueue paths assign it at acquisition time.
