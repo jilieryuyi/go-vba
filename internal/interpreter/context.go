@@ -4714,6 +4714,7 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 	}
 
 	var runFromCurrent func(*goSubFrameCursor) error
+	var advanceAndContinue func(*goSubFrameCursor) error
 	runFromCurrent = func(cursor *goSubFrameCursor) error {
 		for {
 			current, resolveErr := c.Resolve(statement.Variable)
@@ -4753,19 +4754,38 @@ func (c *EvaluationContext) executeForWithGoSubCursor(statement *ast.ForStatemen
 					remaining := append([]ast.Statement(nil), nested.remaining...)
 					c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
 						return c.resumeLoopStatementTail(retry, remaining, skipFault, cursor, ast.ExitFor, nil, func() error {
-							if advanceErr := advance(); advanceErr != nil {
-								return advanceErr
-							}
-							return runFromCurrent(cursor)
+							return advanceAndContinue(cursor)
 						})
 					})
 				}
 				return bodyErr
 			}
-			if err := advance(); err != nil {
-				return err
-			}
+			return advanceAndContinue(cursor)
 		}
+	}
+	advanceAndContinue = func(cursor *goSubFrameCursor) error {
+		if err := advance(); err != nil {
+			var resumeAdvance func(skipFault bool, cursor *goSubFrameCursor) error
+			resumeAdvance = func(skipFault bool, cursor *goSubFrameCursor) error {
+				if skipFault {
+					// The failed Next operation is skipped. The current loop
+					// terminates rather than re-running the completed body.
+					return nil
+				}
+				if retryErr := advance(); retryErr != nil {
+					c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
+						return resumeAdvance(skipFault, cursor)
+					})
+					return retryErr
+				}
+				return runFromCurrent(cursor)
+			}
+			c.pushLoopContinuation(func(skipFault bool, cursor *goSubFrameCursor) error {
+				return resumeAdvance(skipFault, cursor)
+			})
+			return err
+		}
+		return runFromCurrent(cursor)
 	}
 	return runFromCurrent(cursor)
 }
