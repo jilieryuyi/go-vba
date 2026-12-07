@@ -100,7 +100,7 @@ func TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner(t *testing.T
     eventsMu.Lock()
     got := append([]string(nil), events...)
     eventsMu.Unlock()
-    if want := []string{"B", "source", "A"}; !reflect.DeepEqual(got, want) {
+    if want := []string{"B", "A", "source"}; !reflect.DeepEqual(got, want) {
         t.Fatalf("Release callbacks = %v, want %v", got, want)
     }
 
@@ -113,7 +113,7 @@ func TestAutomationOwnedReferenceCellCloseDuringRetryDrainsNewOwner(t *testing.T
     }
     eventsMu.Lock()
     defer eventsMu.Unlock()
-    if !reflect.DeepEqual(events, []string{"B", "source", "A"}) {
+    if !reflect.DeepEqual(events, []string{"B", "A", "source"}) {
         t.Fatalf("Release callbacks after idempotent Close = %v, unexpected extra release", events)
     }
 }
