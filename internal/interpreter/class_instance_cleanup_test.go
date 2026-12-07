@@ -241,3 +241,19 @@ func TestClassInstanceDisposeContinuesAcrossEnvironmentFailures(t *testing.T) {
 		t.Fatalf("Static COM reference was released more than once: %d", staticState.releases)
 	}
 }
+
+
+func TestFinishDisposeRejectsConcurrentDisposalOwner(t *testing.T) {
+	instance := &classInstance{
+		withEventsGeneration: make(map[string]uint64),
+		withEventsUnsubs:     make(map[string][]func()),
+		listeners:            make(map[string]map[uint64]EventHandler),
+		disposing:            true,
+	}
+	if err := instance.finishDispose(); !errors.Is(err, ErrClassInstanceDisposalInProgress) {
+		t.Fatalf("finishDispose error = %v, want ErrClassInstanceDisposalInProgress", err)
+	}
+	if instance.isDisposed() {
+		t.Fatal("finishDispose marked an instance disposed without owning the disposal guard")
+	}
+}
