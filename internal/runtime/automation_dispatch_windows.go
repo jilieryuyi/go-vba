@@ -440,9 +440,17 @@ func (value *NativeAutomationDispatchParameters) SyncByReferences() error {
 		if err := commitAutomationByRefTransactions(ownedTx, ordinaryTx); err != nil {
 			var cleanupErr *AutomationOwnedReferenceCommitCleanupError
 			if errors.As(err, &cleanupErr) {
+				// The coordinator's typed cleanup error means both cell families
+				// were published. Mark every internal cell write complete before
+				// returning so cleanup retry cannot publish either family twice.
 				for _, reference := range arguments {
-					if reference.ownedCell == nil { continue }
-					if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+					if reference.ownedCell != nil {
+						if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+						continue
+					}
+					if _, ok := reference.cell.(*AutomationReferenceCell); ok {
+						if reference.base == AutomationVTDispatch { reference.pendingDispatchCellWritten = true } else { reference.pendingCellWritten = true }
+					}
 				}
 				value.pendingByRefTransaction = ownedTx
 				value.ownedByRefTransaction = nil
