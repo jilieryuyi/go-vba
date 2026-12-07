@@ -201,6 +201,13 @@ func (info *NativeAutomationTypeInfo) Metadata() (NativeAutomationTypeInfoMetada
 	result.TypeFlags = attr.TypeFlags
 	result.MajorVersion = attr.MajorVersion
 	result.MinorVersion = attr.MinorVersion
+	if attr.TypeKind == 6 {
+		aliasDesc := *(*nativeAutomationTypeDescLayout)(unsafe.Pointer(&attr.AliasTypeDesc[0]))
+		resolved, resolveErr := info.resolveTypeDescLocked(aliasDesc)
+		if resolveErr != nil { return result, fmt.Errorf("TYPEATTR alias target: %w", resolveErr) }
+		result.BaseType = resolved.Type
+		result.BaseTypeLibrary = resolved.TypeLibrary
+	}
 
 	getDocumentation := *(*uintptr)(unsafe.Pointer(vtable + 12*unsafe.Sizeof(uintptr(0))))
 	var name, documentation, helpFile uintptr
@@ -978,6 +985,8 @@ func nativeAutomationPortableType(
 		GUID: metadata.GUID.String(),
 		Hidden: metadata.TypeFlags&0x0010 != 0,
 		Restricted: metadata.TypeFlags&0x0200 != 0,
+		BaseType: metadata.BaseType,
+		BaseTypeLibrary: metadata.BaseTypeLibrary,
 		Members: make([]typelib.Member, len(functions)),
 		Variables: make([]typelib.Variable, len(variables)),
 		ImplementedInterfaces: make([]typelib.ImplementedInterface, len(implemented)),
@@ -1115,6 +1124,25 @@ func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error)
 		if closeErr != nil { return nil, fmt.Errorf("type info %d release: %w", index, closeErr) }
 		result.Types = append(result.Types, typeValue)
 	}
+	// Collect every external type-library identity referenced by the copied
+	// descriptors. The portable validator requires references to be declared.
+	references := make(map[string]typelib.Identity)
+	addReference := func(identity *typelib.Identity) {
+		if identity == nil || identity.Key() == result.Identity.Key() { return }
+		references[identity.Key()] = *identity
+	}
+	for _, typ := range result.Types {
+		addReference(typ.BaseTypeLibrary)
+		if typ.DefaultInterfaceRef != nil { addReference(typ.DefaultInterfaceRef.Library) }
+		for _, source := range typ.SourceInterfaceRefs { addReference(source.Library) }
+		for _, implemented := range typ.ImplementedInterfaces { addReference(implemented.Reference.Library) }
+		for _, variable := range typ.Variables { addReference(variable.TypeLibrary) }
+		for _, member := range typ.Members {
+			addReference(member.ReturnTypeLibrary)
+			for _, parameter := range member.Parameters { addReference(parameter.TypeLibrary) }
+		}
+	}
+	for _, identity := range references { result.References = append(result.References, identity) }
 	if err := result.Validate(); err != nil { return nil, fmt.Errorf("native TypeLib snapshot is invalid: %w", err) }
 	return result, nil
 }
