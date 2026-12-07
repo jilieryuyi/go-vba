@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"path/filepath"
-	"testing"
 )
 
 func TestWALHostArgumentTransactionOperationRegistryPersistsAndReplaysTransitions(t *testing.T) {
