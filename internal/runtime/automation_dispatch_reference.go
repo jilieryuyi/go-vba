@@ -76,7 +76,7 @@ func BindAutomationDispatchReferences(arguments []DispatchArgument, baseTypes []
 			result.ByArgument[index] = existing
 			continue
 		}
-		initial, err := argument.Reference.Read()
+		initial, err := readDispatchReference(argument.Reference)
 		if err != nil {
 			return nil, fmt.Errorf("read Automation dispatch ByRef argument %d (%q): %w", index, argument.Name, err)
 		}
@@ -154,7 +154,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		// the failure path restores both prior writes and this possibly-partial
 		// write in reverse order.
 		written = append(written, binding)
-		if err := binding.Reference.Write(converted); err != nil {
+		if err := writeDispatchReference(binding.Reference, converted); err != nil {
 			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 		}
 	}
@@ -195,7 +195,7 @@ func (s *AutomationDispatchReferenceSet) RetryCompensation() error {
 			failures = append(failures, binding)
 			continue
 		}
-		if err := binding.Reference.Write(binding.initial.Clone()); err != nil {
+		if err := writeDispatchReference(binding.Reference, binding.initial.Clone()); err != nil {
 			result = errors.Join(result, fmt.Errorf("retry restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 			failures = append(failures, binding)
 		}
@@ -213,7 +213,7 @@ func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatc
 			s.compensationPending = append(s.compensationPending, binding)
 			continue
 		}
-		if err := binding.Reference.Write(binding.initial.Clone()); err != nil {
+		if err := writeDispatchReference(binding.Reference, binding.initial.Clone()); err != nil {
 			rollbackErrors = append(rollbackErrors, fmt.Errorf("restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 			s.compensationPending = append(s.compensationPending, binding)
 		}
@@ -247,6 +247,35 @@ func (err *DispatchReferenceCallbackPanicError) Unwrap() error {
 	}
 	cause, _ := err.Value.(error)
 	return cause
+}
+
+// readDispatchReference contains panics from host-provided reference callbacks.
+func readDispatchReference(reference DispatchReference) (value Variant, err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			value = Variant{}
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference.Read", Value: recover()}
+		}
+	}()
+	value, err = reference.Read()
+	completed = true
+	return value, err
+}
+
+// writeDispatchReference contains panics from host-provided reference callbacks.
+// Callers must treat an error as a possibly-partial write and compensate when
+// the destination may have been mutated before the callback panicked.
+func writeDispatchReference(reference DispatchReference, value Variant) (err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference.Write", Value: recover()}
+		}
+	}()
+	err = reference.Write(value)
+	completed = true
+	return err
 }
 
 func dispatchReferenceIdentity(reference DispatchReference) (identity any, err error) {
