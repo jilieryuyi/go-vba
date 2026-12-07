@@ -59,6 +59,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | Document | Purpose |
 |---|---|
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
+| [Automation EXCEPINFO to VBA Err](docs/DEVLOG_2026-12-07_EXCEPINFO_ERR_MAPPING.md) | Preserve COM exception metadata, HRESULT precedence, and raw puArgErr across the host boundary |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
 | [GoSub nested Property Get/Let Resume retry](docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md) | Full assignment re-evaluation and one-time GoSub Return restoration across nested accessor failure |
 | [GoSub For Each writeback Resume and Resume Next](docs/DEVLOG_2026-12-07_GOSUB_NESTED_PROPERTY_RESUME.md) | Retry the yielded element or skip it while preserving the enumerator and GoSub Return frame |
