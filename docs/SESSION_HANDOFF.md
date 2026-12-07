@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — SAFEARRAY GetElement panic cleanup ordering
+
+- Fixed a parent/temporary ownership ordering hazard in `ElementWithScope`: on a `SafeArrayGetElement` panic, the output VARIANT is now cleared (or its failed cleanup scope retained) before `releaseRead` can complete a reentrant/deferred parent `Close`.
+- This ensures `finishClose` retries retained temporary VARIANT cleanup before calling `SafeArrayDestroy`.
+- Added `TestNativeAutomationSafeArrayPanickedElementClearsBeforeDeferredDestroy`: simulates partial output, reentrant Close, first VariantClear failure, successful retry, and asserts cleanup occurs before parent destroy.
+- Commits: implementation `e1775f80`, test `b7dea41c`; devlog update follows.
+- Tests have not run; GitHub Actions runner assignment remains unresolved. Do not claim Windows test pass.
+- Next: inspect nested `VT_ARRAY` decode/encode transfer and whether successful `GetElement` plus decode failure always retains its copied VARIANT until nested child references are released; then audit `VariantCopy` callback panic semantics.
+
+---
+
 ## Latest CI observation — 2026-12-08 SAFEARRAY bounds hardening
 
 - Latest main head `e437dd66b39ab9c94f215c1167fc82e026966501` triggered Actions run `47884169761`.
