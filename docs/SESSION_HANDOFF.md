@@ -5197,3 +5197,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commit: `515e3b25`.
 - CI has not yet been observed for this commit; local execution is unavailable. Do not report the test as passing until CI confirms it.
 - Next: cover a panic thrown directly by Retain after earlier acquisitions, inspect panic-value preservation and pending cleanup exposure, then retrieve CI diagnostics from failed runs/artifacts.
+
+
+## 2026-12-07 continuation — Retain panic during clone transaction
+
+- Added `internal/runtime/object_reference_transaction_retain_panic_test.go`.
+- Test: `TestCloneOwnedObjectReferencesPreservesRetainPanicAndRollbackCleanup`.
+- Scenario: Alpha is retained successfully; Beta's `RetainObjectReference` panics. Deferred clone rollback then releases Alpha, whose Release also panics. The propagated panic is an `errors.Join` value preserving the original Retain panic and a `PendingObjectReferenceCleanup`; the test uses `errors.Is` and `errors.As` to verify both causes are inspectable. The pending lease can be retried successfully and idempotently.
+- Commit: `afbcd37a`. This adds regression coverage without a production-code change.
+- CI/local test execution remains unverified. The latest workflow runs queried around prior docs commits have both Linux and Windows jobs failing with no step/log metadata and no uploaded artifacts; investigate runner/workflow failure independently rather than treating it as a code-test failure.
+- Next: inspect other acquisition panic boundaries (clone fallback and nested array/UDT acquisition), and obtain usable CI diagnostics before claiming test success.
