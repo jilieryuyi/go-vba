@@ -30,3 +30,10 @@ Fixed a status-observability race in `AutomationOwnedReferenceTransaction.closeO
 Single-owner cleanup now uses `cleanupMu.TryLock`. If another cleanup pass is active (including callback re-entry), it reserves the owner's stable cleanup order and queues the owner under `tx.mu` instead of blocking or invoking Release concurrently. Otherwise it holds the cleanup mutex across the external callback and pending-state update. Added `TestAutomationOwnedReferenceRetryCleanupStatusObservesStageReplacementRelease`, which blocks a superseded staged owner's Release and asserts the status query reports incomplete until the callback returns.
 
 Commits: `e6db7acd` (fix), `f31bac87` (regression test). CI validation is pending; runner allocation failures have prevented the recent Go and Windows jobs from executing.
+
+
+## Re-entrant Stage cleanup is deferred behind the active Release
+
+The single-owner cleanup serialization changes callback re-entry semantics intentionally: when a Release callback re-enters Stage and that Stage candidate must be rejected/closed, `closeOneOwned` cannot invoke a second Release concurrently. It queues the new owner in the transaction cleanup queue and lets the outer cleanup pass finish. Updated `TestAutomationOwnedReferenceCommitRetainsReentrantRejectedStageCleanup` to assert only the outer callback runs during Commit cleanup; the subsequent retry releases queued owners in reverse acquisition order (`N`, then `O`).
+
+Regression expectation update: `49a46711`.
