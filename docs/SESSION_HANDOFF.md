@@ -1,3 +1,13 @@
+## 2026-12-07 continuation — StageBatch concurrent Rollback
+
+- Added `TestAutomationOwnedReferenceStageBatchConcurrentRollbackRejectsLateBatch`: pause candidate Clone, Rollback the transaction while cloning is outside tx.mu, then resume cloning and verify the late batch is rejected and its candidate is cleaned without publishing staged entries.
+- The test checks no pending cleanup remains after successful candidate cleanup and the original Cell value/version are unchanged.
+- Test commit: `d949ced32b176dd0edccf170776d551650057672`.
+- No CI run for this head has been observed yet; do not claim gofmt, compile, tests, race, or vet passed.
+- Next: add the matching Commit race and test concurrent terminal calls against Stage/StageBatch; keep external Clone/Release callbacks outside transaction locks.
+
+---
+
 ## 2026-12-07 continuation — StageBatch replacement cleanup failure
 
 - Added `TestAutomationOwnedReferenceStageBatchReplacementCleanupFailureKeepsNewBatch`: a superseded staged COM object's Release fails after replacement; the typed cleanup error is returned while both replacement entries remain visible; retry releases the old owner; Commit publishes the replacement batch.
