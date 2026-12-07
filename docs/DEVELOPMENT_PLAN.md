@@ -4949,3 +4949,16 @@ Acceptance: concurrent subscription changes cannot race with listener snapshots;
 - [ ] Run focused interpreter/runtime tests, the full Go 1.23 suite, race detector, vet, and Windows Automation tests on functioning runners.
 
 Acceptance: no cleanup obligation registered during a release callback is overwritten or dropped; a panic cannot permanently poison a pending cleanup handle; successful releases are not repeated, and failed/unattempted entries remain retryable in deterministic order.
+
+
+## 2026-12-07 continuation — Preserve reentrant variable and l-value cleanup
+
+- [x] Detach variable pending-object cleanup batches before Host Release callbacks.
+- [x] Preserve reentrant object cleanup registrations and prioritize older failed entries.
+- [x] Detach Environment l-value cleanup batches and retain registrations created during callbacks.
+- [x] Route Environment variable and variable-pending object releases through the panic-safe close boundary.
+- [x] Add a regression for reentrant registration during variable object cleanup.
+- [ ] Diagnose CI run 13068; the job records show failure but the GitHub log artifacts are unavailable (BlobNotFound).
+- [ ] Execute focused interpreter/runtime tests, full Go 1.23 tests, race, vet, and Windows Automation tests on a runner with accessible logs.
+
+Acceptance: every cleanup queue uses detached batches when invoking Host code; callbacks cannot overwrite newly registered obligations; failed and unattempted references remain retryable in deterministic order.
