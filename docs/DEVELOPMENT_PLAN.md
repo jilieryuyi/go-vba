@@ -5538,3 +5538,21 @@ Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_HOST_ROLLB
 - [ ] Run Windows/amd64 integration matrix.
 
 Commit: `a0dbf31f`. Regression execution pending.
+
+
+---
+
+## P10-HA-04 — Host Commit failure outside procedure-local On Error (2026-12-08)
+
+Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_HOST_COMMIT_FAILURE_OUTSIDE_VBA_HANDLER.md).
+
+- [x] Execute public Host ByRef procedure with `On Error Resume Next`.
+- [x] Handle a VBA runtime error inside the procedure.
+- [x] Inject a definite Host Commit rejection after procedure return.
+- [x] Keep the Host Commit failure visible to the invocation caller.
+- [x] Assert `commit-failed`, no post-dispatch Rollback, and one Close.
+- [ ] Run gofmt and focused Go 1.23 test.
+- [ ] Run full tests, race detector, and vet.
+- [ ] Run Windows/amd64 integration matrix.
+
+Commit: `b80fcb1c`. Regression execution pending.
