@@ -1108,6 +1108,18 @@ func nativeAutomationPortableLibraryIdentity(metadata NativeAutomationTypeLibrar
 	}
 }
 
+// nativeAutomationAppendType places TKIND_MODULE VARDESC entries in the
+// library-level variable table; all other type-owned variables stay attached
+// to their declaring type.
+func nativeAutomationAppendType(library *typelib.Library, value typelib.Type) {
+	if library == nil { return }
+	if value.Kind == typelib.KindModule {
+		library.Variables = append(library.Variables, value.Variables...)
+		value.Variables = nil
+	}
+	library.Types = append(library.Types, value)
+}
+
 // Snapshot loads every exported ITypeInfo into a host-neutral typelib.Library.
 // Each child ITypeInfo is independently acquired and released during the pass.
 func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error) {
@@ -1130,7 +1142,7 @@ func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error)
 		closeErr := info.Close()
 		if snapshotErr != nil { return nil, fmt.Errorf("type info %d snapshot: %w", index, snapshotErr) }
 		if closeErr != nil { return nil, fmt.Errorf("type info %d release: %w", index, closeErr) }
-		result.Types = append(result.Types, typeValue)
+		nativeAutomationAppendType(result, typeValue)
 	}
 	// Collect every external type-library identity referenced by the copied
 	// descriptors. The portable validator requires references to be declared.
@@ -1139,6 +1151,7 @@ func (library *NativeAutomationTypeLibrary) Snapshot() (*typelib.Library, error)
 		if identity == nil || identity.Key() == result.Identity.Key() { return }
 		references[identity.Key()] = *identity
 	}
+	for _, variable := range result.Variables { addReference(variable.TypeLibrary) }
 	for _, typ := range result.Types {
 		addReference(typ.BaseTypeLibrary)
 		if typ.DefaultInterfaceRef != nil { addReference(typ.DefaultInterfaceRef.Library) }
