@@ -70,9 +70,8 @@ func (owned *AutomationOwnedValue) snapshotPinned(value AutomationValue) (Automa
 		// this owner; Snapshot returns no value or transaction to own it.
 		var cloneFailure *AutomationCloneError
 		if errors.As(cloneErr, &cloneFailure) && cloneFailure != nil && cloneFailure.Cleanup != nil {
-			owned.mu.Lock()
-			owned.pendingCleanup = append(owned.pendingCleanup, cloneFailure.Cleanup)
-			owned.mu.Unlock()
+			retainErr := owned.retainPendingCleanup(cloneFailure.Cleanup)
+			return AutomationValue{}, errors.Join(cloneErr, cleanupErr, retainErr)
 		}
 		return AutomationValue{}, errors.Join(cloneErr, cleanupErr)
 	}
@@ -386,9 +385,9 @@ func (owned *AutomationOwnedValue) retainSnapshotCleanup(snapshot AutomationValu
 	if closeErr == nil {
 		return nil
 	}
-	owned.mu.Lock()
-	owned.pendingCleanup = append(owned.pendingCleanup, scope)
-	owned.mu.Unlock()
+	if retainErr := owned.retainPendingCleanup(scope); retainErr != nil {
+		return errors.Join(closeErr, retainErr)
+	}
 	return closeErr
 }
 
