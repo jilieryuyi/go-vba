@@ -1,3 +1,7 @@
+- [x] Cover malformed multi-counter `Next` recovery with colon-separated continuation and trailing comments.
+- [x] Cover malformed counter recovery across mixed `For Each` / `For` nesting and assert the diagnostic.
+- [ ] Execute focused parser tests on an actual Go runner; inspect malformed counters at EOF and deeper nesting.
+
 ## 2026-12-07 continuation — malformed multi-counter Next recovery
 
 - [x] Diagnose missing counter slots in multi-counter `Next` clauses without discarding later valid enclosing-loop counters.
