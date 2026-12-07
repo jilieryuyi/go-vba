@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — Final snapshot Release retry
+
+- Added `TestAutomationOwnedValueCloseWaitsForLastSnapshotAndRetriesRelease`.
+- The test acquires two snapshot pins, closes the owner while both are active, verifies cleanup is deferred until the final pin finishes, injects a transient Release failure on that finalization path, and verifies the failed scope remains in `pendingCleanup` and succeeds through `RetryPendingCleanup`.
+- This is deterministic and does not depend on goroutine scheduling or sleeps; it directly exercises the pin lifecycle boundaries used by `Read`/`Snapshot`.
+- Test commit: `02f4e9788ff8213f72bf5bc7fdeade8b353379b3`.
+- GitHub Actions returned no workflow run for this commit. Compilation, focused/full tests, race, vet, and Windows native Automation remain unverified.
+- Next: add a real concurrent `Read` versus `Write`/`Close` test using channels to pause the clone/release boundary, then execute CI on a Go-capable runner.
+
+---
+
 ## 2026-12-07 continuation — Reentrant Write and cross-Cell close callbacks
 
 - Added `TestAutomationOwnedReferenceCellWriteCanReenterDuringRelease` covering a pending owner's Release callback writing a new value into the same Cell. The test asserts bounded completion, the callback's value remains published, version advances exactly once, and the pending cleanup queue is drained.
