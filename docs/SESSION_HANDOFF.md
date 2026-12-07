@@ -1,3 +1,14 @@
+## 2026-12-07 continuation — Owned reference cell cleanup re-entry
+
+- Fixed a cell-level self-deadlock: `AutomationOwnedReferenceCell.RetryCleanup` previously blocked on `cleanupMu` while running external Release callbacks. A callback re-entering `RetryCleanup` on the same cell could wait forever on the lock held by its own call stack.
+- `RetryCleanup` now uses `TryLock`; an overlapping/reentrant request returns promptly. The active pass remains responsible for merging failed owners and reentrant registrations back into the pending queue, which a later explicit retry can drain.
+- Added `TestAutomationOwnedReferenceCellRetryCleanupCanReenterSameCell`, with a Release callback re-entering the same cell and bounded completion assertions.
+- Commits: runtime fix `b643b30befda88b5f750d755eb5cc869c102088c`; regression `64720656882bc484ac490851f05ac2604c3b0f6f`.
+- GitHub Actions returned no run for the regression commit. `gofmt`, compilation, focused/full tests, race, vet, and Windows native Automation remain unverified.
+- Next: audit all cell cleanup entry points for the same callback-under-lock pattern, then add cross-operation Write/Close/RetryCleanup interleaving tests.
+
+---
+
 ## 2026-12-07 continuation — RetryCleanupStatus preserves reentrant work
 
 - Added `TestAutomationOwnedReferenceRetryCleanupStatusReportsReentrantWork`.
