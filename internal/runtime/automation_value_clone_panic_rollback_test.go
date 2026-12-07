@@ -14,12 +14,17 @@ type panicCloneAutomationReference struct {
 	state *panicCloneAutomationReferenceState
 	failFirstClose bool
 	panicValue error
+	panicPayload any
+	panicEnabled bool
 	panicClose bool
 	closePanic error
 	label string
 }
 
 func (reference *panicCloneAutomationReference) CloneAutomationObjectReference() (Object, error) {
+	if reference.panicEnabled {
+		panic(reference.panicPayload)
+	}
 	if reference.panicValue != nil {
 		panic(reference.panicValue)
 	}
@@ -276,7 +281,8 @@ func TestCloneOwnedAutomationValuePreservesNonErrorPanicPayloadAndRollbackRetry(
 			}},
 			{VARTYPE: AutomationVTDispatch, Value: &panicCloneAutomationReference{
 				state: &panicCloneAutomationReferenceState{},
-				panicValue: panicPayload,
+				panicPayload: panicPayload,
+				panicEnabled: true,
 			}},
 		},
 	}
@@ -313,5 +319,24 @@ func TestCloneOwnedAutomationValuePreservesNonErrorPanicPayloadAndRollbackRetry(
 	}
 	if state.closeCalls != 2 {
 		t.Fatalf("successful Release repeated after retry: %d calls", state.closeCalls)
+	}
+}
+
+func TestCloneOwnedAutomationValueConvertsPanicNilToTypedError(t *testing.T) {
+	value := AutomationValue{
+		VARTYPE: AutomationVTUnknown,
+		Value: &panicCloneAutomationReference{
+			state: &panicCloneAutomationReferenceState{},
+			panicEnabled: true,
+			panicPayload: nil,
+		},
+	}
+	_, err := CloneOwnedAutomationValue(value)
+	if err == nil {
+		t.Fatal("panic(nil) must be converted to a typed clone error")
+	}
+	var panicErr *AutomationPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("panic(nil) error %T does not expose AutomationPanicError: %v", err, err)
 	}
 }
