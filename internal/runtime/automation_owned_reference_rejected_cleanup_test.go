@@ -831,3 +831,44 @@ func TestAutomationOwnedReferenceRollbackRetainsReentrantRejectedStageCleanup(t 
 	if err := tx.Rollback(); err == nil { t.Fatal("second Rollback should continue rejecting terminal transaction") }
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceStageBatchRetainsNestedCloneRollbackCleanup(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("com/reject/nested-clone", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil { t.Fatal(err) }
+
+	first := &automationOwnedObjectFixture{failClose: true}
+	second := &automationOwnedObjectFixture{failClone: true}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: first},
+			{VARTYPE: AutomationVTUnknown, Value: second},
+		},
+	}
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{cell: value}); err == nil {
+		t.Fatal("StageBatch succeeded despite a later nested clone failure")
+	}
+	wrapper := first.lastClone
+	if wrapper == nil || wrapper.closed != 1 {
+		t.Fatal("earlier nested clone was not rolled back exactly once")
+	}
+	if len(tx.pendingCloneCleanup) != 1 {
+		t.Fatalf("retained nested clone cleanup scopes = %d, want 1", len(tx.pendingCloneCleanup))
+	}
+	if err := tx.Rollback(); err != nil { t.Fatalf("Rollback: %v", err) }
+
+	wrapper.failClose = false
+	if err := tx.RetryCleanup(); err != nil { t.Fatalf("RetryCleanup: %v", err) }
+	if wrapper.closed != 2 {
+		t.Fatalf("nested clone Release attempts = %d, want 2", wrapper.closed)
+	}
+	if len(tx.pendingCloneCleanup) != 0 {
+		t.Fatalf("pending nested clone cleanup scopes = %d, want 0", len(tx.pendingCloneCleanup))
+	}
+	if err := cell.Close(); err != nil { t.Fatalf("close cell: %v", err) }
+}
