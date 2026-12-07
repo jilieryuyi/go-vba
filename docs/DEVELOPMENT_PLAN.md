@@ -4739,3 +4739,16 @@ Acceptance: every interpreter-owned transaction handle whose Close does not succ
 - [ ] Run recovery validation, idempotent Begin, registry/WAL, and full Go 1.23 suites on supported Linux and Windows runners; inspect real step logs before marking verified.
 
 Acceptance: no adapter-supplied resolution is exposed as authoritative until its identity and state invariants are validated; recovery never re-executes VBA or blindly repeats Commit.
+
+
+## 2026-12-07 continuation — recoverable invocation identity bridge
+
+- [x] Add a public Session/EvaluationContext invocation API that requires a caller-supplied stable OperationID without changing legacy invocation behavior.
+- [x] Add an optional Host adapter BeginOperation capability and reject explicit recoverable invocation when the underlying adapter lacks it.
+- [x] Bind coordinator, domain, normalized procedure identity, canonical Host location identities, and caller-supplied deterministic metadata into a SHA-256 fingerprint.
+- [x] Expose the matching public fingerprint helper so callers can reconstruct a recovery request after process restart.
+- [x] Specify duplicate operation semantics: fingerprint mismatch is rejected; already-reserved operations must be resolved rather than executed again.
+- [x] Add interpreter and public Session integration tests for operation propagation, fingerprint stability, and metadata isolation.
+- [ ] Run the new tests and full Go 1.23 Linux/Windows suites; verify formatting and inspect actual CI step logs.
+
+Acceptance: the explicit recoverable invocation path never generates an OperationID, never silently falls back to ordinary Begin, and gives the adapter enough stable identity to enforce one execution owner per logical operation. Callers persist/reuse the ID and supply canonical metadata for semantic inputs.
