@@ -15051,3 +15051,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The regression exercises Outer UDT → Array → Inner UDT → Object. A nested leaf panics during reverse-order teardown; the test verifies the panic propagates, no later sibling is released prematurely, retry completes the nested and outer siblings in deterministic order, and a subsequent close is idempotent.
 - Commit: `5e1fde9f`.
 - No GitHub Actions run was returned for this commit at inspection time. The test has not been executed in CI or locally; no passing result is claimed.
+
+
+## 2026-12-07 — Partial clone rollback with Release Panic
+
+- Added `internal/runtime/object_reference_transaction_partial_rollback_panic_test.go`.
+- `TestCloneOwnedObjectReferencesPreservesPartialRollbackAfterReleasePanic` acquires Alpha, then encounters a Beta retain error that returns a non-nil lease. During rollback Beta's Release panics; the rollback boundary converts that panic into a retained cleanup error, continues releasing Alpha, and exposes a `PendingObjectReferenceCleanup` containing Beta only.
+- The test checks reverse acquisition order, retry of Beta, and idempotent retry. This is a regression test of existing rollback safeguards; no production implementation change was needed in this pass.
+- Commit: `515e3b25`.
+- CI status: not yet observed for this commit; local test execution is unavailable, so no pass is claimed.
