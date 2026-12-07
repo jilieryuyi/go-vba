@@ -650,6 +650,22 @@ func (tx *AutomationOwnedReferenceTransaction) closeRejectedStage(owner *Automat
 // the current Release returns.
 func (tx *AutomationOwnedReferenceTransaction) closeOneOwned(owner *AutomationOwnedValue) error {
 	if tx == nil || owner == nil { return nil }
+
+	// Single-owner cleanup must participate in the same serialization domain
+	// as batch cleanup and RetryCleanupStatus. Otherwise a status query can
+	// report an empty queue while this method is executing an external Release.
+	if !tx.cleanupMu.TryLock() {
+		// A callback may re-enter Stage while another Release is active. Queue
+		// the owner instead of blocking the callback or running Release in
+		// parallel. The cleanup status API will observe this obligation.
+		tx.mu.Lock()
+		tx.assignPendingOrderLocked(owner)
+		tx.mergePendingLocked([]*AutomationOwnedValue{owner})
+		tx.mu.Unlock()
+		return nil
+	}
+	defer tx.cleanupMu.Unlock()
+
 	tx.mu.Lock()
 	tx.assignPendingOrderLocked(owner)
 	tx.mu.Unlock()
