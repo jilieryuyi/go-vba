@@ -1,3 +1,11 @@
+## 2026-12-07 continuation — Reentrant Cell.Close cleanup draining
+
+- `AutomationOwnedReferenceCell.RetryCleanup` now drains work enqueued by a Release callback that re-enters `Cell.Close()`. This closes the gap where non-blocking nested cleanup avoided deadlock but could leave the just-detached cell owner pending after `Close()` returned.
+- Failed owners/scopes remain queued for a later explicit retry; newly enqueued batches are processed in the active pass. Scope retry ordering is preserved across batches.
+- Regression: `TestAutomationOwnedReferenceCellCloseDrainsReentrantCloseWork`.
+- Commits: `a5b8f7ef`, `e981c479`, `2737fed5`.
+- No Actions run was returned for the regression commit; execution is unverified.
+
 ## 2026-12-07 continuation — Cell cleanup reentrant deadlock fix
 
 - Changed `AutomationOwnedReferenceCell.RetryCleanup` from blocking `cleanupMu.Lock` to non-blocking `TryLock`. This prevents a Release callback from deadlocking when it re-enters cleanup on the same cell; the in-flight pass remains responsible for preserving queued obligations.
