@@ -104,3 +104,15 @@ CI run `47757291033` for `2f8a873f` and run `47757245108` for `52435c5a` both fa
 Added `TestAutomationOwnedReferenceCommitAndRollbackHaveSingleWinner`. It stages a replacement, releases Commit and Rollback concurrently from a shared start barrier, and asserts exactly one terminal operation succeeds while the other observes the closed transaction. The test then verifies the cell state/version correspond to the winning operation: Commit publishes the staged value and increments the version once; Rollback preserves the original value and version. It also drains transaction cleanup before closing the cell.
 
 Test commit: `1f9d1af7`; follow-up import correction: `de86da6f`. CI run `47757506677` for `de86da6f` failed before runner assignment on Linux and Windows (`runner_id=0`, `steps=[]`). No Go command ran, so this test remains unverified.
+
+
+### Transaction RetryCleanup reentrancy/concurrency regressions — 2026-12-07
+
+Added two transaction-level cleanup tests in `internal/runtime/automation_owned_reference_rejected_cleanup_test.go`:
+
+- `TestAutomationOwnedReferenceRetryCleanupReleaseCanReenterTransaction`: a failed staged-candidate Release is retained; the retry's Release callback re-enters `tx.RetryCleanup()`. The nested call must return without deadlock or a duplicate release.
+- `TestAutomationOwnedReferenceConcurrentRetryCleanupDoesNotDoubleRelease`: pause the retry Release callback after the pending owner is detached, call RetryCleanup concurrently, and assert the second call returns without blocking on external Release or invoking the same owner's Release again.
+
+The concurrency fixture explicitly lets the initial failed cleanup callback return before installing the blocking gate for the retry callback. This keeps the test focused on the in-flight retry window.
+
+Commits: `5debb73c08080743ec98fd8b505a6a2c2cb3e8db` (tests), `59e5d91cce0b0fb8258540ccd9bfe6b1460a2152` (correct callback gate). CI run `47757721613` for the initial test commit failed before runner allocation on both platforms (`runner_id=0`, `steps=[]`); no Go commands ran. The corrected latest test commit has not yet produced an observed CI run. Do not claim these tests pass until they execute.
