@@ -14938,3 +14938,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - The regression verifies that Exit For raised inside an inner Do targets the enclosing For Each, does not execute the remainder of the Do body, does not fetch another enumerator item, and releases the enumerator exactly once.
 - It also asserts that execution continues after the For Each and no loop continuation remains.
 - Test commit: `c4e05387`. Validation pending; no local test or CI pass is claimed.
+
+
+## 2026-12-07 — For Each Exit For cleanup failure recovery
+
+- Added `TestHostForEachExitForCloseFailureResumeNextRetainsCleanup`.
+- The test forces the enumerator's first `Close` to fail while handling `Exit For`, then verifies `Resume Next` continues after the loop without replaying the body or requesting another element.
+- It checks that the failed release obligation remains attached to the evaluation context and that `EvaluationContext.Close` retries it exactly once and clears the pending cleanup queue.
+- Test commit: `3186280f`. Validation pending; no local test or successful CI run is claimed.
