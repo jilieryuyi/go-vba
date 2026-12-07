@@ -71,6 +71,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Extended TypeLib defaults](docs/DEVLOG_2026-12-07_EXTENDED_TYPELIB_DEFAULTS.md) | Preserve Currency, Decimal, Date, nested Variant, and FOPT-only metadata |
 | [Pointer-backed TypeLib defaults](docs/DEVLOG_2026-12-07_POINTER_TYPELIB_DEFAULTS.md) | Accept cloned AutomationValue pointers and reject nil or ByRef defaults |
 | [Development status](docs/DEVELOPMENT_STATUS.md) | Current phase, completed work, blockers, next actions |
+| [Automation partial clone ownership fix](docs/DEVLOG_2026-12-07_AUTOMATION_PARTIAL_CLONE_FIX.md) | Roll back non-nil Automation clones returned alongside provider errors |
+| [Automation partial clone status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07_AUTOMATION_PARTIAL_CLONE_FIX.md) | Implementation and validation status |
+| [Automation partial clone handoff](docs/SESSION_HANDOFF_2026-12-07_AUTOMATION_PARTIAL_CLONE_FIX.md) | Next adapter ownership audit tasks |
 | [Partial Automation clone rollback](docs/DEVLOG_2026-12-07_PARTIAL_AUTOMATION_CLONE_RETRY.md) | Retryable cleanup when Automation clone returns both a non-nil clone and an error |
 | [Partial Automation clone status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-07_PARTIAL_AUTOMATION_CLONE.md) | Regression and outstanding validation status |
 | [Partial Automation clone handoff](docs/SESSION_HANDOFF_2026-12-07_PARTIAL_AUTOMATION_CLONE.md) | Next ownership-boundary audit tasks |
