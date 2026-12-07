@@ -80,3 +80,8 @@ CI follow-up for the empty-batch terminal-state fix: Actions run `47756625202` c
 Added `TestAutomationOwnedReferenceStageBatchReplacementCleanupFailureKeepsNewBatch`. It stages an object-bearing batch, replaces it with a scalar batch while the superseded object's Release fails, asserts the typed `AutomationOwnedReferenceStageCleanupError`, verifies both new staged values remain visible together, retries the retained cleanup, and commits the new batch. Test commit: `8d73af03`.
 
 CI run `47756914534` again failed before runner assignment on both Linux and Windows (`runner_id=0`, `steps=[]`). No Go formatting, compilation, or test execution occurred; this regression is committed but unverified.
+
+
+### StageBatch concurrent Rollback boundary — 2026-12-07
+
+Added `TestAutomationOwnedReferenceStageBatchConcurrentRollbackRejectsLateBatch`. The test blocks candidate cloning before StageBatch acquires the transaction mutex, completes Rollback concurrently, then allows cloning to finish. It asserts the late batch is rejected, no staged or pending owners remain after successful candidate cleanup, and the source cell value/version remain unchanged. Test commit: `d949ced3`. CI for this commit has not yet been observed; no Go execution is claimed.
