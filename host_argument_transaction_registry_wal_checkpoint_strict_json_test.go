@@ -123,3 +123,15 @@ func TestHostArgumentTransactionRegistryWALReplayRejectsDuplicateJSONKeysInCheck
 		t.Fatal("WAL replay accepted duplicate JSON keys in a complete checksummed frame")
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALRejectsNonObjectJSONRoots(t *testing.T) {
+	for _, input := range []string{"null", "[]", "1", "\"scalar\""} {
+		t.Run(input, func(t *testing.T) {
+			var destination map[string]any
+			if err := decodeSingleWALSnapshotJSON([]byte(input), &destination); err == nil {
+				t.Fatalf("decoder accepted non-object JSON root %s", input)
+			}
+		})
+	}
+}
