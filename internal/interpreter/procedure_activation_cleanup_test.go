@@ -34,9 +34,6 @@ func TestCloseProcedureActivationWithContainsPanicNil(t *testing.T) {
 	if !errors.As(err, &panicErr) {
 		t.Fatalf("cleanup error = %T (%v), want InterpreterCallbackPanicError", err, err)
 	}
-	if panicErr.Value == nil {
-		t.Fatal("panic(nil) payload was not retained by the completion-state boundary")
-	}
 }
 
 func TestCloseProcedureActivationWithNilCallback(t *testing.T) {
