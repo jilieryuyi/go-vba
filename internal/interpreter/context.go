@@ -1436,34 +1436,37 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 	if _, exists := environment.values[key]; exists {
 		return fmt.Errorf("%w: %s", ErrDuplicateVariable, declaration.Name)
 	}
-	stored := runtime.Nothing()
 	cell := &variable{
 		name:                   declaration.Name,
-		value:                  stored,
+		value:                  runtime.Nothing(),
 		declaredObjectType:     declaration.Type.Name,
 		declaredObjectIdentity: c.declaredObjectIdentity(declaration.Type),
-		readValue: func() (runtime.Variant, error) {
-			if stored.Kind() == runtime.NothingKind {
-				created, err := c.newClassInstance(declaration.Type.Name)
-				if err != nil {
-					return runtime.Variant{}, err
-				}
-				stored = created.Clone()
+		ownerEnvironment:      environment,
+		ownsObjectReferences:  true,
+	}
+	cell.readValue = func() (runtime.Variant, error) {
+		if cell.value.Kind() == runtime.NothingKind {
+			created, err := c.newClassInstance(declaration.Type.Name)
+			if err != nil {
+				return runtime.Variant{}, err
 			}
-			return stored.Clone(), nil
-		},
-		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
-			if kind != ast.SetAssignment {
-				return fmt.Errorf("%w: As New variables require Set assignment", ErrInvalidAssignment)
+			if err := cell.replaceOwnedValue(created); err != nil {
+				return runtime.Variant{}, err
 			}
-			if value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
-				return fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
-			}
-			stored = value.Clone()
-			return nil
-		},
+		}
+		return cell.value.Clone(), nil
+	}
+	cell.writeValue = func(value runtime.Variant, kind ast.AssignmentKind) error {
+		if kind != ast.SetAssignment {
+			return fmt.Errorf("%w: As New variables require Set assignment", ErrInvalidAssignment)
+		}
+		if value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
+			return fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
+		}
+		return cell.replaceOwnedValue(value)
 	}
 	environment.values[key] = cell
+	environment.order = append(environment.order, cell)
 	return nil
 }
 
