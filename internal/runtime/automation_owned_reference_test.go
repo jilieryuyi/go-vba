@@ -239,9 +239,13 @@ type reentrantOwnedReferenceObject struct {
 	failFirst bool
 	onClose func() error
 	lastClone *reentrantOwnedReferenceObject
+	onClone func() error
 }
 
 func (o *reentrantOwnedReferenceObject) CloneAutomationObjectReference() (Object, error) {
+	if o.onClone != nil {
+		if err := o.onClone(); err != nil { return nil, err }
+	}
 	clone := &reentrantOwnedReferenceObject{failFirst: o.failFirst, onClose: o.onClose}
 	o.lastClone = clone
 	return clone, nil
