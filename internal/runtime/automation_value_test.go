@@ -1036,8 +1036,30 @@ func TestAutomationValueToVariantTransfersNestedByRefSnapshotsOnSuccess(t *testi
 }
 
 
+type secondSnapshotReleaseFailureObject struct {
+	clones int
+	lastClone *secondSnapshotReleaseFailureObject
+	closed int
+	failClose bool
+}
+
+func (object *secondSnapshotReleaseFailureObject) CloneAutomationObjectReference() (Object, error) {
+	object.clones++
+	clone := &secondSnapshotReleaseFailureObject{failClose: object.clones == 2}
+	object.lastClone = clone
+	return clone, nil
+}
+
+func (object *secondSnapshotReleaseFailureObject) Close() error {
+	object.closed++
+	if object.failClose {
+		return errors.New("injected second snapshot Release failure")
+	}
+	return nil
+}
+
 func TestAutomationValueToVariantRetainsNestedByRefRollbackFailure(t *testing.T) {
-	object := &automationOwnedObjectFixture{failClose: true}
+	object := &secondSnapshotReleaseFailureObject{}
 	cell, err := NewAutomationOwnedReferenceCell(
 		"convert/nested-byref-rollback-retry",
 		AutomationValue{VARTYPE: AutomationVTUnknown, Value: object},
@@ -1056,8 +1078,8 @@ func TestAutomationValueToVariantRetainsNestedByRefRollbackFailure(t *testing.T)
 	if _, err := AutomationValueToVariant(value); err == nil {
 		t.Fatal("expected later array element Decimal conversion to fail")
 	}
-	if object.lastClone == nil || object.lastClone.closed != 1 {
-		t.Fatalf("nested snapshot Release attempts = %v, want one failed attempt", object.lastClone)
+	if object.clones != 2 || object.lastClone == nil || object.lastClone.closed != 1 {
+		t.Fatalf("conversion snapshots=%d, last snapshot=%v; want validation snapshot plus one failed conversion snapshot", object.clones, object.lastClone)
 	}
 	if object.closed != 0 {
 		t.Fatal("rollback failure released the source reference-cell object")
