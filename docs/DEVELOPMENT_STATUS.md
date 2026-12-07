@@ -15450,3 +15450,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation commits: `21acf9d4`, `34946f36`; test commit: `0de02af1`; devlog commit: pending.
 - Verification is pending; no Windows CI execution result is available. The focused test and full Windows suite must run before marking this complete.
 - Next: cover failure at each of the three allocation positions and nil/empty metadata behavior; then implement native TypeLib parameter default extraction with correct `PARAMDESCEX`/VARIANT cleanup.
+
+
+## 2026-12-07 continuation — EXCEPINFO allocation boundaries
+
+- Added table-driven Windows/amd64 coverage for failure at allocation 1, 2, and 3 (Source, HelpFile, Description). Each case verifies exact rollback count, zero retained BSTR fields, and `E_OUTOFMEMORY` SCODE.
+- Test commit: `32999d3c`; devlog commit: pending.
+- Windows execution remains pending; no CI run is associated with this change yet.
+- Next engineering step: move beyond event-sink error marshalling into the native TypeLib reader. The portable TypeLib model and import pipeline already preserve `PARAMFLAG_FHASDEFAULT` and default values; the missing layer is a Windows COM reader that extracts `FUNCDESC` / `ELEMDESC` and safely copies `PARAMDESCEX`'s default VARIANT before releasing the native descriptors.
