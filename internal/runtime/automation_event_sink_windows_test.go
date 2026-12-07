@@ -208,6 +208,40 @@ func TestNativeAutomationEventSinkByRefBooleanWritesBackBeforeInvokeReturns(t *t
 	if _, err := retained.Read(); err == nil { t.Fatal("ByRef reference remained usable after Invoke returned") }
 }
 
+func TestNativeAutomationEventSinkByRefVariantBSTRReadsAndWritesBack(t *testing.T) {
+	var caller nativeVARIANTARGLayout
+	if err := populateNativeAutomationVariantArg(AutomationValue{VARTYPE: AutomationVTBSTR, Value: "variant-before"}, &caller); err != nil { t.Fatal(err) }
+	defer func() {
+		if hr := variantClearCall(uintptr(unsafe.Pointer(&caller))); int32(uint32(hr)) < 0 {
+			t.Errorf("VariantClear caller VARIANT HRESULT=%#x", uint32(hr))
+		}
+	}()
+
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		if len(call.Arguments) != 1 { t.Fatalf("argument count=%d want=1", len(call.Arguments)) }
+		argument := call.Arguments[0]
+		if !argument.ByReference || argument.Reference == nil { t.Fatal("expected VARIANT ByRef reference") }
+		text, err := argument.Value.Text()
+		if err != nil { return err }
+		if text != "variant-before" { t.Fatalf("initial VARIANT BSTR=%q", text) }
+		return argument.Reference.Write(String("variant-after"))
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	var argument nativeVARIANTARGLayout
+	argument.vt = uint16(AutomationVTVariant | AutomationVTByRef)
+	binary.LittleEndian.PutUint64(argument.unionBytes()[:8], uint64(uintptr(unsafe.Pointer(&caller))))
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&argument)), ArgCount: 1}
+	nullIID := nativeCOMGUID{}
+	hr := nativeEventInvoke(sink.Pointer(), 14, uintptr(unsafe.Pointer(&nullIID)), 0, 1, uintptr(unsafe.Pointer(&params)), 0, 0, 0)
+	if hr != nativeCOMSOK { t.Fatalf("Invoke HRESULT=%#x", hr) }
+	if AutomationVARTYPE(caller.vt) != AutomationVTBSTR { t.Fatalf("caller VARTYPE=%#x want VT_BSTR", caller.vt) }
+	updated, err := copyNativeAutomationEventArgument(uintptr(unsafe.Pointer(&caller)))
+	if err != nil { t.Fatal(err) }
+	if got := updated.String.String(); got != "variant-after" { t.Fatalf("caller VARIANT BSTR=%q want=variant-after", got) }
+}
+
 func TestNativeAutomationEventSinkByRefBSTRReadsAndWritesBack(t *testing.T) {
 	initial, err := AllocNativeAutomationBSTR(NewAutomationBSTR("be\x00fore"))
 	if err != nil { t.Fatal(err) }
