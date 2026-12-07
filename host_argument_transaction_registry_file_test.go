@@ -281,32 +281,50 @@ func TestFileHostArgumentTransactionRegistryKeepsStateAfterPostRenameError(t *te
 func TestFileHostArgumentTransactionRegistryRejectsMalformedAbortEvidenceSnapshots(t *testing.T) {
 	id := newRegistryTestID(t, "file-invalid-abort-evidence")
 	cases := []struct {
-		name string
+		name       string
 		resolution HostArgumentTransactionResolution
 	}{
-		{name: "control character authority", resolution: HostArgumentTransactionResolution{
-			State: HostArgumentTransactionResolutionAborted, OperationID: id, Fingerprint: registryTestFingerprint,
-			AbortEvidenceAuthority: "host" + string(rune(10)) + "forged", AbortEvidenceReference: "record-1",
-		}},
-		{name: "oversized reference", resolution: HostArgumentTransactionResolution{
-			State: HostArgumentTransactionResolutionAborted, OperationID: id, Fingerprint: registryTestFingerprint,
-			AbortEvidenceAuthority: "host", AbortEvidenceReference: strings.Repeat("r", maxHostArgumentTransactionAbortReferenceBytes+1),
-		}},
+		{
+			name: "control character authority",
+			resolution: HostArgumentTransactionResolution{
+				State:                   HostArgumentTransactionResolutionAborted,
+				OperationID:             id,
+				Fingerprint:             registryTestFingerprint,
+				AbortEvidenceAuthority:  "host" + string(rune(10)) + "forged",
+				AbortEvidenceReference:  "record-1",
+			},
+		},
+		{
+			name: "oversized reference",
+			resolution: HostArgumentTransactionResolution{
+				State:                  HostArgumentTransactionResolutionAborted,
+				OperationID:            id,
+				Fingerprint:            registryTestFingerprint,
+				AbortEvidenceAuthority: "host",
+				AbortEvidenceReference: strings.Repeat("r", maxHostArgumentTransactionAbortReferenceBytes+1),
+			},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			snapshot := hostArgumentTransactionRegistryFileSnapshot{
 				Version: hostArgumentTransactionRegistryFileVersion,
-				Records: []HostArgumentTransactionRegistryRecord{{
-					Version: HostArgumentTransactionRegistryRecordVersion,
-					DomainIdentity: "workbook",
-					Resolution: tc.resolution,
-				}},
+				Records: []HostArgumentTransactionRegistryRecord{
+					{
+						Version:        HostArgumentTransactionRegistryRecordVersion,
+						DomainIdentity: "workbook",
+						Resolution:     tc.resolution,
+					},
+				},
 			}
 			data, err := json.Marshal(snapshot)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			path := filepath.Join(t.TempDir(), "registry.json")
-			if err := os.WriteFile(path, data, 0600); err != nil { t.Fatal(err) }
+			if err := os.WriteFile(path, data, 0600); err != nil {
+				t.Fatal(err)
+			}
 			if _, err := OpenFileHostArgumentTransactionOperationRegistry(path); !errors.Is(err, ErrHostArgumentTransactionRecordCorrupt) {
 				t.Fatalf("open malformed snapshot error = %v, want corrupt record", err)
 			}
