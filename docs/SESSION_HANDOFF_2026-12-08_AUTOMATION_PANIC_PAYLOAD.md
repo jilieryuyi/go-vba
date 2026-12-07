@@ -191,3 +191,18 @@ Not verified. The workflow for production commit 48e493d9f5eab1389b5758eead01e29
 3. Add cross-family duplicate identity/alias tests and decide whether identity namespace must be global.
 4. Consider an optional staged-write protocol for custom AutomationReference adapters without breaking existing implementations.
 5. Run gofmt, Windows native tests, Linux full/race/vet when runners are available.
+
+## Follow-up — mixed transaction cleanup retry and lock-order stress
+
+- Added a mixed-family cleanup-failure test: after both families publish, failure releasing the superseded owned value is reported as `AutomationOwnedReferenceCommitCleanupError`; both values remain visible at version 1.
+- Cleanup retry completes the retained owned transaction without republishing either family.
+- Added a 12-worker × 16-iteration concurrent coordinator contention test with an eight-second liveness bound. Conflicts are expected under contention; transaction setup/staging failures are not.
+- Commits: 53501c9d835d409117fabaae24eb7844c378cd52, ffba591db9768e36d8a635baf73a4dbccc09fe0e, 19a522db8cc579128686e00e1b24444b890d14e1.
+- Validation is pending actual runner allocation; do not report these tests as passing until executed.
+
+## Next work
+
+1. Audit native dispatch alias grouping when two different concrete cell families expose the same identity token; verify aliases are grouped by true reference identity, not merely string identity.
+2. Add a deterministic test for callback re-entry during mixed commit cleanup and ensure the coordinator holds no transaction/cell/commit lock during Release callbacks.
+3. Inspect conflict cleanup retry and CloseTransactions lifecycle for repeated invocation after mixed coordinator failure.
+4. Run gofmt, focused tests, race, Windows native tests, and Linux full/vet suites when runners are available.
