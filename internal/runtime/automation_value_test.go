@@ -861,3 +861,97 @@ func TestAutomationCloneErrorConcurrentRetryWaitsForActiveCleanup(t *testing.T) 
 		}
 	}
 }
+
+
+type panicOnceAutomationCloseObject struct {
+	calls int
+	panicValue error
+}
+
+func (object *panicOnceAutomationCloseObject) CloneAutomationObjectReference() (Object, error) {
+	return &panicOnceAutomationCloseObject{panicValue: object.panicValue}, nil
+}
+
+func (object *panicOnceAutomationCloseObject) Close() error {
+	object.calls++
+	if object.calls == 1 {
+		panic(object.panicValue)
+	}
+	return nil
+}
+
+func TestCloseOwnedAutomationValueRetainsReleaseErrorForRetry(t *testing.T) {
+	object := &automationOwnedObjectFixture{failClose: true}
+	value := AutomationValue{VARTYPE: AutomationVTUnknown, Value: object}
+
+	err := CloseOwnedAutomationValue(value)
+	var closeErr *AutomationCloseError
+	if !errors.As(err, &closeErr) {
+		t.Fatalf("close error = %T (%v), want *AutomationCloseError", err, err)
+	}
+	if closeErr.Cleanup == nil {
+		t.Fatal("failed Release cleanup was not retained")
+	}
+	if object.closed != 1 {
+		t.Fatalf("first Release attempts = %d, want 1", object.closed)
+	}
+
+	object.failClose = false
+	if err := closeErr.RetryCleanup(); err != nil {
+		t.Fatalf("retry Release: %v", err)
+	}
+	if object.closed != 2 {
+		t.Fatalf("Release attempts after retry = %d, want 2", object.closed)
+	}
+	if err := closeErr.RetryCleanup(); err != nil {
+		t.Fatalf("idempotent retry: %v", err)
+	}
+	if object.closed != 2 {
+		t.Fatalf("successful Release repeated: %d calls", object.closed)
+	}
+}
+
+func TestCloseOwnedAutomationValueContinuesAfterReleasePanicAndRetries(t *testing.T) {
+	panicCause := errors.New("provider Release panic")
+	first := &automationOwnedObjectFixture{}
+	panicking := &panicOnceAutomationCloseObject{panicValue: panicCause}
+	value := AutomationValue{
+		VARTYPE: AutomationVTArray | AutomationVTVariant,
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		Value: []AutomationValue{
+			{VARTYPE: AutomationVTUnknown, Value: first},
+			{VARTYPE: AutomationVTDispatch, Value: panicking},
+		},
+	}
+
+	err := CloseOwnedAutomationValue(value)
+	if !errors.Is(err, panicCause) {
+		t.Fatalf("close error = %v, want original Release panic cause", err)
+	}
+	var closeErr *AutomationCloseError
+	if !errors.As(err, &closeErr) || closeErr.Cleanup == nil {
+		t.Fatalf("close error = %T (%v), want retryable *AutomationCloseError", err, err)
+	}
+	if panicking.calls != 1 {
+		t.Fatalf("panicking Release attempts = %d, want 1", panicking.calls)
+	}
+	if first.closed != 1 {
+		t.Fatalf("later array element cleanup prevented by panic: first Release count = %d, want 1", first.closed)
+	}
+
+	if err := closeErr.RetryCleanup(); err != nil {
+		t.Fatalf("retry panicked Release: %v", err)
+	}
+	if panicking.calls != 2 {
+		t.Fatalf("panicking Release attempts after retry = %d, want 2", panicking.calls)
+	}
+	if first.closed != 1 {
+		t.Fatalf("successful sibling Release repeated during retry: %d", first.closed)
+	}
+	if err := closeErr.RetryCleanup(); err != nil {
+		t.Fatalf("idempotent retry: %v", err)
+	}
+	if panicking.calls != 2 {
+		t.Fatalf("successful Release repeated: %d calls", panicking.calls)
+	}
+}
