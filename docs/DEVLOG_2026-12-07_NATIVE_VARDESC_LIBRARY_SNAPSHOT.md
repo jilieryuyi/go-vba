@@ -30,3 +30,7 @@ Added x64 layout assertions for TLIBATTR (32 bytes) and VARDESC (64 bytes), plus
 ## Verification
 
 The source includes ABI and pure mapping tests, but they still require a successful Windows/amd64 CI run. No native runtime success is claimed until that run is green.
+
+## Module-level globals
+
+VARDESC entries owned by TKIND_MODULE are promoted into `typelib.Library.Variables` during library snapshot assembly. Record/interface-owned VARDESC entries remain attached to their declaring `typelib.Type`. External identities referenced by promoted globals are included in the top-level `References` list.
