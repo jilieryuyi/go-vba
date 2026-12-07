@@ -28,3 +28,10 @@ Validation remains pending: GitHub Actions jobs observed for the previous commit
 Added `internal/runtime/automation_owned_value_panic_retry_test.go`. This drives a first-release panic through `AutomationOwnedValue.Close` for a nested VARIANT array and asserts that only the failed COM leaf is retried, while already released leaves remain discharged. The panic sentinel and original panic cause are both checked via `errors.Is`. Implementation behavior is exercised through the existing resource-scope recovery path; this commit adds regression coverage, not a new ownership API.
 
 Validation is pending a CI run with allocated runners. Previous Actions attempts for this batch reported runner ID 0 and zero executed steps.
+
+
+### Isolated pending cleanup retry API — 2026-12-07
+
+Added `AutomationOwnedValue.RetryPendingCleanup` for cleanup scopes retained after rejected ownership transfers. It retries only those pending scopes; it does not close the value currently owned by the instance. Failed scopes remain queued, and callbacks execute outside the owner mutex. Tests cover retry failure, subsequent success, idempotence, nil receiver, and continued usability of the current value.
+
+CI validation remains pending successful runner allocation.
