@@ -1,0 +1,77 @@
+package runtime
+
+import (
+	"errors"
+	"testing"
+)
+
+type retainPanicRollbackLease struct {
+	calls int
+}
+
+func (l *retainPanicRollbackLease) Close() error {
+	l.calls++
+	if l.calls == 1 {
+		panic(errors.New("injected rollback release panic after retain panic"))
+	}
+	return nil
+}
+
+type retainPanicRollbackOwner struct {
+	lease ObjectReferenceLease
+	panicValue any
+}
+
+func (o *retainPanicRollbackOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	if o.panicValue != nil {
+		panic(o.panicValue)
+	}
+	return o.lease, nil
+}
+
+func TestCloneOwnedObjectReferencesPreservesRetainPanicAndRollbackCleanup(t *testing.T) {
+	retainPanic := errors.New("injected RetainObjectReference panic")
+	lease := &retainPanicRollbackLease{}
+	source := UserDefinedValueWithIdentity("RetainPanicRecord", "retain-panic-rollback-v1", map[string]Variant{
+		"Alpha": ObjectValue(&retainPanicRollbackOwner{lease: lease}),
+		"Beta":  ObjectValue(&retainPanicRollbackOwner{panicValue: retainPanic}),
+	})
+
+	var recoveredValue any
+	func() {
+		defer func() {
+			recoveredValue = recover()
+		}()
+		_, _ = CloneOwnedObjectReferences(source)
+	}()
+	if recoveredValue == nil {
+		t.Fatal("CloneOwnedObjectReferences did not propagate RetainObjectReference panic")
+	}
+	recoveredErr, ok := recoveredValue.(error)
+	if !ok {
+		t.Fatalf("recovered panic = %T (%v), want error preserving original panic", recoveredValue, recoveredValue)
+	}
+	if !errors.Is(recoveredErr, retainPanic) {
+		t.Fatalf("recovered panic %v does not preserve original Retain panic", recoveredErr)
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(recoveredErr, &pending) {
+		t.Fatalf("recovered panic %v does not expose pending rollback cleanup", recoveredErr)
+	}
+	if lease.calls != 1 {
+		t.Fatalf("rollback Release calls = %d, want one panicking attempt", lease.calls)
+	}
+
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("retry rollback cleanup retained from panic path: %v", err)
+	}
+	if lease.calls != 2 {
+		t.Fatalf("Release calls after retry = %d, want 2", lease.calls)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("idempotent rollback retry: %v", err)
+	}
+	if lease.calls != 2 {
+		t.Fatalf("Release calls after idempotent retry = %d, want 2", lease.calls)
+	}
+}
