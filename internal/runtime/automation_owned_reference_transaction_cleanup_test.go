@@ -262,3 +262,72 @@ func TestAutomationOwnedReferenceTransactionStageBatchReleasesReplacedOwnersInRe
 		t.Fatalf("Close cell B: %v", err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceTransactionStageBatchValidationFailureIsAtomic(t *testing.T) {
+	var mu sync.Mutex
+	var cleanupOrder []string
+	makeValue := func(label string) AutomationValue {
+		return AutomationValue{VARTYPE: AutomationVTUnknown, Value: &closeDuringRetryReference{
+			onClose: func() error {
+				mu.Lock()
+				cleanupOrder = append(cleanupOrder, label)
+				mu.Unlock()
+				return nil
+			},
+		}}
+	}
+	cellA, err := NewAutomationOwnedReferenceCell("com/transaction/stage-batch-atomic/a", makeValue("source-a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cellB, err := NewAutomationOwnedReferenceCell("com/transaction/stage-batch-atomic/b", makeValue("source-b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: makeValue("original-a"),
+		cellB: makeValue("original-b"),
+	}); err != nil {
+		t.Fatalf("initial StageBatch: %v", err)
+	}
+	tx.mu.Lock()
+	originalA, originalB := tx.staged[cellA], tx.staged[cellB]
+	tx.mu.Unlock()
+	mu.Lock()
+	cleanupOrder = nil
+	mu.Unlock()
+
+	err = tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellA: makeValue("candidate-a"),
+		cellB: {VARTYPE: AutomationVTI4, Value: int32(7)},
+	})
+	if err == nil {
+		t.Fatal("StageBatch with incompatible declared type unexpectedly succeeded")
+	}
+	tx.mu.Lock()
+	unchanged := tx.staged[cellA] == originalA && tx.staged[cellB] == originalB
+	tx.mu.Unlock()
+	if !unchanged {
+		t.Fatal("failed StageBatch partially replaced the existing staged set")
+	}
+	mu.Lock()
+	got := append([]string(nil), cleanupOrder...)
+	mu.Unlock()
+	if len(got) != 1 || got[0] != "candidate-a" {
+		t.Fatalf("candidate cleanup order = %v, want [candidate-a]", got)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if err := cellA.Close(); err != nil {
+		t.Fatalf("Close cell A: %v", err)
+	}
+	if err := cellB.Close(); err != nil {
+		t.Fatalf("Close cell B: %v", err)
+	}
+}
