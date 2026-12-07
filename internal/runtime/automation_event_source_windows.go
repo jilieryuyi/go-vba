@@ -13,6 +13,30 @@ import (
 // NativeAutomationEventSource adapts a COM connection point to the
 // interpreter's AutomationEventSource contract. The source dispatch reference
 // and STA must remain alive for the lifetime of every subscription.
+type NativeAutomationEventSourceCleanupError struct {
+	Cause error
+	Apartment *NativeAutomationSTA
+	Subscription *NativeAutomationEventSubscription
+	Point *NativeAutomationConnectionPoint
+	Sink *NativeAutomationEventSink
+}
+
+func (err *NativeAutomationEventSourceCleanupError) Error() string {
+	if err == nil { return "<nil>" }
+	return fmt.Sprintf("%v (COM event source cleanup remains pending)", err.Cause)
+}
+func (err *NativeAutomationEventSourceCleanupError) Unwrap() error { if err == nil { return nil }; return err.Cause }
+func (err *NativeAutomationEventSourceCleanupError) RetryCleanup() error {
+	if err == nil || err.Apartment == nil { return nil }
+	return err.Apartment.Do(func() error {
+		if err.Subscription != nil { if cause := err.Subscription.Unadvise(); cause != nil { return cause } }
+		if err.Point != nil { if cause := err.Point.Close(); cause != nil { return cause } }
+		if err.Sink != nil { if cause := err.Sink.Close(); cause != nil { return cause } }
+		err.Subscription, err.Point, err.Sink = nil, nil, nil
+		return nil
+	})
+}
+
 type NativeAutomationEventSource struct {
 	apartment *NativeAutomationSTA
 	source *NativeAutomationDispatchReference
@@ -69,6 +93,18 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 		if err != nil { return errors.Join(err, point.Close()) }
 		subscription, err = source.apartment.AdviseEventSink(point, sink)
 		if err != nil {
+			if subscription != nil {
+				cleanupErr := source.apartment.Do(func() error {
+					if cause := subscription.Unadvise(); cause != nil { return cause }
+					if point != nil { if cause := point.Close(); cause != nil { return cause } }
+					if sink != nil { return sink.Close() }
+					return nil
+				})
+				if cleanupErr != nil {
+					return &NativeAutomationEventSourceCleanupError{Cause: errors.Join(err, cleanupErr), Apartment: source.apartment, Subscription: subscription, Point: point, Sink: sink}
+				}
+				return err
+			}
 			return errors.Join(err, point.Close(), sink.Close())
 		}
 		return nil
