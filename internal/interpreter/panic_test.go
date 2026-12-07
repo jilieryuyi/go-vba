@@ -2,6 +2,8 @@ package interpreter
 
 import (
 	"errors"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -71,5 +73,34 @@ func TestHostPanicErrorsFormatHostilePayloadSafely(t *testing.T) {
 				t.Fatalf("panic diagnostic = %q, want safe formatting fallback", message)
 			}
 		})
+	}
+}
+
+func TestRetryContextCleanupContainsPanicNilWithPanicNilCompatibility(t *testing.T) {
+	const helperEnv = "GOVBA_INTERPRETER_PANICNIL_HELPER"
+	if os.Getenv(helperEnv) == "1" {
+		err := retryContextCleanup(func() error { panic(nil) })
+		var panicErr *InterpreterCallbackPanicError
+		if !errors.As(err, &panicErr) {
+			t.Fatalf("cleanup error = %T (%v), want InterpreterCallbackPanicError", err, err)
+		}
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestRetryContextCleanupContainsPanicNilWithPanicNilCompatibility$")
+	env := os.Environ()
+	found := false
+	for i, entry := range env {
+		if strings.HasPrefix(entry, "GODEBUG=") {
+			env[i] = "GODEBUG=panicnil=1"
+			found = true
+			break
+		}
+	}
+	if !found {
+		env = append(env, "GODEBUG=panicnil=1")
+	}
+	cmd.Env = append(env, helperEnv+"=1")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("panicnil compatibility subprocess failed: %v\\n%s", err, output)
 	}
 }
