@@ -966,3 +966,33 @@ func TestBuildNativeDISPPARAMSRejectsAliasedUnknownAndDispatchByRef(t *testing.T
 		})
 	}
 }
+
+
+func TestBuildNativeDISPPARAMSSameInterfaceByRefAliasSharesCellAndWritesOnce(t *testing.T) {
+	for _, baseType := range []AutomationVARTYPE{AutomationVTUnknown, AutomationVTDispatch} {
+		t.Run(fmt.Sprintf("VARTYPE_%#x", baseType), func(t *testing.T) {
+			reference := &nativeDispatchPartialSyncReference{
+				value: Nothing(), identity: fmt.Sprintf("same-interface-alias-%#x", baseType),
+			}
+			call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+				Arguments: []DispatchArgument{
+					{Name: "first", Value: Nothing(), ByReference: true, Reference: reference, AutomationType: baseType, Direction: "inout"},
+					{Name: "second", Value: Nothing(), ByReference: true, Reference: reference, AutomationType: baseType, Direction: "inout"},
+				},
+			}}
+			var scope AutomationResourceScope
+			native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+			if err != nil { t.Fatal(err) }
+			first := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[0].unionBytes()))
+			second := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[1].unionBytes()))
+			if first == 0 || first != second {
+				t.Fatalf("aliased interface ByRef cells = %#x and %#x, want one shared non-NULL cell", first, second)
+			}
+			if err := native.SyncByReferences(); err != nil { t.Fatal(err) }
+			if reference.writes != 1 {
+				t.Fatalf("aliased interface caller write count = %d, want exactly 1", reference.writes)
+			}
+			if err := scope.Close(); err != nil { t.Fatal(err) }
+		})
+	}
+}
