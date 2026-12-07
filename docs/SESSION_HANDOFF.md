@@ -1,3 +1,10 @@
+## CI follow-up — For Each recovery validation blocked
+
+- Actions run `47739698260` failed both Linux and Windows jobs before step details/logs were available (`steps: null`, `logs_url: null`). Retried failed jobs as attempt 2; same pre-step failure.
+- No compilation or test result exists. Do not claim gofmt/tests/race/vet/Windows Automation passed; retry once Actions jobs can start.
+
+---
+
 ## 2026-12-07 continuation — For Each Next-error recovery
 
 - Runtime fix: `executeForEachWithGoSubCursor` now installs a loop continuation on `Enumerator.Next()` failure, preserving the same enumerator instance across Resume. Failed loop-variable assignment retains the yielded element; Resume retries assignment and Resume Next skips that element before continuing enumeration.
