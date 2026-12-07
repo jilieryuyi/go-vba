@@ -86,7 +86,6 @@ func TestResumeRetryInsideGoSubNestedInMixedLoopsPreservesBothLoops(t *testing.T
 	}
 }
 
-
 // Resume Next must skip only the faulting worker statement while preserving
 // the nested Do iteration, outer For cursor, and GoSub return address.
 func TestResumeNextInsideGoSubNestedInMixedLoopsPreservesBothLoops(t *testing.T) {
