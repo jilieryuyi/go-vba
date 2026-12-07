@@ -178,10 +178,17 @@ func (value *NativeAutomationVariantArg) Clear() error {
 	if err := procVariantClear.Find(); err != nil {
 		return err
 	}
-	hr := variantClearCall(uintptr(unsafe.Pointer(&value.layout)))
+	var hr uintptr
+	clearErr := runNativeAutomationCallback("VariantClear", func() error {
+		hr = variantClearCall(uintptr(unsafe.Pointer(&value.layout)))
+		if int32(uint32(hr)) < 0 {
+			return fmt.Errorf("VariantClear failed with HRESULT %#x", uint32(hr))
+		}
+		return nil
+	})
 	runtime.KeepAlive(value)
-	if int32(uint32(hr)) < 0 {
-		return fmt.Errorf("VariantClear failed with HRESULT %#x", uint32(hr))
+	if clearErr != nil {
+		return clearErr
 	}
 	value.initialized = false
 	return nil
@@ -280,13 +287,20 @@ func (buffer *NativeAutomationVariantArgBuffer) Clear() error {
 		if !buffer.elementInitialized[i] {
 			continue
 		}
-		hr := variantClearCall(uintptr(unsafe.Pointer(&buffer.layouts[i])))
-		if int32(uint32(hr)) < 0 {
-			result = errors.Join(result, fmt.Errorf("VariantClear argument %d failed with HRESULT %#x", i, uint32(hr)))
+		var hr uintptr
+		clearErr := runNativeAutomationCallback(fmt.Sprintf("VariantClear argument %d", i), func() error {
+			hr = variantClearCall(uintptr(unsafe.Pointer(&buffer.layouts[i])))
+			if int32(uint32(hr)) < 0 {
+				return fmt.Errorf("VariantClear argument %d failed with HRESULT %#x", i, uint32(hr))
+			}
+			return nil
+		})
+		runtime.KeepAlive(buffer)
+		if clearErr != nil {
+			result = errors.Join(result, clearErr)
 			continue
 		}
 		buffer.elementInitialized[i] = false
-		runtime.KeepAlive(buffer)
 	}
 	if result == nil {
 		buffer.initialized = false
