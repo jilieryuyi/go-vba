@@ -4,7 +4,7 @@
 
 - Replaced the per-append full-history slice copy and `ValidateHostArgumentTransactionRegistryWALEntries(candidate)` scan with a validation against the existing `currentRecords` projection.
 - Added `validateHostArgumentTransactionWALNextRecord`, shared by the full-history validator and the append fast path. It validates the record, enforces first-event Prepared state, preserves the request fingerprint, and checks the legal transition from the operation's latest state.
-- The append path still performs full-history validation during snapshot loading and WAL replay. The optimization changes only the incremental append check; it does not weaken recovery validation.
+- The append path still performs full-history validation when the journal or snapshot has changed. A new disk-generation cache now skips snapshot reload and WAL replay while the file size/modification time and snapshot file identity/metadata remain unchanged. Cross-instance appends and checkpoints invalidate the cache and trigger a full refresh. Recovery validation remains unchanged.
 - The projection is updated only after the frame has been written and synced. A rejected transition therefore cannot advance the sequence or mutate the in-memory current-state index.
 - Added `TestHostArgumentTransactionRegistryWALAppendValidatesAgainstCurrentIndex`: an evidence-backed but illegal Prepared -> Aborted transition is rejected, history and projection remain unchanged, and a subsequent valid Prepared -> Unknown transition succeeds.
 
@@ -13,12 +13,15 @@
 - Indexed transition validator: `16334326c23a2197aabce9fa630890247d94ed89`
 - WAL append fast path: `343b79be379373d675c5ae2ea97d0cb6077c2da4`
 - Append regression test: `1b1bbd9b2c12866fd31555a64e3a8c864bd6dc0b`
+- Cached WAL refresh: `2c8aac8bef5fe6016a0225f7428e6e901c8dcc95`
+- Checkpoint cache refresh: `a649fe3b20b2bfb2a3c87668c3aeb670cffed92b`
+- Cross-instance refresh regression: `bce3c8d8fc4cad2a95bade25a7204e4ca34e9a72`
 - Formatting follow-up: `7d8e4986abd1a0c3c52de900d46567739aff2e38`
 - Plan update: `4929f2bad24ac8e2cb37358035f5f426e4ccd528`
 
 ## Validation
 
-Actions run `47719619730` failed before executing any job steps. Both Go 1.23 Linux and Windows Automation jobs reported `runner_id=0` and `steps=[]`; no compiler, formatter, test, race, or vet command ran. No passing validation is claimed. The repository has not been checked out in the local execution container, so local Go validation is also unavailable.
+Actions runs `47719619730` and `47719786565` failed before executing any job steps. Both Go 1.23 Linux and Windows Automation jobs reported `runner_id=0` and `steps=[]`; no compiler, formatter, test, race, or vet command ran. No passing validation is claimed. The repository has not been checked out in the local execution container, so local Go validation is also unavailable.
 
 ## Remaining boundary
 
@@ -29,6 +32,7 @@ Actions run `47719619730` failed before executing any job steps. Both Go 1.23 Li
 ## Next batch
 
 1. Add property-style transition parity tests comparing indexed single-event validation with full-history validation over valid and invalid operation histories.
-2. Add large-history benchmarks for append and CurrentRecords to quantify the expected change from history-length-dependent validation to per-operation indexed validation.
-3. Investigate runner allocation and obtain actual Go 1.23 Linux/Windows execution evidence before treating this batch as accepted.
-4. Then wire compact snapshot v2 into checkpoint and recovery with an explicit trusted baseline and digest boundary; do not truncate history until crash-overlap and rollback cases are covered.
+2. Add large-history benchmarks for append and CurrentRecords to quantify the benefit of skipping unchanged journal replay and using the per-operation index.
+3. Extend the cross-instance tests to cover same-size snapshot replacement and external tail repair; document the metadata-based invalidation boundary (cross-process writers remain unsupported).
+4. Investigate runner allocation and obtain actual Go 1.23 Linux/Windows execution evidence before treating this batch as accepted.
+5. Then wire compact snapshot v2 into checkpoint and recovery with an explicit trusted baseline and digest boundary; do not truncate history until crash-overlap and rollback cases are covered.
