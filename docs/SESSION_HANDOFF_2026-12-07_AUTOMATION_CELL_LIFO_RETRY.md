@@ -29,5 +29,5 @@ Not verified. Actions run 47776166846 (attempt 2) failed both Go 1.23 and Window
 
 1. Obtain a CI run that actually allocates Linux and Windows runners; the latest failed run had no executed steps or logs.
 2. Review and validate the atomic `takeRecovery()` transfer in `execution_frame.go` and procedure-level Resume dispatch; then extend nested GoSub/property recovery to other statement forms, including Err state across handler re-entry.
-3. Broaden Err object compatibility and procedure-local error state behavior.
+3. Broaden Err object compatibility and procedure-local error state behavior; specifically verify public Err.Clear state separately from the last-raised Error() description.
 4. Keep Office-specific object models behind the existing Host Adapter boundary; do not rebuild the existing Go Office kernel.
