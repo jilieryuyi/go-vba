@@ -138,3 +138,8 @@ No local Go command was run. Compilation, focused tests, race tests, vet, and Wi
 - Added TestNativeAutomationSafeArrayDecodeHoldsScopeLeaseAcrossAllElements. It blocks the first element read, starts scope closure, confirms neither the source VARIANT nor temporary elements are cleared, then lets the decoder complete both elements and verifies cleanup proceeds afterward.
 - Commits: 5e4399bd, ecb53e52, 268385bb, a8da7900, 6c4a19a4, b12e9bd4, b71f9f76, 8f97cb39.
 - Tests are committed but not executed in this environment; verify Windows CI when a runner is available.
+## Verification update
+
+- Latest commit under review: `b3fc5db1b6bcf6b3b4d051bc728b4b53364faa8d`.
+- Actions run `47887330697` failed before execution. Both Go 1.23 and Windows native Automation jobs report `runner_id: 0`, no runner name, and empty step lists; this is still an infrastructure/runner allocation failure, not a source test result.
+- A follow-up test fixture correction was committed as `b3fc5db1`; no Windows test has yet been executed.
