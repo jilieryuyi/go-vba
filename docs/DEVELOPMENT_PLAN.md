@@ -5429,3 +5429,13 @@ Acceptance: a container's active Close and a new mutation cannot overlap; the co
 - [ ] Run focused tests, full suite, race detector, and Windows native Automation CI; diagnose current CI failures from actionable logs.
 
 Acceptance: Host callbacks may call back into the runtime without deadlocking or corrupting the in-progress ownership transition.
+
+## 2026-12-08 continuation — mutation serialization
+
+- [x] Hold an old UDT field reference Release callback open during assignment.
+- [x] Attempt a second assignment to the same field while the first mutation is active.
+- [x] Verify the second mutation is rejected and the first committed value remains intact.
+- [ ] Add equivalent overlapping-mutation coverage for Array elements and object-variable slots.
+- [ ] Diagnose CI failures using runner logs, then run focused tests and `go test -race`.
+
+Acceptance: a single owning container cannot execute overlapping mutation transactions; rejected operations do not partially publish values or acquire references.
