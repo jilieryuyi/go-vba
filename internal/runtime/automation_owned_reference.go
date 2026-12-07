@@ -1202,6 +1202,24 @@ func (tx *AutomationOwnedReferenceTransaction) LifecycleStatus() (state Automati
 	return state, cleanupComplete
 }
 
+// Status maps the ownership-aware lifecycle onto the common ByRef status
+// contract used by dispatch and invocation coordinators.
+func (tx *AutomationOwnedReferenceTransaction) Status() AutomationByRefTransactionStatus {
+	state, complete := tx.LifecycleStatus()
+	outcome := AutomationByRefTransactionUnknown
+	switch state {
+	case AutomationOwnedReferenceTransactionActive:
+		outcome = AutomationByRefTransactionActive
+	case AutomationOwnedReferenceTransactionCommitted:
+		outcome = AutomationByRefTransactionCommitted
+	case AutomationOwnedReferenceTransactionRolledBack:
+		outcome = AutomationByRefTransactionRolledBack
+	case AutomationOwnedReferenceTransactionConflicted:
+		outcome = AutomationByRefTransactionConflicted
+	}
+	return AutomationByRefTransactionStatus{Outcome: outcome, CleanupComplete: complete}
+}
+
 // RetryCleanup retries COM releases retained after failed transaction cleanup.
 // The pending list is detached before callbacks; new failures queued by
 // reentrant callbacks are merged rather than overwritten.
