@@ -15896,3 +15896,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [x] Verify committed outcome remains committed while late rejected-stage cleanup is pending, then becomes cleanup-complete after retry.
 - [ ] Execute gofmt, focused tests, full suite, race, vet, and Windows/amd64 tests on real runners.
 - Commits: `54bd98ce`, `e74690c1`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
+
+
+## 2026-12-08 continuation — transaction cleanup retry and terminal arbitration
+
+- [x] Add a late rejected-Stage owner whose first Release fails and whose next RetryCleanup succeeds; assert exactly two attempts and final cleanup completion.
+- [x] Extend Commit callback re-entry test so concurrent Rollback promptly rejects after Commit has published the committed state.
+- [ ] Run gofmt, focused tests, full suite, race, vet, and Windows/amd64 native tests on a functioning runner.
+- Commits: `868d5ce0`, `4493c53f`; devlog: [Transaction cleanup reentrancy](DEVLOG_2026-12-08_TRANSACTION_CLEANUP_REENTRANCY.md).
