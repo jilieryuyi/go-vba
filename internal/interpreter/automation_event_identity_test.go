@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -105,5 +106,37 @@ func TestAutomationEventReferenceKeyRejectsTypedNilStableIdentity(t *testing.T) 
 	}
 	if firstKey == secondKey {
 		t.Fatal("distinct reference handles with typed-nil stable identities were merged")
+	}
+}
+
+
+func TestAutomationEventReferenceKeyRejectsTypedNilDispatchReference(t *testing.T) {
+	var nilReference *automationEventIdentityCollisionReference
+	var reference runtime.DispatchReference = nilReference
+
+	if !isNilAutomationDispatchReference(reference) {
+		t.Fatal("typed-nil DispatchReference must be treated as nil")
+	}
+	if _, ok := automationEventReferenceKeyFor(reference); ok {
+		t.Fatal("typed-nil DispatchReference must not produce an identity key")
+	}
+}
+
+func TestAutomationEventWriteBackReportsTypedNilDispatchReference(t *testing.T) {
+	var nilReference *automationEventIdentityCollisionReference
+	var reference runtime.DispatchReference = nilReference
+	parameters := []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}
+	source := []runtime.AutomationEventArgument{{
+		Name: "value", Value: runtime.Long(1), ByReference: true,
+		Direction: "inout", Reference: reference,
+	}}
+	updated := []HostCallArgument{{Value: runtime.Long(2)}}
+
+	err := writeBackAutomationEventArguments("Source", "Changed", parameters, source, updated)
+	if err == nil {
+		t.Fatal("expected typed-nil reference write-back to fail")
+	}
+	if !strings.Contains(err.Error(), "nil Automation reference") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }
