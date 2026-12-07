@@ -412,7 +412,7 @@ func (err *AutomationResourceCleanupPanicError) Error() string {
 	if err == nil {
 		return ErrAutomationResourceCleanupPanicked.Error()
 	}
-	return fmt.Sprintf("%s: %v", ErrAutomationResourceCleanupPanicked, err.Value)
+	return fmt.Sprintf("%s: %s", ErrAutomationResourceCleanupPanicked, describeAutomationPanicValue(err.Value))
 }
 
 func (err *AutomationResourceCleanupPanicError) Unwrap() []error {
