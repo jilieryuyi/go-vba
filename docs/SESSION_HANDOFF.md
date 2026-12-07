@@ -4788,3 +4788,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added a regression test that starts from a one-entry WAL, externally changes it to contain a valid sequence-2 frame followed by a bad-CRC sequence-3 frame, triggers a failed refresh, restores the exact original bytes and cached modification time, and verifies the next read reloads only the original sequence-1 state.
 - Commits: failed-refresh cache invalidation `39f93e56`; regression test `2758ce9f`.
 - CI run `47733283199` for the earlier tail-repair regression commits reports both Linux and Windows jobs failed, but the job records have no steps and downloading logs returns BlobNotFound. The later cache-invalidation commits have not produced a visible workflow run yet. No local Go toolchain is available; no compile or test pass is claimed.
+
+
+## 2026-12-07 continuation — staged WAL recovery
+
+- Refactored `refreshFromDiskIfChanged` to build a temporary recovery receiver sharing only the WAL path/file and path lock. Snapshot loading, ordinary replay, compact replay, current-record projection construction, and disk fingerprint capture now happen on the staged receiver.
+- The live WAL receiver's entries, current-record map, sequence, snapshot mode/payload, history-availability flag, and loaded disk fingerprint are copied only after the entire staged recovery succeeds. A failed snapshot decode or replay therefore cannot partially mutate the live in-memory state.
+- Tail repair remains a disk-side operation and occurs only after complete history validation. If tail truncation or its sync fails, staged state is discarded and the public operation continues to poison the live handle.
+- Updated the failed-refresh regression to call the internal refresh under the normal lock order. This deliberately bypasses the public API's poison-on-error wrapper so the test can restore the prior disk generation and prove a subsequent successful staged refresh installs only the original state.
+- Commits: staged recovery implementation `12712dfb`; regression adjustment `44f8ffcf`.
+- Validation remains pending: no local Go toolchain is available. The earlier CI run's job logs were unavailable (BlobNotFound); the staged-recovery commits do not yet have a visible workflow run.
