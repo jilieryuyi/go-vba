@@ -309,3 +309,57 @@ func TestMapExecutionErrorDoesNotReplaceExplicitHostNumberForJoinedCause(t *test
 		t.Fatalf("joined HostError causes were not retained: %#v", mapped.Cause)
 	}
 }
+
+
+func TestMapExecutionErrorClassifiesWrappedAutomationHRESULTAndPreservesHostMetadata(t *testing.T) {
+	cause := errors.New("native dispatch type mismatch")
+	hresult := runtime.NewHRESULTError(int32(-2147352571), cause) // DISP_E_TYPEMISMATCH
+	host := runtime.NewHostError(
+		0,
+		"",
+		"Office.Range.Value",
+		"office-help.chm",
+		1305,
+		hresult,
+	)
+	wrapped := fmt.Errorf("invoke Office property: %w", host)
+
+	mapped := MapExecutionError(wrapped)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 13 || mapped.Description != "Type mismatch" {
+		t.Fatalf("mapped VBA error = (%d, %q), want (13, Type mismatch)", mapped.Number, mapped.Description)
+	}
+	if mapped.Source != "Office.Range.Value" || mapped.HelpFile != "office-help.chm" || mapped.HelpContext != 1305 {
+		t.Fatalf("host metadata = %#v, want source/help metadata preserved", mapped)
+	}
+	if !errors.Is(mapped, cause) {
+		t.Fatal("mapped error chain lost native Automation cause")
+	}
+	var gotHRESULT interface{ HRESULT() int32 }
+	if !errors.As(mapped, &gotHRESULT) || gotHRESULT.HRESULT() != int32(-2147352571) {
+		t.Fatal("mapped error chain lost original HRESULT")
+	}
+}
+
+func TestMapExecutionErrorExplicitHostNumberOverridesAutomationHRESULT(t *testing.T) {
+	cause := errors.New("native dispatch type mismatch")
+	hresult := runtime.NewHRESULTError(int32(-2147352571), cause)
+	host := runtime.NewHostError(91, "host selected object error", "Office.Range", "", 0, hresult)
+
+	mapped := MapExecutionError(host)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 91 || mapped.Description != "host selected object error" {
+		t.Fatalf("explicit host error metadata = (%d, %q), want (91, host selected object error)", mapped.Number, mapped.Description)
+	}
+	if !errors.Is(mapped, cause) {
+		t.Fatal("mapped error chain lost native cause")
+	}
+	var gotHRESULT interface{ HRESULT() int32 }
+	if !errors.As(mapped, &gotHRESULT) || gotHRESULT.HRESULT() != int32(-2147352571) {
+		t.Fatal("explicit host mapping discarded original HRESULT")
+	}
+}
