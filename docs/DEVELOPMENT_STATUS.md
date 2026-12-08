@@ -18067,3 +18067,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Limitation explicitly retained: receipt guard checks lease/high-water before calling the receipt store; the lease store and receipt journal are not one atomic transaction. The new test covers a stale Save begun after handoff, not the validation-to-publish race. Host side-effect fencing remains atomic at the Host adapter boundary.
 - Devlog: `docs/DEVLOG_2026-12-08_MUTATION_RECEIPT_HANDOFF_FENCING.md`.
 - Formatting and Go test execution remain pending a functioning runner.
+
+
+## 2026-12-08 — receipt handoff race convergence
+
+- Added `TestReceiptHandoffRaceConvergesWhenNewOwnerUpgradesStaleApplyingReceipt`.
+- Deterministically injects Worker 1 -> Worker 2 ownership transfer after Worker 1's lease validation but during the high-water read. Worker 1 can publish an Epoch-1 Applying receipt in this TOCTOU window; this explicitly confirms that lease and receipt stores are not one atomic transaction.
+- Worker 2 then upgrades the Applying receipt to Epoch 2, freshly observes Host state, applies through its Epoch-2 lease-bound adapter, and persists Applied at Epoch 2. The test asserts both Host ExpectedAfter and the final durable receipt epoch/state.
+- This is a tested convergence guarantee, not cross-store linearizability. Host-side atomic fencing remains the authority for side effects.
+- Devlog: `docs/DEVLOG_2026-12-08_RECEIPT_HANDOFF_RACE_CONVERGENCE.md`.
+- Go formatting/test execution remains unverified pending functioning CI runners.
