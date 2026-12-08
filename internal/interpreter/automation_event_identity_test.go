@@ -466,3 +466,23 @@ func TestAutomationEventStagingRejectsExpiredReferenceBeforeHandlerInvocation(t 
 		t.Fatalf("expired reference accessed: reads=%d writes=%d; want neither", ref.reads, ref.writes)
 	}
 }
+
+
+func TestAutomationEventWriteBackRejectsIncompleteResultsBeforeAccessingReferences(t *testing.T) {
+	ref := &automationEventLifecycleReference{
+		value: runtime.Long(1), identity: "event-incomplete-writeback",
+	}
+	parameters := []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}
+	source := []runtime.AutomationEventArgument{{
+		Name: "value", Value: runtime.Long(1), ByReference: true,
+		Direction: "inout", Reference: ref,
+	}}
+
+	err := writeBackAutomationEventArguments("Widget", "Changed", parameters, source, nil)
+	if err == nil || !strings.Contains(err.Error(), "expected 1") {
+		t.Fatalf("write-back error = %v, want incomplete-result diagnostic", err)
+	}
+	if ref.reads != 0 || ref.writes != 0 {
+		t.Fatalf("reference accessed after result-count mismatch: reads=%d writes=%d; want neither", ref.reads, ref.writes)
+	}
+}
