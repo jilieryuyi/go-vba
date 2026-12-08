@@ -61,9 +61,10 @@ func TestHostProcedureRetriesPartialLeaseCleanupAfterLaterAcquireError(t *testin
 	if first.held != 1 || first.releaseAttempts != 1 {
 		t.Fatalf("after failed acquisition: held=%d release attempts=%d, want 1 and 1", first.held, first.releaseAttempts)
 	}
-	if second.held != 0 || second.writes != 0 || first.value != runtime.Long(10) {
-		t.Fatalf("failed acquisition must not execute/write procedure body: first=%v second held/writes=%d/%d",
-			first.value, second.held, second.writes)
+	firstValue, firstValueErr := first.value.Int64()
+	if second.held != 0 || second.writes != 0 || firstValueErr != nil || firstValue != 10 {
+		t.Fatalf("failed acquisition must not execute/write procedure body: first=%v (err=%v) second held/writes=%d/%d",
+			first.value, firstValueErr, second.held, second.writes)
 	}
 	if len(ctx.pendingHostLeaseCleanup) != 1 {
 		t.Fatalf("pending context cleanup count = %d, want 1", len(ctx.pendingHostLeaseCleanup))
