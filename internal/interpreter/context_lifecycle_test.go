@@ -1251,3 +1251,56 @@ func TestEvaluationContextStaticReleaseDefersNewHostCleanupBeforeNextStaticScope
 		t.Fatalf("final teardown state: first=%d second=%d closed=%v", firstOwner.releases, secondOwner.releases, ctx.closed)
 	}
 }
+
+
+func TestEvaluationContextVariantCleanupRequeuesEarlierHostPhase(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := NewEnvironment()
+	ctx.rootVariables = root
+	ctx.Variables = root
+	var order []string
+	owner := &lifecycleCleanupOwner{
+		onRelease: func() error {
+			order = append(order, "variant-release")
+			ctx.retainPendingHostLeaseCleanup(func() error {
+				order = append(order, "host-retry")
+				return nil
+			})
+			return nil
+		},
+	}
+	owned, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("retain Variant cleanup owner: %v", err)
+	}
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, owned)
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Close error = %v, want earlier Host phase to be pending", err)
+	}
+	if len(order) != 1 || order[0] != "variant-release" {
+		t.Fatalf("first cleanup order = %v, want only Variant release", order)
+	}
+	if root.closed || ctx.closed {
+		t.Fatal("project environment or context closed while newly registered Host cleanup remained pending")
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending Host cleanup count = %d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	want := []string{"variant-release", "host-retry"}
+	if len(order) != len(want) {
+		t.Fatalf("final cleanup order = %v, want %v", order, want)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Fatalf("final cleanup order = %v, want %v", order, want)
+		}
+	}
+	if !root.closed || !ctx.closed {
+		t.Fatalf("final state: root.closed=%v context.closed=%v, want both closed", root.closed, ctx.closed)
+	}
+}
