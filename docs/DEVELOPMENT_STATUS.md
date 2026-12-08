@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — recoverable BeginOperation cleanup
+
+- Added interpreter tests for BeginOperation returning a partial transaction plus an error, followed by Close panic and EvaluationContext teardown retry; no Rollback is issued.
+- Added a BeginOperation panic-before-return test confirming unreturned partial resources remain adapter-owned; GoVBA does not fabricate a Close handle or cleanup callback.
+- Commits: `281c14084706ac270569d6a3b162fa84d432c07b`, `466045049bef035a6207f585a43e7e71005c30fb`.
+- Workflow lookup returned no push run for the latest commit. No test pass is claimed.
+- Devlog: `docs/DEVLOG_2026-12-08_RECOVERABLE_BEGIN_OPERATION_CLEANUP.md`.
+- Next: test durable OperationID reservation semantics and idempotent retry ownership.
+
+---
+
 ## 2026-12-08 continuation — partial Begin Close panic
 
 - Added an interpreter regression for Begin returning a partial transaction plus an error, followed by a first-Close panic and successful EvaluationContext teardown retry.
