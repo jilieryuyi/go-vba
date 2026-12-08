@@ -6041,3 +6041,6 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [ ] Support arbitrary partial capability subsets without masking capabilities or advertising unsupported guarantees.
 - [ ] Bridge the transaction descriptor/coordinator interface in both directions.
 - [ ] Add end-to-end VBA invocation tests for successful write-back, aliasing, conflict, and rollback.
+
+
+Correction: the interpreter runtime exposes transaction descriptors through `runtime.HostArgumentTransactionReference`, not a standalone `runtime.HostArgumentTransactionIdentity` interface. The public bridge in this slice therefore forwards only the actual runtime scalar capability contracts: `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. Transaction descriptor/coordinator conversion remains a separate pending task. The wrapper exposes these three optional capabilities together only when all are implemented, to avoid masking capabilities through nested interface embedding.
