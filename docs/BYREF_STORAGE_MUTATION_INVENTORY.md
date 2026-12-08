@@ -43,3 +43,8 @@ The current implementation improves deterministic ByRef assignment preflight and
 ## Host ByRef partial publication boundary
 
 Class host invocation commits distinct reference groups sequentially. On a later write failure, it attempts reverse-order restoration, including the failing destination because an adapter may have partially published before returning an error. Commit and compensation errors are now joined so callers can classify every cause with `errors.Is` / `errors.As`. This does **not** make the sequence atomic and does not persist failed restores for automatic retry; a compensation error means the adapter/caller must reconcile the reported destinations. Do not advertise exactly-once or atomic multi-location publication for this legacy path.
+
+
+## Host storage identity callback safety
+
+`externalPropertyReferenceIdentity` now invokes `HostObjectIdentity()` through a panic boundary. Missing, empty, or panicking providers produce no shared storage identity; the interpreter does not fabricate an alias key. This protects interpreter control flow but does not guarantee alias grouping for a broken provider. Regression: `TestExternalPropertyReferenceIdentityContainsHostIdentityPanic`.
