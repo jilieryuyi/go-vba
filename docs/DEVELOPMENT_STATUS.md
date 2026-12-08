@@ -16701,3 +16701,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Existing implementation already enforced these rules; this commit locks the contract with tests rather than changing runtime behavior.
 - Commits: `0447157b829a3db00b52204eea6c96c87534fae1`, `7f689b1b17259caa6a8580afb5a59422d5638b84`.
 - CI run `47967186420` failed before runner assignment (`runner_id=0`, no steps); validation remains pending.
+
+
+## 2026-12-08 — Automation ByRef lifecycle preflight
+
+- Automation event ByRef dispatch now validates host references implementing `runtime.DispatchReferenceLifecycle` before VBA handler invocation. This prevents running handler side effects when the host has already invalidated an argument reference.
+- Write-back still validates references again, covering expiration during handler execution.
+- Added regression test `TestAutomationEventStagingRejectsExpiredReferenceBeforeHandlerInvocation`.
+- Commits: `56c721bc6f94185235628bdfb5d0d2b15e8a45e4`, `0d487d120bfc7a8d695032b7f57d578b9fd07438`, `d074ec6c83248c3e3d2fd2efc51a5ea2e1ee6791`.
+- CI run `47967636224` remains blocked before runner allocation (`runner_id=0`, empty steps); runtime validation pending.
