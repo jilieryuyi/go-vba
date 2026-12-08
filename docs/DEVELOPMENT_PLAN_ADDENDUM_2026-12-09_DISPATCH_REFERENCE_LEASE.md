@@ -23,3 +23,11 @@ Date: 2026-12-09
 - [ ] Add native conformance tests for concurrent invalidation, rebinding, Write/Close failure, and compensation.
 - [ ] For ineligible implementations, document why lifecycle validation plus legacy Write remains the correct contract.
 - [ ] Run focused Windows/amd64 tests and the complete Go 1.23 Linux/Windows suites on functioning runners. A runner-allocation failure is not a test result.
+
+## Batch ByRef writeback
+
+- [x] Add a storage-domain batch lease capability for references that can share one exclusive commit boundary.
+- [x] Implement one-lock batch writeback for variables owned by the same Environment.
+- [x] Validate all captured revisions under the batch lease before the first write.
+- [x] Restore attempted writes in reverse order under the same lease and retain failed compensation for retry.
+- [ ] Define coordinated multi-domain transactions for references spanning multiple Environments or Host storage domains.
