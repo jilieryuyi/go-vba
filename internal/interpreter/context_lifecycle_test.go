@@ -1504,3 +1504,76 @@ func TestEvaluationContextClassTerminateDefersLaterCleanupAfterRequeuingHostWork
 	}
 }
 
+
+type lifecycleRejectingReferenceOwner struct{}
+
+func (*lifecycleRejectingReferenceOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return nil, errors.New("injected AddRef failure")
+}
+
+func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := NewEnvironment()
+	ctx.rootVariables = root
+	ctx.Variables = root
+	var order []string
+	releaseAttempts := 0
+	firstOwner := &lifecycleCleanupOwner{
+		onRelease: func() error {
+			releaseAttempts++
+			if releaseAttempts == 1 {
+				order = append(order, "clone-release-failed")
+				ctx.retainPendingHostLeaseCleanup(func() error {
+					order = append(order, "host-retry")
+					return nil
+				})
+				return errors.New("injected Release failure")
+			}
+			order = append(order, "clone-release-retry")
+			return nil
+		},
+	}
+	source := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(firstOwner),
+		runtime.ObjectValue(&lifecycleRejectingReferenceOwner{}),
+	})
+	_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences unexpectedly succeeded")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want retryable PendingObjectReferenceCleanup", cloneErr)
+	}
+	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, pending)
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Close error = %v, want newly registered Host cleanup pending", err)
+	}
+	if len(order) != 1 || order[0] != "clone-release-failed" {
+		t.Fatalf("first cleanup order = %v, want only failed Clone rollback release", order)
+	}
+	if releaseAttempts != 1 || len(ctx.pendingCloneCleanup) != 1 || len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("first pass: release attempts=%d ClonePending=%d HostPending=%d", releaseAttempts, len(ctx.pendingCloneCleanup), len(ctx.pendingHostLeaseCleanup))
+	}
+	if root.closed || ctx.closed {
+		t.Fatal("project environment or context closed while Clone rollback and Host cleanup remained pending")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	want := []string{"clone-release-failed", "host-retry", "clone-release-retry"}
+	if len(order) != len(want) {
+		t.Fatalf("final cleanup order = %v, want %v", order, want)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Fatalf("final cleanup order = %v, want %v", order, want)
+		}
+	}
+	if releaseAttempts != 2 || len(ctx.pendingCloneCleanup) != 0 || !root.closed || !ctx.closed {
+		t.Fatalf("final state: release attempts=%d ClonePending=%d root.closed=%v context.closed=%v", releaseAttempts, len(ctx.pendingCloneCleanup), root.closed, ctx.closed)
+	}
+}
+
