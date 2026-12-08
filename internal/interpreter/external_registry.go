@@ -1558,6 +1558,22 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		}
 		return nil
 	}
+	// Qualified alias targets must be declared dependencies and present in the
+	// transaction (or already registered). Do not silently accept a dangling
+	// cross-library reference that would later be mistaken for an adapter type.
+	for _, library := range libraries {
+		for typeIndex := range library.Types {
+			externalType := &library.Types[typeIndex]
+			if externalType.Kind != typelib.KindAlias || externalType.BaseTypeLibrary == nil {
+				continue
+			}
+			reference := typelib.TypeReference{Name: externalType.BaseType, Library: externalType.BaseTypeLibrary}
+			if _, _, err := resolveRegisteredTypeReference(library, reference, registeredTypeDefinitions); err != nil {
+				return fmt.Errorf("external type library registration: alias %s.%s target: %w",
+					library.Name, externalType.Name, err)
+			}
+		}
+	}
 	for _, library := range libraries {
 		for typeIndex := range library.Types {
 			externalType := &library.Types[typeIndex]
