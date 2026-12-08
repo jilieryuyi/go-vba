@@ -18601,3 +18601,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added Clone rollback regressions for callbacks registering Enumerator and Transaction work, complementing the existing Clone→Host test.
 - Commits: `6443a935` and `7db4a699`.
 - No workflow run was returned for the latest commit; test execution is not yet verified.
+
+
+## 2026-12-09 — Cleanup phase dependency predicates
+
+- Refactored repeated queue checks into named EvaluationContext predicates for the teardown order: external cleanup → Clone → Variant → Frame → persistent LValue.
+- Added nil-safe behavior and a phase truth-table regression test.
+- Commits: 5a5b89fa, 1d8e5682, 8a21685b.
+- GitHub Actions returned no workflow run for the latest test commit; tests are not yet verified.
