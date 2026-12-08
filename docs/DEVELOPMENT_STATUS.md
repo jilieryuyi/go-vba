@@ -18216,3 +18216,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The first argument captures `records(0).Value`; evaluation of the later argument passes `records(0)` ByRef to a VBA function that replaces the complete UDT value with `replacement`. Host then increments the captured field reference, and the test expects the replacement field to contain 41.
 - Test commit: `185efa7d6e9353f48dda8200e839bd7d8fda0cee`.
 - This test is not yet executed. In particular, UDT ByRef parameter assignment and the exact argument-evaluation/refresh semantics require confirmation from a functioning Go test runner.
+
+
+## 2026-12-09 continuation — Partial Host ByRef effects and callback failure
+
+- Added `partialWriteFailingDefaultMemberHost` and `TestHostDefaultMemberPartialByRefWritesRemainVisibleAfterHostFailure` in `internal/interpreter/host_member_test.go`.
+- The test models a Host callback that increments the first ByRef argument and then returns a typed `runtime.HostError` before touching the second argument.
+- The asserted contract is intentionally non-transactional: the first externally visible write remains (7 → 17), the second argument remains 20, and the original Host VBA metadata (number 4605, description, source, help file/context) remains discoverable through the mapped error.
+- Test commit: `6475d9c21be2da51cc735b3efc5909f86f7acd84`.
+- This is regression coverage and contract documentation, not a claim that Host side effects are automatically rolled back. Execution remains unverified; no functioning CI runner logs are currently available.
