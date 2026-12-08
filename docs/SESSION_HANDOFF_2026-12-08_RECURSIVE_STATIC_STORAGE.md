@@ -16,6 +16,8 @@ The tests use `EvaluationContext.Evaluate` to exercise the normal VBA call path.
 
 6. `TestEvaluationContextCloseHandlesNestedClassTerminateRelease` covers reentrant explicit release of an older class instance from a newer instance's `Class_Terminate` during context shutdown.
 
+7. `TestEvaluationContextCloseRetainsInstanceCreatedByClassTerminate` verifies that an instance created from `Class_Terminate` after the initial teardown snapshot remains registered and is disposed by a subsequent Close retry.
+
 ## Validation
 
 Not executed. Check CI for allocated runners and actual test steps. Previous runs have failed before execution with `runner_id=0`.
