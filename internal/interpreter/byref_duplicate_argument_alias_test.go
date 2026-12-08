@@ -117,3 +117,45 @@ func TestSameDynamicArrayPassedTwiceByRefSharesPreserveResize(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+// A rejected ReDim Preserve must not publish a partial descriptor through
+// either ByRef alias. Preserve only permits changing the final dimension;
+// changing the first dimension must leave the shared array untouched.
+func TestSameDynamicArrayPassedTwiceByRefKeepsOriginalAfterRejectedPreserve(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	arrayParameter := func(name string) *ast.Parameter {
+		return &ast.Parameter{
+			Name: name, Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.ByRef, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{}, {}},
+		}
+	}
+	module := &ast.Module{
+		Name: "ByRefDynamicArrayRejectedPreserve",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("TryInvalidResize", ast.SubProcedure, []*ast.Parameter{
+				arrayParameter("first"), arrayParameter("second"),
+			}, nil, "On Error Resume Next\nReDim Preserve first(0 To 2, 0 To 1)\nsecond(0, 1) = second(0, 1) + 1"),
+			procedure("RunRejectedPreserveScenario", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Dim values() As Long\nReDim values(0 To 1, 0 To 1)\nvalues(0, 1) = 40\nTryInvalidResize values, values\nRunRejectedPreserveScenario = secondBoundProbe(values)"),
+			procedure("secondBoundProbe", ast.FunctionProcedure, []*ast.Parameter{
+				arrayParameter("values"),
+			}, &ast.TypeReference{Name: "Long"},
+				"secondBoundProbe = values(0, 1) + UBound(values, 1) * 100"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("RunRejectedPreserveScenario()"))
+	if err != nil {
+		t.Fatalf("invoke procedure after rejected ReDim Preserve: %v", err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 141 {
+		t.Fatalf("RunRejectedPreserveScenario() = %v (%v), want 141; rejected Preserve must retain value 41 and original upper bound 1", got, numberErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
