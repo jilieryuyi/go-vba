@@ -42,3 +42,15 @@ Date: 2026-12-09
 - [ ] Compensate writes across domains in global reverse publication order and retain retryable failures.
 - [ ] Define panic, partial-acquisition, close-error, duplicate-key, and unsupported-provider behavior.
 - [ ] Add deterministic multi-domain deadlock/race/fault-injection tests and run them on functioning Go 1.23 Linux/Windows runners.
+
+## Cross-domain ByRef transaction coordination — ordered batch coordinator
+
+- [x] Group staged bindings by comparable storage-domain identity.
+- [x] Require stable non-zero unique order keys for multi-domain batch coordination.
+- [x] Acquire all domain leases in ascending order; release acquired leases in reverse order after partial acquisition failure.
+- [x] Recheck all captured revisions across domains before the first write.
+- [x] Publish in argument order and compensate attempted writes in global reverse order while leases remain held.
+- [x] Add tests for deterministic acquisition order and partial acquisition rollback.
+- [ ] Add fault-injection coverage for cross-domain write failure, rollback failure/retry, lease-close errors and callback panics.
+- [ ] Define durable retry semantics for compensation across multiple domains and validate native Host adapter participation.
+- [ ] Run Go 1.23 Linux/Windows suites and Windows native Automation tests on functioning runners.
