@@ -2451,3 +2451,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added regression `TestHostByRefRecoveryUsesRetainedReferenceNotInvocationIdentity`.
 - Commits: test `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31`; contract `34bcd474fd297204a1dd233c02f5c0f3689069df`.
 - Check CI run after the test commit; do not claim validation without logs.
+
+
+### CI observation — P10-6 retained reference identity regression
+
+- Workflow run `48123128493` for test commit `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31` completed with both Go 1.23 jobs marked failed.
+- Both job records returned `steps=null` and `logs_url=null`. There is no compiler or test output, so this is an infrastructure/runner visibility limitation; the test remains unverified.
