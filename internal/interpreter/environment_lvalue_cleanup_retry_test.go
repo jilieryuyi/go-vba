@@ -437,3 +437,37 @@ func TestEvaluationContextDoesNotFinishWithEnvironmentLValueDependencyPending(t 
 		t.Fatal("context should close after all Environment l-value dependencies complete")
 	}
 }
+
+// An Environment l-value snapshot is owned by the Environment that retained
+// it, but its dependency is registered in the context-wide registry. Keep the
+// Environment graph alive while any such token remains, including defensive
+// cases where the token is temporarily detached from the Environment queue.
+func TestEvaluationContextRetainsEnvironmentWhileLValueDependencyIsPending(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	if root == nil || root.closed {
+		t.Fatal("new context must own an open root Environment")
+	}
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerEnvironmentLValue)
+	if err != nil {
+		t.Fatalf("register Environment l-value dependency: %v", err)
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Close must report the outstanding Environment l-value dependency")
+	}
+	if ctx.closed {
+		t.Fatal("context must remain retryable while Environment l-value cleanup is pending")
+	}
+	if root.closed || ctx.rootVariables != root {
+		t.Fatal("root Environment was released while its l-value dependency remained pending")
+	}
+
+	token.Complete()
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after completing the Environment l-value dependency: %v", err)
+	}
+	if !ctx.closed || ctx.rootVariables != nil {
+		t.Fatal("context should finish teardown after the dependency is completed")
+	}
+}
