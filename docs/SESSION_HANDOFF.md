@@ -2414,3 +2414,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Regression: TestHostByRefRetryPanicPreservesEarlierWriteErrors.
 - Commits: implementation 831cecdae1942ed22d8ed99fa3ffcea7502cc45b; test 6f586d0edfe9ac630f8426d36b0c3571e9823291.
 - Go 1.23 CI execution remains unverified until an allocated runner returns actual steps and test logs.
+
+
+## P10-4 continuation — coordinate Host ByRef recovery with Class disposal (2026-12-09)
+
+- Disposal now checks the Host ByRef recovery queue before running Class_Terminate or releasing fields/static locals. Pending compensation yields ErrClassInstanceByRefRecoveryPending; an active retry or shutdown gate yields ErrClassInstanceByRefRecoveryInProgress.
+- A mutex-protected shutdown gate prevents a new retry pass from starting after disposal has claimed the lifecycle transition. The gate is released on every disposal return path, allowing compensation recovery followed by another ReleaseObject attempt.
+- Added regressions for pending-task disposal deferral and active-retry rejection.
+- Commits: implementation c4ac273a5f75b1a1736fe974c4e1fbd074cb8deb; tests c97b91324884298e5b391267010fc024f1d56042; public API 1aa13f4969e60c7a902d7d7181ddaeb5dbc4bcd2.
+- CI remains unverified until Go 1.23 runners return usable step/test logs.
