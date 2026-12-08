@@ -1271,7 +1271,7 @@ func TestClassTerminateCanDispatchAnotherObjectsEvent(t *testing.T) {
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate",
-				Body: parseStatementsForContext("terminateDispatchSource.Fire 73")},
+				Body: parseStatementsForContext("terminateDispatchSource.Fire(73)")},
 		},
 	}
 	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
@@ -1298,7 +1298,7 @@ func TestClassTerminateCanDispatchAnotherObjectsEvent(t *testing.T) {
 	if len(received) != 1 || received[0] != 73 {
 		t.Fatalf("events received during termination = %v, want [73]", received)
 	}
-	if err := ctx.Execute(parseStatementsForContext("terminateDispatchSource.Fire 91")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("terminateDispatchSource.Fire(91)")); err != nil {
 		t.Fatalf("source dispatch after owner termination: %v", err)
 	}
 	if len(received) != 2 || received[1] != 91 {
