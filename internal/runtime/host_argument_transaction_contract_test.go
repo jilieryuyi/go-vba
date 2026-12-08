@@ -503,8 +503,8 @@ func (c *contractOperationCoordinator) LookupOperation(
 	}
 	c.operationMu.Lock()
 	defer c.operationMu.Unlock()
-	record, ok := c.operations[operationID]
-	if !ok || record.domain != domain {
+	record, ok := c.operations[lookup.OperationID]
+	if !ok || record.domain != lookup.Domain {
 		return HostArgumentOperationRecord{}, errContractOperationNotFound
 	}
 	if record.fingerprint != lookup.Fingerprint {
