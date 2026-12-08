@@ -1612,3 +1612,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Latest checklist refresh: 1919/3062 (62.67%), task completion only.
 
 - CI follow-up for commit `56980e4c`: run #16534 failed both Go 1.23 jobs without readable steps/logs. Treat as inconclusive; do not infer a source failure or successful test execution.
+
+
+## Latest continuation — external indexed ByRef Resume Next failure paths (2026-12-08)
+
+- Extended `TestHostDefaultMemberForwardsExternalIndexedPropertyByRefWithoutReevaluation` with a second error-handler scenario for an external indexed Property Get failure. The test verifies that `On Error Resume Next` captures a non-zero `Err.Number`, continues to the following statement, and does not invoke Property Put after the failed Get.
+- Test commit: `bc713ede092cb6c3f488c1e92365331a9e1e14d8`.
+- Actions run #16562 is queued at handoff; no test result is available yet. The immediately preceding test commit's run #16561 failed both Linux and Windows jobs before exposing any steps/logs. Do not claim a pass or infer a source failure.
+- Next: inspect run #16562 once complete; then cover Optional/defaulted external indexed-property arguments and multi-level chained receiver semantics. Chained receiver probing must not evaluate a receiver twice or silently convert an assignable property into a value-only argument.
+- No local Go toolchain execution was available in this session.
