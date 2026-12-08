@@ -7163,3 +7163,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add same-library Alias-cycle rejection coverage.
 - [x] Add a compatibility regression proving an Alias to an intrinsic Automation type (for example, `Long`) remains accepted.
 - [ ] Run focused and full Go tests with actionable CI output.
+
+## 2026-12-09 — Qualified interface inheritance
+
+- [x] Permit Interface and Dispatch declarations to identify an external base Type Library, subject to the declaring library's References list.
+- [x] Resolve qualified base interfaces to canonical identities during registration.
+- [x] Reuse the canonical inheritance graph validator to reject cross-library inheritance cycles atomically.
+- [ ] Obtain focused/full test results from a CI run with actionable logs.
