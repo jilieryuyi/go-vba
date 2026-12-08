@@ -17424,3 +17424,8 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This test is committed but not compiled or executed in this session.
 - CI for release-panic retry test commit `4081690c1460faf9b3f2d616193b5ca7d699d7b6`: Actions run #16196 (`48028127460`) failed; both Windows Native Automation and Go 1.23 test jobs expose no steps and no logs. The runner result does not provide a source-level test outcome.
 - Current checklist ratio: 1800/2888 = 62.33%; this is task checkbox bookkeeping, not a compatibility score.
+
+## 2026-12-08 continuation — mixed Lease release failures
+
+- Added `internal/interpreter/host_argument_lease_mixed_failure_retry_test.go` (commit `fd276e8c0d2e0e7d7f9dd8ddeca4194059bd01d8`). Three leases cover a normal successful release, an error-returning release, and a panic-throwing release in one batch. Assertions cover complete first-pass LIFO traversal, preservation of both failure causes, retry of only the failed leases, LIFO retry order, and idempotence after completion.
+- Test source is committed but has not been compiled or executed in this session.
