@@ -318,3 +318,106 @@ func TestEnvironmentDispatchWriteLeaseExposesLockedRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestEnvironmentAutomationWriteBackUsesOneBatchForMultipleVariables(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("left", runtime.Long(1), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.DeclareTyped("right", runtime.Long(2), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	left, err := env.DispatchReference("left")
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, err := env.DispatchReference("right")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := runtime.BindAutomationDispatchReferences(
+		[]runtime.DispatchArgument{
+			{Name: "left", ByReference: true, Reference: left},
+			{Name: "right", ByReference: true, Reference: right},
+		},
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4, runtime.AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(11)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[1].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(22)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := set.WriteBack(); err != nil {
+		t.Fatalf("batch WriteBack: %v", err)
+	}
+	for name, want := range map[string]int64{"left": 11, "right": 22} {
+		value, err := env.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := value.Int64(); got != want {
+			t.Fatalf("%s = %d, want %d", name, got, want)
+		}
+	}
+	if err := env.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEnvironmentAutomationBatchRejectsStaleDestinationBeforeAnyWrite(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("left", runtime.Long(1), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.DeclareTyped("right", runtime.Long(2), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	left, err := env.DispatchReference("left")
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, err := env.DispatchReference("right")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := runtime.BindAutomationDispatchReferences(
+		[]runtime.DispatchArgument{
+			{Name: "left", ByReference: true, Reference: left},
+			{Name: "right", ByReference: true, Reference: right},
+		},
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4, runtime.AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = set.ByArgument[0].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(10)})
+	_ = set.ByArgument[1].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(20)})
+	if err := right.Write(runtime.Long(99)); err != nil {
+		t.Fatal(err)
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("stale batch unexpectedly committed")
+	}
+	leftValue, err := env.Get("left")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rightValue, err := env.Get("right")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := leftValue.Int64(); got != 1 {
+		t.Fatalf("left changed before batch validation: %d", got)
+	}
+	if got, _ := rightValue.Int64(); got != 99 {
+		t.Fatalf("right = %d, want intervening value 99", got)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
