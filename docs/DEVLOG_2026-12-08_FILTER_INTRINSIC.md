@@ -21,3 +21,11 @@ The change is committed with source-level regression tests. No local Go test exe
 ## Compatibility boundary
 
 This is a VBA language-runtime intrinsic. It does not add Office object-model behavior and does not change the Host Adapter boundary.
+
+
+## Follow-up compatibility correction
+
+- Added `Filter` to the semantic built-in catalog and to the catalog consistency test. This is required because interpreter registration and Option Explicit name resolution must agree.
+- `Filter(..., compare:=-1)` now resolves the active module's `Option Compare` mode. Binary and text modes are supported; database mode remains explicitly unsupported until a host collation provider is wired in.
+- Added regression coverage for `Option Compare Text` and explicit database-compare rejection.
+- Relevant commits: `e28f94b`, `04ed291`, `64569b4`, `4150fdc`, `7ec2785`.
