@@ -1733,3 +1733,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Latest Actions run 48084350998 again failed both Linux and Windows jobs before runner allocation (runner_id=0, empty steps); no source-level test result is available.
 
 - Final handoff assertion correction: because owner 2 releases its marker before owner 1 resumes, the old lease Release is idempotent on a missing marker; the test now expects owner 1 to converge successfully on owner 2's durable Committed result while separately asserting its Host write was rejected. Test commit: 4eeae8701aecafb45d7258d071ba6b85d91a12d1.
+
+- Stronger race-test revision: owner 1 is now resumed while owner 2 is still blocked in its Host callback and holds the active epoch-2 marker. The test verifies epoch-1 token rejection while epoch 2 is live, confirms owner 1 cannot remove/replace the successor marker, then allows owner 2 to commit. Commits: race revision 0b8d44f024345dfbdc5156f9c9e3f8fbdb4a19de; import fix ce6bb348123b4dcdb36f49987e255a8088de2013; devlog 3a5f9d74bb212966b19a5f58c8ad54ed86987347.
