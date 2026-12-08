@@ -62,3 +62,61 @@ func TestBatchRecoveryCoordinatorRefusesAfterCommitDecision(t *testing.T) {
 	}
 	if adapter.attempts[1] != 0 { t.Fatalf("Host Apply attempts=%d; must not mutate after commit decision", adapter.attempts[1]) }
 }
+
+func TestBatchRecoveryCoordinatorRecordsCommitDecisionOnlyAfterAllApplied(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "batch-commit-decision-gate")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, created, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutations := []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before-one", "after-one"),
+		newBatchMutation(2, "before-two", "after-two", 1),
+	}
+	adapter := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{
+		1: *mutations[0].ExpectedBefore, 2: *mutations[1].ExpectedBefore,
+	}}
+	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinator(registry, manifestStore, receiptStore, adapter)
+	if err != nil { t.Fatal(err) }
+	if _, _, err := coordinator.RecordCommitDecision(ctx, request); err == nil {
+		t.Fatal("RecordCommitDecision succeeded with no manifest")
+	}
+	if _, _, err := coordinator.RecoverPreparedBatch(ctx, request, mutations); err != nil { t.Fatal(err) }
+	decided, audit, err := coordinator.RecordCommitDecision(ctx, request)
+	if err != nil { t.Fatal(err) }
+	if decided.State != HostArgumentTransactionResolutionCommitDecided || !decided.CommitDecisionRecorded {
+		t.Fatalf("resolution=%+v; want recorded CommitDecided", decided)
+	}
+	if audit.Progress.Applied != 2 || audit.Status != HostArgumentTransactionMutationBatchAuditConsistent {
+		t.Fatalf("audit=%+v", audit)
+	}
+}
+
+func TestBatchAuditRejectsCommitDecidedWithMissingReceipt(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "commit-decided-missing-receipt")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, _, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil { t.Fatal(err) }
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutation := newBatchMutation(1, "before", "after")
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{mutation})
+	if err != nil { t.Fatal(err) }
+	if err := manifestStore.SaveBatchManifest(ctx, request, manifest); err != nil { t.Fatal(err) }
+	audit, err := AuditHostArgumentTransactionMutationBatch(ctx, registry, manifestStore, receiptStore, request)
+	if !errors.Is(err, ErrHostArgumentTransactionMutationBatchInconsistent) ||
+		audit.Status != HostArgumentTransactionMutationBatchAuditInconsistent {
+		t.Fatalf("audit=%+v err=%v; want inconsistent", audit, err)
+	}
+}
