@@ -1379,7 +1379,7 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 ## Latest continuation — Static reset reentrancy guard (2026-12-08)
 
-- Runtime commit: `30bb8650c9ced8987a9ecf9776f18b68b8f91122`; regression test: `fe47da3bdd05dd29874ddf88ff70d429d972695e`.
+- Runtime commit: `30bb8650c9ced8987a9ecf9776f18b68b8f91122`; regression test: `b73f9b0939625c535b5b3abb7c27f8d5b795ff78`.
 - Both module Static reset APIs now share a reentrancy guard. Host Release callbacks attempting nested resets receive `ErrModuleStaticResetInProgress`; the outer reset continues and clears the guard with deferred cleanup.
 - Added a regression test exercising ResetAll from an object Close callback during ResetModule.
 - Handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_RESET_REENTRANCY.md`.
