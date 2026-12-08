@@ -4,112 +4,159 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 )
 
-// contractCoordinator is deliberately small: it models the minimum public
-// Host transaction contract without depending on interpreter internals.
+// contractCoordinator is a reference adapter used only by public Runtime
+// contract tests. Its mutex protects the shared Host state, while each
+// transaction owns an immutable snapshot and private staging buffers.
 type contractCoordinator struct {
+	mu       sync.Mutex
 	values   map[string]Variant
 	versions map[string]uint64
+	arrays   map[string]Variant
+	metadata map[string]ArrayArgumentMetadata
 }
 
 func (c *contractCoordinator) Identity() string { return "runtime-contract-coordinator" }
 
 func (c *contractCoordinator) Begin(_ context.Context, _ string, locations []HostArgumentTransactionLocation) (HostArgumentTransaction, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	allowed := make(map[string]bool, len(locations))
-	snapshot := make(map[string]uint64, len(locations))
+	snapshotVersions := make(map[string]uint64, len(locations))
+	snapshotValues := make(map[string]Variant, len(locations))
+	snapshotArrays := make(map[string]Variant, len(locations))
+	snapshotMetadata := make(map[string]ArrayArgumentMetadata, len(locations))
 	for _, location := range locations {
 		if location.Identity == "" || allowed[location.Identity] {
 			return nil, fmt.Errorf("invalid or duplicate location %q", location.Identity)
 		}
-		allowed[location.Identity] = true
-		snapshot[location.Identity] = c.versions[location.Identity]
+		identity := location.Identity
+		allowed[identity] = true
+		snapshotVersions[identity] = c.versions[identity]
+		if value, ok := c.values[identity]; ok { snapshotValues[identity] = value.Clone() }
+		if value, ok := c.arrays[identity]; ok { snapshotArrays[identity] = value.Clone() }
+		if metadata, ok := c.metadata[identity]; ok { snapshotMetadata[identity] = metadata.Clone() }
 	}
-	return &contractTransaction{owner: c, allowed: allowed, snapshot: snapshot, staged: make(map[string]Variant)}, nil
+	return &contractTransaction{
+		owner:c, allowed:allowed, versions:snapshotVersions,
+		values:snapshotValues, arrays:snapshotArrays, metadata:snapshotMetadata,
+		staged:make(map[string]Variant), stagedArrays:make(map[string]Variant),
+		stagedMetadata:make(map[string]ArrayArgumentMetadata),
+	}, nil
 }
 
 type contractTransaction struct {
-	owner    *contractCoordinator
-	allowed  map[string]bool
-	snapshot map[string]uint64
-	staged   map[string]Variant
+	owner *contractCoordinator
+	allowed map[string]bool
+	versions map[string]uint64
+	values map[string]Variant
+	arrays map[string]Variant
+	metadata map[string]ArrayArgumentMetadata
+	staged map[string]Variant
+	stagedArrays map[string]Variant
+	stagedMetadata map[string]ArrayArgumentMetadata
 	terminal bool
-	closed   bool
-	closeErr error
+	closed bool
 }
 
 func (tx *contractTransaction) Read(_ context.Context, location HostArgumentTransactionLocation) (Variant, error) {
-	if tx.terminal || tx.closed || !tx.allowed[location.Identity] {
-		return Variant{}, errors.New("invalid transaction read")
-	}
-	value, ok := tx.owner.values[location.Identity]
-	if !ok {
-		return Empty(), nil
-	}
+	if tx.terminal || tx.closed || !tx.allowed[location.Identity] { return Variant{}, errors.New("invalid transaction read") }
+	value, ok := tx.values[location.Identity]
+	if !ok { return Empty(), nil }
 	return value.Clone(), nil
 }
 
 func (tx *contractTransaction) Stage(_ context.Context, location HostArgumentTransactionLocation, value Variant) error {
-	if tx.terminal || tx.closed || !tx.allowed[location.Identity] {
-		return errors.New("invalid transaction stage")
-	}
+	if tx.terminal || tx.closed || !tx.allowed[location.Identity] { return errors.New("invalid transaction stage") }
 	tx.staged[location.Identity] = value.Clone()
 	return nil
 }
 
+func (tx *contractTransaction) ReadArray(_ context.Context, location HostArgumentTransactionLocation) (Variant, ArrayArgumentMetadata, error) {
+	if tx.terminal || tx.closed || !tx.allowed[location.Identity] { return Variant{}, ArrayArgumentMetadata{}, errors.New("invalid array transaction read") }
+	value, ok := tx.arrays[location.Identity]
+	if !ok { return Empty(), ArrayArgumentMetadata{}, nil }
+	return value.Clone(), tx.metadata[location.Identity].Clone(), nil
+}
+
+func (tx *contractTransaction) StageArray(_ context.Context, location HostArgumentTransactionLocation, value Variant, metadata ArrayArgumentMetadata) error {
+	if tx.terminal || tx.closed || !tx.allowed[location.Identity] { return errors.New("invalid array transaction stage") }
+	identity := location.Identity
+	tx.stagedArrays[identity] = value.Clone()
+	tx.stagedMetadata[identity] = metadata.Clone()
+	return nil
+}
+
 func (tx *contractTransaction) Commit(_ context.Context) error {
-	if tx.terminal || tx.closed {
-		return errors.New("transaction already terminal")
-	}
-	// Validate the complete snapshot before publishing any write.
+	if tx.terminal || tx.closed { return errors.New("transaction already terminal") }
+	tx.owner.mu.Lock()
+	defer tx.owner.mu.Unlock()
 	for identity := range tx.staged {
-		if tx.owner.versions[identity] != tx.snapshot[identity] {
+		if tx.owner.versions[identity] != tx.versions[identity] {
 			tx.terminal = true
 			return ErrHostArgumentTransactionConflict
 		}
 	}
-	for identity, value := range tx.staged {
-		tx.owner.values[identity] = value.Clone()
-		tx.owner.versions[identity]++
+	for identity := range tx.stagedArrays {
+		if tx.owner.versions[identity] != tx.versions[identity] {
+			tx.terminal = true
+			return ErrHostArgumentTransactionConflict
+		}
 	}
+	// Validate all scalar and array locations before publishing any change.
+	for identity, value := range tx.staged { tx.owner.values[identity] = value.Clone() }
+	for identity, value := range tx.stagedArrays {
+		tx.owner.arrays[identity] = value.Clone()
+		tx.owner.metadata[identity] = tx.stagedMetadata[identity].Clone()
+	}
+	changed := make(map[string]bool, len(tx.staged)+len(tx.stagedArrays))
+	for identity := range tx.staged { changed[identity] = true }
+	for identity := range tx.stagedArrays { changed[identity] = true }
+	for identity := range changed { tx.owner.versions[identity]++ }
 	tx.terminal = true
 	return nil
 }
 
 func (tx *contractTransaction) Rollback(_ context.Context) error {
-	if tx.terminal || tx.closed {
-		return errors.New("transaction already terminal")
-	}
+	if tx.terminal || tx.closed { return errors.New("transaction already terminal") }
 	tx.staged = nil
+	tx.stagedArrays = nil
+	tx.stagedMetadata = nil
 	tx.terminal = true
 	return nil
 }
 
 func (tx *contractTransaction) Close() error {
-	if tx.closed {
-		return nil
-	}
-	if tx.closeErr != nil {
-		err := tx.closeErr
-		tx.closeErr = nil
-		return err
-	}
+	if tx.closed { return nil }
 	tx.closed = true
 	return nil
 }
 
-func TestHostTransactionContractCommitPublishesAllStagedLocations(t *testing.T) {
-	coordinator := &contractCoordinator{
-		values: map[string]Variant{"A": Long(1), "B": Long(2)},
-		versions: map[string]uint64{"A": 1, "B": 1},
+var _ HostArgumentTransaction = (*contractTransaction)(nil)
+var _ HostArgumentArrayTransaction = (*contractTransaction)(nil)
+
+func newContractCoordinator() *contractCoordinator {
+	return &contractCoordinator{
+		values:make(map[string]Variant), versions:make(map[string]uint64),
+		arrays:make(map[string]Variant), metadata:make(map[string]ArrayArgumentMetadata),
 	}
-	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity: "A"}, {Identity: "B"}})
+}
+
+func TestHostTransactionContractCommitPublishesAllStagedLocations(t *testing.T) {
+	coordinator := newContractCoordinator()
+	coordinator.values["A"], coordinator.values["B"] = Long(1), Long(2)
+	coordinator.versions["A"], coordinator.versions["B"] = 1, 1
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity:"A"},{Identity:"B"}})
 	if err != nil { t.Fatal(err) }
-	if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity: "A"}, Long(10)); err != nil { t.Fatal(err) }
-	if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity: "B"}, Long(20)); err != nil { t.Fatal(err) }
+	if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"A"}, Long(10)); err != nil { t.Fatal(err) }
+	if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"B"}, Long(20)); err != nil { t.Fatal(err) }
 	if err := tx.Commit(context.Background()); err != nil { t.Fatal(err) }
-	for identity, want := range map[string]int64{"A": 10, "B": 20} {
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	for identity, want := range map[string]int64{"A":10,"B":20} {
 		got, _ := coordinator.values[identity].Int64()
 		if got != want { t.Fatalf("%s = %d, want %d", identity, got, want) }
 	}
@@ -117,43 +164,134 @@ func TestHostTransactionContractCommitPublishesAllStagedLocations(t *testing.T) 
 }
 
 func TestHostTransactionContractConflictPublishesNoPartialWrites(t *testing.T) {
-	coordinator := &contractCoordinator{
-		values: map[string]Variant{"A": Long(1), "B": Long(2)},
-		versions: map[string]uint64{"A": 1, "B": 1},
-	}
-	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity: "A"}, {Identity: "B"}})
+	coordinator := newContractCoordinator()
+	coordinator.values["A"], coordinator.values["B"] = Long(1), Long(2)
+	coordinator.versions["A"], coordinator.versions["B"] = 1, 1
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity:"A"},{Identity:"B"}})
 	if err != nil { t.Fatal(err) }
-	if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity: "A"}, Long(10)); err != nil { t.Fatal(err) }
-	if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity: "B"}, Long(20)); err != nil { t.Fatal(err) }
-	// Simulate a concurrent writer changing only B after the snapshot.
+	_ = tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"A"}, Long(10))
+	_ = tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"B"}, Long(20))
+	coordinator.mu.Lock()
 	coordinator.values["B"] = Long(200)
 	coordinator.versions["B"]++
-	if err := tx.Commit(context.Background()); !errors.Is(err, ErrHostArgumentTransactionConflict) {
-		t.Fatalf("Commit error = %v, want transaction conflict", err)
-	}
-	if got, _ := coordinator.values["A"].Int64(); got != 1 {
-		t.Fatalf("A = %d; conflict must not publish any staged write", got)
-	}
-	if got, _ := coordinator.values["B"].Int64(); got != 200 {
-		t.Fatalf("B = %d; concurrent value must remain intact", got)
-	}
+	coordinator.mu.Unlock()
+	if err := tx.Commit(context.Background()); !errors.Is(err, ErrHostArgumentTransactionConflict) { t.Fatalf("Commit error = %v, want transaction conflict", err) }
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	if got, _ := coordinator.values["A"].Int64(); got != 1 { t.Fatalf("A = %d; conflict published a partial write", got) }
+	if got, _ := coordinator.values["B"].Int64(); got != 200 { t.Fatalf("B = %d; concurrent value overwritten", got) }
 	if err := tx.Close(); err != nil { t.Fatal(err) }
 }
 
 func TestHostTransactionContractRollbackDiscardsEveryStagedWrite(t *testing.T) {
-	coordinator := &contractCoordinator{
-		values: map[string]Variant{"A": Long(1), "B": Long(2)},
-		versions: map[string]uint64{"A": 1, "B": 1},
-	}
-	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity: "A"}, {Identity: "B"}})
+	coordinator := newContractCoordinator()
+	coordinator.values["A"], coordinator.values["B"] = Long(1), Long(2)
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity:"A"},{Identity:"B"}})
 	if err != nil { t.Fatal(err) }
-	for identity, value := range map[string]Variant{"A": Long(10), "B": Long(20)} {
-		if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity: identity}, value); err != nil { t.Fatal(err) }
-	}
+	_ = tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"A"}, Long(10))
+	_ = tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"B"}, Long(20))
 	if err := tx.Rollback(context.Background()); err != nil { t.Fatal(err) }
+	if len(tx.staged) != 0 || len(tx.stagedArrays) != 0 || len(tx.stagedMetadata) != 0 { t.Fatal("Rollback retained private staging") }
 	if err := tx.Close(); err != nil { t.Fatal(err) }
-	for identity, want := range map[string]int64{"A": 1, "B": 2} {
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	for identity, want := range map[string]int64{"A":1,"B":2} {
 		got, _ := coordinator.values[identity].Int64()
 		if got != want { t.Fatalf("%s = %d after Rollback, want %d", identity, got, want) }
 	}
+}
+
+func TestHostArrayTransactionContractCommitsValueAndMetadataTogether(t *testing.T) {
+	coordinator := newContractCoordinator()
+	bounds := []ArrayBound{{Lower:-2, Upper:0}}
+	initial, err := ArrayWithBounds(bounds, Long(0))
+	if err != nil { t.Fatal(err) }
+	_ = initial.SetArrayAt([]int64{-2}, Long(11))
+	coordinator.arrays["items"] = initial
+	coordinator.metadata["items"] = ArrayArgumentMetadata{ElementDefault:Long(0), Bounds:bounds}
+	coordinator.versions["items"] = 7
+
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity:"items"}})
+	if err != nil { t.Fatal(err) }
+	arrayTx := tx.(HostArgumentArrayTransaction)
+	got, metadata, err := arrayTx.ReadArray(context.Background(), HostArgumentTransactionLocation{Identity:"items"})
+	if err != nil { t.Fatal(err) }
+	got, err = got.ReDimPreserve([]ArrayBound{{Lower:-2, Upper:2}})
+	if err != nil { t.Fatal(err) }
+	if err := got.SetArrayAt([]int64{2}, Long(99)); err != nil { t.Fatal(err) }
+	newBounds := []ArrayBound{{Lower:-2, Upper:2}}
+	metadata.Bounds = newBounds
+	if err := arrayTx.StageArray(context.Background(), HostArgumentTransactionLocation{Identity:"items"}, got, metadata); err != nil { t.Fatal(err) }
+	if err := tx.Commit(context.Background()); err != nil { t.Fatal(err) }
+
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	publishedBounds, err := coordinator.arrays["items"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if fmt.Sprint(publishedBounds) != fmt.Sprint(newBounds) || fmt.Sprint(coordinator.metadata["items"].Bounds) != fmt.Sprint(newBounds) {
+		t.Fatalf("array/metadata bounds = %v/%v, want %v", publishedBounds, coordinator.metadata["items"].Bounds, newBounds)
+	}
+	value, err := coordinator.arrays["items"].ArrayAt([]int64{2})
+	if err != nil { t.Fatal(err) }
+	if number, _ := value.Int64(); number != 99 { t.Fatalf("new array element = %d, want 99", number) }
+}
+
+func TestHostArrayTransactionContractConflictPublishesNeitherValueNorMetadata(t *testing.T) {
+	coordinator := newContractCoordinator()
+	bounds := []ArrayBound{{Lower:0, Upper:1}}
+	initial, _ := ArrayWithBounds(bounds, Long(0))
+	coordinator.arrays["items"] = initial
+	coordinator.metadata["items"] = ArrayArgumentMetadata{ElementDefault:Long(0), Bounds:bounds}
+	coordinator.versions["items"] = 3
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity:"items"}})
+	if err != nil { t.Fatal(err) }
+	arrayTx := tx.(HostArgumentArrayTransaction)
+	staged, metadata, err := arrayTx.ReadArray(context.Background(), HostArgumentTransactionLocation{Identity:"items"})
+	if err != nil { t.Fatal(err) }
+	staged, err = staged.ReDimPreserve([]ArrayBound{{Lower:0, Upper:3}})
+	if err != nil { t.Fatal(err) }
+	metadata.Bounds = []ArrayBound{{Lower:0, Upper:3}}
+	if err := arrayTx.StageArray(context.Background(), HostArgumentTransactionLocation{Identity:"items"}, staged, metadata); err != nil { t.Fatal(err) }
+	concurrent, _ := ArrayWithBounds([]ArrayBound{{Lower:0, Upper:2}}, Long(5))
+	coordinator.mu.Lock()
+	coordinator.arrays["items"] = concurrent
+	coordinator.metadata["items"] = ArrayArgumentMetadata{ElementDefault:Long(5), Bounds:[]ArrayBound{{Lower:0, Upper:2}}}
+	coordinator.versions["items"]++
+	coordinator.mu.Unlock()
+	if err := tx.Commit(context.Background()); !errors.Is(err, ErrHostArgumentTransactionConflict) { t.Fatalf("Commit error = %v, want conflict", err) }
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	actualBounds, _ := coordinator.arrays["items"].ArrayBounds()
+	if fmt.Sprint(actualBounds) != fmt.Sprint([]ArrayBound{{Lower:0, Upper:2}}) ||
+		fmt.Sprint(coordinator.metadata["items"].Bounds) != fmt.Sprint([]ArrayBound{{Lower:0, Upper:2}}) {
+		t.Fatalf("conflict changed concurrent array/metadata: %v / %v", actualBounds, coordinator.metadata["items"].Bounds)
+	}
+}
+
+func TestHostTransactionContractConcurrentCommitHasSingleWinner(t *testing.T) {
+	coordinator := newContractCoordinator()
+	coordinator.values["cell"] = Long(0)
+	coordinator.versions["cell"] = 1
+	begin := func(value int32) HostArgumentTransaction {
+		tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity:"cell"}})
+		if err != nil { t.Fatal(err) }
+		if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"cell"}, Long(value)); err != nil { t.Fatal(err) }
+		return tx
+	}
+	first, second := begin(1), begin(2)
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, tx := range []HostArgumentTransaction{first, second} {
+		go func(tx HostArgumentTransaction) { <-start; results <- tx.Commit(context.Background()) }(tx)
+	}
+	close(start)
+	err1, err2 := <-results, <-results
+	wins, conflicts := 0, 0
+	for _, err := range []error{err1, err2} {
+		if err == nil { wins++ } else if errors.Is(err, ErrHostArgumentTransactionConflict) { conflicts++ } else { t.Fatalf("unexpected Commit error: %v", err) }
+	}
+	if wins != 1 || conflicts != 1 { t.Fatalf("successful commits/conflicts = %d/%d, want 1/1", wins, conflicts) }
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	if got, _ := coordinator.values["cell"].Int64(); got != 1 && got != 2 { t.Fatalf("published value = %d, want either winner", got) }
 }
