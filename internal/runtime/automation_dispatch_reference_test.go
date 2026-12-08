@@ -1461,6 +1461,9 @@ func TestAutomationDispatchReferenceBatchCloseFailureRetainsAllPublishedCompensa
 	if status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 2 {
 		t.Fatalf("status after close failure = %+v, want failed with two pending compensations", status)
 	}
+	if len(set.compensationPending) != 2 || set.compensationPending[0].ArgumentIndex != 1 || set.compensationPending[1].ArgumentIndex != 0 {
+		t.Fatalf("deferred compensation order = %+v, want reverse argument order [1 0]", set.compensationPending)
+	}
 	if got, _ := firstValue.Int64(); got != 11 { t.Fatalf("first published value=%d, want 11 before retry", got) }
 	if got, _ := secondValue.Int64(); got != 22 { t.Fatalf("second published value=%d, want 22 before retry", got) }
 	if len(closed) != 2 || closed[0] != 20 || closed[1] != 10 {
