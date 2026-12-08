@@ -6945,3 +6945,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify a stale Applying receipt can be upgraded by the successor, followed by fresh Host observation and Epoch-2 application.
 - [ ] Decide whether future requirements justify a cross-store atomic/linearizable receipt publication primitive; current design instead treats receipts as recoverable progress metadata.
 - [ ] Execute focused and full Go test suites on functioning CI runners.
+
+
+## 2026-12-08 — Host-effect / receipt crash-window recovery
+
+- [x] Add file-journal reopen test for crash after Host side effect and before Applied receipt.
+- [x] Verify successor re-observes Host state and completes receipt without replaying the effect.
+- [ ] Add restart tests for earlier crash points (before Host apply and ambiguous/unknown Host outcome) and for manifest/WAL/receipt reconstruction together.
+- [ ] Run focused and full Go suites on functioning CI runners.
