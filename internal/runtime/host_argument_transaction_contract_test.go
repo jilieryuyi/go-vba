@@ -402,6 +402,7 @@ const (
 	contractOperationReserved contractOperationState = iota
 	contractOperationCompleted
 	contractOperationUnknown
+	contractOperationAborted
 )
 
 type contractOperationRecord struct {
@@ -435,24 +436,32 @@ func (c *contractOperationCoordinator) BeginOperation(
 	}
 	c.operationMu.Lock()
 	if existing, ok := c.operations[operation.OperationID]; ok {
-		c.operationMu.Unlock()
 		if existing.fingerprint != operation.Fingerprint {
+			c.operationMu.Unlock()
 			return nil, errContractOperationFingerprintMismatch
 		}
 		switch existing.state {
 		case contractOperationReserved:
+			c.operationMu.Unlock()
 			return nil, errContractOperationInProgress
-			case contractOperationCompleted:
+		case contractOperationCompleted:
+			c.operationMu.Unlock()
 			return nil, errContractOperationAlreadyCompleted
-			case contractOperationUnknown:
+		case contractOperationUnknown:
+			c.operationMu.Unlock()
 			return nil, errContractOperationOutcomeUnknown
+		case contractOperationAborted:
+			existing.state = contractOperationReserved
+			c.operations[operation.OperationID] = existing
 		default:
+			c.operationMu.Unlock()
 			return nil, errors.New("invalid operation ledger state")
 		}
-	}
-	c.operations[operation.OperationID] = contractOperationRecord{
-		fingerprint: operation.Fingerprint,
-		state:       contractOperationReserved,
+	} else {
+		c.operations[operation.OperationID] = contractOperationRecord{
+			fingerprint: operation.Fingerprint,
+			state:       contractOperationReserved,
+		}
 	}
 	c.operationMu.Unlock()
 
@@ -490,6 +499,14 @@ func (c *contractOperationCoordinator) markOperationUnknown(operationID string) 
 	c.operations[operationID] = record
 }
 
+func (c *contractOperationCoordinator) markOperationAborted(operationID string) {
+	c.operationMu.Lock()
+	defer c.operationMu.Unlock()
+	record := c.operations[operationID]
+	record.state = contractOperationAborted
+	c.operations[operationID] = record
+}
+
 func (c *contractOperationCoordinator) markOperationCompleted(operationID string) {
 	c.operationMu.Lock()
 	defer c.operationMu.Unlock()
@@ -510,6 +527,14 @@ func (tx *contractOperationTransaction) Commit(ctx context.Context) error {
 		tx.owner.markOperationCompleted(tx.operationID)
 	} else if errors.Is(err, ErrHostArgumentCommitOutcomeUnknown) {
 		tx.owner.markOperationUnknown(tx.operationID)
+	}
+	return err
+}
+
+func (tx *contractOperationTransaction) Rollback(ctx context.Context) error {
+	err := tx.HostArgumentTransaction.Rollback(ctx)
+	if err == nil {
+		tx.owner.markOperationAborted(tx.operationID)
 	}
 	return err
 }
@@ -536,6 +561,22 @@ func TestHostOperationContractRejectsDuplicateExecutionOwner(t *testing.T) {
 	}
 	if err := first.Rollback(context.Background()); err != nil { t.Fatal(err) }
 	if err := first.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestHostOperationContractSuccessfulRollbackReleasesReservationForRetry(t *testing.T) {
+	coordinator := newContractOperationCoordinator()
+	coordinator.values["cell"] = Long(1)
+	coordinator.versions["cell"] = 1
+	operation := HostArgumentTransactionOperation{OperationID:"operation-rolled-back", Fingerprint:"fingerprint-a"}
+	locations := []HostArgumentTransactionLocation{{Identity:"cell"}}
+	first, err := coordinator.BeginOperation(context.Background(), "book", operation, locations)
+	if err != nil { t.Fatal(err) }
+	if err := first.Rollback(context.Background()); err != nil { t.Fatal(err) }
+	if err := first.Close(); err != nil { t.Fatal(err) }
+	second, err := coordinator.BeginOperation(context.Background(), "book", operation, locations)
+	if err != nil { t.Fatalf("retry after successful Rollback: %v", err) }
+	if err := second.Rollback(context.Background()); err != nil { t.Fatal(err) }
+	if err := second.Close(); err != nil { t.Fatal(err) }
 }
 
 func TestHostOperationContractCompletedAndUnknownOperationsAreNotReexecuted(t *testing.T) {
