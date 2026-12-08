@@ -53,3 +53,12 @@ Date: 2026-12-09
 - [ ] Add invariant tests proving no dependent owner is released while a token remains outstanding.
 
 - [x] Add LValue -> Frame back-edge regression to verify the final all-queue barrier.
+
+
+## P10-18 continuation — module and context Static handoff regressions
+
+- [x] Add module-variable Release -> Host lease handoff coverage; assert root storage remains alive until the transferred lease is drained.
+- [x] Add context-level procedure Static Release -> Host lease handoff coverage; assert root storage remains alive and the context remains retryable.
+- [ ] Define and implement explicit cleanup dependency token ownership and transfer semantics.
+- [ ] Replace conservative global barriers only after token-aware scheduling has equivalent failure, retry, reentrancy, and independent-branch coverage.
+- [ ] Run focused/full/race/vet/gofmt and Windows Automation validation.
