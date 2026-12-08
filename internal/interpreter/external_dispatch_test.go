@@ -660,3 +660,42 @@ func TestExternalMixedArgumentsPreserveOptionalDefaultAtDispatchBoundary(t *test
 		t.Fatalf("Optional default value kind = %v, want Long", request.Arguments[1].DefaultValue.Kind())
 	}
 }
+
+
+func TestBuildExternalDispatchRequestCarriesEnvironmentVariableReference(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("counter", runtime.Long(7), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := env.Close(); err != nil { t.Errorf("close environment: %v", err) }
+	}()
+	reference, err := env.DispatchReference("counter")
+	if err != nil { t.Fatal(err) }
+	parameter := typelib.Parameter{
+		Name: "value", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true,
+	}
+	member := typelib.Member{
+		Name: "Increment", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		Parameters: []typelib.Parameter{parameter},
+	}
+	request, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{
+			Parameter: parameter, Value: runtime.Long(7), Reference: reference,
+		}},
+	)
+	if err != nil { t.Fatalf("build dispatch request: %v", err) }
+	argument := request.Arguments[0]
+	if argument.Reference != reference || !argument.ByReference {
+		t.Fatalf("dispatch argument lost caller reference: %+v", argument)
+	}
+	if err := argument.Reference.Write(runtime.Long(19)); err != nil {
+		t.Fatalf("write through dispatch request reference: %v", err)
+	}
+	stored, err := env.Get("counter")
+	if err != nil { t.Fatal(err) }
+	if got, _ := stored.Int64(); got != 19 {
+		t.Fatalf("environment variable after dispatch-reference write = %d, want 19", got)
+	}
+}
