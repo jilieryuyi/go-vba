@@ -2405,3 +2405,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Existing failure classification remains visible while a task is pending/retrying; the latest unsuccessful attempt replaces it. Successful tasks leave the live queue. This is not a durable audit log and does not replace the existing WAL/Operation Registry.
 - Implementation: `35ee9cc7e0f92660711bfaec7548c249375c0346`; public API: `d43603962efd7dbf8bad1652ff6b99922c8cdc07`; tests: `b3987e14c0c0849691f1ac6d18072a47f326a38c`; devlog: `5bcf8deba46f4ed8d7c31ee8757811e91be1edf2`.
 - Validation remains pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — preserve earlier ByRef retry failures when a later callback panics (2026-12-09)
+
+- Fixed retry error aggregation so an ordinary compensation write error observed earlier in a retry pass is not hidden when a later Host callback panics.
+- The returned error now preserves both the ordinary error chain and the typed panic error. Task snapshots still distinguish earlier write failure, uncertain panic outcome, and unattempted pending work.
+- Regression: TestHostByRefRetryPanicPreservesEarlierWriteErrors.
+- Commits: implementation 831cecdae1942ed22d8ed99fa3ffcea7502cc45b; test 6f586d0edfe9ac630f8426d36b0c3571e9823291.
+- Go 1.23 CI execution remains unverified until an allocated runner returns actual steps and test logs.
