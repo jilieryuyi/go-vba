@@ -297,3 +297,35 @@ func TestExternalPropertyReferenceIdentityCanonicalizesInterfaceViews(t *testing
 		}
 	}
 }
+
+type externalValueIdentityHostA struct{}
+type externalValueIdentityHostB struct{}
+
+func (externalValueIdentityHostA) VBATypeName() string { return "ValueHost" }
+func (externalValueIdentityHostA) VBATypeIdentity() string { return "value-host" }
+func (externalValueIdentityHostA) ImplementsVBAType(string) bool { return true }
+func (externalValueIdentityHostA) HostObjectIdentity() string { return "shared-adapter-key" }
+func (externalValueIdentityHostA) InvokeDispatch(runtime.DispatchRequest) (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func (externalValueIdentityHostB) VBATypeName() string { return "ValueHost" }
+func (externalValueIdentityHostB) VBATypeIdentity() string { return "value-host" }
+func (externalValueIdentityHostB) ImplementsVBAType(string) bool { return true }
+func (externalValueIdentityHostB) HostObjectIdentity() string { return "shared-adapter-key" }
+func (externalValueIdentityHostB) InvokeDispatch(runtime.DispatchRequest) (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func TestExternalPropertyReferenceIdentityScopesAdapterKeyByConcreteType(t *testing.T) {
+	first := externalPropertyReferenceIdentity(externalValueIdentityHostA{}, nil, "Value", nil)
+	sameType := externalPropertyReferenceIdentity(externalValueIdentityHostA{}, nil, "value", nil)
+	otherType := externalPropertyReferenceIdentity(externalValueIdentityHostB{}, nil, "Value", nil)
+
+	if first == nil || first != sameType {
+		t.Fatalf("same concrete adapter type identities differ: %#v vs %#v", first, sameType)
+	}
+	if first == otherType {
+		t.Fatal("equal adapter keys from different concrete Host types must not alias")
+	}
+}
