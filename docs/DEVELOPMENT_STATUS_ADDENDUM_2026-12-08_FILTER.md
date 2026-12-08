@@ -13,3 +13,9 @@
   - README index: see latest documentation commit.
 - Verification: no local Go test execution is available here. The commits must not be described as test-passing until an actual CI runner completes the relevant jobs.
 - Scope: interpreter/runtime only; no Office kernel duplication or Office-specific behavior.
+
+## CI result
+
+- Push workflow run `47999564025` (#15869) completed with both Go 1.23 and Windows Native Automation jobs marked failed.
+- GitHub returned no job steps and no job log URLs for either job. The failure cause is therefore unknown; this is not evidence of a source-level test failure or a test pass.
+- No local `gofmt`, `go test`, `go test -race`, or `go vet` execution is confirmed. Keep validation pending until an actionable runner result is available.
