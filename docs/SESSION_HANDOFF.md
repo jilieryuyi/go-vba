@@ -1807,3 +1807,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Devlog: `docs/DEVLOG_2026-12-08_INDEXED_PROPERTY_DEFAULT_EXPRESSION_TESTS.md`.
 - Commits: test `8f3d22a65ad5e2f0be4c846806137e589021a151`; devlog `59d81d96a9affef1fb8bee4d9499b3350dd49002`.
 - Validation remains pending an allocated Go runner with readable job steps/logs. Do not claim gofmt, focused/full tests, race, or vet passed until they execute.
+
+
+## P10-3 continuation — class indexed Property Set ByRef write-through (2026-12-08)
+
+- Added `TestHostDefaultMemberInvocationForwardsClassIndexedPropertySetByRefReference` in `internal/interpreter/host_member_test.go`.
+- The regression passes an indexed class Property Get/Set target to a Host default member ByRef parameter. The Host writes a replacement object reference through the captured argument reference; the test verifies the class Property Set accessor updates the original indexed property and preserves object identity.
+- Commit: `36e8ecaaacb5a953c6f841163dd46f88609fe4f6`.
+- No workflow run was returned for this commit at handoff time. Validation is pending; do not claim the test passed until it executes on a functioning Go runner.
