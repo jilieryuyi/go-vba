@@ -237,6 +237,9 @@ func ReconcileHostArgumentTransactionMutationsWithManifest(ctx context.Context, 
 			existing,loadErr=manifestStore.LoadBatchManifest(ctx,request)
 			if loadErr!=nil { return nil,errors.Join(err,loadErr) }
 			if verifyErr:=existing.Verify(request,mutations); verifyErr!=nil { return nil,verifyErr }
+			if syncErr:=manifestStore.SaveBatchManifest(ctx,request,existing); syncErr!=nil {
+				return nil,errors.Join(err,syncErr)
+			}
 		}
 	} else { return nil,loadErr }
 	return ReconcileHostArgumentTransactionMutations(ctx,receiptStore,request,mutations,adapter)
