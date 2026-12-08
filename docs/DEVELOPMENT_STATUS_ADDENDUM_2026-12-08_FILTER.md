@@ -1,0 +1,15 @@
+# Development status addendum — 2026-12-08
+
+## VBA string-array Filter intrinsic
+
+- Implemented `Filter(sourceArray, match[, include[, compare]])` in the interpreter standard library.
+- Enforces one-dimensional String arrays and supports binary/text substring matching.
+- Result arrays are zero-based independently of module `Option Base`; source order is preserved.
+- Added tests for inclusion/exclusion, text comparison, empty match, no matches, empty source, result bounds, and invalid inputs.
+- Commits:
+  - Implementation: `f7559650f316b43859e3a57c0c353cbc19663276`
+  - Regression tests: `09bf3da27f611650dba2dbfdbd79a0fad23c64ea`
+  - Devlog: `187bbf3bcf09738811c45b780c11f2c360f34ece`
+  - README index: see latest documentation commit.
+- Verification: no local Go test execution is available here. The commits must not be described as test-passing until an actual CI runner completes the relevant jobs.
+- Scope: interpreter/runtime only; no Office kernel duplication or Office-specific behavior.
