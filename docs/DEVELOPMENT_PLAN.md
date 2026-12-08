@@ -6828,3 +6828,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify the nested receiver getter runs exactly once per explicit source occurrence, not again during ByRef write-back.
 - [ ] Extend identity coverage to a mixed chain combining Host member, UDT field, and array element in one l-value.
 - [ ] Execute focused Host member tests and the full Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-08 — mixed Host / UDT / array ByRef chain
+
+- [x] Add a regression for one l-value crossing a Host member receiver, a Host-exposed UDT value, a UDT array field, an array element, and nested UDT scalar fields.
+- [x] Pass the same nested scalar location twice as ByRef and verify both aliases observe each other's writes.
+- [x] Verify Host receiver and member getters execute only once per explicit source occurrence and that the updated UDT is committed once through the Host setter.
+- [ ] Extend the same chain to multidimensional array fields and an external indexed property at the outer or inner boundary.
+- [ ] Run focused and full Go 1.23 test suites on functioning GitHub Actions runners.
