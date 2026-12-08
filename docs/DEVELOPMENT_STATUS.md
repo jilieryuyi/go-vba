@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — duplicate Property accessor detection
+
+- Fixed a semantic-analysis gap where repeated Property Get/Let/Set declarations silently overwrote the earlier accessor in the per-property signature group.
+- The first accessor is now retained deterministically; every subsequent accessor of the same kind and case-insensitive property name emits `SEM030`.
+- Added tests for duplicate Get, Let, and Set declarations, plus a mixed-case duplicate proving that the original accessor remains authoritative for subsequent signature comparison.
+- Implementation: `4ab3d41ee3fe8fd34c77872df83ee52abc28499c`.
+- Tests: `6f6f4b6f1ec13d3d30d992e13c2d294310166e0c`, `6eafe046c6ff413af45b032ba831ca5798def1f7`.
+- [ ] Run gofmt, semantic tests, full `go test ./...`, race, vet, and Windows/amd64 validation. No test pass is claimed until CI actually executes test steps.
+
+---
+
 ## 2026-12-08 CI result — named Optional ByRef regression
 
 - Workflow run [47950988521](https://github.com/jilieryuyi/go-vba/actions/runs/47950988521) was triggered by the regression commit and retried once.
