@@ -252,11 +252,14 @@ func TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock(t *testing.T)
 	if err != nil { t.Fatalf("begin single lease: %v", err) }
 	batchAcquired := make(chan runtime.DispatchReferenceWriteBatchLease, 1)
 	batchErr := make(chan error, 1)
+	batchStarted := make(chan struct{})
 	go func() {
+		close(batchStarted)
 		lease, acquireErr := batchProvider.BeginDispatchReferenceWriteBatch([]runtime.DispatchReference{firstRef, secondRef})
 		if acquireErr != nil { batchErr <- acquireErr; return }
 		batchAcquired <- lease
 	}()
+	<-batchStarted
 	select {
 	case lease := <-batchAcquired:
 		_ = lease.Close()
@@ -265,7 +268,7 @@ func TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock(t *testing.T)
 	case err := <-batchErr:
 		_ = singleLease.Close()
 		t.Fatalf("batch acquisition failed: %v", err)
-	default:
+	case <-time.After(50 * time.Millisecond):
 	}
 	if err := singleLease.Close(); err != nil { t.Fatalf("close single lease: %v", err) }
 	var batchLease runtime.DispatchReferenceWriteBatchLease
@@ -278,11 +281,14 @@ func TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock(t *testing.T)
 	// The reverse direction must be excluded as well.
 	singleAcquired := make(chan runtime.DispatchReferenceWriteLease, 1)
 	singleAcquireErr := make(chan error, 1)
+	singleStarted := make(chan struct{})
 	go func() {
+		close(singleStarted)
 		lease, acquireErr := singleProvider.BeginDispatchReferenceWrite()
 		if acquireErr != nil { singleAcquireErr <- acquireErr; return }
 		singleAcquired <- lease
 	}()
+	<-singleStarted
 	select {
 	case lease := <-singleAcquired:
 		_ = lease.Close()
@@ -291,7 +297,7 @@ func TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock(t *testing.T)
 	case err := <-singleAcquireErr:
 		_ = batchLease.Close()
 		t.Fatalf("single acquisition failed: %v", err)
-	default:
+	case <-time.After(50 * time.Millisecond):
 	}
 	if err := batchLease.Close(); err != nil { t.Fatalf("close batch lease: %v", err) }
 	select {
