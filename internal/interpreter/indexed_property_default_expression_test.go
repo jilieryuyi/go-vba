@@ -187,3 +187,44 @@ func TestIndexedPropertyAccessorRejectsDifferentArrayBounds(t *testing.T) {
 		t.Fatal("Property Let with different index array bounds was accepted")
 	}
 }
+
+
+func TestRuntimeTypeReferenceComparisonIncludesQualifiedIdentity(t *testing.T) {
+	tests := []struct {
+		name string
+		left, right *ast.TypeReference
+		want bool
+	}{
+		{
+			name: "same qualified project type",
+			left: &ast.TypeReference{Name: "Widget", ModuleName: "Controls", ProjectAliases: []string{"UIProject"}},
+			right: &ast.TypeReference{Name: "widget", ModuleName: "controls", ProjectAliases: []string{"uiproject"}},
+			want: true,
+		},
+		{
+			name: "different project alias",
+			left: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"ProjectA"}},
+			right: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"ProjectB"}},
+			want: false,
+		},
+		{
+			name: "different module qualification",
+			left: &ast.TypeReference{Name: "Widget", ModuleName: "First"},
+			right: &ast.TypeReference{Name: "Widget", ModuleName: "Second"},
+			want: false,
+		},
+		{
+			name: "different alias path length",
+			left: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"Outer", "Inner"}},
+			right: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"Outer"}},
+			want: false,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := sameTypeReference(test.left, test.right); got != test.want {
+				t.Fatalf("sameTypeReference() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
