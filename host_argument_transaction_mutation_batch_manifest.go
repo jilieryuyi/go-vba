@@ -229,6 +229,9 @@ func ReconcileHostArgumentTransactionMutationsWithManifest(ctx context.Context, 
 	existing,loadErr:=manifestStore.LoadBatchManifest(ctx,request)
 	if loadErr==nil {
 		if err:=existing.Verify(request,mutations); err!=nil { return nil,err }
+		// A previous attempt may have linked the immutable manifest but failed
+		// its directory sync. Idempotent Save completes that durability step.
+		if err:=manifestStore.SaveBatchManifest(ctx,request,existing); err!=nil { return nil,err }
 	} else if errors.Is(loadErr,ErrHostArgumentTransactionMutationBatchManifestNotFound) {
 		if err:=manifestStore.SaveBatchManifest(ctx,request,manifest); err!=nil {
 			existing,loadErr=manifestStore.LoadBatchManifest(ctx,request)
