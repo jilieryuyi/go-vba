@@ -82,3 +82,10 @@ Date: 2026-12-09
 - [x] Specify that batch-domain identity, lock order, and exclusive-lock semantics are stable across wrapper instances and Set boundaries.
 - [ ] Audit single-reference lease adapters and native Automation adapters to ensure they use the same underlying storage lock as their batch-domain capability.
 - [ ] Run cross-set tests under `go test -race` and on Windows native Automation CI.
+
+## Single-reference and batch lease lock unification
+
+- [x] Audit the Environment-backed adapter: both single-reference and batch leases acquire the same Environment `dispatchMu` exclusive lock.
+- [x] Add an interpreter integration regression proving a single lease blocks a batch lease and a batch lease blocks a single lease for the same Environment.
+- [ ] Extend the audit to proxy l-values and native Automation adapters; distinguish Environment lifecycle locking from external caller-storage synchronization.
+- [ ] Execute focused interpreter/runtime tests and race detector on functioning Linux and Windows runners.
