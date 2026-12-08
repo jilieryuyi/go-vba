@@ -38,6 +38,7 @@ const (
 	cleanupOwnerProcedureFrame = "context:procedure-frame"
 	cleanupOwnerCloneRollback = "context:clone-rollback"
 	cleanupOwnerVariant = "context:variant"
+	cleanupOwnerLValue = "context:lvalue-snapshot"
 )
 
 // trackCleanupObligation binds a retry callback to one stable dependency token.
@@ -97,6 +98,17 @@ func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() 
 		token.Complete()
 		return nil
 	}
+}
+
+func (c *EvaluationContext) trackLValueCleanup(value runtime.Variant) trackedVariantCleanup {
+	if c.cleanupDependencies == nil {
+		c.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
+	token, err := c.cleanupDependencies.Register(cleanupOwnerLValue)
+	if err != nil {
+		return trackedVariantCleanup{value: value}
+	}
+	return trackedVariantCleanup{value: value, token: token}
 }
 
 func (c *EvaluationContext) trackVariantCleanup(value runtime.Variant) trackedVariantCleanup {
@@ -528,7 +540,8 @@ func (c *EvaluationContext) Close() error {
 	c.pendingFrameCleanup = prependContextCleanupRetries(remainingFrames, c.pendingFrameCleanup)
 	result = errors.Join(result, cleanupErr)
 	if c.hasPendingCleanupBeforeLValue() ||
-		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame) > 0) {
+		(c.cleanupDependencies != nil && (c.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame) > 0 ||
+			c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0)) {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
@@ -537,9 +550,12 @@ func (c *EvaluationContext) Close() error {
 	// to one of these index graphs.
 	pendingLValues := c.pendingLValueCleanup
 	c.pendingLValueCleanup = nil
-	remainingLValues, cleanupErr := drainContextCleanupBatch(pendingLValues, func(value runtime.Variant) error {
-		if err := closeOwnedObjectReferencesSafely(value); err != nil {
+	remainingLValues, cleanupErr := drainContextCleanupBatch(pendingLValues, func(entry trackedVariantCleanup) error {
+		if err := closeOwnedObjectReferencesSafely(entry.value); err != nil {
 			return fmt.Errorf("retry persistent l-value cleanup: %w", err)
+		}
+		if entry.token != nil {
+			entry.token.Complete()
 		}
 		return nil
 	})
@@ -710,7 +726,8 @@ func (c *EvaluationContext) Close() error {
 		len(c.pendingCloneCleanup) > 0 ||
 		len(c.pendingVariantCleanup) > 0 ||
 		len(c.pendingFrameCleanup) > 0 ||
-		len(c.pendingLValueCleanup) > 0 {
+		len(c.pendingLValueCleanup) > 0 ||
+		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0) {
 		result = errors.Join(result, errors.New("cleanup obligations were registered during context teardown; call Close again"))
 	}
 	// Class_Terminate executes user code. A callback can construct a new
