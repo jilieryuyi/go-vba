@@ -812,6 +812,17 @@ func (c *EvaluationContext) externalPropertyInterfaceIdentity(
 		return "", false, nil
 	}
 
+	// All imported Type Library declarations live in the reference index.
+	// The definitions index contains only declarations promoted to runtime
+	// object types, so aliases must be resolved from the reference index too.
+	registered := make(map[string]typelib.Type, len(c.externalTypeReferencesByIdentity)+len(c.externalTypeDefinitionsByIdentity))
+	for key, definition := range c.externalTypeReferencesByIdentity {
+		registered[key] = definition
+	}
+	for key, definition := range c.externalTypeDefinitionsByIdentity {
+		registered[key] = definition
+	}
+
 	name := strings.TrimSpace(parameter.Type)
 	seen := make(map[string]struct{})
 	for {
@@ -824,7 +835,7 @@ func (c *EvaluationContext) externalPropertyInterfaceIdentity(
 
 		var matchKey string
 		var definition typelib.Type
-		for candidateKey, candidate := range c.externalTypeDefinitionsByIdentity {
+		for candidateKey, candidate := range registered {
 			if !strings.HasPrefix(candidateKey, library.Key()+"|") ||
 				!strings.EqualFold(strings.TrimSpace(candidate.Name), name) {
 				continue
@@ -851,8 +862,6 @@ func (c *EvaluationContext) externalPropertyInterfaceIdentity(
 				library = definition.BaseTypeLibrary
 			}
 		default:
-			// Non-interface declarations and intrinsic/provider-specific types
-			// remain the adapter's responsibility.
 			return "", false, nil
 		}
 	}
