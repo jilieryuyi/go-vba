@@ -52,16 +52,35 @@ func TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter(t *testing
 				Body: parseStatementsForContext("Set target = New SecondByRefPropertyChild"),
 			},
 			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "ReplaceThenFailInterfaceChild",
+				Parameters: []*ast.Parameter{{
+					Name: "target", Type: childType, Passing: ast.ByRef,
+				}},
+				Body: parseStatementsForContext("ReplaceInterfaceChild target\nMissingAfterInterfaceReplacement"),
+			},
+			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "ForwardReplaceInterfaceChild",
 				Parameters: []*ast.Parameter{{
 					Name: "target", Type: childType, Passing: ast.ByRef,
 				}},
-				Body: parseStatementsForContext("ReplaceInterfaceChild target"),
-			}
+				Body: parseStatementsForContext("ReplaceThenFailInterfaceChild target"),
+			},
 		},
 	}
 	if err := ctx.RegisterClassModules([]*ast.Module{childContract, first, second, holderModule}); err != nil {
 		t.Fatalf("register class modules: %v", err)
+	}
+	caller := &ast.Module{
+		Name: "ByRefInterfacePropertyCaller", Kind: ast.StandardModule,
+		Declarations: []*ast.ProcedureDeclaration{
+			{
+				Kind: ast.SubProcedure, Name: "RunReplacement",
+				Body: parseStatementsForContext("On Error Resume Next\nForwardReplaceInterfaceChild holder.Child\ncapturedError = Err.Number\ncontinued = 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(caller); err != nil {
+		t.Fatalf("register caller: %v", err)
 	}
 	if err := ctx.RegisterModule(helper); err != nil {
 		t.Fatalf("register helper: %v", err)
@@ -74,8 +93,10 @@ Set holder.Child = New FirstByRefPropertyChild
 		t.Fatalf("initialize property holder: %v", err)
 	}
 
-	if err := ctx.Execute(parseStatementsForContext("ForwardReplaceInterfaceChild holder.Child")); err != nil {
-		t.Fatalf("forward interface-valued Property Get ByRef through nested call: %v", err)
+	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("RunReplacement")); err != nil {
+		t.Fatalf("caller Resume Next should handle nested replacement error: %v", err)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
 	if err != nil {
@@ -89,6 +110,13 @@ Set holder.Child = New FirstByRefPropertyChild
 		t.Fatalf("read property object: %v", err)
 	}
 	if got := object.VBATypeName(); got != "SecondByRefPropertyChild" {
-		t.Fatalf("Property Set write-back retained %q, want SecondByRefPropertyChild", got)
+		t.Fatalf("Property Set write-back retained %q, want SecondByRefPropertyChild despite later nested error", got)
 	}
+	if value, err := ctx.Resolve("capturedError"); err != nil { t.Fatal(err) } else if number, numberErr := value.Int64(); numberErr != nil || number == 0 {
+		t.Fatalf("captured Err.Number = %v, %v; want non-zero nested accessor error", value, numberErr)
+	}
+	if value, err := ctx.Resolve("continued"); err != nil { t.Fatal(err) } else if number, numberErr := value.Int64(); numberErr != nil || number != 1 {
+		t.Fatalf("continued = %v, %v; want 1 after Resume Next", value, numberErr)
+	}
+	assertProcedureFrameRestored(t, ctx)
 }
