@@ -6785,3 +6785,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify imported metadata reaches the runtime request without losing identity, declaration order, Missing/default state, PropertyPutRef kind, or object identity.
 - [ ] Add full interpreter expression-to-adapter dispatch coverage for indexed external PropertyPutRef.
 - [ ] Verify nested receiver chains evaluate exactly once and retain ByRef/lvalue identity.
+
+
+## 2026-12-08 — interpreter-level indexed PropertyPutRef
+
+- [x] Execute VBA indexed Property Set against a registered external member binding.
+- [x] Verify named indices, omitted middle Optional slot, declaration-order Dispatch slots, PropertyPutRef, and object identity.
+- [ ] Verify nested receiver chains evaluate exactly once when resolving external indexed property lvalues.
+- [ ] Verify ByRef alias identity is preserved through nested external property/index chains.
