@@ -144,3 +144,77 @@ func TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff(t *testing.T) {
 		t.Fatalf("successor lease invalid after stale receipt attempt: %v", err)
 	}
 }
+
+
+type handoffDuringHighWaterRead struct {
+	store *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore
+	request HostArgumentTransactionOperationRequest
+	first HostArgumentTransactionMutationBatchRecoveryLease
+	second HostArgumentTransactionMutationBatchRecoveryLease
+	once bool
+}
+
+func (h *handoffDuringHighWaterRead) CurrentFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest) (uint64, error) {
+	epoch, err := h.store.CurrentFencingEpoch(ctx, request)
+	if err != nil { return 0, err }
+	if !h.once {
+		h.once = true
+		if err := h.first.Release(); err != nil { return 0, err }
+		h.second, err = h.store.Acquire(ctx, h.request)
+		if err != nil { return 0, err }
+	}
+	return epoch, nil
+}
+
+func TestReceiptHandoffRaceConvergesWhenNewOwnerUpgradesStaleApplyingReceipt(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "receipt-handoff-race-convergence")
+	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+
+	first, err := leaseStore.Acquire(ctx, request)
+	if err != nil { t.Fatal(err) }
+	firstToken := first.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	firstEpoch := first.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	handoff := &handoffDuringHighWaterRead{store: leaseStore, request: request, first: first}
+	guard := hostArgumentTransactionEpochGuardedReceiptStore{
+		store: receiptStore, highWater: handoff, leaseValidator: leaseStore,
+		token: firstToken, epoch: firstEpoch,
+	}
+	staleApplying := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint, Sequence: 1,
+		RecoveryFencingEpoch: firstEpoch, State: HostArgumentTransactionMutationReceiptApplying,
+	}
+	// The lease validator succeeds for owner 1. The high-water read then
+	// returns epoch 1 while simulating owner 1's release and owner 2's acquire,
+	// reproducing a handoff immediately after preflight validation.
+	if err := guard.Save(ctx, request, staleApplying); err != nil {
+		t.Fatalf("in-flight epoch-1 receipt publication: %v", err)
+	}
+	if handoff.second == nil { t.Fatal("handoff did not acquire successor lease") }
+	defer handoff.second.Release()
+	secondEpoch := handoff.second.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	if secondEpoch != 2 { t.Fatalf("successor epoch=%d; want 2", secondEpoch) }
+
+	successor := hostArgumentTransactionEpochGuardedReceiptStore{
+		store: receiptStore, highWater: leaseStore, leaseValidator: leaseStore,
+		token: handoff.second.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken(),
+		epoch: secondEpoch,
+	}
+	staleApplying.RecoveryFencingEpoch = secondEpoch
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, successor, request, staleApplying); err != nil {
+		t.Fatalf("successor could not upgrade stale Applying receipt: %v", err)
+	}
+	persisted, err := receiptStore.Load(ctx, request, 1)
+	if err != nil { t.Fatal(err) }
+	if persisted.RecoveryFencingEpoch != secondEpoch {
+		t.Fatalf("persisted receipt epoch=%d; want successor epoch %d", persisted.RecoveryFencingEpoch, secondEpoch)
+	}
+	if persisted.State != HostArgumentTransactionMutationReceiptApplying {
+		t.Fatalf("persisted receipt state=%q; want Applying", persisted.State)
+	}
+}
