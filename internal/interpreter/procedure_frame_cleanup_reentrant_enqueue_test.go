@@ -13,9 +13,10 @@ type activationCleanupEnqueueState struct {
 }
 
 type activationCleanupEnqueueObject struct {
-	ctx    *EvaluationContext
-	state  *activationCleanupEnqueueState
-	enqueue bool
+	ctx       *EvaluationContext
+	state     *activationCleanupEnqueueState
+	nextState *activationCleanupEnqueueState
+	enqueue   bool
 }
 
 func (*activationCleanupEnqueueObject) VBATypeName() string {
