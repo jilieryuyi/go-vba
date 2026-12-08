@@ -6340,3 +6340,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert each getter is called once, no callee writes are committed, and the first property remains unchanged.
 - [x] Keep the earlier single-argument failure regression with a valid two-parameter procedure signature.
 - [ ] Run focused Host Property ByRef tests and full Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-08 — Host ByRef Property Get and caller error handling
+
+- [x] Cover a later Host Property Get failure after an earlier ByRef property was captured; assert no premature write-back.
+- [x] Cover `On Error Resume Next` at the caller boundary for a Host Property Get failure during ByRef argument binding.
+- [x] Assert `Err.Number` is populated, the next statement executes, and call/execution frames are restored.
+- [ ] Execute the focused regression tests and full Go 1.23 suites once GitHub Actions runners are available.
