@@ -1204,6 +1204,8 @@ func TestAutomationDispatchReferenceWriteValidatorContainsPanic(t *testing.T) {
 
 type batchDispatchReferenceDomain struct {
 	identity any
+	order uint64
+	acquireOrder *[]uint64
 	acquires int
 	closes int
 	versionReads int
@@ -1232,8 +1234,12 @@ func (r *batchDispatchReference) ReadDispatchReferenceSnapshot() (Variant, uint6
 func (r *batchDispatchReference) DispatchReferenceWriteBatchIdentity() any {
 	return r.domain.identity
 }
+func (r *batchDispatchReference) DispatchReferenceWriteBatchOrder() uint64 {
+	return r.domain.order
+}
 func (r *batchDispatchReference) BeginDispatchReferenceWriteBatch(references []DispatchReference) (DispatchReferenceWriteBatchLease, error) {
 	r.domain.acquires++
+	if r.domain.acquireOrder != nil { *r.domain.acquireOrder = append(*r.domain.acquireOrder, r.domain.order) }
 	if r.domain.bumpRevisionOnAcquire != nil {
 		r.domain.bumpRevisionOnAcquire.revision++
 		*r.domain.bumpRevisionOnAcquire.value = Long(99)
@@ -1319,4 +1325,33 @@ func TestAutomationDispatchReferenceSetRejectsStaleBatchBeforeAnyWrite(t *testin
 	if domain.writes != 0 { t.Fatalf("writes before stale revision rejection = %d, want 0", domain.writes) }
 	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first value changed before complete revision validation: %d", got) }
 	if got, _ := secondValue.Int64(); got != 99 { t.Fatalf("intervening second value = %d, want 99", got) }
+}
+
+
+func TestAutomationDispatchReferenceSetCoordinatesMultipleBatchDomainsInStableOrder(t *testing.T) {
+	var acquired []uint64
+	late := &batchDispatchReferenceDomain{identity: "late", order: 20, acquireOrder: &acquired}
+	early := &batchDispatchReferenceDomain{identity: "early", order: 10, acquireOrder: &acquired}
+	firstValue, secondValue := Long(1), Long(2)
+	first := &batchDispatchReference{domain: late, value: &firstValue}
+	second := &batchDispatchReference{domain: early, value: &secondValue}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{11, 22} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: value}); err != nil { t.Fatal(err) }
+	}
+	if err := set.WriteBack(); err != nil { t.Fatalf("cross-domain WriteBack: %v", err) }
+	if len(acquired) != 2 || acquired[0] != 10 || acquired[1] != 20 {
+		t.Fatalf("domain acquisition order = %v, want [10 20]", acquired)
+	}
+	if late.closes != 1 || early.closes != 1 { t.Fatalf("domain lease closes = %d/%d, want 1/1", late.closes, early.closes) }
+	if late.writes != 1 || early.writes != 1 { t.Fatalf("domain writes = %d/%d, want 1/1", late.writes, early.writes) }
+	if got, _ := firstValue.Int64(); got != 11 { t.Fatalf("first value = %d, want 11", got) }
+	if got, _ := secondValue.Int64(); got != 22 { t.Fatalf("second value = %d, want 22", got) }
 }
