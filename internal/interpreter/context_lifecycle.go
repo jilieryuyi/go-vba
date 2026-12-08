@@ -285,7 +285,8 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 		len(c.pendingCloneCleanup) > 0 ||
 		len(c.pendingVariantCleanup) > 0 ||
 		len(c.pendingFrameCleanup) > 0 ||
-		len(c.pendingLValueCleanup) > 0
+		len(c.pendingLValueCleanup) > 0 ||
+		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0)
 }
 
 // Cleanup phase predicates encode the teardown dependency order. A later
