@@ -130,7 +130,7 @@ func finalizeProjectReferenceGraph(root *ProjectReferenceResolver) error {
 			continue
 		}
 		attachProjectReferenceImports(resolver.owner, view.scopes, resolver)
-		view.scopes.bindDeclaredTypes()
+		view.scopes.bindDeclaredTypesWithReferences(resolver)
 	}
 	// Phase two constructs descriptors against the complete reference graph.
 	for _, identity := range identities {
