@@ -1,3 +1,15 @@
+## Latest continuation — three-level Root/Middle/Leaf recovery
+
+- Added `TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Subtest `MiddleHandlesLeaf`: Middle catches Leaf error 725; Root later catches independent error 726.
+- Subtest `RootHandlesPropagatedLeafError`: Middle passes Leaf error 725 to Root, which resumes next past the failed Middle call.
+- Both assert Host ByRef value 11 (one mutation), exactly one Commit/no Rollback, correct per-frame Err.Number and continuation flags, and no leaked active handler state.
+- Commit: `8ce6a2f9407f0a3d43bd59197c1f9cf75d6e241d`.
+- Tests have not been executed; no CI pass is claimed.
+- Next: add a three-level unhandled-error counterpart to prove Host rollback and verify Err.Source/Description survive each unwind boundary.
+
+---
+
 ## Latest continuation — nested Resume Next and Resume label isolation
 
 - Added `TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
