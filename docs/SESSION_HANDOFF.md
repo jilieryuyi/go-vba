@@ -2538,3 +2538,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Workflow run `48126916159` for test commit `848cf15df8990b41f908167b286361f8ed1f8d81` reports both Go 1.23 jobs failed.
 - Both job records returned `steps=null` and `logs_url=null`; there is no compiler or test output to diagnose. This is not a passing verification and does not establish a source-level failure.
+
+
+## P10-11 continuation — Context recovery aggregation (2026-12-09)
+
+- Added `HostByRefContextRecoveryStats` aggregate: registered class instances, instances with pending recovery, and summed queue stats.
+- Added `EvaluationContext.HostByRefRecoveryStats()`; read-only, does not retry callbacks or alter ownership. Exported the aggregate type from `govba`.
+- Instance registry semantics matter: disposal failures leave the instance registered for subsequent `Close` retry; successful disposal unregisters it. Aggregate reflects this registry.
+- EvaluationContext is not safe for concurrent lifecycle operations; callers coordinate stats reads with execution and Close.
+- Test `TestEvaluationContextAggregatesHostByRefRecoveryQueues` covers two instances, aggregate counters, and unregister behavior.
+- Commits `b2b4aa9`, `4c8b040`, `68c8329`, `36de09b`.
+- CI run `48127787016` queued at first lookup; check its final status and logs before treating code as verified.
