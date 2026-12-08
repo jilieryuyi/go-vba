@@ -1101,13 +1101,13 @@ func TestExternalDefaultMemberCallAndIndexedAssignment(t *testing.T) {
 				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
 					DefaultMember: true, DISPID: 0, HasDISPID: true,
 					Parameters: []typelib.Parameter{
-						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "key", Type: "Long", Direction: typelib.DirectionIn},
 						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
 					}},
 				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
 					DefaultMember: true, DISPID: 0, HasDISPID: true,
 					Parameters: []typelib.Parameter{
-						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "slot", Type: "Long", Direction: typelib.DirectionIn},
 						{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
 					}},
 			},
@@ -2125,7 +2125,7 @@ func stableIndexedPropertyLibrary() *typelib.Library {
 				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
 					DefaultMember: true, DISPID: 0, HasDISPID: true,
 					Parameters: []typelib.Parameter{
-						{Name: "index", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "key", Type: "Long", Direction: typelib.DirectionIn},
 						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
 					}},
 			},
