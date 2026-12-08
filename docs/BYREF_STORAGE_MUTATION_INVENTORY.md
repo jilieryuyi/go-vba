@@ -85,3 +85,7 @@ A second-level guard now lives inside `sharedProxyRevision` itself, not only in 
 ### Host receiver identity lifetime (P10-4.3)
 
 Pointer-backed Host property identities now retain the actual Host object in `externalPointerObjectIdentityKey`, rather than storing only `reflect.Type` plus a numeric pointer address. The context-scoped revision registry can outlive individual proxy cells; retaining the receiver prevents the Go allocator from reusing an address while the old registry key remains reachable, which could otherwise merge a new object with a stale revision counter. Reconstructed cells for the same pointer still compare equal, while distinct Host objects remain distinct. Value-backed/non-comparable receivers continue to require the explicit `HostObjectIdentity` contract.
+
+### External property index value identity coverage (P10-4.4)
+
+Regression coverage now exercises the value-based identity contract used for external indexed-property arguments: cloned arrays and UDTs must produce the same identity; array lower bounds and UDT declaration identities must remain distinguishing inputs; and object values nested directly or recursively inside arrays/UDTs must disable guessed value identity. Object-valued index arguments remain deliberately unsupported for inferred alias grouping unless a future explicit object-identity contract is introduced for argument values. This is a conservative fallback: it avoids merging distinct host storage locations based on unstable or incomplete representations.
