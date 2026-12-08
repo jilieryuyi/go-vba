@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -218,5 +219,65 @@ func TestOperationCoordinatorPublishFailurePreservesCommitDecision(t *testing.T)
 	}
 	if stageCalls != 0 {
 		t.Fatalf("retry Stage calls = %d, want 0", stageCalls)
+	}
+}
+
+
+func TestOperationCoordinatorDoesNotReexecuteCommittedWALOperationAfterReopen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "coordinator-operations.wal")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "coordinator-wal-reopen")
+	coordinator, err := NewHostArgumentTransactionOperationCoordinator(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stageCalls := 0
+	publishCalls := 0
+	committed, err := coordinator.Execute(context.Background(), request,
+		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
+			stageCalls++
+			return func(context.Context) (string, error) {
+				publishCalls++
+				return "durable-coordinator-result", nil
+			}, nil
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted {
+		t.Fatalf("first execution = %+v, want Committed", committed)
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	registry, err = OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer registry.Close()
+	coordinator, err = NewHostArgumentTransactionOperationCoordinator(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicate, err := coordinator.Execute(context.Background(), request,
+		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
+			stageCalls++
+			return func(context.Context) (string, error) {
+				publishCalls++
+				return "incorrect-second-result", nil
+			}, nil
+		})
+	if !errors.Is(err, ErrHostArgumentTransactionOperationAlreadyReserved) {
+		t.Fatalf("reopened duplicate Execute error = %v, want already reserved", err)
+	}
+	if duplicate != committed {
+		t.Fatalf("reopened duplicate resolution = %+v, want original %+v", duplicate, committed)
+	}
+	if stageCalls != 1 || publishCalls != 1 {
+		t.Fatalf("calls after reopen: Stage=%d Publish=%d, want 1 each", stageCalls, publishCalls)
 	}
 }
