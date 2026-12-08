@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Clone rollback tokens
+
+- Context-owned partial-clone rollback handles now receive stable `context:clone-rollback` dependency tokens. Registration is deduplicated by cleanup-handle pointer; retries reuse the same token.
+- A token is completed and removed only after `PendingObjectReferenceCleanup.Retry()` succeeds. Failed retries remain visible to the Variant phase gate and overall teardown-obligation predicate.
+- Extended `TestEvaluationContextOwnsFailedCloneCleanupUntilClose` with token count assertions.
+- Commits: `96a7740` (Context token map), `ba5d546` (registration/retry/barrier), `8b19011` (centralized retention), `72361dc` (regression assertions), plus the final barrier fix.
+- Validation: CI has not yet established a passing result for this change. The preceding Actions run failed in both jobs and its logs remain unavailable (`BlobNotFound`); do not interpret that as a code-level diagnosis.
+
+---
+
 ## 2026-12-09 continuation — Procedure frame cleanup tokens
 
 - Added the distinct owner `context:procedure-frame` and routed retained procedure activation cleanup through `closeTrackedEnvironmentAs`. A frame keeps the same token across failed/panicking Close retries; successful close completes the token.
