@@ -1573,6 +1573,9 @@ func TestProjectAnalysisResolvesQualifiedTypeInsteadOfSameNamedLocalType(t *test
 		Name: "Main", Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
 			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "Point"},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "RemotePoint", Type: &ast.TypeReference{Name: "Point", ProjectAliases: []string{"LibAlias"}}},
+			}},
 		},
 	}, "Main.bas")
 	if err != nil {
@@ -1599,5 +1602,20 @@ func TestProjectAnalysisResolvesQualifiedTypeInsteadOfSameNamedLocalType(t *test
 	}
 	if qualified.ProjectIdentity != library.Identity() || qualified.ModuleName != "API" {
 		t.Fatalf("qualified Point = %#v, want Library.API.Point identity", qualified)
+	}
+
+	moduleScope, ok := analysis.Scopes.ModuleScope("Main")
+	if !ok {
+		t.Fatal("consumer module scope missing")
+	}
+	remote, ok := moduleScope.LookupLocal("RemotePoint")
+	if !ok {
+		t.Fatal("qualified declaration symbol RemotePoint missing")
+	}
+	if remote.DeclaredType == nil ||
+		remote.DeclaredType.ProjectIdentity != library.Identity() ||
+		remote.DeclaredType.ModuleName != "API" ||
+		remote.DeclaredType.Name != "Point" {
+		t.Fatalf("qualified declaration lost referenced type identity: %#v", remote.DeclaredType)
 	}
 }
