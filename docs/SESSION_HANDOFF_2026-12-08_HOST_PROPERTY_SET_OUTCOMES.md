@@ -8,6 +8,8 @@ Date: 2026-12-08
 - Integrated these interfaces into ordinary and indexed Host l-value Set assignments.
 - Post-publication errors now retain the committed-assignment marker.
 - Added direct tests for both setter forms.
+- Added regression tests rejecting the contradictory `(committed=false, err=nil)` result for ordinary and indexed Set writers; the error must not carry the committed-assignment marker.
+- Test commit: `62274e7d4db69cc504af4fdee091212b7f633d37`.
 
 Commits:
 - Runtime: `a62f68ac2ebfbdac15f566f5212cd90a37807c54`
@@ -20,7 +22,7 @@ Commits:
 ## Next steps
 
 1. Extend outcome-aware semantics to named-indexed and default-member Set APIs where the existing runtime supports those paths.
-2. Add integration tests through parsed VBA statements, not only direct l-value invocation.
+2. Add parsed-VBA integration coverage for ordinary and indexed Set, including `On Error Resume Next` and transactional ByRef compensation.
 3. Audit cleanup-error aggregation and object-reference ownership when Set publishes an object then reports an error.
 4. Investigate why Actions jobs fail before exposing steps/logs; run tests in a working Go 1.23 environment.
 
