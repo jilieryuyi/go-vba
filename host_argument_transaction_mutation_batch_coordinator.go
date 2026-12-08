@@ -50,6 +50,9 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 	if _, ok := leaseStore.(HostArgumentTransactionMutationRecoveryLeaseValidator); !ok {
 		return nil, fmt.Errorf("%w: lease store must validate active recovery lease ownership", ErrInvalidHostArgumentTransaction)
 	}
+	if _, ok := registry.(HostArgumentTransactionFencedOperationRegistry); !ok {
+		return nil, fmt.Errorf("%w: lease-backed recovery requires an operation registry with atomic fencing-epoch transitions", ErrInvalidHostArgumentTransaction)
+	}
 	if _, ok := adapter.(HostArgumentTransactionFencedMutationAdapter); !ok {
 		return nil, fmt.Errorf("%w: lease-backed recovery requires a Host-enforced fenced mutation adapter", ErrInvalidHostArgumentTransaction)
 	}
@@ -165,14 +168,15 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDe
 		tokenProvider, tokenOK := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider)
 		validator, validatorOK := c.leaseStore.(HostArgumentTransactionMutationRecoveryLeaseValidator)
 		highWater, highWaterOK := c.leaseStore.(HostArgumentTransactionMutationFencingEpochHighWaterMark)
-		if !epochOK || !tokenOK || !validatorOK || !highWaterOK || epochProvider.FencingEpoch() == 0 || tokenProvider.OwnershipToken() == "" {
+		fencedRegistry, registryOK := c.registry.(HostArgumentTransactionFencedOperationRegistry)
+		if !epochOK || !tokenOK || !validatorOK || !highWaterOK || !registryOK || epochProvider.FencingEpoch() == 0 || tokenProvider.OwnershipToken() == "" {
 			decisionErr = fmt.Errorf("%w: commit decision lease lacks verifiable fencing ownership", ErrInvalidHostArgumentTransaction)
 		} else {
-			resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, validator, highWater, tokenProvider.OwnershipToken(), epochProvider.FencingEpoch())
+			resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, validator, highWater, fencedRegistry, tokenProvider.OwnershipToken(), epochProvider.FencingEpoch())
 			audit.RecoveryFencingEpoch = epochProvider.FencingEpoch()
 		}
 	} else {
-		resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, nil, nil, "", 0)
+		resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, nil, nil, nil, "", 0)
 	}
 	if lease != nil { decisionErr = errors.Join(decisionErr, lease.Release()) }
 	return resolution, audit, decisionErr
@@ -183,6 +187,7 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recordCommitDe
 	request HostArgumentTransactionOperationRequest,
 	leaseValidator HostArgumentTransactionMutationRecoveryLeaseValidator,
 	highWater HostArgumentTransactionMutationFencingEpochHighWaterMark,
+	fencedRegistry HostArgumentTransactionFencedOperationRegistry,
 	leaseToken string,
 	leaseEpoch uint64,
 ) (HostArgumentTransactionResolution, HostArgumentTransactionMutationBatchAudit, error) {
@@ -222,10 +227,19 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recordCommitDe
 		if err != nil { return audit.Resolution, audit, err }
 		if currentEpoch != leaseEpoch { return audit.Resolution, audit, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	}
-	decided, err := c.registry.CompareAndTransition(
-		request.DomainIdentity, request.OperationID, request.Fingerprint,
-		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "",
-	)
+	var decided HostArgumentTransactionResolution
+	var err error
+	if fencedRegistry != nil {
+		decided, err = fencedRegistry.CompareAndTransitionWithFencingEpoch(
+			request.DomainIdentity, request.OperationID, request.Fingerprint,
+			HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "", leaseEpoch,
+		)
+	} else {
+		decided, err = c.registry.CompareAndTransition(
+			request.DomainIdentity, request.OperationID, request.Fingerprint,
+			HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "",
+		)
+	}
 	if err != nil {
 		// Another recovery worker may have won the same Prepared ->
 		// CommitDecided CAS after our audit. Resolve that race from fresh
