@@ -72,3 +72,7 @@ The run for the Variant/LValue regression-test commit failed in both jobs. The r
 Added a runtime-backed regression for the actual PendingObjectReferenceCleanup.Retry() path. The initial partial clone fails and its rollback Release fails, causing EvaluationContext.cloneOwnedObjectReferences to retain the runtime retry handle. During the later context Close, retrying that handle performs the next Release attempt; that Release callback registers a Host lease cleanup. The Clone phase must stop immediately, return ErrHostCleanupPending, and leave the context retryable. A subsequent Close drains the lease and completes teardown.
 
 The fixture is shared with the existing environment partial-clone tests. Its new optional context hook is nil for those existing tests, so their prior standalone cleanup behavior is unchanged.
+
+### CI status for Clone retry regression
+
+The fixture update commit was checked by run 17465 and the Clone retry regression commit by run 17466. Both runs failed in both Linux and Windows jobs. Their job APIs returned null step details and no downloadable logs. Run 17465 lasted about five seconds and run 17466 about four seconds. The root cause remains unknown; no Go test result can be inferred.
