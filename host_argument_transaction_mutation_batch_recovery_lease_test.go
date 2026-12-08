@@ -22,6 +22,8 @@ func TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner(t *testing.T) {
 	if err := first.Release(); err != nil { t.Fatal(err) }
 	second, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatalf("acquire after release: %v", err) }
+	if firstEpoch, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider); !ok || firstEpoch.FencingEpoch() != 1 { t.Fatalf("first fencing epoch provider=%v epoch=%d; want 1", ok, firstEpoch.FencingEpoch()) }
+	if secondEpoch, ok := second.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider); !ok || secondEpoch.FencingEpoch() != 2 { t.Fatalf("second fencing epoch provider=%v epoch=%d; want 2", ok, secondEpoch.FencingEpoch()) }
 	if err := second.Release(); err != nil { t.Fatal(err) }
 }
 
@@ -112,10 +114,39 @@ func TestMutationBatchRecoveryCoordinatorUsesLeaseStore(t *testing.T) {
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(registry, manifestStore, receiptStore, adapter, leaseStore)
 	if err != nil { t.Fatal(err) }
 	if _, _, err := coordinator.RecoverPreparedBatch(context.Background(), request, []HostArgumentTransactionMutation{mutation}); err != nil { t.Fatal(err) }
-	if len(adapter.leaseTokens) != 1 || adapter.leaseTokens[0] == "" {
-		t.Fatalf("Host adapter lease tokens=%v; want one non-empty token", adapter.leaseTokens)
+	if len(adapter.leaseEpochs) != 1 || adapter.leaseEpochs[0] != 1 {
+		t.Fatalf("Host adapter fencing epochs=%v; want [1]", adapter.leaseEpochs)
 	}
 	if _, err := os.Stat(leaseStore.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("coordinator did not release operation lease: %v", err)
 	}
+}
+
+func TestFileMutationBatchRecoveryFencingEpochSurvivesVerifiedStaleCleanup(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "epoch-survives-stale-cleanup")
+	first, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	firstEpoch := first.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	// Simulate process death: intentionally do not release the first lease.
+	if firstEpoch != 1 { t.Fatalf("first epoch=%d; want 1", firstEpoch) }
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "test verified former owner stopped"); err != nil { t.Fatal(err) }
+	second, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	secondEpoch := second.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	if secondEpoch != 2 { t.Fatalf("second epoch=%d; stale cleanup must not reset epoch 1", secondEpoch) }
+	if err := second.Release(); err != nil { t.Fatal(err) }
+}
+
+func TestFileMutationBatchRecoveryFencingEpochRejectsCorruptCounter(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "epoch-corrupt-counter")
+	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
+	if err := os.WriteFile(path, []byte("bad"), 0600); err != nil { t.Fatal(err) }
+	if _, err := store.Acquire(context.Background(), request); err == nil { t.Fatal("Acquire accepted corrupt fencing epoch counter") }
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) { t.Fatalf("failed epoch allocation left lease marker: %v", err) }
 }
