@@ -213,3 +213,101 @@ func TestPropertyLetNestedForwardingPreservesDuplicateByRefAliasOnResumeNext(t *
 		t.Fatal("caller Resume Next handler state leaked after duplicate-alias Property Let failure")
 	}
 }
+
+
+// Property Set's implicit assigned-object parameter is ByVal in this
+// signature. Duplicate indexed ByRef arguments must still alias through a
+// nested call, while the assigned object remains isolated from that alias
+// forwarding and the caller's Resume Next handles the raised error.
+func TestPropertySetNestedDuplicateByRefIndicesResumeNextKeepsAssignedObjectIsolated(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	forwarders := &ast.Module{
+		Name: "DuplicatePropertySetForwarders",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateDuplicateSetIndicesThenFail", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: longType, Passing: ast.ByRef},
+				{Name: "second", Type: longType, Passing: ast.ByRef},
+			}, nil,
+				"first = first + 1\n"+
+					"second = second + 10\n"+
+					"Err.Raise 784, \"property.set.duplicate.alias\", \"Duplicate alias Property Set failed\""),
+		},
+	}
+	if err := ctx.RegisterModule(forwarders); err != nil {
+		t.Fatalf("register duplicate-alias Property Set forwarder: %v", err)
+	}
+	class := &ast.Module{
+		Name: "DuplicatePropertySetHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("MutateDuplicateSetIndicesThenFail first, second"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(class); err != nil {
+		t.Fatalf("register Property Set class: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New DuplicatePropertySetHolder"))
+	if err != nil {
+		t.Fatalf("create Property Set holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sharedIndex", runtime.Long(5)); err != nil {
+		t.Fatal(err)
+	}
+	sourceObject := &testHostObject{}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(sourceObject)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n"+
+			"Set holder.Child(sharedIndex, sharedIndex) = sourceObject\n"+
+			"capturedError = Err.Number\n"+
+			"sharedIndex = sharedIndex + 100",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle duplicate-alias Property Set error: %v", err)
+	}
+	shared, err := ctx.Evaluate(parseExpressionForContext("sharedIndex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := shared.Int64(); valueErr != nil || got != 116 {
+		t.Fatalf("sharedIndex = %v (%v), want 116 after both indexed ByRef aliases and caller continuation", shared, valueErr)
+	}
+	captured, err := ctx.Evaluate(parseExpressionForContext("capturedError"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := captured.Int64(); valueErr != nil || got != 784 {
+		t.Fatalf("capturedError = %v (%v), want 784", captured, valueErr)
+	}
+	assigned, err := ctx.Evaluate(parseExpressionForContext("sourceObject"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, valueErr := assigned.Object()
+	if valueErr != nil || actual != sourceObject {
+		t.Fatalf("sourceObject identity = %v (%v), want original object %p; implicit Property Set value is ByVal", actual, valueErr, sourceObject)
+	}
+	assertErrMetadata(t, ctx, 784, "Duplicate alias Property Set failed", "property.set.duplicate.alias")
+	assertProcedureFrameRestored(t, ctx)
+	if ctx.handlerActive || ctx.resumeState.handlerActive {
+		t.Fatal("caller Resume Next handler state leaked after duplicate-alias Property Set failure")
+	}
+}
