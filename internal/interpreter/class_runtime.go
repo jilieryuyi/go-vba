@@ -83,6 +83,7 @@ const (
 	HostByRefCompensationFailureNone HostByRefCompensationFailureKind = ""
 	HostByRefCompensationFailureWriteError HostByRefCompensationFailureKind = "write_error"
 	HostByRefCompensationFailurePanic HostByRefCompensationFailureKind = "panic"
+	HostByRefCompensationFailureReleaseError HostByRefCompensationFailureKind = "release_error"
 )
 
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
@@ -108,6 +109,8 @@ type hostByRefRecovery struct {
 	lastError string
 	attempts uint64
 	failureKind HostByRefCompensationFailureKind
+	recoveryLeaseRelease func() error
+	restoreCompleted bool
 }
 
 var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
@@ -251,16 +254,31 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 		o.byRefRecoveryMu.Lock()
 		item.attempts++
 		o.byRefRecoveryMu.Unlock()
-		if err := item.reference.Write(item.original.Clone()); err != nil {
-			o.byRefRecoveryMu.Lock()
-			item.status = HostByRefCompensationFailed
-			item.lastError = err.Error()
-			item.failureKind = HostByRefCompensationFailureWriteError
-			o.byRefRecoveryMu.Unlock()
-			failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
-		} else {
-			completed[item] = true
+		if !item.restoreCompleted {
+			if err := item.reference.Write(item.original.Clone()); err != nil {
+				o.byRefRecoveryMu.Lock()
+				item.status = HostByRefCompensationFailed
+				item.lastError = err.Error()
+				item.failureKind = HostByRefCompensationFailureWriteError
+				o.byRefRecoveryMu.Unlock()
+				failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
+				continue
+			}
+			item.restoreCompleted = true
 		}
+		if item.recoveryLeaseRelease != nil {
+			if err := releaseHostByRefRecoveryLease(item.recoveryLeaseRelease); err != nil {
+				o.byRefRecoveryMu.Lock()
+				item.status = HostByRefCompensationFailed
+				item.lastError = err.Error()
+				item.failureKind = HostByRefCompensationFailureReleaseError
+				o.byRefRecoveryMu.Unlock()
+				failures = append(failures, fmt.Errorf("release ByRef recovery lease for argument %d: %w", item.argumentIndex, err))
+				continue
+			}
+			item.recoveryLeaseRelease = nil
+		}
+		completed[item] = true
 	}
 
 	o.byRefRecoveryMu.Lock()
@@ -278,6 +296,16 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	o.pendingByRefRecovery = remaining
 	o.byRefRecoveryMu.Unlock()
 	return errors.Join(failures...)
+}
+
+func releaseHostByRefRecoveryLease(release func() error) (err error) {
+	if release == nil { return nil }
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("Host ByRef recovery lease release panicked: %v", recovered)
+		}
+	}()
+	return release()
 }
 
 func containsHostByRefRecovery(items []*hostByRefRecovery, target *hostByRefRecovery) bool {
@@ -2449,14 +2477,25 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				target := stagedWrites[j]
 				if restoreErr := target.reference.Write(target.original.Clone()); restoreErr != nil {
 					rollbackErrors = append(rollbackErrors, fmt.Errorf("rollback ByRef argument %d: %w", target.inputIndex+1, restoreErr))
-					pending = append(pending, &hostByRefRecovery{
+					item := &hostByRefRecovery{
 						argumentIndex: target.inputIndex+1,
 						reference: target.reference,
 						original: target.original.Clone(),
 						lastError: restoreErr.Error(),
 						attempts: 1,
 						failureKind: HostByRefCompensationFailureWriteError,
-					})
+					}
+					if recoveryLease, ok := target.reference.(runtime.ArgumentReferenceRecoveryLease); ok {
+						release, leaseErr := recoveryLease.AcquireArgumentRecoveryLease()
+						if leaseErr != nil {
+							rollbackErrors = append(rollbackErrors, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", target.inputIndex+1, leaseErr))
+						} else if release == nil {
+							rollbackErrors = append(rollbackErrors, fmt.Errorf("acquire ByRef recovery lease for argument %d: adapter returned nil release function", target.inputIndex+1))
+						} else {
+							item.recoveryLeaseRelease = release
+						}
+					}
+					pending = append(pending, item)
 				}
 			}
 			if len(pending) > 0 {
