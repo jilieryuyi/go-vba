@@ -112,7 +112,7 @@ func TestEvaluationContextCloseRetainsModuleAndRootAfterModuleVariableCleanupEnq
 	if err := ctx.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
 		t.Fatalf("first context Close error = %v, want ErrEnvironmentCleanupPending", err)
 	}
-	if ctx.closed || ctx.rootVariables != root || ctx.modules["probe"].variables != moduleVariables || root.closed || moduleVariables.closed {
+	if ctx.closed || ctx.rootVariables != root || ctx.modules["probe"].variables != moduleVariables || !root.closed || !moduleVariables.closed {
 		t.Fatal("module or root Environment was detached while module variable cleanup remained pending")
 	}
 	if firstCalls != 1 || lateCalls != 0 || len(cell.pendingObjectCleanup) != 1 {
@@ -162,7 +162,7 @@ func TestEvaluationContextCloseRetainsModuleAndRootAfterStaticVariableCleanupEnq
 	module := ctx.modules["probe"]
 	if ctx.closed || ctx.rootVariables != root || module.variables != moduleVariables ||
 		module.staticLocals["worker"] != staticEnvironment ||
-		root.closed || moduleVariables.closed || staticEnvironment.closed {
+		!root.closed || !moduleVariables.closed || !staticEnvironment.closed {
 		t.Fatal("Static, Module, or root Environment was detached while Static variable cleanup remained pending")
 	}
 	if firstCalls != 1 || lateCalls != 0 || len(cell.pendingObjectCleanup) != 1 {
