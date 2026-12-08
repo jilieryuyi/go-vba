@@ -4752,6 +4752,67 @@ func TestHostProcedureInvocationFingerprintBindsMetadataAndTargetLocations(t *te
 }
 
 
+func TestHostProcedureInvocationFingerprintBindsEveryExecutionNamespace(t *testing.T) {
+	locations := []runtime.HostArgumentTransactionLocation{
+		{Identity: "cell-A1", Handle: "opaque-A1"},
+	}
+	base := fingerprintHostArgumentInvocation(
+		"coordinator-A", "workbook-A", "vba-procedure-call",
+		"module-A", "procedure-A", locations, []byte("canonical-request"),
+	)
+	if base == "" {
+		t.Fatal("base fingerprint is empty")
+	}
+	cases := []struct {
+		name string
+		got  string
+	}{
+		{
+			name: "coordinator",
+			got: fingerprintHostArgumentInvocation(
+				"coordinator-B", "workbook-A", "vba-procedure-call",
+				"module-A", "procedure-A", locations, []byte("canonical-request"),
+			),
+		},
+		{
+			name: "domain",
+			got: fingerprintHostArgumentInvocation(
+				"coordinator-A", "workbook-B", "vba-procedure-call",
+				"module-A", "procedure-A", locations, []byte("canonical-request"),
+			),
+		},
+		{
+			name: "operation kind",
+			got: fingerprintHostArgumentInvocation(
+				"coordinator-A", "workbook-A", "different-operation",
+				"module-A", "procedure-A", locations, []byte("canonical-request"),
+			),
+		},
+		{
+			name: "module",
+			got: fingerprintHostArgumentInvocation(
+				"coordinator-A", "workbook-A", "vba-procedure-call",
+				"module-B", "procedure-A", locations, []byte("canonical-request"),
+			),
+		},
+		{
+			name: "procedure",
+			got: fingerprintHostArgumentInvocation(
+				"coordinator-A", "workbook-A", "vba-procedure-call",
+				"module-A", "procedure-B", locations, []byte("canonical-request"),
+			),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.got == "" || tc.got == base {
+				t.Fatalf("changing %s did not change the invocation fingerprint: %q", tc.name, tc.got)
+			}
+		})
+	}
+}
+
+
 
 func TestHostProcedureArrayStagePanicAfterPartialMutationRollsBackValueAndMetadataBuffers(t *testing.T) {
 	const moduleName = "HostArrayStagePanicPartialMutation"
