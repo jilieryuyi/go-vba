@@ -17506,7 +17506,7 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a shared EvaluationContext guard preventing nested ResetModuleStaticLocals / ResetAllModuleStaticLocals calls from Host Release callbacks during registry mutation.
 - Nested calls return `ErrModuleStaticResetInProgress`; the outer reset proceeds, and a deferred release clears the guard.
 - Regression test: `TestModuleStaticResetRejectsReentrantResetFromReleaseCallback`.
-- Runtime commit: `30bb8650c9ced8987a9ecf9776f18b68b8f91122`; tests: `fe47da3bdd05dd29874ddf88ff70d429d972695e`.
+- Runtime commit: `30bb8650c9ced8987a9ecf9776f18b68b8f91122`; tests: `b73f9b0939625c535b5b3abb7c27f8d5b795ff78`.
 - Handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_RESET_REENTRANCY.md`.
 - No local Go compilation, tests, or gofmt were performed; CI validation pending.
 
