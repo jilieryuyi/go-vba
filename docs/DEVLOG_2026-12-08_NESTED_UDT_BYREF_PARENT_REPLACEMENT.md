@@ -25,3 +25,12 @@ Actions run #16925 for the scalar regression failed both Go 1.23 jobs with `step
 1. Obtain an Actions run with actual job steps/logs; do not interpret metadata-only failures as test failures or passes.
 2. Extend parent replacement coverage through a VBA procedure activation and verify that cleanup after return does not invalidate the caller's storage path.
 3. Resume the combined WAL/manifest/receipt recovery work after executable validation is available.
+
+
+## Procedure activation forwarding
+
+Added `TestHostDefaultMemberNestedUDTByRefTracksParentReplacementThroughProcedure`. The caller passes `root.Child.Count` ByRef to a VBA procedure; the procedure forwards the parameter to the Host default member. During Host dispatch, the Host replaces `root.Child` and writes through the received reference. The expected result is that the new Child's Count becomes 101 and the Host result (102) is assigned to the caller's result variable.
+
+This extends the parent-storage-path regression across an additional procedure activation boundary. It remains a committed test, not a validated behavior claim, until the Go test suite runs.
+
+Commit: `417e97a56304651f7ea18410b6c4e69008eaa29a`.
