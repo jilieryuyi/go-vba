@@ -1672,8 +1672,19 @@ func TestQualifiedUDTFieldsRetainReferencedTypeIdentity(t *testing.T) {
 		}
 	}
 	arrayField := descriptor.Fields[1]
-	if arrayField.Array == nil || arrayField.Array.Element.ProjectIdentity != library.Identity() {
-		t.Fatalf("array field descriptor lost external element identity: %#v", arrayField.Array)
+	if arrayField.Array == nil {
+		t.Fatal("qualified dynamic array field lost its array descriptor")
+	}
+	if !arrayField.TypeResolved || arrayField.StorageKind != UDTFieldStorageDynamicArray || !arrayField.Array.Dynamic {
+		t.Fatalf("qualified dynamic array field has inconsistent resolution/storage metadata: %#v", arrayField)
+	}
+	for label, element := range map[string]ResolvedType{
+		"field": arrayField.Type,
+		"array": arrayField.Array.Element,
+	} {
+		if element.ProjectIdentity != library.Identity() || element.ModuleName != "API" || element.Name != "Point" || element.Kind != UserDefinedType {
+			t.Errorf("%s element lost canonical imported type identity: %#v", label, element)
+		}
 	}
 	// The consumer's registry also indexes imported declarations. Their
 	// qualified fields must be resolved in the imported project's own alias
