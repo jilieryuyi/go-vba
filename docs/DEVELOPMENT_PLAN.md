@@ -1,3 +1,11 @@
+## 2026-12-08 — Nested forwarding matrix update
+
+- [x] Property Let nested Optional ByRef default forwarding.
+- [x] Property Get nested Optional ByRef default forwarding.
+- [x] Property Set nested Optional ByRef default forwarding.
+- [ ] Verify default-expression declaration scope and side-effect ordering.
+- [ ] Extend nested forwarding error-path cleanup/write-back coverage.
+
 ## 2026-12-08 — Nested ByRef forwarding
 
 - [x] Add Property Let nested forwarding test for omitted default versus supplied caller variable.
