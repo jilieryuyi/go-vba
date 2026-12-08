@@ -1958,3 +1958,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions run #16880 (ID `48093094704`) for production commit `73ceed8aef620be9a8fef979004629bb81f6e2fe` failed both Go 1.23 and Windows native Automation jobs.
 - Both jobs again returned `steps=null` and `logs_url=null`; there is no diagnostic output and no confirmation that compilation or tests started.
 - Do not infer a source-level failure or claim validation passed. Local validation remains unavailable.
+
+
+## P10-8 continuation — Enum identity and unresolved UDT array safety (2026-12-08)
+
+- Added a regression proving explicit `LibAlias.API.Mode` resolves to the referenced Public Enum even when the consumer declares a same-named Private Enum; unqualified `Mode` continues to resolve locally.
+- The test verifies the imported Enum's canonical project/module/name identity and the TypeRegistry symbol's owner identity.
+- Found and fixed a separate UDT-array metadata bug: after a qualified element lookup failed, successful rank/bounds validation incorrectly set `TypeResolved=true` and effectively replaced the unresolved type with Variant. Shape validation and type resolution are now independent; unresolved element metadata remains unresolved while the array shape/storage kind is retained.
+- Added a negative test for an unknown project alias on a dynamic UDT array.
+- Commits: `6a0d7d2`, `8957870`, `a831cb0`; devlog `9f93e3cb8922000c4f1531b4873e35e1e4e5c9a2`.
+- No local Go toolchain validation was performed; do not claim formatting, compilation, or tests passed.
