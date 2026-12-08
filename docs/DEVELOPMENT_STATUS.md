@@ -17399,3 +17399,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `internal/interpreter/host_argument_lease_context_close_retry_test.go`. It verifies a transient Host lease release failure is reported after successful ByRef write-back, retained by EvaluationContext, retried during `Close`, and ultimately discharged.
 - Code/test commit: `d61debe89bdf5886413398b4499b97173d76ee89`.
 - This is a regression test only; it has not been compiled or executed in this session.
+
+- Latest CI for lease-retry test commit `d61debe89bdf5886413398b4499b97173d76ee89`: Actions run #16180 (`48026820506`) completed as failure; both Windows and Go 1.23 jobs returned zero steps and no logs. The test remains unverified; do not interpret this as a source-level test failure or a pass.
+- Updated task checklist after this continuation: 1790 completed / 2875 total = 62.26%. This remains a bookkeeping ratio, not a language compatibility score.
