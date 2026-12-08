@@ -17493,3 +17493,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Handoff: `docs/SESSION_HANDOFF_2026-12-08_MODULE_STATIC_ALIAS_RESET.md`.
 - No local Go compilation, tests, or gofmt were performed; CI validation remains pending.
 
+## 2026-12-08 continuation — cross-module Static alias reset
+
+- Per-module Static reset now removes every registered module alias to an Environment after successful cleanup. A failed cleanup retains all aliases so the environment can be retried through another module.
+- Added regression tests covering cross-module shared Environment cleanup and retry through a different module alias.
+- Runtime commit: `f12c4776a3633451fa34cce3983caf15b7b6c2a3`; tests: `c7ea0f0978746d244a7617b94063901016eacf2b`.
+- Handoff: `docs/SESSION_HANDOFF_2026-12-08_CROSS_MODULE_STATIC_ALIAS_RESET.md`.
+- No local Go compilation, tests, or gofmt were performed; CI validation pending.
+
