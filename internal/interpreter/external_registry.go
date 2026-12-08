@@ -1078,16 +1078,33 @@ func externalPropertySetterIndexArguments(
 }
 
 func externalPropertyValueParameter(bound *semantic.BoundExternalMember) (string, error) {
+	if bound == nil {
+		return "", fmt.Errorf("%w: property setter signature is unavailable", ErrUnsupportedArgument)
+	}
+	if bound.Member.Kind != typelib.MemberProperty ||
+		(bound.Member.InvokeKind != typelib.InvokePropertyPut &&
+			bound.Member.InvokeKind != typelib.InvokePropertyPutRef) {
+		return "", fmt.Errorf("%w: %s.%s is not a Property Let/Set accessor",
+			ErrUnsupportedArgument, bound.TypeName, bound.Member.Name)
+	}
 	for i := len(bound.Member.Parameters) - 1; i >= 0; i-- {
 		parameter := bound.Member.Parameters[i]
-		if !parameter.IsLCID && !parameter.IsRetval {
-			if parameter.IsParamArray {
-				return "", fmt.Errorf("%w: Property Put/PutRef %s.%s cannot use its final ParamArray parameter %s as the assigned value slot", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
-			}
-			return parameter.Name, nil
+		if parameter.IsLCID || parameter.IsRetval {
+			continue
 		}
+		if parameter.IsParamArray {
+			return "", fmt.Errorf("%w: Property Put/PutRef %s.%s cannot use its final ParamArray parameter %s as the assigned value slot", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
+		}
+		if parameter.Optional || parameter.HasDefault {
+			return "", fmt.Errorf("%w: Property Put/PutRef %s.%s assigned value parameter %s cannot be Optional or have a default", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
+		}
+		if parameter.Direction == typelib.DirectionOut {
+			return "", fmt.Errorf("%w: Property Put/PutRef %s.%s assigned value parameter %s cannot be output-only", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
+		}
+		return parameter.Name, nil
 	}
-	return "", fmt.Errorf("external property assignment: %s.%s has no value parameter", bound.TypeName, bound.Member.Name)
+	return "", fmt.Errorf("%w: Property Put/PutRef %s.%s has no value parameter",
+		ErrUnsupportedArgument, bound.TypeName, bound.Member.Name)
 }
 
 func (c *EvaluationContext) tryAssignRegisteredExternalExpression(
