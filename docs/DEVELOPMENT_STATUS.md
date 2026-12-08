@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Explicit identity for non-comparable Host objects
+
+- Added optional `runtime.HostObjectIdentity` contract. Implementations return a non-empty identifier stable for an object lifetime and unique across distinct live objects.
+- Extended external property/member storage identity to use that contract when the Go receiver type is not comparable. Comparable receivers retain their existing direct identity behavior; non-comparable receivers without the contract retain safe per-proxy fallback.
+- Added tests for explicit non-comparable identity and exercised it through `hostMemberCell`.
+- Runtime contract commit: `a901b61e`; identity integration commit: `ebfb6b10`; helper tests: `fb1be24c`; l-value test: `07235d92`.
+- Go formatting, compilation, and tests remain unverified because no usable Go runner output is available.
+
+---
+
 ## 2026-12-08 continuation — Host member storage identity
 
 - Extended the existing comparable receiver/member/index identity mechanism to generic Host member and indexed-member l-value proxies, in addition to registered Automation properties.
