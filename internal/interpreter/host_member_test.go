@@ -4758,3 +4758,109 @@ func TestNestedHostReceiverExternalIndexedPropertyByRefAliasesShareStorage(t *te
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+type objectByRefDefaultMemberHost struct {
+	*defaultMemberLValueHost
+	replacement runtime.Object
+}
+
+func (host *objectByRefDefaultMemberHost) InvokeDefaultWithArgumentReferences(arguments []runtime.NamedArgument) (runtime.Variant, error) {
+	host.getCalls++
+	host.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	for _, argument := range arguments {
+		if argument.Reference == nil {
+			continue
+		}
+		if err := argument.Reference.Write(runtime.ObjectValue(host.replacement)); err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	return host.value.Clone(), nil
+}
+
+func TestHostDefaultMemberInvocationForwardsClassIndexedPropertySetByRefReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object"}
+	sourceModule := &ast.Module{
+		Name: "IndexedByRefObjectPropertySource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "stored", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType, Body: parseStatementsForContext("Set Item = stored"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set stored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceModule); err != nil {
+		t.Fatalf("register indexed object property class: %v", err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefObjectPropertySource"))
+	if err != nil {
+		t.Fatalf("create indexed object property: %v", err)
+	}
+	if err := ctx.DeclareVariable("source", source); err != nil {
+		t.Fatal(err)
+	}
+	initial := &testHostObject{}
+	if err := ctx.DeclareVariable("initial", runtime.ObjectValue(initial)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set source.Item(2) = initial")); err != nil {
+		t.Fatalf("initialize indexed object Property Set: %v", err)
+	}
+
+	replacement := &testHostObject{}
+	host := &objectByRefDefaultMemberHost{
+		defaultMemberLValueHost: &defaultMemberLValueHost{value: runtime.Long(95)},
+		replacement: replacement,
+	}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("result = obj(source.Item(2))")); err != nil {
+		t.Fatalf("pass indexed class Property Set target ByRef: %v", err)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("default member did not receive indexed Property Set reference: %#v", host.namedIndices)
+	}
+
+	got, err := ctx.Evaluate(parseExpressionForContext("source.Item(2)"))
+	if err != nil {
+		t.Fatalf("read indexed object property after ByRef Set: %v", err)
+	}
+	gotObject, err := got.Object()
+	if err != nil {
+		t.Fatalf("read object stored by indexed Property Set: %v", err)
+	}
+	if gotObject != replacement {
+		t.Fatalf("indexed Property Set object = %p, want replacement %p", gotObject, replacement)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, err := result.Int64(); err != nil || number != 95 {
+		t.Fatalf("default invocation result = %v (%v), want 95", result, err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil {
+		t.Fatalf("close Host result: %v", err)
+	}
+}
