@@ -192,3 +192,41 @@ func TestExternalPropertyInterfaceIdentityRejectsAliasCycles(t *testing.T) {
 		t.Fatalf("alias cycle error = %v, want ErrInvalidInterfaceImplementation", err)
 	}
 }
+
+func TestExternalPropertyInterfaceIdentityFollowsQualifiedCrossLibraryAlias(t *testing.T) {
+	sourceLibrary := typelib.Identity{GUID: "{PROPERTY-SET-ALIAS-SOURCE}", Version: "1.0", LCID: "0"}
+	targetLibrary := typelib.Identity{GUID: "{PROPERTY-SET-ALIAS-TARGET}", Version: "2.0", LCID: "0"}
+	alias := typelib.Type{
+		Name: "ExternalChild", Kind: typelib.KindAlias, BaseType: "IChild",
+		BaseTypeLibrary: &targetLibrary,
+	}
+	iface := typelib.Type{Name: "IChild", GUID: "{PROPERTY-SET-CROSS-IID}", Kind: typelib.KindInterface}
+	aliasKey := (typelib.TypeIdentity{Library: sourceLibrary, Name: alias.Name, Kind: alias.Kind}).Key()
+	interfaceKey := iface.Identity(targetLibrary).Key()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.externalTypeReferencesByIdentity = map[string]typelib.Type{
+		aliasKey: alias,
+		interfaceKey: iface,
+	}
+	bound := &semantic.BoundExternalMember{TypeIdentity: typelib.TypeIdentity{Library: sourceLibrary}}
+	got, found, err := ctx.externalPropertyInterfaceIdentity(bound, typelib.Parameter{Name: "rhs", Type: alias.Name})
+	if err != nil {
+		t.Fatalf("resolve cross-library alias: %v", err)
+	}
+	if !found || got != interfaceKey {
+		t.Fatalf("resolved identity = (%q, %v), want (%q, true)", got, found, interfaceKey)
+	}
+}
+
+func TestExternalPropertyInterfaceIdentityLeavesUnregisteredAliasTargetToAdapter(t *testing.T) {
+	libraryIdentity := typelib.Identity{GUID: "{PROPERTY-SET-ALIAS-UNRESOLVED}", Version: "1.0", LCID: "0"}
+	alias := typelib.Type{Name: "ProviderAlias", Kind: typelib.KindAlias, BaseType: "ProviderSpecificObject"}
+	aliasKey := (typelib.TypeIdentity{Library: libraryIdentity, Name: alias.Name, Kind: alias.Kind}).Key()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.externalTypeReferencesByIdentity = map[string]typelib.Type{aliasKey: alias}
+	bound := &semantic.BoundExternalMember{TypeIdentity: typelib.TypeIdentity{Library: libraryIdentity}}
+	_, found, err := ctx.externalPropertyInterfaceIdentity(bound, typelib.Parameter{Name: "rhs", Type: alias.Name})
+	if err != nil || found {
+		t.Fatalf("unregistered provider alias result = (found %v, err %v), want unresolved without error", found, err)
+	}
+}
