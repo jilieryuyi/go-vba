@@ -28,12 +28,96 @@ type classDefinition struct {
 	implementsIdentities []string
 }
 
+
+// HostByRefWritebackError reports a failed publication and any destinations
+// whose compensating restore also failed. The instance retains those restores
+// so an adapter can explicitly retry them after the underlying Host is ready.
+type HostByRefWritebackError struct {
+	ArgumentIndex          int
+	CommitError             error
+	CompensationErrors      []error
+	PendingCompensations    int
+}
+
+func (e *HostByRefWritebackError) Error() string {
+	if e == nil { return "Host ByRef write-back failed" }
+	return fmt.Sprintf("write ByRef argument %d: %v (pending compensations: %d)",
+		e.ArgumentIndex, e.CommitError, e.PendingCompensations)
+}
+
+func (e *HostByRefWritebackError) Unwrap() []error {
+	if e == nil { return nil }
+	causes := make([]error, 0, 1+len(e.CompensationErrors))
+	if e.CommitError != nil { causes = append(causes, e.CommitError) }
+	causes = append(causes, e.CompensationErrors...)
+	return causes
+}
+
+type hostByRefRecovery struct {
+	argumentIndex int
+	reference runtime.ArgumentReference
+	original runtime.Variant
+}
+
+var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
+
+// PendingHostByRefCompensations reports restores retained after failed Host
+// ByRef compensation. It does not invoke Host callbacks.
+func (o *classInstance) PendingHostByRefCompensations() int {
+	if o == nil { return 0 }
+	o.byRefRecoveryMu.Lock()
+	defer o.byRefRecoveryMu.Unlock()
+	return len(o.pendingByRefRecovery)
+}
+
+// RetryHostByRefCompensation retries retained restores in their original
+// reverse-publication order. Host callbacks run without the recovery mutex held.
+func (o *classInstance) RetryHostByRefCompensation() error {
+	if err := o.ensureAlive(); err != nil { return err }
+	o.byRefRecoveryMu.Lock()
+	if o.byRefRecoveryActive {
+		o.byRefRecoveryMu.Unlock()
+		return errHostByRefRecoveryInProgress
+	}
+	o.byRefRecoveryActive = true
+	pending := append([]*hostByRefRecovery(nil), o.pendingByRefRecovery...)
+	o.byRefRecoveryMu.Unlock()
+
+	failed := make([]*hostByRefRecovery, 0, len(pending))
+	failures := make([]error, 0)
+	for _, item := range pending {
+		if item == nil { continue }
+		if err := item.reference.Write(item.original.Clone()); err != nil {
+			failed = append(failed, item)
+			failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
+		}
+	}
+
+	o.byRefRecoveryMu.Lock()
+	// Preserve recovery entries appended by a concurrent invocation while this
+	// retry was executing, then append the entries that still failed.
+	pendingSet := make(map[*hostByRefRecovery]bool, len(pending))
+	for _, item := range pending { pendingSet[item] = true }
+	remaining := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery)+len(failed))
+	for _, item := range o.pendingByRefRecovery {
+		if !pendingSet[item] { remaining = append(remaining, item) }
+	}
+	remaining = append(remaining, failed...)
+	o.pendingByRefRecovery = remaining
+	o.byRefRecoveryActive = false
+	o.byRefRecoveryMu.Unlock()
+	return errors.Join(failures...)
+}
+
 type classInstance struct {
 	context              *EvaluationContext
 	class                *classDefinition
 	fields               *Environment
 	staticLocals         map[string]*Environment
 	pendingArgumentCells []*variable
+	byRefRecoveryMu      sync.Mutex
+	pendingByRefRecovery []*hostByRefRecovery
+	byRefRecoveryActive  bool
 	initialized          bool
 	terminating          bool
 	terminationDone      bool
@@ -2180,16 +2264,31 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	for i, group := range stagedWrites {
 		if writeErr := group.reference.Write(group.value.Clone()); writeErr != nil {
 			rollbackErrors := make([]error, 0)
+			pending := make([]*hostByRefRecovery, 0)
 			for j := i; j >= 0; j-- {
-				if restoreErr := stagedWrites[j].reference.Write(stagedWrites[j].original.Clone()); restoreErr != nil {
-					rollbackErrors = append(rollbackErrors, fmt.Errorf("rollback ByRef argument %d: %w", stagedWrites[j].inputIndex+1, restoreErr))
+				target := stagedWrites[j]
+				if restoreErr := target.reference.Write(target.original.Clone()); restoreErr != nil {
+					rollbackErrors = append(rollbackErrors, fmt.Errorf("rollback ByRef argument %d: %w", target.inputIndex+1, restoreErr))
+					pending = append(pending, &hostByRefRecovery{
+						argumentIndex: target.inputIndex+1,
+						reference: target.reference,
+						original: target.original.Clone(),
+					})
 				}
 			}
-			// Preserve both the publication failure and every compensation
-			// failure in the error chain. Adapters need errors.Is/As to decide
-			// whether a retry or host-side reconciliation is required.
-			cause := errors.Join(append([]error{writeErr}, rollbackErrors...)...)
-			return result, updated, fmt.Errorf("write ByRef argument %d: %w", group.inputIndex+1, cause)
+			if len(pending) > 0 {
+				o.byRefRecoveryMu.Lock()
+				o.pendingByRefRecovery = append(o.pendingByRefRecovery, pending...)
+				pendingCount := len(o.pendingByRefRecovery)
+				o.byRefRecoveryMu.Unlock()
+				return result, updated, &HostByRefWritebackError{
+					ArgumentIndex: group.inputIndex+1,
+					CommitError: writeErr,
+					CompensationErrors: rollbackErrors,
+					PendingCompensations: pendingCount,
+				}
+			}
+			return result, updated, fmt.Errorf("write ByRef argument %d: %w", group.inputIndex+1, writeErr)
 		}
 	}
 	// Publish the final parameter snapshots to the adapter in the original
