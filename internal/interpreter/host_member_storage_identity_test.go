@@ -1,0 +1,50 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestExternalPropertyReferenceIdentityForHostMembers(t *testing.T) {
+	receiver := runtime.Object(&struct{ ID int }{ID: 1})
+	otherReceiver := runtime.Object(&struct{ ID int }{ID: 1})
+
+	first := externalPropertyReferenceIdentity(receiver, nil, "Value", nil)
+	repeated := externalPropertyReferenceIdentity(receiver, nil, "value", nil)
+	differentMember := externalPropertyReferenceIdentity(receiver, nil, "Other", nil)
+	differentReceiver := externalPropertyReferenceIdentity(otherReceiver, nil, "Value", nil)
+	if first == nil || first != repeated {
+		t.Fatal("same comparable receiver/member should share host-member storage identity")
+	}
+	if first == differentMember {
+		t.Fatal("different member names must not share storage identity")
+	}
+	if first == differentReceiver {
+		t.Fatal("different receiver objects must not share storage identity")
+	}
+}
+
+func TestExternalPropertyReferenceIdentityForIndexedHostMembers(t *testing.T) {
+	receiver := runtime.Object(&struct{ ID int }{ID: 1})
+	index := func(value int64) []semantic.ExternalArgument {
+		return []semantic.ExternalArgument{{Name: "Index", Value: value}}
+	}
+	first := externalPropertyReferenceIdentity(receiver, nil, "Item", index(3))
+	repeated := externalPropertyReferenceIdentity(receiver, nil, "item", index(3))
+	differentIndex := externalPropertyReferenceIdentity(receiver, nil, "Item", index(4))
+	if first == nil || first != repeated {
+		t.Fatal("same indexed host property location should share storage identity")
+	}
+	if first == differentIndex {
+		t.Fatal("different index arguments must not share storage identity")
+	}
+}
+
+func TestExternalPropertyReferenceIdentityFallsBackForNonComparableReceivers(t *testing.T) {
+	receiver := runtime.Object([]int{1, 2, 3})
+	if identity := externalPropertyReferenceIdentity(receiver, nil, "Item", nil); identity != nil {
+		t.Fatalf("non-comparable receiver identity = %#v, want nil fallback", identity)
+	}
+}
