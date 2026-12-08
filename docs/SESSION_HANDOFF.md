@@ -1855,3 +1855,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Devlog: `docs/DEVLOG_2026-12-08_INDEXED_PROPERTY_IDENTITY_BOUNDARIES.md`.
 - Test commit: `6b4a82b570cb5d86cd7ddff76d00a146ef89960b`; devlog commit: `0baae1f248e6d4f62d14aa50453a2a9b1b3767da`.
 - Validation pending; do not claim compilation or test success until a runner executes the focused test.
+
+
+## CI refresh — indexed Property ByRef identity boundaries (2026-12-08)
+
+- Actions run #16849 (ID `48090278045`) for test commit `6b4a82b570cb5d86cd7ddff76d00a146ef89960b` completed with both Go 1.23 and Windows native Automation jobs failed.
+- Both jobs again returned `steps=null` and no downloadable job log URL. This does not establish that the Go test command ran or that the new assertions failed.
+- Local clone/test execution was also unavailable in this environment because outbound DNS resolution for github.com failed. Validation remains explicitly pending.
