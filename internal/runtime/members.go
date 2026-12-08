@@ -107,6 +107,37 @@ type NamedIndexedMemberSetWriterWithOutcome interface {
 
 // DefaultMemberInvoker exposes a VBA object's default member for call syntax
 // such as value(index), without requiring the member name at the call site.
+// NamedDefaultMemberInvoker exposes the default member when one or more
+// index arguments are named. Argument order and names are preserved exactly
+// as written by the caller; parameter binding remains the adapter's job.
+type NamedDefaultMemberInvoker interface {
+	InvokeDefaultWithNamedArguments(arguments []NamedArgument) (Variant, error)
+}
+
+// NamedDefaultMemberLetWriter handles Let assignment through a default member
+// with named or positional index arguments.
+type NamedDefaultMemberLetWriter interface {
+	LetDefaultWithNamedArguments(arguments []NamedArgument, value Variant) error
+}
+
+// NamedDefaultMemberSetWriter handles Set assignment through a default member
+// with named or positional index arguments.
+type NamedDefaultMemberSetWriter interface {
+	SetDefaultWithNamedArguments(arguments []NamedArgument, value Variant) error
+}
+
+// NamedDefaultMemberLetWriterWithOutcome reports whether a named default
+// Property Let published its value, independently of err.
+type NamedDefaultMemberLetWriterWithOutcome interface {
+	LetDefaultWithNamedArgumentsWithOutcome(arguments []NamedArgument, value Variant) (committed bool, err error)
+}
+
+// NamedDefaultMemberSetWriterWithOutcome reports whether a named default
+// Property Set published its object reference, independently of err.
+type NamedDefaultMemberSetWriterWithOutcome interface {
+	SetDefaultWithNamedArgumentsWithOutcome(arguments []NamedArgument, value Variant) (committed bool, err error)
+}
+
 type DefaultMemberInvoker interface {
 	InvokeDefault(arguments []Variant) (Variant, error)
 }
