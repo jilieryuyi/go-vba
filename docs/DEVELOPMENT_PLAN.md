@@ -5,7 +5,7 @@
 - [x] Preserve committed markers for Set callbacks that publish then fail.
 - [x] Add ordinary and indexed Set post-publication regression tests.
 - [ ] Execute focused and full Go tests on a runner that emits job steps and logs.
-- [ ] Extend explicit outcome handling to named-indexed and default-member Set adapters where supported.
+- [x] Extend explicit outcome handling to named-indexed and default-member Set adapters; cover committed, uncommitted-error, and ambiguous no-commit/no-error outcomes.
 
 ---
 
@@ -6664,3 +6664,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Cover alias relationships among module Static, standalone procedure Static, and class-instance Static registries.
 - [ ] Add VBA-level cross-scope object graph tests and run the Go/Windows CI suites on allocated runners.
 
+
+
+## 2026-12-08 — Default-member assignment completion and remaining binding gaps
+
+- [x] Wire positional Host default-member l-values into parsed Let/Set execution when no registered TypeLib default-property binding applies.
+- [x] Preserve outcome-aware default-member Set commit state and reject `committed=false, err=nil` as an ambiguous result.
+- [x] Add parsed Let/Set regressions, including post-publication errors and the contradictory no-commit/no-error result.
+- [ ] Add outcome-aware default-member Property Let so multi-target array transactions can compensate a default-property write that publishes and then fails.
+- [ ] Preserve named arguments end-to-end for Host default-member Get/Let/Set; define the matching named invoker/writer capability contracts and public adapter bridge.
+- [ ] Define ByRef index-argument behavior for default-member l-values; ensure argument capture is single-evaluation and write-back targets the original caller storage.
+- [ ] Execute focused default-member tests and full Go 1.23 Linux/Windows suites on runners with actual steps and logs.
