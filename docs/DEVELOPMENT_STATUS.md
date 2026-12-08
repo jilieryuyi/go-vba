@@ -16710,3 +16710,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added regression test `TestAutomationEventStagingRejectsExpiredReferenceBeforeHandlerInvocation`.
 - Commits: `56c721bc6f94185235628bdfb5d0d2b15e8a45e4`, `0d487d120bfc7a8d695032b7f57d578b9fd07438`, `d074ec6c83248c3e3d2fd2efc51a5ea2e1ee6791`.
 - CI run `47967636224` remains blocked before runner allocation (`runner_id=0`, empty steps); runtime validation pending.
+
+
+## 2026-12-08 — Automation event write-back result integrity
+
+- `writeBackAutomationEventArguments` now rejects incomplete or oversized returned argument slices before accessing host references. Expected count is the lesser of source event argument count and declared VBA handler parameter count, preserving deliberate truncation of trailing host Optional arguments.
+- Added regression test proving count mismatch has no reference reads or writes.
+- Commits: `7be163a03f98071ef65b68d398d3dde3457c2699`, `b43ca1a3b3ed3bc8c042362d6a71ed0fcddd7a32`.
+- CI run `47967951310`: both jobs failed before runner assignment (`runner_id=0`, no steps); validation remains pending.
