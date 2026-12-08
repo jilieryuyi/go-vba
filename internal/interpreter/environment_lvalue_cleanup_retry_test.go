@@ -166,3 +166,32 @@ func equalLValueCleanupAttempts(got, want []string) bool {
 	}
 	return true
 }
+
+func TestEnvironmentRetainsLValueCleanupTokenAtAcquisition(t *testing.T) {
+	state := &lvalueCleanupRetryState{failNext: 1}
+	owner := NewEnvironment()
+	value := runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})
+	if err := owner.retainLValueSnapshot(value); err != nil {
+		t.Fatalf("retain l-value snapshot: %v", err)
+	}
+	if owner.cleanupDependencies == nil || owner.cleanupDependencies.PendingFor("environment:lvalue-snapshot") != 1 {
+		t.Fatal("snapshot dependency must be registered when the snapshot is acquired")
+	}
+	if len(owner.lvalueCleanupTokens) != 1 || owner.lvalueCleanupTokens[0] == nil {
+		t.Fatal("snapshot must be paired with its cleanup token at acquisition")
+	}
+	token := owner.lvalueCleanupTokens[0]
+	id := token.ID()
+	if err := owner.Close(); err == nil {
+		t.Fatal("first Close should retain the transiently failing snapshot")
+	}
+	if len(owner.lvalueCleanupTokens) != 1 || owner.lvalueCleanupTokens[0] != token || token.ID() != id {
+		t.Fatal("failed snapshot retry must retain the exact token")
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if owner.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup dependencies = %d, want 0", owner.cleanupDependencies.Pending())
+	}
+}
