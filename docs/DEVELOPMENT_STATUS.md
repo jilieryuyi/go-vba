@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Outcome-aware Host Property Set
+
+- Added optional `MemberSetWriterWithOutcome` and `IndexedMemberSetWriterWithOutcome` runtime contracts.
+- Ordinary and indexed Host l-value writes now prefer the outcome-aware Set contract when available, matching the Property Let behavior.
+- A Property Set callback that publishes then returns an error is tagged as committed; false-without-error is rejected.
+- Added direct regression tests for ordinary and indexed Property Set post-publication errors.
+- Commits: runtime interfaces `a62f68ac`; l-value integration `18c77271`; tests `54eae7a6`.
+- GitHub Actions still reports failure with no job steps or logs (`steps=null`, `logs_url=null`); this is not evidence of a Go compile/test failure or a passing test suite. No passing result is claimed.
+
+---
+
 ## 2026-12-08 follow-up — Indexed Host outcome regressions
 
 - Added execution-level indexed Property Let tests for ReDim and Erase using `LetMemberWithArgumentsWithOutcome`.
