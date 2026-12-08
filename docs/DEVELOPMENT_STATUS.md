@@ -1,3 +1,8 @@
+## 2026-12-08 CI observation — array preflight early-exit ownership
+
+- Actions run `48038390491` for HEAD `3ffe6365266f7536594e6e6435dd679148bed4ab` completed with failure. Both Go 1.23 Linux and Windows native Automation jobs returned `steps=null` and `logs_url=null`; no runner diagnostics are available. This is not a source-level test result and must not be reported as a compile/test failure or pass.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_ARRAY_PREFLIGHT_EARLY_EXIT_OWNERSHIP.md`.
+
 ## 2026-12-08 continuation — Array preflight early-exit ownership matrix
 
 - Added `internal/interpreter/array_transaction_preflight_early_exit_test.go` for later-invalid-target and duplicate-target exits in both multi-target `ReDim` and `Erase`.
