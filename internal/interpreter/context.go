@@ -2622,6 +2622,25 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 					if value, handled, defaultErr := c.invokeRegisteredExternalDefaultMember(object, call); handled {
 						return value, defaultErr
 					}
+					if hasNamedIndexedArgument(call.Arguments) {
+						invoker, ok := object.(runtime.NamedDefaultMemberInvoker)
+						if !ok {
+							return runtime.Variant{}, fmt.Errorf("%w: host default member does not support named arguments", ErrUnsupportedArgument)
+						}
+						evaluated, argsErr := c.evaluateNamedIndexedArguments(call.Arguments)
+						if argsErr != nil {
+							return runtime.Variant{}, argsErr
+						}
+						values := make([]runtime.Variant, len(evaluated))
+						for i := range evaluated { values[i] = evaluated[i].Value }
+						return c.invokeHostMemberCall(values, func() (runtime.Variant, error) {
+							owned := make([]runtime.NamedArgument, len(evaluated))
+							for i, argument := range evaluated {
+								owned[i] = runtime.NamedArgument{Name: argument.Name, Value: values[i]}
+							}
+							return invoker.InvokeDefaultWithNamedArguments(owned)
+						})
+					}
 					if invoker, ok := object.(runtime.DefaultMemberInvoker); ok {
 						arguments, argsErr := c.evaluateIndexedArguments(call.Arguments)
 						if argsErr != nil {
