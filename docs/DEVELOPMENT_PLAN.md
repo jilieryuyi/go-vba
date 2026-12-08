@@ -5773,3 +5773,19 @@ The coordinator is an execution-ordering foundation, not a claim of end-to-end e
 - [x] Add a WAL-backed coordinator regression proving a committed operation remains terminal after registry close/reopen and duplicate execution does not call Stage or Publish again.
 
 - [x] Convert staging and publication panics into explicit errors and persist the corresponding Unknown state; preserve the commit-decision marker for publication panics.
+
+
+## 2026-12-08 — Commit-decision recovery after process restart
+
+- [x] Add a recovery coordinator that accepts the original validated operation request and durable registry.
+- [x] Recover CommitDecided operations without invoking VBA or the staging callback.
+- [x] Permit replay from Unknown only when the monotonic commit-decision marker is present.
+- [x] Refuse to replay Prepared or pre-decision Unknown operations.
+- [x] Require the Host recovery publisher to load staged data by stable OperationID and make publication idempotent across processes.
+- [x] Persist Committed and its result token after successful recovery publication.
+- [x] Keep an unsuccessful recovery in Unknown and preserve CommitDecisionRecorded.
+- [x] Add WAL close/reopen recovery, second-pass idempotency, Unknown gating, and publisher-failure regressions.
+- [ ] Run focused recovery/coordinator tests, `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a usable Go runner.
+- [ ] Implement and validate a concrete Host adapter that durably stores and retrieves staged payloads by OperationID.
+
+This layer provides a restart-safe recovery entry point, but does not itself serialize arbitrary Host values or persist the staged payload. Those responsibilities remain with the Host adapter; the recovery callback must not rely on an in-memory closure or re-execute VBA.
