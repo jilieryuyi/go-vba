@@ -2257,6 +2257,7 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 	sort.Strings(moduleNames)
 	seen := make(map[*Environment]error)
 	var cleanupErr error
+	handoffPending := false
 	for _, moduleName := range moduleNames {
 		moduleState := c.modules[moduleName]
 		if moduleState == nil {
@@ -2291,7 +2292,20 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 				continue
 			}
 			delete(moduleState.staticLocals, key)
+			// A Release callback can transfer a new Host/frame/Variant cleanup
+			// obligation to the context. Stop resetting further Static scopes;
+			// they may be required by that newly handed-off work.
+			if c.hasPendingCleanupObligations() {
+				handoffPending = true
+				break
+			}
 		}
+		if handoffPending {
+			break
+		}
+	}
+	if handoffPending {
+		cleanupErr = errors.Join(cleanupErr, ErrHostCleanupPending)
 	}
 	return cleanupErr
 }
