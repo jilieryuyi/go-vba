@@ -2848,3 +2848,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: Variant cross-phase test `e4948fc552b29884ff267c4bd2276112bc0ce4c9`; context Static handoff test `b00b62d5d2e34740a262925283a574db0a184d3d`.
 - Workflow run `48167884738` for the first test commit reports both Go 1.23 jobs failed with `steps=null` and `logs_url=null`; no actionable test output is available. The second commit has no workflow run returned yet. Verification remains inconclusive.
 - Next: extend cross-phase registration tests to Enumerator/Transaction/Clone/Frame/LValue queues and check whether each phase stops at the earliest dependency boundary, rather than only checking whether any queue is non-empty at the final phase gate.
+
+
+## P10-15 continuation — Enumerator/Transaction reentrancy (2026-12-09)
+
+- Added table-driven `TestEvaluationContextEnumeratorAndTransactionCleanupRequeueHostPhase` for both the Host For Each enumerator cleanup queue and rejected Host argument transaction cleanup queue.
+- Each callback registers a new Host Lease cleanup after the initial Host phase has already drained. The regression verifies the callback runs exactly once, the new Host obligation remains queued, the project environment/context stay open, and a subsequent Close drains Host cleanup before final environment teardown.
+- Test commit: `0a003b46145b90fa051d6624cd5a9dd09005357d`.
+- No workflow run was returned for this commit at the time of recording; verification remains pending.
+- Next: cover Clone cleanup reentrancy (including callbacks registering Host/Enumerator/Transaction work), then Frame and persistent LValue queues. After the matrix is complete, consolidate phase gates only if the tests establish a stable dependency rule.
