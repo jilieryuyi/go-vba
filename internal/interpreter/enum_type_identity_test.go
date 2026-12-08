@@ -336,9 +336,17 @@ func TestEnumArrayByRefRejectsPlainLongArrayParameter(t *testing.T) {
 	if err == nil {
 		t.Fatal("ByRef accepted an Enum array for a plain Long array parameter")
 	}
-	value, evalErr := ctx.EvaluateModuleExpression("EnumArrayToLongCaller", parseExpressionForContext("modes(0)"))
-	if evalErr != nil {
-		t.Fatal(evalErr)
+	cell, findErr := ctx.modules["enumarraytolongcaller"].variables.findVariable("modes")
+	if findErr != nil {
+		t.Fatal(findErr)
+	}
+	array, valueErr := cell.currentValue()
+	if valueErr != nil {
+		t.Fatal(valueErr)
+	}
+	value, valueErr := array.ArrayAt([]int64{0})
+	if valueErr != nil {
+		t.Fatal(valueErr)
 	}
 	if got, numberErr := value.Int64(); numberErr != nil || got != 1 {
 		t.Fatalf("caller Enum array element = %v, %v; want unchanged 1", got, numberErr)
