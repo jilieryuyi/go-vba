@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Explicit Host property write outcomes
+
+- Added optional runtime contracts `MemberLetWriterWithOutcome` and `IndexedMemberLetWriterWithOutcome`. Adapters report whether a failed setter actually published its value.
+- L-value writes prefer the outcome-aware contract when present. A committed write accompanied by an error is tagged as committed so ReDim/Erase includes that target in reverse compensation.
+- Legacy MemberLetWriter adapters remain supported with their existing ambiguous-error limitation.
+- Added an execution-level regression where Host property B publishes its new array and then returns an error; both ReDim and Erase now exercise compensation of B and A in reverse order.
+- Commits: runtime contract `7e5868ad`; l-value integration `8799d024`, `fa9d7249`; regression `cac828e6`.
+- No Go test logs are available yet; no passing result is claimed.
+
+---
+
 ## 2026-12-08 continuation — Host array transaction compensation
 
 - Added multi-target Host array transaction tests for both `ReDim` and `Erase`.
