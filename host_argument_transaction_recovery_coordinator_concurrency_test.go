@@ -152,3 +152,90 @@ func TestRecoveryCoordinatorPublishFailureObservesConcurrentCommit(t *testing.T)
 		}
 	}
 }
+
+func TestRecoveryCoordinatorSuccessfulPublishCanCommitFromConcurrentUnknown(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	request := newCoordinatorTestRequest(t, "recover-success-from-unknown-race")
+	if _, _, err := request.Reserve(registry); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	failEntered := make(chan struct{})
+	releaseFail := make(chan struct{})
+	successEntered := make(chan struct{})
+	releaseSuccess := make(chan struct{})
+	type outcome struct {
+		resolution HostArgumentTransactionResolution
+		err error
+	}
+	outcomes := make(chan outcome, 2)
+	failCoordinator, _ := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
+	successCoordinator, _ := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
+
+	go func() {
+		resolution, err := failCoordinator.RecoverCommitDecision(context.Background(), request,
+			func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+				close(failEntered)
+				<-releaseFail
+				return "", errors.New("transient publish failure")
+			})
+		outcomes <- outcome{resolution: resolution, err: err}
+	}()
+	<-failEntered
+	go func() {
+		resolution, err := successCoordinator.RecoverCommitDecision(context.Background(), request,
+			func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+				close(successEntered)
+				<-releaseSuccess
+				return "committed-after-unknown", nil
+			})
+		outcomes <- outcome{resolution: resolution, err: err}
+	}()
+	<-successEntered
+
+	close(releaseFail)
+	unknownPersisted := false
+	for i := 0; i < 100000; i++ {
+		current, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if current.State == HostArgumentTransactionResolutionUnknown && current.CommitDecisionRecorded {
+			unknownPersisted = true
+			break
+		}
+	}
+	if !unknownPersisted {
+		close(releaseSuccess)
+		t.Fatal("failed publisher did not persist Unknown with commit decision")
+	}
+	close(releaseSuccess)
+
+	for i := 0; i < 2; i++ {
+		result := <-outcomes
+		if result.err == nil {
+			// The worker whose own publisher failed may still observe the
+			// successful worker's final committed state and return success.
+			if result.resolution.State != HostArgumentTransactionResolutionCommitted {
+				t.Fatalf("nil-error recovery resolution = %+v", result.resolution)
+			}
+			continue
+		}
+		// If the failure worker returned before the competing commit became
+		// visible, it may report its own transport failure. The successful
+		// worker must nevertheless complete the durable transition.
+	}
+	final, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if final.State != HostArgumentTransactionResolutionCommitted ||
+		final.ResultToken != "committed-after-unknown" ||
+		!final.CommitDecisionRecorded {
+		t.Fatalf("final recovery resolution = %+v", final)
+	}
+}
