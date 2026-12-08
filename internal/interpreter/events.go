@@ -361,7 +361,14 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 		if !hasPreviousSourceHold {
 			return nil
 		}
-		closeErr := runtime.CloseOwnedObjectReferences(previousSourceHold)
+		closeErr := func() (result error) {
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					result = fmt.Errorf("release previous WithEvents source %s panic: %v", fieldName, recovered)
+				}
+			}()
+			return runtime.CloseOwnedObjectReferences(previousSourceHold)
+		}()
 		if closeErr != nil {
 			// Preserve a failed release on the field variable so Environment
 			// cleanup can retry it instead of losing the temporary lease.
