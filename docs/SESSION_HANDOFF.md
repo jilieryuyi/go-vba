@@ -2375,3 +2375,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Implementation commit: `633efbb4574fc431c21d828132ef4778cf1c92d0`; test commit: `b597fe7a14cc69c3ae13c65b49b2dfdc71ed531e`; devlog: `8b0c04449800377c89bc9fb9e4191e0bfd8413fe`.
 - This remains in-memory diagnostic metadata. Durable operation recovery continues to use the separate operation registry/WAL and staged-payload protocol; no opaque runtime reference is serialized.
 - Validation pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — targeted ByRef compensation retry (2026-12-09)
+
+- Added `RetryHostByRefCompensationTask(id uint64) error` to the optional public `HostByRefRecoveryManager` capability, plus public sentinel `ErrHostByRefCompensationTaskNotFound`.
+- Existing batch retry and targeted retry share the same guarded implementation. A targeted pass transitions and invokes only the selected task; other tasks remain untouched and preserve their relative order. Successful selected tasks are removed; failures remain with updated LastError; panic leaves the active task failed while untouched tasks remain unchanged.
+- Queue reconciliation now filters the live queue, preserving non-selected entries and concurrent appends instead of rebuilding from the selected snapshot.
+- Tests cover targeted isolation, retry of remaining task, completed/unknown ID behavior, no pass activation for unknown IDs, and public unsupported/empty queue behavior.
+- Implementation commits: `f123e03e477e3c3aa227bd2f9ffda6b8d39f58f6`, `d9afb49461785dd5c02d1898bcee7961c2d4bf6b`; public API: `296f4f9c3a3f208f95dc6267f4024063df9f4670`; internal tests: `5f3deaae827fc5fd9c20f828ac946cfd086be2ab`, `0458f0a370711020e6dd0301edecc681864e1b82`; public tests: `b030b94e8179a550b4cae96c62dd343be7c88d0e`; devlog: `02c20f16b7018e0bdc539312f774074f8c4e087a`.
+- Validation remains pending a functioning Go 1.23 CI runner.
