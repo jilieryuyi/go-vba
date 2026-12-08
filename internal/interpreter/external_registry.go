@@ -1009,6 +1009,23 @@ func externalPropertySetterIndexArguments(
 	if getBound == nil || setterBound == nil {
 		return nil, fmt.Errorf("%w: property accessor signature is unavailable", ErrUnsupportedArgument)
 	}
+	if getBound.Member.Kind != typelib.MemberProperty ||
+		getBound.Member.InvokeKind != typelib.InvokePropertyGet {
+		return nil, fmt.Errorf("%w: getter descriptor %s.%s is not a Property Get accessor",
+			ErrUnsupportedArgument, getBound.TypeName, getBound.Member.Name)
+	}
+	if setterBound.Member.Kind != typelib.MemberProperty ||
+		(setterBound.Member.InvokeKind != typelib.InvokePropertyPut &&
+			setterBound.Member.InvokeKind != typelib.InvokePropertyPutRef) {
+		return nil, fmt.Errorf("%w: setter descriptor %s.%s is not a Property Let/Set accessor",
+			ErrUnsupportedArgument, setterBound.TypeName, setterBound.Member.Name)
+	}
+	if getBound.Member.HasDISPID && setterBound.Member.HasDISPID &&
+		getBound.Member.DISPID != setterBound.Member.DISPID {
+		return nil, fmt.Errorf("%w: Property Get %s.%s DISPID %d does not match setter %s.%s DISPID %d",
+			ErrUnsupportedArgument, getBound.TypeName, getBound.Member.Name, getBound.Member.DISPID,
+			setterBound.TypeName, setterBound.Member.Name, setterBound.Member.DISPID)
+	}
 	getSlots, err := getBound.BindArguments(supplied)
 	if err != nil {
 		return nil, err
