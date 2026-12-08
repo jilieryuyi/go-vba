@@ -644,3 +644,11 @@
 - Commits: `4d0da8130431a2d33a04b77b8bb4beb475a46911` (implementation), `53ced33af001fb2fda4abe6bc88226618dd518d4` (tests), `48b190eeec5669f24200e8f4e6c343e552febdbc` and `28ea1b61651fd1c9e463cac112fb2012d819e9fe` (test refinements), `2727dd02d6a9c06b2d4ec23774e3129d486ce631` (plan), `ad516bf9ce987c7206f037640c01dbf170901105` (devlog).
 - Validation is unverified. These GitHub API writes did not run gofmt, compile, tests, race, vet, or Windows Automation. Do not report a passing test result.
 - Next: add child-process crash/restart and concurrent manifest publication/resume tests; verify filesystem durability on Linux/Windows; then connect the batch progress/status API to real interpreter Host mutations without replaying VBA.
+
+## Latest continuation — concurrent manifest publication tests
+
+- Added independent-store concurrency regressions for immutable batch manifests.
+- Identical concurrent publication must be idempotent for all writers; competing different manifests must yield exactly one winner and one `ErrHostArgumentTransactionMutationBatchManifestConflict`, with persisted bytes matching one submitted candidate.
+- Commit: `38d0c37400829a079c978be569a7da6feb34a2b7`.
+- No Go test execution was available; treat the new tests as unverified until Go 1.23 CI runs gofmt, focused/full tests, race, and vet.
+- Next: child-process crash/restart tests at mutation state boundaries, then connect progress/recovery to interpreter Host mutation invocation.
