@@ -3855,3 +3855,91 @@ func TestParentDisposalRetriesThreeLevelGrandchildCleanup(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestParentDisposalRetriesFailedSiblingChildrenWithoutRepeatingSuccessfulSibling(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"SiblingCleanupChild", "SiblingCleanupParent"} {
+		if err := ctx.RegisterClassModule(&ast.Module{
+			Name: name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("")},
+			},
+		}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	newInstance := func(name string) (*classInstance, runtime.Variant) {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
+		if err != nil {
+			t.Fatalf("construct %s: %v", name, err)
+		}
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("get %s object: %v", name, err)
+		}
+		instance, ok := object.(*classInstance)
+		if !ok {
+			t.Fatalf("%s object type = %T, want *classInstance", name, object)
+		}
+		return instance, value
+	}
+
+	childA, _ := newInstance("SiblingCleanupChild")
+	childB, _ := newInstance("SiblingCleanupChild")
+	childC, _ := newInstance("SiblingCleanupChild")
+	parent, parentValue := newInstance("SiblingCleanupParent")
+
+	probeA := &classDisposalProbe{failures: 1}
+	probeB := &classDisposalProbe{failures: 1}
+	probeC := &classDisposalProbe{}
+	for _, entry := range []struct {
+		instance *classInstance
+		name     string
+		probe    *classDisposalProbe
+	}{
+		{childA, "childA", probeA},
+		{childB, "childB", probeB},
+		{childC, "childC", probeC},
+	} {
+		if err := entry.instance.fields.Declare("cleanupProbe", runtime.ObjectValue(entry.probe), false); err != nil {
+			t.Fatalf("declare %s cleanup probe: %v", entry.name, err)
+		}
+		if err := parent.fields.Declare(entry.name, runtime.ObjectValue(entry.instance), false); err != nil {
+			t.Fatalf("parent takes ownership of %s: %v", entry.name, err)
+		}
+	}
+
+	firstErr := ctx.ReleaseObject(parentValue)
+	if firstErr == nil {
+		t.Fatal("first parent release should report both failing sibling cleanups")
+	}
+	if probeA.closeCalls != 1 || probeB.closeCalls != 1 || probeC.closeCalls != 1 {
+		t.Fatalf("first cleanup calls: A=%d B=%d C=%d; all siblings must be attempted",
+			probeA.closeCalls, probeB.closeCalls, probeC.closeCalls)
+	}
+	if childA.disposed || childB.disposed || !childC.disposed || parent.disposed {
+		t.Fatalf("unexpected first-pass disposal states: A=%t B=%t C=%t parent=%t",
+			childA.disposed, childB.disposed, childC.disposed, parent.disposed)
+	}
+	if !childA.terminationDone || !childB.terminationDone || !childC.terminationDone || !parent.terminationDone {
+		t.Fatal("one-shot Class_Terminate state was not preserved across sibling cleanup")
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("retry parent disposal after sibling cleanup failures: %v", err)
+	}
+	if probeA.closeCalls != 2 || probeB.closeCalls != 2 || probeC.closeCalls != 1 {
+		t.Fatalf("cleanup calls after retry: A=%d B=%d C=%d; failed siblings retry once, successful sibling stays closed",
+			probeA.closeCalls, probeB.closeCalls, probeC.closeCalls)
+	}
+	if !childA.disposed || !childB.disposed || !childC.disposed || !parent.disposed {
+		t.Fatalf("sibling disposal incomplete: A=%t B=%t C=%t parent=%t",
+			childA.disposed, childB.disposed, childC.disposed, parent.disposed)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
