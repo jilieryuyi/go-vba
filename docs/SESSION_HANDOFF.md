@@ -1,3 +1,11 @@
+## CI follow-up — receiver identity correction (2026-12-09)
+
+- Workflow run #17545 / ID `48156282857` for status commit `aeed0834` initially completed with failure in both Go 1.23 jobs, but GitHub returned no job steps and log retrieval failed with `BlobNotFound`.
+- Failed jobs were re-queued successfully. The latest observed state is `queued`.
+- Treat validation as pending; do not infer a code failure or a passing test result from this run.
+
+---
+
 ## P10-3 continuation — correct Host receiver identity semantics (2026-12-09)
 
 - Tightened `externalPropertyReferenceIdentity`: Go comparability is no longer treated as object identity. A non-nil pointer to a non-zero-sized value uses a type-qualified pointer key; value-backed, non-comparable, nil-pointer, and zero-sized receivers must supply `HostObjectIdentity()`.
