@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Optional ByRef nested error unwind
+
+- Added `internal/interpreter/procedure_optional_byref_nested_error_test.go`.
+- A leaf procedure mutates an Optional Variant ByRef parameter and then raises. The test distinguishes omitted default storage (callee-local; caller variable unchanged) from an explicitly supplied variable (caller storage updated from 30 to 31).
+- Caller `On Error Resume Next`, Err metadata, and procedure-frame restoration are asserted.
+- Commit: `82817b3a7bc2c7258b3e83276e40d1b4527b6dfb`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_NESTED_ERROR.md`.
+- Test execution remains unverified; Actions jobs expose no steps/logs.
+
+---
+
 ## 2026-12-08 continuation — partial side effects on later default failure
 
 - Added `internal/interpreter/procedure_optional_default_partial_failure_test.go`.
