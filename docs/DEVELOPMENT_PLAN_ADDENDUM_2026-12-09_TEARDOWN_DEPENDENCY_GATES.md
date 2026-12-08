@@ -39,7 +39,8 @@ Date: 2026-12-09
 - [x] Add single-module coverage for failed Release plus callback handoff.
 - [x] Add callback-handoff tests for Enumerator -> Host lease and Transaction -> Enumerator phase back-edges.
 - [x] Add callback-handoff test for procedure Frame -> Host lease.
-- [ ] Add callback-handoff tests for Variant values and l-values.
+- [x] Add callback-handoff tests for Variant values and l-values.
+- [ ] Add explicit Clone retry-handle callback-handoff tests.
 - [ ] Add context-level Static and module-variable callback handoff tests.
 - [ ] Run focused/full/race/vet/gofmt and Windows Automation validation.
 
