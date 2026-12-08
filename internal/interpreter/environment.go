@@ -757,16 +757,16 @@ func (e *Environment) Close() error {
 		e.cleanupDependencies = NewCleanupDependencyRegistry()
 	}
 	e.lvalueCleanupMu.Unlock()
-	// Older producers still append Variants directly. Assign stable tokens
-	// before detaching the batch so each individual snapshot has an identity
-	// throughout failure and retry, without changing those producer APIs.
-	for len(lvalueTokenBatch) < len(lvalueBatch) {
-		token, tokenErr := e.cleanupDependencies.Register("environment:lvalue-snapshot")
-		if tokenErr != nil {
-			result = errors.Join(result, fmt.Errorf("register indexed l-value cleanup dependency: %w", tokenErr))
+	// Every production producer must register its token at acquisition time.
+	// Do not manufacture dependencies during teardown: a missing token is an
+	// invariant violation, but the Variant still needs its best-effort Release.
+	if len(lvalueTokenBatch) < len(lvalueBatch) {
+		result = errors.Join(result, fmt.Errorf(
+			"indexed l-value cleanup queue is inconsistent: %d token(s) for %d snapshot(s)",
+			len(lvalueTokenBatch), len(lvalueBatch),
+		))
+		for len(lvalueTokenBatch) < len(lvalueBatch) {
 			lvalueTokenBatch = append(lvalueTokenBatch, nil)
-		} else {
-			lvalueTokenBatch = append(lvalueTokenBatch, token)
 		}
 	}
 	if len(lvalueTokenBatch) > len(lvalueBatch) {
