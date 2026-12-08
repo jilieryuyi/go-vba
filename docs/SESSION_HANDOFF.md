@@ -1,3 +1,15 @@
+## P10-3 follow-up — qualified interface inheritance (2026-12-09)
+
+- Found a model-validation inconsistency: registration already resolved Interface/Dispatch base references through a qualified TypeReference, but `Library.Validate` rejected `BaseTypeLibrary` for every kind except Alias.
+- Fixed validation to permit qualified external bases for Alias, Interface, and Dispatch only, while requiring the referenced library to appear in the declaring library's `References` list. CoClass and other kinds remain rejected.
+- Reused the existing canonical identity inheritance graph validation; cross-library interface cycles are detected before registry publication.
+- Added positive coverage for cross-library base identity resolution, negative atomicity coverage for a two-library inheritance cycle, and same-library cycle coverage.
+- Commits: `a150269a`, `f8f13d22`, `3e09f143`.
+- No actionable CI run was returned for the latest commit; do not claim tests passed.
+- Next: verify Dispatch-to-Interface and Interface-to-Dispatch base compatibility against typelib semantics; inspect inherited member lookup and default-member traversal across qualified bases; add tests proving base members remain reachable by canonical identity without name collisions.
+
+---
+
 ## P10-3 follow-up — Alias compatibility coverage (2026-12-09)
 
 - Added same-library Alias-cycle regression and intrinsic Automation alias regression in `internal/interpreter/external_alias_registration_intrinsic_test.go`.
