@@ -54,6 +54,17 @@ func (o *testHostObject) LetMember(name string, value runtime.Variant) error {
 }
 
 
+
+func (o *testHostObject) HostMemberLocationRevision(name string, arguments []runtime.NamedArgument) (uint64, error) {
+	key := strings.ToLower(name)
+	for _, argument := range arguments {
+		value, err := argument.Value.Int64()
+		if err != nil { return 0, err }
+		key += "|" + strings.ToLower(argument.Name) + "=" + fmt.Sprint(value)
+	}
+	return o.revisions[key], nil
+}
+
 func (o *testHostObject) HostMemberRevision(name string) (uint64, error) {
 	return o.revisions[strings.ToLower(name)], nil
 }
