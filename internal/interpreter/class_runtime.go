@@ -121,15 +121,20 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 	}
 
 	o.byRefRecoveryMu.Lock()
-	// Preserve recovery entries appended by a concurrent invocation while this
-	// retry was executing, then append the entries that still failed.
+	// Keep failed older entries ahead of entries appended while Host callbacks
+	// ran. This preserves FIFO age (and therefore reverse-publication order)
+// across overlapping invocations without holding the mutex during callbacks.
 	pendingSet := make(map[*hostByRefRecovery]bool, len(pending))
-	for _, item := range pending { pendingSet[item] = true }
-	remaining := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery)+len(failed))
-	for _, item := range o.pendingByRefRecovery {
-		if !pendingSet[item] { remaining = append(remaining, item) }
+	for _, item := range pending {
+		pendingSet[item] = true
 	}
+	remaining := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery)+len(failed))
 	remaining = append(remaining, failed...)
+	for _, item := range o.pendingByRefRecovery {
+		if !pendingSet[item] {
+			remaining = append(remaining, item)
+		}
+	}
 	o.pendingByRefRecovery = remaining
 	o.byRefRecoveryMu.Unlock()
 	return errors.Join(failures...)
