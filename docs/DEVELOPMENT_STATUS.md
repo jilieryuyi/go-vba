@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Parsed Host Property Set committed-error propagation
+
+- Added `TestParsedHostPropertySetPreservesCommittedError` to `internal/interpreter/host_member_test.go`.
+- The regression executes the real parsed VBA statement `Set obj.Child = Nothing` against a Host adapter implementing only the outcome-aware Set contract.
+- The Host publishes the new member value and then returns an error. The test asserts the error reaches the caller, retains the internal committed-assignment marker, invokes the setter exactly once, and leaves the published value visible.
+- Test commit: `b933e6cb264198d214629ab1e4b87cc64348ea64`.
+- GitHub Actions retry was requested for run `48043346057`; validation remains pending until jobs allocate runners and expose test logs. No passing result is claimed.
+
+---
+
 ## 2026-12-08 continuation — Outcome-aware Host Property Set
 
 - Added optional `MemberSetWriterWithOutcome` and `IndexedMemberSetWriterWithOutcome` runtime contracts.
