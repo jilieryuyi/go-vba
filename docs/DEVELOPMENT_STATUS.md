@@ -1,3 +1,10 @@
+## 2026-12-08 continuation — Array preflight early-exit ownership matrix
+
+- Added `internal/interpreter/array_transaction_preflight_early_exit_test.go` for later-invalid-target and duplicate-target exits in both multi-target `ReDim` and `Erase`.
+- The regressions assert snapshots acquired for earlier targets are released when preflight exits, the original array remains unchanged, and object-reference counts balance after context teardown.
+- Test commit: `f272e8f88faa5b964084bc47f33e3906ad85bba0`; devlog commit: `0eb4eb53635e869004324eebbc9be3903fa2701e`.
+- Validation is pending. No Go toolchain or gofmt ran in this session; do not claim the tests pass until CI exposes actual runner steps and logs.
+
 ## 2026-12-08 continuation — Array preflight snapshot ownership
 
 - Fixed an early-return ownership hole in `executeReDim` and `executeErase`: `currentValue()` returns an owned snapshot, but target-kind/dimension/rank validation could reject the target before that snapshot entered the transaction cleanup list. Plans now take ownership immediately after the read, so all later validation exits close the snapshot.
