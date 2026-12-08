@@ -353,6 +353,12 @@ func writeDispatchReferenceScoped(reference DispatchReference, value Variant) (a
 	if provider, ok := reference.(DispatchReferenceWriteLeaseProvider); ok {
 		lease, acquireErr := beginDispatchReferenceWrite(provider)
 		if acquireErr != nil {
+			// Be defensive against adapters that return a partially acquired
+			// lease together with an error: release it rather than leaking a
+			// host lock/resource. No write callback has been entered.
+			if !isNilDispatchReferenceWriteLease(lease) {
+				return false, errors.Join(acquireErr, closeDispatchReferenceWriteLease(lease))
+			}
 			return false, acquireErr
 		}
 		if isNilDispatchReferenceWriteLease(lease) {
