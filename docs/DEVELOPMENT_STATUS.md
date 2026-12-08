@@ -17857,3 +17857,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_RESET_REENTRANCY.md`.
 - No local Go compilation, tests, or gofmt were performed; CI validation pending.
 
+
+
+## 2026-12-08 verification refresh — indexed Property accessor signatures (P10-3)
+
+- Latest code batch: `cebe9377694248762d5a5d0c450d84c045a9c444`; latest documentation handoff before this refresh: `cde67bb8691026cedfeea48ecab138f97fdb53ca`.
+- The class indexed-property LValue now rejects Get/Let/Set accessor families whose index parameter names, declared types, passing modes, Optional/ParamArray/array flags, dimension counts, or default-presence differ. The trailing Let/Set value parameter must match the Get return type.
+- Regression coverage includes matching signatures and mismatched names, types, passing modes, Optional flags, setter arity, and setter value type.
+- Current explicit limitation: default expressions are checked only for presence, not structural equivalence. The next code slice should establish a safe AST-level comparison policy and test differing defaults without evaluating either expression.
+- CI run #16499 (ID 48056852544) for the latest code commit completed with both Go 1.23 jobs failed; GitHub returned steps=null and logs_url=null. This does not establish a compile/test failure or a pass. No local test/gofmt run is available because cloning GitHub failed with DNS resolution error.
+- Plan checklist at this refresh: 1909/3050 (62.59%). This is registered-task completion only, not VBA compatibility.
