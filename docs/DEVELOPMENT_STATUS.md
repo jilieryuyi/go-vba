@@ -18200,3 +18200,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Covers a two-dimensional UDT parent array with bounds `1 To 2, -1 To 0`, a nested dynamic array field with negative bounds, and a Host default-member mutation of `records(2, 0).Items(-2)`.
 - Test commit: `86f1d9bf10d68288ac26b1c56d252a550135e083`.
 - This is test coverage only; no production implementation change was required in this batch. Execution remains unverified pending a functioning Go 1.23 runner.
+
+
+## 2026-12-09 continuation — Host ByRef refresh after nested array replacement
+
+- Added `TestHostDefaultMemberByRefRefreshesAfterLaterArgumentReplacesNestedArray` to `internal/interpreter/host_member_test.go`.
+- The first argument captures `records(0).Items(0)`; evaluation of the second argument erases and reallocates the same nested dynamic array, seeds the replacement element with 40, and returns. Host dispatch then writes through the previously captured reference; the test expects the replacement element to become 41.
+- Test commit: `9e1ccac33bbc845860494bcbadc984105e21dbc2`.
+- This is a regression test, not a verified fix. Focused execution, full suite, gofmt, race, vet, and Windows Automation remain unverified until CI provides usable runner logs.
