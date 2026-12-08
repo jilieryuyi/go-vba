@@ -665,3 +665,12 @@
 - Additional integrity check: typed payload `AdapterIdentity` must exactly equal the immutable request `CoordinatorIdentity`; a regression rejects mismatches. Commits: `c87d0d263fe7b35c8278f878fd2feb5bd9889c94`, `671980efa2e4bc1b5754eab7616e0d0a20ef9693`.
 
 - CI follow-up: push run `47987952311` for `fba57eca` ended `failure` for Linux and Windows jobs before runner allocation (`runner_id: 0`, no steps); job logs are unavailable (BlobNotFound). This gives no Go formatting/compiler/test evidence. Do not interpret as source failure or success; resolve Actions runner availability and rerun.
+
+
+## Latest continuation — public Host parameterized Property Get
+
+- Added optional `HostMemberReaderWithNamedArguments` without expanding the required `HostObject` interface, preserving existing adapter source compatibility.
+- The public adapter bridges `runtime.NamedArgument` to public `CallArgument`, forwards updated argument values, and preserves caller `Reference` slots by position. Legacy no-argument reads continue through `ReadMember`; non-empty getter arguments require the optional capability and otherwise return `ErrHostMemberNamedArgumentsUnsupported`.
+- Tests cover named indexed getter dispatch, legacy fallback, and rejection when the optional capability is absent.
+- Commits: `1d289691`, `5caa1f25`, `43f455b4`, `c192901c`, `f32aa23b`.
+- Validation has not been observed; run formatting, focused/full tests, race, vet, and Windows Automation on a functioning runner.
