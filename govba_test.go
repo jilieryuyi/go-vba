@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jilieryuyi/go-vba/internal/interpreter"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -184,6 +185,41 @@ func (o *testPublicHostObject) AssignDefaultPropertyWithNamedArguments(arguments
 	return arguments, nil
 }
 
+type testPublicArgumentReference struct { value Value }
+
+func (r *testPublicArgumentReference) Read() (Value, error) { return r.value, nil }
+func (r *testPublicArgumentReference) Write(value Value) error { r.value = value; return nil }
+
+type testRuntimeArgumentReference struct { value runtime.Variant }
+
+func (r *testRuntimeArgumentReference) Read() (runtime.Variant, error) { return r.value.Clone(), nil }
+func (r *testRuntimeArgumentReference) Write(value runtime.Variant) error { r.value = value.Clone(); return nil }
+
+func TestPublicCallArgumentConversionsPreserveByRefReferences(t *testing.T) {
+	publicRef := &testPublicArgumentReference{value: Long(10)}
+	internalArgs := []interpreter.HostCallArgument{{
+		Name: "amount", Value: Long(10).inner,
+		Reference: &publicHostArgumentReference{reference: publicRef},
+	}}
+	publicArgs := publicCallArguments(internalArgs)
+	if len(publicArgs) != 1 || publicArgs[0].Reference == nil {
+		t.Fatalf("public arguments lost ByRef reference: %#v", publicArgs)
+	}
+	if err := publicArgs[0].Reference.Write(Long(21)); err != nil { t.Fatal(err) }
+	if got, _ := publicRef.value.Int64(); got != 21 { t.Fatalf("public reference value=%d; want 21", got) }
+
+	roundTrip := internalPublicArguments(publicArgs)
+	if len(roundTrip) != 1 || roundTrip[0].Reference == nil {
+		t.Fatalf("round-trip arguments lost ByRef reference: %#v", roundTrip)
+	}
+	if err := roundTrip[0].Reference.Write(Long(34).inner); err != nil { t.Fatal(err) }
+	if got, _ := publicRef.value.Int64(); got != 34 { t.Fatalf("round-trip public reference value=%d; want 34", got) }
+
+	runtimeRef := &testRuntimeArgumentReference{value: Long(5).inner}
+	exposed := (&internalHostArgumentReference{reference: runtimeRef})
+	if err := exposed.Write(Long(8)); err != nil { t.Fatal(err) }
+	if got, _ := runtimeRef.value.Int64(); got != 8 { t.Fatalf("runtime reference value=%d; want 8", got) }
+}
 func TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads(t *testing.T) {
 	object := &testPublicHostObject{value: 40}
 	adapter := &publicHostAdapter{object: object}
