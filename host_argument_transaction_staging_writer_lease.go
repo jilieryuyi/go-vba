@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -25,11 +26,31 @@ type hostArgumentTransactionStagingWriterMarker struct {
 }
 
 type hostArgumentTransactionStagingWriterLease struct {
+	root string
 	path string
 	data []byte
 }
 
+var hostArgumentTransactionStagingWriterLeases = struct {
+	sync.Mutex
+	byRoot map[string]*hostArgumentTransactionStagingWriterLeaseEntry
+}{byRoot: make(map[string]*hostArgumentTransactionStagingWriterLeaseEntry)}
+
+type hostArgumentTransactionStagingWriterLeaseEntry struct {
+	lease *hostArgumentTransactionStagingWriterLease
+	refs int
+}
+
+// acquireHostArgumentTransactionStagingWriterLease shares a root lease between
+// concurrent Save calls in this process while excluding other processes.
 func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumentTransactionStagingWriterLease, error) {
+	hostArgumentTransactionStagingWriterLeases.Lock()
+	defer hostArgumentTransactionStagingWriterLeases.Unlock()
+	if entry := hostArgumentTransactionStagingWriterLeases.byRoot[root]; entry != nil {
+		entry.refs++
+		return entry.lease, nil
+	}
+
 	token := make([]byte, 16)
 	if _, err := rand.Read(token); err != nil {
 		return nil, fmt.Errorf("govba: create staging writer token: %w", err)
@@ -72,13 +93,26 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 		_ = os.Remove(path)
 		return nil, fmt.Errorf("govba: persist staging writer marker: %w", err)
 	}
-	return &hostArgumentTransactionStagingWriterLease{path: path, data: data}, nil
+	lease := &hostArgumentTransactionStagingWriterLease{root: root, path: path, data: data}
+	hostArgumentTransactionStagingWriterLeases.byRoot[root] = &hostArgumentTransactionStagingWriterLeaseEntry{lease: lease, refs: 1}
+	return lease, nil
 }
 
 func (l *hostArgumentTransactionStagingWriterLease) release() error {
 	if l == nil {
 		return nil
 	}
+	hostArgumentTransactionStagingWriterLeases.Lock()
+	defer hostArgumentTransactionStagingWriterLeases.Unlock()
+	entry := hostArgumentTransactionStagingWriterLeases.byRoot[l.root]
+	if entry == nil || entry.lease != l {
+		return fmt.Errorf("govba: staging writer lease ownership bookkeeping mismatch")
+	}
+	entry.refs--
+	if entry.refs > 0 {
+		return nil
+	}
+	delete(hostArgumentTransactionStagingWriterLeases.byRoot, l.root)
 	current, err := os.ReadFile(l.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -112,6 +146,11 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 	absolute, err = filepath.EvalSymlinks(absolute)
 	if err != nil {
 		return fmt.Errorf("govba: canonicalize staging directory: %w", err)
+	}
+	hostArgumentTransactionStagingWriterLeases.Lock()
+	defer hostArgumentTransactionStagingWriterLeases.Unlock()
+	if hostArgumentTransactionStagingWriterLeases.byRoot[absolute] != nil {
+		return fmt.Errorf("govba: staging writer is active in this process")
 	}
 	path := filepath.Join(absolute, ".govba-staging.writer-lock")
 	data, err := os.ReadFile(path)
