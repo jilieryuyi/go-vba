@@ -192,6 +192,17 @@ func (o *testPublicHostObject) AssignDefaultPropertyWithNamedArguments(arguments
 	return arguments, nil
 }
 
+type returnedByRefDefaultPublicHost struct { *testPublicHostObject }
+
+func (o *returnedByRefDefaultPublicHost) InvokeDefaultMemberWithNamedArguments(arguments []CallArgument) (Value, []CallArgument, error) {
+	updated := append([]CallArgument(nil), arguments...)
+	if len(updated) != 1 { return Value{}, nil, fmt.Errorf("expected one default index") }
+	n, err := updated[0].Value.Int64()
+	if err != nil { return Value{}, nil, err }
+	updated[0].Value = Long(int32(n + 2))
+	return Long(89), updated, nil
+}
+
 type byRefDefaultPublicHost struct { *testPublicHostObject }
 
 func (o *byRefDefaultPublicHost) InvokeDefaultMemberWithNamedArguments(arguments []CallArgument) (Value, []CallArgument, error) {
@@ -459,6 +470,16 @@ func TestPublicHostAdapterBridgesNamedDefaultMemberGetLetAndSet(t *testing.T) {
 	if len(object.defaultAssignmentArguments) != 2 || object.defaultAssignmentArguments[0].Name != "Index" {
 		t.Fatalf("public default Set arguments = %#v; want named index followed by value", object.defaultAssignmentArguments)
 	}
+}
+
+func TestPublicHostAdapterWritesBackReturnedDefaultMemberByRefArguments(t *testing.T) {
+	host := &returnedByRefDefaultPublicHost{testPublicHostObject: &testPublicHostObject{value: 10}}
+	adapter := &publicHostAdapter{object: host}
+	reference := &testRuntimeArgumentReference{value: Long(12).inner}
+	value, err := adapter.InvokeDefaultWithArgumentReferences([]runtime.NamedArgument{{Value: Long(12).inner, Reference: reference}})
+	if err != nil { t.Fatalf("invoke default member with returned ByRef value: %v", err) }
+	if got, err := value.Int64(); err != nil || got != 89 { t.Fatalf("default member result = %v, %v; want 89", got, err) }
+	if got, err := reference.value.Int64(); err != nil || got != 14 { t.Fatalf("caller reference after returned Host update = %v, %v; want 14", got, err) }
 }
 
 func TestPublicHostAdapterBridgesDefaultMemberByRefIndexReference(t *testing.T) {
