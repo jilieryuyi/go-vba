@@ -470,19 +470,19 @@ func (c *EvaluationContext) Close() error {
 
 	root := c.projectEnvironment()
 	if _, blocked := blockedEnvironments[root]; !blocked {
-	if err := closeEnvironment("project variables", root); err != nil {
-		result = errors.Join(result, err)
-	} else {
-		c.rootVariables = nil
-	}
+		if err := closeEnvironment("project variables", root); err != nil {
+			result = errors.Join(result, err)
+		} else {
+			c.rootVariables = nil
+		}
 	}
 	if c.Variables != nil {
 		if _, blocked := blockedEnvironments[c.Variables]; !blocked {
-		if err := closeEnvironment("current variables", c.Variables); err != nil {
-			result = errors.Join(result, err)
-		} else {
-			c.Variables = nil
-		}
+			if err := closeEnvironment("current variables", c.Variables); err != nil {
+				result = errors.Join(result, err)
+			} else {
+				c.Variables = nil
+			}
 		}
 	}
 
