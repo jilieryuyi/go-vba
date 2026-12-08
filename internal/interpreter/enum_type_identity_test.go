@@ -269,3 +269,38 @@ func TestEnumArrayElementAssignmentRetainsDestinationProjectIdentity(t *testing.
 		t.Fatalf("test values do not represent distinct project Enum declarations: first=%q/%q/%v second=%q/%q/%v", firstName, firstIdentity, firstTagged, secondName, secondIdentity, secondTagged)
 	}
 }
+
+func TestEnumByRefRejectsPlainLongParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	caller := &ast.Module{
+		Name: "EnumToLongCaller",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "current", Type: &ast.TypeReference{Name: "Mode"}}}},
+		},
+	}
+	callee := &ast.Module{
+		Name: "EnumToLongCallee",
+		Declarations: []ast.Declaration{
+			procedure("AcceptLong", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "value", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}}}, nil, "value = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(callee); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.ExecuteModule("EnumToLongCaller", parseStatementsForContext("current = 1: EnumToLongCallee.AcceptLong(current)"))
+	if err == nil {
+		t.Fatal("ByRef accepted an Enum variable for a plain Long parameter")
+	}
+	value, getErr := ctx.modules["enumtolongcaller"].variables.Get("current")
+	if getErr != nil {
+		t.Fatal(getErr)
+	}
+	if got, numberErr := value.Int64(); numberErr != nil || got != 1 {
+		t.Fatalf("caller Enum = %v, %v; want unchanged 1", got, numberErr)
+	}
+}
