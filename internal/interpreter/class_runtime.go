@@ -113,6 +113,26 @@ type hostByRefRecovery struct {
 var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
 var ErrHostByRefCompensationTaskNotFound = errors.New("Host ByRef compensation task not found")
 
+var ErrClassInstanceByRefRecoveryPending = errors.New("VBA class instance has pending Host ByRef compensation")
+var ErrClassInstanceByRefRecoveryInProgress = errors.New("VBA class instance Host ByRef compensation is in progress")
+
+func (o *classInstance) beginHostByRefRecoveryShutdown() error {
+	if o == nil { return nil }
+	o.byRefRecoveryMu.Lock()
+	defer o.byRefRecoveryMu.Unlock()
+	if o.byRefRecoveryClosing || o.byRefRecoveryActive { return ErrClassInstanceByRefRecoveryInProgress }
+	if len(o.pendingByRefRecovery) != 0 { return ErrClassInstanceByRefRecoveryPending }
+	o.byRefRecoveryClosing = true
+	return nil
+}
+
+func (o *classInstance) endHostByRefRecoveryShutdown() {
+	if o == nil { return }
+	o.byRefRecoveryMu.Lock()
+	o.byRefRecoveryClosing = false
+	o.byRefRecoveryMu.Unlock()
+}
+
 // PendingHostByRefCompensations reports restores retained after failed Host
 // ByRef compensation. It does not invoke Host callbacks.
 func (o *classInstance) PendingHostByRefCompensations() int {
@@ -160,6 +180,10 @@ func (o *classInstance) RetryHostByRefCompensationTask(id uint64) error {
 func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error) {
 	if o == nil { return ErrObjectDisposed }
 	o.byRefRecoveryMu.Lock()
+	if o.byRefRecoveryClosing {
+		o.byRefRecoveryMu.Unlock()
+		return ErrClassInstanceByRefRecoveryInProgress
+	}
 	if o.byRefRecoveryActive {
 		o.byRefRecoveryMu.Unlock()
 		return errHostByRefRecoveryInProgress
@@ -273,6 +297,7 @@ type classInstance struct {
 	pendingByRefRecovery []*hostByRefRecovery
 	nextByRefRecoveryID  uint64
 	byRefRecoveryActive  bool
+	byRefRecoveryClosing bool
 	initialized          bool
 	terminating          bool
 	terminationDone      bool
@@ -3000,10 +3025,12 @@ func (o *classInstance) finishDispose() error {
 	o.disposing = true
 	o.referenceMu.Unlock()
 	defer func() {
+		o.endHostByRefRecoveryShutdown()
 		o.referenceMu.Lock()
 		o.disposing = false
 		o.referenceMu.Unlock()
 	}()
+	if err := o.beginHostByRefRecoveryShutdown(); err != nil { return err }
 	return o.finishDisposeUnderGuard()
 }
 
@@ -3099,10 +3126,12 @@ func (o *classInstance) dispose() error {
 	o.disposing = true
 	o.referenceMu.Unlock()
 	defer func() {
+		o.endHostByRefRecoveryShutdown()
 		o.referenceMu.Lock()
 		o.disposing = false
 		o.referenceMu.Unlock()
 	}()
+	if err := o.beginHostByRefRecoveryShutdown(); err != nil { return err }
 	o.referenceMu.Lock()
 	alreadyDisposed := o.disposed
 	o.referenceMu.Unlock()
