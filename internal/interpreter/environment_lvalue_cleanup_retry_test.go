@@ -78,6 +78,13 @@ func TestEnvironmentCloseDoesNotOverwriteUnvisitedLValueSnapshots(t *testing.T) 
 	if len(owner.lvalueCleanup) != 1 {
 		t.Fatalf("pending l-value snapshots after initial Close = %d, want only the failed snapshot", len(owner.lvalueCleanup))
 	}
+	if owner.cleanupDependencies == nil || owner.cleanupDependencies.PendingFor("environment:lvalue-snapshot") != 1 {
+		t.Fatalf("pending snapshot cleanup tokens after initial Close = %d, want 1", owner.cleanupDependencies.PendingFor("environment:lvalue-snapshot"))
+	}
+	if len(owner.lvalueCleanupTokens) != 1 || owner.lvalueCleanupTokens[0] == nil {
+		t.Fatalf("retained snapshot token entries = %d, want one stable token", len(owner.lvalueCleanupTokens))
+	}
+	failedTokenID := owner.lvalueCleanupTokens[0].ID()
 
 	if err := owner.Close(); err != nil {
 		t.Fatalf("second Close should retry the failed snapshot: %v", err)
@@ -90,6 +97,12 @@ func TestEnvironmentCloseDoesNotOverwriteUnvisitedLValueSnapshots(t *testing.T) 
 	}
 	if len(owner.lvalueCleanup) != 0 {
 		t.Fatalf("pending l-value snapshots after successful retry = %d, want 0", len(owner.lvalueCleanup))
+	}
+	if owner.cleanupDependencies.PendingFor("environment:lvalue-snapshot") != 0 {
+		t.Fatalf("pending snapshot cleanup tokens after successful retry = %d, want 0", owner.cleanupDependencies.PendingFor("environment:lvalue-snapshot"))
+	}
+	if len(owner.lvalueCleanupTokens) != 0 {
+		t.Fatalf("retained snapshot tokens after successful retry = %d, want 0 (failed token %d)", len(owner.lvalueCleanupTokens), failedTokenID)
 	}
 }
 
