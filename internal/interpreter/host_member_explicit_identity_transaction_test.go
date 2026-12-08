@@ -90,3 +90,94 @@ func TestArrayTransactionRejectsRepeatedExplicitlyIdentifiedNonComparableHostMem
 		})
 	}
 }
+
+
+type identifiedIndexedSliceHost struct {
+	backing []byte
+	values  runtime.Variant
+	writes  int
+}
+
+func (*identifiedIndexedSliceHost) HostObjectIdentity() string {
+	return "identified-indexed-slice-host:test-1"
+}
+
+func (h *identifiedIndexedSliceHost) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Item") || len(arguments) != 1 {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	index, err := arguments[0].Int64()
+	if err != nil || index != 0 {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	return h.values.Clone(), nil
+}
+
+func (h *identifiedIndexedSliceHost) LetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	if !strings.EqualFold(name, "Item") || len(arguments) != 1 {
+		return ErrUnsupportedMember
+	}
+	index, err := arguments[0].Int64()
+	if err != nil || index != 0 {
+		return ErrUnsupportedMember
+	}
+	next := value.Clone()
+	if err := runtime.CloseOwnedObjectReferences(h.values); err != nil {
+		_ = runtime.CloseOwnedObjectReferences(next)
+		return err
+	}
+	h.values = next
+	h.writes++
+	return nil
+}
+
+func TestArrayTransactionRejectsRepeatedExplicitlyIdentifiedNonComparableIndexedHostMember(t *testing.T) {
+	for _, statement := range []string{
+		"ReDim obj.Item(0)(0 To 2), obj.Item(0)(0 To 3)",
+		"Erase obj.Item(0), obj.Item(0)",
+	} {
+		t.Run(statement, func(t *testing.T) {
+			initial, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := initial.SetArrayAt([]int64{0}, runtime.Long(94)); err != nil {
+				t.Fatal(err)
+			}
+			host := &identifiedIndexedSliceHost{backing: []byte{4, 5, 6}, values: initial}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(statement)); err == nil {
+				t.Fatal("repeated explicitly identified indexed Host storage must be rejected")
+			}
+			if host.writes != 0 {
+				t.Fatalf("Host indexed writes = %d, want 0", host.writes)
+			}
+			bounds, err := host.values.ArrayBounds()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(bounds) != 1 || bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 1}) {
+				t.Fatalf("indexed Host array bounds changed after rejected transaction: %#v", bounds)
+			}
+			value, err := host.values.ArrayAt([]int64{0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := value.Int64(); got != 94 {
+				t.Fatalf("indexed Host array element = %v, want 94", value)
+			}
+			if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := runtime.CloseOwnedObjectReferences(host.values); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
