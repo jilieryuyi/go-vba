@@ -745,3 +745,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - CI/local Go validation is not confirmed. Do not claim tests pass until a functioning Go 1.23 runner executes them.
 - Important limitation: the WAL registry documents process-local coordination and does not provide cross-process writer locking or atomic coupling to external Host writes. This regression covers sequential crash/restart, not simultaneous multi-process mutation or exactly-once external effects.
 - Next: crash after Prepared but before staged payload/commit decision; define a safe stale-Prepared policy that does not blindly re-execute VBA.
+
+
+### CI finding — must investigate before claiming validation
+
+- Workflow `47991676693` for code commit `487a2b8` failed in both Go 1.23 Linux and Windows native Automation jobs.
+- Workflow `47991792062` also failed after a documentation-only push.
+- GitHub returned no job steps and the job-log endpoint returned BlobNotFound, so the underlying failure diagnostics are unavailable. Do not guess the cause.
+- First task next session: retrieve/re-run actionable CI diagnostics or reproduce locally, then fix the actual failing command before adding more transaction features.
