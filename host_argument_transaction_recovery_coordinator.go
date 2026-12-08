@@ -71,7 +71,7 @@ func (c *HostArgumentTransactionOperationRecoveryCoordinator) RecoverCommitDecis
 		if current.State == HostArgumentTransactionResolutionCommitDecided {
 			unknown, transitionErr := c.registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
 				HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
-			return unknown, errors.Join(publishErr, transitionErr)
+			return c.resolveRecoveryFailureRace(request, unknown, errors.Join(publishErr, transitionErr))
 		}
 		return current, publishErr
 	}
@@ -80,7 +80,7 @@ func (c *HostArgumentTransactionOperationRecoveryCoordinator) RecoverCommitDecis
 		if current.State == HostArgumentTransactionResolutionCommitDecided {
 			unknown, transitionErr := c.registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
 				HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
-			return unknown, errors.Join(emptyErr, transitionErr)
+			return c.resolveRecoveryFailureRace(request, unknown, errors.Join(emptyErr, transitionErr))
 		}
 		return current, emptyErr
 	}
@@ -121,4 +121,26 @@ func callHostArgumentTransactionRecoveryPublish(
 		}
 	}()
 	return publish(ctx, request)
+}
+
+ 
+// resolveRecoveryFailureRace checks whether another recovery worker committed
+// while this worker's publisher failed. The durable registry is authoritative:
+// a matching Committed result wins over this worker's transport error.
+func (c *HostArgumentTransactionOperationRecoveryCoordinator) resolveRecoveryFailureRace(
+	request HostArgumentTransactionOperationRequest,
+	fallback HostArgumentTransactionResolution,
+	cause error,
+) (HostArgumentTransactionResolution, error) {
+	latest, err := c.registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		return fallback, errors.Join(cause, err)
+	}
+	if err := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, latest); err != nil {
+		return latest, errors.Join(cause, err)
+	}
+	if latest.State == HostArgumentTransactionResolutionCommitted {
+		return latest, nil
+	}
+	return latest, cause
 }
