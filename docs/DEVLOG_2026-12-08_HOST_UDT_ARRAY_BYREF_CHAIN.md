@@ -136,3 +136,10 @@ Added `TestBatchCommitDecisionReconcilesConcurrentCASWinner`, which simulates a 
 Aligned the file-backed batch manifest store with the receipt journal's ambiguous-publication contract. Once the immutable manifest link is published, the directory sync is always completed; after that durability attempt, the store now rechecks the caller context and reports cancellation rather than silently returning success. This preserves the important distinction between a failed pre-publication operation and a possibly durable publication whose caller must reload before retrying.
 
 Added `TestFileMutationBatchManifestStoreReportsCancellationAfterPublicationSync`: the injected directory-sync hook cancels the context after publication, the save reports `context.Canceled`, and a fresh context can reload the exact manifest and complete an idempotent durability retry.
+
+
+## Validate recovery dependencies before publishing the manifest
+
+Fixed an API-boundary side effect in `ReconcileHostArgumentTransactionMutationsWithManifest`: it previously persisted the immutable manifest before the downstream reconciler discovered a missing receipt store or Host adapter. The entry point now validates context, manifest store, receipt store, and adapter—and checks cancellation—before creating or publishing any manifest.
+
+Added `TestReconcileMutationBatchValidatesDependenciesBeforeManifestPublication` for both missing dependencies. Each case asserts the call returns `ErrInvalidHostArgumentTransaction` and leaves the manifest store untouched.
