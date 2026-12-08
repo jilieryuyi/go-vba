@@ -4,6 +4,7 @@
 - Environment-backed DispatchReference now implements Runtime's `DispatchReferenceSnapshot` and `DispatchReferenceVersion` capabilities. Snapshot reads pair the current Variant with the revision while holding the Environment dispatch lifecycle read lock.
 - Dispatch write leases now take the exclusive dispatch lifecycle lock, serialize other DispatchReference reads/writes for that Environment, and expose the locked revision through `DispatchReferenceWriteLeaseVersion`. Runtime's existing WriteBack path can therefore compare the bind-time revision again after acquiring the lease and before publishing.
 - Added tests for value/revision progression, stale Automation ByRef WriteBack rejection, and revision visibility from inside the lease.
+- Direct DispatchReference.Write now defers lease release so a panicking Host/proxy callback cannot strand the Environment lifecycle lock.
 - Scope remains explicit: the Environment is not generally concurrency-safe. Ordinary non-dispatch operations must not race with one another; the exclusive lock serializes dispatch-reference operations and coordinates them with Close.
 - Implementation commits: `f600058`, `3058629`; tests: `110130a`.
 - Go formatting, focused tests, race tests, and Windows native Automation remain unverified.
