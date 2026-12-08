@@ -6053,3 +6053,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Bridge `runtime.HostArgumentTransactionReference` descriptors and coordinator/transaction operations back into the public API.
 - [ ] Bridge recoverable operation reservation and status lookup in both directions.
 - [ ] Add end-to-end VBA procedure tests for transactional ByRef write-back, conflict, and rollback.
+
+
+### Runtime-to-public transaction bridge
+
+- [x] Expose runtime transaction descriptors through public HostArgumentTransactionReference.
+- [x] Bridge coordinator Begin and transaction Read/Stage/Commit/Rollback/Close.
+- [x] Preserve opaque handles and forward optional array transaction methods.
+- [x] Add descriptor and lifecycle forwarding regression coverage.
+- [ ] Bridge recoverable operation reservation, resolution, and read-only status lookup.
+- [ ] Add end-to-end VBA Host callback tests for transaction-backed scalar and array arguments.
+- [ ] Verify the complete bridge with an executed Go test workflow.
