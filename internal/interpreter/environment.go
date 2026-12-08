@@ -19,6 +19,7 @@ var (
 	ErrEnvironmentClosing = errors.New("VBA environment teardown is already in progress")
 	ErrObjectTypeMismatch = errors.New("VBA object type mismatch")
 	ErrUDTTypeMismatch    = errors.New("VBA user-defined type mismatch")
+	errAssignmentCommitted = errors.New("VBA assignment committed before cleanup error")
 )
 
 type Environment struct {
@@ -191,10 +192,13 @@ func (v *variable) replaceOwnedValue(value runtime.Variant) error {
 	if hadPrevious {
 		if err := runtime.CloseOwnedObjectReferences(previous); err != nil {
 			v.pendingObjectCleanup = append(v.pendingObjectCleanup, previous)
-			return fmt.Errorf("release previous object value for variable %s (replacement is committed): %w", v.name, err)
+			return errors.Join(errAssignmentCommitted, fmt.Errorf("release previous object value for variable %s (replacement is committed): %w", v.name, err))
 		}
 	}
-	return v.retryObjectCleanup()
+	if err := v.retryObjectCleanup(); err != nil {
+		return errors.Join(errAssignmentCommitted, err)
+	}
+	return nil
 }
 
 func (v *variable) retainPendingCloneCleanup(err error) {
