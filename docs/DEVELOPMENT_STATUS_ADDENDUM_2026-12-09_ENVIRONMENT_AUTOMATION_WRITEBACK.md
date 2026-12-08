@@ -14,6 +14,10 @@ Added two integration regressions in `internal/interpreter/external_dispatch_tes
    - Calls `WriteBack` and verifies the original Environment variable receives the new value.
    - Checks the write-back outcome is WrittenBack and compensation is complete.
 
+3. `TestEnvironmentDispatchReferencePreservesDuplicateByRefAliasesThroughWriteBack`
+   - Passes two case-insensitive references to the same Environment variable through separate ByRef argument slots.
+   - Verifies Automation binding deduplicates them into one shared temporary cell and publishes one staged result to the original variable.
+
 2. `TestEnvironmentDispatchReferenceRejectsAutomationWriteBackAfterScopeClose`
    - Binds and stages an Automation ByRef result.
    - Closes the declaring Environment before write-back.
