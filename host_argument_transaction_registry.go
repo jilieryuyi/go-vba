@@ -217,6 +217,26 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	return current, nil
 }
 
+// AdvanceFencingEpoch publishes a newly acquired recovery owner's epoch
+// before that owner performs any recovery work.
+func (r *MemoryHostArgumentTransactionOperationRegistry) AdvanceFencingEpoch(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, fencingEpoch uint64) (HostArgumentTransactionResolution, error) {
+	if fencingEpoch == 0 { return HostArgumentTransactionResolution{}, fmt.Errorf("%w: positive fencing epoch is required", ErrInvalidHostArgumentTransaction) }
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil { return HostArgumentTransactionResolution{}, err }
+	key := hostArgumentTransactionRegistryKey{domainIdentity: strings.TrimSpace(domainIdentity), operationID: operationID}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	currentRecord, ok := r.operations[key]
+	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
+	current := currentRecord.resolution
+	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
+	if fencingEpoch < current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if fencingEpoch == current.RecoveryFencingEpoch { return current, nil }
+	current.RecoveryFencingEpoch = fencingEpoch
+	currentRecord.resolution = current
+	r.operations[key] = currentRecord
+	return current, nil
+}
+
 // CompareAndTransitionWithFencingEpoch atomically rejects stale recovery
 // owners and persists the accepted epoch with the state transition.
 func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransitionWithFencingEpoch(
