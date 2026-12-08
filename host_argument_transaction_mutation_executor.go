@@ -82,6 +82,9 @@ func ReconcileHostArgumentTransactionMutation(
 			if loadErr != nil {
 				return HostArgumentTransactionMutationReceipt{}, errors.Join(err, loadErr)
 			}
+			if validateErr := ValidateHostArgumentTransactionMutationReceipt(request, receipt); validateErr != nil {
+				return HostArgumentTransactionMutationReceipt{}, errors.Join(err, validateErr)
+			}
 			if receipt.State != HostArgumentTransactionMutationReceiptApplying {
 				return receipt, nil
 			}
