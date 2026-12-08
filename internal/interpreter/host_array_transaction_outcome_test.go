@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -174,4 +175,37 @@ func TestIndexedHostArrayTransactionsCompensateCommittedErrorOutcome(t *testing.
 			}
 		})
 	}
+}
+
+
+type outcomeSetHost struct { value runtime.Variant; calls int }
+func (h *outcomeSetHost) ReadMember(name string) (runtime.Variant, error) { return h.value.Clone(), nil }
+func (h *outcomeSetHost) SetMemberWithOutcome(name string, value runtime.Variant) (bool, error) {
+ h.calls++; h.value = value.Clone(); return true, errors.New("Property Set published before failure")
+}
+func TestHostMemberPropertySetCommittedErrorIsMarked(t *testing.T) {
+ host := &outcomeSetHost{value: runtime.Nothing()}
+ ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+ cell, err := hostMemberCell(ctx, host, "Value"); if err != nil { t.Fatal(err) }
+ err = cell.writeValue(runtime.Long(7), ast.SetAssignment)
+ if !errors.Is(err, errAssignmentCommitted) { t.Fatalf("Set error = %v, want committed marker", err) }
+ if host.calls != 1 { t.Fatalf("Set calls = %d, want 1", host.calls) }
+ if got, _ := host.value.Int64(); got != 7 { t.Fatalf("published Set value = %d, want 7", got) }
+ if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
+
+type indexedOutcomeSetHost struct { value runtime.Variant; calls int }
+func (h *indexedOutcomeSetHost) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) { return h.value.Clone(), nil }
+func (h *indexedOutcomeSetHost) SetMemberWithArgumentsWithOutcome(name string, arguments []runtime.Variant, value runtime.Variant) (bool, error) {
+ h.calls++; h.value = value.Clone(); return true, errors.New("indexed Property Set published before failure")
+}
+func TestIndexedHostPropertySetCommittedErrorIsMarked(t *testing.T) {
+ host := &indexedOutcomeSetHost{value: runtime.Nothing()}
+ ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+ cell, err := indexedMemberCell(ctx, host, "Item", []runtime.Variant{runtime.Long(3)}); if err != nil { t.Fatal(err) }
+ err = cell.writeValue(runtime.Long(9), ast.SetAssignment)
+ if !errors.Is(err, errAssignmentCommitted) { t.Fatalf("indexed Set error = %v, want committed marker", err) }
+ if host.calls != 1 { t.Fatalf("indexed Set calls = %d, want 1", host.calls) }
+ if got, _ := host.value.Int64(); got != 9 { t.Fatalf("published indexed Set value = %d, want 9", got) }
+ if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
