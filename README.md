@@ -275,3 +275,4 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 ## Contributing
 
 Every implementation task should have an ID from the development plan. A change is complete only when its tests pass and the development status, compatibility notes (where applicable), and decision log (where applicable) are updated.
+\n| [Staging Store writer lease](host_argument_transaction_staging_writer_lease.go) | Per-directory cross-process mutation exclusion and verified stale-marker cleanup |\n
