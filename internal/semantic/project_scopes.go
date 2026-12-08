@@ -17,6 +17,9 @@ type ProjectScopes struct {
 	ProjectIdentity string
 	Builtins        *Scope
 	TypeLibraries   *Scope
+	// ExternalLibraries retains every loaded Type Library snapshot, including
+	// same-named types hidden by ordinary unqualified name precedence.
+	ExternalLibraries []*typelib.Library
 	Modules         map[string]*Scope
 	Procedures      map[*ast.ProcedureDeclaration]*Scope
 	Types           map[*ast.UserTypeDeclaration]*Scope
@@ -37,6 +40,7 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 		Builtins:        builtins,
 		Project:         NewScope(model.Name, ProjectScope, builtins),
 		TypeLibraries:   NewScope("external type libraries", TypeScope, nil),
+		ExternalLibraries: append([]*typelib.Library(nil), model.TypeLibraries...),
 		Modules:         make(map[string]*Scope),
 		Procedures:      make(map[*ast.ProcedureDeclaration]*Scope),
 		Types:           make(map[*ast.UserTypeDeclaration]*Scope),
