@@ -17501,3 +17501,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Handoff: `docs/SESSION_HANDOFF_2026-12-08_CROSS_MODULE_STATIC_ALIAS_RESET.md`.
 - No local Go compilation, tests, or gofmt were performed; CI validation pending.
 
+## 2026-12-08 continuation — Static reset reentrancy
+
+- Added a shared EvaluationContext guard preventing nested ResetModuleStaticLocals / ResetAllModuleStaticLocals calls from Host Release callbacks during registry mutation.
+- Nested calls return `ErrModuleStaticResetInProgress`; the outer reset proceeds, and a deferred release clears the guard.
+- Regression test: `TestModuleStaticResetRejectsReentrantResetFromReleaseCallback`.
+- Runtime commit: `30bb8650c9ced8987a9ecf9776f18b68b8f91122`; tests: `fe47da3bdd05dd29874ddf88ff70d429d972695e`.
+- Handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_RESET_REENTRANCY.md`.
+- No local Go compilation, tests, or gofmt were performed; CI validation pending.
+
