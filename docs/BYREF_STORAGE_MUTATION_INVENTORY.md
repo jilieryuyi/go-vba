@@ -39,3 +39,7 @@ The current implementation improves deterministic ByRef assignment preflight and
 ## Focused alias-path regression
 
 `TestHostClassInvocationDuplicateByRefArgumentsShareEnvironmentStorage` exercises the host-facing class invocation path with two typed ByRef parameters backed by the same Environment reference. It verifies immediate alias visibility and consistent returned argument snapshots. This is separate from the language-level duplicate-interface alias test.
+
+## Host ByRef partial publication boundary
+
+Class host invocation commits distinct reference groups sequentially. On a later write failure, it attempts reverse-order restoration, including the failing destination because an adapter may have partially published before returning an error. Commit and compensation errors are now joined so callers can classify every cause with `errors.Is` / `errors.As`. This does **not** make the sequence atomic and does not persist failed restores for automatic retry; a compensation error means the adapter/caller must reconcile the reported destinations. Do not advertise exactly-once or atomic multi-location publication for this legacy path.
