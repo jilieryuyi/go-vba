@@ -84,7 +84,12 @@ func AdvanceHostArgumentTransactionMutationReceipt(
 	} else {
 		if err := ValidateHostArgumentTransactionMutationReceipt(request, current); err != nil { return err }
 		if current.State == HostArgumentTransactionMutationReceiptApplied || current.State == HostArgumentTransactionMutationReceiptConflictState {
-			if sameHostArgumentTransactionMutationReceipt(current, next) { return nil }
+			if sameHostArgumentTransactionMutationReceipt(current, next) {
+				// An earlier Save may have published the journal entry but
+				// failed its directory sync. Delegate the idempotent retry to
+				// the store so durable implementations can finish that step.
+				return store.Save(ctx, request, next)
+			}
 			return ErrHostArgumentTransactionMutationReceiptConflict
 		}
 		switch next.State {
