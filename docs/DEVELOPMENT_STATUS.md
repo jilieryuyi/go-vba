@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Array preflight snapshot ownership
+
+- Fixed an early-return ownership hole in `executeReDim` and `executeErase`: `currentValue()` returns an owned snapshot, but target-kind/dimension/rank validation could reject the target before that snapshot entered the transaction cleanup list. Plans now take ownership immediately after the read, so all later validation exits close the snapshot.
+- Added `TestArrayTransactionPreflightReleasesSnapshotForInvalidTargetKind`, covering an object variable passed incorrectly to both `ReDim` and `Erase`. It asserts one snapshot AddRef is matched by one Release before context teardown.
+- Commits: `679a18c6` (early ownership registration), `385ab294` (regression test).
+- CI validation is pending; no test-pass claim is made until runners execute the jobs.
+
+---
+
 ## 2026-12-08 continuation — Array transaction snapshot cleanup
 
 - Changed `executeReDim` and `executeErase` to named-error returns with deferred cleanup of all resolved previous-value snapshots and all pending replacement snapshots. This covers successful commit, compensating rollback, and early exits while evaluating/staging later targets.
