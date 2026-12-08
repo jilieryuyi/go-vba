@@ -84,6 +84,54 @@ func (r HostArgumentTransactionOperationRequest) Reserve(
 
 // Resolve retrieves the exact request state without executing VBA or changing
 // Host business data.
+// Lookup returns a read-only point-in-time operation status. Unlike
+// Resolve, it never asks the adapter to finish a CommitDecided operation.
+func (r HostArgumentTransactionOperationRequest) Lookup(
+	lookup HostArgumentTransactionStatusLookup,
+	ctx context.Context,
+) (HostArgumentTransactionResolution, error) {
+	if err := r.Validate(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	if isNilInterface(lookup) {
+		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: status lookup capability is required", ErrInvalidHostArgumentTransaction)
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	resolution, err := callHostArgumentTransactionStatusLookup(ctx, lookup, r.DomainIdentity, r.OperationID, r.Fingerprint)
+	if err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	if err := validateHostArgumentTransactionResolution(r.DomainIdentity, r.OperationID, r.Fingerprint, resolution); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	return resolution, nil
+}
+
+func callHostArgumentTransactionStatusLookup(
+	ctx context.Context,
+	lookup HostArgumentTransactionStatusLookup,
+	domainIdentity string,
+	operationID HostArgumentTransactionOperationID,
+	requestFingerprint string,
+) (resolution HostArgumentTransactionResolution, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("%w: transaction status lookup panicked: %w", ErrInvalidHostArgumentTransaction, cause)
+			} else {
+				err = fmt.Errorf("%w: transaction status lookup panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+			}
+			resolution = HostArgumentTransactionResolution{}
+		}
+	}()
+	return lookup.LookupHostArgumentTransaction(ctx, domainIdentity, operationID, requestFingerprint)
+}
+
 func (r HostArgumentTransactionOperationRequest) Resolve(
 	recovery HostArgumentTransactionRecovery,
 	ctx context.Context,
