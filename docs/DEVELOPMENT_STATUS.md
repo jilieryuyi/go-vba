@@ -17062,3 +17062,7 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Updated existing subprocess crash-recovery tests to clear stale writer markers only after confirming the child process has exited.
 - Implementation commits: `2dfa2a7`, `0b528ac`, `87cff4e`, `56f1c46`, `82136f1`, `8e4b5eb`, `d3d304a`.
 - Validation is pending; no claim of passing tests is made until Go 1.23 CI executes on actual runners.
+
+
+- Follow-up hardening: verified stale cleanup now handles truncated JSON markers from a crash during marker creation; valid markers with a mismatched WAL path/version remain protected.
+- Latest Actions run for the current implementation still terminates before runner allocation (`runner_id=0`, zero steps). Source compilation and tests remain unverified.
