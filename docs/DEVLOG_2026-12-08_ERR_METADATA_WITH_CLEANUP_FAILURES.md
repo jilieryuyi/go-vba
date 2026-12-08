@@ -21,3 +21,11 @@ A public Host-backed VBA procedure stages a ByRef mutation and then raises a VBA
 ## Validation status
 
 The workflow associated with the preceding test commit `e258b894ea73c929dc8dbd2d20f49a9af157b1f2` completed with failure for both Go 1.23 jobs, but the jobs endpoint exposed no steps and log downloads returned BlobNotFound. The latest commit has no reported status checks at the time of writing. No successful test execution is claimed.
+
+## Additional returned-error path
+
+Added `TestHostTransactionReturnedCleanupErrorsPreserveOriginalVBAMetadata` for the same scenario when Rollback and Close return ordinary errors instead of panicking. It checks Number 729, Source `vba.returned.cleanup`, Description `primary returned-cleanup failure`, both cleanup causes, structured outcome metadata, no Commit, unchanged Host value, and exactly one Begin/Rollback/Close.
+
+Additional commits: `d771a93f459514b6f577c0fbe0dada6230ad53dc`, `2d1fd72733a506e6451b752cd53ea19a38f0e4fb`.
+
+Latest test commit has no status checks at handoff time. Earlier workflow `47973632360` returned two failed jobs without step summaries or retrievable logs. Validation remains unconfirmed.
