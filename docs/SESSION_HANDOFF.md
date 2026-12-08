@@ -1975,3 +1975,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions run #16889 (ID `48093761426`) for production commit `8957870dc3f824245dc087c22a9de9b413094979` completed with failure in both Go 1.23 and Windows native Automation jobs.
 - Both job records expose `steps=null` and `logs_url=null`; no diagnostic output is available and it is not possible to establish whether compilation/tests began.
 - This is not evidence of a source-level regression. Local validation is unavailable; validation remains unresolved.
+
+
+## P10-8 follow-up — qualified UDT array identity assertion (2026-12-08)
+
+- Strengthened the positive imported UDT array regression to verify both the field type and `Array.Element` retain the exact canonical `Library.API.Point` identity, and that the field is consistently classified as a dynamic array.
+- Commit: `b74a29f6c20a9e0696b766dc990b99f58df93190`; devlog: `docs/DEVLOG_2026-12-08_QUALIFIED_UDT_ARRAY_IDENTITY.md`.
+- Validation remains unconfirmed. The latest Actions metadata has no usable steps/logs, and no local Go toolchain run was performed.
+- Next: obtain a functioning runner before expanding this semantic path; then resume P10-3 reference-aware default-member ByRef capture and P10 recovery combined WAL/manifest/receipt reconstruction.
