@@ -308,6 +308,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 		if argument == nil || argument.Value == nil { return nil, nil, fmt.Errorf("%w: default-member argument %d is invalid", ErrUnsupportedArgument, i+1) }
 		var value runtime.Variant
 		var reference runtime.ArgumentReference
+		var err error
 		switch node := argument.Value.(type) {
 		case *ast.IdentifierExpression:
 			if node == nil { return nil, nil, fmt.Errorf("%w: default-member argument %d is invalid", ErrUnsupportedArgument, i+1) }
