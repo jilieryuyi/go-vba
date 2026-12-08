@@ -1699,3 +1699,45 @@ func TestQualifiedUDTFieldsRetainReferencedTypeIdentity(t *testing.T) {
 	}
 	if !found { t.Fatalf("UDT dependency graph omitted qualified field edge: %#v", graph.Edges) }
 }
+
+
+func TestProjectAnalysisResolvesQualifiedEnumAgainstSameNamedLocalEnum(t *testing.T) {
+	library, err := project.New("EnumIdentityLibrary")
+	if err != nil { t.Fatal(err) }
+	addUDTModule(t, library, "API",
+		&ast.EnumDeclaration{Access: ast.PublicAccess, Name: "Mode", Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+	)
+	consumer, err := project.New("EnumIdentityConsumer")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("LibAlias", library); err != nil { t.Fatal(err) }
+	addUDTModule(t, consumer, "Main",
+		&ast.EnumDeclaration{Access: ast.PrivateAccess, Name: "Mode", Members: []*ast.EnumMember{{Name: "Local"}}},
+		&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+			Name: "remoteMode",
+			Type: &ast.TypeReference{Name: "Mode", ModuleName: "API", ProjectAliases: []string{"LibAlias"}},
+		}}},
+	)
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	if len(analysis.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %#v", analysis.Diagnostics)
+	}
+	reference := &ast.TypeReference{Name: "Mode", ModuleName: "API", ProjectAliases: []string{"LibAlias"}}
+	resolved, err := analysis.ResolveTypeReference("Main", reference)
+	if err != nil { t.Fatal(err) }
+	if resolved.Kind != EnumerationType || resolved.ProjectIdentity != library.Identity() || resolved.ModuleName != "API" || resolved.Name != "Mode" {
+		t.Fatalf("qualified Enum identity = %#v", resolved)
+	}
+	descriptor, ok := analysis.Scopes.LookupType(resolved.Identity())
+	if !ok {
+		t.Fatal("qualified Enum descriptor missing from registry")
+	}
+	if descriptor.Resolved.Identity() != resolved.Identity() || descriptor.Symbol == nil || descriptor.Symbol.ProjectIdentity != library.Identity() {
+		t.Fatalf("Enum registry descriptor lost declaration identity: %#v", descriptor)
+	}
+	local, err := analysis.ResolveTypeReference("Main", &ast.TypeReference{Name: "Mode"})
+	if err != nil { t.Fatal(err) }
+	if local.ProjectIdentity != consumer.Identity() {
+		t.Fatalf("unqualified Enum should resolve to local declaration: %#v", local)
+	}
+}
