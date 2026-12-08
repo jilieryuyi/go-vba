@@ -1565,6 +1565,7 @@ type atomicHostTransactionCoordinator struct {
 	stageCalls int
 	stagePanicAt int
 	stageMutateBeforeFailure bool
+	stageArrayMutateBeforeFailure bool
 	lastTransaction *atomicHostTransaction
 	rollbackErr error
 	closeErr error
@@ -1693,7 +1694,13 @@ func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.
 	if tx.owner.panicStageArrayCause != nil { panic(tx.owner.panicStageArrayCause) }
 	if tx.owner.panicStageArray { panic("stage array exploded") }
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
-	if tx.owner.stageArrayErr != nil { return tx.owner.stageArrayErr }
+	if tx.owner.stageArrayErr != nil {
+		if tx.owner.stageArrayMutateBeforeFailure {
+			tx.stagedArrays[location.Identity] = value.Clone()
+			tx.stagedArrayMetadata[location.Identity] = metadata.Clone()
+		}
+		return tx.owner.stageArrayErr
+	}
 	tx.stagedArrays[location.Identity] = value.Clone()
 	tx.stagedArrayMetadata[location.Identity] = metadata.Clone()
 	return nil
