@@ -1,3 +1,14 @@
+## P10-3 follow-up — Module/Static and clone rollback reentrancy (2026-12-09)
+
+- Added a context-level clone rollback regression: a Release callback registers a second pending rollback handle during Environment.Close; root scope ownership remains attached until the next Close drains both.
+- Added Module-variable and Procedure-Static variable regressions. They verify that cleanup entries registered by Release callbacks defer the appropriate parent teardown and preserve Module/Static registries.
+- Existing Environment-level clone queue test already covers FIFO order; this batch extends it through EvaluationContext lifecycle boundaries.
+- Commits: `8838a662`, `6a9475ec`, `f8513fb6`, `332db9be`.
+- No workflow run or combined status was returned for the latest commits. Local Go test execution remains unavailable; validation is unverified.
+- Next: audit shared Environment aliases and class termination callback interactions with Module/Static reset.
+
+---
+
 ## P10-3 follow-up — callback-enqueued variable cleanup (2026-12-09)
 
 - Added variable-level pending cleanup accounting. Environment.Close now detects cleanup entries registered by Release callbacks during detached variable cleanup retries and reports `ErrEnvironmentCleanupPending`.
