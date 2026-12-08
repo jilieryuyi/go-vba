@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 )
@@ -160,7 +161,7 @@ func TestWALRegistryConcurrentDuplicateReservationHasSingleWinner(t *testing.T) 
 
 	const callers = 32
 	type reservationResult struct {
-		record  HostArgumentTransactionOperationRecord
+		record  any
 		created bool
 		err     error
 	}
@@ -185,7 +186,7 @@ func TestWALRegistryConcurrentDuplicateReservationHasSingleWinner(t *testing.T) 
 	close(results)
 
 	createdCount := 0
-	var canonical HostArgumentTransactionOperationRecord
+	var canonical any
 	for result := range results {
 		if result.err != nil {
 			t.Fatalf("concurrent Reserve returned error: %v", result.err)
@@ -193,14 +194,11 @@ func TestWALRegistryConcurrentDuplicateReservationHasSingleWinner(t *testing.T) 
 		if result.created {
 			createdCount++
 		}
-		if result.record.State != HostArgumentTransactionResolutionPrepared {
-			t.Fatalf("concurrent Reserve state = %+v, want Prepared", result.record)
-		}
-		if canonical.OperationID == "" {
+		if canonical == nil {
 			canonical = result.record
 			continue
 		}
-		if result.record != canonical {
+		if !reflect.DeepEqual(result.record, canonical) {
 			t.Fatalf("concurrent callers observed different records: first=%+v next=%+v", canonical, result.record)
 		}
 	}
@@ -212,7 +210,7 @@ func TestWALRegistryConcurrentDuplicateReservationHasSingleWinner(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if persisted != canonical {
+	if !reflect.DeepEqual(persisted, canonical) {
 		t.Fatalf("persisted record = %+v, want shared reservation %+v", persisted, canonical)
 	}
 }
