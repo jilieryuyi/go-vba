@@ -1,3 +1,9 @@
+## 2026-12-08 — Nested Property setter ByRef forwarding
+
+- [x] Extend Property Let/Set caller Resume Next integration coverage through an intermediate standard-module activation; assert ByRef value/index/object-slot mutations survive the downstream error and caller continuation is restored.
+- [ ] Add duplicate-alias nested setter failure coverage where the same caller cell is forwarded to multiple ByRef formals; preserve source alias identity across the extra frame.
+- [ ] Restore actionable Linux and Windows CI runner execution; no source validation is claimed while jobs fail before runner assignment.
+
 ## 2026-12-07 — SAFEARRAY reentrant close and copied interface lifetime
 
 - [x] Keep COM-capable SafeArrayGetElement/SafeArrayDestroy/temporary VariantClear operations outside the SAFEARRAY mutex; pin active native reads and defer destruction requested by a reentrant Close until the final pin exits.
