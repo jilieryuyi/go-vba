@@ -196,6 +196,26 @@ func hostArgumentTransactionMutationBatchRecoveryEpochPath(root string, request 
 	return filepath.Join(root, hex.EncodeToString(key[:]) + ".recovery-epoch")
 }
 
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateActiveRecoveryLease(ctx context.Context, request HostArgumentTransactionOperationRequest, token string, epoch uint64) error {
+	if s == nil || s.root == "" || ctx == nil || token == "" || epoch == 0 {
+		return fmt.Errorf("%w: lease store, context, token, and epoch are required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := request.Validate(); err != nil { return err }
+	if err := ctx.Err(); err != nil { return err }
+	data, err := os.ReadFile(s.leasePath(request))
+	if err != nil { return fmt.Errorf("%w: active recovery lease is unavailable: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
+	var record hostArgumentTransactionMutationBatchRecoveryLeaseRecord
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&record); err != nil { return fmt.Errorf("%w: invalid active recovery lease record: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
+	if record.Version != 2 || record.Domain != request.DomainIdentity || record.OperationID != string(request.OperationID) ||
+		record.Fingerprint != request.Fingerprint || record.Token != token || record.Epoch != epoch {
+		return ErrHostArgumentTransactionMutationReceiptStaleEpoch
+	}
+	if err := ctx.Err(); err != nil { return err }
+	return nil
+}
+
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest) (uint64, error) {
 	if s == nil || s.root == "" || ctx == nil { return 0, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction) }
 	if err := request.Validate(); err != nil { return 0, err }
