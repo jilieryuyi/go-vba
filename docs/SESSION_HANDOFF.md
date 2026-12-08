@@ -1746,3 +1746,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Important: the fixture verifies contract behavior but is not a concrete Office/Host implementation. Actual adapters must atomically compare/update their accepted epoch and apply the mutation within the same Host transaction.
 - Next: add a lease-backed coordinator race test where an epoch-1 mutation request is delayed until epoch 2 is accepted by the Host adapter, then prove it is rejected without changing Host state or publishing a receipt. Also audit receipt-store epoch guards under this race.
 - Go formatting and tests remain unverified; Actions runner allocation failures continue to block execution.
+
+- Latest Actions run 48085720883 (head 123d0a0ea1c2bdfa9acb353cff7875580d679dab) failed both Go 1.23 Linux and Windows jobs before runner allocation: runner_id=0 and steps=[]. This is infrastructure-level failure, not a source test result; no tests are claimed passing.
