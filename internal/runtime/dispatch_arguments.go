@@ -85,6 +85,12 @@ func BuildAutomationDispatchParameters(request DispatchRequest, namedDISPIDs map
 		if argument.Missing && !argument.Optional {
 			return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: required parameter %q cannot be Missing", argument.Name)
 		}
+		if argument.Missing && (argument.ByReference || argument.Reference != nil) {
+			// Missing is an omitted-argument sentinel, not a writable ByRef
+			// cell. Reject forged/inconsistent dispatch requests at this
+			// boundary even if an upstream binder normally strips references.
+			return AutomationDispatchParameters{}, fmt.Errorf("automation dispatch: Missing parameter %q cannot carry a ByRef reference", argument.Name)
+		}
 
 		parameterKey := strings.ToLower(strings.TrimSpace(argument.Name))
 		if parameterKey != "" {
