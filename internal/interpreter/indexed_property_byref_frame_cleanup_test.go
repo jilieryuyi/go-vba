@@ -164,8 +164,12 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 		t.Fatalf("successful Releases after caller-frame unwind = %d, clones=%d; want one failed snapshot plus source slot retained", state.releases, state.clones)
 	}
 
-	if err := ctx.Close(); err == nil {
+	closeErr := ctx.Close()
+	if closeErr == nil {
 		t.Fatal("first Context.Close should report the retained indexed snapshot Release failure")
+	}
+	if errors.Is(closeErr, errIndexedByRefFrameReturned) {
+		t.Fatalf("handled procedure error leaked into independent Context.Close cleanup result: %v", closeErr)
 	}
 	if state.releases != state.clones-1 {
 		t.Fatalf("successful Releases after first Context.Close = %d, clones=%d; want failed snapshot retried while source slot remains", state.releases, state.clones)
