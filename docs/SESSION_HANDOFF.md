@@ -2867,3 +2867,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Implementation commit: `cd19855ab7acd10396d3aacf660bd60090a05101`; regression commit: `0c93efd13fd65600116f4486d17b34732109f805`.
 - No workflow run was returned for the regression commit; execution remains unverified.
 - Next: cover Clone cleanup callbacks that register Host/Enumerator/Transaction work, then Frame and persistent LValue callbacks. Continue to distinguish proven phase dependencies from merely non-empty queues.
+
+ 
+## P10-15 continuation — Clone rollback callback handoff (2026-12-09)
+
+- Added `TestEvaluationContextCloneRollbackDefersNewHostCleanup` using the real runtime failure path rather than injecting a private queue item: the first object AddRef succeeds, a later AddRef fails, and rollback Release of the acquired lease fails once.
+- The failed `CloneOwnedObjectReferences` rollback returns `*runtime.PendingObjectReferenceCleanup`, which is transferred to `EvaluationContext.pendingCloneCleanup`. Its retry callback registers a new Host Lease cleanup obligation.
+- The first context Close must retain both the pending Clone rollback and newly registered Host work, leaving the project environment open. The next Close must run Host cleanup before retrying the Clone release; the test asserts the Release callback runs exactly twice (initial failure + one successful retry).
+- Test commit: `048b8c68abb2157ae459e6943ccb772dddf406ed`.
+- No GitHub Actions workflow run was returned for this commit; test execution remains unverified.
+- Next: extend Clone handoff coverage to Enumerator/Transaction registrations, then cover Frame and persistent LValue callbacks that enqueue earlier-phase work. Revisit the repeated phase gates only after the matrix is complete.
