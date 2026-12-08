@@ -178,10 +178,12 @@ func (p *ProjectScopes) resolveQualifiedExternalType(identity *typelib.Identity,
 		return nil, fmt.Errorf("%w: incomplete qualified external type reference", ErrInvalidTypeTarget)
 	}
 	var selected *typelib.Type
-	for _, descriptor := range p.LookupTypesByName(name) {
-		library := descriptor.Resolved.ExternalLibrary
-		externalType := descriptor.Resolved.ExternalType
-		if library == nil || externalType == nil || library.Identity.Key() != identity.Key() {
+	for _, library := range p.ExternalLibraries {
+		if library == nil || library.Identity.Key() != identity.Key() {
+			continue
+		}
+		externalType, ok := library.FindType(name)
+		if !ok {
 			continue
 		}
 		if selected != nil {
