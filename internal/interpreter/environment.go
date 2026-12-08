@@ -749,10 +749,8 @@ func (e *Environment) Close() error {
 	// Persistent indexed l-value proxies belong to the activation/environment
 	// in which they were created. Release them after local cells so a proxy
 	// cannot outlive the variables and object references it was evaluated from.
-	// Use a fresh backing slice: appending to e.lvalueCleanup[:0] while
-	// iterating it backwards can overwrite entries that have not yet been
-	// visited, causing successful snapshots to be skipped or failed ones
-	// to be retried twice in the same Close call.
+	// Detach the batch before invoking Release callbacks so reentrant
+	// registrations remain in the live queue and cannot overwrite this batch.
 	e.lvalueCleanupMu.Lock()
 	lvalueBatch := e.lvalueCleanup
 	e.lvalueCleanup = nil
@@ -842,7 +840,7 @@ func (e *Environment) retainLValueSnapshots(values []runtime.Variant, registry *
 	for i, value := range values {
 		e.lvalueCleanup = append(e.lvalueCleanup, environmentLValueCleanup{
 			value: value,
-			token: tokens[i],
+			token:    tokens[i],
 			hasValue: true,
 		})
 	}
