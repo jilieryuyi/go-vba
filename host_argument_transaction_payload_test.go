@@ -187,3 +187,35 @@ func TestHostArgumentTransactionPayloadRequiresStateConditions(t *testing.T) {
 		t.Fatalf("malformed after digest error = %v", err)
 	}
 }
+
+
+func TestHostArgumentTransactionRecoveryPlanRejectsPartialConflict(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "mutation-recovery-plan")
+	payload := validCoordinatorPayload(request)
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	after, _ := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	external, _ := NewHostArgumentTransactionStateCondition(true, []byte("external"))
+	for i := range payload.Mutations {
+		payload.Mutations[i].ExpectedBefore = &before
+		payload.Mutations[i].ExpectedAfter = &after
+	}
+	plan, err := PlanHostArgumentTransactionRecovery(payload, map[uint64]HostArgumentTransactionStateCondition{
+		1: before,
+		2: after,
+	})
+	if err != nil { t.Fatal(err) }
+	if len(plan) != 2 || plan[0].Disposition != HostArgumentTransactionMutationApply || plan[1].Disposition != HostArgumentTransactionMutationAlreadyApplied {
+		t.Fatalf("recovery plan = %+v", plan)
+	}
+	if _, err := PlanHostArgumentTransactionRecovery(payload, map[uint64]HostArgumentTransactionStateCondition{
+		1: before,
+		2: external,
+	}); !errors.Is(err, ErrHostArgumentTransactionPayloadInvalid) {
+		t.Fatalf("partial conflict error = %v, want invalid/conflict", err)
+	}
+	if _, err := PlanHostArgumentTransactionRecovery(payload, map[uint64]HostArgumentTransactionStateCondition{
+		1: before,
+	}); !errors.Is(err, ErrHostArgumentTransactionPayloadInvalid) {
+		t.Fatalf("missing observation error = %v, want invalid", err)
+	}
+}
