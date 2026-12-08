@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -23,6 +24,7 @@ var (
 )
 
 type Environment struct {
+	dispatchMu sync.RWMutex
 	values map[string]*variable
 	order  []*variable
 	parent *Environment
@@ -616,15 +618,27 @@ func (e *Environment) GetOwned(name string) (runtime.Variant, error) {
 // for their storage. Failed releases remain attached for a later Close retry.
 func (e *Environment) Close() error {
 	if e == nil { return nil }
-	if e.closing {
+	// A dispatch write lease holds a read lock until its caller-storage write
+	// finishes. TryLock deliberately rejects teardown instead of waiting:
+	// Host callbacks invoked by a leased write may re-enter Close on this same
+	// goroutine, and blocking here would deadlock the callback.
+	if !e.dispatchMu.TryLock() {
 		return ErrEnvironmentClosing
 	}
-	// Mark the scope unavailable before invoking host Release callbacks. A
-	// callback may re-enter Close; that nested call must not walk the same
-	// ownership graph while the outer teardown is still processing it.
+	if e.closing {
+		e.dispatchMu.Unlock()
+		return ErrEnvironmentClosing
+	}
+	// Publish scope expiry while exclusively holding the lifecycle lock. Once
+	// this lock is released, no new dispatch lease can be acquired.
 	e.closed = true
 	e.closing = true
-	defer func() { e.closing = false }()
+	e.dispatchMu.Unlock()
+	defer func() {
+		e.dispatchMu.Lock()
+		e.closing = false
+		e.dispatchMu.Unlock()
+	}()
 	var result error
 	seen := make(map[*variable]struct{}, len(e.values))
 	cells := make([]*variable, 0, len(e.values))
