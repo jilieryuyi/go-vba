@@ -208,3 +208,113 @@ func TestEnvironmentDispatchWriteLeaseRejectsReentrantCloseFromHostRelease(t *te
 		t.Fatalf("final Environment Close: %v", err)
 	}
 }
+
+
+func TestEnvironmentDispatchReferenceSnapshotTracksAcceptedWrites(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("count", runtime.Long(4), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := env.DispatchReference("count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshotter, ok := ref.(runtime.DispatchReferenceSnapshot)
+	if !ok {
+		t.Fatal("Environment reference does not expose atomic snapshots")
+	}
+	initial, initialRevision, err := snapshotter.ReadDispatchReferenceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := initial.Int64(); value != 4 || initialRevision != 0 {
+		t.Fatalf("initial snapshot = (%v, revision %d), want (4, 0)", initial, initialRevision)
+	}
+	if err := ref.Write(runtime.String("12")); err != nil {
+		t.Fatal(err)
+	}
+	next, nextRevision, err := snapshotter.ReadDispatchReferenceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := next.Int64(); value != 12 || nextRevision != initialRevision+1 {
+		t.Fatalf("updated snapshot = (%v, revision %d), want (12, revision %d)", next, nextRevision, initialRevision+1)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEnvironmentAutomationWriteBackRejectsStaleRevision(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("count", runtime.Long(1), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := env.DispatchReference("count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := runtime.BindAutomationDispatchReferences(
+		[]runtime.DispatchArgument{{Name: "count", ByReference: true, Reference: ref}},
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(99)}); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate an intervening VBA assignment while the Host Invoke is active.
+	if err := ref.Write(runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("WriteBack unexpectedly overwrote a newer caller value")
+	}
+	value, err := env.Get("count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 7 {
+		t.Fatalf("caller value after stale WriteBack = %d, want 7", got)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEnvironmentDispatchWriteLeaseExposesLockedRevision(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.Declare("count", runtime.Long(2), false); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := env.DispatchReference("count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease, err := ref.(runtime.DispatchReferenceWriteLeaseProvider).BeginDispatchReferenceWrite()
+	if err != nil {
+		t.Fatal(err)
+	}
+	versioned, ok := lease.(runtime.DispatchReferenceWriteLeaseVersion)
+	if !ok {
+		t.Fatal("write lease does not expose its locked revision")
+	}
+	before, err := versioned.DispatchReferenceVersion()
+	if err != nil || before != 0 {
+		t.Fatalf("locked revision before write = %d, %v; want 0", before, err)
+	}
+	if err := lease.WriteDispatchReference(runtime.Long(5)); err != nil {
+		t.Fatal(err)
+	}
+	after, err := versioned.DispatchReferenceVersion()
+	if err != nil || after != 1 {
+		t.Fatalf("locked revision after write = %d, %v; want 1", after, err)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
