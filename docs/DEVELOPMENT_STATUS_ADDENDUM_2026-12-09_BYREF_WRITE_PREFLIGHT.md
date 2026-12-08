@@ -30,3 +30,7 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 - Added runtime tests for validator rejection before any destination write and panic containment as `DispatchReferenceCallbackPanicError`.
 - The tests also assert the write-back set remains Bound and compensation is not spuriously scheduled when preflight rejects a destination.
+
+## CI observation
+
+- Workflow run `48111892250` for runtime validator test commit `60df0cb6b78038c1bb31befe109b2bab98576628` also completed with both jobs failed and no step summaries. Earlier run `48110981168` and its retry showed the same no-step/runner-ID-0 pattern. Job logs are unavailable, so compilation and test results remain unverified; the repeated pattern points to a GitHub runner/workflow execution issue, but the exact cause is not confirmed.
