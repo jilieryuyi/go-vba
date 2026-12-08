@@ -2226,3 +2226,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `67ee9b071e833afaa51403cd75cf612313612b89`.
 - No push workflow run or commit status was returned; test execution is unverified.
 - Scope remains request-construction integration; native COM invocation and caller-storage write-back are not yet proven.
+
+
+## P10-5 continuation — Environment-backed Automation ByRef write-back (2026-12-09)
+
+- Added `TestEnvironmentDispatchReferenceCompletesAutomationByRefWriteBack`: a real Environment variable reference passes through external request construction, runtime Automation reference binding, staged temporary-cell mutation, and WriteBack into the original typed variable.
+- Added `TestEnvironmentDispatchReferenceRejectsAutomationWriteBackAfterScopeClose`: closing the declaring Environment after bind but before write-back is rejected by lifecycle preflight; no stale-scope write is attempted.
+- Commit: `44b3270e8e86dcff19ddf85628027cd2ba9f222c`.
+- No GitHub Actions workflow run was returned for this commit; tests remain unverified.
+- This simulates the server's temporary ByRef mutation; it does not itself invoke a native Windows IDispatch server.
