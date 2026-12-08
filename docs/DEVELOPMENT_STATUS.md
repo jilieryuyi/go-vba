@@ -1,3 +1,16 @@
+## 2026-12-08 continuation — shared source/Host argument ordering
+
+- Centralized syntax-only argument ordering checks in `validateArgumentOrdering`.
+- Source procedure planning and Host member-call preflight now share the same rules for missing values, positional-after-named rejection, and case-insensitive duplicate named arguments.
+- Declaration-aware binding remains in the shared slot planner; this change does not conflate Host member dispatch with VBA procedure signature lookup.
+- Added parity regression tests for accepted positional-then-named order and rejected malformed order/duplicate names.
+- Implementation commits: `e0cc5c336d57c481b88eb31720a07c58e8e44fb3`, `fdbe03167e03f20bf09b3f4ddcab51257dc78a9d`, `a1019ca2fe494aaa7d8f1b97c7909eab3e1004d4`.
+- Test commit: `906bcce08dc59ea8c5ef1baf1241e71e3129d8a0`.
+- Devlog: `docs/devlog/DEVLOG_2026-12-08_SHARED_ARGUMENT_ORDERING.md`.
+- Validation remains pending because recent Actions jobs fail before runner allocation; no local test execution is available.
+
+---
+
 ## 2026-12-08 continuation — Optional preceding ParamArray declaration fix
 
 - Fixed `validateProcedureParameters` to allow a final ParamArray after preceding Optional parameters. ParamArray itself remains non-Optional, has no default, and must remain final.
