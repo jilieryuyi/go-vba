@@ -6937,3 +6937,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify delayed epoch-1 receipt publication is rejected when it starts after epoch-2 lease acquisition.
 - [ ] Design cross-store serialization if receipt publication itself must be linearizable with lease acquisition; current preflight validation does not close that TOCTOU window.
 - [ ] Run focused and full Go suites on functioning CI runners.
+
+
+## 2026-12-08 — receipt handoff race convergence
+
+- [x] Inject handoff between lease validation and receipt journal publication.
+- [x] Verify a stale Applying receipt can be upgraded by the successor, followed by fresh Host observation and Epoch-2 application.
+- [ ] Decide whether future requirements justify a cross-store atomic/linearizable receipt publication primitive; current design instead treats receipts as recoverable progress metadata.
+- [ ] Execute focused and full Go test suites on functioning CI runners.
