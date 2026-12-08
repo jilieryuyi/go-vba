@@ -215,3 +215,95 @@ func TestClassInvocationRestoresCallerContextAfterProcedureError(t *testing.T) {
 		t.Fatal("class invocation did not restore caller module")
 	}
 }
+
+
+func TestSetNothingTerminatesSharedObjectOnlyAfterLastReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("terminationCount", runtime.Long(0)); err != nil {
+		t.Fatalf("declare termination counter: %v", err)
+	}
+	classModule := &ast.Module{
+		Name: "SharedLifetimeProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("terminationCount = terminationCount + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.FunctionProcedure,
+				Name: "Value",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext("Value = 42"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim first As SharedLifetimeProbe
+Dim second As SharedLifetimeProbe
+Set first = New SharedLifetimeProbe
+Set second = first
+`)); err != nil {
+		t.Fatalf("create two aliases: %v", err)
+	}
+
+	assertBoolean := func(expression string, want bool) {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("evaluate %q: %v", expression, err)
+		}
+		got, err := value.Bool()
+		if err != nil || got != want {
+			t.Fatalf("%s = %v, %v; want %v", expression, got, err, want)
+		}
+	}
+	assertTerminationCount := func(want int64) {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext("terminationCount"))
+		if err != nil {
+			t.Fatalf("read terminationCount: %v", err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != want {
+			t.Fatalf("terminationCount = %v, %v; want %d", got, err, want)
+		}
+	}
+
+	assertBoolean("first Is Nothing", false)
+	assertBoolean("second Is Nothing", false)
+	if err := ctx.Execute(parseStatementsForContext("Set first = Nothing")); err != nil {
+		t.Fatalf("clear first alias: %v", err)
+	}
+	assertBoolean("first Is Nothing", true)
+	assertBoolean("second Is Nothing", false)
+	assertTerminationCount(0)
+
+	value, err := ctx.Evaluate(parseExpressionForContext("second.Value"))
+	if err != nil {
+		t.Fatalf("invoke object through surviving alias: %v", err)
+	}
+	if got, err := value.Int64(); err != nil || got != 42 {
+		t.Fatalf("second.Value = %v, %v; want 42", got, err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set second = Nothing")); err != nil {
+		t.Fatalf("clear final alias: %v", err)
+	}
+	assertBoolean("second Is Nothing", true)
+	assertTerminationCount(1)
+	if err := ctx.Execute(parseStatementsForContext("Set first = Nothing\nSet second = Nothing")); err != nil {
+		t.Fatalf("repeat Set Nothing: %v", err)
+	}
+	assertTerminationCount(1)
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+	assertTerminationCount(1)
+}
