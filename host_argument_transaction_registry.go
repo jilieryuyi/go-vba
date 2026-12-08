@@ -27,6 +27,22 @@ var ErrHostArgumentTransactionAbortEvidenceRequired = errors.New("govba: authori
 // and stores recovery state. Implementations used for crash recovery must be
 // durable and must atomically couple registry transitions with Host publication.
 // The in-memory implementation below is only a process-local coordination aid.
+
+ // HostArgumentTransactionFencedOperationRegistry atomically persists the
+ // recovery owner epoch with a state transition. Implementations must reject
+ // epochs lower than the operation's persisted high-water mark.
+ type HostArgumentTransactionFencedOperationRegistry interface {
+ 	CompareAndTransitionWithFencingEpoch(
+ 		domainIdentity string,
+ 		operationID HostArgumentTransactionOperationID,
+ 		requestFingerprint string,
+ 		expected HostArgumentTransactionResolutionState,
+ 		next HostArgumentTransactionResolutionState,
+ 		resultToken string,
+ 		fencingEpoch uint64,
+ 	) (HostArgumentTransactionResolution, error)
+ }
+
 type HostArgumentTransactionOperationRegistry interface {
 	Reserve(
 		domainIdentity string,
