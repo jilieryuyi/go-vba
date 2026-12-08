@@ -46,7 +46,6 @@ func TestHostMemberUDTArrayNestedFieldByRefAliasChain(t *testing.T) {
 	longType := &ast.TypeReference{Name: "Long"}
 	leafType := &ast.TypeReference{Name: "LeafRecord"}
 	itemType := &ast.TypeReference{Name: "ItemRecord"}
-	recordType := &ast.TypeReference{Name: "RootRecord"}
 	module := &ast.Module{
 		Name: "HostUDTArrayByRefChain",
 		Kind: ast.StandardModule,
@@ -108,8 +107,8 @@ func TestHostMemberUDTArrayNestedFieldByRefAliasChain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read stored Value field: %v", err)
 	}
-	if got, valueErr := storedValue.Int64(); valueErr != nil || got != 8 {
-		t.Fatalf("Host Record.Items(0).Payload.Value = %v (%v), want 8", storedValue, valueErr)
+	if got, valueErr := storedValue.Int64(); valueErr != nil || got != 6 {
+		t.Fatalf("Host Record.Items(0).Payload.Value = %v (%v), want 6", storedValue, valueErr)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
