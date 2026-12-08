@@ -373,3 +373,5 @@ Every implementation task should have an ID from the development plan. A change 
 
 | [Environment Close lease fencing status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ENVIRONMENT_CLOSE_LEASE_FENCING.md) | Regression coverage for Environment teardown while single and batch DispatchReference leases are active |
 | [DispatchReference lease plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_DISPATCH_REFERENCE_LEASE.md) | Lease, revision, cross-domain locking, and adapter conformance work |
+
+- [Targeted Static alias reset status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_TARGETED_STATIC_ALIAS_RESET.md) | Cross-module aliases retained on failure and removed after targeted reset retry |
