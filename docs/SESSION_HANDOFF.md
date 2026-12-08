@@ -1599,3 +1599,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `1fcec104fb574966bd469e0f6cd4bd4f1bb05027`.
 - Next: add named-argument, With-receiver, and Optional/defaulted-index variants. Then investigate any failures through readable CI logs and continue nested-proxy ByRef writeback.
 - Current task checklist: 0/0 (NaN%), task completion only, not VBA compatibility.
+
+- CI follow-up for evaluation-order test commit `1fcec104`: run #16528 failed both Go 1.23 jobs without readable steps/logs. Treat validation as inconclusive, not as confirmed source failure or success.
+- Latest checklist refresh: 1918/3061 (62.66%), task completion only.
