@@ -1211,6 +1211,7 @@ type batchDispatchReferenceDomain struct {
 	acquireOrder *[]uint64
 	closeOrder *[]uint64
 	failAcquire bool
+	panicAcquire bool
 	acquires int
 	closes int
 	versionReads int
@@ -1275,6 +1276,7 @@ func (r *batchDispatchReference) BeginDispatchReferenceWriteBatch(references []D
 		}
 	}
 	lease := &batchDispatchReferenceLease{domain: r.domain}
+	if r.domain.panicAcquire { panic("injected batch acquisition panic") }
 	if r.domain.failAcquire { return lease, errors.New("injected batch acquisition failure") }
 	return lease, nil
 }
@@ -1412,6 +1414,43 @@ func TestAutomationDispatchReferenceSetReleasesPartiallyAcquiredDomainsInReverse
 	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first value changed: %d", got) }
 }
 
+
+func TestAutomationDispatchReferenceBatchAcquirePanicReleasesEarlierLeases(t *testing.T) {
+	var acquired, closed []uint64
+	first := &batchDispatchReferenceDomain{identity: "panic-first", order: 10, acquireOrder: &acquired, closeOrder: &closed}
+	second := &batchDispatchReferenceDomain{identity: "panic-second", order: 20, acquireOrder: &acquired, closeOrder: &closed, panicAcquire: true}
+	firstValue, secondValue := Long(1), Long(2)
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: &batchDispatchReference{domain: first, value: &firstValue}},
+			{Name: "second", ByReference: true, Reference: &batchDispatchReference{domain: second, value: &secondValue}},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{11, 22} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: value}); err != nil { t.Fatal(err) }
+	}
+	err = set.WriteBack()
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference.BeginBatchWrite" {
+		t.Fatalf("WriteBack error = %v, want contained BeginBatchWrite panic", err)
+	}
+	if len(acquired) != 2 || acquired[0] != 10 || acquired[1] != 20 {
+		t.Fatalf("acquisition order = %v, want [10 20]", acquired)
+	}
+	if len(closed) != 1 || closed[0] != 10 {
+		t.Fatalf("released domains = %v, want only previously acquired domain [10]", closed)
+	}
+	if first.closes != 1 || second.closes != 0 {
+		t.Fatalf("close counts = %d/%d, want 1/0", first.closes, second.closes)
+	}
+	if first.writes != 0 || second.writes != 0 {
+		t.Fatalf("writes occurred after acquisition panic: %d/%d", first.writes, second.writes)
+	}
+	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first value changed to %d, want 1", got) }
+	if got, _ := secondValue.Int64(); got != 2 { t.Fatalf("second value changed to %d, want 2", got) }
+}
 
 func TestAutomationDispatchReferenceSetCompensatesAcrossDomainsAndRetainsRetry(t *testing.T) {
 	var acquired, closed []uint64
