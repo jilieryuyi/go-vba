@@ -1795,3 +1795,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commits: `6f1c44d4f0737f7412020622cc2e3f93f98b0460`, `10cf0f558d46d180da2defae7013f04bff653aa6`; executor semantics commit `caa790e48453d620af833bdcf8a3b1250c5c9ed7`.
 - Devlog `docs/DEVLOG_2026-12-08_PRE_EFFECT_RECOVERY_AND_TERMINAL_CONFLICT.md`; status/plan/README commits `f45b56a550b2d99cdf3c731f76df1275ae23f510`, `0754d33aa2439dff7fe1f5bd905b3afab483fd90`, `31bb0a5c32b7b280587f9237b60315f0a997eaf9`.
 - Combined WAL + manifest + receipt reconstruction after reopen remains the next major test target. Existing unknown-outcome test is retained; no claim of cross-store atomicity.
+
+- Latest Actions run `48088519740` failed both jobs before runner allocation (`runner_id=0`, `steps=[]`); no source test execution was performed.
