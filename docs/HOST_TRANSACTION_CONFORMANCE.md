@@ -74,7 +74,7 @@ concurrent callers.
 |---|---|---|
 | No record | Reserve one execution owner | Not applicable |
 | Reserved / executing | Reject as in-progress; do not create another owner | Reject as fingerprint mismatch |
-| Completed | Reject re-execution and expose the stored terminal result through the adapter's recovery/query surface | Reject as fingerprint mismatch |
+| Completed | Reject re-execution; status lookup reports completion but does not itself return the invocation result | Reject as fingerprint mismatch |
 | Outcome unknown | Do not execute again; require reconciliation | Reject as fingerprint mismatch |
 
 A successful Rollback marks the reservation as aborted and may release the
@@ -91,8 +91,8 @@ Adapters may additionally implement `HostArgumentOperationRecoveryCoordinator`. 
 Its `LookupOperation` capability is read-only: it must not create a reservation,
 start execution, or change an operation's state. It returns one of
 `reserved`, `completed`, `aborted`, or `outcome-unknown`, scoped by domain,
-OperationID, and the exact Fingerprint. A wrong fingerprint is a conflict; an
-unknown ID or domain is not-found. A cancelled lookup returns the context error.
+OperationID, and the exact Fingerprint. A wrong fingerprint wraps `ErrHostArgumentOperationFingerprintMismatch`; an
+unknown ID or domain wraps `ErrHostArgumentOperationNotFound`. A cancelled lookup returns the context error.
 
 Status lookup is deliberately separate from result replay. A completed status
 proves only that the adapter's durable ledger recorded completion; it does not
