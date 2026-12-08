@@ -976,7 +976,7 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		if bound == nil {
 			return fmt.Errorf("%w: external indexed property %s has no %s accessor", ErrUnsupportedMember, memberName, expected)
 		}
-		valueParameter, err := externalPropertyValueParameter(bound)
+		_, err := externalPropertyValueParameter(bound)
 		if err != nil {
 			return err
 		}
@@ -2270,7 +2270,7 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 		if bound == nil {
 			return fmt.Errorf("%w: default external property %s has no %s accessor", ErrUnsupportedMember, memberName, expected)
 		}
-		valueParameter, err := externalPropertyValueParameter(bound)
+		_, err := externalPropertyValueParameter(bound)
 		if err != nil {
 			return err
 		}
