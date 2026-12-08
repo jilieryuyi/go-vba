@@ -1,3 +1,15 @@
+## Latest continuation — Named default-member arguments (P10-2)
+
+- Runtime contracts added: `NamedDefaultMemberInvoker`, `NamedDefaultMemberLetWriter`, `NamedDefaultMemberSetWriter`, plus optional outcome-aware Set writer.
+- Interpreter: named default-member LValues preserve argument names and source order for Get/Let/Set; ordinary expression invocation now handles named default-member arguments too.
+- Public bridge: `govba.go` forwards named default Get/Let/Set to the public HostObject's named default invocation/assignment methods.
+- Regression tests cover named default Let/Set LValues, normal named default invocation, and the public adapter bridge.
+- Main commits: `c8d8076`, `46fe003`, `f39da9c`, `4f24fa6`, `f36b06b`, `7df183a`, `2ba1f47`, `dac5f8e`, `770807d`.
+- CI run #16429 failed both Go 1.23 Linux and Windows jobs before producing visible steps/logs. Do not claim tests passed.
+- Next: P10-3 ByRef index-argument capture/write-back, including one-time evaluation, original storage identity, aliases, and cleanup on failure. Also obtain real runner logs before claiming validation.
+
+---
+
 ## Latest continuation — Outcome-aware default-member Property Let
 
 - Added `runtime.DefaultMemberLetWriterWithOutcome` as an optional capability; the legacy `DefaultMemberLetWriter` remains source-compatible.
