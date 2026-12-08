@@ -6310,3 +6310,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add regression where a later argument expression reallocates the earlier ByRef array from rank 1 to rank 2 before the callee frame is created.
 - [x] Assert a rank-2 ByRef parameter binds against live storage and returns the expected result.
 - [ ] Execute focused argument-refresh tests and the full Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-08 — Host Property Get side-effect boundary
+
+- [x] Add a regression asserting ByRef preflight does not repeat a Host Property Get after later argument expressions run.
+- [x] Assert the later Host Property Let occurs once and preserves its updated value.
+- [ ] Run the focused host-member tests and full CI suites on functioning runners.
