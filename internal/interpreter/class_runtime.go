@@ -2179,13 +2179,17 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	// previously committed locations on a best-effort basis.
 	for i, group := range stagedWrites {
 		if writeErr := group.reference.Write(group.value.Clone()); writeErr != nil {
-			rollbackErr := ""
+			rollbackErrors := make([]error, 0)
 			for j := i; j >= 0; j-- {
 				if restoreErr := stagedWrites[j].reference.Write(stagedWrites[j].original.Clone()); restoreErr != nil {
-					rollbackErr += fmt.Sprintf("; rollback argument %d: %v", stagedWrites[j].inputIndex+1, restoreErr)
+					rollbackErrors = append(rollbackErrors, fmt.Errorf("rollback ByRef argument %d: %w", stagedWrites[j].inputIndex+1, restoreErr))
 				}
 			}
-			return result, updated, fmt.Errorf("write ByRef argument %d: %w%s", group.inputIndex+1, writeErr, rollbackErr)
+			// Preserve both the publication failure and every compensation
+			// failure in the error chain. Adapters need errors.Is/As to decide
+			// whether a retry or host-side reconciliation is required.
+			cause := errors.Join(append([]error{writeErr}, rollbackErrors...)...)
+			return result, updated, fmt.Errorf("write ByRef argument %d: %w", group.inputIndex+1, cause)
 		}
 	}
 	// Publish the final parameter snapshots to the adapter in the original
