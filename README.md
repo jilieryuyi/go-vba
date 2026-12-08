@@ -56,6 +56,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [Environment Automation write-back status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ENVIRONMENT_AUTOMATION_WRITEBACK.md) | Real Environment variable through Automation ByRef staging and write-back |
+| [Environment Automation write-back plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_ENVIRONMENT_AUTOMATION_WRITEBACK.md) | Alias and typed-failure coverage before shared storage synchronization |
+
 | [Environment dispatch integration status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ENVIRONMENT_DISPATCH_INTEGRATION.md) | Verify interpreter variable references reach external dispatch requests |
 | [Environment dispatch integration plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_ENVIRONMENT_DISPATCH_INTEGRATION.md) | Remaining end-to-end dispatch and lifecycle tests |
 
