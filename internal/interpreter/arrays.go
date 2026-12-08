@@ -186,9 +186,13 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 	committed := make([]pendingResize, 0, len(pending))
 	for _, item := range pending {
 		if err := item.cell.assignValue(item.resized, ast.LetAssignment); err != nil {
-			// Restore earlier cells if a backing cell rejects its write. This
-			// covers interpreter-owned variables and class fields; external
-			// host setters may still have irreversible side effects.
+			// A variable may publish the replacement and then report a failed
+			// Release of its previous object graph. Include that current target
+			// in compensation; otherwise the statement returns an error while
+			// silently leaving this array resized.
+			if errors.Is(err, errAssignmentCommitted) {
+				committed = append(committed, item)
+			}
 			var rollbackErr error
 			for i := len(committed) - 1; i >= 0; i-- {
 				if rollback := committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment); rollback != nil {
@@ -289,6 +293,11 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 	committed := make([]pendingErase, 0, len(pending))
 	for _, item := range pending {
 		if err := item.cell.assignValue(item.cleared, ast.LetAssignment); err != nil {
+			// Erase shares ReDim's compensating-write contract: an assignment
+			// committed before cleanup failed includes the current target.
+			if errors.Is(err, errAssignmentCommitted) {
+				committed = append(committed, item)
+			}
 			var rollbackErr error
 			for i := len(committed) - 1; i >= 0; i-- {
 				if rollback := committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment); rollback != nil {
