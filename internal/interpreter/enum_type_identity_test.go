@@ -352,3 +352,58 @@ func TestEnumArrayByRefRejectsPlainLongArrayParameter(t *testing.T) {
 		t.Fatalf("caller Enum array element = %v, %v; want unchanged 1", got, numberErr)
 	}
 }
+
+
+func TestEnumArrayIdentitySurvivesThreeProcedureByRefForwarding(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	caller := &ast.Module{
+		Name: "EnumForwardCaller",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "modes", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}}},
+		},
+	}
+	middle := &ast.Module{
+		Name: "EnumForwardMiddle",
+		Declarations: []ast.Declaration{
+			procedure("ForwardEnumArray", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}},
+				nil, "EnumForwardSink.AcceptLongArray values"),
+		},
+	}
+	sink := &ast.Module{
+		Name: "EnumForwardSink",
+		Declarations: []ast.Declaration{
+			procedure("AcceptLongArray", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}, IsArray: true}},
+				nil, "values(0) = 99"),
+		},
+	}
+	for _, module := range []*ast.Module{caller, middle, sink} {
+		if err := ctx.RegisterModule(module); err != nil {
+			t.Fatalf("register %s: %v", module.Name, err)
+		}
+	}
+	if err := ctx.ExecuteModule(caller.Name, parseStatementsForContext("ReDim modes(0 To 0): modes(0) = 1")); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.ExecuteModule(caller.Name, parseStatementsForContext("EnumForwardMiddle.ForwardEnumArray modes"))
+	if err == nil {
+		t.Fatal("Enum array identity was lost while forwarding ByRef through an intermediate procedure")
+	}
+	cell, findErr := ctx.modules["enumforwardcaller"].variables.findVariable("modes")
+	if findErr != nil {
+		t.Fatal(findErr)
+	}
+	array, valueErr := cell.currentValue()
+	if valueErr != nil {
+		t.Fatal(valueErr)
+	}
+	value, valueErr := array.ArrayAt([]int64{0})
+	if valueErr != nil {
+		t.Fatal(valueErr)
+	}
+	if got, numberErr := value.Int64(); numberErr != nil || got != 1 {
+		t.Fatalf("caller Enum array element = %v, %v; want unchanged 1", got, numberErr)
+	}
+}
