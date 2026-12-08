@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -250,6 +251,95 @@ func TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminateError(t
 	}
 	if terminationCalls != 1 || spawnCalls != 1 {
 		t.Fatalf("termination/spawn calls after retry = %d/%d, want 1/1", terminationCalls, spawnCalls)
+	}
+}
+
+// Panic is a distinct callback failure mode from an ordinary returned error.
+// If Class_Terminate constructs an owned child before panicking, teardown must
+// preserve both instances and the original panic payload for a later retry.
+func TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminatePanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	panicCause := errors.New("terminator panicked after constructing child")
+	var childTerminationCalls int
+	var spawnCalls int
+
+	if err := ctx.RegisterBuiltinFunction("SpawnChildThenPanicTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		spawnCalls++
+		if _, err := ctx.Evaluate(parseExpressionForContext("New ChildCreatedBeforeTerminatePanic")); err != nil {
+			return runtime.Empty(), err
+		}
+		panic(panicCause)
+	}); err != nil {
+		t.Fatalf("register spawn-and-panic callback: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("MarkTerminatePanicChild", func([]runtime.Variant) (runtime.Variant, error) {
+		childTerminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register child termination marker: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ChildCreatedBeforeTerminatePanic",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("MarkTerminatePanicChild()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "SpawnerBeforeTerminatePanic",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("SpawnChildThenPanicTermination()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register spawner class: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("New SpawnerBeforeTerminatePanic")); err != nil {
+		t.Fatalf("construct spawner: %v", err)
+	}
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, panicCause) {
+		t.Fatalf("first Close error = %v, want wrapped original panic payload", firstErr)
+	}
+	if ctx.closed || !ctx.closing {
+		t.Fatalf("context state after panic: closed=%v closing=%v, want retryable", ctx.closed, ctx.closing)
+	}
+	if len(ctx.classInstances) != 2 {
+		t.Fatalf("retained instances after panic = %d, want original and child", len(ctx.classInstances))
+	}
+	seenClasses := map[string]int{}
+	for _, instance := range ctx.classInstances {
+		seenClasses[instance.className()]++
+	}
+	if seenClasses["SpawnerBeforeTerminatePanic"] != 1 || seenClasses["ChildCreatedBeforeTerminatePanic"] != 1 {
+		t.Fatalf("retained instance classes = %v, want one spawner and one child", seenClasses)
+	}
+	if childTerminationCalls != 0 || spawnCalls != 1 {
+		t.Fatalf("callbacks after first Close: child termination=%d spawn=%d, want 0/1",
+			childTerminationCalls, spawnCalls)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if !ctx.closed || ctx.closing || len(ctx.classInstances) != 0 {
+		t.Fatalf("context state after retry: closed=%v closing=%v instances=%d",
+			ctx.closed, ctx.closing, len(ctx.classInstances))
+	}
+	if childTerminationCalls != 1 || spawnCalls != 1 {
+		t.Fatalf("callbacks after retry: child termination=%d spawn=%d, want 1/1",
+			childTerminationCalls, spawnCalls)
 	}
 }
 
