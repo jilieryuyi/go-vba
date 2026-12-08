@@ -2065,3 +2065,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `ce779be4bd2dabd1d56f23289892f823fa0cc16c`.
 - Validation remains unavailable; no run/local execution evidence. Do not claim tests passed.
 - Next: inspect reference lease/revocation implementation and cover ByRef alias behavior after procedure activation exits; then WAL/manifest/receipt recovery.
+
+
+## P10-3 continuation — nested Host ByRef failure reaches outer GoTo handler (2026-12-09)
+
+- Added `internal/interpreter/host_member_nested_byref_error_test.go`.
+- The parsed VBA scenario forwards two caller variables ByRef through an intermediate VBA procedure into a Host default-member callback. The Host publishes the first reference write and then returns a mapped Automation error.
+- The outer caller's `On Error GoTo` handler captures Err.Number, Description, Source, HelpFile, and HelpContext, then executes `Resume Next`. Assertions cover partial-write visibility, the untouched second argument before continuation, caller continuation, handler-state cleanup, and Host/context cleanup.
+- Test commit: `54c84245433014c2cd3306228999c087b37e0322`; devlog: `2cc0177eac44e255ef529369e6b4d0ffbd1ef765`; status addendum: `5dc741aabc5aed18dbd9dfcf71393d820b963b91`.
+- Actions run #16970 (ID `48104721649`) failed both Go 1.23 jobs before runner allocation: both jobs returned `steps=null` and no log URL. No compile/test pass is confirmed; this is not evidence of a source failure either.
+- Next: extend nested Host failure coverage to Property Let/Set setter-side callbacks and compare intermediate-handler versus outer-handler ownership. Keep CI verification explicitly pending.
