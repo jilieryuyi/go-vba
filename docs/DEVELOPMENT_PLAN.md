@@ -7186,3 +7186,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Define and test ambiguity behavior when multiple additional interfaces expose competing default members.
 - [ ] Exercise the selected default member through actual implicit/default-member dispatch, not only registry lookup.
 - [ ] Run focused and full Go tests on Linux and Windows with actionable CI logs.
+
+## 2026-12-09 — P10-14 Static cleanup dependency matrix
+
+- [x] Add a failure-injection regression for module procedure Static environment cleanup.
+- [x] Verify failed Static child cleanup retains the Static registry entry and all module/project ancestors.
+- [x] Verify retry closes the Static child before releasing its parent environments.
+- [ ] Cover context-level procedure Static environments with the same dependency assertions.
+- [ ] Cover cleanup callbacks that register fresh obligations during Static reset and ensure remaining scopes are retained.
+- [ ] Add focused reentrancy/retry ordering coverage for clone, Variant, frame, and persistent l-value cleanup queues.
+- [ ] Run focused and full Go 1.23 Linux/Windows suites on functioning runners.
