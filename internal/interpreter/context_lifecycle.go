@@ -300,7 +300,12 @@ func (c *EvaluationContext) Close() error {
 	}
 
 	if err := c.CloseAllFiles(); err != nil {
-		result = errors.Join(result, fmt.Errorf("close project files: %w", err))
+		// File streams may be backed by Host storage that is also reachable
+		// through procedure frames, Variant graphs, or module environments.
+		// Keep those dependent objects alive until every stream has closed.
+		// CloseAllFiles retains failed file numbers, so a later Close retries
+		// the exact stream rather than reopening it.
+		return errors.Join(result, fmt.Errorf("close project files: %w", err))
 	}
 
 	// A failed AddRef transaction may itself encounter a Release panic while
