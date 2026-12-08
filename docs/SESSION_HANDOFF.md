@@ -1,3 +1,12 @@
+## Latest continuation — Property Set Optional ByRef Variant Missing state
+
+- Added `internal/interpreter/property_set_optional_byref_variant_missing_test.go`; the Property Set accessor now has explicit test cases for omitted, named-omitted, Empty, and Nothing index values.
+- Commit: `9a82e92a78059d56c515a68ac290f36369e92534`; devlog: `docs/DEVLOG_2026-12-08_PROPERTY_SET_OPTIONAL_BYREF_VARIANT.md`.
+- Property Get/Let/Set now all have direct regression-test coverage for Missing versus explicit Empty/Nothing. None of the new tests has been compiled or executed due to runner allocation/log retrieval failures.
+- Next: obtain executable CI evidence, then test Optional Variant defaults and nested ByRef forwarding.
+
+---
+
 ### CI observation after Property Let Optional Variant test
 
 - Push run `48008729365` for test commit `010e9c4b75ba83d49ff23a6581ba41b25a237bdf` failed on both Go 1.23 jobs.
