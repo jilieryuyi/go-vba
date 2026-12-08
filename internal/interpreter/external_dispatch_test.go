@@ -699,3 +699,100 @@ func TestBuildExternalDispatchRequestCarriesEnvironmentVariableReference(t *test
 		t.Fatalf("environment variable after dispatch-reference write = %d, want 19", got)
 	}
 }
+
+
+func TestEnvironmentDispatchReferenceCompletesAutomationByRefWriteBack(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("counter", runtime.Long(7), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := env.Close(); err != nil { t.Errorf("close environment: %v", err) }
+	}()
+	reference, err := env.DispatchReference("counter")
+	if err != nil { t.Fatal(err) }
+	parameter := typelib.Parameter{
+		Name: "value", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true,
+	}
+	member := typelib.Member{
+		Name: "Increment", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		Parameters: []typelib.Parameter{parameter},
+	}
+	request, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{
+			Parameter: parameter, Value: runtime.Long(7), Reference: reference,
+		}},
+	)
+	if err != nil { t.Fatalf("build dispatch request: %v", err) }
+	argument := request.Arguments[0]
+	set, err := runtime.BindAutomationDispatchReferences(
+		request.Arguments,
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4},
+	)
+	if err != nil { t.Fatalf("bind Automation ByRef references: %v", err) }
+	if len(set.Bindings()) != 1 || set.ByArgument[0] == nil {
+		t.Fatalf("Automation binding set = %#v, want one ByRef binding", set)
+	}
+	if set.ByArgument[0].Reference != argument.Reference {
+		t.Fatal("Automation binding did not retain the Environment-backed reference")
+	}
+	// Model the native dispatcher changing its temporary VARIANTARG. The
+	// runtime must publish this staged result through the original VBA cell.
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{
+		VARTYPE: runtime.AutomationVTI4, Value: int32(31),
+	}); err != nil {
+		t.Fatalf("stage native ByRef result: %v", err)
+	}
+	if err := set.WriteBack(); err != nil {
+		t.Fatalf("write Automation ByRef result back: %v", err)
+	}
+	stored, err := env.Get("counter")
+	if err != nil { t.Fatal(err) }
+	if got, _ := stored.Int64(); got != 31 {
+		t.Fatalf("VBA variable after Automation write-back = %d, want 31", got)
+	}
+	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetWrittenBack || !status.CompensationComplete {
+		t.Fatalf("Automation write-back status = %+v, want successful complete write-back", status)
+	}
+}
+
+func TestEnvironmentDispatchReferenceRejectsAutomationWriteBackAfterScopeClose(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("counter", runtime.Long(7), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	reference, err := env.DispatchReference("counter")
+	if err != nil { t.Fatal(err) }
+	parameter := typelib.Parameter{
+		Name: "value", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true,
+	}
+	member := typelib.Member{
+		Name: "Increment", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		Parameters: []typelib.Parameter{parameter},
+	}
+	request, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{{
+			Parameter: parameter, Value: runtime.Long(7), Reference: reference,
+		}},
+	)
+	if err != nil { t.Fatalf("build dispatch request: %v", err) }
+	set, err := runtime.BindAutomationDispatchReferences(
+		request.Arguments,
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4},
+	)
+	if err != nil { t.Fatalf("bind Automation ByRef references: %v", err) }
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{
+		VARTYPE: runtime.AutomationVTI4, Value: int32(31),
+	}); err != nil {
+		t.Fatalf("stage native ByRef result: %v", err)
+	}
+	if err := env.Close(); err != nil { t.Fatalf("close caller scope: %v", err) }
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("Automation write-back unexpectedly succeeded after caller scope closed")
+	}
+	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetBound {
+		t.Fatalf("write-back outcome = %s, want bound after rejected preflight", status.Outcome)
+	}
+}
