@@ -693,13 +693,6 @@ func bindHostMemberLocationRevision(object runtime.Object, memberName string, ar
 	for i, argument := range arguments {
 		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone()}
 	}
-	if provider, ok := object.(runtime.HostMemberLocationSnapshotProvider); ok {
-		cell.readDispatchSnapshot = func() (runtime.Variant, uint64, error) {
-			value, revision, err := provider.HostMemberLocationSnapshot(memberName, copied)
-			if err != nil { return runtime.Variant{}, 0, err }
-			return value.Clone(), revision, nil
-		}
-	}
 	if provider, ok := object.(runtime.HostMemberLocationRevisionProvider); ok {
 		cell.externalDispatchRevision = func() (uint64, error) {
 			return provider.HostMemberLocationRevision(memberName, copied)
@@ -771,7 +764,15 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 			})
 		},
 	}
-	return bindHostMemberLocationRevision(object, name, nil, cell), nil
+	cell = bindHostMemberLocationRevision(object, name, nil, cell)
+	if provider, ok := object.(runtime.HostMemberLocationSnapshotProvider); ok {
+		cell.readDispatchSnapshot = func() (runtime.Variant, uint64, error) {
+			value, revision, err := provider.HostMemberLocationSnapshot(name, nil)
+			if err != nil { return runtime.Variant{}, 0, err }
+			return value.Clone(), revision, nil
+		}
+	}
+	return cell, nil
 }
 
 // classIndexedPropertyCell creates a live LValue for a class Property Get
