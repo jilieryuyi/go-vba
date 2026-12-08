@@ -142,7 +142,9 @@ func TestHostArgumentTransactionRegistryFencingCannotBeBypassed(t *testing.T) {
 		fenced,ok:=registry.(HostArgumentTransactionFencedOperationRegistry); if !ok {t.Fatal("missing fenced registry capability")}
 		id:=newRegistryTestID(t,"fenced-no-bypass-"+factory.name)
 		if _,_,err:=registry.Reserve("workbook",id,registryTestFingerprint);err!=nil{t.Fatal(err)}
-		if _,err:=fenced.AdvanceFencingEpoch("workbook",id,registryTestFingerprint,7);err!=nil{t.Fatal(err)}
+		if got,err:=fenced.AdvanceFencingEpoch("workbook",id,registryTestFingerprint,7);err!=nil||got.RecoveryFencingEpoch!=7{t.Fatalf("publish epoch 7=(%+v,%v)",got,err)}
+		if got,err:=fenced.AdvanceFencingEpoch("workbook",id,registryTestFingerprint,7);err!=nil||got.RecoveryFencingEpoch!=7{t.Fatalf("idempotent epoch 7=(%+v,%v)",got,err)}
+		if got,err:=fenced.AdvanceFencingEpoch("workbook",id,registryTestFingerprint,6);!errors.Is(err,ErrHostArgumentTransactionMutationReceiptStaleEpoch)||got.RecoveryFencingEpoch!=7{t.Fatalf("stale epoch publication=(%+v,%v)",got,err)}
 		if _,err:=registry.CompareAndTransition("workbook",id,registryTestFingerprint,HostArgumentTransactionResolutionPrepared,HostArgumentTransactionResolutionUnknown,"");!errors.Is(err,ErrHostArgumentTransactionMutationReceiptStaleEpoch){t.Fatalf("unfenced transition error=%v",err)}
 		if _,err:=fenced.CompareAndTransitionWithFencingEpoch("workbook",id,registryTestFingerprint,HostArgumentTransactionResolutionPrepared,HostArgumentTransactionResolutionUnknown,"",6);!errors.Is(err,ErrHostArgumentTransactionMutationReceiptStaleEpoch){t.Fatalf("stale fenced transition error=%v",err)}
 		if _,err:=fenced.CompareAndTransitionWithFencingEpoch("workbook",id,registryTestFingerprint,HostArgumentTransactionResolutionPrepared,HostArgumentTransactionResolutionUnknown,"",8);!errors.Is(err,ErrHostArgumentTransactionMutationReceiptStaleEpoch){t.Fatalf("unpublished future epoch transition error=%v",err)}
