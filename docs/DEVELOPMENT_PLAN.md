@@ -1,3 +1,11 @@
+## 2026-12-09 — Cross-library setter Alias resolution
+
+- [x] Cover a multi-hop Alias chain that crosses three Type Library identities and resolves to the final Interface identity.
+- [x] Reject a cyclic Alias chain that crosses Type Library identities.
+- [x] Reject ambiguous same-name Interface targets within one Type Library rather than selecting a map iteration winner.
+- [ ] Run focused and full Linux/Windows Go suites with usable job logs.
+- [ ] Extend the resolver to use canonical TypeIdentity lookup rather than scanning the full registered declaration map on every hop, preserving exact identity and ambiguity semantics.
+
 ## 2026-12-09 — Multi-library qualified alias transaction atomicity
 
 - [x] Add a regression where an earlier valid library is staged before a later library's qualified alias dependency fails.
