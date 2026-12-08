@@ -16631,3 +16631,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Restore actionable CI diagnostics or run on a working Go 1.23 runner.
 
 ---
+
+## 2026-12-08 continuation — shared object lifetime under Set Nothing
+
+- Added `TestSetNothingTerminatesSharedObjectOnlyAfterLastReference` in `internal/interpreter/class_lifecycle_test.go`.
+- The source-level integration creates two typed object variables aliasing one class instance; clearing the first must not terminate the object, the second alias must remain callable, and clearing the final alias must run `Class_Terminate` exactly once.
+- Repeated `Set ... = Nothing` and context close are asserted not to repeat termination.
+- Test commit: `3a1ac80f848408ee5dcc9c1bbe59191daa48c8a5`; devlog: `065b0381a0083847049a298fecdc5e53bbceea8f`.
+- Workflow `47960969548` failed both Go 1.23 and Windows native Automation jobs; both job records again had `steps: null` and `logs_url: null`. Test execution remains unverified; no pass is claimed.
+
+---
