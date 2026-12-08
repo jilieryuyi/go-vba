@@ -1,3 +1,11 @@
+## Latest CI — registry status lookup
+
+- Code test commit: `d427ba0bd9f79b79280775cc72b3a423f601a8bf`.
+- Workflow run `47981086340` (#15523) completed with Go 1.23 and Windows Native Automation jobs failed.
+- Both job responses contain no steps and no log URL. The failure reason is unavailable; local gofmt/test/race/vet have not been run.
+
+---
+
 ## 2026-12-08 continuation — registry-backed status lookup
 
 - Added `HostArgumentTransactionRegistryStatusLookup`, adapting the registry's read-only `Get` operation to the public status lookup capability.
