@@ -7078,3 +7078,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert a later Close retries only the outstanding lease and completes teardown.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
 
+
+
+## 2026-12-09 — Class_Terminate cleanup ownership handoff
+
+- [x] Test cleanup obligations transferred by Class_Terminate after the initial cleanup queues have been drained.
+- [x] Verify newly registered cleanup prevents premature context closure.
+- [x] Inject a release failure on the next Close and verify the cleanup remains retryable.
+- [x] Verify Class_Terminate executes once while cleanup is retried independently.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
+
