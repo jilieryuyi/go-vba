@@ -7207,3 +7207,16 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Verify deterministic teardown order across multiple module Static registries when callbacks fail or enqueue new work.
 - [ ] Audit cross-phase reentrancy: a later cleanup phase registering work into an already-drained earlier phase must leave the context retryable without releasing dependent parents.
 - [ ] Run focused and full Go 1.23 Linux/Windows suites with actionable logs.
+
+
+## 2026-12-09 — P10-15 cross-phase cleanup handoff
+
+- [x] Cover Variant cleanup callback registering a Host cleanup obligation after the Host phase has drained.
+- [x] Assert the project environment and context remain open until the newly registered Host cleanup is retried.
+- [x] Cover context-level Static release registering new Host cleanup work.
+- [x] Assert Context Static storage can finish its own release while the dependent project environment remains available until Host cleanup completes.
+- [ ] Cover Enumerator and Transaction cleanup callbacks that register work in earlier phases.
+- [ ] Cover Clone cleanup callbacks registering Host/Enumerator/Transaction work and verify no later dependent phase runs.
+- [ ] Cover Frame and persistent LValue cleanup callbacks registering earlier-phase work.
+- [ ] Consider replacing repeated queue-length gates with an explicit teardown phase/dependency epoch if tests expose gaps.
+- [ ] Run focused and full Go 1.23 Linux/Windows suites with actionable logs.
