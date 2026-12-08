@@ -17,6 +17,20 @@ var (
 	procSysFreeString     = oleaut32.NewProc("SysFreeString")
 )
 
+// nativeSysFreeStringCall centralizes the only native BSTR release operation.
+// The seam returns errors before ownership is relinquished, allowing callers
+// to retain and retry the allocation if the DLL procedure cannot be resolved.
+var nativeSysFreeStringCall = func(pointer uintptr) error {
+	if pointer == 0 {
+		return nil
+	}
+	if err := procSysFreeString.Find(); err != nil {
+		return err
+	}
+	procSysFreeString.Call(pointer)
+	return nil
+}
+
 // NativeAutomationBSTR owns one native BSTR allocation.
 type NativeAutomationBSTR struct {
 	mu   sync.Mutex
@@ -101,18 +115,14 @@ func (value *NativeAutomationBSTR) Close() error {
 		value.mu.Unlock()
 		return nil
 	}
-	if err := procSysFreeString.Find(); err != nil {
-		value.mu.Unlock()
-		return err
-	}
 	ptr := value.ptr
+	if err := nativeSysFreeStringCall(ptr); err != nil {
+		value.mu.Unlock()
+		return fmt.Errorf("SysFreeString: %w", err)
+	}
 	value.ptr = 0
 	value.done = true
 	value.mu.Unlock()
-	if ptr == 0 {
-		return nil
-	}
-	procSysFreeString.Call(ptr)
 	return nil
 }
 
