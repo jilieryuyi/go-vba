@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Property Get/Set accessor-owned handlers
+
+- Added `TestPropertyGetAndSetOptionalByRefAccessorOwnHandler` in `internal/interpreter/property_get_set_optional_byref_accessor_handler_test.go`.
+- Property Get and Property Set each install their own `On Error GoTo Handler`; nested Optional Variant ByRef mutation is followed by error 723; handler uses Resume Next.
+- Asserts omitted default storage remains accessor-local, explicit caller storage writes through, Err.Number is retained, and frame/handler state is restored.
+- Commit: `87e05a1db015d96c8c67a43bedfdaa25f5fd15ee`.
+- Validation remains pending until Go 1.23 Linux/Windows runners execute the test suite.
+
+---
+
 ## 2026-12-08 continuation — Property Let accessor-owned error handler
 
 - Added `internal/interpreter/property_let_optional_byref_accessor_handler_test.go`, test `TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage`.
