@@ -195,6 +195,11 @@ func FormatAutomationArgumentError(err error) string {
 		return fmt.Sprintf("raw rgvarg index %d", index)
 	}
 	detail := automationError.Info.ArgumentDetail
+	// puArgErr is the identity of the raw DISPPARAMS.rgvarg slot. Metadata
+	// resolved for a different slot must never be attached to this diagnostic.
+	if detail.RawIndex != index {
+		return fmt.Sprintf("raw rgvarg index %d", index)
+	}
 	var parts []string
 	if detail.Name != "" {
 		parts = append(parts, fmt.Sprintf("parameter %q", detail.Name))
