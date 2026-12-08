@@ -337,11 +337,19 @@ func (a *publicHostAdapter) ReadMember(name string) (runtime.Variant, error) {
 // calls across the public adapter boundary. Legacy HostObjects remain valid
 // for ordinary property reads; argument-bearing reads require the optional
 // HostMemberReaderWithNamedArguments capability.
-func (a *publicHostAdapter) ReadMemberWithNamedArguments(name string, arguments []interpreter.HostCallArgument) (runtime.Variant, []interpreter.HostCallArgument, error) {
-	publicArgs := publicCallArguments(arguments)
+func (a *publicHostAdapter) ReadMemberWithNamedArguments(name string, arguments []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error) {
+	publicArgs := make([]CallArgument, len(arguments))
+	for i, argument := range arguments {
+		publicArgs[i] = CallArgument{Name: argument.Name, Value: Value{inner: argument.Value.Clone()}}
+	}
 	if reader, ok := a.object.(HostMemberReaderWithNamedArguments); ok {
 		value, updated, err := reader.ReadMemberWithNamedArguments(name, publicArgs)
-		return value.inner.Clone(), internalPublicArguments(updated), err
+		internal := make([]runtime.NamedArgument, len(updated))
+		for i, argument := range updated {
+			internal[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.inner.Clone()}
+			if i < len(arguments) { internal[i].Reference = arguments[i].Reference }
+		}
+		return value.inner.Clone(), internal, err
 	}
 	if len(arguments) != 0 {
 		return runtime.Variant{}, nil, fmt.Errorf("%w: member %q received %d getter arguments", ErrHostMemberNamedArgumentsUnsupported, name, len(arguments))
