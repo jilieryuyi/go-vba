@@ -194,3 +194,9 @@
 - Implementation commits: `91942181387789f4c13491849706b2455c8b8599`, `95cc8880ea55e952a75685153cd216c4ee51f98b`; tests: `ae4025490a730d8bd70b0086476111488310586b`, `27cfc27bc36176904f10fffc64fb01b064d717ca`; devlog: `129e2b8f0267e418556523352016ed8a1f2de14b`.
 - No tests have been executed or claimed passing.
 - Next: inspect VARIANT clear and COM Release ownership paths for the same premature-done pattern; centralize native release seams and add retry tests for interface references and VARIANT buffers. Then inspect latest CI for actionable output.
+
+## CI follow-up — retryable BSTR cleanup
+
+- Workflow run `47960310004` failed in both Go 1.23 and Windows native Automation jobs; the jobs endpoint returned `logs_url: null` and `steps: null` for both.
+- No validation pass is claimed. This continues the unresolved CI observability issue.
+- Next: run gofmt and Windows/amd64 focused tests in an environment with a real Go toolchain; current remote editing environment cannot execute Go tests.
