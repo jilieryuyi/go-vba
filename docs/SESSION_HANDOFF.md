@@ -1,3 +1,13 @@
+## P10-3 continuation — multi-library alias registration atomicity (2026-12-09)
+
+- Added `TestRegisterExternalTypeLibrariesQualifiedAliasFailureIsAtomicAcrossLibraries` in `internal/interpreter/external_alias_registration_multi_library_atomicity_test.go`.
+- The test submits a valid target library followed by a source library with a missing qualified alias dependency. The overall transaction must fail; registering the earlier target library afterward must succeed, proving it was not partially published.
+- Commit: `106ef0fb5ddf96ac4698bf5a6f4a009997cf424f`.
+- Validation pending; initial push workflow lookup returned no run. Do not claim test success without runner output.
+- Next: add coverage for alias dependencies satisfied by libraries registered in earlier transactions, then validate Linux/Windows suites.
+
+---
+
 ## P10-3 continuation — qualified alias registration atomicity (2026-12-09)
 
 - Added a regression that first stages a valid interface and then encounters a missing qualified alias target in the same Type Library registration.
