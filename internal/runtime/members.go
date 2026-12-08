@@ -34,6 +34,30 @@ type MemberLetWriter interface {
 }
 
 // MemberSetWriter handles VBA Set-style object-reference assignment.
+
+// MemberLetWriterWithOutcome is an optional, stronger Property Let contract.
+// committed reports whether the supplied value became externally visible,
+// independently of err. If committed is true and err is non-nil, the
+// interpreter treats the assignment as published and includes this target in
+// transaction compensation. If committed is false, the adapter guarantees
+// that this call did not change the member. Implementations must never guess:
+// when the outcome cannot be determined, return committed=false and wrap
+// ErrHostMemberWriteOutcomeUnknown.
+type MemberLetWriterWithOutcome interface {
+	LetMemberWithOutcome(name string, value Variant) (committed bool, err error)
+}
+
+// IndexedMemberLetWriterWithOutcome is the indexed Property Let equivalent.
+// Its committed flag has the same semantics as MemberLetWriterWithOutcome.
+type IndexedMemberLetWriterWithOutcome interface {
+	LetMemberWithArgumentsWithOutcome(name string, arguments []Variant, value Variant) (committed bool, err error)
+}
+
+// ErrHostMemberWriteOutcomeUnknown indicates that a Host adapter cannot tell
+// whether a failed property write changed external storage. The interpreter
+// cannot safely infer or compensate an unknown write outcome.
+var ErrHostMemberWriteOutcomeUnknown = errors.New("Host member write outcome is unknown")
+
 type MemberSetWriter interface {
 	SetMember(name string, value Variant) error
 }
