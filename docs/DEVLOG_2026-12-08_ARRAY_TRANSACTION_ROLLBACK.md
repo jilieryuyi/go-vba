@@ -47,3 +47,7 @@ Added an interpreter integration regression that passes the same two-dimensional
 ## Rejected ReDim Preserve with duplicate ByRef aliases
 
 Added `TestSameDynamicArrayPassedTwiceByRefKeepsOriginalAfterRejectedPreserve`. The same dynamic array is passed to two ByRef parameters; the callee attempts an invalid Preserve operation that changes the first dimension, suppresses the expected VBA runtime error with `On Error Resume Next`, and then mutates/reads the original array through the other alias. The expected result checks both the retained element value and the original upper bound, guarding against partially published descriptor changes on validation failure.
+
+## Duplicate ByRef aliases in multi-target array statements
+
+Added `TestDuplicateByRefArrayAliasesAreRejectedAtomically`. It passes one dynamic array as two ByRef parameters, then attempts multi-target `ReDim` and `Erase` statements through those aliases. Both operations are handled as expected VBA runtime errors; the caller subsequently verifies the original element and upper bound remain unchanged. This protects the transaction preflight's duplicate-destination check from treating two parameter names as two independent storage locations.
