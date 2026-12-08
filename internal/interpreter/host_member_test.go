@@ -4172,3 +4172,77 @@ func TestHostDefaultMemberNamedByRefAliasesShareCallerStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestExternalIndexedPropertyReferenceIdentityTracksReceiverAndIndices(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	firstHost := &indexedPropertyEvaluationOrderHost{}
+	secondHost := &indexedPropertyEvaluationOrderHost{}
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{EXTERNAL-INDEXED-REFERENCE-IDENTITY}", Version: "1.0", LCID: "0"},
+		Name: "ExternalIndexedReferenceIdentity",
+		Types: []typelib.Type{{
+			Name: "IIndexedPropertyEvaluationOrderHost",
+			Kind: typelib.KindDispatch,
+			Members: []typelib.Member{
+				{Name: "NextIndex", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+					Parameters: []typelib.Parameter{{Name: "marker", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet,
+					Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+					Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+			},
+		}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{
+			Name: member.Name, Kind: semantic.ExternalMemberSymbol,
+			ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member,
+		}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register %s: %v", member.Name, err)
+		}
+	}
+	if err := ctx.DeclareVariable("indexed", runtime.ObjectValue(firstHost)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("indexedOther", runtime.ObjectValue(secondHost)); err != nil {
+		t.Fatal(err)
+	}
+
+	resolve := func(expression string) *variable {
+		t.Helper()
+		cell, err := ctx.resolveLValue(parseExpressionForContext(expression))
+		if err != nil {
+			t.Fatalf("resolve %s: %v", expression, err)
+		}
+		if cell.referenceIdentity == nil {
+			t.Fatalf("resolve %s returned no stable external property identity", expression)
+		}
+		return cell
+	}
+	first := resolve("indexed.Item(indexed.NextIndex(1), indexed.NextIndex(2))")
+	sameLocation := resolve("indexed.Item(indexed.NextIndex(1), indexed.NextIndex(2))")
+	differentIndices := resolve("indexed.Item(indexed.NextIndex(1), indexed.NextIndex(3))")
+	differentReceiver := resolve("indexedOther.Item(indexedOther.NextIndex(1), indexedOther.NextIndex(2))")
+
+	if first.referenceIdentity != sameLocation.referenceIdentity {
+		t.Fatal("independent proxies for the same receiver and evaluated indices must share reference identity")
+	}
+	if first.referenceIdentity == differentIndices.referenceIdentity {
+		t.Fatal("proxies with different evaluated indices must not share reference identity")
+	}
+	if first.referenceIdentity == differentReceiver.referenceIdentity {
+		t.Fatal("proxies for different Host receivers must not share reference identity")
+	}
+	if !equalInt64Values(firstHost.sequence, []int64{1, 2, 1, 2, 1, 3}) {
+		t.Fatalf("first Host index evaluation order = %v; want [1 2 1 2 1 3]", firstHost.sequence)
+	}
+	if !equalInt64Values(secondHost.sequence, []int64{1, 2}) {
+		t.Fatalf("second Host index evaluation order = %v; want [1 2]", secondHost.sequence)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
