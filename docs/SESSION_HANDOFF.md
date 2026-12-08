@@ -1,3 +1,14 @@
+## Latest continuation — three-level unhandled error rollback
+
+- Added `TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack`.
+- Root → Middle → Leaf all lack an enabled handler; Middle tentatively mutates Host ByRef before Leaf raises error 727.
+- Verify rollback restores Host value 10; lifecycle Begin/Commit/Rollback/Close is 1/0/1/1; post-error statements do not execute; handler state is cleaned up.
+- Test commit: `5c80456965d61ab4cb6bb4ed9c7e91c18eca8ee7`; cleanup: `865475b34ad0726db9a2bc0abb6f6dcaac10e1cd`.
+- Tests have not been executed; no CI pass is claimed.
+- Next: validate propagation metadata (Err.Number/Source/Description) and ensure the final propagated error remains inspectable by the host API without weakening rollback.
+
+---
+
 ## Latest continuation — three-level Root/Middle/Leaf recovery
 
 - Added `TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
