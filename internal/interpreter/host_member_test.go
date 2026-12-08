@@ -3031,6 +3031,8 @@ type defaultMemberLValueHost struct {
 	indices []runtime.Variant
 	setCommitted bool
 	setErr error
+	letCommitted bool
+	letErr error
 }
 
 func (o *defaultMemberLValueHost) InvokeDefault(arguments []runtime.Variant) (runtime.Variant, error) {
@@ -3043,6 +3045,14 @@ func (o *defaultMemberLValueHost) LetDefaultWithArguments(arguments []runtime.Va
 	o.indices = append([]runtime.Variant(nil), arguments...)
 	o.value = value.Clone()
 	return nil
+}
+func (o *defaultMemberLValueHost) LetDefaultWithArgumentsWithOutcome(arguments []runtime.Variant, value runtime.Variant) (bool, error) {
+	o.letCalls++
+	o.indices = append([]runtime.Variant(nil), arguments...)
+	if o.letCommitted {
+		o.value = value.Clone()
+	}
+	return o.letCommitted, o.letErr
 }
 func (o *defaultMemberLValueHost) SetDefaultWithArguments(arguments []runtime.Variant, value runtime.Variant) error {
 	_, err := o.SetDefaultWithArgumentsWithOutcome(arguments, value)
@@ -3064,6 +3074,32 @@ func TestParsedHostDefaultMemberPropertyLet(t *testing.T) {
 	if len(host.indices) != 1 { t.Fatalf("default indices = %#v, want one", host.indices) }
 	if index, err := host.indices[0].Int64(); err != nil || index != 2 { t.Fatalf("default index = %v, %v; want 2", index, err) }
 	if value, err := host.value.Int64(); err != nil || value != 42 { t.Fatalf("default value = %v, %v; want 42", value, err) }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
+}
+
+func TestParsedHostDefaultMemberPropertyLetPreservesCommittedError(t *testing.T) {
+	writeErr := errors.New("default member Let published before failure")
+	host := &defaultMemberLValueHost{value: runtime.Long(1), letCommitted: true, letErr: writeErr}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	err := ctx.Execute(parseStatementsForContext("obj(6) = 42"))
+	if err == nil || !strings.Contains(err.Error(), writeErr.Error()) { t.Fatalf("default Let error = %v", err) }
+	if !errors.Is(err, errAssignmentCommitted) { t.Fatalf("default Let error = %v, want committed marker", err) }
+	if host.getCalls != 1 || host.letCalls != 1 { t.Fatalf("default Get/Let calls = %d/%d, want 1/1", host.getCalls, host.letCalls) }
+	if value, valueErr := host.value.Int64(); valueErr != nil || value != 42 { t.Fatalf("published default value = %v, %v; want 42", value, valueErr) }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
+}
+
+func TestParsedHostDefaultMemberPropertyLetRejectsUncommittedNoError(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(1), letCommitted: false}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	err := ctx.Execute(parseStatementsForContext("obj(7) = 43"))
+	if !errors.Is(err, ErrInvalidAssignment) { t.Fatalf("default Let error = %v, want ErrInvalidAssignment", err) }
+	if errors.Is(err, errAssignmentCommitted) { t.Fatalf("default Let error = %v, must not be marked committed", err) }
+	if value, valueErr := host.value.Int64(); valueErr != nil || value != 1 { t.Fatalf("uncommitted default value = %v, %v; want 1", value, valueErr) }
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
 }
