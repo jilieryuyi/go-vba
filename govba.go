@@ -487,6 +487,12 @@ type HostByRefCompensationPanicError = interpreter.HostByRefCompensationPanicErr
 
 var ErrHostByRefRecoveryUnsupported = errors.New("govba: object does not support Host ByRef compensation recovery")
 
+// Class instance disposal is deferred while Host ByRef restores remain pending.
+var ErrClassInstanceByRefRecoveryPending = interpreter.ErrClassInstanceByRefRecoveryPending
+
+// Class instance disposal cannot overlap an active Host ByRef recovery pass.
+var ErrClassInstanceByRefRecoveryInProgress = interpreter.ErrClassInstanceByRefRecoveryInProgress
+
 // ErrHostByRefCompensationTaskNotFound indicates that a task ID is not pending.
 var ErrHostByRefCompensationTaskNotFound = interpreter.ErrHostByRefCompensationTaskNotFound
 
