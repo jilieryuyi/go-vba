@@ -5603,3 +5603,31 @@ func TestExternalByRefWriteConversionFailurePreservesCallerValue(t *testing.T) {
 		t.Fatalf("caller variable after rejected ByRef write = %v, want original Long 5", value)
 	}
 }
+
+func TestExternalPropertyReferenceIdentityDeclinesNonComparableReceiver(t *testing.T) {
+	// runtime.Object is intentionally opaque and can contain non-comparable
+	// dynamic values. Such receivers cannot safely participate in a map key
+	// used to coalesce caller-storage aliases.
+	receiver := map[string]any{"state": []int{1, 2, 3}}
+	if identity := externalPropertyReferenceIdentity(receiver, nil, "Value", nil); identity != nil {
+		t.Fatalf("non-comparable receiver identity = %#v, want nil fallback", identity)
+	}
+}
+
+func TestExternalPropertyReferenceIdentityIsStableForComparableReceiver(t *testing.T) {
+	type receiver struct{ id int }
+	host := &receiver{id: 7}
+	first := externalPropertyReferenceIdentity(host, nil, "Value", nil)
+	second := externalPropertyReferenceIdentity(host, nil, "value", nil)
+	if first == nil || second == nil {
+		t.Fatal("comparable receiver should produce a sharedable identity")
+	}
+	if first != second {
+		t.Fatalf("case-insensitive property identity differs: %#v != %#v", first, second)
+	}
+	other := &receiver{id: 7}
+	third := externalPropertyReferenceIdentity(other, nil, "Value", nil)
+	if first == third {
+		t.Fatal("distinct receiver pointers must not share property identity")
+	}
+}
