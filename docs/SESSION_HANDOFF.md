@@ -712,3 +712,8 @@ Do not mark transaction integration complete: reverse conversion of `runtime.Hos
 The runtime-to-public adapter now exposes `HostArgumentTransactionReference`, maps its coordinator/domain/location into public types, preserves the opaque handle, and forwards coordinator Begin plus transaction lifecycle methods. Array transactions are forwarded conditionally with metadata validation. The regression test `TestPublicArgumentReferenceBridgesRuntimeTransactionDescriptorAndLifecycle` covers descriptor and lifecycle forwarding.
 
 Next: implement optional recoverable operation Begin/Resolve and read-only lookup in the runtime-to-public direction, then add end-to-end callback tests. Do not claim Go tests pass; they were not run in this workflow.
+
+
+### Follow-up correction — transactional reference capability composition
+
+The transaction descriptor wrapper is now composed with the same seven scalar-capability shapes rather than being placed around a generic `HostArgumentReference`. This preserves Identity, Lease, and Versioned capabilities on transactional references and uses the transaction location identity as the public alias identity. Regression coverage asserts all three capabilities remain visible. Commit: `4bf6bf63`; test: `a25ea6bc`.
