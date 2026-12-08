@@ -1563,6 +1563,7 @@ type atomicHostTransactionCoordinator struct {
 	stageErr error
 	stageErrAt int
 	stageCalls int
+	stageArrayCalls int
 	stagePanicAt int
 	stageMutateBeforeFailure bool
 	stageArrayMutateBeforeFailure bool
@@ -1691,6 +1692,7 @@ func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.H
 	return value.Clone(), metadata.Clone(), nil
 }
 func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	tx.owner.stageArrayCalls++
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
 	if tx.owner.stageArrayMutateBeforeFailure &&
 		(tx.owner.stageArrayErr != nil || tx.owner.panicStageArrayCause != nil || tx.owner.panicStageArray) {
