@@ -1114,3 +1114,42 @@ func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testi
 		t.Fatal("successfully closed Static environment remained registered")
 	}
 }
+
+
+func TestEvaluationContextRetainsProjectParentWhileContextStaticCleanupFails(t *testing.T) {
+	parentState := &environmentOwnedObjectState{}
+	staticState := &environmentOwnedObjectState{failNext: 1}
+	root := newCleanupTestEnvironment(t, parentState)
+	staticEnvironment := NewChildEnvironment(root)
+	if err := staticEnvironment.Declare("staticItem", runtime.ObjectValue(&environmentOwnedObject{state: staticState}), false); err != nil {
+		t.Fatal(err)
+	}
+	procedure := &ast.ProcedureDeclaration{Name: "StandaloneStaticWorker"}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.rootVariables = root
+	ctx.Variables = root
+	ctx.staticLocals[procedure] = staticEnvironment
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close should report the context-level Static Release failure")
+	}
+	if parentState.releases != 0 {
+		t.Fatalf("project parent released %d references while context Static child remained open", parentState.releases)
+	}
+	if ctx.closed || ctx.staticLocals[procedure] != staticEnvironment {
+		t.Fatal("context discarded its project parent or Static retry entry")
+	}
+	if _, err := root.findVariable("item"); err != nil {
+		t.Fatalf("project environment was closed before context Static retry: %v", err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if !ctx.closed || staticState.releases != 1 || parentState.releases != 1 {
+		t.Fatalf("retry state: closed=%v Static releases=%d parent releases=%d", ctx.closed, staticState.releases, parentState.releases)
+	}
+	if _, exists := ctx.staticLocals[procedure]; exists {
+		t.Fatal("successfully closed context Static environment remained registered")
+	}
+}
