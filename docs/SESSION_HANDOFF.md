@@ -234,3 +234,12 @@
 - No workflow run was visible when checked, and tests have not been run locally. Do not claim passing validation.
 - Next: test source final-reference release while a sink is still bound, including destruction-triggered event invalidation. Inspect the object reference-count path and determine whether the event subscription itself accidentally creates an ownership cycle; add a regression that distinguishes subscription registration from an actual VBA object reference.
 
+
+## Latest continuation — concurrent class termination lifecycle reads
+
+- Added `TestClassInstanceRetainAndAliveChecksSynchronizeTerminationTransitions` in `internal/interpreter/class_runtime_lifecycle_concurrency_test.go`.
+- One goroutine alternates the lifecycle-protected `terminating` flag while four workers concurrently call `ensureAlive`, retain object-reference leases, and close successful leases.
+- The test checks expected rejection during termination, balanced successful leases, and absence of unexpected lifecycle errors; it is intended for the interpreter race suite.
+- Test commits: `3e95672efdb4e926f8d7c5ce2affa6b73b688513`, import correction: `a429e6779d34f6367977b40a1f727ccca770d8a7`; devlog: `c1a3b6e5cd2b40a0acbff9707c6fa8b20e926670`.
+- Validation is pending. Latest Actions jobs have runner_id=0 and no steps, so neither compilation nor tests are confirmed.
+- Next: inspect the final-reference release path for a WithEvents source while a sink remains bound; verify that subscription registration does not create an owning reference cycle and that source disposal invalidates delivery safely.
