@@ -11,17 +11,12 @@ type leasedAutomationDispatchReference struct {
 	*automationDispatchReferenceStub
 	validations int
 	failLease bool
-	expireAtPreflight bool
+	expireAtLeaseAcquisition bool
 	order []string
 }
 
 func (r *leasedAutomationDispatchReference) ValidateDispatchReference() error {
 	r.validations++
-	if r.expireAtPreflight && r.validations == 2 {
-		// Simulate invalidation after WriteBack's set-wide preflight. A
-		// lease acquisition must re-check atomically and refuse access.
-		r.failLease = true
-	}
 	if r.failLease {
 		return errors.New("reference scope has expired")
 	}
@@ -30,6 +25,11 @@ func (r *leasedAutomationDispatchReference) ValidateDispatchReference() error {
 
 func (r *leasedAutomationDispatchReference) BeginDispatchReferenceWrite() (DispatchReferenceWriteLease, error) {
 	r.order = append(r.order, "begin")
+	if r.expireAtLeaseAcquisition {
+		// The lease provider observes invalidation at the atomic acquisition
+		// boundary, after WriteBack's set-wide preflight has completed.
+		r.failLease = true
+	}
 	if r.failLease {
 		return nil, errors.New("write lease unavailable: scope expired")
 	}
@@ -76,7 +76,7 @@ func TestAutomationDispatchReferenceSetLeaseAcquisitionFailureDoesNotCreateCompe
 	storage:=Long(23)
 	reference:=&leasedAutomationDispatchReference{
 		automationDispatchReferenceStub:&automationDispatchReferenceStub{identity:"lease-expired",value:&storage},
-		expireAtPreflight:true,
+		expireAtLeaseAcquisition:true,
 	}
 	set,err:=BindAutomationDispatchReferences(
 		[]DispatchArgument{{Name:"value",ByReference:true,Reference:reference}},
