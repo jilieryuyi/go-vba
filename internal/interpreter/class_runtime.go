@@ -166,7 +166,9 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 		if item == nil { continue }
 		currentArgumentIndex = item.argumentIndex
 		if err := item.reference.Write(item.original.Clone()); err != nil {
+			o.byRefRecoveryMu.Lock()
 			item.status = HostByRefCompensationFailed
+			o.byRefRecoveryMu.Unlock()
 			failed = append(failed, item)
 			failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
 		}
