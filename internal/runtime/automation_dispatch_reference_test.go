@@ -33,6 +33,9 @@ func (r *automationDispatchReferenceStub) Write(value Variant) error {
 	}
 	*r.value = value.Clone()
 	r.revision++
+	if r.domain != nil && r.failWriteAt > 0 && r.domain.writes == r.failWriteAt {
+		return errors.New("injected write failure after mutation")
+	}
 	return nil
 }
 
@@ -1219,6 +1222,7 @@ type batchDispatchReference struct {
 	domain *batchDispatchReferenceDomain
 	value *Variant
 	revision uint64
+	failWriteAt int
 }
 
 func (r *batchDispatchReference) Read() (Variant, error) { return r.value.Clone(), nil }
@@ -1383,4 +1387,36 @@ func TestAutomationDispatchReferenceSetReleasesPartiallyAcquiredDomainsInReverse
 	if len(closed) != 2 || closed[0] != 20 || closed[1] != 10 { t.Fatalf("release order = %v, want [20 10]", closed) }
 	if first.writes != 0 || second.writes != 0 { t.Fatalf("writes occurred before all leases acquired: %d/%d", first.writes, second.writes) }
 	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first value changed: %d", got) }
+}
+
+
+func TestAutomationDispatchReferenceSetCompensatesAcrossDomainsAndRetainsRetry(t *testing.T) {
+	var acquired, closed []uint64
+	firstDomain := &batchDispatchReferenceDomain{identity:"first", order:10, acquireOrder:&acquired, closeOrder:&closed}
+	secondDomain := &batchDispatchReferenceDomain{identity:"second", order:20, acquireOrder:&acquired, closeOrder:&closed}
+	firstValue, secondValue := Long(1), Long(2)
+	first := &batchDispatchReference{domain:firstDomain, value:&firstValue}
+	second := &batchDispatchReference{domain:secondDomain, value:&secondValue, failWriteAt:2}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name:"first", ByReference:true, Reference:first},
+			{Name:"second", ByReference:true, Reference:second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{11, 22} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:value}); err != nil { t.Fatal(err) }
+	}
+	if err := set.WriteBack(); err == nil { t.Fatal("expected injected cross-domain write/compensation failure") }
+	status := set.Status()
+	if status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 1 {
+		t.Fatalf("status after failed compensation = %+v", status)
+	}
+	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first domain was not compensated: %d", got) }
+	if got, _ := secondValue.Int64(); got != 2 { t.Fatalf("second domain value = %d, want restored 2", got) }
+	if err := set.RetryCompensation(); err != nil { t.Fatalf("retry compensation: %v", err) }
+	if status = set.Status(); status.PendingCompensations != 0 || !status.CompensationComplete {
+		t.Fatalf("compensation retry did not clear pending work: %+v", status)
+	}
 }
