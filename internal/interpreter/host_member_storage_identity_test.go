@@ -160,3 +160,47 @@ func TestExternalPropertyReferenceIdentityUsesExplicitIdentityForComparableValue
 		t.Fatal("distinct explicit value-backed Host identities must not alias")
 	}
 }
+
+func TestExternalPropertyReferenceIdentityForArrayValuedIndexArguments(t *testing.T) {
+	receiver := runtime.Object(&struct{ ID int }{ID: 11})
+	arrayIndex := func(values ...int32) runtime.Variant {
+		elements := make([]runtime.Variant, len(values))
+		for i, value := range values {
+			elements[i] = runtime.Long(value)
+		}
+		return runtime.Array(elements)
+	}
+	first := externalPropertyReferenceIdentity(receiver, nil, "Item", []semantic.ExternalArgument{
+		{Name: "Index", Value: arrayIndex(2, 5)},
+	})
+	repeated := externalPropertyReferenceIdentity(receiver, nil, "item", []semantic.ExternalArgument{
+		{Name: "index", Value: arrayIndex(2, 5)},
+	})
+	different := externalPropertyReferenceIdentity(receiver, nil, "Item", []semantic.ExternalArgument{
+		{Name: "Index", Value: arrayIndex(2, 6)},
+	})
+	if first == nil || first != repeated {
+		t.Fatalf("equal array-valued index arguments should share identity: %#v / %#v", first, repeated)
+	}
+	if first == different {
+		t.Fatal("different array-valued index arguments must not share identity")
+	}
+}
+
+func TestExternalPropertyReferenceIdentityForNestedArrayValuedIndexArguments(t *testing.T) {
+	receiver := runtime.Object(&struct{ ID int }{ID: 12})
+	nestedIndex := func(value int32) runtime.Variant {
+		return runtime.Array([]runtime.Variant{
+			runtime.Array([]runtime.Variant{runtime.Long(value)}),
+		})
+	}
+	first := externalPropertyReferenceIdentity(receiver, nil, "Item", []semantic.ExternalArgument{
+		{Name: "Index", Value: nestedIndex(3)},
+	})
+	repeated := externalPropertyReferenceIdentity(receiver, nil, "Item", []semantic.ExternalArgument{
+		{Name: "Index", Value: nestedIndex(3)},
+	})
+	if first == nil || first != repeated {
+		t.Fatalf("equal nested array-valued index arguments should share identity: %#v / %#v", first, repeated)
+	}
+}
