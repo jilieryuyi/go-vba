@@ -10,6 +10,8 @@ import (
 type batchMutationTestAdapter struct {
 	states map[uint64]HostArgumentTransactionStateCondition
 	applied []uint64
+	attempts map[uint64]int
+	failOnce map[uint64]bool
 }
 
 func (a *batchMutationTestAdapter) ObserveMutation(_ context.Context, _ HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
@@ -17,6 +19,12 @@ func (a *batchMutationTestAdapter) ObserveMutation(_ context.Context, _ HostArgu
 }
 
 func (a *batchMutationTestAdapter) ApplyMutation(_ context.Context, _ HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) error {
+	if a.attempts == nil { a.attempts = make(map[uint64]int) }
+	a.attempts[mutation.Sequence]++
+	if a.failOnce != nil && a.failOnce[mutation.Sequence] {
+		delete(a.failOnce, mutation.Sequence)
+		return errors.New("simulated no-effect interruption")
+	}
 	state := a.states[mutation.Sequence]
 	if state == *mutation.ExpectedAfter {
 		return nil
@@ -109,5 +117,54 @@ func TestMutationBatchRejectsMissingOrUnorderedDependenciesBeforeHostAccess(t *t
 	}
 	if len(adapter.applied) != 0 {
 		t.Fatalf("Host was mutated for invalid batch: %v", adapter.applied)
+	}
+}
+
+
+func TestMutationBatchResumesAfterInterruptedStepWithoutReapplyingCompletedSteps(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "mutation-batch-resume")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutations := []HostArgumentTransactionMutation{
+		newBatchMutation(1, "first-before", "first-after"),
+		newBatchMutation(2, "second-before", "second-after", 1),
+		newBatchMutation(3, "third-before", "third-after", 2),
+	}
+	adapter := &batchMutationTestAdapter{
+		states: map[uint64]HostArgumentTransactionStateCondition{
+			1: *mutations[0].ExpectedBefore,
+			2: *mutations[1].ExpectedBefore,
+			3: *mutations[2].ExpectedBefore,
+		},
+		failOnce: map[uint64]bool{2: true},
+	}
+	if receipts, runErr := ReconcileHostArgumentTransactionMutations(ctx, store, request, mutations, adapter); runErr == nil {
+		t.Fatalf("first batch run unexpectedly succeeded: %+v", receipts)
+	}
+	first, err := store.Load(ctx, request, 1)
+	if err != nil { t.Fatal(err) }
+	second, err := store.Load(ctx, request, 2)
+	if err != nil { t.Fatal(err) }
+	if first.State != HostArgumentTransactionMutationReceiptApplied || second.State != HostArgumentTransactionMutationReceiptApplying {
+		t.Fatalf("after interruption: first=%s second=%s; want Applied/Applying", first.State, second.State)
+	}
+	if _, err := store.Load(ctx, request, 3); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptNotFound) {
+		t.Fatalf("third receipt exists before resume: %v", err)
+	}
+
+	receipts, err := ReconcileHostArgumentTransactionMutations(ctx, store, request, mutations, adapter)
+	if err != nil { t.Fatal(err) }
+	if len(receipts) != 3 { t.Fatalf("resumed receipts=%d; want 3", len(receipts)) }
+	if adapter.attempts[1] != 1 {
+		t.Fatalf("first mutation Apply attempts=%d; completed step must not be replayed", adapter.attempts[1])
+	}
+	if adapter.attempts[2] != 2 || adapter.attempts[3] != 1 {
+		t.Fatalf("Apply attempts=%v; want seq1=1 seq2=2 seq3=1", adapter.attempts)
+	}
+	for _, receipt := range receipts {
+		if receipt.State != HostArgumentTransactionMutationReceiptApplied {
+			t.Fatalf("resumed receipt not Applied: %+v", receipt)
+		}
 	}
 }
