@@ -17417,3 +17417,8 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This is committed source-level coverage only; no local Go execution was available in this session.
 - CI for the acquisition-error retry test commit `5529da84805a5423fc6534341ed63f3691202d63`: Actions run #16191 (`48027722572`) failed; both Go 1.23 jobs again exposed `steps=null` and `logs_url=null`. No compiler/test output is available, so this is not evidence of a source-level test failure or pass.
 - Current checklist ratio: 1797/2884 = 62.31%; this is task-checkbox bookkeeping only, not VBA compatibility.
+
+## 2026-12-08 continuation — release panic retry
+
+- Added `internal/interpreter/host_argument_lease_release_panic_retry_test.go` (commit `4081690c1460faf9b3f2d616193b5ca7d699d7b6`). It injects a panic on the first lease-release attempt, checks that the panic cause remains discoverable, retries the same cleanup closure successfully, and verifies completion is idempotent.
+- This test is committed but not compiled or executed in this session.
