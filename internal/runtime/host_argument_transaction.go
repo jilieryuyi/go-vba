@@ -103,7 +103,9 @@ type HostArgumentTransactionCoordinator interface {
 // reports a rollback-failed terminal state: adapter-private staging state and
 // resource ownership must be treated as unknown, and Commit must never be
 // attempted. The caller does not retry Rollback implicitly; adapters that need
-// recovery must own an explicit recovery mechanism.
+// recovery must own an explicit recovery mechanism. Close must remain
+// callable after a failed or panicking Rollback and must release resources
+// without publishing staged values or attempting another terminal operation.
 // Close releases resources after the terminal operation and must not alter the
 // transaction's established outcome. If Close returns an error or panics, the
 // same transaction handle remains valid for a later Close retry and must retain
