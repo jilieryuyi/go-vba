@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — Context-owned LValue snapshot tokens
+
+- Context fallback LValue snapshots now use tracked cleanup entries and stable `context:lvalue-snapshot` tokens. The exact Variant graph is retained with its token across failed retries.
+- Token completion occurs only after object-reference release succeeds. LValue tokens are included in the overall teardown obligation predicate and LValue-phase gate.
+- Added `TestContextLValueSnapshotCleanupRetainsDependencyTokenAcrossRetry` for failed Release, retained token, successful retry, and token completion.
+- Environment-attached LValue snapshots remain protected by the owning Environment token; per-snapshot token handoff inside Environment is intentionally not claimed as complete.
+- Commits: `698d01c` (tracked queue type), `361cf5f` (token registration), `0a81469` (retry lifecycle and barriers), `6e4ff00` (regression test).
+- Validation: CI result pending; prior runs have failed without readable job logs. No test-pass claim is made.
+
+---
+
 ## 2026-12-09 continuation — Context Variant cleanup tokens
 
 - Context pending temporary Variants now use tracked entries containing the exact Variant graph and a stable `context:variant` cleanup token.
