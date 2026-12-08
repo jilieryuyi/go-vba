@@ -3729,6 +3729,7 @@ type indexedPropertyEvaluationOrderHost struct {
 	getIndices [][]int64
 	putIndices [][]int64
 	putValues []int64
+	putErr error
 }
 
 func (*indexedPropertyEvaluationOrderHost) VBATypeName() string { return "IIndexedPropertyEvaluationOrderHost" }
@@ -3760,6 +3761,9 @@ func (host *indexedPropertyEvaluationOrderHost) InvokeDispatch(request runtime.D
 			value, err := request.Arguments[len(request.Arguments)-1].Value.Int64()
 			if err != nil { return runtime.Variant{}, err }
 			host.putValues = append(host.putValues, value)
+			if host.putErr != nil {
+				return runtime.Variant{}, host.putErr
+			}
 			return runtime.Empty(), nil
 		}
 	}
@@ -3893,7 +3897,22 @@ func TestHostDefaultMemberForwardsExternalIndexedPropertyByRefWithoutReevaluatio
 	if got, err := result.Int64(); err != nil || got != 91 {
 		t.Fatalf("outer default-member result = %v, %v; want 91", got, err)
 	}
-	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	// A later ByRef write must surface the indexed Property Put failure.
+	// The original indexed location is retained by the argument reference;
+	// failure must not trigger a second Get or silently redirect the write.
+	putFailure := errors.New("indexed Property Put failed")
+	indexed.putErr = putFailure
+	err = ctx.Execute(parseStatementsForContext("result = outer(indexed.Item(indexed.NextIndex(1), indexed.NextIndex(2)))"))
+	if !errors.Is(err, putFailure) {
+		t.Fatalf("nested external indexed ByRef setter error = %v; want %v", err, putFailure)
+	}
+	if len(indexed.sequence) != 4 || !equalInt64Values(indexed.sequence[2:], []int64{1, 2}) {
+		t.Fatalf("index expressions after failed ByRef write = %v; want appended [1 2]", indexed.sequence)
+	}
+	if len(indexed.getIndices) != 2 || len(indexed.putIndices) != 2 {
+		t.Fatalf("Get/Put counts after failed ByRef write = %d/%d; want 2/2", len(indexed.getIndices), len(indexed.putIndices))
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context after Host setter failure: %v", err) }
 }
 
 func equalInt64Values(got, want []int64) bool {
