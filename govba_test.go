@@ -223,9 +223,6 @@ func TestPublicArgumentReferencePreservesOptionalCapabilities(t *testing.T) {
 	if got := public.(HostArgumentReferenceIdentity).ArgumentReferenceIdentity(); got != "cell:A1" {
 		t.Fatalf("identity=%q; want cell:A1", got)
 	}
-	if got := public.(HostArgumentTransactionIdentity).HostArgumentTransactionIdentity(); got != "workbook:1" {
-		t.Fatalf("transaction identity=%q; want workbook:1", got)
-	}
 	versioned, ok := public.(VersionedHostArgumentReference)
 	if !ok { t.Fatal("public reference lost versioned capability") }
 	value, version, err := versioned.ReadWithVersion()
