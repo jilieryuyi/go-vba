@@ -167,3 +167,9 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 - Workflow run `48124081238` for interpreter commit `a75a6c99411f0be3d2794d9aef616b5d38e42018` completed with both Go 1.23 jobs marked failed.
 - Both job records returned `steps=null` and `logs_url=null`; no compiler or test output is available. The new recovery-lease behavior remains unverified by CI.
+
+
+### CI observation — P10-7 recovery lease
+
+- Workflow run `48124081238` reports both Go 1.23 jobs as failed, but the job records have `steps=null` and `logs_url=null`.
+- No Go compiler/test output is available; the implementation and regression tests remain unverified by CI. Do not infer a source failure or a pass from this run.
