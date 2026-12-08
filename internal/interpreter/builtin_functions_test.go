@@ -1100,7 +1100,7 @@ func TestVBAFilterUsesModuleCompareOptionWhenRequested(t *testing.T) {
 		text, textErr := got.Text()
 		if textErr != nil || text != want { t.Errorf("Filter result[%d] = %q (err %v), want %q", i, text, textErr, want) }
 	}
-	if _, err := ctx.Evaluate(parseExpressionForContext(`Filter(Array("a"), "a", True, 2)`)); !errors.Is(err, ErrUnsupportedCompare) {
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Filter(Array("a"), "a", True, 2)`)); err != ErrUnsupportedCompare {
 		t.Errorf("database compare error = %v, want ErrUnsupportedCompare", err)
 	}
 }
