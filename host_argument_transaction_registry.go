@@ -216,6 +216,40 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	return current, nil
 }
 
+// CompareAndTransitionWithFencingEpoch atomically rejects stale recovery
+// owners and persists the accepted epoch with the state transition.
+func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransitionWithFencingEpoch(
+	domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string,
+	expected, next HostArgumentTransactionResolutionState, resultToken string, fencingEpoch uint64,
+) (HostArgumentTransactionResolution, error) {
+	if fencingEpoch == 0 { return HostArgumentTransactionResolution{}, fmt.Errorf("%w: positive fencing epoch is required", ErrInvalidHostArgumentTransaction) }
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil { return HostArgumentTransactionResolution{}, err }
+	if !validHostArgumentTransactionTransition(expected, next) || next == HostArgumentTransactionResolutionAborted ||
+		(resultToken != "" && next != HostArgumentTransactionResolutionCommitted) {
+		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: %q -> %q", ErrInvalidHostArgumentTransactionState, expected, next)
+	}
+	key := hostArgumentTransactionRegistryKey{domainIdentity: strings.TrimSpace(domainIdentity), operationID: operationID}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	currentRecord, ok := r.operations[key]
+	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
+	current := currentRecord.resolution
+	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
+	if current.State != expected { return current, ErrHostArgumentTransactionStateConflict }
+	if fencingEpoch < current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if current.State == HostArgumentTransactionResolutionCommitDecided { current.CommitDecisionRecorded = true }
+	if next == HostArgumentTransactionResolutionCommitDecided || next == HostArgumentTransactionResolutionCommitted { current.CommitDecisionRecorded = true }
+	if current.State != next { current.State = next }
+	if resultToken != "" {
+		if current.ResultToken != "" && current.ResultToken != resultToken { return current, ErrHostArgumentTransactionStateConflict }
+		current.ResultToken = resultToken
+	}
+	current.RecoveryFencingEpoch = fencingEpoch
+	currentRecord.resolution = current
+	r.operations[key] = currentRecord
+	return current, nil
+}
+
 func validHostArgumentTransactionTransition(from, to HostArgumentTransactionResolutionState) bool {
 	if from == to {
 		return from == HostArgumentTransactionResolutionPrepared ||
