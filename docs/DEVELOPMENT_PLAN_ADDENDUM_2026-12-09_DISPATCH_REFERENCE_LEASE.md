@@ -77,3 +77,8 @@ Date: 2026-12-09
 - [x] Add deterministic WriteBack-versus-Discard serialization coverage.
 - [x] Add deterministic concurrent RetryCompensation coverage proving a pending restoration is published only once.
 - [ ] Define and test cross-set synchronization for adapters that expose the same caller storage through distinct Reference wrappers; the per-set mutex does not provide this guarantee.
+
+- [x] Add a cross-set regression fixture where distinct reference wrappers share one adapter batch-domain identity and underlying mutex; verify leases never overlap across independent sets.
+- [x] Specify that batch-domain identity, lock order, and exclusive-lock semantics are stable across wrapper instances and Set boundaries.
+- [ ] Audit single-reference lease adapters and native Automation adapters to ensure they use the same underlying storage lock as their batch-domain capability.
+- [ ] Run cross-set tests under `go test -race` and on Windows native Automation CI.
