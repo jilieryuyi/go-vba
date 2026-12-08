@@ -75,3 +75,9 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 ## CI result for host alias regression
 
 - Workflow run `48114391952` for commit `fdd8ef9f2a7d1de588d5644cc807facb33587fb6` completed with both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` failed. Both jobs again returned `steps: null`; no step logs are available through the run metadata. The new host alias test therefore remains unverified by CI, and the failure cannot be attributed to this test without logs.
+
+## Host ByRef commit/compensation error visibility
+
+- Updated `invokeNamedProcedure` so a failed Host ByRef publication returns an error chain containing the original commit error and every failed compensation error via `errors.Join`. This replaces the previous formatted-string-only rollback diagnostics; callers can now use `errors.Is` / `errors.As` to classify both causes.
+- Added `TestHostClassByRefWritebackPreservesCommitAndCompensationErrors` in commit `ea2548dc4a86009245c4ac9c8eea5471e818c6f9`. It forces the second destination write to fail and then forces compensation attempts to fail, asserting both sentinel causes remain discoverable and the uncompensated first write is observable.
+- Important limitation: this is diagnostic preservation, not durable compensation. Failed Host reference restores are not yet retained in an instance-level retry queue; callers/adapters must reconcile the affected storage after a compensation failure. A future change should introduce an explicit writeback outcome/recovery contract before claiming automatic retry safety.
