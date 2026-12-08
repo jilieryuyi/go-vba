@@ -164,9 +164,14 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 		return err
 	}
 	var record hostArgumentTransactionWALWriterLeaseRecord
-	if err := json.Unmarshal(data, &record); err != nil || record.Version != 1 || record.WALPath != absolute || record.Token == "" {
-		return fmt.Errorf("govba: invalid WAL writer lease marker; refusing stale cleanup")
+	if decodeErr := json.Unmarshal(data, &record); decodeErr == nil {
+		if record.Version != 1 || record.WALPath != absolute || record.Token == "" {
+			return fmt.Errorf("govba: WAL writer lease marker belongs to a different or unsupported lease; refusing stale cleanup")
+		}
 	}
+	// A process may die while initially writing the marker, leaving truncated
+	// JSON. The explicit operator verification above the API boundary is the
+	// authority for removing such an incomplete marker.
 	if err := os.Remove(lockPath); err != nil {
 		return fmt.Errorf("govba: remove verified stale WAL writer lease: %w", err)
 	}
