@@ -5709,3 +5709,9 @@ The regression tests are authored; runtime validation remains pending.
 - [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 
 The per-instance isolation regression is authored; runtime validation remains pending.
+
+## 2026-12-08 — Reentrant Class_Terminate during context teardown
+
+- [x] Add regression for a Class_Terminate callback explicitly releasing another class instance already present in the teardown snapshot.
+- [x] Assert both Class_Terminate callbacks execute exactly once and context instance registry drains completely.
+- [ ] Execute the focused regression and full Go validation on an allocated runner.
