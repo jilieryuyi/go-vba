@@ -4632,3 +4632,73 @@ func TestRegisteredExternalPropertySetStopsAfterNestedReceiverGetterFailure(t *t
 		t.Fatalf("close context: %v", closeErr)
 	}
 }
+
+
+// A nested Host member receiver must be resolved once when an external
+// indexed Property Get is captured as a ByRef argument for a default member.
+// The later Host write-back must target the same indexed property location.
+func TestHostDefaultMemberForwardsNestedExternalIndexedPropertyByRefWithoutReceiverReevaluation(t *testing.T) {
+	indexed := &indexedPropertyEvaluationOrderHost{}
+	root := &countingNestedMemberHost{members: map[string]runtime.Variant{
+		"child": runtime.ObjectValue(indexed),
+	}}
+	outer := &defaultMemberLValueHost{value: runtime.Long(91)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-MEMBER-NESTED-EXTERNAL-INDEXED-BYREF}", Version: "1.0", LCID: "0"},
+		Name: "DefaultMemberNestedExternalIndexedByRef",
+		Types: []typelib.Type{{Name: "IIndexedPropertyEvaluationOrderHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "NextIndex", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "marker", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register %s: %v", member.Name, err)
+		}
+	}
+	for name, value := range map[string]runtime.Variant{
+		"root": runtime.ObjectValue(root),
+		"outer": runtime.ObjectValue(outer),
+		"result": runtime.Empty(),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("result = outer(root.Child.Item(root.Child.NextIndex(1), root.Child.NextIndex(2)))")); err != nil {
+		t.Fatalf("forward nested external indexed Property ByRef argument: %v", err)
+	}
+	if root.reads["child"] != 3 {
+		t.Fatalf("nested Child getter reads = %d, want 3 (one per explicit receiver occurrence)", root.reads["child"])
+	}
+	if !equalInt64Values(indexed.sequence, []int64{1, 2}) {
+		t.Fatalf("nested index evaluation sequence = %v, want [1 2]", indexed.sequence)
+	}
+	if len(indexed.getIndices) != 1 || !equalInt64Values(indexed.getIndices[0], []int64{10, 20}) {
+		t.Fatalf("nested indexed Property Get calls = %v, want one call with [10 20]", indexed.getIndices)
+	}
+	if len(indexed.putIndices) != 1 || !equalInt64Values(indexed.putIndices[0], []int64{10, 20}) {
+		t.Fatalf("nested indexed Property Put calls = %v, want one call with [10 20]", indexed.putIndices)
+	}
+	if len(indexed.putValues) != 1 || indexed.putValues[0] != 78 {
+		t.Fatalf("nested indexed Property Put values = %v, want [78]", indexed.putValues)
+	}
+	if len(outer.namedIndices) != 1 || outer.namedIndices[0].Reference == nil {
+		t.Fatalf("outer default-member arguments = %#v, want one live ByRef reference", outer.namedIndices)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := result.Int64(); valueErr != nil || got != 91 {
+		t.Fatalf("outer default-member result = %v (%v), want 91", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
