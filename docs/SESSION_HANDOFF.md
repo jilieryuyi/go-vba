@@ -815,3 +815,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test asserts Prepared/no CommitDecided at every boundary, payload absence before Link and presence after Link, and zero recovery Publisher calls.
 - This models abrupt process termination; it does not simulate storage-device power loss. Windows skips directory Sync in the current implementation, so native Windows validation and durability contract review remain necessary.
 - Follow-up: decide how to safely garbage-collect temp files left by a crash before Link. Do not delete them during ordinary Save while another Save may be writing under the shared directory lease.
+
+- Validation blocker persists: latest Actions run `47994535187` failed before runner allocation (`runner_id=0`, zero steps); local `git clone` was blocked by DNS resolution for github.com. Do not claim compilation or tests passed. Re-run CI once runner allocation/network is restored.
