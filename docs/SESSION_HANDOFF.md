@@ -2049,3 +2049,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: `da8c61183bbffc3f318a76334ae72aed78695135`; `0c3a9b90777f59234d420bbfbff3ad52fb54276b`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
 - Run #16925 for the scalar test failed both Go 1.23 jobs with no steps/logs; no run visible yet for array-element follow-up. Do not claim test success.
 - Next: procedure-activation forwarding with parent replacement and cleanup, then combined WAL/manifest/receipt recovery once CI can execute jobs.
+
+
+## P10-3 follow-up — parent replacement through procedure activation (2026-12-08)
+
+- Added `TestHostDefaultMemberNestedUDTByRefTracksParentReplacementThroughProcedure`: caller passes `root.Child.Count` ByRef into a VBA procedure; procedure forwards it to Host; Host replaces `root.Child` during dispatch and writes through the reference. Expected: the replacement child's field is updated, while the Host result is assigned normally.
+- Commit: `417e97a56304651f7ea18410b6c4e69008eaa29a`; devlog appended to `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
+- Workflow lookup returned no run. Local clone/test unavailable due DNS/network. Do not claim any tests passed.
+- Next: cover array-element replacement through procedure activation; inspect reference revocation/lifetime contract; then WAL/manifest/receipt recovery.
