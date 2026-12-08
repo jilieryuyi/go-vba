@@ -269,12 +269,13 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 		}
 		return fmt.Errorf("govba: publish mutation receipt: %w", err)
 	}
-	if err := ctx.Err(); err != nil {
-		// The durable transition may already have been published. Report the
-		// cancellation, but callers must reload before deciding whether to retry.
+	// Once the link is published, complete the durability step even if the
+	// caller's context is cancelled. A cancellation after publication is
+	// ambiguous to the caller, so it must reload before retrying.
+	if err := syncHostArgumentTransactionReceiptDirectory(s.root); err != nil {
 		return err
 	}
-	if err := syncHostArgumentTransactionReceiptDirectory(s.root); err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return nil
