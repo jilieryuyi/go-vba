@@ -2166,3 +2166,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: runtime integration `d32e8d0eb8c37535738f2b38b6bfd311079d8c89`; test `16403d39d018c409144b2e5f9e768a033d4d300e`; devlog `4b57325a6db8b1d42340cce68ec9330426431da6`; status `7ce2942c9ff5b8ec006270fdde3d7e8a9ff76262`.
 - CI Run #17012 (ID `48107881300`) failed both Go 1.23 jobs before runner allocation (`runner_id=0`, empty runner name, zero steps). No compilation or test result is available.
 - Boundary: this is per-reference serialization, not a multi-argument atomic commit. COM pointer ownership and apartment affinity remain separate. Next: inspect concrete Windows caller-storage reference implementations and determine which can truthfully implement the lease contract.
+
+
+## P10-3 continuation — concrete DispatchReference adapter contract (2026-12-09)
+
+- Added `docs/DISPATCH_REFERENCE_WRITE_LEASE_ADAPTER_CONTRACT.md` to define when a production caller-storage reference may implement the optional scoped write lease.
+- Confirmed the Windows native IDispatch wrapper is a COM pointer owner, not itself the caller-storage ByRef reference. Lease scope belongs around the DISPPARAMS caller-storage write callback; COM apartment affinity and pointer ownership remain separate requirements.
+- The existing Windows lease integration test uses a purpose-built callback fixture. It proves the native callback routes through the scoped helper, but does not establish that a production caller-storage adapter can safely implement a lock/pin lease.
+- No production reference type is claimed to implement the lease in this batch. Legacy references retain lifecycle-check plus Write behavior.
+- Next: inventory concrete `DispatchReference` implementations and trace their storage ownership/rebinding rules. Add the provider only to types that can guarantee same-target atomic acquisition/write/Close and apartment-safe execution; otherwise retain the legacy contract.
