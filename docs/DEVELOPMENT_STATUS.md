@@ -18047,3 +18047,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Critical contract: the Host callback must atomically enforce token/epoch at the actual Host mutation boundary; GoVBA preflight checks and registry fencing alone cannot prevent an already accepted external write.
 - Devlog: `docs/DEVLOG_2026-12-08_HOST_BOUNDARY_FENCING.md`.
 - Formatting and tests remain pending a functioning runner.
+
+
+## 2026-12-08 — fenced Host adapter contract hardening
+
+- Narrowed `HostArgumentTransactionFencedMutationAdapter`: it now requires authoritative observation plus atomic `ApplyMutationWithFencingEpoch`, without embedding the legacy unfenced `ApplyMutation` interface.
+- The lease-bound wrapper remains the normal adapter for the reconciliation engine and routes ApplyMutation exclusively through the captured epoch.
+- Added stale-epoch rejection and same-epoch idempotency regression tests in `host_argument_transaction_fenced_mutation_adapter_test.go`.
+- Real Host implementations must atomically persist/compare the accepted epoch and apply the mutation in the same Host transaction; the test fixture is not a substitute for a real integration.
+- Devlog: `docs/DEVLOG_2026-12-08_FENCED_ADAPTER_CONTRACT.md`.
+- Formatting and test execution remain pending a functioning CI runner.
