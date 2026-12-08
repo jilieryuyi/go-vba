@@ -17910,3 +17910,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This validates successful path coverage, but does not yet prove exact-once evaluation; the next task adds side-effecting counters and left-to-right assertions.
 - No workflow run was returned for this test commit at the time of this update. No test pass is claimed.
 - Current task checklist: 1917/3060 (62.65%), registered task completion only.
+
+
+## 2026-12-08 continuation — indexed Property argument evaluation order
+
+- Added `TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder` with an external dispatch host whose `NextIndex` method records each evaluation. The test drives indexed Property Put and Get with two side-effecting index expressions and checks the observed order `[1,2,3,4]`, plus the exact values delivered to Get/Put.
+- Test commit: `1fcec104fb574966bd469e0f6cd4bd4f1bb05027`.
+- This is a newly added regression; CI/test execution has not yet been established. It does not yet cover named arguments, optional/defaulted indexes, or With receivers.
+- Current task checklist: 0/0 (NaN%), registered task completion only.
