@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — Public Session teardown lifecycle
+
+- Exposed `Session.Close` as the deterministic public teardown boundary for class instances, event subscriptions, Host leases, and retained cleanup obligations.
+- Close is idempotent. If cleanup fails, the underlying EvaluationContext remains retryable; callers can inspect/retry Host ByRef recovery and invoke Close again.
+- Exposed `ErrSessionClosed` so embedding applications can use `errors.Is` to recognize operations attempted after teardown.
+- Added a public API regression test for successful close, repeated close, post-close execution rejection, post-close recovery rejection, and nil receiver handling.
+- Implementation commits: `ea3207d`, `df43746`; test commit: `af63e4d`.
+- Execution remains unverified pending a Go 1.23 runner that emits actual job steps and logs.
+
+---
+
 ## 2026-12-09 continuation — Session-wide Host ByRef recovery
 
 - Added `EvaluationContext.RetryHostByRefCompensations`, which retries pending compensation queues across all context-owned class instances in stable registration order and aggregates failures without stopping after the first instance.
