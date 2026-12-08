@@ -22,9 +22,10 @@ func TestRecoveryCoordinatorWithLeasePublishesEpochBeforeHostRecovery(t *testing
 
 	publishCalls := 0
 	resolution, err := coordinator.RecoverCommitDecisionWithLease(context.Background(), request, leases,
-		func(_ context.Context, _ HostArgumentTransactionOperationRequest, token string, epoch uint64) (string, error) {
+		func(ctx context.Context, got HostArgumentTransactionOperationRequest, token string, epoch uint64) (string, error) {
 			publishCalls++
 			if token == "" || epoch != 1 { t.Fatalf("publisher ownership token=%q epoch=%d; want token and epoch 1", token, epoch) }
+			if leaseErr := leases.ValidateActiveRecoveryLease(ctx, got, token, epoch); leaseErr != nil { t.Fatalf("Host boundary lease validation: %v", leaseErr) }
 			current, getErr := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
 			if getErr != nil { t.Fatal(getErr) }
 			if current.RecoveryFencingEpoch != 1 {
