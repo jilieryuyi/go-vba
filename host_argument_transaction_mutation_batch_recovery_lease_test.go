@@ -117,6 +117,9 @@ func TestMutationBatchRecoveryCoordinatorUsesLeaseStore(t *testing.T) {
 	if len(adapter.leaseEpochs) != 1 || adapter.leaseEpochs[0] != 1 {
 		t.Fatalf("Host adapter fencing epochs=%v; want [1]", adapter.leaseEpochs)
 	}
+	persisted, err := receiptStore.Load(context.Background(), request, 1)
+	if err != nil { t.Fatal(err) }
+	if persisted.RecoveryFencingEpoch != 1 { t.Fatalf("receipt fencing epoch=%d; want 1", persisted.RecoveryFencingEpoch) }
 	if _, err := os.Stat(leaseStore.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("coordinator did not release operation lease: %v", err)
 	}
