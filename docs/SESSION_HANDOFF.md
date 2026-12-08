@@ -1,3 +1,11 @@
+## Follow-up correction — Optional ByRef Variant test arguments
+
+- Corrected the explicit Empty/Nothing cases to pass named Variant variables (`emptyValue`, `nothingValue`) rather than literals. This ensures those explicit values satisfy the ByRef caller-storage requirement and the test isolates Missing-state semantics.
+- Latest test-file commit: `533880d7d6db0e43881279309c3f3fa25195fae6`; devlog update: `6a10499915d8e651481a2db021a4f48beb57f165`.
+- No test execution has been performed; keep validation status unverified until a runner executes the suite.
+
+---
+
 ## Latest continuation — Optional ByRef Variant Missing state in Property Get
 
 - Added `TestPropertyGetOptionalByRefVariantPreservesMissingState` in `internal/interpreter/property_optional_byref_test.go`.
