@@ -5994,7 +5994,7 @@ func TestHostClassByRefFailedCompensationCanBeRetried(t *testing.T) {
 	}
 	tasks := instance.HostByRefCompensationTasks()
 	if len(tasks) != 1 || tasks[0].ID == 0 || tasks[0].ArgumentIndex != 1 ||
-		tasks[0].Status != HostByRefCompensationPending || tasks[0].LastError == "" {
+		tasks[0].Status != HostByRefCompensationPending || tasks[0].LastError == "" || tasks[0].Attempts != 1 {
 		t.Fatalf("initial task snapshot = %+v, want identified pending task with compensation error", tasks)
 	}
 	if retryErr := instance.RetryHostByRefCompensation(); retryErr != nil {
