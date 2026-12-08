@@ -121,6 +121,32 @@ func (c *EvaluationContext) unregisterClassInstance(instance *classInstance) {
 	}
 }
 
+// HostByRefRecoveryStats returns a point-in-time aggregate over class instances
+// still registered with this context. Context lifecycle methods are not safe for
+// concurrent use; callers must coordinate this read with execution and Close.
+func (c *EvaluationContext) HostByRefRecoveryStats() HostByRefContextRecoveryStats {
+	var result HostByRefContextRecoveryStats
+	if c == nil { return result }
+	for _, instance := range c.classInstances {
+		if instance == nil { continue }
+		result.RegisteredInstances++
+		stats := instance.HostByRefCompensationQueueStats()
+		if stats.Total > 0 { result.InstancesWithPendingRecovery++ }
+		result.Queue.Total += stats.Total
+		result.Queue.Pending += stats.Pending
+		result.Queue.Retrying += stats.Retrying
+		result.Queue.Failed += stats.Failed
+		result.Queue.RecoveryLeaseSupported += stats.RecoveryLeaseSupported
+		result.Queue.RecoveryLeaseHeld += stats.RecoveryLeaseHeld
+		result.Queue.RestoreCompleted += stats.RestoreCompleted
+		result.Queue.AcquireErrors += stats.AcquireErrors
+		result.Queue.WriteErrors += stats.WriteErrors
+		result.Queue.ReleaseErrors += stats.ReleaseErrors
+		result.Queue.Panics += stats.Panics
+	}
+	return result
+}
+
 // Close deterministically releases resources owned by this EvaluationContext.
 // It is safe to call repeatedly: successfully released resources are detached,
 // while resources whose cleanup failed remain attached for a later retry.
