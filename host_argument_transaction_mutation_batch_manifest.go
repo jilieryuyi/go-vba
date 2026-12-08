@@ -214,6 +214,7 @@ func LookupHostArgumentTransactionMutationBatchProgress(ctx context.Context, man
 	for _, sequence := range manifest.Sequences {
 		if err := ctx.Err(); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
 		receipt, loadErr := receiptStore.Load(ctx, request, sequence)
+		if err := ctx.Err(); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
 		if errors.Is(loadErr, ErrHostArgumentTransactionMutationReceiptNotFound) { progress.Missing++; continue }
 		if loadErr != nil { return HostArgumentTransactionMutationBatchProgress{}, loadErr }
 		if err := ValidateHostArgumentTransactionMutationReceipt(request, receipt); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
