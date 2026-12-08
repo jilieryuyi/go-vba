@@ -1,6 +1,9 @@
 package runtime
 
-import (\n\t"context"\n\t"errors"\n)
+import (
+	"context"
+	"errors"
+)
 
 // HostArgumentTransactionLocation is an opaque Host storage location. Identity
 // is stable within one coordinator/domain for the duration of an invocation.
