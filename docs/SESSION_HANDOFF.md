@@ -2555,3 +2555,16 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Workflow run `48127787016` completed with both Go 1.23 jobs marked failed.
 - Both job records expose `steps=null` and `logs_url=null`; no compiler or test output is available. This is not a successful verification and does not establish a source-level failure.
+
+
+## P10-12 — Retain dependent context resources during class recovery
+
+- Fixed `EvaluationContext.Close`: after attempting the reverse-order class-instance disposal pass, if any instance remains registered, teardown now returns immediately before closing project files, clone/Variant/frame/l-value obligations, module environments, Static environments, or project/current environments.
+- This is required because a class instance may remain registered when `beginHostByRefRecoveryShutdown` rejects disposal due to pending/in-progress Host ByRef compensation. Closing its dependency graph in the same pass would make a later recovery retry unsafe.
+- Added `TestEvaluationContextRetainsDependentEnvironmentsWhileClassRecoveryIsPending`, which verifies a pending instance blocks context closure and preserves project-owned references, then clears the simulated recovery obligation and verifies a later Close disposes the instance and context.
+- Commits: implementation `d1a1b76`; test `bafb338`.
+- CI run `48128412559`: both Go 1.23 jobs marked failed; job records have `steps=null` and `logs_url=null`. No test/compiler output is available, so verification remains inconclusive.
+
+### Next
+
+P10-13 should examine cleanup callback reentrancy while `EvaluationContext.Close` is sealed: callbacks may enqueue new context obligations or alter the class registry. Add targeted tests to prove that each detached cleanup batch is retried exactly once and newly registered work is neither overwritten nor released out of dependency order. Continue to distinguish lifecycle failures from CI infrastructure failures; do not claim tests passed without logs or local execution.
