@@ -1,3 +1,16 @@
+## 2026-12-08 continuation — inherited Automation default members
+
+- Semantic default-member lookup now consumes the TypeLib interface inheritance resolver rather than inspecting only the immediate interface.
+- Default-member search follows the resolver's root-first order: a default declaration on the most-derived interface wins; if absent, the search continues into base interfaces.
+- The selected symbol retains the actual declaring interface and Type Library identity, including cross-library bases.
+- Multiple default declarations for the same invocation kind on the same interface are reported as ambiguous. A missing default across the full inheritance chain is also explicit.
+- Added regression coverage for a CoClass whose default interface inherits its default property, and for a derived interface that declares its own default property over an inherited one.
+- Implementation: `87e326e650eb99ddcf2527ad37ddd8b2235ff8dc`.
+- Tests: `7b0e3bd322ee3ec0a2de2a21418707dd529dfc0c`.
+- [ ] Run gofmt, focused semantic tests, full `go test ./...`, race, vet, and Windows/amd64 Automation validation. No test pass is claimed until CI executes test steps.
+
+---
+
 ## 2026-12-08 continuation — IMPLTYPEFLAG_FDEFAULT fallback
 
 - Hardened CoClass default-interface discovery. When the convenience `DefaultInterfaceRef` and legacy `DefaultInterface` fields are absent, semantic lookup now consults `ImplementedInterfaces` and uses its unique `Default` relationship (the normalized `IMPLTYPEFLAG_FDEFAULT` source).
