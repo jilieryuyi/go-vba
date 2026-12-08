@@ -3436,6 +3436,88 @@ func (lease *classDisposalProbeLease) Close() error {
 	return nil
 }
 
+
+func TestParentDisposalRetriesNestedChildEnvironmentCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "NestedCleanupChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "NestedCleanupParent", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+
+	childValue, err := ctx.Evaluate(parseExpressionForContext("New NestedCleanupChild"))
+	if err != nil {
+		t.Fatalf("construct child: %v", err)
+	}
+	childObject, err := childValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := childObject.(*classInstance)
+
+	parentValue, err := ctx.Evaluate(parseExpressionForContext("New NestedCleanupParent"))
+	if err != nil {
+		t.Fatalf("construct parent: %v", err)
+	}
+	parentObject, err := parentValue.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := parentObject.(*classInstance)
+
+	probe := &classDisposalProbe{failures: 1}
+	if err := child.fields.Declare("transientOwner", runtime.ObjectValue(probe), false); err != nil {
+		t.Fatalf("declare child cleanup probe: %v", err)
+	}
+	if err := parent.fields.Declare("child", runtime.ObjectValue(child), false); err != nil {
+		t.Fatalf("parent takes ownership of child: %v", err)
+	}
+
+	firstErr := ctx.ReleaseObject(parentValue)
+	if firstErr == nil {
+		t.Fatal("first parent release should surface the child's transient field cleanup failure")
+	}
+	if probe.closeCalls != 1 {
+		t.Fatalf("child field release calls after first parent disposal = %d, want 1", probe.closeCalls)
+	}
+	if child.disposed {
+		t.Fatal("child was marked disposed while its nested field cleanup remained pending")
+	}
+	if !child.terminationDone {
+		t.Fatal("child Class_Terminate was not recorded as one-shot before resource cleanup retry")
+	}
+	if parent.disposed {
+		t.Fatal("parent was marked disposed while the child reference lease remained retryable")
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("retry parent disposal after child cleanup failure: %v", err)
+	}
+	if probe.closeCalls != 2 {
+		t.Fatalf("child field release calls after retry = %d, want 2", probe.closeCalls)
+	}
+	if !child.disposed || !parent.disposed {
+		t.Fatalf("nested disposal incomplete: child=%t parent=%t", child.disposed, parent.disposed)
+	}
+	if !child.terminationDone {
+		t.Fatal("child termination state was lost during resource cleanup retry")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
 func TestClassDisposalContinuesAfterFieldCleanupFailureAndRetriesStaticLocals(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{Name: "MultiEnvironmentCleanup", Kind: ast.ClassModule}
