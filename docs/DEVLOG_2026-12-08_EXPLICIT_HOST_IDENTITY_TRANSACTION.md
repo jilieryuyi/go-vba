@@ -6,9 +6,9 @@ Date: 2026-12-08
 
 Added an AST-level transaction regression for a slice-backed Host object that implements the optional `HostObjectIdentity() string` contract.
 
-The test executes both `ReDim` and `Erase` with the same Host member listed twice. It verifies that the non-comparable Go receiver still resolves to one logical VBA storage location, so the transaction rejects the duplicate target before invoking any Host setter.
+The tests execute both `ReDim` and `Erase` with the same simple Host member listed twice and with the same indexed Host member listed twice. They verify that the non-comparable Go receiver still resolves to one logical VBA storage location, including an indexed location whose evaluated index is retained by the l-value, so the transaction rejects the duplicate target before invoking any Host setter.
 
-The regression also verifies that the original array bounds and sentinel value remain unchanged and that owned Variants are closed during test teardown.
+Both regressions verify that the original array bounds and sentinel value remain unchanged and that owned Variants are closed during test teardown.
 
 ## Why this matters
 
@@ -20,4 +20,5 @@ The regression is committed, but it has not been compiled or executed in this en
 
 ## Commit
 
-- `0ecc26416b059e6f66271a9039441896aa3e0a37` — add explicit non-comparable Host identity transaction regression.
+- `0ecc26416b059e6f66271a9039441896aa3e0a37` — add simple-member explicit identity regression.
+- `9ccf3d3fc8bea54410baf4204f365ea4c25b95e1` — add indexed-member explicit identity regression.
