@@ -333,3 +333,46 @@ func TestEvaluationContextRetriesEnvironmentLValueSnapshotAfterDirectCloseFailur
 		t.Fatalf("snapshot successful Release count = %d, want 1", state.releases)
 	}
 }
+
+type lvalueCleanupPanicObject struct {
+	panics int
+	closed bool
+}
+
+func (*lvalueCleanupPanicObject) VBATypeName() string { return "ILValueCleanupPanic" }
+
+func (o *lvalueCleanupPanicObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	if o.panics > 0 {
+		o.panics--
+		panic("transient indexed l-value Release panic")
+	}
+	o.closed = true
+	return nil
+}
+
+func TestEnvironmentCloseRetainsPairedTokenAfterReleasePanic(t *testing.T) {
+	owner := NewEnvironment()
+	if err := owner.retainLValueSnapshot(runtime.ObjectValue(&lvalueCleanupPanicObject{panics: 1})); err != nil {
+		t.Fatalf("retain l-value snapshot: %v", err)
+	}
+	token := owner.lvalueCleanup[0].token
+
+	if err := owner.Close(); err == nil {
+		t.Fatal("first Close should report the recovered Release panic")
+	}
+	if len(owner.lvalueCleanup) != 1 || owner.lvalueCleanup[0].token != token {
+		t.Fatal("Release panic must preserve the exact paired cleanup record")
+	}
+	if token.Owner() != "environment:lvalue-snapshot" {
+		t.Fatalf("token owner after panic = %q, want environment:lvalue-snapshot", token.Owner())
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("retry Close after Release panic: %v", err)
+	}
+	if owner.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending dependencies after retry = %d, want 0", owner.cleanupDependencies.Pending())
+	}
+}
