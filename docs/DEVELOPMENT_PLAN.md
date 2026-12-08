@@ -7038,3 +7038,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert the second error escapes without recursive handler entry, while the first partial Host write and captured primary Err metadata remain observable.
 - [ ] Execute the focused regression and full Go 1.23 Linux/Windows suites on functioning runners; verify gofmt, race, and vet.
 
+
+
+## 2026-12-09 — caller recovery from nested Host handler failure
+
+- [x] Add a Host default-member ByRef failure that is handled by a callee-local `On Error GoTo` handler.
+- [x] Raise a second typed VBA error inside that handler and verify it propagates to the caller's independent handler.
+- [x] Verify the caller resumes after the failed procedure call, the first partial Host write remains visible, the second argument is unchanged, and the secondary Err metadata is preserved.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites on functioning runners; verify gofmt, race, and vet.
+
