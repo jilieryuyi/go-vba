@@ -183,3 +183,10 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Tests: `TestHostByRefRecoveryLeaseAcquisitionFailureRetriesBeforeRestore`; updated `TestHostClassByRefFailedCompensationCanBeRetried` to exercise initial acquire failure, then successful reacquisition and restore.
 - Commits: interpreter `6d202d2`; tests `b7115ff`; public API `9833214`.
 - CI run `48125377388` pending job-log inspection; do not claim validation until logs are available.
+
+
+### P10-8 follow-up — release panic regression
+
+- Added `TestHostByRefRecoveryLeaseReleasePanicRetriesWithoutRewriting`: a panicking release callback leaves the task queued as `release_error` with `restoreCompleted=true`; the next retry releases successfully without repeating the restore write.
+- Test commit: `38346a5`.
+- Workflow lookup for `38346a54d0b1281537ac92d3e012509e2bc1d83c` returned no run at lookup time. The prior workflow run `48125377388` reported both Go 1.23 jobs failed but provided no steps or logs. The new panic regression remains unverified until a usable CI run/log is available.
