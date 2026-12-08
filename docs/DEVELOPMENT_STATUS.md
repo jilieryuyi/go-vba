@@ -1,3 +1,15 @@
+## 2026-12-08 continuation — Optional Missing Variant nested ByRef forwarding
+
+- Added `internal/interpreter/procedure_optional_variant_missing_byref_forwarding_test.go`.
+- Covers positional and named omission of an `Optional Variant` ByRef parameter with no default, followed by nested forwarding into a required ByRef parameter.
+- Confirms the omitted parameter owns a local Missing slot: nested mutation changes that slot from Missing to 42 without changing an unrelated caller variable. Explicitly supplying the caller variable still preserves normal ByRef aliasing and writes 42 back.
+- Also checks `IsMissing` on a fresh omitted parameter and procedure-frame restoration.
+- Test commit: `ea4394e68bbf6ab9cb5256dd695d2f6e79ded3fa`; follow-up assertion commits: `48756ae7f67a85a46bbdacb59fab4dee8b048d2c`, `d8a25eb45013d281d95834331d22b87528ee9575`, `6dd1d18fd34cdaa771a3126d5f4a1d4b193849a5`.
+- Devlog: `docs/devlog/DEVLOG_2026-12-08_OPTIONAL_MISSING_BYREF_NESTED_FORWARDING.md`.
+- Validation remains unverified: current Actions jobs fail before runner allocation with empty step lists; do not treat this as a compile/test result.
+
+---
+
 ## 2026-12-08 continuation — Optional ByRef nested error unwind
 
 - Added `internal/interpreter/procedure_optional_byref_nested_error_test.go`.
