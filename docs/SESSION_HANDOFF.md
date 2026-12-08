@@ -1,3 +1,14 @@
+## Inherited member lookup follow-up (2026-12-09)
+
+- Added direct runtime-resolution coverage for a member declared on a cross-library base interface and requested through a derived interface's canonical identity.
+- Added a same-named unrelated interface binding to ensure the identity traversal does not leak across Type Library identities.
+- Added a fail-closed regression: when the host supplies an explicit but unknown canonical identity, the lookup must not fall back to the legacy VBA type-name index.
+- New test file: `internal/interpreter/external_inherited_member_identity_test.go`; commit `e2468fb7`.
+- No CI run was returned for the test commit at lookup time; test results are unverified.
+- Next: exercise member resolution through a CoClass's default and additional interfaces, verify precedence and ambiguity rules, and add coverage for inherited default members and property accessor triplets.
+
+---
+
 ## P10-3 follow-up — qualified interface inheritance (2026-12-09)
 
 - Found a model-validation inconsistency: registration already resolved Interface/Dispatch base references through a qualified TypeReference, but `Library.Validate` rejected `BaseTypeLibrary` for every kind except Alias.
