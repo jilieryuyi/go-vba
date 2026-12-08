@@ -1901,3 +1901,45 @@ func TestAutomationDispatchReferenceBatchCompensationPanicRemainsRetryable(t *te
 		t.Fatalf("status after retry=%+v, want complete", status)
 	}
 }
+
+
+func TestAutomationDispatchReferenceSetSerializesRetryAgainstWriteBackCompensation(t *testing.T) {
+	value := Long(5)
+	first := &blockNthAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{
+			identity: "writeback-retry-serialization", value: &value, failWriteAt: 2,
+		},
+		blockAt: 2, entered: make(chan struct{}), release: make(chan struct{}),
+	}
+	secondValue := Long(6)
+	second := &automationDispatchReferenceStub{identity: "writeback-retry-trigger", value: &secondValue, failWrite: true}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for i, staged := range []int32{50, 60} {
+		if err := set.ByArgument[i].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: staged}); err != nil { t.Fatal(err) }
+	}
+
+	writeDone := make(chan error, 1)
+	go func() { writeDone <- set.WriteBack() }()
+	<-first.entered // WriteBack is inside the failing compensation callback.
+
+	retryStarted := make(chan struct{})
+	retryDone := make(chan error, 1)
+	go func() { close(retryStarted); retryDone <- set.RetryCompensation() }()
+	<-retryStarted
+	close(first.release)
+
+	if err := <-writeDone; err == nil { t.Fatal("WriteBack unexpectedly succeeded") }
+	if err := <-retryDone; err != nil { t.Fatalf("RetryCompensation after WriteBack: %v", err) }
+	if first.calls != 3 { t.Fatalf("reference Write callbacks = %d, want 3 (forward, failed compensation, successful retry)", first.calls) }
+	if got, _ := value.Int64(); got != 5 { t.Fatalf("restored caller value = %d, want 5", got) }
+	if status := set.Status(); status.PendingCompensations != 0 || !status.CompensationComplete {
+		t.Fatalf("final compensation status = %+v, want complete", status)
+	}
+}
