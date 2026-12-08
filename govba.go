@@ -613,6 +613,54 @@ func (r *internalHostTransactionReferenceAdapter) HostArgumentTransactionDescrip
 	return &internalRuntimeTransactionCoordinatorAdapter{coordinator: descriptor.Coordinator, identity: coordinatorID}, descriptor.DomainIdentity, location, nil
 }
 
+type internalHostTransactionIdentityReferenceAdapter struct { *internalHostTransactionReferenceAdapter }
+func (r *internalHostTransactionIdentityReferenceAdapter) ArgumentReferenceIdentity() string { return r.internalHostTransactionReferenceAdapter.ArgumentReferenceIdentity() }
+type internalHostTransactionLeaseReferenceAdapter struct { *internalHostTransactionReferenceAdapter; lease runtime.ArgumentReferenceLease }
+func (r *internalHostTransactionLeaseReferenceAdapter) AcquireArgumentLease() (func() error, error) { return r.lease.AcquireArgumentLease() }
+type internalHostTransactionVersionedReferenceAdapter struct { *internalHostTransactionReferenceAdapter; versioned runtime.VersionedArgumentReference }
+func (r *internalHostTransactionVersionedReferenceAdapter) ReadWithVersion() (Value, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil { return Value{}, version, err }
+	return Value{inner: value.Clone()}, version, nil
+}
+func (r *internalHostTransactionVersionedReferenceAdapter) CompareAndWrite(expected string, value Value) (string, error) {
+	return r.versioned.CompareAndWrite(expected, value.inner.Clone())
+}
+type internalHostTransactionIdentityLeaseReferenceAdapter struct { *internalHostTransactionReferenceAdapter; lease runtime.ArgumentReferenceLease }
+func (r *internalHostTransactionIdentityLeaseReferenceAdapter) ArgumentReferenceIdentity() string { return r.internalHostTransactionReferenceAdapter.ArgumentReferenceIdentity() }
+func (r *internalHostTransactionIdentityLeaseReferenceAdapter) AcquireArgumentLease() (func() error, error) { return r.lease.AcquireArgumentLease() }
+type internalHostTransactionIdentityVersionedReferenceAdapter struct { *internalHostTransactionReferenceAdapter; versioned runtime.VersionedArgumentReference }
+func (r *internalHostTransactionIdentityVersionedReferenceAdapter) ArgumentReferenceIdentity() string { return r.internalHostTransactionReferenceAdapter.ArgumentReferenceIdentity() }
+func (r *internalHostTransactionIdentityVersionedReferenceAdapter) ReadWithVersion() (Value, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil { return Value{}, version, err }
+	return Value{inner: value.Clone()}, version, nil
+}
+func (r *internalHostTransactionIdentityVersionedReferenceAdapter) CompareAndWrite(expected string, value Value) (string, error) {
+	return r.versioned.CompareAndWrite(expected, value.inner.Clone())
+}
+type internalHostTransactionLeaseVersionedReferenceAdapter struct { *internalHostTransactionReferenceAdapter; lease runtime.ArgumentReferenceLease; versioned runtime.VersionedArgumentReference }
+func (r *internalHostTransactionLeaseVersionedReferenceAdapter) AcquireArgumentLease() (func() error, error) { return r.lease.AcquireArgumentLease() }
+func (r *internalHostTransactionLeaseVersionedReferenceAdapter) ReadWithVersion() (Value, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil { return Value{}, version, err }
+	return Value{inner: value.Clone()}, version, nil
+}
+func (r *internalHostTransactionLeaseVersionedReferenceAdapter) CompareAndWrite(expected string, value Value) (string, error) {
+	return r.versioned.CompareAndWrite(expected, value.inner.Clone())
+}
+type internalHostTransactionAllCapabilitiesReferenceAdapter struct { *internalHostTransactionReferenceAdapter; lease runtime.ArgumentReferenceLease; versioned runtime.VersionedArgumentReference }
+func (r *internalHostTransactionAllCapabilitiesReferenceAdapter) ArgumentReferenceIdentity() string { return r.internalHostTransactionReferenceAdapter.ArgumentReferenceIdentity() }
+func (r *internalHostTransactionAllCapabilitiesReferenceAdapter) AcquireArgumentLease() (func() error, error) { return r.lease.AcquireArgumentLease() }
+func (r *internalHostTransactionAllCapabilitiesReferenceAdapter) ReadWithVersion() (Value, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil { return Value{}, version, err }
+	return Value{inner: value.Clone()}, version, nil
+}
+func (r *internalHostTransactionAllCapabilitiesReferenceAdapter) CompareAndWrite(expected string, value Value) (string, error) {
+	return r.versioned.CompareAndWrite(expected, value.inner.Clone())
+}
+
 type internalRuntimeTransactionCoordinatorAdapter struct {
 	coordinator runtime.HostArgumentTransactionCoordinator
 	identity string
@@ -672,33 +720,55 @@ func (t *internalRuntimeArrayTransactionAdapter) StageArray(ctx context.Context,
 // Dedicated adapter types avoid nested interface wrappers masking capabilities
 // that were already exposed by an earlier wrapper.
 func publicArgumentReference(reference runtime.ArgumentReference) HostArgumentReference {
-	base := HostArgumentReference(&internalHostArgumentReference{reference: reference})
 	identity, hasIdentity := reference.(runtime.ArgumentReferenceIdentity)
 	lease, hasLease := reference.(runtime.ArgumentReferenceLease)
 	versioned, hasVersioned := reference.(runtime.VersionedArgumentReference)
-	var adapted HostArgumentReference
+	transactionReference, hasTransaction := reference.(runtime.HostArgumentTransactionReference)
+
+	if hasTransaction {
+		base := &internalHostTransactionReferenceAdapter{
+			HostArgumentReference: &internalHostArgumentReference{reference: reference},
+			reference: transactionReference,
+		}
+		switch {
+		case hasIdentity && hasLease && hasVersioned:
+			return &internalHostTransactionAllCapabilitiesReferenceAdapter{internalHostTransactionReferenceAdapter: base, lease: lease, versioned: versioned}
+		case hasIdentity && hasLease:
+			return &internalHostTransactionIdentityLeaseReferenceAdapter{internalHostTransactionReferenceAdapter: base, lease: lease}
+		case hasIdentity && hasVersioned:
+			return &internalHostTransactionIdentityVersionedReferenceAdapter{internalHostTransactionReferenceAdapter: base, versioned: versioned}
+		case hasLease && hasVersioned:
+			return &internalHostTransactionLeaseVersionedReferenceAdapter{internalHostTransactionReferenceAdapter: base, lease: lease, versioned: versioned}
+		case hasIdentity:
+			return &internalHostTransactionIdentityReferenceAdapter{internalHostTransactionReferenceAdapter: base}
+		case hasLease:
+			return &internalHostTransactionLeaseReferenceAdapter{internalHostTransactionReferenceAdapter: base, lease: lease}
+		case hasVersioned:
+			return &internalHostTransactionVersionedReferenceAdapter{internalHostTransactionReferenceAdapter: base, versioned: versioned}
+		default:
+			return base
+		}
+	}
+
+	base := HostArgumentReference(&internalHostArgumentReference{reference: reference})
 	switch {
 	case hasIdentity && hasLease && hasVersioned:
-		adapted = &internalHostArgumentAllCapabilitiesAdapter{HostArgumentReference: base, identity: identity, lease: lease, versioned: versioned}
+		return &internalHostArgumentAllCapabilitiesAdapter{HostArgumentReference: base, identity: identity, lease: lease, versioned: versioned}
 	case hasIdentity && hasLease:
-		adapted = &internalHostArgumentIdentityLeaseAdapter{HostArgumentReference: base, identity: identity, lease: lease}
+		return &internalHostArgumentIdentityLeaseAdapter{HostArgumentReference: base, identity: identity, lease: lease}
 	case hasIdentity && hasVersioned:
-		adapted = &internalHostArgumentIdentityVersionedAdapter{HostArgumentReference: base, identity: identity, versioned: versioned}
+		return &internalHostArgumentIdentityVersionedAdapter{HostArgumentReference: base, identity: identity, versioned: versioned}
 	case hasLease && hasVersioned:
-		adapted = &internalHostArgumentLeaseVersionedAdapter{HostArgumentReference: base, lease: lease, versioned: versioned}
+		return &internalHostArgumentLeaseVersionedAdapter{HostArgumentReference: base, lease: lease, versioned: versioned}
 	case hasIdentity:
-		adapted = &internalHostArgumentIdentityAdapter{HostArgumentReference: base, identity: identity}
+		return &internalHostArgumentIdentityAdapter{HostArgumentReference: base, identity: identity}
 	case hasLease:
-		adapted = &internalHostArgumentLeaseAdapter{HostArgumentReference: base, lease: lease}
+		return &internalHostArgumentLeaseAdapter{HostArgumentReference: base, lease: lease}
 	case hasVersioned:
-		adapted = &internalHostArgumentVersionedAdapter{HostArgumentReference: base, versioned: versioned}
+		return &internalHostArgumentVersionedAdapter{HostArgumentReference: base, versioned: versioned}
 	default:
-		adapted = base
+		return base
 	}
-	if transactionReference, ok := reference.(runtime.HostArgumentTransactionReference); ok {
-		return &internalHostTransactionReferenceAdapter{HostArgumentReference: adapted, reference: transactionReference}
-	}
-	return adapted
 }
 
 func publicAssignmentKind(kind ast.AssignmentKind) (AssignmentKind, error) {
