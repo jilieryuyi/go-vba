@@ -1324,3 +1324,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Validation remains pending: no local Go execution or gofmt verification was performed. Inspect Actions for the exact test commit and require actual runner steps/logs.
 - Next: audit Class_Terminate reentrancy and cleanup queue dependency ordering; run Go 1.23 Linux/Windows, race, and vet when runners are available.
 
+---
+
+## Latest continuation — recursive Class_Terminate teardown generations (2026-12-08)
+
+- Regression commit: `3842e49733a7ee7d3ee41b5f66a26b13f8ad9283`.
+- Added `TestEvaluationContextCloseDrainsRecursiveClassTerminateGenerations` to verify a terminator-created instance can itself create another instance during the next Close retry.
+- The test requires three successive Close attempts to terminate three generations exactly once, retaining one live instance after each non-final attempt and closing only after the final generation is drained.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_RECURSIVE_CLASS_TERMINATE_GENERATIONS.md`.
+- Validation pending: no local Go execution or gofmt verification. Require real runner allocation and executed steps for the exact code commit.
+- Next: exercise spawn-plus-error/panic paths, verify disposal retry does not repeat successful termination side effects, and audit Static-local mutation during Class_Terminate.
+
