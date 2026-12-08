@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Host member storage identity
+
+- Extended the existing comparable receiver/member/index identity mechanism to generic Host member and indexed-member l-value proxies, in addition to registered Automation properties.
+- Repeated resolution of the same comparable Host receiver and member now yields the same storage identity; indexed member identity also includes the evaluated index arguments.
+- Non-comparable Host receiver values deliberately retain per-proxy fallback identity because Go cannot safely compare them as map keys. Adapters needing alias detection for such objects should expose an explicit stable identity contract in a future Host API revision.
+- Added `internal/interpreter/host_member_storage_identity_test.go` for same/different receiver, member, index, and non-comparable fallback behavior.
+- Runtime commit: `9aa02e28`; tests commit: `1a2d9eb5`.
+- Tests are not yet executed; CI runner allocation/logging remains unavailable.
+
+---
+
 ## 2026-12-08 continuation — UDT array storage identity in multi-target transactions
 
 - Fixed duplicate-target detection for proxy l-values: UDT field and array-element cells now carry a stable comparable storage-path identity rooted in their parent cell.
