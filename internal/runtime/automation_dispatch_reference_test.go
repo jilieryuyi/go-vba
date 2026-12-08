@@ -1208,6 +1208,7 @@ type batchDispatchReferenceDomain struct {
 	closes int
 	versionReads int
 	writes int
+	bumpRevisionOnAcquire *batchDispatchReference
 }
 
 type batchDispatchReference struct {
@@ -1233,6 +1234,10 @@ func (r *batchDispatchReference) DispatchReferenceWriteBatchIdentity() any {
 }
 func (r *batchDispatchReference) BeginDispatchReferenceWriteBatch(references []DispatchReference) (DispatchReferenceWriteBatchLease, error) {
 	r.domain.acquires++
+	if r.domain.bumpRevisionOnAcquire != nil {
+		r.domain.bumpRevisionOnAcquire.revision++
+		r.domain.bumpRevisionOnAcquire = nil
+	}
 	for _, reference := range references {
 		candidate, ok := reference.(*batchDispatchReference)
 		if !ok || candidate.domain != r.domain {
@@ -1306,7 +1311,7 @@ func TestAutomationDispatchReferenceSetRejectsStaleBatchBeforeAnyWrite(t *testin
 	for index, value := range []int32{10, 20} {
 		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: value}); err != nil { t.Fatal(err) }
 	}
-	second.revision++
+	domain.bumpRevisionOnAcquire = second
 	if err := set.WriteBack(); err == nil { t.Fatal("stale batch WriteBack unexpectedly succeeded") }
 	if domain.acquires != 1 || domain.closes != 1 { t.Fatalf("batch lease acquire/close = %d/%d, want 1/1", domain.acquires, domain.closes) }
 	if domain.versionReads != 2 { t.Fatalf("locked revision reads = %d, want all 2 destinations checked", domain.versionReads) }
