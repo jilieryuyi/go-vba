@@ -2886,3 +2886,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commits: Frame/LValue `6443a9352f62cea027e2d6fa06a7785215cad474`; Clone→Enumerator/Transaction `7db4a699507ca340c4092c6585a4ec059b297a31`.
 - No GitHub Actions workflow run was returned for the latest test commit. Tests remain unverified until CI or a local Go 1.23 run provides actionable results.
 - P10-15 callback-handoff matrix now has direct coverage for Host, Enumerator, Transaction, Class_Terminate, Clone, Variant, Frame, persistent LValue, and Static callbacks. Next: audit retry ordering and error classification across all phase gates; determine whether one helper for earlier-phase obligations improves correctness without obscuring phase dependencies.
+
+
+## P10-15 teardown phase dependency audit (2026-12-09)
+
+- Centralized cleanup dependency predicates in EvaluationContext: external Host/Enumerator/Transaction work; then Clone; then Variant; then Frame; then persistent LValue.
+- Replaced repeated queue-length expressions at the Clone/Variant/Frame/LValue phase boundaries with named predicates. The predicates describe earlier obligations, not whether the current phase's own queue is populated.
+- Made the predicates nil-safe and added TestEvaluationContextCleanupPhasePredicatesFollowDependencyOrder to verify the full phase truth table, including nil contexts.
+- Commits: refactor 5a5b89fa, nil-safety 1d8e5682, predicate regression 8a21685b.
+- No workflow run was returned for the predicate test commit; Go test execution remains unverified.
+- Follow-up audit: inspect whether file closure and Environment.Close can register context cleanup work, and whether errors returned by Class_Terminate / CloseAllFiles should gate subsequent phases even when their registries are empty.
