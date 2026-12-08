@@ -775,3 +775,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Current WAL locks are process-local. Cross-process writing remains unsupported. Implement a reference-counted in-process lease manager backed by exclusive-create sibling lock marker; fail closed on stale marker and require verified manual cleanup.
 - Do not claim exactly-once Host side effects from WAL locking; adapter idempotency and authoritative Host reconciliation remain mandatory.
 - CI run `47992070995` was retried (attempt 2) and again failed instantly with no runner allocation or steps. This is infrastructure-level evidence only, not a source-level test result.
+
+
+---
+
+## Latest continuation — WAL writer lease implementation
+
+- Read `docs/ADR_HOST_ARGUMENT_TRANSACTION_WAL_WRITER_OWNERSHIP.md` and `host_argument_transaction_registry_wal_writer_lease.go`.
+- Writer lease is now implemented: exclusive sibling marker created before WAL open/replay, same-process reference counting, exact-marker release, explicit verified stale-marker cleanup, and directory sync via platform abstraction.
+- Independent-process contention and crash/stale-marker tests are in `host_argument_transaction_registry_wal_writer_lease_test.go`.
+- Existing crash recovery tests explicitly remove stale markers only after the child exits. This is intentional operator-equivalent verification.
+- Do not auto-delete stale markers or infer liveness from PID. Do not claim exactly-once Host side effects.
+- Run gofmt, `go test -race ./...`, Go 1.23 Linux and Windows CI. Previous Actions jobs were failing before runner allocation; inspect new run metadata and artifacts.
