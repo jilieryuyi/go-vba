@@ -7,14 +7,14 @@
 
 ---
 
-## Latest continuation — duplicate ByRef aliases as multi-target array destinations
+## Latest continuation — forwarded duplicate ByRef aliases across ReDim Preserve
 
-- Added `TestDuplicateByRefArrayAliasesAreRejectedAtomically` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
-- The same dynamic array is passed as two ByRef array parameters. The test attempts multi-target `ReDim first(...), second(...)` and `Erase first, second`, handles the expected duplicate-destination errors, and verifies the caller's original element and upper bound remain unchanged.
-- This specifically exercises transaction preflight identity: two parameter names must not be treated as independent destinations when they alias one caller storage cell.
-- Commits: `dcc5a280` (test), `937121e9` (devlog).
-- Validation: no local Go toolchain run is confirmed. Do not claim gofmt, focused tests, full suite, race, vet, or Windows Automation passed.
-- Next: run focused interpreter tests on a working runner; inspect duplicate-target identity for aliased l-values beyond simple variables (class fields, indexed properties, and forwarded ByRef references), then cover rollback after a later destination fails.
+- Replaced the speculative duplicate-destination rejection test with `TestForwardedDuplicateByRefArrayAliasesSharePreserveResize`.
+- The same two-dimensional dynamic array is passed as two ByRef parameters, both aliases are forwarded through an outer procedure, and the inner procedure performs `ReDim Preserve` through one alias. The test verifies that the other alias sees the retained element and expanded bound; expected result is 42.
+- Review correction: do not assume multi-target `ReDim`/`Erase` with repeated aliases must be rejected. Existing Host-array transaction coverage establishes identity-based deduplication for aliased references, but does not prove duplicate descriptor-target language semantics. Any such test needs a verified VBA behavior contract first.
+- Commits: `805a1c45` (test replacement), `29c70d70` (devlog correction).
+- Validation: no local Go toolchain run is confirmed. No gofmt, focused test, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: run focused interpreter tests when a working runner is available; extend nested ByRef forwarding coverage to rejected Preserve and rollback, then inspect field/property reference identity only against explicit semantics.
 
 ---
 
