@@ -13,4 +13,4 @@ Extend the existing three-level Root → Middle → Leaf Host transaction regres
 
 ## Validation
 
-The test source is committed, but no GitHub Actions run or status check is associated with the commit at handoff time. No gofmt, focused test, full test, race, vet, or Windows Automation pass is claimed. Validate on an allocated runner before treating this regression as executable evidence.
+The test source is committed, but no GitHub Actions run or status check is associated with the commit at handoff time. No gofmt, focused test, full test, race, vet, or Windows Automation pass is claimed. The regression commit is `f8ffd73033a7a9cbd47dc765a3f4abf82ce3fc24`. Validate on an allocated runner before treating this regression as executable evidence.
