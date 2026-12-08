@@ -376,9 +376,20 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 			// a visible array variable; ordinary function calls stay values.
 			if node != nil {
 				if member, ok := node.Callee.(*ast.MemberExpression); ok && member != nil {
-					// Keep this preflight side-effect free: only a simple visible
-					// object variable can be inspected without evaluating a
-					// potentially effectful receiver twice.
+					// A nested member receiver is itself a stable expression tree.
+					// Resolve the complete indexed call as one l-value so each
+					// intermediate getter is evaluated exactly once and the
+					// resulting Property/array cell is retained for ByRef.
+					if _, nested := member.Receiver.(*ast.MemberExpression); nested {
+						cell, resolveErr := c.resolveLValue(argument.Value)
+						if resolveErr != nil { return nil, nil, resolveErr }
+						value, err = cell.currentValue()
+						if err != nil { return nil, nil, err }
+						if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
+						break
+					}
+					// Keep this preflight side-effect free for simple receivers:
+					// inspect the visible variable before resolving the call.
 					if receiverName, simple := member.Receiver.(*ast.IdentifierExpression); simple && receiverName != nil {
 						if receiverCell, lookupErr := c.findVisibleVariable(receiverName.Name); lookupErr == nil {
 							receiverValue, readErr := receiverCell.currentValue()
