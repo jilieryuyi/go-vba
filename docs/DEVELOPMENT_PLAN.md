@@ -6380,3 +6380,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert the ByVal slot carries a detached value with no caller `DispatchReference`, while the ByRef slot carries the caller reference.
 - [x] Assert only the ByRef slot writes back to the Host Property; the ByVal slot cannot join the alias/write-back chain.
 - [ ] Add non-comparable receiver fallback coverage and execute focused/full Go 1.23 suites on functioning CI runners.
+
+
+## 2026-12-08 — Non-comparable Host receiver identity fallback
+
+- [x] Add a regression proving a non-comparable dynamic `runtime.Object` receiver (map containing a slice) returns no shared property-reference identity rather than attempting unsafe map-key coalescing.
+- [x] Add a companion regression proving comparable receiver identity is stable across case-insensitive member spelling and distinct across receiver pointers.
+- [ ] Exercise non-comparable receivers through the complete registered Host Dispatch path where the adapter contract permits them; verify each wrapper remains independently writable and no alias is inferred.
+- [ ] Add multi-property write-back failure tests that assert immediate successful writes remain visible after a later setter fails, matching `DispatchReference.Write`'s documented non-transactional contract.
