@@ -93,3 +93,9 @@ Regression coverage now exercises the value-based identity contract used for ext
 ### Interface-view receiver canonicalization (P10-4.5)
 
 External property storage identity now unwraps nested `externalInterfaceView` projections before deriving the receiver key. Multiple independently-created interface views over the same Host object therefore resolve to the same underlying receiver identity, while member/type/dispatch/index argument components continue to distinguish different storage locations. A disposed or cyclic view chain fails closed and receives no inferred shared identity. This aligns property alias grouping with VBA `Is` semantics, which already unwraps transparent object identity providers.
+
+### Host adapter identity type scoping (P10-4.6)
+
+Adapter-provided `HostObjectIdentity()` values are now paired with the receiver's concrete Go `reflect.Type` in the external property identity key. This prevents two unrelated Host adapter types that happen to return the same local key string from being grouped into one ByRef storage location. Equal keys remain usable for aliases of the same concrete adapter type; pointer-backed receivers continue to use retained pointer identity.
+
+Regression coverage: `TestExternalPropertyReferenceIdentityScopesAdapterKeyByConcreteType`.
