@@ -224,3 +224,51 @@ func TestResetAllModuleStaticLocalsRemovesSharedAliasesBeforeCleanupHandoff(t *t
 		t.Fatalf("handoff callback runs = %d, want 1", state.callbackRuns)
 	}
 }
+
+
+func TestContextCloseDoesNotRetryFailedSharedStaticEnvironmentInSamePass(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	moduleVariables := NewChildEnvironment(ctx.rootVariables)
+	state := &singleStaticHandoffState{context: ctx, failFirst: true}
+	shared := NewChildEnvironment(moduleVariables)
+	if err := shared.Declare("handoff", runtime.ObjectValue(&singleStaticHandoffObject{state: state}), false); err != nil {
+		t.Fatal(err)
+	}
+	module := &moduleRuntime{
+		module:       &ast.Module{Name: "Probe"},
+		variables:    moduleVariables,
+		staticLocals: map[string]*Environment{"worker": shared},
+	}
+	ctx.modules["probe"] = module
+	procedure := &ast.ProcedureDeclaration{Name: "SharedProcedure"}
+	ctx.staticLocals[procedure] = shared
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Context.Close error = %v, want ErrHostCleanupPending", err)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("failed shared Static Environment was closed %d times in first pass, want exactly once", state.closeCalls)
+	}
+	if module.staticLocals["worker"] != shared || ctx.staticLocals[procedure] != shared {
+		t.Fatal("failed shared Static Environment lost one of its retry aliases")
+	}
+	if module.variables != moduleVariables {
+		t.Fatal("module parent Environment was released after Static cleanup failed")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Context.Close should finish the retained cleanup: %v", err)
+	}
+	if state.closeCalls != 2 {
+		t.Fatalf("shared Static Environment close calls after retry = %d, want 2", state.closeCalls)
+	}
+	if len(module.staticLocals) != 0 {
+		t.Fatalf("Module Static registry retains %d aliases after successful retry", len(module.staticLocals))
+	}
+	if _, exists := ctx.staticLocals[procedure]; exists {
+		t.Fatal("context Static registry retained an alias after successful retry")
+	}
+	if !ctx.closed {
+		t.Fatal("Context.Close did not mark context closed after cleanup completed")
+	}
+}
