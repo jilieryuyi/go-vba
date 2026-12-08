@@ -64,3 +64,10 @@ The regression checks that the error number reaches VBA's `Err.Number`, `On Erro
 Extended `TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain` so the two independently captured nested UDT-field aliases are forwarded through two additional VBA procedures before reaching the mutating procedure. All three procedure signatures use ByRef parameters.
 
 The existing dispatch and storage assertions remain in place: two explicit receiver evaluations, two indexed Gets, two write-through Puts, and final value 6. This specifically exercises alias identity across nested procedure frames rather than only within a single call boundary. CI execution remains pending because the hosted runners have not started any job steps.
+
+
+## Recursive forwarding across an external indexed UDT l-value
+
+Strengthened `TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain` again: the outer forwarding procedure now recursively calls itself with both l-value aliases still declared ByRef, using a ByVal depth counter. At the deepest activation it forwards the same references through the intermediate procedure into the mutator.
+
+This combines recursion with the external indexed Property Get → UDT → nested scalar-field boundary. The test retains the original receiver/Get/Put counts and final shared value assertion. The change is committed as regression coverage only; Actions must execute actual Go test steps before it can be considered validated.
