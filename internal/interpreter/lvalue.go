@@ -272,6 +272,60 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 }
 
 
+
+type defaultMemberCellArgumentReference struct { cell *variable }
+
+func (r *defaultMemberCellArgumentReference) Read() (runtime.Variant, error) {
+	if r == nil || r.cell == nil { return runtime.Variant{}, ErrInvalidAssignment }
+	return r.cell.currentValue()
+}
+
+func (r *defaultMemberCellArgumentReference) Write(value runtime.Variant) error {
+	if r == nil || r.cell == nil { return ErrInvalidAssignment }
+	kind := ast.LetAssignment
+	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind { kind = ast.SetAssignment }
+	return r.cell.assignValue(value, kind)
+}
+
+func (r *defaultMemberCellArgumentReference) ArgumentReferenceIdentity() string {
+	if r == nil || r.cell == nil { return "" }
+	return fmt.Sprintf("default-member-cell:%p", r.cell.storageIdentity())
+}
+
+// evaluateDefaultMemberArguments evaluates each index exactly once and keeps a
+// direct caller reference for simple identifier arguments. Complex expressions
+// remain value-only until a signature-aware resolver can prove their storage
+// identity without re-evaluating their receiver or indices.
+func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argument) ([]runtime.NamedArgument, []runtime.Variant, error) {
+	bound := make([]runtime.NamedArgument, len(arguments))
+	values := make([]runtime.Variant, len(arguments))
+	for i, argument := range arguments {
+		if argument == nil || argument.Value == nil { return nil, nil, fmt.Errorf("%w: default-member argument %d is invalid", ErrUnsupportedArgument, i+1) }
+		var value runtime.Variant
+		var reference runtime.ArgumentReference
+		if identifier, ok := argument.Value.(*ast.IdentifierExpression); ok && identifier != nil {
+			if cell, err := c.findVisibleVariable(identifier.Name); err == nil {
+				if cell.constant { return nil, nil, fmt.Errorf("%w: default-member ByRef argument %d is constant", ErrUnsupportedArgument, i+1) }
+				value, err = cell.currentValue()
+				if err != nil { return nil, nil, err }
+				reference = &defaultMemberCellArgumentReference{cell: cell}
+			} else if !errors.Is(err, ErrUnknownVariable) {
+				return nil, nil, err
+			} else {
+				value, err = c.Evaluate(argument.Value)
+				if err != nil { return nil, nil, err }
+			}
+		} else {
+			var err error
+			value, err = c.Evaluate(argument.Value)
+			if err != nil { return nil, nil, err }
+		}
+		values[i] = value
+		bound[i] = runtime.NamedArgument{Name: argument.Name, Value: value, Reference: reference}
+	}
+	return bound, values, nil
+}
+
 func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, arguments []*ast.Argument) (*variable, error) {
 	invoker, canRead := object.(runtime.NamedDefaultMemberInvoker)
 	letWriter, canLet := object.(runtime.NamedDefaultMemberLetWriter)
@@ -284,11 +338,12 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 	if context == nil {
 		return nil, ErrEvaluationContextClosed
 	}
-	evaluated, err := context.evaluateNamedIndexedArguments(arguments)
+	evaluated, values, err := context.evaluateDefaultMemberArguments(arguments)
 	if err != nil {
 		return nil, err
 	}
-	values := make([]runtime.Variant, len(evaluated))
+	for i := range evaluated { if evaluated[i].Name == "" && arguments[i] != nil { evaluated[i].Name = arguments[i].Name } }
+	values = make([]runtime.Variant, len(evaluated))
 	identityArguments := make([]semantic.ExternalArgument, len(evaluated))
 	for i, argument := range evaluated {
 		values[i] = argument.Value
@@ -306,6 +361,9 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 		name: "(named default member)",
 		referenceIdentity: externalPropertyReferenceIdentity(object, nil, "(default member)", identityArguments),
 		readValue: func() (runtime.Variant, error) {
+			if referenceInvoker, ok := object.(runtime.DefaultMemberInvokerWithArgumentReferences); ok {
+				return referenceInvoker.InvokeDefaultWithArgumentReferences(copied)
+			}
 			return invoker.InvokeDefaultWithNamedArguments(copied)
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
