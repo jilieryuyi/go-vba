@@ -1,3 +1,16 @@
+## 2026-12-08 — Explicit Host property commit outcomes
+
+- [x] Add backward-compatible optional outcome-aware Host Property Let contracts for ordinary and indexed properties.
+- [x] Route ordinary Host member Let writes through outcome-aware callbacks when implemented.
+- [x] Route indexed Host Property Let writes through outcome-aware callbacks when implemented.
+- [x] Mark post-publication setter errors as committed so array transactions compensate the current target.
+- [x] Add ReDim and Erase regressions for mutate-then-error Host setters.
+- [ ] Add indexed-property outcome execution regressions.
+- [ ] Run focused and full Go tests on a functioning runner.
+- [ ] Define equivalent explicit outcomes for Property Set and any other Host mutation APIs that need transactional semantics.
+
+---
+
 ## 2026-12-08 — Host array compensation coverage
 
 - [x] Verify reverse-order compensation after a later Host property write fails for ReDim.
