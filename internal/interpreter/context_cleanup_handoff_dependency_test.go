@@ -68,13 +68,18 @@ func TestEvaluationContextCloseDefersParentEnvironmentsAfterStaticCleanupHandoff
 	if err := staticEnvironment.Declare("staticOwned", runtime.ObjectValue(&cleanupHandoffObject{state: handoff}), false); err != nil {
 		t.Fatal(err)
 	}
+	laterStaticState := &cleanupHandoffParentState{}
+	laterStaticEnvironment := NewChildEnvironment(moduleVariables)
+	if err := laterStaticEnvironment.Declare("laterStaticOwned", runtime.ObjectValue(&cleanupHandoffParentObject{state: laterStaticState}), false); err != nil {
+		t.Fatal(err)
+	}
 
 	ctx.rootVariables = root
 	ctx.Variables = root
 	ctx.modules["probe"] = &moduleRuntime{
 		module:       &ast.Module{Name: "HandoffProbe"},
 		variables:    moduleVariables,
-		staticLocals: map[string]*Environment{"worker": staticEnvironment},
+		staticLocals: map[string]*Environment{"aWorker": staticEnvironment, "zLater": laterStaticEnvironment},
 	}
 
 	if err := ctx.Close(); err == nil {
@@ -86,6 +91,9 @@ func TestEvaluationContextCloseDefersParentEnvironmentsAfterStaticCleanupHandoff
 	if moduleState.attempts != 0 || rootState.attempts != 0 {
 		t.Fatalf("parent resources released before handed-off cleanup: module=%d root=%d", moduleState.attempts, rootState.attempts)
 	}
+	if laterStaticState.attempts != 0 || ctx.modules["probe"].staticLocals["zLater"] != laterStaticEnvironment {
+		t.Fatal("later Static scope was closed after an earlier Static Release handed off new cleanup work")
+	}
 	if ctx.modules["probe"].variables != moduleVariables || ctx.rootVariables != root {
 		t.Fatal("parent Environment registrations were discarded while callback work remained pending")
 	}
@@ -93,8 +101,8 @@ func TestEvaluationContextCloseDefersParentEnvironmentsAfterStaticCleanupHandoff
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close should drain callback and release parents: %v", err)
 	}
-	if handoff.callbackRuns != 1 || moduleState.attempts != 1 || rootState.attempts != 1 {
-		t.Fatalf("final cleanup counts: callback=%d module=%d root=%d, want 1/1/1", handoff.callbackRuns, moduleState.attempts, rootState.attempts)
+	if handoff.callbackRuns != 1 || moduleState.attempts != 1 || rootState.attempts != 1 || laterStaticState.attempts != 1 {
+		t.Fatalf("final cleanup counts: callback=%d laterStatic=%d module=%d root=%d, want 1/1/1/1", handoff.callbackRuns, laterStaticState.attempts, moduleState.attempts, rootState.attempts)
 	}
 	if !ctx.closed {
 		t.Fatal("context did not close after callback handoff was drained")
