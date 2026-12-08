@@ -5581,3 +5581,52 @@ func TestHostDefaultMemberByRefFromMultidimensionalNestedUDTArrayField(t *testin
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
 }
+
+
+// A captured Host ByRef reference to a nested dynamic-array field must
+// follow the field's storage when a later argument Erases and rebuilds it.
+func TestHostDefaultMemberByRefRefreshesAfterLaterArgumentReplacesNestedArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "DefaultMemberNestedArrayReplacementRefresh",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{
+				Name: "Items", Type: longType, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{}},
+			}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: &ast.TypeReference{Name: "Record"}, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{}},
+			}}},
+			procedure("EraseAndRebuildNestedField", ast.FunctionProcedure, []*ast.Parameter{{
+				Name: "values", Type: longType, Passing: ast.ByRef, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{}},
+			}}, longType,
+				"Erase values\nReDim values(0 To 1)\nvalues(0) = 40\nEraseAndRebuildNestedField = 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	host := &defaultMemberLValueHost{value: runtime.Long(12)}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim records(0 To 0)\nReDim records(0).Items(0 To 0)\nrecords(0).Items(0) = 7")); err != nil {
+		t.Fatalf("initialize nested array field: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"result = obj(records(0).Items(0), EraseAndRebuildNestedField(records(0).Items))")); err != nil {
+		t.Fatalf("invoke Host default member after nested array replacement: %v", err)
+	}
+	if len(host.namedIndices) != 2 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("Host did not receive expected references: %#v", host.namedIndices)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("records(0).Items(0)"))
+	if err != nil { t.Fatalf("read rebuilt nested array element: %v", err) }
+	if got, valueErr := value.Int64(); valueErr != nil || got != 41 {
+		t.Fatalf("rebuilt records(0).Items(0) = %v (%v), want 41 after captured ByRef write", value, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
