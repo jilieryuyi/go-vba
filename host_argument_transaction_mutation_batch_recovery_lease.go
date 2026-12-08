@@ -25,6 +25,12 @@ type HostArgumentTransactionMutationBatchRecoveryLease interface {
 	Release() error
 }
 
+// HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider exposes the
+// unforgeable owner token to adapters that enforce lease ownership at the Host boundary.
+type HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider interface {
+	OwnershipToken() string
+}
+
 // HostArgumentTransactionMutationBatchRecoveryLeaseStore serializes recovery
 // by operation identity. Durable implementations must be shared by every
 // process that can mutate the same Host domain.
@@ -50,6 +56,7 @@ type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
 	path string
 	data []byte
+	token string
 	once sync.Once
 	releaseErr error
 }
@@ -102,10 +109,10 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	if err := file.Close(); err != nil { _ = os.Remove(path); return nil, fmt.Errorf("govba: close recovery lease: %w", err) }
 	if err := syncWALSnapshotDirectory(s.root); err != nil { _ = os.Remove(path); return nil, fmt.Errorf("govba: persist recovery lease directory entry: %w", err) }
 	if err := ctx.Err(); err != nil {
-		lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data}
+		lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data, token:hex.EncodeToString(token)}
 		return nil, errors.Join(err, lease.Release())
 	}
-	return &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data}, nil
+	return &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data, token:hex.EncodeToString(token)}, nil
 }
 
 func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error {
@@ -156,4 +163,12 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	if err := os.Remove(path); err != nil { return fmt.Errorf("govba: remove verified stale recovery lease: %w", err) }
 	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil { return fmt.Errorf("govba: persist stale recovery lease removal: %w", err) }
 	return nil
+}
+
+// OwnershipToken is unique to this acquired lease instance. It is not a
+// monotonically increasing fencing epoch; adapters must validate it against
+// the currently active owner record before accepting a mutation.
+func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) OwnershipToken() string {
+	if l == nil { return "" }
+	return l.token
 }
