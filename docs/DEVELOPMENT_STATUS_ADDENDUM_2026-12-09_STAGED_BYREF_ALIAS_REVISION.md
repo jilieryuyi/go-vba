@@ -27,3 +27,9 @@ This is a focused local revision-accounting change. It does not establish thread
 - Exercise revision propagation through the real duplicate-ByRef class Host invocation path, not only the publication helper.
 - Audit every remaining direct write to `variable.value` and classify it as initialization, transaction staging, commit, or cleanup.
 - Design the shared storage protocol around callback-free state transitions and explicit reentrancy behavior before adding locks.
+
+## CI observation
+
+- Push workflow run #17909 for the regression commit completed with failure in both Go 1.23 and Windows native Automation jobs.
+- GitHub returned no job step summaries and both job-log downloads returned `BlobNotFound`. The failed step and cause are therefore unknown.
+- The Go job and Windows job were individually re-queued for another attempt; the latest query showed them queued. Until an attempt returns readable steps and a successful conclusion, this change remains unverified.
