@@ -299,3 +299,37 @@ func TestEnvironmentCloseDoesNotRegisterMissingLValueTokensDuringTeardown(t *tes
 		t.Fatalf("retry Close after invariant was reported: %v", err)
 	}
 }
+
+func TestEvaluationContextRetriesEnvironmentLValueSnapshotAfterDirectCloseFailure(t *testing.T) {
+	state := &lvalueCleanupRetryState{failNext: 1}
+	owner := NewEnvironment()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.Variables = owner
+	_, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}),
+	})
+	if err != nil {
+		t.Fatalf("retain l-value snapshot: %v", err)
+	}
+	token := owner.lvalueCleanupTokens[0]
+
+	if err := owner.Close(); err == nil {
+		t.Fatal("direct Environment.Close should retain the transiently failing snapshot")
+	}
+	if token.Owner() != "environment:lvalue-snapshot" {
+		t.Fatalf("token owner after failed direct Close = %q, want environment:lvalue-snapshot", token.Owner())
+	}
+	if ctx.cleanupDependencies.PendingFor("environment:lvalue-snapshot") != 1 {
+		t.Fatal("failed Environment cleanup must remain visible to its owning context")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("EvaluationContext.Close should retry the Environment snapshot: %v", err)
+	}
+	if !ctx.closed || ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("context teardown incomplete: closed=%v pending=%d", ctx.closed, ctx.cleanupDependencies.Pending())
+	}
+	if state.releases != 1 {
+		t.Fatalf("snapshot successful Release count = %d, want 1", state.releases)
+	}
+}
