@@ -16411,3 +16411,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation: `b139a148aa8aa64872e8093271a47ff5a5ee3b35`.
 - Tests: `876b6a336f10e724c2c396f886326339b5eeab7d`.
 - [ ] Run gofmt, focused semantic tests, full `go test ./...`, race, vet, and Windows/amd64 Automation validation. No pass is claimed until CI executes the test steps.
+
+## 2026-12-08 continuation — omitted Optional ByRef argument isolation
+
+- External argument binding now discards both value payload and caller reference when a supplied argument is explicitly marked Missing.
+- This preserves the semantic distinction between an omitted Optional ByRef parameter (callee-local missing/default state) and an explicitly supplied ByRef argument (caller alias).
+- Source-order mapping and the Missing marker remain intact; explicit nil values and explicit references retain their existing behavior.
+- Regression coverage updates `TestBindArgumentsPreservesExplicitMissingForOptionalParameter` to assert the caller reference is not propagated and caller storage is unchanged.
+- Implementation: `d2d29bef9dfe3d36b4cc4b6f98ef217ebb234853`.
+- Test: `c6d5cc510ccc500ca0fa6dc62f0ee6ab26563077`.
+- [ ] Run gofmt, focused semantic tests, full `go test ./...`, race, vet, and Windows/amd64 Automation validation. No pass is claimed until CI executes test steps.
