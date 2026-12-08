@@ -7230,3 +7230,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Cover Clone cleanup callbacks registering Host/Enumerator/Transaction work.
 - [ ] Cover Frame and persistent LValue cleanup callbacks registering earlier-phase work.
 - [ ] Obtain actionable Go 1.23 Linux/Windows test results.
+
+ 
+## 2026-12-09 — P10-15 Class_Terminate callback handoff
+
+- [x] Cover Class_Terminate registering new Host Lease cleanup after the initial Host phase.
+- [x] Stop teardown before file, Clone, Variant, Frame, LValue, and Static phases when Class_Terminate creates earlier-phase work.
+- [x] Verify the disposed Class instance is not terminated twice and pending Variant cleanup remains retryable.
+- [ ] Cover Clone cleanup callbacks registering Host/Enumerator/Transaction work.
+- [ ] Cover Frame and persistent LValue cleanup callbacks registering earlier-phase work.
+- [ ] Obtain actionable Go 1.23 Linux/Windows test results.
