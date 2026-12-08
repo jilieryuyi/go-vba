@@ -6777,3 +6777,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify Missing/default metadata and final object assignment slot identity/PropertyPutRef value-slot marker.
 - [ ] Add interpreter-to-adapter end-to-end Property Set / PutRef coverage with Optional index slots.
 - [ ] Verify nested receiver chains evaluate exactly once while preserving lvalue/ByRef identity.
+
+
+## 2026-12-08 — imported indexed PropertyPutRef fixture
+
+- [x] Import an Office-style Type Library descriptor for indexed PropertyPutRef with an omitted middle Optional index and an object assignment value.
+- [x] Verify imported metadata reaches the runtime request without losing identity, declaration order, Missing/default state, PropertyPutRef kind, or object identity.
+- [ ] Add full interpreter expression-to-adapter dispatch coverage for indexed external PropertyPutRef.
+- [ ] Verify nested receiver chains evaluate exactly once and retain ByRef/lvalue identity.
