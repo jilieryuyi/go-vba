@@ -5894,3 +5894,12 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [ ] Run the focused integration test and full Go test suite in a runner with readable Actions diagnostics.
 - [ ] Replace the in-process test boundary with a child-process crash/restart harness for the full WAL + staging + recovery sequence.
 - [ ] Connect per-mutation receipts to the adapter's actual mutation execution boundary; do not treat operation-level commit recovery as a substitute for idempotent individual Invoke effects.
+
+
+## 2026-12-08 — Mutation receipt publication fault boundaries
+
+- [x] Add deterministic fault seams for the receipt journal's atomic link publication and post-publication directory sync.
+- [x] Verify a pre-publication failure leaves no visible journal entry and removes the temporary file, allowing a safe later retry.
+- [x] Verify a directory-sync failure is reported even though the receipt is already visible; callers must reload before deciding whether to retry a Host side effect.
+- [ ] Add process-kill tests around the receipt link and directory-sync boundaries on supported CI platforms.
+- [ ] Establish and document the supported-filesystem durability contract, especially Windows directory metadata persistence and filesystems without hard-link support.
