@@ -2499,3 +2499,87 @@ func TestRegisteredExternalRepeatedPropertyByRefArgumentsShareDispatchIdentity(t
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+type repeatedIndexedHostPropertyAliasDispatch struct {
+	value runtime.Variant
+	lastIndex int64
+	calls int
+	puts int
+	sharedIdentity bool
+	observedAfterFirstWrite runtime.Variant
+	observedAfterSecondWrite runtime.Variant
+}
+
+func (*repeatedIndexedHostPropertyAliasDispatch) VBATypeName() string { return "IRepeatedIndexedHostPropertyAliasDispatch" }
+
+func (host *repeatedIndexedHostPropertyAliasDispatch) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	switch strings.ToLower(request.MemberName) {
+	case "item":
+		if request.InvokeKind == runtime.DispatchInvokePropertyGet {
+			host.lastIndex, _ = request.Arguments[0].Value.Int64()
+			return host.value.Clone(), nil
+		}
+		if request.InvokeKind == runtime.DispatchInvokePropertyPut {
+			host.puts++
+			host.lastIndex, _ = request.Arguments[0].Value.Int64()
+			host.value = request.Arguments[len(request.Arguments)-1].Value.Clone()
+			return runtime.Empty(), nil
+		}
+	case "mutate":
+		host.calls++
+		if len(request.Arguments) != 2 || request.Arguments[0].Reference == nil || request.Arguments[1].Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("Mutate requires two ByRef references")
+		}
+		firstIdentity, firstOK := request.Arguments[0].Reference.(runtime.DispatchReferenceIdentity)
+		secondIdentity, secondOK := request.Arguments[1].Reference.(runtime.DispatchReferenceIdentity)
+		host.sharedIdentity = firstOK && secondOK && firstIdentity.DispatchReferenceIdentity() == secondIdentity.DispatchReferenceIdentity()
+		if err := request.Arguments[0].Reference.Write(runtime.Long(20)); err != nil { return runtime.Variant{}, err }
+		var err error
+		host.observedAfterFirstWrite, err = request.Arguments[1].Reference.Read()
+		if err != nil { return runtime.Variant{}, err }
+		if err := request.Arguments[1].Reference.Write(runtime.Long(30)); err != nil { return runtime.Variant{}, err }
+		host.observedAfterSecondWrite, err = request.Arguments[0].Reference.Read()
+		if err != nil { return runtime.Variant{}, err }
+		return runtime.Empty(), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s %s", request.MemberName, request.InvokeKind)
+}
+
+func TestRegisteredExternalRepeatedIndexedPropertyByRefArgumentsShareDispatchIdentity(t *testing.T) {
+	host := &repeatedIndexedHostPropertyAliasDispatch{value: runtime.Long(10)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{REPEATED-INDEXED-BYREF-PROPERTY-ALIAS}", Version: "1.0", LCID: "0"},
+		Name: "RepeatedIndexedByRefPropertyAlias",
+		Types: []typelib.Type{{Name: "IRepeatedIndexedHostPropertyAliasDispatch", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+			{Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				{Name: "second", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+			}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register external member %s: %v", member.Name, err) }
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Mutate(host.Item(7), host.Item(7))")); err != nil {
+		t.Fatalf("invoke Host method with repeated indexed Property ByRef arguments: %v", err)
+	}
+	if !host.sharedIdentity { t.Fatal("repeated indexed Property Get references did not expose a shared DispatchReferenceIdentity") }
+	if got, err := host.observedAfterFirstWrite.Int64(); err != nil || got != 20 {
+		t.Fatalf("second indexed alias observed after first write = %v (%v), want 20", host.observedAfterFirstWrite, err)
+	}
+	if got, err := host.observedAfterSecondWrite.Int64(); err != nil || got != 30 {
+		t.Fatalf("first indexed alias observed after second write = %v (%v), want 30", host.observedAfterSecondWrite, err)
+	}
+	if got, err := host.value.Int64(); err != nil || got != 30 {
+		t.Fatalf("Host indexed property after aliased writes = %v (%v), want 30", host.value, err)
+	}
+	if host.lastIndex != 7 { t.Fatalf("indexed Property Put used index %d, want 7", host.lastIndex) }
+	if host.calls != 1 || host.puts != 2 { t.Fatalf("Host calls/puts = %d/%d, want 1/2", host.calls, host.puts) }
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
