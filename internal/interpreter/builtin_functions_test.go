@@ -1031,3 +1031,55 @@ func TestVBALBoundAndUBoundIntrinsics(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAFilterIntrinsic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Base: 1})
+	cases := []struct {
+		expression string
+		want       []string
+	}{
+		{expression: `Filter(Array("apple", "pear", "apricot"), "ap")`, want: []string{"apple", "apricot"}},
+		{expression: `Filter(Array("apple", "pear", "apricot"), "ap", False)`, want: []string{"pear"}},
+		{expression: `Filter(Array("Apple", "pear", "APRICOT"), "ap", True, 1)`, want: []string{"Apple", "APRICOT"}},
+		{expression: `Filter(Array("Apple", "pear"), "ap", True, 0)`, want: []string{}},
+		{expression: `Filter(Array("a", "b"), "")`, want: []string{"a", "b"}},
+		{expression: `Filter(Array(), "x")`, want: []string{}},
+	}
+	for _, test := range cases {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		if value.Kind() != runtime.ArrayKind {
+			t.Errorf("%s returned kind %v, want Array", test.expression, value.Kind())
+			continue
+		}
+		bounds, err := value.ArrayBounds()
+		if err != nil || len(bounds) != 1 || bounds[0].Lower != 0 || bounds[0].Upper != int64(len(test.want)-1) {
+			t.Errorf("%s bounds = %#v (err %v), want [0, %d]", test.expression, bounds, err, len(test.want)-1)
+			continue
+		}
+		for i, want := range test.want {
+			got, atErr := value.ArrayAt([]int64{int64(i)})
+			if atErr != nil {
+				t.Errorf("%s element %d: %v", test.expression, i, atErr)
+				continue
+			}
+			text, textErr := got.Text()
+			if textErr != nil || text != want {
+				t.Errorf("%s element %d = %q (err %v), want %q", test.expression, i, text, textErr, want)
+			}
+		}
+	}
+	for _, expression := range []string{
+		`Filter(1, "x")`, `Filter(Array(1, 2), "1")`,
+		`Filter(Array("a"), "a", True, 2)`, `Filter(Array("a"), "a", True, "bad")`,
+		`Filter(Array("a"), "a", "not a boolean")`, `Filter()`,
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s should fail", expression)
+		}
+	}
+}
