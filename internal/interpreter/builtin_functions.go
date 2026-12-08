@@ -869,22 +869,70 @@ func builtinSplit(arguments []runtime.Variant) (runtime.Variant, error) {
 	if limit < -1 || (compare != 0 && compare != 1) {
 		return runtime.Variant{}, fmt.Errorf("Split: invalid limit or compare argument")
 	}
-	parts := []string{value}
-	if delimiter != "" {
-		parts = strings.Split(value, delimiter)
-	}
-	if limit >= 0 && int64(len(parts)) > limit {
-		if limit == 0 {
-			parts = []string{}
-		} else {
-			parts = append(parts[:limit-1], strings.Join(parts[limit-1:], delimiter))
-		}
-	}
+	parts := splitVBAString(value, delimiter, compare, limit)
 	values := make([]runtime.Variant, len(parts))
 	for i, part := range parts {
 		values[i] = runtime.String(part)
 	}
 	return runtime.Array(values), nil
+}
+
+// splitVBAString applies the VBA Split delimiter and limit rules. Text
+// comparison is performed at UTF-8 rune boundaries so case folding never
+// corrupts byte offsets in the original string.
+func splitVBAString(value, delimiter string, compare, limit int64) []string {
+	if limit == 0 {
+		return []string{}
+	}
+	if delimiter == "" {
+		return []string{value}
+	}
+	if compare == 0 {
+		parts := strings.Split(value, delimiter)
+		if limit > 0 && int64(len(parts)) > limit {
+			return append(parts[:limit-1], strings.Join(parts[limit-1:], delimiter))
+		}
+		return parts
+	}
+	if compare != 1 {
+		return []string{}
+	}
+	parts := make([]string, 0)
+	start := 0
+	for start <= len(value) {
+		if limit > 0 && int64(len(parts)) == limit-1 {
+			parts = append(parts, value[start:])
+			return parts
+		}
+		match := findTextDelimiter(value, delimiter, start)
+		if match < 0 {
+			parts = append(parts, value[start:])
+			return parts
+		}
+		parts = append(parts, value[start:match])
+		start = match + len(delimiter)
+	}
+	return parts
+}
+
+// findTextDelimiter locates a case-insensitive delimiter without converting
+// the source to lowercase (which can change UTF-8 byte lengths).
+func findTextDelimiter(value, delimiter string, start int) int {
+	delimiterRunes := utf8.RuneCountInString(delimiter)
+	for offset := start; offset < len(value); {
+		end := offset
+		for count := 0; count < delimiterRunes && end < len(value); count++ {
+			_, size := utf8.DecodeRuneInString(value[end:])
+			end += size
+		}
+		if utf8.RuneCountInString(value[offset:end]) == delimiterRunes &&
+			strings.EqualFold(value[offset:end], delimiter) {
+			return offset
+		}
+		_, size := utf8.DecodeRuneInString(value[offset:])
+		offset += size
+	}
+	return -1
 }
 
 // builtinFilter implements VBA Filter for one-dimensional arrays of strings.
