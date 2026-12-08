@@ -1932,3 +1932,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Extended the same-name collision test with a dynamic array `RemotePoints() As LibAlias.Point`.
 - Commits: production `10c3479dd0c4acd8b609fc745af919a94734412e`; regression `b96775b2147c9c53e5715743c2688f1ebe08f439`; devlog `7df277bf298c5fcc33ae676179527f6381bb46c4`.
 - Validation has not been executed locally; no test/build success is claimed.
+
+
+## CI refresh — qualified project array validation (2026-12-08)
+
+- Actions run #16875 (ID `48092648643`) for production commit `10c3479dd0c4acd8b609fc745af919a94734412e` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs returned `steps=null` and `logs_url=null`; there is no diagnostic output to establish whether tests started or why the jobs failed.
+- Validation remains unconfirmed; do not treat this as a source-code test failure or a passing test run.
