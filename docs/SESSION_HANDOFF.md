@@ -1,3 +1,15 @@
+## Latest continuation — non-comparable error wrapper safety and nested cleanup coverage
+
+- Fixed a panic risk in `MapError`: comparing `error` interface values is unsafe when the outer adapter error has a non-comparable dynamic type (for example, a slice-backed error).
+- Replaced interface equality with a direct type switch. Direct `*RuntimeError` and `*HostError` values are mapped as-is; wrapped/joined values use ordered unwrap traversal.
+- Added `TestMapErrorKeepsPrimaryRuntimeErrorAcrossMultipleNestedCleanupErrors`, covering a non-comparable outer error, wrapped primary VBA RuntimeError, nested Rollback/Close HostErrors, metadata precedence, and provider-cause discoverability.
+- Existing `TestMapErrorPreservesNonComparableWrapperAroundRuntimeError` exercises the formerly unsafe path.
+- Commits: `8f578186356ce31d882dae6b0d45571eaf0f2ddd` (fix), `7c9153db2cd821fb8a40d84cf674f86c6696170b` (test), `97174506c381129868120d82df03f6ef121eae27` (assertions).
+- Validation remains unconfirmed; do not claim this batch passes. Check Actions for actual runner execution.
+- Next: inspect transaction Stage/Commit failure reporting and add a public-boundary regression for writeback failure combined with Rollback/Close failures.
+
+---
+
 ## Latest continuation — transaction error mapping preserves primary VBA error over cleanup HostError
 
 - Fixed an error-precedence bug in `internal/runtime.MapError`: a joined transaction error could contain a primary VBA `RuntimeError` followed by a cleanup `HostError`; a global `errors.As(*HostError)` could incorrectly select the later cleanup branch.
