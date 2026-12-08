@@ -4,6 +4,7 @@ package govba
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/big"
 	"strings"
