@@ -212,3 +212,14 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 - Workflow run `48126255725` for test commit `d3f420ace446340f3d199414eb631519b6b480d2` completed with both Go 1.23 jobs marked failed.
 - Job records returned `steps=null` and `logs_url=null`; no compiler/test output is available. This is not enough to attribute the failure to the source changes, and it is not a passing verification.
+
+
+## P10-10 — Recovery Queue statistics and snapshot synchronization
+
+- Added public `HostByRefCompensationQueueStats` and exposed it on `HostByRefRecoveryManager`.
+- Counters: total/pending/retrying/failed tasks; supported/held recovery leases; restore-completed tasks; latest acquire/write/release/panic failure classifications.
+- Summary is collected under one recovery mutex and invokes no Host callbacks.
+- Retry now reads and updates snapshot-visible lease/restore fields under the same mutex while keeping callbacks outside it.
+- No cancellation API was added: silently removing a retained restore could abandon backing-store compensation or leak a held lease.
+- Commits: `cb15229`, `bbb38c0`, `093b48c`, `a0f8789`, `848cf15`.
+- Tests added: `TestHostByRefCompensationQueueStats`; verification pending CI logs.
