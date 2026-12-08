@@ -36,6 +36,25 @@ type HostArgumentTransactionStagingStore interface {
 // adapter's serialization contract.
 type FileHostArgumentTransactionStagingStore struct {
 	root string
+
+	// crashHook is an internal deterministic fault-injection seam used by
+	// subprocess tests. Production stores leave it nil.
+	crashHook func(boundary string)
+}
+
+const (
+	hostArgumentTransactionStagingAfterTempCreate = "after-temp-create"
+	hostArgumentTransactionStagingAfterWrite = "after-write"
+	hostArgumentTransactionStagingAfterFileSync = "after-file-sync"
+	hostArgumentTransactionStagingAfterFileClose = "after-file-close"
+	hostArgumentTransactionStagingAfterPublish = "after-publish"
+	hostArgumentTransactionStagingAfterDirectorySync = "after-directory-sync"
+)
+
+func (s *FileHostArgumentTransactionStagingStore) reachedCrashBoundary(boundary string) {
+	if s != nil && s.crashHook != nil {
+		s.crashHook(boundary)
+	}
 }
 
 type hostArgumentTransactionStagingEnvelope struct {
@@ -120,10 +139,14 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	if err != nil { return fmt.Errorf("govba: create staging temp file: %w", err) }
 	tempName := temp.Name()
 	defer os.Remove(tempName)
+	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterTempCreate)
 	if err := temp.Chmod(0600); err != nil { _ = temp.Close(); return fmt.Errorf("govba: chmod staging payload: %w", err) }
 	if err := writeHostArgumentTransactionStagingFile(temp, data); err != nil { _ = temp.Close(); return err }
+	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterWrite)
 	if err := temp.Sync(); err != nil { _ = temp.Close(); return fmt.Errorf("govba: sync staging payload: %w", err) }
+	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterFileSync)
 	if err := temp.Close(); err != nil { return fmt.Errorf("govba: close staging payload: %w", err) }
+	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterFileClose)
 
 	// Link is an atomic no-replace publication: concurrent processes cannot
 	// overwrite a different payload for the same operation.
@@ -135,6 +158,7 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 		}
 		return fmt.Errorf("govba: publish staging payload: %w", err)
 	}
+	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterPublish)
 	if runtime.GOOS != "windows" {
 		dir, openErr := os.Open(s.root)
 		if openErr != nil { return fmt.Errorf("govba: open staging directory for sync: %w", openErr) }
@@ -143,6 +167,7 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 		if syncErr != nil { return fmt.Errorf("govba: sync staging directory: %w", syncErr) }
 		if closeErr != nil { return fmt.Errorf("govba: close staging directory: %w", closeErr) }
 	}
+	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterDirectorySync)
 	return nil
 }
 
