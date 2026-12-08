@@ -92,6 +92,10 @@ type HostArgumentTransactionResolution struct {
 	// proof used to reconcile an Unknown operation as Aborted.
 	AbortEvidenceAuthority string
 	AbortEvidenceReference string
+	// RecoveryFencingEpoch is the monotonic recovery owner epoch that last
+	// advanced this durable operation record. Zero denotes a legacy/non-fenced
+	// transition and must never replace a positive persisted epoch.
+	RecoveryFencingEpoch uint64
 }
 
 // HostArgumentTransactionRecovery is an optional coordinator capability.
