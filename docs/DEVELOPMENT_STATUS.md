@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — registry-backed status lookup
+
+- Added `HostArgumentTransactionRegistryStatusLookup`, adapting the registry's read-only `Get` operation to the public status lookup capability.
+- It validates request and resolution, handles cancellation and panics, and never calls Reserve or CompareAndTransition.
+- Tests verify a CommitDecided record is unchanged by lookup, plus not-found, fingerprint mismatch, and cancellation.
+- The in-memory registry is process-local only; durable recovery requires a durable registry implementation.
+- Commits: `4b9f1dd`, `d427ba0`, `fe9857c`.
+- No local Go validation is confirmed; latest additions require a new CI run.
+
+---
+
 ## 2026-12-08 latest CI — read-only lookup bridge
 
 - Latest code commit checked: `49e30c7921cec992b8aa062a6b7e0eed16cca67b`.
