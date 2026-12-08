@@ -81,7 +81,7 @@ func TestEnvironmentCloseDoesNotOverwriteUnvisitedLValueSnapshots(t *testing.T) 
 	if owner.cleanupDependencies == nil || owner.cleanupDependencies.PendingFor("environment:lvalue-snapshot") != 1 {
 		t.Fatalf("pending snapshot cleanup tokens after initial Close = %d, want 1", owner.cleanupDependencies.PendingFor("environment:lvalue-snapshot"))
 	}
-	if len(owner.lvalueCleanupTokens) != 1 || owner.lvalueCleanupTokens[0] == nil {
+	if len(owner.lvalueCleanup) != 1 || owner.lvalueCleanup[0].token == nil {
 		t.Fatalf("retained snapshot token entries = %d, want one stable token", len(owner.lvalueCleanupTokens))
 	}
 	failedTokenID := owner.lvalueCleanupTokens[0].ID()
@@ -262,7 +262,7 @@ func TestEnvironmentCloseCompletesOrphanedLValueCleanupTokens(t *testing.T) {
 		t.Fatalf("register orphan token: %v", err)
 	}
 	owner.cleanupDependencies = registry
-	owner.lvalueCleanupTokens = append(owner.lvalueCleanupTokens, token)
+	owner.lvalueCleanup = append(owner.lvalueCleanup, environmentLValueCleanup{token: token})
 
 	if err := owner.Close(); err == nil {
 		t.Fatal("Close should report the inconsistent orphan-token queue")
@@ -282,7 +282,7 @@ func TestEnvironmentCloseDoesNotRegisterMissingLValueTokensDuringTeardown(t *tes
 	owner := NewEnvironment()
 	state := &lvalueCleanupRetryState{}
 	owner.lvalueCleanup = append(owner.lvalueCleanup,
-		runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}))
+		environmentLValueCleanup{value: runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})})
 	registry := NewCleanupDependencyRegistry()
 	owner.cleanupDependencies = registry
 
