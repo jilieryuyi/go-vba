@@ -366,6 +366,16 @@ func (a *publicHostSetOutcomeAdapter) SetMemberWithOutcome(name string, value ru
 }
 
 type publicHostIndexedSetOutcomeAdapter struct { *publicHostAdapter }
+
+// SetMemberWithArgumentsWithOutcome is the positional-index bridge consumed
+// by indexedMemberCell. The public optional interface accepts the same
+// arguments with empty names, preserving compatibility with named adapters.
+func (a *publicHostIndexedSetOutcomeAdapter) SetMemberWithArgumentsWithOutcome(name string, arguments []runtime.Variant, value runtime.Variant) (bool, error) {
+	publicArgs := runtimeValuesToCallArguments(arguments)
+	setter, ok := a.object.(HostIndexedMemberSetOutcome)
+	if !ok { return false, ErrHostMemberWriteOutcomeUnknown }
+	return setter.SetMemberWithNamedArgumentsWithOutcome(name, publicArgs, Value{inner: value.Clone()})
+}
 func (a *publicHostIndexedSetOutcomeAdapter) SetMemberWithNamedArgumentsWithOutcome(name string, arguments []runtime.NamedArgument, value runtime.Variant) (bool, error) {
 	setter, ok := a.object.(HostIndexedMemberSetOutcome)
 	if !ok { return false, ErrHostMemberWriteOutcomeUnknown }
