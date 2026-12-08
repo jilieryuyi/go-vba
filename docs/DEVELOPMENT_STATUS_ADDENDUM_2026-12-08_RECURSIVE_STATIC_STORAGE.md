@@ -7,7 +7,8 @@
 - [x] Verify module-level and all-module Static resets are rejected during an active procedure call without invalidating the active persistent environment.
 - [x] Verify class method Static locals persist within one instance but are isolated from another instance of the same class.
 - [x] Cover nested `Class_Terminate` releasing another instance during context teardown without skipping snapshot entries or repeating termination.
-- [ ] Run focused Static-local tests on an allocated Go runner.
+- [x] Retain the EvaluationContext when `Class_Terminate` creates a new instance after the teardown snapshot; dispose it on a subsequent Close retry.
+- [ ] Run focused Static-local tests- [ ] Run focused Static-local tests on an allocated Go runner.
 - [ ] Run `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 - [ ] Run Windows/amd64 native Automation validation.
 
