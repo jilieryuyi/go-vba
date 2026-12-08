@@ -50,6 +50,8 @@ func TestOptionalByRefAccessorNestedMutationBeforeErrorRespectsStorageBoundary(t
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			var returnType *ast.TypeReference
+			if tt.kind == ast.PropertyGetProcedure { returnType = variantType }
 			module := &ast.Module{
 				Name: "OptionalByRefAccessorNestedError",
 				Kind: ast.ClassModule,
@@ -62,7 +64,7 @@ func TestOptionalByRefAccessorNestedMutationBeforeErrorRespectsStorageBoundary(t
 					},
 					&ast.ProcedureDeclaration{
 						Kind: tt.kind, Name: tt.property, Parameters: tt.parameters,
-						ReturnType: variantType,
+						ReturnType: returnType,
 						Body: parseStatementsForContext("MutateForwardedThenRaise index\n" + func() string {
 							if tt.kind == ast.PropertyGetProcedure { return tt.property + " = captured" }
 							return ""
