@@ -56,6 +56,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [Pre-effect recovery and terminal Conflict policy](docs/DEVLOG_2026-12-08_PRE_EFFECT_RECOVERY_AND_TERMINAL_CONFLICT.md) | Restart recovery before Host apply and fail-closed Conflict semantics |
+
 | [Host-effect receipt reopen recovery](docs/DEVLOG_2026-12-08_HOST_EFFECT_RECEIPT_REOPEN_RECOVERY.md) | Crash after Host apply and before durable Applied receipt |
 
 | [Receipt handoff race convergence](docs/DEVLOG_2026-12-08_RECEIPT_HANDOFF_RACE_CONVERGENCE.md) | Recovery convergence when stale Applying metadata races lease handoff |
