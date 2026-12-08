@@ -18184,3 +18184,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Implementation commit: `69ef21648a509230a029c87a913e1b44194a10a1`; regression commit: `d0527da93de4d0db70189530396ea4f160da0de4`.
 - CI: implementation commit run #16941 failed in both Go 1.23 jobs with `steps=null` and `logs_url=null`; this is an infrastructure/pre-step failure with no compiler or test diagnostics. No workflow run was returned for the regression commit at lookup time. Local Go execution is unavailable in this session; gofmt, compilation, focused tests, full tests, race, vet, and Windows Automation remain unverified.
 - Next: validate the focused regression on a functioning runner, then extend the same storage-identity guarantee to multidimensional UDT array receivers and nested array-field chains.
+
+
+## 2026-12-09 continuation — Nested UDT array-field element ByRef regression
+
+- Added `TestHostDefaultMemberByRefFromNestedUDTArrayFieldElement` in `internal/interpreter/host_member_test.go`. It exercises the parser's indexed member-call shape (`records(0).Items(0)`), verifies a live Host argument reference, and asserts the Host mutation reaches the original nested array element.
+- Test commit: `24dfac90edf0391f418821ca31ad55878ce5bf79`.
+- This specifically covers the CallExpression/member-receiver branch added in implementation commit `69ef21648a509230a029c87a913e1b44194a10a1`; the earlier `records(0).Value` regression covered the simpler MemberExpression route.
+- Test execution is not yet confirmed. Do not claim gofmt, build, tests, race, vet, or Windows Automation passed until a functioning runner reports results.
