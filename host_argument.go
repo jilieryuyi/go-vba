@@ -299,8 +299,10 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) LookupOperation(
 	}
 	var status runtime.HostArgumentOperationStatus
 	switch resolution.State {
-	case HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided:
+	case HostArgumentTransactionResolutionPrepared:
 		status = runtime.HostArgumentOperationStatusReserved
+	case HostArgumentTransactionResolutionCommitDecided:
+		status = runtime.HostArgumentOperationStatusCommitDecided
 	case HostArgumentTransactionResolutionCommitted:
 		status = runtime.HostArgumentOperationStatusCompleted
 	case HostArgumentTransactionResolutionAborted:
