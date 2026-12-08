@@ -5792,3 +5792,61 @@ func TestHostDefaultMemberPartialByRefFailureResumesVBAAndPreservesErr(t *testin
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
 }
+
+
+func TestHostDefaultMemberPartialByRefFailureGoToHandlerResumesNextAndPreservesErr(t *testing.T) {
+	cause := errors.New("Office callback failed after first write")
+	hostFailure := runtime.NewHostError(4605, "Document is locked", "Office.Document.Update", "office-help.chm", 88, cause)
+	host := &partialWriteFailingDefaultMemberHost{
+		defaultMemberLValueHost: defaultMemberLValueHost{value: runtime.Long(14)},
+		failure: hostFailure,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"obj": runtime.ObjectValue(host),
+		"first": runtime.Long(7),
+		"second": runtime.Long(20),
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"capturedSource": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil { t.Fatal(err) }
+	}
+
+	err := ctx.Execute(parseStatementsForContext(
+		"On Error GoTo Handler\n" +
+			"obj(first, second)\n" +
+			"second = second + 1\n" +
+			"GoTo Done\n" +
+			"Handler:\n" +
+			"capturedNumber = Err.Number\n" +
+			"capturedDescription = Err.Description\n" +
+			"capturedSource = Err.Source\n" +
+			"Resume Next\n" +
+			"Done:",
+	))
+	if err != nil { t.Fatalf("GoTo handler did not recover Host callback failure: %v", err) }
+
+	for name, want := range map[string]int64{"first":17, "second":21, "capturedNumber":4605} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil { t.Fatal(resolveErr) }
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v), want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"capturedDescription":"Document is locked",
+		"capturedSource":"Office.Document.Update",
+	} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil { t.Fatal(resolveErr) }
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q (%v), want %q", name, got, valueErr, want)
+		}
+	}
+	if ctx.resumeState.handlerActive {
+		t.Fatalf("error handler remains active after Resume Next: %+v", ctx.resumeState)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
+}
