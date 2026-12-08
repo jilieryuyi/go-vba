@@ -429,10 +429,14 @@ func indexedMemberCell(context *EvaluationContext, object runtime.Object, name s
 
 func namedIndexedMemberCell(context *EvaluationContext, object runtime.Object, name string, arguments []runtime.NamedArgument) (*variable, error) {
 	reader, canRead := object.(runtime.NamedMemberReader)
+	letWriter, canLet := object.(runtime.NamedIndexedMemberLetWriter)
 	writer, canWrite := object.(runtime.NamedIndexedMemberSetWriter)
 	outcomeWriter, canWriteOutcome := object.(runtime.NamedIndexedMemberSetWriterWithOutcome)
-	if !canRead || (!canWrite && !canWriteOutcome) {
-		return nil, fmt.Errorf("%w: named indexed member %s requires named Get and Set capabilities", ErrUnsupportedMember, name)
+	if !canRead || (!canLet && !canWrite && !canWriteOutcome) {
+		return nil, fmt.Errorf("%w: named indexed member %s requires named Get and matching assignment capability", ErrUnsupportedMember, name)
+	}
+	if context == nil {
+		return nil, ErrEvaluationContextClosed
 	}
 	values := make([]runtime.Variant, len(arguments))
 	identityArguments := make([]semantic.ExternalArgument, len(arguments))
@@ -441,9 +445,13 @@ func namedIndexedMemberCell(context *EvaluationContext, object runtime.Object, n
 		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name, Value: argument.Value}
 	}
 	owned, err := context.retainLValueVariantSnapshots(values)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	copied := make([]runtime.NamedArgument, len(arguments))
-	for i, argument := range arguments { copied[i] = runtime.NamedArgument{Name: argument.Name, Value: owned[i]} }
+	for i, argument := range arguments {
+		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: owned[i]}
+	}
 	return &variable{
 		name: name,
 		referenceIdentity: externalPropertyReferenceIdentity(object, nil, name, identityArguments),
@@ -452,21 +460,37 @@ func namedIndexedMemberCell(context *EvaluationContext, object runtime.Object, n
 			return value, err
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
-			if kind != ast.SetAssignment { return fmt.Errorf("%w: named indexed Property Let is not supported by this lvalue path", ErrUnsupportedMember) }
 			callValues := make([]runtime.Variant, len(copied)+1)
-			for i := range copied { callValues[i] = copied[i].Value }
+			for i := range copied {
+				callValues[i] = copied[i].Value
+			}
 			callValues[len(copied)] = value
 			return context.invokeHostMemberSetter(callValues, func(ownedValues []runtime.Variant) error {
 				args := make([]runtime.NamedArgument, len(copied))
-				for i, argument := range copied { args[i] = runtime.NamedArgument{Name: argument.Name, Value: ownedValues[i]} }
-				assigned := ownedValues[len(ownedValues)-1]
-				if canWriteOutcome {
-					committed, err := outcomeWriter.SetMemberWithNamedArgumentsWithOutcome(name, args, assigned)
-					if committed && err != nil { return markAssignmentCommitted(err) }
-					if !committed && err == nil { return fmt.Errorf("%w: named indexed Host Set %s reported no commit without an error", ErrInvalidAssignment, name) }
-					return err
+				for i, argument := range copied {
+					args[i] = runtime.NamedArgument{Name: argument.Name, Value: ownedValues[i]}
 				}
-				return writer.SetMemberWithNamedArguments(name, args, assigned)
+				assigned := ownedValues[len(ownedValues)-1]
+				if kind == ast.SetAssignment {
+					if canWriteOutcome {
+						committed, err := outcomeWriter.SetMemberWithNamedArgumentsWithOutcome(name, args, assigned)
+						if committed && err != nil {
+							return markAssignmentCommitted(err)
+						}
+						if !committed && err == nil {
+							return fmt.Errorf("%w: named indexed Host Set %s reported no commit without an error", ErrInvalidAssignment, name)
+						}
+						return err
+					}
+					if !canWrite {
+						return fmt.Errorf("%w: named indexed member %s does not support Set", ErrUnsupportedMember, name)
+					}
+					return writer.SetMemberWithNamedArguments(name, args, assigned)
+				}
+				if !canLet {
+					return fmt.Errorf("%w: named indexed member %s does not support Let", ErrUnsupportedMember, name)
+				}
+				return letWriter.LetMemberWithNamedArguments(name, args, assigned)
 			})
 		},
 	}, nil
