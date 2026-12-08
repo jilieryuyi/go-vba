@@ -2193,3 +2193,82 @@ func TestHostAutomationErrorHandlerFailureDoesNotReenterHandler(t *testing.T) {
 		t.Fatalf("handler failure = %v, want ErrUnknownIdentifier (and no recursive handler entry)", err)
 	}
 }
+
+
+type countingByRefHostProperty struct {
+	value runtime.Variant
+	reads int
+	writes int
+}
+
+func (o *countingByRefHostProperty) ReadMember(name string) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Value") {
+		return runtime.Variant{}, fmt.Errorf("unknown member %s", name)
+	}
+	o.reads++
+	return o.value.Clone(), nil
+}
+
+func (o *countingByRefHostProperty) LetMember(name string, value runtime.Variant) error {
+	if !strings.EqualFold(name, "Value") {
+		return fmt.Errorf("unknown member %s", name)
+	}
+	o.writes++
+	o.value = value.Clone()
+	return nil
+}
+
+func (o *countingByRefHostProperty) SetMember(name string, value runtime.Variant) error {
+	return o.LetMember(name, value)
+}
+
+// Binding a Host Property ByRef argument must not re-run Property Get after
+// later argument expressions have executed. The l-value getter is evaluated
+// once while capturing the argument; preflight validation must use that
+// captured value rather than invoking external code a second time.
+func TestByRefHostPropertyGetterIsNotRepeatedDuringArgumentBinding(t *testing.T) {
+	host := &countingByRefHostProperty{value: runtime.Long(10)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "ByRefHostPropertySingleRead",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "NoOp",
+				Parameters: []*ast.Parameter{{
+					Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef,
+				}},
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "ChangeHostPropertyAndReturn",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext(
+					"obj.Value = 20\nChangeHostPropertyAndReturn = 1",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("NoOp(obj.Value, ChangeHostPropertyAndReturn())")); err != nil {
+		t.Fatalf("invoke ByRef host property with later side-effecting argument: %v", err)
+	}
+	if host.reads != 1 {
+		t.Fatalf("Host Property Get count = %d, want exactly 1 during argument capture", host.reads)
+	}
+	if host.writes != 1 {
+		t.Fatalf("Host Property Let count = %d, want 1 from later argument expression", host.writes)
+	}
+	if value, err := host.value.Int64(); err != nil || value != 20 {
+		t.Fatalf("host property value = %v (%v), want 20", host.value, err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
