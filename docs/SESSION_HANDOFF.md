@@ -1,3 +1,14 @@
+## Latest continuation — explicit identity for non-comparable Host transaction targets
+
+- Added `internal/interpreter/host_member_explicit_identity_transaction_test.go`.
+- The regression uses a slice-backed, therefore non-comparable, Host receiver implementing `HostObjectIdentity() string`. It executes duplicate-target `ReDim` and `Erase` statements and asserts rejection occurs before Host writes, with original array bounds and contents preserved.
+- Devlog: `docs/DEVLOG_2026-12-08_EXPLICIT_HOST_IDENTITY_TRANSACTION.md`.
+- Commits: test `0ecc26416b059e6f66271a9039441896aa3e0a37`; devlog `121b96500b68971d956a01c4d299ae642fcff69e`.
+- Validation is pending. No local Go toolchain execution is available in this workflow, and commit creation is not test evidence. Obtain an allocated Go 1.23 runner before marking this regression validated.
+- Next P10-3 slice: extend the same explicit identity guarantee to indexed Host members (including named index argument normalization), then cover aliasing where a default-member index reference is also passed through a setter-side ByRef callback. Keep one-time evaluation and cleanup-on-error assertions in the same end-to-end tests.
+
+---
+
 ## P10-3 scope clarification
 
 - Returned-value writeback currently supports scalar Variant subtypes that implement `Variant.Equal`. Composite/object values are intentionally not guessed or deep-compared; Hosts must write them directly through the supplied reference. Full composite and typed ByRef validation remains open.
