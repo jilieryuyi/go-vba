@@ -1,0 +1,9 @@
+## Latest continuation — Host ByRef property writeback failure
+
+- Added `internal/interpreter/host_byref_property_put_failure_test.go`.
+- Exercises a parsed VBA procedure passing an external Host Property Get l-value ByRef into a Host method. The method attempts to write through the live reference; the Property Put fails with HostError 4631.
+- The caller's `On Error GoTo` handler must receive Err.Number/Description/Source; the test also asserts one Get, one Put, and no mutation of the backing host property after the rejected Put.
+- Commit: `c07a60529130ad2f2a508aaf8ec40b75cbe9a35d`.
+- This test was committed through the GitHub API and has not been compiled or executed. No passing result is claimed.
+- Next: run this test on an allocated Go 1.23 runner; then inspect whether a failing Host Property Put leaves the reference usable for a later call, and verify error/alias semantics against a real Automation host.
+
