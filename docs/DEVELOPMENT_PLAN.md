@@ -6388,3 +6388,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add a companion regression proving comparable receiver identity is stable across case-insensitive member spelling and distinct across receiver pointers.
 - [ ] Exercise non-comparable receivers through the complete registered Host Dispatch path where the adapter contract permits them; verify each wrapper remains independently writable and no alias is inferred.
 - [ ] Add multi-property write-back failure tests that assert immediate successful writes remain visible after a later setter fails, matching `DispatchReference.Write`'s documented non-transactional contract.
+
+
+## 2026-12-08 — Multiple Host ByRef writes and partial-commit semantics
+
+- [x] Add an end-to-end registered Dispatch regression with two ByRef Host properties on distinct receiver objects.
+- [x] Verify the first Property Put remains committed when the second Property Put returns an error; the rejected second write leaves its prior value intact.
+- [x] Verify the failing call is handled by On Error Resume Next, Err.Number is non-zero, subsequent VBA statements execute, and the host method/getter/setter call counts are not replayed.
+- [ ] Run the focused regression and full Go 1.23 suite on a functioning CI runner; current Actions jobs have not been scheduled.
