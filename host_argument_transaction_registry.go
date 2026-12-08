@@ -229,7 +229,7 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) AdvanceFencingEpoch(dom
 	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
 	current := currentRecord.resolution
 	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
-	if fencingEpoch != current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if fencingEpoch < current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	if fencingEpoch == current.RecoveryFencingEpoch { return current, nil }
 	current.RecoveryFencingEpoch = fencingEpoch
 	currentRecord.resolution = current
@@ -257,7 +257,7 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransitionWit
 	current := currentRecord.resolution
 	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
 	if current.State != expected { return current, ErrHostArgumentTransactionStateConflict }
-	if fencingEpoch < current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if fencingEpoch != current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	if current.State == HostArgumentTransactionResolutionCommitDecided { current.CommitDecisionRecorded = true }
 	if next == HostArgumentTransactionResolutionCommitDecided || next == HostArgumentTransactionResolutionCommitted { current.CommitDecisionRecorded = true }
 	if current.State != next { current.State = next }
