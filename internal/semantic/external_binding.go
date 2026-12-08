@@ -231,10 +231,19 @@ func (bound *BoundExternalMember) BindArguments(arguments []ExternalArgument) ([
 			assigned[parameterIndex] = true
 			continue
 		}
-		slots[parameterIndex].Value = argument.Value
 		slots[parameterIndex].SourceIndices = append(slots[parameterIndex].SourceIndices, argumentIndex)
 		slots[parameterIndex].Missing = argument.Missing
-		slots[parameterIndex].Reference = argument.Reference
+		if argument.Missing {
+			// An omitted Optional argument is a callee-local default/missing
+			// slot, never an alias to caller storage. Discard both payload and
+			// reference so downstream adapters cannot accidentally write back
+			// through a placeholder supplied by the argument evaluator.
+			slots[parameterIndex].Value = nil
+			slots[parameterIndex].Reference = nil
+		} else {
+			slots[parameterIndex].Value = argument.Value
+			slots[parameterIndex].Reference = argument.Reference
+		}
 		assigned[parameterIndex] = true
 	}
 	for _, index := range visible {
