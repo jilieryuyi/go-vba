@@ -23,9 +23,13 @@ type AutomationDispatchReferenceBinding struct {
 
 // DispatchReferenceLifecycle is an optional capability for references whose
 // validity is tied to an invocation, transaction, or native resource scope.
-// Implementations should return an error once the reference can no longer be
-// safely read or written. RetryCompensation checks this capability before
-// invoking Write, so expired references remain pending without unsafe access.
+// ValidateDispatchReference must be a read-only, repeatable check: it must not
+// consume, extend, renew, or otherwise mutate the scope whose validity it
+// reports. Callers may validate the same reference before staging, before
+// write-back, and during compensation. Implementations should return an error
+// once the reference can no longer be safely read or written. RetryCompensation
+// checks this capability before invoking Write, so expired references remain
+// pending without unsafe access.
 type DispatchReferenceLifecycle interface {
 	ValidateDispatchReference() error
 }
