@@ -1,3 +1,10 @@
+## CI result — indexed Property ByRef lease forwarding
+
+- Workflow #15940 for test commit `7e989516` completed with failures in both Go 1.23 and Windows native Automation jobs.
+- The job API again returned `steps: null` and `logs_url: null` for both jobs. The failure cause is unknown; this is not evidence that the test itself failed.
+- No local Go toolchain execution is confirmed. The forwarding cleanup regression remains unverified.
+
+---
 ## Latest continuation — indexed Property ByRef lease across forwarding unwind
 
 - Extended `TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds` in `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`.
