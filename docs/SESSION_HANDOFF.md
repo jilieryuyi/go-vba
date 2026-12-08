@@ -2252,3 +2252,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Interpreter adapter commit: `28a5c35c580bbbca152047410ea974f353dd45cc`.
 - Integration test commit: `b83c425cb3fda66460f6e893e8db20dde7eafdef`.
 - CI run `48110981168` showed both jobs fail in ~2 seconds with no steps and runner ID 0; logs were unavailable. Failed jobs were re-run. Do not treat the initial failure as a code regression without the retry result.
+
+- Follow-up runtime test commit `60df0cb6b78038c1bb31befe109b2bab98576628` covers optional validator rejection before any writes and panic containment. The optional capability preserves legacy adapters.
