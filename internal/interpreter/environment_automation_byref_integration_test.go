@@ -147,3 +147,77 @@ func TestEnvironmentBackedExternalByRefPreflightsAllDestinations(t *testing.T) {
 		}
 	}
 }
+
+
+func TestEnvironmentAutomationByRefRejectsWriteBackAfterOwnerScopeCloses(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("counter", runtime.Long(7), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	reference, err := env.DispatchReference("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := runtime.BindAutomationDispatchReferences(
+		[]runtime.DispatchArgument{{Name: "counter", ByReference: true, Reference: reference}},
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{
+		VARTYPE: runtime.AutomationVTI4, Value: int32(99),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("close declaring Environment: %v", err)
+	}
+
+	if err := set.WriteBack(); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("WriteBack after owner close = %v, want ErrEnvironmentClosed", err)
+	}
+	if status := set.Status(); status.PendingCompensations != 0 {
+		t.Fatalf("expired-scope write-back created compensation: %+v", status)
+	}
+}
+
+func TestChildEnvironmentAutomationByRefSurvivesChildCloseWhileParentOwnsCell(t *testing.T) {
+	parent := NewEnvironment()
+	if err := parent.DeclareTyped("counter", runtime.Long(7), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	child := NewChildEnvironment(parent)
+	reference, err := child.DispatchReference("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := runtime.BindAutomationDispatchReferences(
+		[]runtime.DispatchArgument{{Name: "counter", ByReference: true, Reference: reference}},
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{
+		VARTYPE: runtime.AutomationVTI4, Value: int32(19),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := child.Close(); err != nil {
+		t.Fatalf("close child Environment: %v", err)
+	}
+	if err := set.WriteBack(); err != nil {
+		t.Fatalf("write back through parent-owned reference after child close: %v", err)
+	}
+	got, err := parent.Get("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := got.Int64(); value != 19 {
+		t.Fatalf("parent counter = %v, want 19", got)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
