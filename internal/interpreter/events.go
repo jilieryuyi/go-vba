@@ -342,26 +342,57 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			nextUnsubs = append(nextUnsubs, unsubscribe)
 		}
 	}
+	// Keep the previous source alive until its event generation has been
+	// invalidated and its subscriptions have been detached. Replacing the
+	// field can release its final owned reference; without this temporary
+	// lease, the old source's Class_Terminate could raise an event while the
+	// sink still admits callbacks from the old generation.
+	var previousSourceHold runtime.Variant
+	hasPreviousSourceHold := storage.value.Kind() == runtime.ObjectKind
+	if hasPreviousSourceHold {
+		var retainErr error
+		previousSourceHold, retainErr = runtime.CloneOwnedObjectReferences(storage.value)
+		if retainErr != nil {
+			return errors.Join(fmt.Errorf("retain previous WithEvents source %s during replacement: %w", fieldName, retainErr),
+				o.rollbackWithEventsSubscriptions(key, nextUnsubs))
+		}
+	}
+	releasePreviousSourceHold := func() error {
+		if !hasPreviousSourceHold {
+			return nil
+		}
+		closeErr := runtime.CloseOwnedObjectReferences(previousSourceHold)
+		if closeErr != nil {
+			// Preserve a failed release on the field variable so Environment
+			// cleanup can retry it instead of losing the temporary lease.
+			storage.pendingObjectCleanup = append(storage.pendingObjectCleanup, previousSourceHold)
+		}
+		return closeErr
+	}
 	if err := storage.assignValue(value, ast.SetAssignment); err != nil {
-		return errors.Join(err, o.rollbackWithEventsSubscriptions(key, nextUnsubs))
+		return errors.Join(err, releasePreviousSourceHold(), o.rollbackWithEventsSubscriptions(key, nextUnsubs))
 	}
 	o.eventMu.Lock()
 	if o.eventClosed {
 		o.eventMu.Unlock()
-		return errors.Join(ErrObjectDisposed, o.rollbackWithEventsSubscriptions(key, nextUnsubs))
+		return errors.Join(ErrObjectDisposed, releasePreviousSourceHold(), o.rollbackWithEventsSubscriptions(key, nextUnsubs))
 	}
 	oldUnsubs := o.withEventsUnsubs[key]
 	o.withEventsGeneration[key] = nextGeneration
 	o.withEventsUnsubs[key] = nextUnsubs
 	o.eventMu.Unlock()
-	if err := o.rollbackWithEventsSubscriptions(key, oldUnsubs); err != nil {
+	unsubscribeErr := o.rollbackWithEventsSubscriptions(key, oldUnsubs)
+	// Only now can the old source reach its final release and run
+	// Class_Terminate. Its callbacks have already been rejected by generation.
+	releaseErr := releasePreviousSourceHold()
+	if unsubscribeErr != nil {
 		// The new binding is already committed. Report the old-source cleanup
 		// failure explicitly so callers are not misled into assuming that the
 		// assignment itself was rolled back.
-		return fmt.Errorf("WithEvents %s binding committed, but previous subscription cleanup failed: %w",
-			fieldName, err)
+		unsubscribeErr = fmt.Errorf("WithEvents %s binding committed, but previous subscription cleanup failed: %w",
+			fieldName, unsubscribeErr)
 	}
-	return nil
+	return errors.Join(unsubscribeErr, releaseErr)
 }
 
 func (o *classInstance) withEventsGenerationMatches(key string, generation uint64) bool {
