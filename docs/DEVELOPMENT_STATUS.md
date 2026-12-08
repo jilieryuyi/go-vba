@@ -1,3 +1,15 @@
+## 2026-12-08 continuation — Named indexed Host Property Set execution
+
+- `resolveLValue` now detects named indexed arguments and preserves each argument's source name and evaluated Variant value instead of rejecting all named index arguments.
+- Added a dedicated named-index lvalue path. It requires `NamedMemberReader` for the pre-write value snapshot and `NamedIndexedMemberSetWriter` or its outcome-aware counterpart for the write, so a named Set is not advertised as safely compensable when the Host cannot read the same named location.
+- The outcome-aware path uses the existing Host setter invocation/ownership boundary and marks a post-publication error as a committed assignment.
+- Added parsed VBA regression `Set obj.Item(Index:=3) = Nothing`, verifying Get/Set dispatch counts, preserved argument name and value, committed-error marker, and published value.
+- Commits: lvalue implementation `87adb5e60450a541b86267708c57bacf7348b715`; parsed regression `a66afcdfedb0814fcdb0bab4be17648a0fadf73b`.
+- Scope: this path currently covers named indexed Property Set. Named indexed Property Let remains separate work; named argument ByRef references are not synthesized from expressions in this lvalue path.
+- CI validation pending. The previous Actions runs have failed without runner steps or logs, so no passing test claim is made.
+
+---
+
 ## 2026-12-08 continuation — Parsed indexed Host Property Set regression
 
 - Added `TestParsedIndexedHostPropertySetPreservesCommittedError` in `internal/interpreter/host_member_test.go`.
