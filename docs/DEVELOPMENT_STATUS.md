@@ -1,3 +1,16 @@
+## 2026-12-08 continuation — Default-member ByRef index references (P10-3 first slice)
+
+- Added optional `runtime.DefaultMemberInvokerWithArgumentReferences`; the legacy invocation interfaces remain intact.
+- Interpreter captures live caller storage references for simple identifier index arguments (positional and named) and forwards them through default-member invocation and getter LValue reads. Compound expressions remain value-only; they are not re-evaluated to discover a reference.
+- Public `govba` adapter forwards reference handles to `HostObject.InvokeDefaultMemberWithNamedArguments` and applies returned ByRef values. If the Host wrote directly through the reference and returned the original argument snapshot, the adapter does not overwrite that direct write.
+- Added tests for positional/named interpreter forwarding, direct Host reference writes, returned-argument writeback, and public adapter bridging.
+- Latest code commit: `d912b3966f6817c7a6128696885904b412a3832a`; preceding focused tests: `628e593`, `402bca2`, `6c36d18`.
+- Scope is intentionally partial: member/array/nested index l-values, setter-side ByRef, proxy alias unification, and comprehensive failure/lease semantics remain open. This is not complete VBA ByRef compatibility.
+- Actions run #16447 failed both jobs, but GitHub returned empty step arrays and the log artifact was unavailable (BlobNotFound). No compile/test pass is confirmed. Local clone/tests/gofmt remain unavailable in this environment.
+- Task checklist after adding this slice: 1906 completed / 3046 registered = 62.57% (checklist completion only).
+
+---
+
 ## 2026-12-08 verification refresh — P10-2
 
 - Latest main implementation commit for this batch: `770807d54614fb12796ae1e254afe54234816fbb`; documentation handoff commit: `4cae6a9d33e668251b97008b1fa59996d8568378`.
