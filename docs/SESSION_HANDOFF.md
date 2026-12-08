@@ -1,3 +1,13 @@
+## P10-3 continuation — default indexed property proxy identity (2026-12-09)
+
+- Found a gap in the default-member path: `registeredExternalDefaultPropertyCell` created a read/write proxy but did not populate `variable.referenceIdentity`. Named indexed external properties already did so. As a result, repeated `object(index)` references could bypass ByRef alias grouping.
+- The default-member proxy now derives its identity from the resolved Property Get descriptor, falling back to Put/PutRef descriptor when no getter exists. The getter path canonicalizes the evaluated index arguments using the same bound Type Library parameter mapping used for named properties. Write-only default properties still fail reads as before; their setter-only identity does not imply read capability.
+- Extended `TestExternalDefaultMemberCallAndIndexedAssignment` to resolve two equivalent `items(2)` proxies and assert their ByRef identities are non-nil and shared.
+- Commits: implementation `4be8d94`; regression `40ca3bd`.
+- Validation pending; no local Go compile/test pass is claimed.
+
+---
+
 ## P10-3 continuation — Type Library-qualified property identity (2026-12-09)
 
 - Further audit found that external property proxy identity included only the lower-cased interface type name plus member name/DISPID. Two unrelated Type Libraries can export same-named interfaces with colliding DISPIDs; if surfaced through one Host receiver, those proxy identities could be merged incorrectly.
