@@ -115,3 +115,10 @@ The cross-process write-safety boundary remains the adapter's conditional `Apply
 Clarified the adapter boundary in `HostArgumentTransactionMutationAdapter`: `ApplyMutation` must implement atomic compare-and-apply against authoritative Host state, not a separate Observe-then-write sequence. It may publish only from `ExpectedBefore`, must treat `ExpectedAfter` as an idempotent no-op, and must reject every third state. Adapters should derive `HostArgumentTransactionMutationIdempotencyKey` and use it with their durable Host-side deduplication facility. The receipt journal is a recovery record, not a distributed lock.
 
 Expanded idempotency-key regression coverage to verify that the key changes across transaction domains and request fingerprints, in addition to operation identity and mutation sequence. This ensures the adapter's durable deduplication scope cannot accidentally collapse semantically distinct Host operations.
+
+
+## Batch commit-decision cancellation boundary
+
+Found a cancellation window in `RecordCommitDecision`: the coordinator audits the operation registry, immutable manifest, and all mutation receipts before making the irreversible `Prepared → CommitDecided` transition. Cancellation could arrive during the final durable receipt read, after the audit had effectively completed but before the registry compare-and-transition. The coordinator now rechecks `ctx.Err()` immediately at the decision boundary and refuses to publish the commit decision for a cancelled caller.
+
+Added `TestBatchCommitDecisionDoesNotPublishAfterAuditCancellation`. It first recovers a fully Applied batch, then cancels the context from the final receipt-store read during the commit audit. The test verifies `context.Canceled` and that the registry remains `Prepared` with no recorded commit decision.
