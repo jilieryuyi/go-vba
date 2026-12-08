@@ -187,6 +187,21 @@ func (c *EvaluationContext) RetryHostByRefCompensations() error {
 	return result
 }
 
+// hasPendingCleanupObligations reports cleanup work handed back to the
+// context by a callback while a teardown phase was already in progress.
+func (c *EvaluationContext) hasPendingCleanupObligations() bool {
+	if c == nil {
+		return false
+	}
+	return len(c.pendingHostLeaseCleanup) > 0 ||
+		len(c.pendingEnumeratorCleanup) > 0 ||
+		len(c.pendingTransactionCleanup) > 0 ||
+		len(c.pendingCloneCleanup) > 0 ||
+		len(c.pendingVariantCleanup) > 0 ||
+		len(c.pendingFrameCleanup) > 0 ||
+		len(c.pendingLValueCleanup) > 0
+}
+
 // Close deterministically releases resources owned by this EvaluationContext.
 // It is safe to call repeatedly: successfully released resources are detached,
 // while resources whose cleanup failed remain attached for a later retry.
@@ -206,15 +221,6 @@ func (c *EvaluationContext) Close() error {
 	c.closing = true
 	var result error
 
-	hasPendingContextCleanup := func() bool {
-		return len(c.pendingHostLeaseCleanup) > 0 ||
-			len(c.pendingEnumeratorCleanup) > 0 ||
-			len(c.pendingTransactionCleanup) > 0 ||
-			len(c.pendingCloneCleanup) > 0 ||
-			len(c.pendingVariantCleanup) > 0 ||
-			len(c.pendingFrameCleanup) > 0 ||
-			len(c.pendingLValueCleanup) > 0
-	}
 
 	// Host leases protect external storage, so retry failed unlocks before
 	// invoking class termination or releasing any dependent object graph.
@@ -383,7 +389,7 @@ func (c *EvaluationContext) Close() error {
 
 	// Do not reset Static storage if an earlier cleanup callback handed
 	// fresh work to the context. That work may still depend on Static cells.
-	if !hasPendingContextCleanup() {
+	if !c.hasPendingCleanupObligations() {
 		// The module reset helper already implements retry-safe Static cleanup.
 		if err := c.ResetAllModuleStaticLocals(); err != nil {
 			result = errors.Join(result, err)
@@ -455,7 +461,7 @@ func (c *EvaluationContext) Close() error {
 		// A child cleanup callback may have transferred fresh work to the
 		// context. Without an explicit dependency token, conservatively retain
 		// every not-yet-closed parent scope for the next Close pass.
-		if hasPendingContextCleanup() {
+		if c.hasPendingCleanupObligations() {
 			for _, remainingName := range moduleNames {
 				remaining := c.modules[remainingName]
 				if remaining != nil && remaining.variables != nil {
@@ -481,7 +487,7 @@ func (c *EvaluationContext) Close() error {
 
 	// Static locals for procedures not associated with a registered module
 	// are stored separately from moduleRuntime.staticLocals.
-	if c.staticLocals != nil && !hasPendingContextCleanup() {
+	if c.staticLocals != nil && !c.hasPendingCleanupObligations() {
 		for procedure, environment := range c.staticLocals {
 			name := "<unknown>"
 			if procedure != nil {
@@ -496,7 +502,7 @@ func (c *EvaluationContext) Close() error {
 	}
 
 	root := c.projectEnvironment()
-	if hasPendingContextCleanup() {
+	if c.hasPendingCleanupObligations() {
 		for _, module := range c.modules {
 			if module != nil && module.variables != nil {
 				blockedEnvironments[module.variables] = struct{}{}
@@ -508,14 +514,14 @@ func (c *EvaluationContext) Close() error {
 		}
 		blockEnvironmentAncestors(c.Variables)
 	}
-	if _, blocked := blockedEnvironments[root]; !blocked && !hasPendingContextCleanup() {
+	if _, blocked := blockedEnvironments[root]; !blocked && !c.hasPendingCleanupObligations() {
 		if err := closeEnvironment("project variables", root); err != nil {
 			result = errors.Join(result, err)
 		} else {
 			c.rootVariables = nil
 		}
 	}
-	if c.Variables != nil && !hasPendingContextCleanup() {
+	if c.Variables != nil && !c.hasPendingCleanupObligations() {
 		if _, blocked := blockedEnvironments[c.Variables]; !blocked {
 			if err := closeEnvironment("current variables", c.Variables); err != nil {
 				result = errors.Join(result, err)
