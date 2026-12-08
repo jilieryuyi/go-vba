@@ -353,25 +353,32 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 					}
 					s.closed = true
 					var result error
-					written := make([]int, 0, len(staged))
-					for index, item := range staged {
+					// Validate every locked revision before the first mutation.
+					for _, item := range staged {
 						binding := item.binding
-						if binding.hasVersion {
-							current, versionErr := dispatchReferenceWriteBatchVersion(lease, binding.Reference)
-							if versionErr != nil || current != binding.initialVersion {
-								if versionErr == nil {
-									versionErr = fmt.Errorf("revision %d, expected %d", current, binding.initialVersion)
-								}
+						if !binding.hasVersion {
+							continue
+						}
+						current, versionErr := dispatchReferenceWriteBatchVersion(lease, binding.Reference)
+						if versionErr != nil || current != binding.initialVersion {
+							if versionErr == nil {
+								versionErr = fmt.Errorf("revision %d, expected %d", current, binding.initialVersion)
+							}
 							result = fmt.Errorf("Automation ByRef argument %d changed before batch commit: %w", binding.ArgumentIndex, versionErr)
 							break
-							}
 						}
-						// Include the current destination before invoking Write: a
-						// callback may mutate it and then return an error.
-						written = append(written, index)
-						if writeErr := writeDispatchReferenceBatchLease(lease, binding.Reference, item.value); writeErr != nil {
-							result = fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, writeErr)
-							break
+					}
+					written := make([]int, 0, len(staged))
+					if result == nil {
+						for index, item := range staged {
+							binding := item.binding
+							// Include the current destination before invoking Write: a
+							// callback may mutate it and then return an error.
+							written = append(written, index)
+							if writeErr := writeDispatchReferenceBatchLease(lease, binding.Reference, item.value); writeErr != nil {
+								result = fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, writeErr)
+								break
+							}
 						}
 					}
 					if result != nil {
@@ -486,6 +493,7 @@ func dispatchReferenceWriteBatchIdentity(provider DispatchReferenceWriteBatchPro
 		}
 	}()
 	identity = provider.DispatchReferenceWriteBatchIdentity()
+	completed = true
 	if identity == nil {
 		return nil, errors.New("DispatchReferenceWriteBatchIdentity returned nil")
 	}
