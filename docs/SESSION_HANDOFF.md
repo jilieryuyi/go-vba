@@ -663,3 +663,5 @@
 - Validation is unverified; no Go runner was used. Next: crash injection at each publication boundary, subprocess recovery tests, then use the verified payload loader in a concrete Office adapter implementation.
 
 - Additional integrity check: typed payload `AdapterIdentity` must exactly equal the immutable request `CoordinatorIdentity`; a regression rejects mismatches. Commits: `c87d0d263fe7b35c8278f878fd2feb5bd9889c94`, `671980efa2e4bc1b5754eab7616e0d0a20ef9693`.
+
+- CI follow-up: push run `47987952311` for `fba57eca` ended `failure` for Linux and Windows jobs before runner allocation (`runner_id: 0`, no steps); job logs are unavailable (BlobNotFound). This gives no Go formatting/compiler/test evidence. Do not interpret as source failure or success; resolve Actions runner availability and rerun.
