@@ -970,6 +970,16 @@ func TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack(t *testing.T) {
 	if err == nil {
 		t.Fatal("unhandled Leaf error should propagate through Middle and Root")
 	}
+
+	mappedError := MapExecutionError(err)
+	if mappedError == nil {
+		t.Fatal("MapExecutionError returned nil for the unhandled three-level Leaf error")
+	}
+	if mappedError.Number != 727 || mappedError.Source != "rollback.leaf" ||
+		mappedError.Description != "unhandled leaf failure" {
+		t.Errorf("mapped Host-facing error = number %d, source %q, description %q; want 727, rollback.leaf, unhandled leaf failure",
+			mappedError.Number, mappedError.Source, mappedError.Description)
+	}
 	if got, valueErr := coordinator.values["cell-A1"].Int64(); valueErr != nil || got != 10 {
 		t.Errorf("Host ByRef value after rollback = %d, %v; want original value 10", got, valueErr)
 	}
