@@ -252,11 +252,22 @@ func TestResolveExternalDefaultMemberUsesQualifiedCrossLibraryInterface(t *testi
 		Identity: typelib.Identity{GUID: "{DEFAULT-CLASS-LIB}", Version: "1.0", LCID: "0"},
 		Name: "ClassLibrary",
 		References: []typelib.Identity{interfaceLibraryID},
-		Types: []typelib.Type{{
-			Name: "WidgetClass", Kind: typelib.KindCoClass,
-			DefaultInterface: "ICollection",
-			DefaultInterfaceRef: &typelib.TypeReference{Name: "ICollection", Library: &interfaceLibraryID},
-		}},
+		Types: []typelib.Type{
+			{
+				Name: "WidgetClass", Kind: typelib.KindCoClass,
+				DefaultInterface: "ICollection",
+				DefaultInterfaceRef: &typelib.TypeReference{Name: "ICollection", Library: &interfaceLibraryID},
+			},
+			// A same-named local interface must not shadow the explicitly
+			// qualified interface from the referenced library.
+			{
+				Name: "ICollection", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{{
+					Name: "LocalItem", Kind: typelib.MemberProperty,
+					InvokeKind: typelib.InvokePropertyGet, DefaultMember: true,
+				}},
+			},
+		},
 	}
 	interfaceLibrary := &typelib.Library{
 		Identity: interfaceLibraryID,
