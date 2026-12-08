@@ -17408,3 +17408,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `internal/interpreter/host_argument_lease_batch_retry_test.go`. Three distinct leases are acquired in stable key order, released in LIFO order, and two transient failures are retried without replaying the successful release. The test also checks retry order and idempotence after completion.
 - Code/test commit: `f3949efdd960c506e31019147818c9a7836bc54d`.
 - The test is committed but not compiled or executed in this session.
+- CI for multi-lease test commit `f3949efdd960c506e31019147818c9a7836bc54d`: Actions run #16185 (`48027243754`) completed as failure; Linux and Windows jobs again returned no steps and no logs. This is an infrastructure/runner visibility blocker; no test outcome is available.
+- Current checklist ratio after this continuation: 1793/2879 = 62.28%. This is task inventory bookkeeping, not a VBA compatibility score.
