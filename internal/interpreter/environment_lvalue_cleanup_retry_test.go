@@ -177,15 +177,15 @@ func TestEnvironmentRetainsLValueCleanupTokenAtAcquisition(t *testing.T) {
 	if owner.cleanupDependencies == nil || owner.cleanupDependencies.PendingFor("environment:lvalue-snapshot") != 1 {
 		t.Fatal("snapshot dependency must be registered when the snapshot is acquired")
 	}
-	if len(owner.lvalueCleanup) != 1 || owner.lvalueCleanup[0] == nil {
+	if len(owner.lvalueCleanup) != 1 || owner.lvalueCleanup[0].token == nil {
 		t.Fatal("snapshot must be paired with its cleanup token at acquisition")
 	}
-	token := owner.lvalueCleanup[0]
+	token := owner.lvalueCleanup[0].token
 	id := token.ID()
 	if err := owner.Close(); err == nil {
 		t.Fatal("first Close should retain the transiently failing snapshot")
 	}
-	if len(owner.lvalueCleanup) != 1 || owner.lvalueCleanup[0] != token || token.ID() != id {
+	if len(owner.lvalueCleanup) != 1 || owner.lvalueCleanup[0].token != token || token.ID() != id {
 		t.Fatal("failed snapshot retry must retain the exact token")
 	}
 	if err := owner.Close(); err != nil {
@@ -246,7 +246,7 @@ func TestEnvironmentLValueSnapshotBatchRegistrationIsAtomic(t *testing.T) {
 	if err == nil {
 		t.Fatal("batch registration should fail when the dependency ID space is exhausted")
 	}
-	if len(owner.lvalueCleanup) != 0 || len(owner.lvalueCleanup) != 0 {
+	if len(owner.lvalueCleanup) != 0 {
 		t.Fatalf("partially attached snapshot batch: records=%d, want 0", len(owner.lvalueCleanup))
 	}
 	if registry.Pending() != 0 {
