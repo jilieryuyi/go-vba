@@ -122,3 +122,56 @@ func TestEvaluationContextCloseRetainsEarlierPhaseObligationsEnqueuedByRootClean
 	}
 }
 
+func TestEvaluationContextCloseRetainsVariantAndLValueObligationsEnqueuedByRootCleanup(t *testing.T) {
+	tests := []struct {
+		name string
+		enqueue func(*EvaluationContext, *int)
+		pending func(*EvaluationContext) int
+	}{
+		{
+			name: "Variant",
+			enqueue: func(ctx *EvaluationContext, calls *int) {
+				ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup,
+					runtime.ObjectValue(&teardownReentrantObject{calls: calls}))
+			},
+			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingVariantCleanup) },
+		},
+		{
+			name: "persistent LValue",
+			enqueue: func(ctx *EvaluationContext, calls *int) {
+				ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup,
+					runtime.ObjectValue(&teardownReentrantObject{calls: calls}))
+			},
+			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingLValueCleanup) },
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			cleanupCalls := 0
+			if err := ctx.Variables.Declare("trigger", runtime.ObjectValue(&teardownReentrantObject{
+				onClose: func() { test.enqueue(ctx, &cleanupCalls) },
+			}), false); err != nil {
+				t.Fatalf("declare root cleanup trigger: %v", err)
+			}
+
+			err := ctx.Close()
+			if err == nil || !strings.Contains(err.Error(), "registered during context teardown") {
+				t.Fatalf("first Close error = %v, want deferred cleanup obligation", err)
+			}
+			if cleanupCalls != 0 || test.pending(ctx) != 1 || ctx.closed || !ctx.closing {
+				t.Fatalf("after first Close: calls=%d pending=%d closed=%v closing=%v",
+					cleanupCalls, test.pending(ctx), ctx.closed, ctx.closing)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("second Close: %v", err)
+			}
+			if cleanupCalls != 1 || test.pending(ctx) != 0 || !ctx.closed {
+				t.Fatalf("after retry: calls=%d pending=%d closed=%v",
+					cleanupCalls, test.pending(ctx), ctx.closed)
+			}
+		})
+	}
+}
+
