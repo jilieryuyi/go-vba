@@ -5841,3 +5841,19 @@ This schema is a transport/recovery contract, not a claim that every VBA Variant
 - [ ] Execute focused/full tests, race tests, vet, and Windows native CI with readable diagnostics.
 
 The current planner is deliberately read-only. It does not apply mutations and does not itself guarantee atomic multi-mutation publication. Adapters must acquire fresh observations, persist progress, and provide idempotent mutation application before the recovery coordinator can safely execute a plan.
+
+
+## 2026-12-08 — Per-mutation durable receipt contract
+
+- [x] Define per-mutation receipt identity bound to DomainIdentity, OperationID, request Fingerprint, and mutation Sequence.
+- [x] Define Applying, Applied, and Conflict receipt states.
+- [x] Require the first persisted receipt to be Applying; permit an Applying receipt to survive a crash and be re-observed.
+- [x] Make Applied and Conflict terminal and reject regressions or conflicting rewrites.
+- [x] Add a receipt-store interface whose Save implementation must provide atomic, cross-process monotonic compare-and-save semantics.
+- [x] Add lifecycle, idempotent-repeat, terminal-state, and identity-binding tests.
+- [ ] Implement a durable file/WAL receipt store with cross-process compare-and-save, checksums, and restart tests.
+- [ ] Connect receipt transitions to the adapter recovery loop: fresh read, classify, persist Applying, idempotent apply, verify postcondition, persist Applied.
+- [ ] Define a separate durable idempotency receipt for side-effecting Invoke operations.
+- [ ] Run focused/full tests, race tests, vet, and Windows native CI with readable diagnostics.
+
+The receipt interface is a persistence contract, not a concrete durable store. Adapter implementations must make Save atomic across processes; the generic helper's read/validate/save sequence alone is not a substitute for that atomicity. An Applying receipt is intentionally inconclusive after a crash and always requires a fresh Host observation.
