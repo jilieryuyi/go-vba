@@ -4,7 +4,7 @@
 - Added an intermediate procedure with its own `On Error GoTo` handler; the nested mutation/error 722 is handled at the intermediate frame, Resume Next continues after the failed call, and both omitted/supplied storage cases are asserted.
 - Test file: `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go`.
 - Test commits: `9cba6bbc3ea0629aa851dee19cc4e595423d16ca`, `857af90b0e31ca187dcf1c775a7d584dba4897f5`, `5ce8ec1828c9042bf4f148439efc2a44f1af9866`, `0d763871e4d9b41cb6f56c4277140c2691c57542`.
-- Not compiled or executed. Actions run #16107 and its retry failed both Go 1.23 jobs without steps/logs (job-log fetch returned BlobNotFound). Obtain a functioning runner or repair workflow observability before claiming validation; confirm reference behavior against Microsoft VBA.
+- Not compiled or executed. Actions run #16107 (run ID `48017270358`) failed both jobs immediately. The API reports `runner_id: 0`, empty `steps`, and no runner name for both Ubuntu and Windows jobs; the retry (attempt 2) has the same state. Job-log retrieval returns `BlobNotFound`. This points to a runner-allocation/service-level failure before any workflow step executes, not a test assertion or compilation failure. Obtain a functioning runner or repair workflow observability before claiming validation; confirm reference behavior against Microsoft VBA.
 
 ---
 
