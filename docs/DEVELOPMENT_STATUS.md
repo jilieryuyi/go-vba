@@ -18111,3 +18111,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Expanded `TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferences` to use a counting nested Host receiver and assert stable alias identity, distinct-index identity, writes through Property Let, and exactly-once `Child` getter evaluation per explicit receiver occurrence.
 - Runtime commit: `3eb0826246f14e79b38f8f200fa875934d8de228`; regression commit: `80f7ff6113f36f2dc43c6b1bf6bc4db238e0f0ae`; devlog: `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF.md`.
 - Validation remains unconfirmed: Actions run #16899 failed, and no local Go test run was available. Do not claim formatting, build, focused/full tests, race, vet, or Windows Automation passed.
+
+
+## 2026-12-08 continuation — nested default-member ByRef getter failure
+
+- Added `TestHostDefaultMemberNestedByRefGetterFailureStopsInvocation`: an intermediate getter failure in `obj(root.Child.Missing.Item(2))` must propagate once and prevent Host default-member dispatch; reached receiver getters are asserted to run exactly once.
+- Commit: `8fea0792d6fa2c32e70fb8edd0077c6335e9d3fa`; devlog: `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF_FAILURE.md`.
+- No workflow run was visible immediately after commit lookup and no local Go run was performed. All test/build/format/race/vet/Windows validation remains unverified.
