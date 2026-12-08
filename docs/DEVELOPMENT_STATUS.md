@@ -17083,3 +17083,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `host_argument_transaction_staging_cross_store_crash_test.go`: a child process exits immediately after the staging payload is durably saved but before the coordinator records CommitDecided. The parent verifies Prepared remains non-committable, the payload is durable, and recovery does not publish it.
 
 - Staging lease hardening: same-process concurrent Save calls now share a reference-counted root lease; stale cleanup refuses to remove a lease active in the current process. Added a multi-handle lifetime test.
+
+
+---
+
+## 2026-12-08 continuation — deterministic Staging crash matrix
+
+- Added internal-only crash injection boundaries to the file Staging Store: after temp creation, after writing the envelope, after file Sync, after file Close, after atomic Link publication, and after directory Sync.
+- Added `host_argument_transaction_staging_crash_boundaries_test.go`, which kills a real child process at each boundary, removes stale WAL/Staging writer markers only after observing process exit, reopens both stores, and checks the durable state.
+- Expected invariants are asserted: WAL stays Prepared with no commit decision; payload is absent before Link and present after Link; stored-payload recovery never invokes Publisher without CommitDecided.
+- This adds process-crash coverage, not power-loss simulation. Directory Sync durability and native Windows semantics still require execution on supported runners.
