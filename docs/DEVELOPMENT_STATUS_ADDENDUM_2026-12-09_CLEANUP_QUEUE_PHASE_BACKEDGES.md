@@ -52,3 +52,7 @@ Added a regression test in context_cleanup_queue_handoff_test.go: a pending proc
 ## Validation note
 
 The implementation and regression test are committed, but no successful CI result has been confirmed for these commits. Prior Actions runs reported failed Linux and Windows jobs without accessible step details or logs. Do not infer test success from commit creation.
+
+### Latest CI runs
+
+The phase-barrier source commit (run 17454), Frame regression-test commit (run 17455), and documentation commit (run 17458) each reported failures in both Linux and Windows jobs. For run 17458, the job API returned no step details and both log downloads returned 404. The failure is still unlocalized. No test pass is claimed.
