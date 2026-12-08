@@ -425,3 +425,62 @@ func TestInvokeClassTerminateContainsPanicAndRestoresTeardownDepth(t *testing.T)
 	}
 }
 
+
+
+func TestClassReferenceLeaseRetriesDisposalWithoutRepeatingTerminate(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ReferenceLeaseTerminateFailureProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("missingVariable = 1"),
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("New ReferenceLeaseTerminateFailureProbe"))
+	if err != nil {
+		t.Fatalf("construct class instance: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object has type %T, want *classInstance", object)
+	}
+	lease, err := instance.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain object reference: %v", err)
+	}
+
+	firstErr := lease.Close()
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("first lease close error = %v, want ErrClassTerminateFailed", firstErr)
+	}
+	if !instance.terminationDone || !instance.disposed {
+		t.Fatalf("after failed termination: terminationDone=%v disposed=%v, want both true", instance.terminationDone, instance.disposed)
+	}
+	if instance.references != 0 {
+		t.Fatalf("reference count after first close = %d, want 0", instance.references)
+	}
+
+	if err := lease.Close(); err != nil {
+		t.Fatalf("retry lease close after completed disposal: %v", err)
+	}
+	if !lease.(*classInstanceReferenceLease).closed {
+		t.Fatal("reference lease was not marked closed after retry")
+	}
+	if len(ctx.classInstances) != 0 {
+		t.Fatalf("disposed instance remains registered: %d", len(ctx.classInstances))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
