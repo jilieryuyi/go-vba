@@ -6005,3 +6005,11 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Add concurrent identical-publication regression using independent file-store instances.
 - [x] Add competing different-manifest publication regression: exactly one immutable manifest wins and the other writer receives the manifest-conflict sentinel.
 - [ ] Add subprocess crash/restart coverage and run race/full-suite validation on Go 1.23 CI.
+
+
+## 2026-12-08 continuation — staged payload/manifest binding
+
+- [x] Add a combined staging API that validates and durably publishes the typed replay payload before publishing its immutable ordered-mutation manifest.
+- [x] Add a recovery loader that strictly decodes the payload and verifies its exact ordered mutation set against the persisted manifest before returning either to the Host adapter.
+- [x] Cover identical restaging, recovery after a payload-only crash gap, and rejection of payload/manifest mutation-set mismatch.
+- [ ] Add crash-injection around each durable publication boundary and run the Go 1.23 suite/race detector on CI.
