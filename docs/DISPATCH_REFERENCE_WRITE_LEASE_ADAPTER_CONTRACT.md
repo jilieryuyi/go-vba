@@ -21,11 +21,12 @@ A reference may implement `DispatchReferenceWriteLeaseProvider` only when it can
 
 1. **Atomic acquisition versus invalidation.** Begin either fails without granting write access, or returns a lease that prevents the target storage from expiring, being rebound, or being concurrently invalidated until Close completes.
 2. **Single-location scope.** The lease protects the exact storage identity represented by that DispatchReference. It does not imply atomicity across aliases or multiple arguments.
-3. **Write through the leased capability.** The lease's Write method publishes to the same storage protected at acquisition; it must not re-resolve a mutable handle to a different target.
+3. **Write through the leased capability.** The lease's Write method publishes to the same storage protected at acquisition; it must not re-resolve a mutable handle to a different target. If the reference also exposes an optimistic revision, the lease must expose that revision while held so the runtime can compare the captured revision after acquisition and before Write.
 4. **Deterministic release.** Close releases the lock/pin even when Write fails. Close must be idempotent or otherwise have a clearly documented single-call contract.
 5. **Apartment affinity.** For COM-backed storage, acquisition, write, and release must obey the owning apartment's rules. A mutex alone does not make a cross-apartment COM call valid.
-6. **Ownership separation.** The lease does not AddRef/Release unrelated VARIANT payloads or transfer ownership of the native IDispatch wrapper.
-7. **Failure reporting.** A failed acquisition means no write was attempted. A Write or Close failure may follow a partial write; the runtime treats that outcome as attempted and may compensate using the same scoped capability.
+6. **Locked revision.** If the reference implements `DispatchReferenceVersion`, its lease must implement `DispatchReferenceWriteLeaseVersion`; the runtime compares the captured revision while the lease is held and refuses publication on mismatch. This closes the gap between unlocked preflight and lease acquisition.
+7. **Ownership separation.** The lease does not AddRef/Release unrelated VARIANT payloads or transfer ownership of the native IDispatch wrapper.
+8. **Failure reporting.** A failed acquisition means no write was attempted. A Write or Close failure may follow a partial write; the runtime treats that outcome as attempted and may compensate using the same scoped capability.
 
 ## Required conformance tests
 
