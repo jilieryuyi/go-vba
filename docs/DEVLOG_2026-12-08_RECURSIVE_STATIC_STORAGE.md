@@ -18,6 +18,10 @@ Added `TestStaticResetRejectedDuringProcedureExecution` for both `ResetModuleSta
 
 Added `internal/interpreter/class_static_instance_isolation_test.go`. Two instances of the same class call the same method, which declares `Static count As Long`. The expected sequence is `first`: 1, 2, 3 and `second`: 1, 2. This verifies method-level Static storage is owned by the class instance rather than shared globally by the class procedure declaration.
 
+## Nested Class_Terminate release regression
+
+Added `internal/interpreter/context_class_terminate_nested_release_test.go`. During `EvaluationContext.Close`, the newer instance's `Class_Terminate` explicitly releases an older instance that is also present in the teardown snapshot. The regression verifies that both terminators run exactly once, the live registry mutation does not skip the remaining snapshot entry, and the registry is empty after successful close.
+
 ## Validation
 
 Authored and committed; not executed yet. The latest CI history has shown runner allocation failures (`runner_id=0`, empty steps). Do not treat the test as passing until a real Go runner executes it.
