@@ -6758,3 +6758,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Extend omitted-middle Optional mapping to indexed Property Get/Let/Set signatures.
 - [ ] Verify named index expressions preserve source evaluation order while Automation arguments are arranged in signature order.
 - [ ] Obtain readable CI logs and execute focused/full Go 1.23 tests on Linux and Windows.
+
+
+## 2026-12-08 — indexed Property Optional middle slot
+
+- [x] Add registered Automation indexed Property Get/Put coverage for a required / Optional-defaulted / required index signature.
+- [x] Verify omitted middle Optional index is retained as Missing with default 17 for both Get and Put.
+- [x] Verify named index expressions evaluate exactly once in source order even though dispatch arguments are emitted in type-library signature order.
+- [x] Verify Property Put RHS and Property Get return value.
+- [ ] Add equivalent Optional middle index coverage for Property Set / PutRef.
+- [ ] Cover nested receiver chains and ByRef alias identity without receiver re-evaluation.
+- [ ] Obtain readable CI logs and execute focused/full Go 1.23 tests on Linux and Windows.
