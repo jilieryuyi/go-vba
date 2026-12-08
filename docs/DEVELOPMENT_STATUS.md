@@ -18479,3 +18479,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test registers the target Type Library first, then registers a source library that declares the target in References and aliases an interface by exact library identity. This covers the previously registered dependency path in addition to same-transaction registration.
 - Commit: `808b14a5638f99643a917aec079147d6a7905575`.
 - Validation remains pending; no usable runner result is available yet.
+
+
+## 2026-12-09 continuation — Cross-library setter Alias resolution
+
+- Added `internal/interpreter/external_property_alias_resolution_test.go` with three focused regressions for the existing `externalPropertyInterfaceIdentity` resolver:
+  - a two-hop Alias chain crossing three Type Library identities resolves to the final Interface TypeIdentity;
+  - a cycle crossing two libraries returns the explicit cyclic setter Alias error;
+  - two same-named Interface/Dispatch declarations in one library are rejected as ambiguous.
+- Commit: `8545adb7cf2b56b3506ec355eb3771541ad6b18b`.
+- The push workflow query returned no run at the time of this update. No compile/test/vet/race result is claimed.
+- Next implementation target: replace repeated full-map scans with a canonical per-library name index or identity resolver, retaining deterministic ambiguity detection and cross-library cycle keys.
