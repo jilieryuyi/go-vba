@@ -3033,6 +3033,7 @@ type defaultMemberLValueHost struct {
 	setErr error
 	letNoCommit bool
 	letErr error
+	namedIndices []runtime.NamedArgument
 }
 
 func (o *defaultMemberLValueHost) InvokeDefault(arguments []runtime.Variant) (runtime.Variant, error) {
@@ -3064,6 +3065,40 @@ func (o *defaultMemberLValueHost) SetDefaultWithArgumentsWithOutcome(arguments [
 	o.indices = append([]runtime.Variant(nil), arguments...)
 	o.value = value.Clone()
 	return o.setCommitted, o.setErr
+}
+
+
+func (o *defaultMemberLValueHost) InvokeDefaultWithNamedArguments(arguments []runtime.NamedArgument) (runtime.Variant, error) {
+	o.getCalls++
+	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	return o.value.Clone(), nil
+}
+func (o *defaultMemberLValueHost) LetDefaultWithNamedArguments(arguments []runtime.NamedArgument, value runtime.Variant) error {
+	o.letCalls++
+	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	o.value = value.Clone()
+	return nil
+}
+func (o *defaultMemberLValueHost) SetDefaultWithNamedArguments(arguments []runtime.NamedArgument, value runtime.Variant) error {
+	o.setCalls++
+	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	o.value = value.Clone()
+	return nil
+}
+
+func TestParsedHostDefaultMemberNamedPropertyLetPreservesArgumentNamesAndOrder(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(1)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("obj(column:=2, row:=3) = 42")); err != nil { t.Fatal(err) }
+	if host.getCalls != 1 || host.letCalls != 1 { t.Fatalf("default named Get/Let calls = %d/%d, want 1/1", host.getCalls, host.letCalls) }
+	if len(host.namedIndices) != 2 { t.Fatalf("named default indices = %#v, want 2", host.namedIndices) }
+	if host.namedIndices[0].Name != "column" || host.namedIndices[1].Name != "row" { t.Fatalf("named default argument order/names = %#v", host.namedIndices) }
+	if n, err := host.namedIndices[0].Value.Int64(); err != nil || n != 2 { t.Fatalf("first named argument value = %v, %v", n, err) }
+	if n, err := host.namedIndices[1].Value.Int64(); err != nil || n != 3 { t.Fatalf("second named argument value = %v, %v", n, err) }
+	if n, err := host.value.Int64(); err != nil || n != 42 { t.Fatalf("default member value = %v, %v; want 42", n, err) }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
 }
 
 func TestParsedHostDefaultMemberPropertyLet(t *testing.T) {
