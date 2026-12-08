@@ -2457,3 +2457,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Workflow run `48123128493` for test commit `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31` completed with both Go 1.23 jobs marked failed.
 - Both job records returned `steps=null` and `logs_url=null`. There is no compiler or test output, so this is an infrastructure/runner visibility limitation; the test remains unverified.
+
+
+## P10-7 continuation — Host ByRef recovery lease (2026-12-09)
+
+- Implemented optional `HostArgumentRecoveryLease` for adapters that need to pin backing storage beyond the invocation. It is distinct from the ordinary invocation-scoped `HostArgumentLease`.
+- Recovery lease is acquired only when rollback fails and a retained compensation task is created. Release occurs only after restore succeeds.
+- If release fails/panics, the task remains queued with `restoreCompleted=true`; subsequent retry only retries release and does not rewrite the Host value.
+- Public adapter wrappers preserve the optional method across scalar/array and transaction adapter compositions. Old adapters need not implement it, but retain the previous obligation to keep pending reference storage valid.
+- Regression tests: failed writeback acquires/releases exactly once; release retry does not repeat restore.
+- Commits: `2024308`, `f6a598c`, `65396a1`, `26b91b7`, `5f13883`, `a75a6c9`.
+- CI must be checked for real Go 1.23 logs; do not mark tests passing based on a completed/failure status without steps.
