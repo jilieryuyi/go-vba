@@ -41,3 +41,11 @@ This note supplements `DEVELOPMENT_STATUS.md`. It records the focused continuati
 - Added a progress regression that verifies one Applying receipt plus one missing receipt reports `applying`, then transitions to `applied` only after both receipts are terminal Applied.
 - Commits: `2cc42618849d3023bbb963959d4c94f297b24e1e`, `b636bee6f3a1267535b6957add97587804769c53`.
 - Validation has not yet been run successfully; CI runner/log availability remains unresolved.
+
+## Audit cancellation boundary hardening
+
+- `AuditHostArgumentTransactionMutationBatch` now checks cancellation before the registry read, immediately after the registry returns, after the manifest/receipt progress snapshot, and before returning a derived audit.
+- If cancellation arrives during a caller-supplied registry read, the function discards the registry snapshot and returns an empty audit with `context.Canceled`; it does not continue into manifest/receipt I/O or expose a partial cross-store view.
+- Added a regression using a registry wrapper that cancels immediately after `Get` returns.
+- Commits: `87c7898c67bd49446bf79015563024962b52d44a`, `e721e4d7a7986b5f233bc359859f48acc05551f1`, `b82121e76aecb127b9871698609388e64f6fd241`.
+- CI run #16670 failed with both jobs reporting `steps: null`; no test-step output was available, so this does not establish a source-level test failure or a successful test run.
