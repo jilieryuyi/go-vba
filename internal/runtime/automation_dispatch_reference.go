@@ -289,11 +289,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	// compensating writes for earlier arguments because no host write has
 	// started yet. Keep the set open on this preparation failure so callers
 	// may repair a transient cell problem and retry WriteBack.
-	type stagedWrite struct {
-		binding *AutomationDispatchReferenceBinding
-		value   Variant
-	}
-	staged := make([]stagedWrite, 0, len(s.bindings))
+	staged := make([]automationDispatchStagedWrite, 0, len(s.bindings))
 	// Values returned by AutomationReferenceCell.Read are borrowed snapshots.
 	// AutomationValueToVariant does not AddRef ordinary VT_UNKNOWN/VT_DISPATCH
 	// payloads, so closing a previously converted value here could Release the
@@ -308,7 +304,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		if err != nil {
 			return fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
 		}
-		staged = append(staged, stagedWrite{binding: binding, value: converted})
+		staged = append(staged, automationDispatchStagedWrite{binding: binding, value: converted})
 	}
 
 	// Validate every staged destination/value pair before the first caller-
