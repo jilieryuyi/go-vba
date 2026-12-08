@@ -94,7 +94,8 @@ func ReconcileHostArgumentTransactionMutation(
 		return persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptApplied, observed)
 	}
 	if observed != *mutation.ExpectedBefore {
-		return persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptConflictState, observed)
+		conflicted, persistErr := persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptConflictState, observed)
+		return conflicted, errors.Join(persistErr, ErrHostArgumentTransactionMutationReceiptConflict)
 	}
 
 	applyErr := callHostArgumentTransactionMutationApply(adapter, ctx, request, mutation)
