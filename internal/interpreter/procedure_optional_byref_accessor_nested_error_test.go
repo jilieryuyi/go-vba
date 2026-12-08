@@ -86,8 +86,8 @@ func TestOptionalByRefAccessorNestedMutationBeforeErrorRespectsStorageBoundary(t
 			}
 			if err := ctx.DeclareVariable("child", runtime.ObjectValue(&testHostObject{})); err != nil { t.Fatal(err) }
 
-			source := "On Error Resume Next\n" + tt.callOmit + "\nobserved = item.Captured\n" +
-				tt.callSupplied + "\nobserved = item.Captured"
+			source := "On Error Resume Next\n" + tt.callOmit + "\nomittedCaptured = item.Captured\ncallerAfterOmitted = callerValue\n" +
+				tt.callSupplied + "\nsuppliedCaptured = item.Captured"
 			if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
 				t.Fatalf("caller Resume Next should handle both accessor errors: %v", err)
 			}
