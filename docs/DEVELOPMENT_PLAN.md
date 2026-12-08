@@ -1,3 +1,10 @@
+## 2026-12-08 — Default-binding failure semantics
+
+- [x] Verify completed explicit/default expression side effects are not rolled back when a later Optional default fails.
+- [x] Verify callee body does not run and explicit ByRef target remains unchanged.
+- [ ] Verify nested ByRef mutations that occur before a nested callee raises remain visible according to the interpreter's storage alias semantics.
+- [ ] Confirm all error-path expectations against VBA behavior.
+
 ## 2026-12-08 — Default evaluation order
 
 - [x] Add side-effect test for explicit arguments preceding omitted Optional defaults.
