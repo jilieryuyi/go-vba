@@ -3,6 +3,7 @@ package interpreter
 import (
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
@@ -955,5 +956,37 @@ func TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsTypedAssignmen
 	}
 	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetWrittenBack || !status.CompensationComplete {
 		t.Fatalf("retry status = %+v, want WrittenBack", status)
+	}
+}
+
+
+func TestEnvironmentDispatchReferenceWritePreflightDoesNotInvokeProxyWriter(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("proxy", runtime.Long(1), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	defer func() { if err := env.Close(); err != nil { t.Errorf("close environment: %v", err) } }()
+	cell, err := env.findVariable("proxy")
+	if err != nil { t.Fatal(err) }
+	writes := 0
+	cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
+		writes++
+		cell.value = value.Clone()
+		return nil
+	}
+	reference, err := env.DispatchReference("proxy")
+	if err != nil { t.Fatal(err) }
+	validator, ok := reference.(runtime.DispatchReferenceWriteValidator)
+	if !ok { t.Fatal("Environment reference does not implement value-aware write validation") }
+	if err := validator.ValidateDispatchReferenceWrite(runtime.Long(42)); err != nil {
+		t.Fatalf("preflight valid proxy value: %v", err)
+	}
+	if writes != 0 {
+		t.Fatalf("proxy writer calls during preflight = %d, want 0", writes)
+	}
+	if err := reference.Write(runtime.Long(42)); err != nil { t.Fatalf("write proxy value: %v", err) }
+	if writes != 1 { t.Fatalf("proxy writer calls after Write = %d, want 1", writes) }
+	got, err := env.Get("proxy")
+	if err != nil { t.Fatal(err) }
+	if value, _ := got.Int64(); value != 42 {
+		t.Fatalf("proxy value = %d, want 42", value)
 	}
 }
