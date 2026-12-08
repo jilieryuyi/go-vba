@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -508,5 +509,65 @@ func TestEvaluationContextRetainsNestedEnvironmentChainWhileLValueDependencyIsPe
 	}
 	if !ctx.closed {
 		t.Fatal("context should finish teardown after nested Environment dependency completes")
+	}
+}
+
+// Module variables and both module-owned and context-owned procedure Static
+// scopes are dependent Environments. A pending indexed l-value cleanup token
+// must keep the entire graph attached until the context can retry teardown.
+func TestEvaluationContextRetainsModuleAndStaticEnvironmentsWhileLValueDependencyIsPending(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	moduleVariables := NewChildEnvironment(root)
+	moduleStatic := NewChildEnvironment(moduleVariables)
+	contextStatic := NewChildEnvironment(root)
+	procedure := &ast.ProcedureDeclaration{Name: "StaticProcedure"}
+	module := &moduleRuntime{
+		module:       &ast.Module{Name: "LifecycleModule"},
+		variables:    moduleVariables,
+		staticLocals: map[string]*Environment{"staticprocedure": moduleStatic},
+	}
+	ctx.modules["lifecyclemodule"] = module
+	ctx.staticLocals[procedure] = contextStatic
+
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerEnvironmentLValue)
+	if err != nil {
+		t.Fatalf("register Environment l-value dependency: %v", err)
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Close must report the outstanding Environment l-value dependency")
+	}
+	if ctx.closed {
+		t.Fatal("context must remain retryable while module/static l-value dependencies are pending")
+	}
+	for name, environment := range map[string]*Environment{
+		"root": root, "module variables": moduleVariables,
+		"module Static": moduleStatic, "context Static": contextStatic,
+	} {
+		if environment == nil || environment.closed {
+			t.Errorf("%s Environment was released while l-value cleanup remained pending", name)
+		}
+	}
+	if ctx.rootVariables != root || ctx.modules["lifecyclemodule"] != module ||
+		module.variables != moduleVariables || module.staticLocals["staticprocedure"] != moduleStatic ||
+		ctx.staticLocals[procedure] != contextStatic {
+		t.Fatal("context detached module or Static Environment ownership while cleanup was pending")
+	}
+
+	token.Complete()
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after completing module/static Environment dependency: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("context should finish teardown after module/static dependency completes")
+	}
+	for name, environment := range map[string]*Environment{
+		"root": root, "module variables": moduleVariables,
+		"module Static": moduleStatic, "context Static": contextStatic,
+	} {
+		if !environment.closed {
+			t.Errorf("%s Environment remains open after successful context teardown", name)
+		}
 	}
 }
