@@ -5768,3 +5768,6 @@ The regression coverage is committed; CI execution remains pending. A successful
 - [ ] Validate Windows/amd64 native Automation behavior.
 
 The coordinator is an execution-ordering foundation, not a claim of end-to-end exactly-once semantics. Host adapters must durably stage payloads and make publication idempotent; process-restart recovery remains a separate required integration.
+
+
+- [x] Add a WAL-backed coordinator regression proving a committed operation remains terminal after registry close/reopen and duplicate execution does not call Stage or Publish again.
