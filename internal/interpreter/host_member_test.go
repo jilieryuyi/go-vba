@@ -3032,6 +3032,7 @@ type defaultMemberLValueHost struct {
 	setCommitted bool
 	setErr error
 	letCommitted bool
+	letNoCommit bool
 	letErr error
 }
 
@@ -3049,10 +3050,11 @@ func (o *defaultMemberLValueHost) LetDefaultWithArguments(arguments []runtime.Va
 func (o *defaultMemberLValueHost) LetDefaultWithArgumentsWithOutcome(arguments []runtime.Variant, value runtime.Variant) (bool, error) {
 	o.letCalls++
 	o.indices = append([]runtime.Variant(nil), arguments...)
-	if o.letCommitted {
+	committed := !o.letNoCommit
+	if committed {
 		o.value = value.Clone()
 	}
-	return o.letCommitted, o.letErr
+	return committed, o.letErr
 }
 func (o *defaultMemberLValueHost) SetDefaultWithArguments(arguments []runtime.Variant, value runtime.Variant) error {
 	_, err := o.SetDefaultWithArgumentsWithOutcome(arguments, value)
@@ -3107,7 +3109,7 @@ func TestParsedHostDefaultMemberPropertyLetPreservesCommittedError(t *testing.T)
 }
 
 func TestParsedHostDefaultMemberPropertyLetRejectsUncommittedNoError(t *testing.T) {
-	host := &defaultMemberLValueHost{value: runtime.Long(1), letCommitted: false}
+	host := &defaultMemberLValueHost{value: runtime.Long(1), letNoCommit: true}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
 		t.Fatal(err)
