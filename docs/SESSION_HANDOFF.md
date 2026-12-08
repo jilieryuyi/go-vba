@@ -2254,3 +2254,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - CI run `48110981168` showed both jobs fail in ~2 seconds with no steps and runner ID 0; logs were unavailable. Failed jobs were re-run. Do not treat the initial failure as a code regression without the retry result.
 
 - Follow-up runtime test commit `60df0cb6b78038c1bb31befe109b2bab98576628` covers optional validator rejection before any writes and panic containment. The optional capability preserves legacy adapters.
+
+- Added `TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesTypedAssignmentFailure` in commit `9056d1a8338197921d0fb99634b93ed227bbc0f1`: two real Long cells receive Variant ByRef outputs; a later nonnumeric BSTR fails the normal typed assignment path, and reverse compensation restores both original values.
