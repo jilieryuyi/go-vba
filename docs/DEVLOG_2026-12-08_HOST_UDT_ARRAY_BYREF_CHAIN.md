@@ -99,3 +99,12 @@ This protects the idempotency key boundary: a coordinator must not treat the sam
 Fixed a write-side cancellation gap in `ReconcileHostArgumentTransactionMutation`. When a durable `Applying` receipt already exists, the Host observation can block or outlive the caller's cancellation. The executor now rechecks `ctx.Err()` immediately after the observation and before any subsequent receipt publication or `ApplyMutation` call. Cancellation leaves the durable receipt in `Applying`; a later recovery attempt must re-observe Host state before deciding whether to retry.
 
 Added `TestMutationExecutorDoesNotApplyWhenContextIsCancelledDuringObservation`, which cancels the context from inside `ObserveMutation` and verifies that no Host write is attempted and the durable receipt remains recoverable.
+
+
+## Receipt-publication race cancellation recheck
+
+A second cancellation boundary existed in the initial-receipt race path. If a worker lost the first `Applying` receipt publication race, it reloaded the winning receipt and performed a fresh Host observation. That second observation could also outlive cancellation. Added the same cancellation guard after this re-observation and before any conditional Host apply.
+
+Added `TestMutationExecutorDoesNotApplyWhenCancelledDuringReceiptRaceReobservation`. The test store simulates another process winning the initial durable receipt publication; the adapter cancels the context during the required second observation. The executor must return `context.Canceled`, issue no Host apply, and leave the durable receipt in `Applying`.
+
+The cross-process write-safety boundary remains the adapter's conditional `ApplyMutation` contract: the Host itself must atomically compare ExpectedBefore/ExpectedAfter and make the mutation idempotent. Receipt publication alone is not a distributed lock and does not serialize external Host side effects.
