@@ -38,13 +38,15 @@ Date: 2026-12-09
 - [x] Add single-module regression coverage for a successful Release that hands off cleanup work.
 - [x] Add single-module coverage for failed Release plus callback handoff.
 - [x] Add callback-handoff tests for Enumerator -> Host lease and Transaction -> Enumerator phase back-edges.
-- [ ] Add callback-handoff tests for procedure frames, Variant values, and l-values.
+- [x] Add callback-handoff test for procedure Frame -> Host lease.
+- [ ] Add callback-handoff tests for Variant values and l-values.
 - [ ] Add context-level Static and module-variable callback handoff tests.
 - [ ] Run focused/full/race/vet/gofmt and Windows Automation validation.
 
 ## P10-18 — explicit cleanup dependency tokens
 
 - [x] Inventory queue execution order and identify later-phase callbacks that can enqueue earlier-phase obligations.
+- [x] Enforce per-phase barriers after Clone, Variant, Frame, and LValue cleanup batches.
 - [ ] Define explicit ownership/dependency tokens where a callback can outlive its source Environment.
 - [ ] Replace conservative global phase barriers with precise dependency-aware scheduling where safe.
 - [ ] Add invariant tests proving no dependent owner is released while a token remains outstanding.
