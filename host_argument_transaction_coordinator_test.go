@@ -368,6 +368,8 @@ func TestOperationCoordinatorCrashAfterCommitDecision(t *testing.T) {
 		t.Fatalf("crash helper error = %v, want process exit 73", runErr)
 	}
 
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, "test harness observed child process exit 73"); err != nil { t.Fatal(err) }
+
 	// A fresh process view must observe the durable decision even though the
 	// publisher never returned and the process never ran deferred cleanup.
 	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
