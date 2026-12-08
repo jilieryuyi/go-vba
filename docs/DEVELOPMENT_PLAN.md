@@ -1,3 +1,14 @@
+## 2026-12-08 — Host array transaction alias regressions
+
+- [x] Execute ReDim duplicate-target regression through ordinary Host member l-values.
+- [x] Execute Erase duplicate-target regression through ordinary Host member l-values.
+- [x] Execute ReDim duplicate-target regression through indexed Host property l-values.
+- [x] Execute Erase duplicate-target regression through indexed Host property l-values.
+- [ ] Execute focused and full suites on an available Go runner.
+- [ ] Continue transaction rollback and cleanup-error aggregation audit.
+
+---
+
 ## 2026-12-08 — Explicit Host object identity
 
 - [x] Define optional stable object identity for non-comparable Host objects.
