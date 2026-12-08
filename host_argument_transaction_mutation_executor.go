@@ -109,7 +109,7 @@ func ReconcileHostArgumentTransactionMutation(
 	}
 	if observedAfter == *mutation.ExpectedAfter {
 		applied, persistErr := persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptApplied, observedAfter)
-		return applied, errors.Join(applyErrIfOutcomeUnknown(applyErr), persistErr)
+		return applied, persistErr
 	}
 	if observedAfter != *mutation.ExpectedBefore {
 		conflicted, persistErr := persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptConflictState, observedAfter)
@@ -194,14 +194,3 @@ func callHostArgumentTransactionMutationApply(
 	return adapter.ApplyMutation(ctx, request, mutation)
 }
 
-func applyErrIfOutcomeUnknown(err error) error {
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, ErrHostArgumentCommitOutcomeUnknown) {
-		return err
-	}
-	// A post-Apply observation proving ExpectedAfter resolves even a generic
-	// adapter error; callers should not be told the mutation remains uncertain.
-	return nil
-}
