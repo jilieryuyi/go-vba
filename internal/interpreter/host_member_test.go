@@ -3610,6 +3610,68 @@ func TestHostDefaultMemberUDTByRefReferencesSurviveProcedureForwarding(t *testin
 
 // UDT scalar fields and UDT array-field elements must remain live ByRef
 // locations when forwarded through a Host default-member invocation.
+type replacingParentDefaultMemberHost struct {
+	defaultMemberLValueHost
+	context *EvaluationContext
+	replacementName string
+}
+
+func (o *replacingParentDefaultMemberHost) InvokeDefaultWithArgumentReferences(arguments []runtime.NamedArgument) (runtime.Variant, error) {
+	o.getCalls++
+	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	if len(arguments) != 1 || arguments[0].Reference == nil {
+		return runtime.Variant{}, fmt.Errorf("expected one live ByRef argument")
+	}
+	// Replace the nested UDT value after the l-value has been captured but
+	// before the Host writes through the borrowed reference.
+	if err := o.context.Execute(parseStatementsForContext("root.Child = " + o.replacementName)); err != nil {
+		return runtime.Variant{}, fmt.Errorf("replace parent UDT field: %w", err)
+	}
+	if err := arguments[0].Reference.Write(runtime.Long(101)); err != nil {
+		return runtime.Variant{}, err
+	}
+	return o.value.Clone(), nil
+}
+
+// A nested UDT field reference represents a storage path, not a snapshot of
+// the child UDT value present when the ByRef argument was captured.
+func TestHostDefaultMemberNestedUDTByRefTracksParentFieldReplacement(t *testing.T) {
+	host := &replacingParentDefaultMemberHost{
+		defaultMemberLValueHost: defaultMemberLValueHost{value: runtime.Long(98)},
+		replacementName: "replacement",
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	host.context = ctx
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("root", runtime.UserDefinedValue("Root", map[string]runtime.Variant{
+		"Child": runtime.UserDefinedValue("Child", map[string]runtime.Variant{"Count": runtime.Long(1)}),
+	})); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("replacement", runtime.UserDefinedValue("Child", map[string]runtime.Variant{
+		"Count": runtime.Long(100),
+	})); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("result = obj(root.Child.Count)")); err != nil {
+		t.Fatalf("invoke Host after replacing nested UDT parent: %v", err)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("Host did not receive nested UDT ByRef reference: %#v", host.namedIndices)
+	}
+	current, err := ctx.Evaluate(parseExpressionForContext("root.Child.Count"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := current.Int64(); valueErr != nil || got != 101 {
+		t.Fatalf("replacement parent field after Host write = %v (%v), want 101", current, valueErr)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := result.Int64(); valueErr != nil || got != 98 {
+		t.Fatalf("Host result after parent replacement = %v (%v), want 98", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
+
+
 func TestHostDefaultMemberInvocationForwardsUDTFieldAndArrayElementByRefReferences(t *testing.T) {
 	host := &defaultMemberLValueHost{value: runtime.Long(94)}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
