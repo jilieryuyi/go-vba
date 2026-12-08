@@ -18520,3 +18520,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - `TestRegisterExternalTypeLibraryAllowsIntrinsicAliasTarget` confirms a user-defined Alias targeting intrinsic Automation type `Long` is accepted and its declaration is retained.
 - Commit: `26fbee99`.
 - No push workflow run was returned for this commit at lookup time; focused/full test execution remains unverified.
+
+
+## 2026-12-09 continuation — Qualified interface inheritance
+
+- Updated `typelib.Library.Validate` so `BaseTypeLibrary` is accepted for Alias, Interface, and Dispatch declarations; CoClass and other kinds remain invalid. The target library must be declared in `Library.References`.
+- Existing registration resolution already resolves Interface/Dispatch base references to canonical identities. The existing identity-based inheritance graph validation now also covers cross-library edges and detects cycles before publication.
+- Added `internal/interpreter/external_cross_library_interface_inheritance_test.go`: one test checks successful canonical base identity resolution; another checks a two-library inheritance cycle is rejected without leaking registered definitions or base edges.
+- Added `internal/interpreter/external_interface_inheritance_cycle_test.go` in the preceding step for same-library cycle atomicity.
+- Commits: model validation `a150269a`; cross-library tests `f8f13d22`; local cycle test `3e09f143`.
+- CI: no push workflow run was returned for the latest test commit at lookup time; tests remain unverified.
