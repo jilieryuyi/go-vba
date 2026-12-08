@@ -882,7 +882,10 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 	// Complete the global revision preflight before publishing any value.
 	for _, item := range staged {
 		if !item.binding.hasVersion { continue }
-		domain := domainsByIdentity[item.binding.Reference.(DispatchReferenceWriteBatchProvider).DispatchReferenceWriteBatchIdentity()]
+		provider := item.binding.Reference.(DispatchReferenceWriteBatchProvider)
+		identity, identityErr := dispatchReferenceWriteBatchIdentity(provider)
+		if identityErr != nil { failure = identityErr; break }
+		domain := domainsByIdentity[identity]
 		current, err := dispatchReferenceWriteBatchVersion(domain.lease, item.binding.Reference)
 		if err != nil || current != item.binding.initialVersion {
 			if err == nil { err = fmt.Errorf("revision %d, expected %d", current, item.binding.initialVersion) }
@@ -893,7 +896,9 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 	written := make([]automationDispatchStagedWrite, 0, len(staged))
 	if failure == nil {
 		for _, item := range staged {
-			domain := domainsByIdentity[item.binding.Reference.(DispatchReferenceWriteBatchProvider).DispatchReferenceWriteBatchIdentity()]
+			identity, identityErr := dispatchReferenceWriteBatchIdentity(item.binding.Reference.(DispatchReferenceWriteBatchProvider))
+			if identityErr != nil { failure = identityErr; break }
+			domain := domainsByIdentity[identity]
 			written = append(written, item)
 			if err := writeDispatchReferenceBatchLease(domain.lease, item.binding.Reference, item.value); err != nil {
 				failure = fmt.Errorf("write back Automation ByRef argument %d: %w", item.binding.ArgumentIndex, err)
@@ -905,7 +910,13 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 		s.outcome = AutomationDispatchReferenceSetWriteBackFailed
 		for index := len(written)-1; index >= 0; index-- {
 			item := written[index]
-			domain := domainsByIdentity[item.binding.Reference.(DispatchReferenceWriteBatchProvider).DispatchReferenceWriteBatchIdentity()]
+			identity, identityErr := dispatchReferenceWriteBatchIdentity(item.binding.Reference.(DispatchReferenceWriteBatchProvider))
+			if identityErr != nil {
+				s.compensationPending = append(s.compensationPending, item.binding)
+				failure = errors.Join(failure, fmt.Errorf("resolve ByRef batch domain for compensation: %w", identityErr))
+				continue
+			}
+			domain := domainsByIdentity[identity]
 			if err := writeDispatchReferenceBatchLease(domain.lease, item.binding.Reference, item.binding.initial.Clone()); err != nil {
 				s.compensationPending = append(s.compensationPending, item.binding)
 				failure = errors.Join(failure, fmt.Errorf("restore Automation ByRef argument %d: %w", item.binding.ArgumentIndex, err))
