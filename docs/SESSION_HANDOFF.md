@@ -1,3 +1,15 @@
+## Latest continuation — Default-member ByRef index references (P10-3 first slice)
+
+- Runtime: optional `DefaultMemberInvokerWithArgumentReferences` capability; legacy interfaces preserved.
+- Interpreter: simple identifier index expressions capture the live caller cell once and carry its reference with positional or named arguments. This is used for ordinary default-member invocation and default-member getter LValues. Constants/compound expressions are not exposed as references.
+- Public adapter: forwards references to HostObject; if the Host returns updated argument values, the adapter writes them back. It first detects unchanged returned snapshots so direct writes through the reference are not reverted.
+- Tests: positional and named interpreter forwarding; public bridge direct-reference write and returned-value writeback.
+- Latest code commit: `d912b3966f6817c7a6128696885904b412a3832a`; documentation to follow.
+- Remaining P10-3: member/array/nested LValues, one-time evaluation and proxy alias identity; Let/Set setter-side ByRef; duplicate alias tests; typed validation and cleanup/failure behavior.
+- CI run #16447 failed both jobs; step arrays were empty and the logs artifact returned BlobNotFound. No tests are claimed to pass. Local Go execution and gofmt were not available.
+
+---
+
 ## P10-2 verification note
 
 - Latest docs commit: `4cae6a9d33e668251b97008b1fa59996d8568378`; latest code commit in this batch: `770807d54614fb12796ae1e254afe54234816fbb`.
