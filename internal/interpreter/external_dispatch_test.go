@@ -894,3 +894,48 @@ func TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsConstBeforeAny
 		t.Fatalf("write-back status = %+v, want still bound with no compensation required", status)
 	}
 }
+
+
+func TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesTypedAssignmentFailure(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("first", runtime.Long(1), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	if err := env.DeclareTyped("second", runtime.Long(2), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	defer func() { if err := env.Close(); err != nil { t.Errorf("close environment: %v", err) } }()
+	first, err := env.DispatchReference("first")
+	if err != nil { t.Fatal(err) }
+	second, err := env.DispatchReference("second")
+	if err != nil { t.Fatal(err) }
+	parameters := []typelib.Parameter{
+		{Name: "first", Type: "Variant", Direction: typelib.DirectionInOut, ByReference: true},
+		{Name: "second", Type: "Variant", Direction: typelib.DirectionInOut, ByReference: true},
+	}
+	member := typelib.Member{Name: "Update", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: parameters}
+	request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, []semantic.BoundExternalArgument{
+		{Parameter: parameters[0], Value: runtime.Long(1), Reference: first},
+		{Parameter: parameters[1], Value: runtime.Long(2), Reference: second},
+	})
+	if err != nil { t.Fatalf("build request: %v", err) }
+	set, err := runtime.BindAutomationDispatchReferences(request.Arguments, []runtime.AutomationVARTYPE{
+		runtime.AutomationVTVariant, runtime.AutomationVTVariant,
+	})
+	if err != nil { t.Fatalf("bind Automation references: %v", err) }
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(101)}); err != nil {
+		t.Fatalf("stage first result: %v", err)
+	}
+	if err := set.ByArgument[1].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTBSTR, Value: "not-a-number"}); err != nil {
+		t.Fatalf("stage invalid typed result: %v", err)
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("write-back unexpectedly accepted a nonnumeric String for a Long variable")
+	}
+	for name, want := range map[string]int64{"first": 1, "second": 2} {
+		value, err := env.Get(name)
+		if err != nil { t.Fatalf("read %s after compensation: %v", name, err) }
+		if got, _ := value.Int64(); got != want {
+			t.Errorf("%s after compensation = %d, want original value %d", name, got, want)
+		}
+	}
+	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetWriteBackFailed || !status.CompensationComplete || status.PendingCompensations != 0 {
+		t.Fatalf("write-back status = %+v, want failed with complete compensation", status)
+	}
+}
