@@ -1,3 +1,13 @@
+## Latest continuation — Optional ByRef nested error unwind
+
+- Added `internal/interpreter/procedure_optional_byref_nested_error_test.go` (commit `82817b3a7bc2c7258b3e83276e40d1b4527b6dfb`).
+- A leaf procedure mutates a forwarded Optional Variant ByRef value then raises. Omitted default storage remains local; an explicitly supplied caller variable receives the mutation (30 → 31). Caller Resume Next, Err metadata, and frame restoration are checked.
+- Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_NESTED_ERROR.md`.
+- Not compiled/run; Actions jobs have no steps/logs.
+- Next: extend the error-unwind/storage-boundary matrix to Property Get/Let/Set, then test nested errors with an active intermediate handler.
+
+---
+
 ## Latest continuation — partial side effects before later default failure
 
 - Added `internal/interpreter/procedure_optional_default_partial_failure_test.go` (commit `a748256c13987b25bea191801dc6b34bcf3e9990`).
