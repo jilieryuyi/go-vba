@@ -2270,3 +2270,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added repair-and-retry coverage: after a nonnumeric BSTR is rejected for typed Long destinations, the test repairs the staged Automation cell and successfully retries the same open binding set. Runtime validator tests now assert the exact staged Variant is supplied to the callback. Commits `098eb640b0091c3ad6669c5d032e558f0893890d` and `4e414812712ed303cf645280d984c54a61fa589f`.
 
 - Added `TestEnvironmentDispatchReferenceWritePreflightDoesNotInvokeProxyWriter` in commit `9041bcf76a705c40369aa7b34af1d87e6500ef56`: deterministic preflight does not invoke `variable.writeValue`; the actual reference write invokes it exactly once.
+
+- CI run `48113325805` for proxy side-effect test commit `9041bcf76a705c40369aa7b34af1d87e6500ef56` again failed both jobs without step summaries or retrievable logs. Test-message cleanup commit `856f0a1fcf6212dcbb9e09da3785cbbd5196681d` had no workflow run returned when checked.
