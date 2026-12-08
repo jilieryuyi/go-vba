@@ -99,3 +99,47 @@ func TestExternalPropertySetterIndexArgumentsRejectsParamArrayShapeDrift(t *test
 		t.Fatal("expected mismatched ParamArray shape to be rejected")
 	}
 }
+
+func TestExternalPropertySetterIndexArgumentsRejectsWrongAccessorKinds(t *testing.T) {
+	getter := externalAccessorForTest(typelib.InvokeMethod,
+		typelib.Parameter{Name: "row", Type: "I4"},
+	)
+	setter := externalAccessorForTest(typelib.InvokePropertyPut,
+		typelib.Parameter{Name: "rowKey", Type: "I4"},
+		typelib.Parameter{Name: "assignedValue", Type: "I4"},
+	)
+
+	if _, err := externalPropertySetterIndexArguments(getter, setter, nil); err == nil {
+		t.Fatal("expected non-Property-Get descriptor to be rejected")
+	}
+
+	getter = externalAccessorForTest(typelib.InvokePropertyGet,
+		typelib.Parameter{Name: "row", Type: "I4"},
+	)
+	setter = externalAccessorForTest(typelib.InvokeMethod,
+		typelib.Parameter{Name: "rowKey", Type: "I4"},
+		typelib.Parameter{Name: "assignedValue", Type: "I4"},
+	)
+	if _, err := externalPropertySetterIndexArguments(getter, setter, nil); err == nil {
+		t.Fatal("expected non-Property-Put descriptor to be rejected")
+	}
+}
+
+func TestExternalPropertySetterIndexArgumentsRejectsMismatchedDISPID(t *testing.T) {
+	getter := externalAccessorForTest(typelib.InvokePropertyGet,
+		typelib.Parameter{Name: "row", Type: "I4"},
+	)
+	getter.Member.HasDISPID = true
+	getter.Member.DISPID = 7
+
+	setter := externalAccessorForTest(typelib.InvokePropertyPut,
+		typelib.Parameter{Name: "rowKey", Type: "I4"},
+		typelib.Parameter{Name: "assignedValue", Type: "I4"},
+	)
+	setter.Member.HasDISPID = true
+	setter.Member.DISPID = 8
+
+	if _, err := externalPropertySetterIndexArguments(getter, setter, nil); err == nil {
+		t.Fatal("expected accessors with different DISPIDs to be rejected")
+	}
+}
