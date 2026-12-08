@@ -138,6 +138,28 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) versions(prefix string
 	return versions, nil
 }
 
+func (s *FileHostArgumentTransactionMutationReceiptStore) readJournal(prefix string, request HostArgumentTransactionOperationRequest, sequence uint64) (HostArgumentTransactionMutationReceipt, uint64, error) {
+	versions, err := s.versions(prefix)
+	if err != nil { return HostArgumentTransactionMutationReceipt{}, 0, err }
+	if len(versions) == 0 { return HostArgumentTransactionMutationReceipt{}, 0, ErrHostArgumentTransactionMutationReceiptNotFound }
+	var previous HostArgumentTransactionMutationReceipt
+	for i, version := range versions {
+		data, readErr := os.ReadFile(receiptJournalPath(prefix, version))
+		if readErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, fmt.Errorf("%w: read journal version %d: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, version, readErr) }
+		current, decodeErr := decodeHostArgumentTransactionMutationReceipt(data, request, sequence)
+		if decodeErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, decodeErr }
+		if i == 0 {
+			if current.State != HostArgumentTransactionMutationReceiptApplying {
+				return HostArgumentTransactionMutationReceipt{}, 0, fmt.Errorf("%w: first journal state must be Applying", ErrHostArgumentTransactionMutationReceiptCorrupt)
+			}
+		} else if transitionErr := validateHostArgumentTransactionReceiptTransition(previous, current); transitionErr != nil {
+			return HostArgumentTransactionMutationReceipt{}, 0, fmt.Errorf("%w: invalid journal transition: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, transitionErr)
+		}
+		previous = current
+	}
+	return previous, versions[len(versions)-1], nil
+}
+
 func (s *FileHostArgumentTransactionMutationReceiptStore) Load(ctx context.Context, request HostArgumentTransactionOperationRequest, sequence uint64) (HostArgumentTransactionMutationReceipt, error) {
 	if ctx == nil {
 		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
@@ -149,22 +171,10 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Load(ctx context.Conte
 	if err != nil {
 		return HostArgumentTransactionMutationReceipt{}, err
 	}
-	versions, err := s.versions(prefix)
-	if err != nil {
-		return HostArgumentTransactionMutationReceipt{}, err
-	}
-	if len(versions) == 0 {
-		return HostArgumentTransactionMutationReceipt{}, ErrHostArgumentTransactionMutationReceiptNotFound
-	}
-	path := receiptJournalPath(prefix, versions[len(versions)-1])
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("govba: read mutation receipt: %w", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return HostArgumentTransactionMutationReceipt{}, err
-	}
-	return decodeHostArgumentTransactionMutationReceipt(data, request, sequence)
+	receipt, _, err := s.readJournal(prefix, request, sequence)
+	if err != nil { return HostArgumentTransactionMutationReceipt{}, err }
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionMutationReceipt{}, err }
+	return receipt, nil
 }
 
 func validateHostArgumentTransactionReceiptTransition(current, next HostArgumentTransactionMutationReceipt) error {
@@ -205,31 +215,17 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 	if err != nil {
 		return err
 	}
-	versions, err := s.versions(prefix)
-	if err != nil {
-		return err
-	}
+	current, currentVersion, readErr := s.readJournal(prefix, request, receipt.Sequence)
 	var nextVersion uint64 = 1
-	if len(versions) > 0 {
-		currentVersion := versions[len(versions)-1]
-		currentData, readErr := os.ReadFile(receiptJournalPath(prefix, currentVersion))
-		if readErr != nil {
-			return fmt.Errorf("govba: read previous mutation receipt: %w", readErr)
-		}
-		current, decodeErr := decodeHostArgumentTransactionMutationReceipt(currentData, request, receipt.Sequence)
-		if decodeErr != nil {
-			return decodeErr
-		}
-		if err := validateHostArgumentTransactionReceiptTransition(current, receipt); err != nil {
-			return err
-		}
-		if sameHostArgumentTransactionMutationReceipt(current, receipt) {
-			return nil
-		}
+	if readErr == nil {
+		if err := validateHostArgumentTransactionReceiptTransition(current, receipt); err != nil { return err }
+		if sameHostArgumentTransactionMutationReceipt(current, receipt) { return nil }
 		nextVersion = currentVersion + 1
-	} else if receipt.State != HostArgumentTransactionMutationReceiptApplying {
-		return fmt.Errorf("%w: first receipt state must be Applying", ErrInvalidHostArgumentTransactionState)
-	}
+	} else if errors.Is(readErr, ErrHostArgumentTransactionMutationReceiptNotFound) {
+		if receipt.State != HostArgumentTransactionMutationReceiptApplying {
+			return fmt.Errorf("%w: first receipt state must be Applying", ErrInvalidHostArgumentTransactionState)
+		}
+	} else { return readErr }
 
 	if err := ctx.Err(); err != nil {
 		return err
