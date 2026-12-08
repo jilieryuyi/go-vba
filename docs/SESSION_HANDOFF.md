@@ -253,3 +253,13 @@
 - Commits: regression `cde1fcea63e6ecf23b1666d2729ec12dccb33c28`; implementation `1c9dc694cf4d1fd8311096dd4ca0a02bba8ca393`; panic-safe cleanup `95f6ee88cdfe6b74f6655aac8723139551858ebb`.
 - Validation remains unverified: Actions jobs continue to terminate with runner_id=0 and no execution steps/logs. No passing test claim is made.
 - Next: add coverage for failed temporary-hold release/retry and concurrent host event delivery during source replacement; then diagnose CI runner availability separately from code correctness.
+
+
+## Latest continuation — retryable WithEvents temporary source hold
+
+- Added `TestWithEventsTemporarySourceHoldReleaseFailureRemainsRetryable` in `internal/interpreter/with_events_temporary_hold_retry_test.go`.
+- The source raises an event from `Class_Terminate` and then fails termination. Detaching the sink must report the release failure, must not deliver the termination event to the detached sink, and must preserve the temporary source lease on the field variable for `Environment.Close` to retry.
+- The fixture also verifies the one-shot termination callback is not re-run during cleanup retry.
+- Commits: initial test `dfe7bff4e738a6373ef4b68083775a3ee1bfeab4`; fixture type correction `47d381bd6ae22fec74296ef03dc01463cf44992d`.
+- Validation is pending; remote GitHub editing does not execute Go tests. Check Actions for actual runner execution before reporting results.
+- Next: inspect current Actions runner failures and obtain job logs; then validate this focused test and the interpreter suite before adding further lifecycle cases.
