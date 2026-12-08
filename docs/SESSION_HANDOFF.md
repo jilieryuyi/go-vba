@@ -1,3 +1,12 @@
+## CI retry — forwarded ByRef Preserve regression
+
+- Initial workflow #15921 for test commit `805a1c45` failed both Go 1.23 jobs without job logs or step summaries (empty steps, null logs URLs).
+- The failed jobs were re-run using GitHub Actions. The retry is currently queued for both Go 1.23 and Windows native Automation jobs; no result is available yet.
+- Workflow #15922 for the devlog-only commit also failed with no diagnostic details.
+- Do not infer a source failure or claim validation until the retry produces runner steps/logs or a local Go toolchain can execute the tests.
+
+---
+
 ## Validation update — duplicate ByRef array destinations
 
 - Push workflow #15918 for devlog commit `937121e9` completed with failure in both Go 1.23 and Windows native Automation jobs.
