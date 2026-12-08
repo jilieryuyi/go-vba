@@ -30,10 +30,15 @@ func ReconcileHostArgumentTransactionMutations(
 		if i > 0 && mutation.Sequence <= mutations[i-1].Sequence {
 			return nil, fmt.Errorf("%w: mutation sequence must be strictly increasing", ErrHostArgumentTransactionPayloadInvalid)
 		}
+		dependencies := make(map[uint64]struct{}, len(mutation.DependsOn))
 		for _, dependency := range mutation.DependsOn {
 			if dependency >= mutation.Sequence {
 				return nil, fmt.Errorf("%w: dependency %d must precede mutation %d", ErrHostArgumentTransactionPayloadInvalid, dependency, mutation.Sequence)
 			}
+			if _, duplicate := dependencies[dependency]; duplicate {
+				return nil, fmt.Errorf("%w: duplicate dependency %d", ErrHostArgumentTransactionPayloadInvalid, dependency)
+			}
+			dependencies[dependency] = struct{}{}
 			if _, exists := known[dependency]; !exists {
 				return nil, fmt.Errorf("%w: dependency %d is absent from the preceding batch", ErrHostArgumentTransactionPayloadInvalid, dependency)
 			}
