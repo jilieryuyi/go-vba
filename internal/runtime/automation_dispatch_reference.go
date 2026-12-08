@@ -62,8 +62,12 @@ type DispatchReferenceWriteLease interface {
 }
 
 // DispatchReferenceWriteBatchProvider allows several references owned by one
-// storage domain to share a single exclusive write lease. The identity must be
-// comparable and equal for references whose writes share the same lock.
+// storage domain to share a single exclusive write lease. The identity must
+// be comparable and equal for references whose writes share the same lock.
+// BeginDispatchReferenceWriteBatch must clean up resources acquired before
+// panicking, because a panic cannot return a partially acquired lease. If
+// acquisition returns both a non-nil lease and an error, the runtime treats
+// that lease as acquired and calls Close exactly once during unwind.
 type DispatchReferenceWriteBatchProvider interface {
 	DispatchReferenceWriteBatchIdentity() any
 	BeginDispatchReferenceWriteBatch(references []DispatchReference) (DispatchReferenceWriteBatchLease, error)
@@ -79,7 +83,10 @@ type DispatchReferenceWriteBatchOrderProvider interface {
 }
 
 // DispatchReferenceWriteBatchLease pins one storage domain while validating
-// revisions and publishing multiple distinct caller locations.
+// revisions and publishing multiple distinct caller locations. Close is
+// invoked at most once by the runtime. If Close returns an error or panics,
+// the actual release state is adapter-defined and treated as unknown; adapters
+// must not rely on the runtime retrying Close.
 type DispatchReferenceWriteBatchLease interface {
 	DispatchReferenceVersion(reference DispatchReference) (uint64, error)
 	WriteDispatchReference(reference DispatchReference, value Variant) error
