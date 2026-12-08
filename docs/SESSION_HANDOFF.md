@@ -753,3 +753,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Workflow `47991792062` also failed after a documentation-only push.
 - GitHub returned no job steps and the job-log endpoint returned BlobNotFound, so the underlying failure diagnostics are unavailable. Do not guess the cause.
 - First task next session: retrieve/re-run actionable CI diagnostics or reproduce locally, then fix the actual failing command before adding more transaction features.
+
+
+---
+
+## Latest continuation — Prepared reservation crash boundary
+
+- Code commit: `9655f1c2f5078cc6d36d2acd3259d637dcc72aab`.
+- Added a subprocess crash test after durable Prepared reservation but before any VBA stage callback or staged payload.
+- Fresh-process recovery must preserve Prepared, reject commit-decision recovery, and prevent duplicate Execute from invoking Stage.
+- This is deliberately fail-closed: Prepared cannot be safely retried without authoritative evidence that no side effect occurred.
+- Next: add an explicit reconciliation/abandonment path for stale Prepared, then address cross-process WAL writer ownership. CI diagnostics remain unresolved; prior jobs ended before runner allocation (runner_id=0, no steps), so their failure is not evidence of a source test failure.
