@@ -179,3 +179,9 @@
 - Existing lower-level `TestCompleteNativeEXCEPINFOFailedDeferredFillRemainsCleanupOwned` already covers partial BSTR cleanup ownership; this new test crosses the full Invoke boundary rather than duplicating that unit test.
 - No tests were executed or claimed passing. Prior CI failures have no downloadable logs; verify the latest workflow before claiming validation.
 - Next: audit `clearNativeEXCEPINFO` and BSTR free error semantics, then exercise cleanup retry when SysFreeString cannot be resolved or the EXCEPINFO cleanup callback fails. Preserve the original Invoke failure while making cleanup debt retryable.
+
+## CI follow-up — deferred-fill failure integration
+
+- Workflow run `47959814281` completed with both Go 1.23 and Windows native Automation jobs marked failed; job summaries and downloadable logs were unavailable.
+- No validation pass is claimed. Treat this as an unresolved runner/diagnostic issue until actionable output is available.
+- Current next priority: recover CI diagnostics and run gofmt plus focused Windows and Linux tests before further COM lifecycle implementation.
