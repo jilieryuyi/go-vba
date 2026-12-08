@@ -1,3 +1,16 @@
+## 2026-12-08 continuation — Indexed and default Property Set outcome bridge
+
+- Added runtime optional contracts `NamedIndexedMemberSetWriterWithOutcome` and `DefaultMemberSetWriterWithOutcome`.
+- Added public optional Host capabilities `HostIndexedMemberSetOutcome` and `HostDefaultMemberSetOutcome`.
+- `govba.Object` now selects capability-composition wrappers for the exact ordinary/indexed/default outcome capability set. A HostObject only advertises capabilities it explicitly implements; legacy objects remain source-compatible.
+- The public bridge preserves named index arguments, positional default-member arguments, the committed flag, and the original error.
+- Added public adapter tests for indexed and default post-publication errors and for absence of unsupported capability advertisement.
+- Commits: runtime contracts `1f37a52eaebd06e252ca2116821c74e00dda99c3`; public bridge `88e1e789de2349a6bce99fecd1d002414b1ac27c`; tests `3de9e3d5e8a11e5b9f03e8e1339fcae0d32967c7`.
+- Important scope note: this round establishes the runtime/public adapter contracts and bridge tests. It does not yet claim that parsed named-indexed or default-member assignment execution paths consume these new interfaces.
+- CI remains unverified: the recent GitHub Actions jobs fail without runner steps or logs. No Go test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — Public outcome API compile fix
 
 - Added the missing standard-library `errors` import required by the newly exported `ErrHostMemberWriteOutcomeUnknown` sentinel.
