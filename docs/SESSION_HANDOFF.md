@@ -1771,3 +1771,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Important: receipt metadata can briefly carry an old epoch across handoff; the successor upgrades Applying and re-observes Host before deciding whether to apply. Host mutation atomic fencing remains mandatory.
 - Next: inspect all paths that treat Applied/Conflict receipts as terminal, ensuring stale metadata cannot bypass authoritative Host state or operation fencing; add crash/reopen tests for WAL + manifest + receipt reconstruction.
 - Formatting and Go tests are still unverified; do not claim test pass until a runner executes.
+
+- Latest Actions run 48087231931 for the handoff update failed both Windows native Automation and Go 1.23 test jobs before runner allocation (runner_id=0, steps=[]). This is infrastructure failure evidence only; source tests have not been executed.
