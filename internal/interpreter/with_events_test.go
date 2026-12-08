@@ -1039,17 +1039,15 @@ func TestWithEventsHandlerCanDetachItsOwnSourceReentrantly(t *testing.T) {
 }
 
 
-// A WithEvents handler may detach its own field while the source is dispatching
-// an event. The current callback must finish, and subsequent dispatches must
-// not invoke the detached handler or deadlock on subscription locks.
-func TestWithEventsHandlerCanDetachItselfDuringDispatch(t *testing.T) {
+// A WithEvents handler may replace its own source while an event from the
+// previous source is in flight. The active callback must finish, the old
+// subscription must be removed, and later events must route only to the new
+// source.
+func TestWithEventsHandlerCanReplaceItsSourceDuringDispatch(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("eventCount", runtime.Long(0)); err != nil {
-		t.Fatal(err)
-	}
 	longType := &ast.TypeReference{Name: "Long"}
 	sourceClass := &ast.Module{
-		Name: "SelfDetachEventSource",
+		Name: "ReentrantReplaceEventSource",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
@@ -1061,56 +1059,86 @@ func TestWithEventsHandlerCanDetachItselfDuringDispatch(t *testing.T) {
 		},
 	}
 	sinkClass := &ast.Module{
-		Name: "SelfDetachEventSink",
+		Name: "ReentrantReplaceEventSink",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "SelfDetachEventSource", IsObject: true}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "ReentrantReplaceEventSource", IsObject: true}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
 			&ast.ProcedureDeclaration{
 				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
 				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-				Body: parseStatementsForContext("eventCount = eventCount + 1\nSet source = Nothing"),
+				Body: parseStatementsForContext("lastValue = value\nSet source = replacementSource"),
 			},
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
-				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "SelfDetachEventSource", IsObject: true}, Passing: ast.ByVal}},
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "ReentrantReplaceEventSource", IsObject: true}, Passing: ast.ByVal}},
 				Body: parseStatementsForContext("Set source = item"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
 			},
 		},
 	}
 	if err := ctx.RegisterClassModules([]*ast.Module{sourceClass, sinkClass}); err != nil {
-		t.Fatal(err)
+		t.Fatalf("register re-entrant replacement fixtures: %v", err)
 	}
 	if err := ctx.Execute(parseStatementsForContext(`
-Dim source As SelfDetachEventSource
-Dim sink As SelfDetachEventSink
-Set source = New SelfDetachEventSource
-Set sink = New SelfDetachEventSink
-sink.Attach source
+Dim oldSource As ReentrantReplaceEventSource
+Dim replacementSource As ReentrantReplaceEventSource
+Dim sink As ReentrantReplaceEventSink
+Set oldSource = New ReentrantReplaceEventSource
+Set replacementSource = New ReentrantReplaceEventSource
+Set sink = New ReentrantReplaceEventSink
+sink.Attach oldSource
 `)); err != nil {
-		t.Fatal(err)
+		t.Fatalf("create and attach event objects: %v", err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("source.Fire 1")); err != nil {
-		t.Fatalf("first event dispatch with self-detach: %v", err)
+	oldValue, err := ctx.Evaluate(parseExpressionForContext("oldSource"))
+	if err != nil { t.Fatal(err) }
+	newValue, err := ctx.Evaluate(parseExpressionForContext("replacementSource"))
+	if err != nil { t.Fatal(err) }
+	oldObject, err := oldValue.Object()
+	if err != nil { t.Fatal(err) }
+	newObject, err := newValue.Object()
+	if err != nil { t.Fatal(err) }
+	oldInstance := oldObject.(*classInstance)
+	newInstance := newObject.(*classInstance)
+
+	if err := ctx.Execute(parseStatementsForContext("oldSource.Fire 41")); err != nil {
+		t.Fatalf("dispatch callback that replaces its own source: %v", err)
 	}
-	readCount := func() int64 {
+	readLast := func() int64 {
 		t.Helper()
-		value, err := ctx.Evaluate(parseExpressionForContext("eventCount"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		count, err := value.Int64()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return count
+		value, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+		if err != nil { t.Fatal(err) }
+		number, err := value.Int64()
+		if err != nil { t.Fatal(err) }
+		return number
 	}
-	if got := readCount(); got != 1 {
-		t.Fatalf("eventCount after self-detaching callback = %d, want 1", got)
+	if got := readLast(); got != 41 {
+		t.Fatalf("callback did not finish before replacement committed: LastValue=%d, want 41", got)
 	}
-	if err := ctx.Execute(parseStatementsForContext("source.Fire 2")); err != nil {
-		t.Fatalf("second event dispatch after self-detach: %v", err)
+	if got := len(oldInstance.listeners["changed"]); got != 0 {
+		t.Fatalf("old source subscriptions after re-entrant replacement = %d, want 0", got)
 	}
-	if got := readCount(); got != 1 {
-		t.Fatalf("detached handler invoked again: eventCount = %d, want 1", got)
+	if got := len(newInstance.listeners["changed"]); got != 1 {
+		t.Fatalf("replacement source subscriptions = %d, want 1", got)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("oldSource.Fire 99")); err != nil {
+		t.Fatalf("dispatch old source after replacement: %v", err)
+	}
+	if got := readLast(); got != 41 {
+		t.Fatalf("old source still reached sink after replacement: LastValue=%d, want 41", got)
+	}
+	if err := ctx.Execute(parseStatementsForContext("replacementSource.Fire 52")); err != nil {
+		t.Fatalf("dispatch replacement source: %v", err)
+	}
+	if got := readLast(); got != 52 {
+		t.Fatalf("replacement source did not reach sink: LastValue=%d, want 52", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
 	}
 }
