@@ -1206,6 +1206,8 @@ type batchDispatchReferenceDomain struct {
 	identity any
 	order uint64
 	acquireOrder *[]uint64
+	closeOrder *[]uint64
+	failAcquire bool
 	acquires int
 	closes int
 	versionReads int
@@ -1251,7 +1253,9 @@ func (r *batchDispatchReference) BeginDispatchReferenceWriteBatch(references []D
 			return nil, errors.New("reference belongs to another batch domain")
 		}
 	}
-	return &batchDispatchReferenceLease{domain: r.domain}, nil
+	lease := &batchDispatchReferenceLease{domain: r.domain}
+	if r.domain.failAcquire { return lease, errors.New("injected batch acquisition failure") }
+	return lease, nil
 }
 
 type batchDispatchReferenceLease struct {
@@ -1275,6 +1279,7 @@ func (l *batchDispatchReferenceLease) WriteDispatchReference(reference DispatchR
 }
 func (l *batchDispatchReferenceLease) Close() error {
 	l.domain.closes++
+	if l.domain.closeOrder != nil { *l.domain.closeOrder = append(*l.domain.closeOrder, l.domain.order) }
 	return nil
 }
 
@@ -1354,4 +1359,28 @@ func TestAutomationDispatchReferenceSetCoordinatesMultipleBatchDomainsInStableOr
 	if late.writes != 1 || early.writes != 1 { t.Fatalf("domain writes = %d/%d, want 1/1", late.writes, early.writes) }
 	if got, _ := firstValue.Int64(); got != 11 { t.Fatalf("first value = %d, want 11", got) }
 	if got, _ := secondValue.Int64(); got != 22 { t.Fatalf("second value = %d, want 22", got) }
+}
+
+
+func TestAutomationDispatchReferenceSetReleasesPartiallyAcquiredDomainsInReverseOrder(t *testing.T) {
+	var acquired, closed []uint64
+	first := &batchDispatchReferenceDomain{identity: "first", order: 10, acquireOrder: &acquired, closeOrder: &closed}
+	second := &batchDispatchReferenceDomain{identity: "second", order: 20, acquireOrder: &acquired, closeOrder: &closed, failAcquire: true}
+	firstValue, secondValue := Long(1), Long(2)
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: &batchDispatchReference{domain:first, value:&firstValue}},
+			{Name: "second", ByReference: true, Reference: &batchDispatchReference{domain:second, value:&secondValue}},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{11, 22} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:value}); err != nil { t.Fatal(err) }
+	}
+	if err := set.WriteBack(); err == nil { t.Fatal("expected injected acquisition failure") }
+	if len(acquired) != 2 || acquired[0] != 10 || acquired[1] != 20 { t.Fatalf("acquisition order = %v", acquired) }
+	if len(closed) != 2 || closed[0] != 20 || closed[1] != 10 { t.Fatalf("release order = %v, want [20 10]", closed) }
+	if first.writes != 0 || second.writes != 0 { t.Fatalf("writes occurred before all leases acquired: %d/%d", first.writes, second.writes) }
+	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first value changed: %d", got) }
 }
