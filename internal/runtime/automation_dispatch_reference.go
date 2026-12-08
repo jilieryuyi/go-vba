@@ -315,8 +315,70 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	// under a single lease. This prevents other dispatch operations in that
 	// domain from interleaving between argument writes.
 	if len(staged) > 1 {
-		if handled, batchErr := s.writeBackBatch(staged); handled {
-			return batchErr
+		firstProvider, supportsBatch := staged[0].binding.Reference.(DispatchReferenceWriteBatchProvider)
+		if supportsBatch {
+			groupIdentity := firstProvider.DispatchReferenceWriteBatchIdentity()
+			identityType := reflect.TypeOf(groupIdentity)
+			if groupIdentity != nil && identityType != nil && identityType.Comparable() {
+				batchProvidersMatch := true
+				references := make([]DispatchReference, len(staged))
+				for index, item := range staged {
+					references[index] = item.binding.Reference
+					provider, ok := item.binding.Reference.(DispatchReferenceWriteBatchProvider)
+					if !ok || provider.DispatchReferenceWriteBatchIdentity() != groupIdentity {
+						batchProvidersMatch = false
+						break
+					}
+				}
+				if batchProvidersMatch {
+					lease, acquireErr := firstProvider.BeginDispatchReferenceWriteBatch(references)
+					if acquireErr != nil {
+						if lease != nil {
+							return errors.Join(acquireErr, lease.Close())
+						}
+						return acquireErr
+					}
+					if lease == nil {
+						return errors.New("DispatchReferenceWriteBatchProvider returned a nil lease")
+					}
+					s.closed = true
+					var result error
+					written := make([]int, 0, len(staged))
+					for index, item := range staged {
+						binding := item.binding
+						if binding.hasVersion {
+							current, versionErr := lease.DispatchReferenceVersion(binding.Reference)
+							if versionErr != nil || current != binding.initialVersion {
+								if versionErr == nil {
+									versionErr = fmt.Errorf("revision %d, expected %d", current, binding.initialVersion)
+								}
+							result = fmt.Errorf("Automation ByRef argument %d changed before batch commit: %w", binding.ArgumentIndex, versionErr)
+							break
+							}
+						}
+						// Include the current destination before invoking Write: a
+						// callback may mutate it and then return an error.
+						written = append(written, index)
+						if writeErr := lease.WriteDispatchReference(binding.Reference, item.value); writeErr != nil {
+							result = fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, writeErr)
+							break
+						}
+					}
+					if result != nil {
+						s.outcome = AutomationDispatchReferenceSetWriteBackFailed
+						for i := len(written)-1; i >= 0; i-- {
+							item := staged[written[i]]
+							if restoreErr := lease.WriteDispatchReference(item.binding.Reference, item.binding.initial.Clone()); restoreErr != nil {
+								s.compensationPending = append(s.compensationPending, item.binding)
+								result = errors.Join(result, fmt.Errorf("restore Automation ByRef argument %d: %w", item.binding.ArgumentIndex, restoreErr))
+							}
+						}
+					} else {
+						s.outcome = AutomationDispatchReferenceSetWrittenBack
+					}
+					return errors.Join(result, lease.Close())
+				}
+			}
 		}
 	}
 
