@@ -197,7 +197,7 @@ func TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads(t *testing.
 }
 
 func TestPublicHostAdapterRejectsNamedGetterArgumentsWithoutCapability(t *testing.T) {
-	object := legacyPublicHostObject{testPublicHostObject: &testPublicHostObject{value: 7}}
+	object := legacyPublicHostObject{HostObject: &testPublicHostObject{value: 7}}
 	adapter := &publicHostAdapter{object: object}
 	_, _, err := adapter.ReadMemberWithNamedArguments("Value", []interpreter.HostCallArgument{{Value: Long(1).inner}})
 	if !errors.Is(err, ErrHostMemberNamedArgumentsUnsupported) {
@@ -205,7 +205,7 @@ func TestPublicHostAdapterRejectsNamedGetterArgumentsWithoutCapability(t *testin
 	}
 }
 
-type legacyPublicHostObject struct { *testPublicHostObject }
+type legacyPublicHostObject struct { HostObject }
 
 func TestPublicObjectFactoryBridgesHostObjectIntoVBA(t *testing.T) {
 	session := NewSession()
