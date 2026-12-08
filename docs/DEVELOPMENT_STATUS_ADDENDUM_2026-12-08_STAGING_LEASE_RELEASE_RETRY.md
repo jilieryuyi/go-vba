@@ -51,3 +51,14 @@ Additional commits:
 - `3d061bd2cd741c3fb1f8d327288b025ce62b6dc3` — add WAL reopen recovery regression.
 
 This change does not relax the fail-closed cross-process policy: an unverified crash-left marker still requires explicit operator verification and stale-marker cleanup. Platform CI and race validation remain pending.
+
+## Durability follow-up — retry directory synchronization
+
+A further review found that a retry could observe an already-absent marker after a prior unlink succeeded but its directory sync failed. Both staging and WAL lease cleanup now sync the containing directory even when the marker is already absent. This prevents the retry path from treating an unconfirmed directory-entry deletion as durable.
+
+- [x] Retry parent-directory synchronization for an already-absent staging marker.
+- [x] Retry parent-directory synchronization for an already-absent WAL marker.
+
+Commits:
+- `b41f06508b50d0390ddb565ce1cf4c1d69e9da95`
+- `6d3808cdb810703c80783eec112d37dca7727eb2`
