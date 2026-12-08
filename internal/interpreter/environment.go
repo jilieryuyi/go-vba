@@ -303,6 +303,12 @@ func (v *variable) replaceOwnedValue(value runtime.Variant) error {
 	return nil
 }
 
+// hasPendingCleanupObligations reports cleanup work appended by reentrant
+// Host callbacks after a retry batch was detached.
+func (v *variable) hasPendingCleanupObligations() bool {
+	return v != nil && (len(v.pendingCloneCleanup) > 0 || len(v.pendingObjectCleanup) > 0)
+}
+
 func (v *variable) retainPendingCloneCleanup(err error) {
 	if v == nil || err == nil { return }
 	var pending *runtime.PendingObjectReferenceCleanup
@@ -726,6 +732,14 @@ func (e *Environment) Close() error {
 		}
 		if err := cell.retryObjectCleanup(); err != nil {
 			result = errors.Join(result, fmt.Errorf("retry variable %s cleanup: %w", cell.name, err))
+		}
+	}
+	// retryObjectCleanup detaches its batches so Release callbacks can append
+	// fresh work. Even when the detached batch succeeds, that fresh work must
+	// keep this Environment and its parent scopes alive for another Close.
+	for _, cell := range cells {
+		if cell.hasPendingCleanupObligations() {
+			result = errors.Join(result, fmt.Errorf("%w: variable %s", ErrEnvironmentCleanupPending, cell.name))
 		}
 	}
 	// Retry failed clone-transaction rollback handles owned by this scope.
