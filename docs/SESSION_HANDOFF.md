@@ -2822,3 +2822,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commits: `215c9891` and fixture cleanup `5dcbacda`.
 - Workflow run `48166875493` for `215c9891` reports both Go 1.23 jobs failed but exposes no steps/logs (`steps=null`, `logs_url=null`). This does not establish a source-level failure or a pass. The final fixture cleanup commit has not yet been validated by a usable run.
 - Next: extend the dependency matrix to context-level Static scopes and callback reentrancy that registers fresh cleanup work during Static reset; then cover each detached cleanup queue's retry ordering with focused tests.
+
+
+### P10-14 follow-up — context-level Static dependency
+
+- Added `TestEvaluationContextRetainsProjectParentWhileContextStaticCleanupFails` for standalone procedure Static storage held in `EvaluationContext.staticLocals`.
+- Injects a one-shot Release failure and verifies the project environment remains usable and its owned reference is retained until a later `Close` retries the Static child successfully.
+- Test commit: `35f0696c3ce582cbfc6c981bb4cb94779fabc095`.
+- CI validation is pending; retain the existing rule that a failure conclusion without job steps/logs is inconclusive.
