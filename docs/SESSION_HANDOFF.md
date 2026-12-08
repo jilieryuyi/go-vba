@@ -1831,3 +1831,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Devlog: `docs/DEVLOG_2026-12-08_ALIASED_INDEXED_PROPERTY_BYREF.md`.
 - Test commit: `7d43070e311aa852aff6e37353074c05c2b69d05`; devlog commit: `87bd482ff05dde78a3fb71db2f766259754f7e2e`.
 - Validation is pending; do not claim test success until a Go runner executes the focused and broader suites.
+
+
+## CI refresh — aliased indexed Property ByRef regression (2026-12-08)
+
+- Actions run #16841 (ID `48089662962`) for test commit `7d43070e311aa852aff6e37353074c05c2b69d05` completed with both Go 1.23 and Windows native Automation jobs failed.
+- GitHub returned no step summaries (`steps=null`) and downloading both job logs returned BlobNotFound/404. This is insufficient to diagnose a source failure or establish that tests ran.
+- No gofmt, compilation, focused/full tests, race, vet, or Windows Automation pass is established. The next batch should prioritize obtaining an executable local/remote validation path rather than layering more unexecuted regressions.
