@@ -6801,3 +6801,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert each intermediate getter is evaluated exactly once.
 - [x] Assert one PropertyPutRef request and assigned object identity preservation.
 - [ ] Execute focused and full Go test suites on a functioning runner.
+
+
+## 2026-12-08 — nested external receiver failure boundary
+
+- [x] Add a parsed VBA regression where an intermediate nested Host member getter fails while resolving an external indexed Property Set target.
+- [x] Verify each receiver getter is evaluated exactly once before the original error is propagated.
+- [x] Verify a failed receiver resolution never reaches the external PropertyPutRef dispatcher.
+- [ ] Add nested external receiver ByRef alias identity coverage for member and array-element l-values.
+- [ ] Execute focused interpreter tests and the full Go 1.23 Linux/Windows suites on runners with actual steps and logs.
