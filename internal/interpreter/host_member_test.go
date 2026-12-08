@@ -3563,3 +3563,39 @@ func TestHostDefaultMemberInvocationKeepsClassMethodCallAsValue(t *testing.T) {
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
 }
+
+
+func TestHostDefaultMemberInvocationKeepsReadOnlyClassPropertyAsValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceModule := &ast.Module{
+		Name: "ReadOnlyIndexedPropertySource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType, Body: parseStatementsForContext("Item = index + 3"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceModule); err != nil { t.Fatalf("register read-only property class: %v", err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New ReadOnlyIndexedPropertySource"))
+	if err != nil { t.Fatalf("create read-only property object: %v", err) }
+	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
+	host := &defaultMemberLValueHost{value: runtime.Long(96)}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("result = obj(source.Item(2))")); err != nil {
+		t.Fatalf("pass read-only Property Get result to default member: %v", err)
+	}
+	if len(host.namedIndices) != 1 { t.Fatalf("Host received %d arguments, want 1", len(host.namedIndices)) }
+	if host.namedIndices[0].Reference != nil {
+		t.Fatal("read-only Property Get was incorrectly exposed as writable ByRef storage")
+	}
+	if got, valueErr := host.namedIndices[0].Value.Int64(); valueErr != nil || got != 5 {
+		t.Fatalf("read-only Property Get argument = %v (%v), want 5", host.namedIndices[0].Value, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
