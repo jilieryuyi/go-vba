@@ -47,8 +47,16 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 	hostArgumentTransactionStagingWriterLeases.Lock()
 	defer hostArgumentTransactionStagingWriterLeases.Unlock()
 	if entry := hostArgumentTransactionStagingWriterLeases.byRoot[root]; entry != nil {
-		entry.refs++
-		return entry.lease, nil
+		if entry.refs > 0 {
+			entry.refs++
+			return entry.lease, nil
+		}
+		// A previous final release failed after its caller lost the stack
+		// reference. Finish that cleanup before creating a replacement lease.
+		if err := removeHostArgumentTransactionStagingWriterMarkerLocked(entry.lease); err != nil {
+			return nil, err
+		}
+		delete(hostArgumentTransactionStagingWriterLeases.byRoot, root)
 	}
 
 	token := make([]byte, 16)
@@ -98,6 +106,26 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 	return lease, nil
 }
 
+func removeHostArgumentTransactionStagingWriterMarkerLocked(l *hostArgumentTransactionStagingWriterLease) error {
+	current, err := os.ReadFile(l.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("govba: read staging writer marker before release: %w", err)
+	}
+	if !bytes.Equal(current, l.data) {
+		return fmt.Errorf("govba: staging writer marker changed; refusing to remove %s", l.path)
+	}
+	if err := os.Remove(l.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("govba: remove staging writer marker: %w", err)
+	}
+	if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
+		return fmt.Errorf("govba: persist staging writer marker removal: %w", err)
+	}
+	return nil
+}
+
 func (l *hostArgumentTransactionStagingWriterLease) release() error {
 	if l == nil {
 		return nil
@@ -112,25 +140,12 @@ func (l *hostArgumentTransactionStagingWriterLease) release() error {
 		entry.refs--
 		return nil
 	}
-	// Keep the final reference in the process registry until the marker has
-	// been removed and its directory entry is durable. If cleanup fails, the
-	// caller can retry release without losing the only handle to that work.
-	current, err := os.ReadFile(l.path)
-	if errors.Is(err, os.ErrNotExist) {
-		delete(hostArgumentTransactionStagingWriterLeases.byRoot, l.root)
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("govba: read staging writer marker before release: %w", err)
-	}
-	if !bytes.Equal(current, l.data) {
-		return fmt.Errorf("govba: staging writer marker changed; refusing to remove %s", l.path)
-	}
-	if err := os.Remove(l.path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("govba: remove staging writer marker: %w", err)
-	}
-	if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
-		return fmt.Errorf("govba: persist staging writer marker removal: %w", err)
+	// A failed final cleanup leaves a zero-reference entry. The same handle
+	// can retry release, and a later acquire will finish cleanup before
+	// publishing a replacement marker.
+	entry.refs = 0
+	if err := removeHostArgumentTransactionStagingWriterMarkerLocked(l); err != nil {
+		return err
 	}
 	delete(hostArgumentTransactionStagingWriterLeases.byRoot, l.root)
 	return nil
