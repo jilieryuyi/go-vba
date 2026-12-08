@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — Environment → external dispatch → Automation ByRef write-back
+
+- Added `environment_automation_byref_integration_test.go` to connect an Environment-owned typed VBA variable through `Environment.DispatchReference`, semantic external argument binding, `BuildExternalDispatchRequest`, Automation reference-cell binding, and final write-back.
+- The success case verifies that an Automation result updates the original declared Long variable rather than a detached copy.
+- The preflight case places a writable variable before a Const variable and verifies that the complete destination set is validated before any caller storage is published; the first variable must remain unchanged when the later Const destination rejects the write.
+- Test commit: `20e26a1`.
+- This exercises the in-process storage/write-back bridge only. It does not invoke a native COM server and does not establish Windows COM pointer marshaling correctness.
+- Go test execution remains unverified: recent Actions jobs returned no step details, and the associated log artifact endpoint returned BlobNotFound. Do not report this test or the full suite as passing until a runner provides test output.
+
+---
+
 ## 2026-12-09 continuation — Shared Host object across Class owners
 
 - Added `TestMultipleClassInstancesReleaseIndependentLeasesForSharedHostObject`.
