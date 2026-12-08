@@ -17078,3 +17078,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `host_argument_transaction_staging_writer_lease_test.go`: an independent child process holds the lease while the parent attempts Save; another child exits without cleanup to verify stale-marker refusal and explicit recovery.
 - Main implementation commits: `31adc40`, `e983878`, `2c8fc68`, `b595809`.
 - Tests are committed but remain unverified because the GitHub Actions jobs continue to terminate before runner allocation (`runner_id=0`, zero steps).
+
+
+- Added `host_argument_transaction_staging_cross_store_crash_test.go`: a child process exits immediately after the staging payload is durably saved but before the coordinator records CommitDecided. The parent verifies Prepared remains non-committable, the payload is durable, and recovery does not publish it.
