@@ -18501,3 +18501,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestExternalPropertyInterfaceIdentityUsesRegisteredTypeNameIndex` to verify real registration populates the index and a multi-library Alias chain resolves through it.
 - Commits: index/resolver `e1211826`, `7d477d53`, compatibility fallback `2e39829e`, registration-path regression `2430035c`.
 - Validation pending: push workflow lookup returned no runs. No Go compile/test result is claimed.
+
+
+## 2026-12-09 continuation — Registration-time Alias graph validation
+
+- Added registration-time validation of the complete Alias graph across every Type Library in the current registration transaction.
+- Alias targets are resolved by library identity plus case-insensitive type name. Unqualified targets stay within the declaring library; explicitly qualified targets use the referenced library.
+- Registered Alias targets that are ambiguous are rejected. Cycles spanning multiple libraries are rejected before the registration commit phase, so no type definitions or name-index entries are published on failure.
+- Added `TestRegisterExternalTypeLibrariesRejectsCrossLibraryAliasCycleAtomically`, including a clean retry using the first library identity to prove the failed transaction did not reserve it.
+- Commits: implementation `f46c3c54`; regression `942cec7d`.
+- CI: push run #17629 (Go 1.23 and Windows native Automation jobs) concluded failure. GitHub returned empty step lists and the log download endpoint returned BlobNotFound, so the cause is unknown; no tests are claimed to pass.
