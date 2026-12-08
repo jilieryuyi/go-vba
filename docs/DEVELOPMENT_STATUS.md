@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Get/Set nested ByRef forwarding
+
+- Added Property Get nested forwarding coverage in `internal/interpreter/property_get_optional_byref_nested_forwarding_test.go`.
+- Added Property Set nested forwarding coverage in `internal/interpreter/property_set_optional_byref_nested_forwarding_test.go`.
+- Together with the prior Property Let test, all three accessor kinds now exercise omitted default local-storage behavior versus supplied caller-variable aliasing across a nested ByRef call.
+- Both tests also assert execution/call frame cleanup.
+- Commits: Get `ab94d7a8ca9484e01f3a59f198875d33b6b0f114`; Set `55f0f2934a73f6f81a5791811fa5c629004ce1f3`.
+- Validation remains unverified because Actions jobs expose no steps or logs.
+
+---
+
 ## 2026-12-08 continuation — nested ByRef forwarding from Optional defaults
 
 - Added `internal/interpreter/property_let_optional_byref_nested_forwarding_test.go`.
