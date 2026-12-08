@@ -57,3 +57,10 @@ During review, the multidimensional Host/UDT test's expected value was also corr
 Added `TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext`. It uses the same Automation indexed Property Get → UDT → nested scalar ByRef chain, but makes the matching Property Put return a structured Host error.
 
 The regression checks that the error number reaches VBA's `Err.Number`, `On Error Resume Next` continues to the next statement, the failed Put is not retried, the original stored UDT remains unchanged, and interpreter execution/call stacks are restored. The test is committed but not yet claimed as passing; actual runner execution is still required.
+
+
+## Multi-frame ByRef forwarding
+
+Extended `TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain` so the two independently captured nested UDT-field aliases are forwarded through two additional VBA procedures before reaching the mutating procedure. All three procedure signatures use ByRef parameters.
+
+The existing dispatch and storage assertions remain in place: two explicit receiver evaluations, two indexed Gets, two write-through Puts, and final value 6. This specifically exercises alias identity across nested procedure frames rather than only within a single call boundary. CI execution remains pending because the hosted runners have not started any job steps.
