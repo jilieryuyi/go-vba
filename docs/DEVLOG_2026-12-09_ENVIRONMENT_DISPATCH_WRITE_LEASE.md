@@ -56,3 +56,10 @@ No Go test, race, vet, or Windows native Automation pass is claimed until a runn
 - Added multi-variable success, stale-version preflight, and compensation retry coverage.
 - This does not claim atomicity across unrelated Environments or legacy Host references, nor general Environment thread safety.
 - Commits: runtime `d5acf66`, `ba15765`, `043cbe0`, `d30c77d`; interpreter `85487db`; tests `44ad485`, `c80b056`, `ac5f87e`, `830239b`.
+
+## Runtime-level batch lease race regression
+
+- Added a reusable Runtime test fixture implementing the optional shared-domain batch provider and lease contracts.
+- Covered successful one-lease publication and the critical race where a destination revision changes during lease acquisition, after the unlocked preflight. The second locked revision check must reject the entire batch before the first write.
+- Test commits: `d8f0dfb`, `d02d0bf`, `63cb6e7`.
+- CI jobs continue to fail with no reported steps; no compile/test pass is claimed.
