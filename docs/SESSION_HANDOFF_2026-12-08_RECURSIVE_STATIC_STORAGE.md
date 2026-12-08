@@ -10,6 +10,8 @@
 
 The tests use `EvaluationContext.Evaluate` to exercise the normal VBA call path.
 
+4. `TestStaticResetRejectedDuringProcedureExecution` covers both reset APIs from a builtin called inside the active procedure and confirms the Static cell remains usable for the next call.
+
 ## Validation
 
 Not executed. Check CI for allocated runners and actual test steps. Previous runs have failed before execution with `runner_id=0`.
