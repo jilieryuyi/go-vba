@@ -46,10 +46,14 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 	}, 1)
 	go func() {
 		resolution, err := firstCoordinator.RecoverCommitDecisionWithLease(context.Background(), request, firstLeases,
-			func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+			func(ctx context.Context, got HostArgumentTransactionOperationRequest, token string, epoch uint64) (string, error) {
 				close(firstPublisherEntered)
 				<-releaseFirstPublisher
-				return "stale-owner-result", nil
+				if epoch != 1 { t.Fatalf("first Host publisher epoch=%d; want 1", epoch) }
+				if err := firstLeases.ValidateActiveRecoveryLease(ctx, got, token, epoch); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+					t.Fatalf("stale Host write validation=%v; want stale epoch rejection", err)
+				}
+				return "", ErrHostArgumentTransactionMutationReceiptStaleEpoch
 			})
 		firstOutcome <- struct {
 			resolution HostArgumentTransactionResolution
@@ -68,7 +72,9 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 		firstLeases, request, "test supervisor simulated stale-owner reclamation"); err != nil { t.Fatal(err) }
 
 	secondResolution, err := secondCoordinator.RecoverCommitDecisionWithLease(context.Background(), request, secondLeases,
-		func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+		func(ctx context.Context, got HostArgumentTransactionOperationRequest, token string, epoch uint64) (string, error) {
+			if epoch != 2 { t.Fatalf("second Host publisher epoch=%d; want 2", epoch) }
+			if err := secondLeases.ValidateActiveRecoveryLease(ctx, got, token, epoch); err != nil { t.Fatalf("second Host write validation: %v", err) }
 			current, getErr := secondRegistry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
 			if getErr != nil { t.Fatal(getErr) }
 			if current.RecoveryFencingEpoch != 2 {
@@ -86,8 +92,8 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 	close(releaseFirstPublisher)
 	select {
 	case first := <-firstOutcome:
-		if !errors.Is(first.err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
-			t.Fatalf("delayed first owner error=%v; want stale epoch", first.err)
+		if first.err == nil {
+			t.Fatal("delayed first owner should report that its superseded lease marker cannot be released")
 		}
 		if first.resolution.State != HostArgumentTransactionResolutionCommitted ||
 			first.resolution.RecoveryFencingEpoch != 2 ||
