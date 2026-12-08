@@ -669,9 +669,11 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 	if !canRead || (!canLet && !canLetWithOutcome && !canSet && !canSetWithOutcome) {
 		return nil, fmt.Errorf("%w: member %s cannot be used ByRef", ErrUnsupportedMember, name)
 	}
+	identity := externalPropertyReferenceIdentity(object, nil, name, nil)
 	return &variable{
 		name: name,
-		referenceIdentity: externalPropertyReferenceIdentity(object, nil, name, nil),
+		referenceIdentity: identity,
+		sharedDispatchRevision: context.sharedProxyRevision(identity),
 		readValue: func() (runtime.Variant, error) {
 			return reader.ReadMember(name)
 		},
