@@ -35,12 +35,17 @@ const (
 	cleanupOwnerEnumerator = "context:enumerator"
 	cleanupOwnerTransaction = "context:transaction"
 	cleanupOwnerEnvironment = "context:environment"
+	cleanupOwnerProcedureFrame = "context:procedure-frame"
 )
 
 // trackCleanupObligation binds a retry callback to one stable dependency token.
 // The token is completed only after the callback succeeds; failures retain both
 // the callback and its original obligation for the next Close pass.
 func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) error {
+	return c.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment)
+}
+
+func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, owner string) error {
 	if environment == nil {
 		return nil
 	}
@@ -56,7 +61,7 @@ func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) er
 			c.cleanupDependencies = NewCleanupDependencyRegistry()
 		}
 		var err error
-		token, err = c.cleanupDependencies.Register(cleanupOwnerEnvironment)
+		token, err = c.cleanupDependencies.Register(owner)
 		if err != nil {
 			return fmt.Errorf("register Environment cleanup dependency: %w", err)
 		}
@@ -473,14 +478,15 @@ func (c *EvaluationContext) Close() error {
 		if frame == nil {
 			return nil
 		}
-		if err := closeProcedureActivation(frame); err != nil {
+		if err := c.closeTrackedEnvironmentAs(frame, cleanupOwnerProcedureFrame); err != nil {
 			return fmt.Errorf("retry procedure activation cleanup: %w", err)
 		}
 		return nil
 	})
 	c.pendingFrameCleanup = prependContextCleanupRetries(remainingFrames, c.pendingFrameCleanup)
 	result = errors.Join(result, cleanupErr)
-	if c.hasPendingCleanupBeforeLValue() {
+	if c.hasPendingCleanupBeforeLValue() ||
+		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame) > 0) {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
