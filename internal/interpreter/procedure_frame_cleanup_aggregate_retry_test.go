@@ -1,0 +1,90 @@
+package interpreter
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+var errActivationReleaseTransient = errors.New("activation Release failed")
+
+type activationAggregateCleanupState struct {
+	attempts  int
+	successes int
+	panicOnce bool
+}
+
+type activationAggregateCleanupObject struct {
+	state  *activationAggregateCleanupState
+	closed bool
+}
+
+func (o *activationAggregateCleanupObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.state.attempts++
+	if o.state.panicOnce {
+		o.state.panicOnce = false
+		panic(errActivationReleaseTransient)
+	}
+	if o.state.attempts == 1 {
+		return errActivationReleaseTransient
+	}
+	o.closed = true
+	o.state.successes++
+	return nil
+}
+
+func TestContextCloseAggregatesActivationCleanupFailuresAndRetriesBoth(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+
+	ordinaryState := &activationAggregateCleanupState{}
+	panicState := &activationAggregateCleanupState{panicOnce: true}
+
+	ordinaryFrame := NewEnvironment()
+	if err := ordinaryFrame.Declare("owned", runtime.ObjectValue(&activationAggregateCleanupObject{state: ordinaryState}), false); err != nil {
+		t.Fatalf("declare ordinary-failure object: %v", err)
+	}
+	panicFrame := NewEnvironment()
+	if err := panicFrame.Declare("owned", runtime.ObjectValue(&activationAggregateCleanupObject{state: panicState}), false); err != nil {
+		t.Fatalf("declare panic-failure object: %v", err)
+	}
+
+	// Cleanup proceeds across the complete detached activation batch. A
+	// failure in one frame must not suppress the independent frame's cleanup.
+	ctx.pendingFrameCleanup = []*Environment{ordinaryFrame, panicFrame}
+
+	err := ctx.Close()
+	if !errors.Is(err, errActivationReleaseTransient) {
+		t.Fatalf("first Close error = %v, want ordinary and panic cleanup causes discoverable", err)
+	}
+	var panicErr *InterpreterCallbackPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("first Close error = %T (%v), want aggregated InterpreterCallbackPanicError", err, err)
+	}
+	if ordinaryState.attempts != 1 || ordinaryState.successes != 0 {
+		t.Fatalf("ordinary cleanup attempts/successes = %d/%d, want 1/0", ordinaryState.attempts, ordinaryState.successes)
+	}
+	if panicState.attempts != 1 || panicState.successes != 0 {
+		t.Fatalf("panic cleanup attempts/successes = %d/%d, want 1/0", panicState.attempts, panicState.successes)
+	}
+	if len(ctx.pendingFrameCleanup) != 2 {
+		t.Fatalf("retained activations after partial cleanup = %d, want 2", len(ctx.pendingFrameCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry both retained activations: %v", err)
+	}
+	if len(ctx.pendingFrameCleanup) != 0 {
+		t.Fatalf("retained activations after successful retry = %d, want 0", len(ctx.pendingFrameCleanup))
+	}
+	if ordinaryState.attempts != 2 || ordinaryState.successes != 1 {
+		t.Fatalf("ordinary cleanup final attempts/successes = %d/%d, want 2/1", ordinaryState.attempts, ordinaryState.successes)
+	}
+	if panicState.attempts != 2 || panicState.successes != 1 {
+		t.Fatalf("panic cleanup final attempts/successes = %d/%d, want 2/1", panicState.attempts, panicState.successes)
+	}
+}
