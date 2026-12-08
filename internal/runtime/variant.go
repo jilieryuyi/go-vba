@@ -120,6 +120,16 @@ type HostMemberRevisionProvider interface {
 	HostMemberRevision(memberName string) (uint64, error)
 }
 
+
+ // HostMemberLocationRevisionProvider exposes the revision of a specific Host
+// member location, including indexed and default members. Arguments are already
+// evaluated VBA values in source order; Name is populated for named arguments.
+// Implementations must use VBA member-name semantics and advance the revision
+// for every mutation to that exact location, including out-of-band Host writes.
+type HostMemberLocationRevisionProvider interface {
+	HostMemberLocationRevision(memberName string, arguments []NamedArgument) (uint64, error)
+}
+
 // ObjectInterfaceProvider reports whether an object exposes a VBA Implements
 // contract. It is deliberately optional so existing host objects remain valid.
 type ObjectInterfaceProvider interface {
