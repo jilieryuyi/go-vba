@@ -23,6 +23,7 @@ func DiagnosePropertySignatures(module *ast.Module) []source.Diagnostic {
 	}
 	groups := make(map[string]*propertySignatureGroup)
 	var order []string
+	var diagnostics []source.Diagnostic
 	for _, declaration := range module.Declarations {
 		procedure, ok := declaration.(*ast.ProcedureDeclaration)
 		if !ok || procedure == nil || !isPropertyAccessor(procedure.Kind) {
@@ -40,15 +41,29 @@ func DiagnosePropertySignatures(module *ast.Module) []source.Diagnostic {
 		}
 		switch procedure.Kind {
 		case ast.PropertyGetProcedure:
-			group.get = procedure
+			if group.get != nil {
+				diagnostics = append(diagnostics, propertySignatureDiagnostic(
+					"SEM030", procedure, fmt.Sprintf("Property %s has more than one Get accessor", group.name)))
+			} else {
+				group.get = procedure
+			}
 		case ast.PropertyLetProcedure:
-			group.let = procedure
+			if group.let != nil {
+				diagnostics = append(diagnostics, propertySignatureDiagnostic(
+					"SEM030", procedure, fmt.Sprintf("Property %s has more than one Let accessor", group.name)))
+			} else {
+				group.let = procedure
+			}
 		case ast.PropertySetProcedure:
-			group.set = procedure
+			if group.set != nil {
+				diagnostics = append(diagnostics, propertySignatureDiagnostic(
+					"SEM030", procedure, fmt.Sprintf("Property %s has more than one Set accessor", group.name)))
+			} else {
+				group.set = procedure
+			}
 		}
 	}
 
-	var diagnostics []source.Diagnostic
 	for _, key := range order {
 		group := groups[key]
 		for _, setter := range []*ast.ProcedureDeclaration{group.let, group.set} {
