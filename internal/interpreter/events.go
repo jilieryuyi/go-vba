@@ -673,25 +673,36 @@ func (r *automationEventStagedReference) ArgumentReferenceIdentity() string {
 // automationEventStagedReferences gives the VBA handler local references that
 // preserve event-argument aliases without writing to the Automation source.
 // The outer event write-back remains the sole operation that mutates host storage.
+func isWritableAutomationEventReference(parameter *ast.Parameter, argument runtime.AutomationEventArgument) bool {
+	return parameter != nil && parameter.Passing == ast.ByRef &&
+		!argument.Missing && argument.ByReference &&
+		(argument.Direction == "out" || argument.Direction == "inout") &&
+		!isNilAutomationDispatchReference(argument.Reference)
+}
+
+// automationEventStagedReferences gives the VBA handler local references that
+// preserve event-argument aliases without writing to the Automation source.
+// Validate every eligible host reference before constructing any staged cells:
+// a late preflight failure must not leave a partially prepared argument set.
 func automationEventStagedReferences(fieldName, eventName string, parameters []*ast.Parameter, source []runtime.AutomationEventArgument) ([]runtime.ArgumentReference, error) {
-	result := make([]runtime.ArgumentReference, len(source))
-	groups := make(map[automationEventReferenceKey]*runtime.Variant)
-	identities := make(map[automationEventReferenceKey]string)
 	for i, argument := range source {
-		if i >= len(parameters) || parameters[i] == nil ||
-			parameters[i].Passing != ast.ByRef || argument.Missing ||
-			!argument.ByReference ||
-			(argument.Direction != "out" && argument.Direction != "inout") ||
-			isNilAutomationDispatchReference(argument.Reference) {
+		if i >= len(parameters) || !isWritableAutomationEventReference(parameters[i], argument) {
 			continue
 		}
-		// Reject an expired host reference before executing VBA. Write-back
-		// validates again because the handler itself may outlive the reference.
 		if lifecycle, ok := argument.Reference.(runtime.DispatchReferenceLifecycle); ok {
 			if err := lifecycle.ValidateDispatchReference(); err != nil {
 				return nil, fmt.Errorf("WithEvents %s.%s ByRef parameter %s reference is no longer valid before handler invocation: %w",
 					fieldName, eventName, parameters[i].Name, err)
 			}
+		}
+	}
+
+	result := make([]runtime.ArgumentReference, len(source))
+	groups := make(map[automationEventReferenceKey]*runtime.Variant)
+	identities := make(map[automationEventReferenceKey]string)
+	for i, argument := range source {
+		if i >= len(parameters) || !isWritableAutomationEventReference(parameters[i], argument) {
+			continue
 		}
 		key, ok := automationEventReferenceKeyFor(argument.Reference)
 		if !ok {
