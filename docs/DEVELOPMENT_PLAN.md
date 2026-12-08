@@ -6970,3 +6970,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add a source-level regression proving `obj(records(0).Value)` forwards a live reference and mutates the original UDT array element.
 - [ ] Execute the focused interpreter regression and full Go 1.23 Linux/Windows suites on functioning runners; inspect formatting, test, and vet results.
 - [ ] Extend coverage to multidimensional UDT array receivers, nested array fields, and receiver replacement during Host dispatch.
+
+
+## 2026-12-09 — Nested UDT array-field element as Host default-member ByRef argument
+
+- [x] Add regression for `obj(records(0).Items(0))`, where the indexed member call is received through an array-element UDT receiver.
+- [x] Assert Host receives a live argument reference and mutation reaches the nested array element.
+- [ ] Run focused test and full Go 1.23 Linux/Windows suites; verify gofmt, race, and vet on functioning CI.
+- [ ] Extend to multidimensional nested array fields and replacement/Erase during argument evaluation.
