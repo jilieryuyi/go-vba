@@ -1785,3 +1785,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Go formatting and tests remain unverified; wait for runner execution.
 
 - Actions run 48087873102 for the latest test change was queued but then both Go 1.23 and Windows native Automation jobs failed before runner allocation (runner_id=0, steps=[]). No source-level test execution occurred.
+
+
+## Latest continuation — pre-effect recovery and terminal Conflict (2026-12-08)
+
+- Added `TestApplyingReceiptRecoversAfterReopenWhenHostEffectNeverStarted`: Worker 1 persists Applying and stops before Host adapter invocation; after receipt journal reopen, successor obtains higher epoch, observes ExpectedBefore, applies exactly once, and persists Applied.
+- Added `TestTerminalConflictReceiptIsNotSilentlyReopenedBySuccessor`: a successor epoch cannot clear or rewrite terminal Conflict and performs no Host mutation.
+- Clarified `ReconcileHostArgumentTransactionMutation`: Applied is successful terminal evidence; Conflict is fail-closed terminal evidence requiring explicit operator/domain repair. A new lease is not permission to erase it.
+- Test commits: `6f1c44d4f0737f7412020622cc2e3f93f98b0460`, `10cf0f558d46d180da2defae7013f04bff653aa6`; executor semantics commit `caa790e48453d620af833bdcf8a3b1250c5c9ed7`.
+- Devlog `docs/DEVLOG_2026-12-08_PRE_EFFECT_RECOVERY_AND_TERMINAL_CONFLICT.md`; status/plan/README commits `f45b56a550b2d99cdf3c731f76df1275ae23f510`, `0754d33aa2439dff7fe1f5bd905b3afab483fd90`, `31bb0a5c32b7b280587f9237b60315f0a997eaf9`.
+- Combined WAL + manifest + receipt reconstruction after reopen remains the next major test target. Existing unknown-outcome test is retained; no claim of cross-store atomicity.
