@@ -182,3 +182,28 @@ func TestWALRegistryReopenPreservesIrreversibleCommitDecision(t *testing.T) {
 		t.Fatalf("recovered commit = (%+v, %v)", committed, err)
 	}
 }
+
+func TestWALRegistryFencingEpochIsDurableAndMonotonic(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fenced-operation.wal")
+	id := newRegistryTestID(t, "wal-fencing-epoch")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	decided, err := registry.CompareAndTransitionWithFencingEpoch("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "", 12)
+	if err != nil { t.Fatal(err) }
+	if decided.RecoveryFencingEpoch != 12 { t.Fatalf("persisted epoch=%d; want 12", decided.RecoveryFencingEpoch) }
+	if _, err := registry.CompareAndTransitionWithFencingEpoch("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "", 11); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("stale transition error=%v; want stale epoch", err)
+	}
+	if err := registry.Close(); err != nil { t.Fatal(err) }
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil { t.Fatal(err) }
+	defer reopened.Close()
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil { t.Fatal(err) }
+	if got.RecoveryFencingEpoch != 12 || got.State != HostArgumentTransactionResolutionCommitDecided {
+		t.Fatalf("reopened resolution=%+v; want commit_decided at epoch 12", got)
+	}
+}
