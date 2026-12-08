@@ -283,6 +283,68 @@ func TestAutomationDispatchReferenceSetSerializesWriteBackAgainstDiscard(t *test
 	if ref.writes != 1 { t.Fatalf("host writes = %d, want 1", ref.writes) }
 }
 
+
+type blockNthAutomationDispatchReference struct {
+	*automationDispatchReferenceStub
+	blockAt int
+	calls int
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (r *blockNthAutomationDispatchReference) Write(value Variant) error {
+	r.calls++
+	if r.calls == r.blockAt {
+		close(r.entered)
+		<-r.release
+	}
+	return r.automationDispatchReferenceStub.Write(value)
+}
+
+func TestAutomationDispatchReferenceSetSerializesConcurrentCompensationRetries(t *testing.T) {
+	value := Long(5)
+	first := &blockNthAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{
+			identity: "retry-serialization", value: &value, failWriteAt: 2,
+		},
+		blockAt: 3, entered: make(chan struct{}), release: make(chan struct{}),
+	}
+	secondValue := Long(6)
+	second := &automationDispatchReferenceStub{identity: "retry-trigger", value: &secondValue, failWrite: true}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for i, value := range []int32{50, 60} {
+		if err := set.ByArgument[i].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: value}); err != nil { t.Fatal(err) }
+	}
+	if err := set.WriteBack(); err == nil { t.Fatal("WriteBack unexpectedly succeeded") }
+	if status := set.Status(); status.PendingCompensations != 1 { t.Fatalf("pending compensations = %d, want 1", status.PendingCompensations) }
+
+	first.failWriteAt = 0
+	retryOne := make(chan error, 1)
+	go func() { retryOne <- set.RetryCompensation() }()
+	<-first.entered
+
+	retryTwoStarted := make(chan struct{})
+	retryTwo := make(chan error, 1)
+	go func() { close(retryTwoStarted); retryTwo <- set.RetryCompensation() }()
+	<-retryTwoStarted
+	close(first.release)
+
+	if err := <-retryOne; err != nil { t.Fatalf("first retry: %v", err) }
+	if err := <-retryTwo; err != nil { t.Fatalf("second retry: %v", err) }
+	if first.calls != 3 { t.Fatalf("reference Write callbacks = %d, want 3 (forward, failed compensation, one successful retry)", first.calls) }
+	if got, _ := value.Int64(); got != 5 { t.Fatalf("restored value = %d, want 5", got) }
+	if status := set.Status(); status.PendingCompensations != 0 || !status.CompensationComplete {
+		t.Fatalf("final compensation status = %+v, want complete", status)
+	}
+}
+
 func TestAutomationDispatchReferenceSetReportsCompensationFailure(t *testing.T) {
 	firstValue, secondValue := Long(1), Long(2)
 	// The first reference accepts its forward write but rejects the
