@@ -17,12 +17,11 @@ The test also checks Err metadata and procedure/execution-frame restoration for 
 
 ## Validation
 
-The test source has been committed but has not been compiled or executed. The latest observed Actions run (#16097, run ID `48016546603`) failed both Go 1.23 jobs before exposing any steps or logs (`steps: null`, `logs_url: null`). This is not evidence of a source-level failure or a pass.
+The test source has been committed but has not been compiled or executed locally. Actions run #16107 (run ID `48017270358`) failed both Go 1.23 jobs without exposing steps or logs (`steps: null`, `logs_url: null`). Retrying the failed jobs was accepted by GitHub but produced the same terminal status and no logs. Fetching the job logs returned BlobNotFound. This is not evidence of a source-level failure or a pass.
 
 ## Remaining work
 
 - Run the focused accessor test and the full suite on a functioning Go runner.
-- Add the intermediate-procedure active-handler case to the same Optional ByRef error propagation workstream.
 - Confirm the relevant behavior against Microsoft VBA rather than treating interpreter regression expectations as reference compatibility evidence.
 
 
