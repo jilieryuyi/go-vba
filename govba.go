@@ -452,6 +452,7 @@ type HostObject interface {
 type HostByRefRecoveryManager interface {
 	PendingHostByRefCompensations() int
 	HostByRefCompensationTasks() []HostByRefCompensationTask
+	HostByRefCompensationQueueStats() HostByRefCompensationQueueStats
 	RetryHostByRefCompensation() error
 	RetryHostByRefCompensationTask(id uint64) error
 }
@@ -466,6 +467,9 @@ const (
 	HostByRefCompensationFailureReleaseError = interpreter.HostByRefCompensationFailureReleaseError
 	HostByRefCompensationFailureAcquireError = interpreter.HostByRefCompensationFailureAcquireError
 )
+
+// HostByRefCompensationQueueStats is a point-in-time recovery queue summary.
+type HostByRefCompensationQueueStats = interpreter.HostByRefCompensationQueueStats
 
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
 type HostByRefCompensationTask = interpreter.HostByRefCompensationTask
