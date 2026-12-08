@@ -16929,3 +16929,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tightened typed payload validation: `AdapterIdentity` must exactly match the request's `CoordinatorIdentity`; added a mismatch regression. Commits: `c87d0d26`, `671980ef`.
 
 - CI observation: push workflow `47987952311` for `fba57eca` is `failure` on both jobs, but both jobs report `runner_id: 0`, no steps, and the job-log endpoint returns BlobNotFound. This is a runner/job-start failure with no compiler/test diagnostics; it does not establish a source failure or a passing test result.
+
+
+## 2026-12-08 continuation — parameterized Host Property Get bridge
+
+- Added optional public interface `HostMemberReaderWithNamedArguments`; existing `HostObject` implementations remain source-compatible.
+- `publicHostAdapter.ReadMemberWithNamedArguments` now bridges the interpreter's `runtime.NamedArgument` protocol to public `CallArgument`, returns updated argument values, and preserves corresponding caller `Reference` slots. Zero-argument reads fall back to the existing `ReadMember`; argument-bearing reads fail with `ErrHostMemberNamedArgumentsUnsupported` when the optional capability is absent.
+- Added regression tests for named `Item(Index:=2)` reads, legacy property fallback, and unsupported legacy getter arguments.
+- Commits: `1d289691` (API), `5caa1f25` (tests), `43f455b4` (legacy capability fixture), `c192901c` (correct runtime argument protocol), `f32aa23b` (test contract).
+- Validation remains pending; GitHub Actions has not yet produced an executable job result. Do not claim gofmt/build/tests passed.
