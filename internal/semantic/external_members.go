@@ -170,10 +170,9 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 }
 
 
-// resolveQualifiedExternalType resolves a TypeLib-qualified type identity from
-// the semantic registry. Name-only lookup is insufficient here: two referenced
-// libraries may export the same interface name, and choosing either would
-// silently bind a CoClass to the wrong Automation contract.
+// resolveQualifiedExternalType resolves a TypeLib-qualified type identity
+// from the complete set of loaded library snapshots. Ordinary scope indexing
+// intentionally hides colliding names, so it must not be used for this lookup.
 func (p *ProjectScopes) resolveQualifiedExternalType(identity *typelib.Identity, name string) (*typelib.Library, *typelib.Type, error) {
 	if p == nil || identity == nil || strings.TrimSpace(name) == "" {
 		return nil, nil, fmt.Errorf("%w: incomplete qualified external type reference", ErrInvalidTypeTarget)
