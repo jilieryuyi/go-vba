@@ -265,7 +265,7 @@ Set second = first
 	}
 	assertTerminationCount := func(want int64) {
 		t.Helper()
-		value, err := ctx.Evaluate(parseExpressionForContext("terminationCount"))
+		value, err := ctx.Variables.Get("terminationCount")
 		if err != nil {
 			t.Fatalf("read terminationCount: %v", err)
 		}
@@ -349,7 +349,7 @@ func TestClassTerminateFailureIsIdentifiableAndOneShot(t *testing.T) {
 	if !errors.Is(firstErr, terminationFailure) {
 		t.Fatalf("first ReleaseObject error = %v, want original callback error", firstErr)
 	}
-	if got, err := ctx.Evaluate(parseExpressionForContext("terminationCount")); err != nil {
+	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
 		t.Fatal(err)
 	} else if count, _ := got.Int64(); count != 1 {
 		t.Fatalf("Class_Terminate calls after first release = %d, want 1", count)
@@ -364,7 +364,7 @@ func TestClassTerminateFailureIsIdentifiableAndOneShot(t *testing.T) {
 	if err := ctx.ReleaseObject(value); err != nil {
 		t.Fatalf("repeated ReleaseObject after one-shot termination failure: %v", err)
 	}
-	if got, err := ctx.Evaluate(parseExpressionForContext("terminationCount")); err != nil {
+	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
 		t.Fatal(err)
 	} else if count, _ := got.Int64(); count != 1 {
 		t.Fatalf("Class_Terminate was retried %d times, want exactly once", count)
@@ -402,7 +402,7 @@ func TestEvaluationContextCloseReportsClassTerminateFailureWithoutRetryingCallba
 	if !errors.Is(firstErr, ErrClassTerminateFailed) || !errors.Is(firstErr, failure) {
 		t.Fatalf("first Close error = %v, want Class_Terminate sentinel and callback error", firstErr)
 	}
-	if got, err := ctx.Evaluate(parseExpressionForContext("terminationCount")); err != nil {
+	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
 		t.Fatal(err)
 	} else if count, _ := got.Int64(); count != 1 {
 		t.Fatalf("Class_Terminate calls after first Close = %d, want 1", count)
@@ -417,7 +417,7 @@ func TestEvaluationContextCloseReportsClassTerminateFailureWithoutRetryingCallba
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("retry Close after one-shot callback failure: %v", err)
 	}
-	if got, err := ctx.Evaluate(parseExpressionForContext("terminationCount")); err != nil {
+	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
 		t.Fatal(err)
 	} else if count, _ := got.Int64(); count != 1 {
 		t.Fatalf("Class_Terminate was retried %d times, want exactly once", count)
