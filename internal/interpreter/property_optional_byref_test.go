@@ -165,7 +165,7 @@ func TestPropertyLetNamedOmittedOptionalIndexPreservesImplicitByRefValue(t *test
 
 // An omitted Optional Variant remains Missing even when the accessor declares
 // it ByRef: there is no caller cell to alias. Explicit Empty and an explicit
-// Missing placeholder must remain distinguishable from a genuinely omitted
+// named omission placeholder must remain distinguishable from a genuinely omitted
 // argument through the Property Get dispatch path.
 func TestPropertyGetOptionalByRefVariantPreservesMissingState(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
