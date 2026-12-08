@@ -1901,3 +1901,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a regression test with consumer-private `Point` and referenced public `LibAlias.Point`, asserting distinct project identities and correct qualified resolution.
 - Runtime/semantic code commit: `107d35d72e9ddb7ad955cdb260068680cf9c555a`; test commit: `b88f2971cb1fb951d5350db34b7cf8c5d0a5edb0`; devlog commit: `3f87e56d95168b1bb48ebfd1c2ffb2a2df99b65c`.
 - Validation not yet run; do not infer build or test success.
+
+
+## CI refresh — qualified semantic type resolution (2026-12-08)
+
+- Actions run #16864 (ID `48091736599`) for implementation commit `107d35d72e9ddb7ad955cdb260068680cf9c555a` failed both Windows native Automation and Go 1.23 jobs.
+- Both jobs again expose `steps=null` and `logs_url=null`; no diagnostic output is available and it is not possible to determine whether tests started. Validation remains pending.
