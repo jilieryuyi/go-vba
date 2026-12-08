@@ -1,3 +1,13 @@
+## Latest continuation — accessor-local Optional ByRef handlers
+
+- Added Property Get/Let/Set coverage where each accessor owns an `On Error GoTo` handler, catches a nested mutation/error 723, and executes `Resume Next`.
+- Tests both omitted Optional default storage and explicit caller ByRef aliasing; checks Err.Number and handler-state isolation.
+- Test: `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go`; commit `a0091c6a83013262c188a89ce38a499cc1f4174f`.
+- CI run #16119: both Ubuntu and Windows jobs failed before runner allocation (`runner_id: 0`, no steps, no runner name); no source validation is available.
+- Next: obtain a runner-backed Go 1.23 test run, then fix any real compile/test failures before extending the language surface.
+
+---
+
 ## Latest continuation — Optional ByRef accessors and intermediate error handler
 
 - Added Property Get/Let/Set nested Optional Variant ByRef error-path coverage: omitted defaults remain accessor-local, while explicitly supplied variables retain caller aliasing across a nested mutation followed by error 721.
