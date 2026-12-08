@@ -1,8 +1,15 @@
+## 2026-12-08 — Host ByRef capture failure under Resume Next
+
+- [x] Cover a later Host Property Get failure after an earlier ByRef Host property has been captured.
+- [x] Verify caller `On Error Resume Next` receives the capture failure and continues at the following statement.
+- [x] Assert the callee never starts, the earlier captured property is not written back, each getter runs exactly once, and execution frames unwind.
+- [ ] Run the focused regression and full Go 1.23 Linux/Windows suites on functioning runners; current CI runner allocation failures provide no executable result.
+
 ## 2026-12-08 — Optional ByRef error propagation
 
 - [x] Cover nested ByRef mutation followed by an error for omitted default and explicitly supplied Optional Variant arguments.
-- [ ] Apply the same storage-boundary/error-unwind matrix to Property Get, Property Let, and Property Set.
-- [ ] Exercise an intermediate procedure with its own active error handler while a nested ByRef mutation fails.
+- [x] Apply the same storage-boundary/error-unwind matrix to Property Get, Property Let, and Property Set (see `procedure_optional_byref_accessor_nested_error_test.go`).
+- [x] Exercise an intermediate procedure with its own active error handler while a nested ByRef mutation fails (see `procedure_optional_byref_accessor_nested_error_test.go`).
 - [ ] Confirm compatibility expectations against Microsoft VBA.
 
 ## 2026-12-08 — Default-binding failure semantics
