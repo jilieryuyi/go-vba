@@ -1,3 +1,13 @@
+## Latest continuation — OperationID reservation state machine
+
+- Added reference runtime tests for duplicate execution prevention, fingerprint mismatch, concurrent single-owner reservation, completed-operation rejection, and unknown-outcome rejection.
+- Refined the reference ledger: successful Rollback marks the reservation aborted and allows a retry with the same OperationID/fingerprint; failed Rollback and unknown Commit outcome must remain unresolved.
+- Key commits: `acab677043a8c8e57a562f9b07135970382d2200`, `0d461e7bd7cf8c0efd9c130374ac9c5f6040121c`; conformance docs: `7a2a5423e24316db84420c7c46f183ad0e682d7e`, `52b3a1f534a605899efe00d019fdbed8d5f8c3ac`.
+- CI run #15473 has both jobs failed with no exposed steps/logs; cause unknown. No pass is claimed.
+- API gap remains: BeginOperation cannot replay stored completed results or query/reconcile unknown outcomes. Next: design a durable status/result capability and decide how Office Host reconciliation proves publication.
+  
+---
+
 ## Latest continuation — recoverable operation reservation contracts
 
 - Added reference operation-ledger tests in `internal/runtime/host_argument_transaction_contract_test.go`: active duplicate rejected, same OperationID with changed fingerprint rejected, concurrent reservation has one owner, completed operations cannot be re-executed, and unknown outcomes remain non-retryable.
