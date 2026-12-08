@@ -1,3 +1,14 @@
+## Latest continuation — transaction error mapping preserves primary VBA error over cleanup HostError
+
+- Fixed an error-precedence bug in `internal/runtime.MapError`: a joined transaction error could contain a primary VBA `RuntimeError` followed by a cleanup `HostError`; a global `errors.As(*HostError)` could incorrectly select the later cleanup branch.
+- Mapping now traverses ordered unwrap branches to find the first explicitly typed `RuntimeError` or `HostError`, maps that as primary, and keeps the complete wrapper tree reachable as the mapped cause.
+- Added runtime regression `TestMapErrorPrefersPrimaryRuntimeErrorOverJoinedCleanupHostError` and interpreter-level regression `TestMapExecutionErrorKeepsTransactionPrimaryVBAErrorAheadOfCleanupHostError`.
+- Commits: `2e86904a14bc894ae93d480b4f1db8c6ae903fb5` (fix), `8ee9de406586ad5ba7c88c81549a170288cc76ef` (runtime test), `fdf4d667db9c5f391bebdf8233100ce3403fad51` (interpreter test), `1f7b71865238063b36d10817fd97a0cc2af0b978` (import formatting).
+- Validation is still blocked: the execution environment could not resolve github.com for a local clone; no local tests or CI checks have run for this batch. Do not claim test success.
+- Next: execute focused `go test ./internal/runtime ./internal/interpreter` and the full suite when a runner is available; then extend coverage to multiple cleanup HostErrors and nested transaction wrappers.
+
+---
+
 ## Latest continuation — preserve primary VBA metadata across joined cleanup Host errors
 
 - Found an error-precedence edge case in `internal/runtime.MapError`: when a transaction error joins a primary `RuntimeError` with later cleanup `HostError` values, a global `errors.As(*HostError)` can select the cleanup HostError first and replace the primary VBA Number/Description/Source.
