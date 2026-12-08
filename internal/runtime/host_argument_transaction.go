@@ -65,6 +65,7 @@ type HostArgumentOperationStatus string
 
 const (
 	HostArgumentOperationStatusReserved  HostArgumentOperationStatus = "reserved"
+	HostArgumentOperationStatusCommitDecided HostArgumentOperationStatus = "commit-decided"
 	HostArgumentOperationStatusCompleted HostArgumentOperationStatus = "completed"
 	HostArgumentOperationStatusAborted   HostArgumentOperationStatus = "aborted"
 	HostArgumentOperationStatusUnknown   HostArgumentOperationStatus = "outcome-unknown"
