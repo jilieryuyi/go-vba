@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — ByRef dynamic-array rank refresh
+
+- Added `TestByRefDynamicArrayRefreshesAfterLaterArgumentChangesRank` to `internal/interpreter/byref_argument_refresh_test.go`.
+- The first argument captures a one-dimensional dynamic array; a later argument expression erases/reallocates the same cell as two-dimensional; callee requires a two-dimensional ByRef array.
+- Expected result is 91 (84 + 7), proving validation must use live storage after argument evaluation.
+- Commit: `bef718bb06612624364d9d17959b3722b4c38882` (67 added lines).
+- Actions run #16135: both jobs failed without step or log data; execution remains unverified.
+
+---
+
 ## 2026-12-08 continuation — Property Get/Set accessor-owned handlers
 
 - Added `TestPropertyGetAndSetOptionalByRefAccessorOwnHandler` in `internal/interpreter/property_get_set_optional_byref_accessor_handler_test.go`.
