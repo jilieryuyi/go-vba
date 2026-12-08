@@ -1130,3 +1130,65 @@ func TestAutomationDispatchReferenceSetRejectsStaleSnapshotOnlyLeaseRevision(t *
 		t.Fatalf("concurrent caller value = %d, want 33", got)
 	}
 }
+
+
+type validatingAutomationDispatchReference struct {
+	*automationDispatchReferenceStub
+	validationErr error
+	panicValidation bool
+	validations int
+}
+
+func (r *validatingAutomationDispatchReference) ValidateDispatchReferenceWrite() error {
+	r.validations++
+	if r.panicValidation { panic("validator panic") }
+	return r.validationErr
+}
+
+func TestAutomationDispatchReferenceWriteValidatorPreflightsAllDestinations(t *testing.T) {
+	firstValue, secondValue := Long(1), Long(2)
+	first := &automationDispatchReferenceStub{identity: "validator-first", value: &firstValue}
+	second := &validatingAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity: "validator-second", value: &secondValue},
+		validationErr: errors.New("destination is read-only"),
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, binding := range set.Bindings() {
+		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(10 + index)}); err != nil { t.Fatal(err) }
+	}
+	if err := set.WriteBack(); err == nil || !strings.Contains(err.Error(), "destination is not writable") {
+		t.Fatalf("WriteBack error = %v, want destination preflight rejection", err)
+	}
+	if first.writes != 0 || second.writes != 0 {
+		t.Fatalf("writes after failed preflight = (%d, %d), want (0, 0)", first.writes, second.writes)
+	}
+	if second.validations != 1 { t.Fatalf("validator calls = %d, want 1", second.validations) }
+	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetBound || !status.CompensationComplete {
+		t.Fatalf("status = %+v, want Bound with no compensation", status)
+	}
+}
+
+func TestAutomationDispatchReferenceWriteValidatorContainsPanic(t *testing.T) {
+	value := Long(3)
+	ref := &validatingAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity: "validator-panic", value: &value},
+		panicValidation: true,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "value", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	var panicErr *DispatchReferenceCallbackPanicError
+	if err := set.WriteBack(); !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference write validation" {
+		t.Fatalf("WriteBack error = %T %v, want contained validator panic", err, err)
+	}
+	if ref.writes != 0 { t.Fatalf("writes = %d, want 0", ref.writes) }
+}
