@@ -129,3 +129,9 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - No per-task reference lease was added: the existing class lease already retains its retry handle and its decrement-once contract composes with the ByRef shutdown gate. Duplicating ownership per recovery task is not justified by current evidence.
 - Regression commit: `63af33979d9e4281f66cc2810713cb5e48b6711b`.
 - Validation depends on a Go 1.23 Actions runner returning actual steps and test logs.
+
+
+### CI observation — P10-5 reference lease regression
+
+- Workflow run `48122446846` for test commit `63af33979d9e4281f66cc2810713cb5e48b6711b` completed with both Go 1.23 jobs marked failed.
+- Both job records again returned `steps=null` and `logs_url=null`; there is no compiler or test output. Keep this regression unverified rather than attributing the result to source code.
