@@ -24,7 +24,10 @@ var (
 	errAssignmentCommitted = errors.New("VBA assignment committed before cleanup error")
 )
 
+var nextEnvironmentDispatchOrder atomic.Uint64
+
 type Environment struct {
+	dispatchOrder       uint64
 	dispatchMu          sync.RWMutex
 	values              map[string]*variable
 	order               []*variable
@@ -409,13 +412,13 @@ func validateObjectType(value runtime.Variant, expected string) error {
 }
 
 func NewEnvironment() *Environment {
-	return &Environment{values: make(map[string]*variable)}
+	return &Environment{dispatchOrder: nextEnvironmentDispatchOrder.Add(1), values: make(map[string]*variable)}
 }
 
 // NewChildEnvironment creates an isolated local scope that resolves names
 // through parent scopes without declaring new names in them.
 func NewChildEnvironment(parent *Environment) *Environment {
-	return &Environment{values: make(map[string]*variable), parent: parent}
+	return &Environment{dispatchOrder: nextEnvironmentDispatchOrder.Add(1), values: make(map[string]*variable), parent: parent}
 }
 
 func normalizeIdentifier(name string) string {
