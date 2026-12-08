@@ -24,6 +24,9 @@ A CoClass can expose a default interface declared by a referenced Type Library. 
 - `b0a69e0414edd0a387eafeae01ea722a12137c8e` — resolve exact identity despite name shadowing.
 - `ac5383dbcb7f14ca0543ae0c05c935af10610e4a` — name-collision regression.
 
+
+- Follow-up correctness fix: the resolved symbol now carries the referenced interface's own `ExternalLibrary` identity (not the CoClass library identity), so downstream DISPID/type metadata remains paired with the declaring library. Commit: `49620d18a1c551de09ff9adb5a211ff6ac0b50f1`.
+
 ## Validation
 
 No local Go test or gofmt execution is available in this session. CI must run formatting, focused semantic tests, `go test ./...`, race, vet, and Windows/amd64 Automation validation before this change can be marked verified.
