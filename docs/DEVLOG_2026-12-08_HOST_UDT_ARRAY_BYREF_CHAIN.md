@@ -71,3 +71,10 @@ The existing dispatch and storage assertions remain in place: two explicit recei
 Strengthened `TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain` again: the outer forwarding procedure now recursively calls itself with both l-value aliases still declared ByRef, using a ByVal depth counter. At the deepest activation it forwards the same references through the intermediate procedure into the mutator.
 
 This combines recursion with the external indexed Property Get → UDT → nested scalar-field boundary. The test retains the original receiver/Get/Put counts and final shared value assertion. The change is committed as regression coverage only; Actions must execute actual Go test steps before it can be considered validated.
+
+
+## Recursive frame unwind when an indexed UDT ByRef write-back fails
+
+Extended `TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext` with a recursive forwarding procedure. Both nested UDT-field aliases cross three recursive activations before reaching the mutator; the caller's `On Error Resume Next` remains the handler for the failed indexed Property Put.
+
+The existing assertions continue to require exactly one failed Put, preservation of the original stored UDT, delivery of the Host error number to `Err.Number`, continuation at the next caller statement, and clean execution/call stacks. This is committed regression coverage only. The latest Actions run still reports failed jobs with no executed steps, so no test-pass claim is made.
