@@ -272,6 +272,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Fixture conventions](testdata/README.md) | Test case IDs, sample layout, and evidence template |
 | [Semantic diagnostics](docs/SEMANTIC_DIAGNOSTICS.md) | Semantic diagnostic codes and validation contract |
 
+| [Filter intrinsic](docs/DEVLOG_2026-12-08_FILTER_INTRINSIC.md) | One-dimensional string-array filtering, include/exclude behavior, compare modes, and zero-based result bounds |
+
 ## Contributing
 
 Every implementation task should have an ID from the development plan. A change is complete only when its tests pass and the development status, compatibility notes (where applicable), and decision log (where applicable) are updated.
