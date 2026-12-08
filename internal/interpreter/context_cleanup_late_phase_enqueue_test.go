@@ -201,7 +201,6 @@ func TestEvaluationContextCloseRetainsCloneCleanupEnqueuedByRootCleanup(t *testi
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	partial := &lateCloneCleanupObject{}
 	cloneFailure := errors.New("injected partial clone failure")
-	var cloneCleanupCalls int
 	if err := ctx.Variables.Declare("trigger", runtime.ObjectValue(&teardownReentrantObject{
 		onClose: func() {
 			_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&lateCloneCleanupSource{
@@ -227,10 +226,6 @@ func TestEvaluationContextCloseRetainsCloneCleanupEnqueuedByRootCleanup(t *testi
 		t.Fatalf("after first Close: partial releases=%d pending=%d closed=%v closing=%v",
 			partial.calls, len(ctx.pendingCloneCleanup), ctx.closed, ctx.closing)
 	}
-	if cloneCleanupCalls != 0 {
-		t.Fatalf("unexpected clone cleanup callback count = %d", cloneCleanupCalls)
-	}
-
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close should retry clone cleanup: %v", err)
 	}
