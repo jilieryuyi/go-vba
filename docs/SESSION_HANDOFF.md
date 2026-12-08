@@ -2041,3 +2041,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `da8c61183bbffc3f318a76334ae72aed78695135`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
 - Run #16925 was queued at handoff. No test output yet. Check its jobs/logs; if no runner steps, do not infer a source failure or claim validation.
 - Next: nested UDT array-element parent replacement, activation unwind lifetime, then combined WAL/manifest/receipt recovery once executable CI is restored.
+
+
+## P10-3 follow-up — nested UDT ByRef parent replacement (2026-12-08)
+
+- Added two regressions: `root.Child.Count` and `root.Child.Values(0)` are captured as Host ByRef arguments; Host replaces `root.Child` while invocation is active and writes through the captured reference. Expected result: the replacement child is updated via the caller storage path.
+- Commits: `da8c61183bbffc3f318a76334ae72aed78695135`; `0c3a9b90777f59234d420bbfbff3ad52fb54276b`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
+- Run #16925 for the scalar test failed both Go 1.23 jobs with no steps/logs; no run visible yet for array-element follow-up. Do not claim test success.
+- Next: procedure-activation forwarding with parent replacement and cleanup, then combined WAL/manifest/receipt recovery once CI can execute jobs.
