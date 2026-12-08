@@ -450,3 +450,102 @@ func TestFailedClassInitializeCleanupFailureIsRetriedByContextClose(t *testing.T
 		t.Fatalf("successful releases after context cleanup = %d, want Static local plus caller reference", state.releases)
 	}
 }
+
+// Class_Terminate may initialize a previously unused method-level Static
+// environment. That environment is part of the same disposal transaction:
+// if releasing its owned reference fails, retry must retain the environment
+// but must not invoke Class_Terminate (and therefore repopulate it) again.
+func TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	classModule := &ast.Module{
+		Name: "TerminateCreatesStaticStorage",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mTerminateCount", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "KeepObject",
+				Parameters: []*ast.Parameter{{Name: "item", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Static held As Object\nSet held = item"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("mTerminateCount = mTerminateCount + 1\nKeepObject sourceObject"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+
+	state := &environmentOwnedObjectState{failNext: 1}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&environmentOwnedObject{state: state})); err != nil {
+		t.Fatalf("declare source object: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New TerminateCreatesStaticStorage"))
+	if err != nil {
+		t.Fatalf("construct instance: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read instance: %v", err)
+	}
+	instance := object.(*classInstance)
+	if len(instance.staticLocals) != 0 {
+		t.Fatalf("method Static environments before termination = %d, want 0", len(instance.staticLocals))
+	}
+
+	if err := ctx.ReleaseObject(value); err == nil {
+		t.Fatal("expected transient COM Release failure from Static local created by Class_Terminate")
+	}
+	if !instance.terminationDone {
+		t.Fatal("Class_Terminate was not marked complete after first invocation")
+	}
+	if instance.disposed {
+		t.Fatal("instance marked disposed while termination-created Static local still owns a reference")
+	}
+	staticEnvironment := instance.staticLocals[normalizeIdentifier("KeepObject")]
+	if staticEnvironment == nil {
+		t.Fatal("Static environment created by Class_Terminate was not retained")
+	}
+	if state.clones != 1 || state.releases != 0 {
+		t.Fatalf("reference counts after first disposal: clones=%d releases=%d, want 1/0",
+			state.clones, state.releases)
+	}
+	countCell := instance.fields.values["mTerminateCount"]
+	if countCell == nil {
+		t.Fatal("termination counter field disappeared")
+	}
+	if count, _ := countCell.value.Int64(); count != 1 {
+		t.Fatalf("Class_Terminate count after first disposal = %d, want 1", count)
+	}
+
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("retry ReleaseObject: %v", err)
+	}
+	if !instance.disposed || instance.staticLocals != nil {
+		t.Fatal("retry did not release the Static environment created during termination")
+	}
+	if count, _ := countCell.value.Int64(); count != 1 {
+		t.Fatalf("Class_Terminate re-entered during cleanup retry: count=%d, want 1", count)
+	}
+	if state.releases != 1 {
+		t.Fatalf("Static-owned reference releases = %d, want exactly 1", state.releases)
+	}
+
+	if err := ctx.Variables.Close(); err != nil {
+		t.Fatalf("close caller environment: %v", err)
+	}
+	if state.releases != 2 {
+		t.Fatalf("total releases including caller reference = %d, want 2", state.releases)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
