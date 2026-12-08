@@ -289,6 +289,7 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 	}
 	return &variable{
 		name: name,
+		referenceIdentity: externalPropertyReferenceIdentity(object, nil, name, nil),
 		readValue: func() (runtime.Variant, error) {
 			return reader.ReadMember(name)
 		},
@@ -325,8 +326,13 @@ func indexedMemberCell(context *EvaluationContext, object runtime.Object, name s
 	if err != nil {
 		return nil, err
 	}
+	identityArguments := make([]semantic.ExternalArgument, len(copied))
+	for i, argument := range copied {
+		identityArguments[i] = semantic.ExternalArgument{Value: argument}
+	}
 	return &variable{
 		name: name,
+		referenceIdentity: externalPropertyReferenceIdentity(object, nil, name, identityArguments),
 		readValue: func() (runtime.Variant, error) {
 			return invoker.InvokeMember(name, copied)
 		},
