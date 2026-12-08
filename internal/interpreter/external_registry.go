@@ -815,39 +815,42 @@ func (c *EvaluationContext) externalPropertyInterfaceIdentity(
 	// All imported Type Library declarations live in the reference index.
 	// The definitions index contains only declarations promoted to runtime
 	// object types, so aliases must be resolved from the reference index too.
-	registered := make(map[string]typelib.Type, len(c.externalTypeReferencesByIdentity)+len(c.externalTypeDefinitionsByIdentity))
-	for key, definition := range c.externalTypeReferencesByIdentity {
-		registered[key] = definition
-	}
-	for key, definition := range c.externalTypeDefinitionsByIdentity {
-		registered[key] = definition
-	}
-
 	name := strings.TrimSpace(parameter.Type)
 	seen := make(map[string]struct{})
 	for {
-		key := library.Key() + "|" + strings.ToLower(name)
-		if _, exists := seen[key]; exists {
+		nameKey := strings.ToLower(strings.TrimSpace(name))
+		cycleKey := library.Key() + "|" + nameKey
+		if _, exists := seen[cycleKey]; exists {
 			return "", false, fmt.Errorf("%w: cyclic setter type alias %q",
 				ErrInvalidInterfaceImplementation, name)
 		}
-		seen[key] = struct{}{}
+		seen[cycleKey] = struct{}{}
 
+		// The registration-time index narrows lookup to one library/name pair.
+		// Merge the reference and promoted-definition indexes by canonical key:
+		// an Interface may appear in both, but it must count as one declaration.
+		nameIndex := c.externalTypeNamesByLibrary[library.Key()]
+		candidateKeys := nameIndex[nameKey]
+		definitions := make(map[string]typelib.Type, len(candidateKeys))
+		for _, candidateKey := range candidateKeys {
+			if definition, ok := c.externalTypeReferencesByIdentity[candidateKey]; ok {
+				definitions[candidateKey] = definition
+			}
+			if definition, ok := c.externalTypeDefinitionsByIdentity[candidateKey]; ok {
+				definitions[candidateKey] = definition
+			}
+		}
+		if len(definitions) == 0 {
+			return "", false, nil
+		}
+		if len(definitions) > 1 {
+			return "", false, fmt.Errorf("%w: setter type %q is ambiguous in library %q",
+				ErrInvalidInterfaceImplementation, name, library.Key())
+		}
 		var matchKey string
 		var definition typelib.Type
-		for candidateKey, candidate := range registered {
-			if !strings.HasPrefix(candidateKey, library.Key()+"|") ||
-				!strings.EqualFold(strings.TrimSpace(candidate.Name), name) {
-				continue
-			}
-			if matchKey != "" && matchKey != candidateKey {
-				return "", false, fmt.Errorf("%w: setter type %q is ambiguous in library %q",
-					ErrInvalidInterfaceImplementation, name, library.Key())
-			}
+		for candidateKey, candidate := range definitions {
 			matchKey, definition = candidateKey, candidate
-		}
-		if matchKey == "" {
-			return "", false, nil
 		}
 		switch definition.Kind {
 		case typelib.KindInterface, typelib.KindDispatch:
@@ -1895,6 +1898,9 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 		if current.externalTypeReferencesByIdentity == nil {
 			current.externalTypeReferencesByIdentity = make(map[string]typelib.Type)
 		}
+		if current.externalTypeNamesByLibrary == nil {
+			current.externalTypeNamesByLibrary = make(map[string]map[string][]string)
+		}
 		if current.externalMembersByIdentity == nil {
 			current.externalMembersByIdentity = make(map[string]map[string]map[string]*semantic.BoundExternalMember)
 		}
@@ -1921,6 +1927,23 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 				typ := &library.Types[typeIndex]
 				identity := (typelib.TypeIdentity{Library: library.Identity, GUID: typ.GUID, Name: typ.Name, Kind: typ.Kind}).Key()
 				current.externalTypeReferencesByIdentity[identity] = *typ.Clone()
+				libraryNames := current.externalTypeNamesByLibrary[library.Identity.Key()]
+				if libraryNames == nil {
+					libraryNames = make(map[string][]string)
+					current.externalTypeNamesByLibrary[library.Identity.Key()] = libraryNames
+				}
+				nameKey := strings.ToLower(strings.TrimSpace(typ.Name))
+				alreadyIndexed := false
+				for _, indexedIdentity := range libraryNames[nameKey] {
+					if indexedIdentity == identity {
+						alreadyIndexed = true
+						break
+					}
+				}
+				if !alreadyIndexed {
+					libraryNames[nameKey] = append(libraryNames[nameKey], identity)
+					 sort.Strings(libraryNames[nameKey])
+				}
 			}
 		}
 		for _, item := range pendingObjectTypes {
