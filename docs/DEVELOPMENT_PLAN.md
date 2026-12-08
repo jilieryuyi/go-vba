@@ -5923,3 +5923,12 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Add tests for already-applied recovery, ambiguous post-apply outcomes, terminal idempotency, and third-state conflicts.
 - [ ] Add cross-process competing executor tests and validate that adapter conditional-apply semantics are enforced by conformance tests.
 - [ ] Bind the executor to the interpreter's real ByRef / HostObject invocation path after the Host adapter exposes stable mutation descriptors and state observations.
+
+
+## 2026-12-08 continuation — mutation reconciliation conflict and retry boundaries
+
+- [x] Surface a typed receipt-conflict error when the initial authoritative Host observation is neither ExpectedBefore nor ExpectedAfter.
+- [x] Verify a definitive no-effect Apply failure leaves the durable receipt in Applying and a later conditional retry can complete it.
+- [x] Verify Conflict is terminal: later Host changes do not cause automatic mutation replay or silently rewrite the terminal receipt.
+- [ ] Add deterministic multi-process executor contention tests, including divergent observations and conditional-apply races.
+- [ ] Run gofmt, focused mutation tests, full Go tests, race tests, vet, and Windows native Automation on actual runners; current Actions jobs have not produced executable step logs.
