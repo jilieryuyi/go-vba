@@ -34,6 +34,7 @@ const (
 	cleanupOwnerHostLease = "context:host-lease"
 	cleanupOwnerEnumerator = "context:enumerator"
 	cleanupOwnerTransaction = "context:transaction"
+	cleanupOwnerEnvironment = "context:environment"
 )
 
 // trackCleanupObligation binds a retry callback to one stable dependency token.
@@ -503,11 +504,25 @@ func (c *EvaluationContext) Close() error {
 			return nil
 		}
 		seen[environment] = struct{}{}
+		if c.environmentCleanupTokens == nil {
+			c.environmentCleanupTokens = make(map[*Environment]*CleanupDependencyToken)
+		}
+		token := c.environmentCleanupTokens[environment]
+		if token == nil {
+			var registerErr error
+			token, registerErr = c.cleanupDependencies.Register(cleanupOwnerEnvironment)
+			if registerErr != nil {
+				return fmt.Errorf("%s: register cleanup dependency: %w", label, registerErr)
+			}
+			c.environmentCleanupTokens[environment] = token
+		}
 		if err := environment.Close(); err != nil {
 			failedEnvironments[environment] = err
 			blockEnvironmentAncestors(environment)
 			return fmt.Errorf("%s: %w", label, err)
 		}
+		token.Complete()
+		delete(c.environmentCleanupTokens, environment)
 		return nil
 	}
 
@@ -603,7 +618,9 @@ func (c *EvaluationContext) Close() error {
 		}
 		blockEnvironmentAncestors(c.Variables)
 	}
-	if _, blocked := blockedEnvironments[root]; !blocked && !c.hasPendingCleanupObligations() {
+	if _, blocked := blockedEnvironments[root]; !blocked &&
+		(c.cleanupDependencies == nil || c.cleanupDependencies.PendingFor(cleanupOwnerEnvironment) == 0) &&
+		!c.hasPendingCleanupObligations() {
 		if err := closeEnvironment("project variables", root); err != nil {
 			result = errors.Join(result, err)
 		} else {
