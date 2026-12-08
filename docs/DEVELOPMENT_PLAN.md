@@ -1,3 +1,12 @@
+## 2026-12-08 — Whole-statement Erase preflight
+
+- [x] Resolve all Erase targets and validate array kinds / duplicate cell identities before creating replacement arrays.
+- [x] Preserve the existing staged commit and compensating rollback behavior.
+- [x] Add a regression proving an invalid later target leaves earlier arrays unchanged and does not perturb object-reference accounting.
+- [ ] Run focused and full Go suites on functioning Linux and Windows runners.
+
+---
+
 ## 2026-12-08 — Whole-statement ReDim preflight
 
 - [x] Resolve every ReDim target and reject duplicate, fixed-size, non-array, rank-mismatched, or malformed targets before evaluating any bound expression.
