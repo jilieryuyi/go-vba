@@ -1083,3 +1083,24 @@ func TestVBAFilterIntrinsic(t *testing.T) {
 		}
 	}
 }
+
+func TestVBAFilterUsesModuleCompareOptionWhenRequested(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Base: 1, Compare: semantic.CompareText})
+	value, err := ctx.Evaluate(parseExpressionForContext(`Filter(Array("Apple", "pear", "APRICOT"), "ap", True, -1)`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds, err := value.ArrayBounds()
+	if err != nil || len(bounds) != 1 || bounds[0].Lower != 0 || bounds[0].Upper != 1 {
+		t.Fatalf("Filter result bounds = %#v (err %v), want [0, 1]", bounds, err)
+	}
+	for i, want := range []string{"Apple", "APRICOT"} {
+		got, atErr := value.ArrayAt([]int64{int64(i)})
+		if atErr != nil { t.Fatal(atErr) }
+		text, textErr := got.Text()
+		if textErr != nil || text != want { t.Errorf("Filter result[%d] = %q (err %v), want %q", i, text, textErr, want) }
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Filter(Array("a"), "a", True, 2)`)); !errors.Is(err, ErrUnsupportedCompare) {
+		t.Errorf("database compare error = %v, want ErrUnsupportedCompare", err)
+	}
+}
