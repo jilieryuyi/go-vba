@@ -222,6 +222,45 @@ func (r *WALHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	return current, nil
 }
 
+// CompareAndTransitionWithFencingEpoch appends the owner epoch and state
+// in one checksummed, synced WAL event. A delayed owner cannot overwrite a
+// record already advanced by a newer recovery epoch.
+func (r *WALHostArgumentTransactionOperationRegistry) CompareAndTransitionWithFencingEpoch(
+	domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string,
+	expected, next HostArgumentTransactionResolutionState, resultToken string, fencingEpoch uint64,
+) (HostArgumentTransactionResolution, error) {
+	if fencingEpoch == 0 { return HostArgumentTransactionResolution{}, fmt.Errorf("%w: positive fencing epoch is required", ErrInvalidHostArgumentTransaction) }
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil { return HostArgumentTransactionResolution{}, err }
+	if !validHostArgumentTransactionTransition(expected, next) || next == HostArgumentTransactionResolutionAborted ||
+		(resultToken != "" && next != HostArgumentTransactionResolutionCommitted) {
+		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: %q -> %q", ErrInvalidHostArgumentTransactionState, expected, next)
+	}
+	key := hostArgumentTransactionRegistryKey{domainIdentity: strings.TrimSpace(domainIdentity), operationID: operationID}
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.refreshLocked(); err != nil { return HostArgumentTransactionResolution{}, err }
+	current, ok := r.operations[key]
+	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
+	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
+	if current.State != expected { return current, ErrHostArgumentTransactionStateConflict }
+	if fencingEpoch < current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if current.State == HostArgumentTransactionResolutionCommitDecided { current.CommitDecisionRecorded = true }
+	if next == HostArgumentTransactionResolutionCommitDecided || next == HostArgumentTransactionResolutionCommitted { current.CommitDecisionRecorded = true }
+	if current.State != next { current.State = next }
+	if resultToken != "" {
+		if current.ResultToken != "" && current.ResultToken != resultToken { return current, ErrHostArgumentTransactionStateConflict }
+		current.ResultToken = resultToken
+	}
+	current.RecoveryFencingEpoch = fencingEpoch
+	record, err := NewHostArgumentTransactionRegistryRecord(key.domainIdentity, current)
+	if err != nil { return HostArgumentTransactionResolution{}, err }
+	if _, err := r.wal.Append(record); err != nil { return HostArgumentTransactionResolution{}, err }
+	r.operations[key] = current
+	return current, nil
+}
+
 // ResolveUnknownHostArgumentTransactionAsAborted records authoritative abort
 // evidence in the same WAL event as the terminal transition.
 func (r *WALHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumentTransactionAsAborted(
