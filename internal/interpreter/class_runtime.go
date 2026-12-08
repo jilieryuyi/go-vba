@@ -309,10 +309,16 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 		o.byRefRecoveryMu.Lock()
 		item.attempts++
 		o.byRefRecoveryMu.Unlock()
-		if !item.restoreCompleted {
-			if item.recoveryLease != nil && item.recoveryLeaseRelease == nil {
+		o.byRefRecoveryMu.Lock()
+		restoreCompleted := item.restoreCompleted
+		recoveryLease := item.recoveryLease
+		release := item.recoveryLeaseRelease
+		o.byRefRecoveryMu.Unlock()
+		if !restoreCompleted {
+			if recoveryLease != nil && release == nil {
 				currentFailureKind = HostByRefCompensationFailureAcquireError
-				release, err := acquireHostByRefRecoveryLease(item.recoveryLease)
+				var err error
+				release, err = acquireHostByRefRecoveryLease(recoveryLease)
 				if err == nil && release == nil { err = errors.New("adapter returned nil recovery lease release function") }
 				if err != nil {
 					o.byRefRecoveryMu.Lock()
@@ -341,9 +347,9 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			item.restoreCompleted = true
 			o.byRefRecoveryMu.Unlock()
 		}
-		if item.recoveryLeaseRelease != nil {
+		if release != nil {
 			currentFailureKind = HostByRefCompensationFailureReleaseError
-			if err := releaseHostByRefRecoveryLease(item.recoveryLeaseRelease); err != nil {
+			if err := releaseHostByRefRecoveryLease(release); err != nil {
 				o.byRefRecoveryMu.Lock()
 				item.status = HostByRefCompensationFailed
 				item.lastError = err.Error()
