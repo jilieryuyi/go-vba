@@ -242,6 +242,15 @@ type ArgumentReferenceLease interface {
 	AcquireArgumentLease() (release func() error, err error)
 }
 
+// ArgumentReferenceRecoveryLease is an optional capability for references whose
+// backing Host storage must remain alive after the ByRef invocation returns.
+// The interpreter acquires this lease only when a compensation task is retained
+// and releases it only after the restore succeeds. A failed release must leave
+// the lease held and the same release function safe to retry.
+type ArgumentReferenceRecoveryLease interface {
+	AcquireArgumentRecoveryLease() (release func() error, err error)
+}
+
 // NamedArgument preserves the source name and position of an Automation call
 // argument. An empty Name denotes a positional argument. Reference is optional;
 // when supplied, ByRef parameters bind directly to that caller-owned storage.
