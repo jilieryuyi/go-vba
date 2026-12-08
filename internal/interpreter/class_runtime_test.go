@@ -3574,3 +3574,40 @@ func TestClassInstanceRejectsRetainAndReleaseDuringDisposal(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+func TestClassInstanceTerminationStateIsReadUnderLifecycleLock(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "TerminationStateProbe", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New TerminationStateProbe"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance := object.(*classInstance)
+
+	const iterations = 2000
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < iterations; i++ {
+			instance.referenceMu.Lock()
+			instance.terminating = i%2 == 0
+			instance.referenceMu.Unlock()
+		}
+	}()
+	for i := 0; i < iterations; i++ {
+		if err := instance.ensureAlive(); err != nil {
+			t.Fatalf("ensureAlive during termination-state transitions: %v", err)
+		}
+	}
+	<-done
+	instance.referenceMu.Lock()
+	instance.terminating = false
+	instance.referenceMu.Unlock()
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release probe: %v", err)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
