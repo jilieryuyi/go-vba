@@ -21,8 +21,12 @@ that couples publication and state transitions.
 
 ## Validation
 
-The code commit is `3e551a5a08ce58b1d86c9581009be0fbb178e18d`.
-CI must be checked for this exact commit. No local Go test result is claimed.
+The code commit is `3e551a5a08ce58b1d86c9581009be0fbb178e18d`. Its GitHub Actions
+run `47981797150` completed with failure for both Go 1.23 and Windows native
+Automation jobs. The connector returned empty job-step lists and the job-log
+endpoint returned 404, so the failure cause and whether the new test was reached
+cannot be established. The documentation-only follow-up commit had no push
+workflow run at lookup time. No local Go test result is claimed.
 
 ## Next
 
