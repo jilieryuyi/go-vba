@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Static Environment cleanup token reuse
+
+- Centralized tracked Environment closure in `EvaluationContext.closeTrackedEnvironment`. The same Environment pointer reuses one token regardless of whether closure is initiated by module Static reset or full Context teardown.
+- Routed `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` through the tracked close helper. Failed Static cleanup keeps its token and registry entry; successful retry completes the token and removes the ownership-map entry.
+- Added `TestModuleStaticResetRetainsEnvironmentDependencyTokenAcrossRetry` covering failed release, token retention, successful retry, and exactly-once successful release.
+- Commits: `bec2225` (centralized tracked close helper), `e5ea69c` (Static reset integration), `80b39ec` (retry regression test).
+- CI diagnostics investigation: run `48177374246` has no job step summaries and no uploaded artifacts; the job-log endpoint previously returned BlobNotFound. The workflow does define formatting, full Go tests, race, vet, and Windows tests, but the failing step is still unknown. Do not treat this batch as verified until a successful run is available.
+
+---
+
 ## 2026-12-09 continuation — Environment teardown dependency tokens
 
 - Each Environment closed by EvaluationContext now receives a stable token stored in `environmentCleanupTokens`. The token is reused across failed Close attempts and completed only after `Environment.Close()` succeeds.
