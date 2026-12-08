@@ -301,3 +301,12 @@
 - Commits: `7be163a03f98071ef65b68d398d3dde3457c2699` (implementation), `b43ca1a3b3ed3bc8c042362d6a71ed0fcddd7a32` (regression test).
 - Latest Actions run `47967951310` failed before runner allocation: Windows and Linux jobs both report `runner_id=0` and empty steps. No Go compile/test/race/vet commands ran; local execution is unavailable here.
 - Next: validate the exact argument-count contract against named/Optional/ParamArray host binding paths, then continue COM event parameter direction and alias write-back coverage.
+
+
+## Latest continuation — two-phase Automation event reference staging
+
+- Refactored `automationEventStagedReferences` into two phases: first validate every eligible present ByRef/out-or-inout Automation reference; only after all lifecycle preflights succeed, allocate the alias-preserving staged references.
+- Extracted `isWritableAutomationEventReference` so both phases share exactly the same eligibility predicate (declared VBA ByRef, present host argument, host ByReference, out/inout direction, non-nil dispatch reference).
+- Added `TestAutomationEventStagingPreflightsAllReferencesBeforeCreatingStagedSet`: first reference is valid, second is already expired; verifies both preflights happen, no staged set is returned, and neither reference is read or written.
+- Commits: `6b1b0012fd965bc8541ccdc2f46cf24131a7d711` (implementation), `9d2aeb46b75bead5d3ae0b5bc7ba81408028c355` (test).
+- Validation: source-level inspection only; no local Go toolchain execution. The prior Actions runner-allocation failure remains the latest known CI state; re-check on the next pass.
