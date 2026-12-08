@@ -37,3 +37,17 @@ Additional commits:
 - `68f0f5713c143aaa13157b2459c10be84c835f3c` — add reacquire regression.
 
 Validation remains pending until Actions jobs allocate runners and execute steps.
+
+## Cross-store audit — WAL writer lease
+
+The same final-release ordering defect existed in the WAL writer lease manager. The last WAL handle previously removed its in-process registry entry before verifying and durably removing the marker. If cleanup failed, the manager could no longer recover the pending state.
+
+- [x] Retain a zero-reference WAL lease entry when final marker cleanup fails.
+- [x] On a later WAL open, finish pending marker cleanup before publishing a replacement lease.
+- [x] Add a regression that forces final Close cleanup to fail, restores the owned marker, and verifies a subsequent Open publishes a fresh lease.
+
+Additional commits:
+- `a1e416fd4529018981b0ce3cbfabd4284df2ba22` — make WAL writer lease cleanup recoverable.
+- `3d061bd2cd741c3fb1f8d327288b025ce62b6dc3` — add WAL reopen recovery regression.
+
+This change does not relax the fail-closed cross-process policy: an unverified crash-left marker still requires explicit operator verification and stale-marker cleanup. Platform CI and race validation remain pending.
