@@ -16916,3 +16916,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added concurrent file-store publication tests using independent store instances: identical concurrent writes are idempotent; competing different mutation sets produce exactly one winner and one manifest conflict.
 - Commit: `38d0c37400829a079c978be569a7da6feb34a2b7`.
 - Tests are source-added but not executed in this workflow. Gofmt, focused/full tests, race, vet, and subprocess crash/restart remain unverified.
+
+
+## 2026-12-08 continuation — payload and manifest are now bound at the API boundary
+
+- Added `StageHostArgumentTransactionPayloadWithManifest`: validates the structured payload, persists its replay bytes first, then publishes the immutable mutation manifest. A crash between writes leaves a retryable payload-only state; identical restaging completes the manifest publication, while conflicting payload bytes remain rejected by the immutable staging store.
+- Added `LoadHostArgumentTransactionPayloadWithManifest`: strictly loads both stores and verifies the manifest against the exact ordered mutation list before returning recovery data.
+- Added tests for round-trip/reopen, idempotent restaging, payload-only crash-gap repair, and mutation-set mismatch rejection.
+- Commits: `7209ec6f1825626d16bed23f965cb998c5db6506` (API), `574aaae9c2ef7726cc9b5a3b5e8ad147350cf0d4` (tests).
+- Go formatting, compilation, and test execution remain unverified in this workflow; no CI run has been observed yet.
