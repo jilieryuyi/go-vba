@@ -89,10 +89,14 @@ must not silently grant a second execution owner.
 
 Adapters may additionally implement `HostArgumentOperationRecoveryCoordinator`. Its lookup accepts a typed `HostArgumentOperationLookup` containing Domain, OperationID, and Fingerprint.
 Its `LookupOperation` capability is read-only: it must not create a reservation,
-start execution, or change an operation's state. It returns one of
-`reserved`, `completed`, `aborted`, or `outcome-unknown`, scoped by domain,
-OperationID, and the exact Fingerprint. A wrong fingerprint wraps `ErrHostArgumentOperationFingerprintMismatch`; an
-unknown ID or domain wraps `ErrHostArgumentOperationNotFound`. A cancelled lookup returns the context error.
+start execution, or change an operation's state. It returns `reserved`, `commit-decided`, `completed`, `aborted`, or
+`outcome-unknown`, scoped by domain,
+OperationID, and the exact Fingerprint. The public recovery bridge maps Prepared to `reserved`, CommitDecided to
+`commit-decided`, Committed to `completed`, Aborted to `aborted`, and Unknown
+to `outcome-unknown`. Preserving CommitDecided separately is important because
+a durable commit decision is irreversible and must never be reconciled as
+Aborted. A wrong fingerprint wraps `ErrHostArgumentOperationFingerprintMismatch`;
+an unknown ID or domain wraps `ErrHostArgumentOperationNotFound`. A cancelled lookup returns the context error.
 
 Status lookup is deliberately separate from result replay. A completed status
 proves only that the adapter's durable ledger recorded completion; it does not
