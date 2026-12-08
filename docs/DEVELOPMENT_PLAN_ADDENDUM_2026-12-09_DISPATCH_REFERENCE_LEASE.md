@@ -63,3 +63,6 @@ Date: 2026-12-09
 - [x] Contain compensation callback panics, retain the affected binding as retryable work, and verify RetryCompensation can discharge it.
 
 - [x] Verify a provider that returns a non-nil partially acquired batch lease together with an acquisition error is still closed in reverse order, and preserve both acquisition and Close errors.
+
+- [x] Contain a panic during a later cross-domain batch lease acquisition, release earlier acquired leases in reverse order, and verify no writes begin.
+- [x] Document adapter cleanup responsibility when acquisition panics and the runtime's at-most-once Close behavior after uncertain release.
