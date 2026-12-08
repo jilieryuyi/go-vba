@@ -3539,3 +3539,38 @@ func TestMutuallyOwnedClassInstancesCanDisposeWithoutRecursiveReentry(t *testing
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+func TestClassInstanceRejectsRetainAndReleaseDuringDisposal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "DisposalGuardProbe", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New DisposalGuardProbe"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance := object.(*classInstance)
+
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.referenceMu.Unlock()
+
+	if _, err := instance.RetainObjectReference(); err == nil {
+		t.Fatal("RetainObjectReference succeeded while disposal was active")
+	}
+	if err := ctx.ReleaseObject(value); !errors.Is(err, ErrClassInstanceDisposalInProgress) {
+		t.Fatalf("ReleaseObject during disposal = %v; want ErrClassInstanceDisposalInProgress", err)
+	}
+
+	instance.referenceMu.Lock()
+	instance.disposing = false
+	instance.referenceMu.Unlock()
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release after disposal guard clears: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("instance was not disposed after retry")
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
