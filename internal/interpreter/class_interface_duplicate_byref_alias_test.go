@@ -113,3 +113,86 @@ func TestHostClassInvocationDuplicateByRefArgumentsShareEnvironmentStorage(t *te
 		}
 	}
 }
+
+
+type failingHostArgumentReference struct {
+	identity string
+	value runtime.Variant
+	writeErrByCall map[int]error
+	writeErr error
+	writes int
+}
+
+func (r *failingHostArgumentReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *failingHostArgumentReference) Write(value runtime.Variant) error {
+	r.writes++
+	if err := r.writeErrByCall[r.writes]; err != nil { return err }
+	if r.writeErr != nil { return r.writeErr }
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *failingHostArgumentReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+// If a later Host ByRef publication fails and compensation also fails, callers
+// must be able to inspect both causes with errors.Is/errors.As rather than
+// parsing a formatted suffix.
+func TestHostClassByRefWritebackPreservesCommitAndCompensationErrors(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostByRefCompensation", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "UpdateBoth",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = second + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostByRefCompensation"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("class object = %T, want *classInstance", object) }
+
+	commitErr := errors.New("second destination rejected commit")
+	rollbackErr := errors.New("first destination rejected compensation")
+	first := &failingHostArgumentReference{
+		identity: "first-location", value: runtime.Long(10),
+		writeErrByCall: map[int]error{2: rollbackErr},
+	}
+	second := &failingHostArgumentReference{
+		identity: "second-location", value: runtime.Long(20), writeErr: commitErr,
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("UpdateBoth", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if err == nil { t.Fatal("expected second Host ByRef publication to fail") }
+	if !errors.Is(err, commitErr) {
+		t.Fatalf("writeback error does not preserve commit cause: %v", err)
+	}
+	if !errors.Is(err, rollbackErr) {
+		t.Fatalf("writeback error does not preserve compensation cause: %v", err)
+	}
+	if got, _ := first.value.Int64(); got != 11 {
+		t.Fatalf("first destination = %d after failed compensation, want still-published 11", got)
+	}
+	if got, _ := second.value.Int64(); got != 20 {
+		t.Fatalf("second destination = %d, want unchanged 20", got)
+	}
+	if first.writes != 2 || second.writes != 2 {
+		t.Fatalf("write counts first=%d second=%d, want commit plus compensation attempts", first.writes, second.writes)
+	}
+}
