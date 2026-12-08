@@ -1673,3 +1673,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Unlike the direct request-builder test, this test imports a Type Library descriptor first, then builds the runtime request from the imported member. It verifies declaring library/type/member/DISPID identity, PropertyPutRef kind, declaration-order slots, omitted middle Optional default 17, final property-value marker, and assigned object identity.
 - Commit: `5926c85ad4ef41089e99503b0c86a3690fea19f7`.
 - It remains a host-neutral import-to-request integration test, not a live COM invocation. Actions runner failures with zero steps still prevent a verified Go test result.
+
+
+## Latest continuation — interpreter-level indexed PropertyPutRef (2026-12-08)
+
+- Added `TestRegisteredExternalIndexedPropertySetPreservesOptionalMiddleAndNamedIndices` in `internal/interpreter/host_member_test.go`.
+- This executes VBA source `Set obj.Item(column:=40, row:=10) = child` against a registered external Type Library member, rather than directly constructing bound slots.
+- Assertions cover exactly one Dispatch request, PropertyPutRef invoke kind, declaration-order row/layer/column/value slots, Missing/default metadata for the omitted middle Optional parameter, COM property-value marker, and object identity.
+- Commit: `08278855ea7d3873e1c79744d1cabb6ca2ccc652`.
+- Test execution remains unverified because GitHub Actions jobs are failing before any steps are created; no local Go test result is available in this session.
