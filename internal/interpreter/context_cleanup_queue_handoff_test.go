@@ -5,6 +5,7 @@ import (
     "testing"
 
     "github.com/jilieryuyi/go-vba/internal/semantic"
+    "github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestEvaluationContextCloseDefersEarlierQueueWorkRegisteredByLaterPhase(t *testing.T) {
@@ -71,5 +72,39 @@ func TestEvaluationContextCloseDefersEarlierQueueWorkRegisteredByLaterPhase(t *t
                 t.Fatal("context did not close after the handed-off earlier-phase work drained")
             }
         })
+    }
+}
+
+func TestEvaluationContextCloseStopsAfterFrameCallbackRegistersHostLease(t *testing.T) {
+    ctx := NewEvaluationContext(semantic.ModuleOptions{})
+    state := &cleanupHandoffState{context: ctx}
+    frame := NewEnvironment()
+    if err := frame.Declare("frameOwned", runtime.ObjectValue(&cleanupHandoffObject{state: state}), false); err != nil {
+        t.Fatal(err)
+    }
+    ctx.pendingFrameCleanup = append(ctx.pendingFrameCleanup, frame)
+
+    err := ctx.Close()
+    if !errors.Is(err, ErrHostCleanupPending) {
+        t.Fatalf("first Close error = %v, want ErrHostCleanupPending", err)
+    }
+    if state.closeRuns != 1 || state.callbackRuns != 0 {
+        t.Fatalf("frame callback counts after first Close: release=%d host=%d, want 1/0", state.closeRuns, state.callbackRuns)
+    }
+    if len(ctx.pendingHostLeaseCleanup) != 1 {
+        t.Fatalf("pending Host lease callbacks = %d, want 1", len(ctx.pendingHostLeaseCleanup))
+    }
+    if ctx.closed {
+        t.Fatal("context closed while frame callback had transferred a Host lease obligation")
+    }
+
+    if err := ctx.Close(); err != nil {
+        t.Fatalf("second Close should drain Host lease and finish teardown: %v", err)
+    }
+    if state.closeRuns != 1 || state.callbackRuns != 1 {
+        t.Fatalf("final callback counts: release=%d host=%d, want 1/1", state.closeRuns, state.callbackRuns)
+    }
+    if !ctx.closed {
+        t.Fatal("context did not close after Host lease cleanup")
     }
 }
