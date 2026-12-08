@@ -1540,3 +1540,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_RESET_REENTRANCY.md`.
 - No local Go tests or gofmt were run; CI validation pending.
 
+
+
+## Next batch — indexed Property default-expression compatibility (2026-12-08)
+
+- Current code head for this slice: cebe9377694248762d5a5d0c450d84c045a9c444; docs refresh follows separately.
+- Start in internal/interpreter/lvalue.go, function validateIndexedPropertyAccessorSignatures, and tests in internal/interpreter/host_member_test.go.
+- Current check compares only whether both corresponding Optional parameters have a Default expression. It does not compare the default expression trees. Implement a side-effect-free structural policy; never evaluate the default expression as part of validation.
+- Add source-level coverage that a mismatched accessor family is rejected before evaluating index expressions and before any Host invocation. Preserve ordinary Function-call values and read-only Property Get values as non-LValues.
+- Latest CI run #16499 failed both Go 1.23 jobs with no steps/logs exposed (steps=null, logs_url=null). Treat as runner/CI visibility failure, not a source pass/fail. Local clone failed because GitHub DNS could not resolve.
+- Checklist at handoff: 1909/3050 (62.59%) before adding the new open tasks; the percentage is not a language-compatibility estimate.
