@@ -30,18 +30,49 @@ func (c *EvaluationContext) ensureOpen() error {
 // retainPendingHostLeaseCleanup transfers a failed lease-release obligation
 // to context teardown. The closure itself retains only leases whose release
 // has not yet succeeded.
+const (
+	cleanupOwnerHostLease = "context:host-lease"
+	cleanupOwnerEnumerator = "context:enumerator"
+	cleanupOwnerTransaction = "context:transaction"
+)
+
+// trackCleanupObligation binds a retry callback to one stable dependency token.
+// The token is completed only after the callback succeeds; failures retain both
+// the callback and its original obligation for the next Close pass.
+func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() error) func() error {
+	if c == nil || cleanup == nil {
+		return cleanup
+	}
+	if c.cleanupDependencies == nil {
+		c.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
+	token, err := c.cleanupDependencies.Register(owner)
+	if err != nil {
+		// The owner is an internal constant. Preserve cleanup ownership even if
+		// registry construction ever fails rather than dropping the callback.
+		return cleanup
+	}
+	return func() error {
+		if err := cleanup(); err != nil {
+			return err
+		}
+		token.Complete()
+		return nil
+	}
+}
+
 func (c *EvaluationContext) retainPendingHostLeaseCleanup(release func() error) {
 	if c == nil || release == nil {
 		return
 	}
-	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, release)
+	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, c.trackCleanupObligation(cleanupOwnerHostLease, release))
 }
 
 func (c *EvaluationContext) retainPendingEnumeratorCleanup(release func() error) {
 	if c == nil || release == nil {
 		return
 	}
-	c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, release)
+	c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, c.trackCleanupObligation(cleanupOwnerEnumerator, release))
 }
 
 // RetainHostArgumentTransactionCleanup transfers a retryable rejected-Begin
@@ -59,7 +90,7 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 	if c.closeActive {
 		return ErrEvaluationContextCloseReentrant
 	}
-	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, cleanup)
+	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, c.trackCleanupObligation(cleanupOwnerTransaction, cleanup))
 	return nil
 }
 
@@ -207,9 +238,17 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 // Keep these predicates explicit so adding a new cleanup queue requires
 // updating the dependency boundary in one place.
 func (c *EvaluationContext) hasPendingExternalCleanup() bool {
-	return c != nil && (len(c.pendingHostLeaseCleanup) > 0 ||
+	if c == nil {
+		return false
+	}
+	// Token state is the ownership source of truth for obligations registered
+	// through the context handoff APIs. Queue lengths remain a defensive
+	// compatibility check for legacy/internal entries created before tracking.
+	return c.cleanupDependencies != nil && c.cleanupDependencies.HasPendingBefore(
+		cleanupOwnerHostLease, cleanupOwnerEnumerator, cleanupOwnerTransaction,
+	) || len(c.pendingHostLeaseCleanup) > 0 ||
 		len(c.pendingEnumeratorCleanup) > 0 ||
-		len(c.pendingTransactionCleanup) > 0)
+		len(c.pendingTransactionCleanup) > 0
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeClone() bool {
