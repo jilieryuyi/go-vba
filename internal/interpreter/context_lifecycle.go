@@ -489,6 +489,12 @@ func (c *EvaluationContext) Close() error {
 	// are stored separately from moduleRuntime.staticLocals.
 	if c.staticLocals != nil && !c.hasPendingCleanupObligations() {
 		for procedure, environment := range c.staticLocals {
+			if c.hasPendingCleanupObligations() {
+				for _, remaining := range c.staticLocals {
+					blockEnvironmentAncestors(remaining)
+				}
+				break
+			}
 			name := "<unknown>"
 			if procedure != nil {
 				name = procedure.Name
