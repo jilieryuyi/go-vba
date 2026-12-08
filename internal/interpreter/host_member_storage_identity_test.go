@@ -78,3 +78,33 @@ func TestHostMemberCellUsesExplicitNonComparableObjectIdentity(t *testing.T) {
 		t.Fatalf("Host member cells did not reuse explicit object identity: %#v / %#v", first.referenceIdentity, repeated.referenceIdentity)
 	}
 }
+
+
+func TestExternalPropertyReferenceIdentityForMultiArgumentNamedIndexedHostMembers(t *testing.T) {
+	receiver := runtime.Object(&struct{ ID int }{ID: 7})
+	arguments := func(row, column int64) []semantic.ExternalArgument {
+		return []semantic.ExternalArgument{
+			{Name: "Row", Value: row},
+			{Name: "Column", Value: column},
+		}
+	}
+
+	first := externalPropertyReferenceIdentity(receiver, nil, "Cell", arguments(2, 5))
+	repeated := externalPropertyReferenceIdentity(receiver, nil, "cell", arguments(2, 5))
+	differentRow := externalPropertyReferenceIdentity(receiver, nil, "Cell", arguments(3, 5))
+	differentColumn := externalPropertyReferenceIdentity(receiver, nil, "Cell", arguments(2, 6))
+	differentArgumentName := externalPropertyReferenceIdentity(receiver, nil, "Cell", []semantic.ExternalArgument{
+		{Name: "RowIndex", Value: int64(2)},
+		{Name: "Column", Value: int64(5)},
+	})
+
+	if first == nil || first != repeated {
+		t.Fatal("same receiver, member, and named index arguments should share storage identity")
+	}
+	if first == differentRow || first == differentColumn {
+		t.Fatal("different named index values must not share storage identity")
+	}
+	if first == differentArgumentName {
+		t.Fatal("different named index argument names must not share storage identity")
+	}
+}
