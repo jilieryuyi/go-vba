@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — recoverable operation reservation
+
+- Added reference runtime contract tests for durable OperationID reservation: one execution owner, duplicate in-progress rejection, fingerprint mismatch rejection, completed-operation rejection, and unknown-outcome rejection.
+- Added concurrent reservation coverage to ensure a simultaneous retry cannot create a second transaction owner.
+- Updated `docs/HOST_TRANSACTION_CONFORMANCE.md` with the operation ledger state contract and documented the current API limitation: BeginOperation cannot replay a completed result or query/reconcile an unknown outcome.
+- Commits: `acab677043a8c8e57a562f9b07135970382d2200` (tests), `7a2a5423e24316db84420c7c46f183ad0e682d7e` (conformance contract), `98eb01a751d1de8b43d64d0cc03ac8f0d700d932` (devlog).
+- No local Go tests were executed; do not claim passing validation.
+- Next: design the operation status/result reconciliation capability against real adapter requirements before expanding the public API.
+
+---
+
 ## 2026-12-08 continuation — recoverable BeginOperation cleanup
 
 - Added interpreter tests for BeginOperation returning a partial transaction plus an error, followed by Close panic and EvaluationContext teardown retry; no Rollback is issued.
