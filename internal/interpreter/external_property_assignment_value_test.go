@@ -25,7 +25,7 @@ func TestValidateExternalPropertyAssignmentValueAcceptsObjectAndNothing(t *testi
 		name  string
 		value runtime.Variant
 	}{
-		{name: "object", value: runtime.ObjectValue(&testHostObject{})},
+		{name: "object", value: runtime.ObjectValue(struct{}{})},
 		{name: "Nothing", value: runtime.Nothing()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestValidateExternalPropertyAssignmentValueDoesNotConstrainPropertyLet(t *t
 		},
 	}
 	for _, value := range []runtime.Variant{
-		runtime.String("text"), runtime.Long(42), runtime.ObjectValue(&testHostObject{}),
+		runtime.String("text"), runtime.Long(42), runtime.ObjectValue(struct{}{}),
 	} {
 		if err := validateExternalPropertyAssignmentValue(bound, []semantic.BoundExternalArgument{{
 			Parameter: parameter, Value: value,
