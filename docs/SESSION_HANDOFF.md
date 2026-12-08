@@ -319,3 +319,12 @@
 - Added `TestAutomationEventWriteBackPreflightsAllReferencesBeforeSnapshots`: first reference valid, second expired; asserts both lifecycle checks run and neither reference is read or written.
 - Commits: `badd23c0c0c3dc2c638fb119867c2fc386305971` (implementation), `d472f54416944686dd2fe0668db1ced4e05a211e` (test).
 - Validation remains source-level only until a runner-backed CI execution is available; no local Go tests were run.
+
+
+## Latest continuation — aliased Automation wrapper lifecycle preflight
+
+- Clarified `DispatchReferenceLifecycle` contract in `internal/runtime/automation_dispatch_reference.go`: `ValidateDispatchReference` is a read-only, repeatable check and must not consume, extend, renew, or mutate the reported scope. Callers may validate the same reference during staging, write-back, and compensation.
+- Added `TestAutomationEventWriteBackPreflightsEveryAliasedWrapperBeforeSnapshot`. Two distinct wrappers advertise the same physical identity; the second wrapper is expired. The test asserts both wrappers are independently validated and shared storage is neither read nor written before complete preflight.
+- Existing alias tests continue to cover one staged cell for aliases, one Host write for a shared location, final-parameter fallback value selection, and exactly one rollback for a partially failed aliased write.
+- Commits: runtime contract `8d188203aae2da934bb168f34b36c073f6b59d1a`; regression test `04a105bdb35323be1c052b4116ab7c35fc2aa726`.
+- Validation: source-level review only; no local Go test execution. CI runner allocation status must be checked separately.
