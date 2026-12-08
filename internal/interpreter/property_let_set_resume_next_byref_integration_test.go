@@ -130,3 +130,83 @@ func TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext(t *testing.T) {
 		t.Fatal("caller Resume Next handler state leaked after Property Let/Set failures")
 	}
 }
+
+
+// Duplicate caller locations must remain one alias even when the property
+// accessor forwards them through another procedure frame before raising.
+func TestPropertyLetNestedForwardingPreservesDuplicateByRefAliasOnResumeNext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	forwarders := &ast.Module{
+		Name: "DuplicatePropertyLetForwarders",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateDuplicateIndicesThenFail", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: longType, Passing: ast.ByRef},
+				{Name: "second", Type: longType, Passing: ast.ByRef},
+			}, nil,
+				"first = first + 1\n"+
+					"second = second + 10\n"+
+					"Err.Raise 783, \"property.let.duplicate.alias\", \"Duplicate alias setter failed\""),
+		},
+	}
+	if err := ctx.RegisterModule(forwarders); err != nil {
+		t.Fatalf("register duplicate-alias forwarder: %v", err)
+	}
+	class := &ast.Module{
+		Name: "DuplicatePropertyLetHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("MutateDuplicateIndicesThenFail first, second"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(class); err != nil {
+		t.Fatalf("register Property Let class: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New DuplicatePropertyLetHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sharedIndex", runtime.Long(5)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n"+
+			"holder.Item(sharedIndex, sharedIndex) = 1\n"+
+			"capturedError = Err.Number\n"+
+			"sharedIndex = sharedIndex + 100",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle duplicate-alias forwarded setter error: %v", err)
+	}
+	shared, err := ctx.Evaluate(parseExpressionForContext("sharedIndex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := shared.Int64(); valueErr != nil || got != 116 {
+		t.Fatalf("sharedIndex = %v (%v), want 116; both forwarded formals must alias the same caller cell before caller continuation", shared, valueErr)
+	}
+	captured, err := ctx.Evaluate(parseExpressionForContext("capturedError"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := captured.Int64(); valueErr != nil || got != 783 {
+		t.Fatalf("capturedError = %v (%v), want 783", captured, valueErr)
+	}
+	assertErrMetadata(t, ctx, 783, "Duplicate alias setter failed", "property.let.duplicate.alias")
+	assertProcedureFrameRestored(t, ctx)
+	if ctx.handlerActive || ctx.resumeState.handlerActive {
+		t.Fatal("caller Resume Next handler state leaked after duplicate-alias Property Let failure")
+	}
+}
