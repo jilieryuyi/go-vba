@@ -1,3 +1,13 @@
+## P10-3 continuation — WriteBack versus RetryCompensation serialization (2026-12-09)
+
+- Added `TestAutomationDispatchReferenceSetSerializesRetryAgainstWriteBackCompensation` in `internal/runtime/automation_dispatch_reference_test.go`.
+- The test blocks WriteBack inside a failing compensation callback, starts RetryCompensation concurrently, then releases the callback. It verifies retry runs after WriteBack records pending compensation, restores the original caller value, and drains the pending queue.
+- Test commit: `79eba3e`; plan update and status addendum follow this entry.
+- Validation remains pending: the prior Actions run failed without runner steps/logs; direct job-log retrieval returned a missing-blob response. Do not claim tests or race checks passed.
+- Next: continue adapter storage-domain conformance and run focused runtime/interpreter tests plus race detector when a functioning runner is available.
+
+---
+
 ## P10-3 continuation — Environment single/batch/Close lease convergence (2026-12-09)
 
 - Confirmed the Environment-backed single-reference lease and batch lease both acquire the declaring Environment's dispatchMu; Environment.Close uses TryLock on that same mutex and rejects teardown while either lease is active.
