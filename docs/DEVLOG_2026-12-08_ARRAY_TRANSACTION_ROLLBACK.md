@@ -29,3 +29,8 @@ The interpreter now tags this specific post-commit cleanup failure internally. B
 Added `TestArrayTransactionsRollbackCurrentTargetAfterCommittedCleanupFailure`, covering both multi-target `ReDim Preserve` and `Erase`. The test injects a Release failure while the second target's old object graph is being replaced and checks that both arrays return to their original bounds and object references balance after teardown.
 
 Validation note: GitHub Actions job-log retrieval for run `48001298198` returned a storage `BlobNotFound` response; job-step summaries were empty. CI conclusions remain failures and the underlying cause is not yet established.
+
+
+## Internal commit marker presentation
+
+The committed-assignment signal is now represented by a typed wrapper that preserves `errors.Is` detection while exposing only the underlying cleanup error text. This prevents an interpreter-internal transaction marker from leaking into VBA-facing error messages. The regression test asserts both the rollback behavior and the absence of the internal marker in the surfaced error string.
