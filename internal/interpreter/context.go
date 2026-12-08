@@ -2966,10 +2966,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 							return runtime.Variant{}, fmt.Errorf("ByRef parameter %s: %w", parameter.Name, err)
 						}
 					}
-					if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
-						if !strings.EqualFold(argument.cell.declaredEnumType, enumType) || argument.cell.declaredEnumIdentity != enumIdentity {
-							return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires Enum %s (%s), got %s (%s)", ErrUnsupportedArgument, parameter.Name, enumType, enumIdentity, argument.cell.declaredEnumType, argument.cell.declaredEnumIdentity)
+					expectedEnumType, expectedEnumIdentity := c.declaredEnumType(parameter.Type)
+					if expectedEnumType != "" {
+						if !strings.EqualFold(argument.cell.declaredEnumType, expectedEnumType) || argument.cell.declaredEnumIdentity != expectedEnumIdentity {
+							return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires Enum %s (%s), got %s (%s)", ErrUnsupportedArgument, parameter.Name, expectedEnumType, expectedEnumIdentity, argument.cell.declaredEnumType, argument.cell.declaredEnumIdentity)
 						}
+					} else if argument.cell.declaredEnumType != "" {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got Enum %s (%s)", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.declaredEnumType, argument.cell.declaredEnumIdentity)
 					}
 					if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
 						return runtime.Variant{}, lengthErr
