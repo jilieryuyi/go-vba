@@ -39,16 +39,16 @@ var vbaBuiltinFunctions = []string{
 	"CLngPtr", "CSng", "CStr", "Choose", "Chr", "ChrB", "ChrW",
 	"Cos", "CreateObject", "Date", "DateAdd", "DateDiff", "DatePart",
 	"DateSerial", "DateValue", "Day", "Environ", "EOF", "Error",
-	"Exp", "Fix", "Format", "GetAllSettings", "GetAttr", "Hex",
+	"Exp", "Fix", "Format", "GetAllSettings", "GetAttr", "GetObject", "Hex",
 	"Hour", "IIf", "InStr", "InStrRev", "Int", "IsArray", "IsDate",
 	"IsEmpty", "IsError", "IsMissing", "IsNull", "IsNumeric",
 	"IsObject", "Join", "LBound", "LCase", "Left", "Len", "LenB",
 	"Loc", "LOF", "Log", "LTrim", "Mid", "Minute", "Month",
 	"MonthName", "MsgBox", "Now", "Oct", "Replace", "RGB", "Right",
-	"Rnd", "Round", "RTrim", "Second", "Seek", "Sgn", "Sin", "Space",
-	"Split", "Sqr", "Str", "StrComp", "String", "Tan", "Time",
+	"Rnd", "Round", "RTrim", "Randomize", "Second", "Seek", "Sgn", "Sin", "Space",
+	"Split", "Sqr", "Str", "StrComp", "StrReverse", "String", "Switch", "Tan", "Time",
 	"Timer", "TimeSerial", "TimeValue", "Trim", "TypeName", "UBound",
-	"UCase", "Val", "VarType", "Weekday", "Year",
+	"UCase", "Val", "VarType", "Weekday", "WeekdayName", "Year",
 }
 
 // IsVBABuiltin reports whether a name is in the conservative built-in catalog.
