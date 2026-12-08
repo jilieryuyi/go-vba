@@ -18140,3 +18140,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: test `8a3d2f30007bffb01f61eb073f59792760ba0276`; comment cleanup `19b27a3195106514407ae07f6759c8fbefb02671`; devlog `docs/DEVLOG_2026-12-08_DEFAULT_MEMBER_BYREF_DISPATCH_FAILURE.md`.
 - Actions run #16916 failed both Go 1.23 jobs with `steps=null` and `logs_url=null`. A local clone/test attempt was blocked by unavailable DNS/network. Formatting/build/test/race/vet/Windows validation remains unverified.
 - Scope note: this verifies invocation unwind and context reuse, not revocation of a Host-retained reference after scope close. That lifetime contract needs separate explicit coverage.
+
+
+## 2026-12-08 continuation — procedure-to-Host UDT ByRef forwarding
+
+- Added a regression passing `record.Count` and `record.Items(0)` ByRef into a VBA procedure, then forwarding both parameters to a Host default-member invocation. The Host writes must reach the original caller UDT storage.
+- Commits: test `4bf34496d54ace42398316c55f7692a3562936aa`; comment cleanup `a8d3f68fef183737f37c0093a7d988a4a273695c`; devlog `docs/DEVLOG_2026-12-08_PROCEDURE_TO_HOST_UDT_BYREF.md`.
+- No workflow run was returned for the comment-only cleanup commit. Preceding run #16916 failed both Go 1.23 jobs with `steps=null` and `logs_url=null`; local clone/test was blocked by DNS/network. No formatting/build/test/race/vet/Windows success is claimed.
