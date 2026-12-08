@@ -294,6 +294,8 @@ func TestHostTransactionContractConcurrentCommitHasSingleWinner(t *testing.T) {
 		if err == nil { wins++ } else if errors.Is(err, ErrHostArgumentTransactionConflict) { conflicts++ } else { t.Fatalf("unexpected Commit error: %v", err) }
 	}
 	if wins != 1 || conflicts != 1 { t.Fatalf("successful commits/conflicts = %d/%d, want 1/1", wins, conflicts) }
+	if err := first.Close(); err != nil { t.Fatal(err) }
+	if err := second.Close(); err != nil { t.Fatal(err) }
 	coordinator.mu.Lock()
 	defer coordinator.mu.Unlock()
 	if got, _ := coordinator.values["cell"].Int64(); got != 1 && got != 2 { t.Fatalf("published value = %d, want either winner", got) }
@@ -335,4 +337,53 @@ func TestHostArrayTransactionContractRejectsMismatchedMetadataWithoutStaging(t *
 	}
 	if err := tx.Rollback(context.Background()); err != nil { t.Fatal(err) }
 	if err := tx.Close(); err != nil { t.Fatal(err) }
+}
+
+
+func TestHostTransactionContractMixedScalarArrayConflictPublishesNeither(t *testing.T) {
+	coordinator := newContractCoordinator()
+	coordinator.values["scalar"] = Long(1)
+	coordinator.versions["scalar"] = 5
+	bounds := []ArrayBound{{Lower:-1, Upper:0}}
+	array, err := ArrayWithBounds(bounds, Long(0))
+	if err != nil { t.Fatal(err) }
+	coordinator.arrays["array"] = array
+	coordinator.metadata["array"] = ArrayArgumentMetadata{ElementDefault:Long(0), Bounds:bounds}
+	coordinator.versions["array"] = 8
+
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity:"scalar"},{Identity:"array"}})
+	if err != nil { t.Fatal(err) }
+	if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"scalar"}, Long(100)); err != nil { t.Fatal(err) }
+	arrayTx := tx.(HostArgumentArrayTransaction)
+	staged, metadata, err := arrayTx.ReadArray(context.Background(), HostArgumentTransactionLocation{Identity:"array"})
+	if err != nil { t.Fatal(err) }
+	staged, err = staged.ReDim([]ArrayBound{{Lower:-1, Upper:2}}, true)
+	if err != nil { t.Fatal(err) }
+	metadata.Bounds = []ArrayBound{{Lower:-1, Upper:2}}
+	if err := arrayTx.StageArray(context.Background(), HostArgumentTransactionLocation{Identity:"array"}, staged, metadata); err != nil { t.Fatal(err) }
+
+	concurrent, err := ArrayWithBounds([]ArrayBound{{Lower:-1, Upper:1}}, Long(7))
+	if err != nil { t.Fatal(err) }
+	concurrentMetadata := ArrayArgumentMetadata{ElementDefault:Long(7), Bounds:[]ArrayBound{{Lower:-1, Upper:1}}}
+	coordinator.mu.Lock()
+	coordinator.arrays["array"] = concurrent
+	coordinator.metadata["array"] = concurrentMetadata
+	coordinator.versions["array"]++
+	coordinator.mu.Unlock()
+
+	if err := tx.Commit(context.Background()); !errors.Is(err, ErrHostArgumentTransactionConflict) {
+		t.Fatalf("mixed Commit error = %v, want conflict", err)
+	}
+	if err := tx.Close(); err != nil { t.Fatal(err) }
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	if got, _ := coordinator.values["scalar"].Int64(); got != 1 {
+		t.Fatalf("scalar published despite array conflict: %d", got)
+	}
+	actualBounds, err := coordinator.arrays["array"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if fmt.Sprint(actualBounds) != fmt.Sprint(concurrentMetadata.Bounds) ||
+		fmt.Sprint(coordinator.metadata["array"].Bounds) != fmt.Sprint(concurrentMetadata.Bounds) {
+		t.Fatalf("concurrent array/metadata pair was overwritten: %v / %v", actualBounds, coordinator.metadata["array"].Bounds)
+	}
 }
