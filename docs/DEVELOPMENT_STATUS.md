@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — named omitted Optional ByRef isolation
+
+- Added `TestNamedOmittedOptionalByRefDefaultIsLocalAndNamedSupplyAliases` in `internal/interpreter/module_optional_default_integration_test.go`.
+- End-to-end source calls exercise both `IncrementOptionalNamed(value:=)` and `IncrementOptionalNamed(value:=counter)`.
+- The omitted named argument must evaluate the declaration default in callee-local storage (return 6 while caller counter remains 20); explicitly supplying the named ByRef argument must alias caller storage (return and persist 21).
+- This closes a syntax-path coverage gap between existing positional omission tests and named Optional argument support.
+- Test commit: `96eb67ad128221dccc4c53cb40f852f979a1df6e`; comment-format follow-up: `47bab0baa09c95c8a05f17681fb1f691fb140962`.
+- [ ] Run gofmt, focused interpreter test, full `go test ./...`, race, vet, and Windows/amd64 validation. No test pass is claimed.
+
+---
+
 ## 2026-12-08 CI verification — runner startup failure
 
 - Re-ran failed jobs for workflow run [47950344748](https://github.com/jilieryuyi/go-vba/actions/runs/47950344748) (attempt 2) against head `c88b5deedd1690015b8953afafd0061c234801c6`.
