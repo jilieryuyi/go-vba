@@ -2008,3 +2008,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `c6ed90a52143029503cad10a904013d46b145e2f`; devlog `docs/DEVLOG_2026-12-08_DEFAULT_MEMBER_BYREF_UDT_STORAGE.md`.
 - No workflow run was visible immediately after commit lookup; no local Go toolchain validation. Do not claim formatting/build/tests passed.
 - Next: cover multi-level nested UDT parent writeback (e.g. `invoice.Item.Values(0)`), Host invocation failure cleanup after captured references, then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — multi-level nested UDT array ByRef (2026-12-08)
+
+- Added regression forwarding duplicate `invoice.Item.Values(0)` references through Host default-member invocation. It checks stable alias identity and writeback through Invoice -> LineItem -> array element.
+- Commit: `7c8277f4f21ac1be18dd2a60d83dc3a850a257ec`; devlog `docs/DEVLOG_2026-12-08_MULTILEVEL_UDT_DEFAULT_MEMBER_BYREF.md`.
+- Previous commit `c6ed90a` Actions run #16907 failed with `steps=null` / `logs_url=null`; no local toolchain validation. Check new commit workflow metadata before next step.
+- Next: Host invocation failure after captured UDT references (error propagation/cleanup), then combined WAL/manifest/receipt recovery.
