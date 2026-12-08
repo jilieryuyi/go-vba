@@ -2,7 +2,9 @@ package interpreter
 
 import (
 	"reflect"
-	"testing"\n\n\t"github.com/jilieryuyi/go-vba/internal/semantic"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestContextClosePreservesNewCleanupAndPrioritizesFailedBatch(t *testing.T) {
@@ -51,9 +53,4 @@ func TestContextClosePreservesNewCleanupAndPrioritizesFailedBatch(t *testing.T) 
 	if len(ctx.pendingHostLeaseCleanup) != 0 {
 		t.Fatalf("pending Host cleanup count after successful Close = %d, want 0", len(ctx.pendingHostLeaseCleanup))
 	}
-}
-
-// testModuleOptions keeps this lifecycle-only test independent of module registration.
-func testModuleOptions() semantic.ModuleOptions {
-	return semantic.ModuleOptions{Explicit: true}
 }
