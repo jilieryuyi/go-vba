@@ -17093,3 +17093,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `host_argument_transaction_staging_crash_boundaries_test.go`, which kills a real child process at each boundary, removes stale WAL/Staging writer markers only after observing process exit, reopens both stores, and checks the durable state.
 - Expected invariants are asserted: WAL stays Prepared with no commit decision; payload is absent before Link and present after Link; stored-payload recovery never invokes Publisher without CommitDecided.
 - This adds process-crash coverage, not power-loss simulation. Directory Sync durability and native Windows semantics still require execution on supported runners.
+
+
+- Validation attempt: the latest GitHub Actions run (`47994535187`) again failed before runner allocation on both jobs (`runner_id=0`, zero steps). A local clone/compile attempt was also unavailable because this execution environment could not resolve `github.com`. Therefore the new crash matrix is committed but not compiled or executed in this session.
