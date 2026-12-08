@@ -28,3 +28,8 @@ Committed but not executed. GitHub Actions has recently failed before runner all
 ## Commit
 
 - `7d43070e311aa852aff6e37353074c05c2b69d05`
+
+
+## Follow-up
+
+- Corrected the new fixture's struct-field indentation in `host_member_test.go` (commit `85c1c4924557d11da492d93136a770637193faea`). This is a formatting-only correction; gofmt has not been run.
