@@ -2454,6 +2454,7 @@ func TestHostProcedureRollsBackWhenTransactionalArrayStageFails(t *testing.T) {
 			"array-A1":{ElementDefault:runtime.Long(0), Bounds:bounds},
 		},
 		stageArrayErr:stageFailure,
+		stageArrayMutateBeforeFailure:true,
 	}
 	reference := &atomicHostArrayTransactionReference{
 		atomicHostTransactionReference:&atomicHostTransactionReference{
@@ -2468,6 +2469,13 @@ func TestHostProcedureRollsBackWhenTransactionalArrayStageFails(t *testing.T) {
 	if !errors.Is(err, stageFailure) { t.Fatalf("invoke error = %v, want %v", err, stageFailure) }
 	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
 		t.Fatalf("transaction lifecycle = %d/%d/%d/%d", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if coordinator.lastTransaction == nil {
+		t.Fatal("coordinator did not retain transaction handle")
+	}
+	if len(coordinator.lastTransaction.stagedArrays) != 0 || len(coordinator.lastTransaction.stagedArrayMetadata) != 0 {
+		t.Errorf("private staged array value/metadata after Rollback = %d/%d, want 0/0",
+			len(coordinator.lastTransaction.stagedArrays), len(coordinator.lastTransaction.stagedArrayMetadata))
 	}
 	gotBounds, boundsErr := coordinator.arrayValues["array-A1"].ArrayBounds()
 	if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) { t.Fatalf("array value changed after StageArray failure: %#v, %v", gotBounds, boundsErr) }
