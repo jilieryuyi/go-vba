@@ -27,7 +27,7 @@ type HostArgumentTransactionMutationReceipt struct {
 	OperationID string `json:"operation_id"`
 	Fingerprint string `json:"fingerprint"`
 	Sequence uint64 `json:"sequence"`
-	RecoveryFencingEpoch uint64 `json:"recovery_fencing_epoch,omitempty"
+	RecoveryFencingEpoch uint64 `json:"recovery_fencing_epoch,omitempty"`
 	State HostArgumentTransactionMutationReceiptState `json:"state"`
 	ObservedState *HostArgumentTransactionStateCondition `json:"observed_state,omitempty"`
 }
