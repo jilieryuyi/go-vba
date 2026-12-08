@@ -10,6 +10,8 @@ import (
 
 func validCoordinatorPayload(request HostArgumentTransactionOperationRequest) HostArgumentTransactionPayload {
 	location := request.Locations[0].Identity()
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	after, _ := NewHostArgumentTransactionStateCondition(true, []byte("after"))
 	return HostArgumentTransactionPayload{
 		SchemaVersion: HostArgumentTransactionPayloadSchemaVersion,
 		AdapterIdentity: request.CoordinatorIdentity,
@@ -18,6 +20,8 @@ func validCoordinatorPayload(request HostArgumentTransactionOperationRequest) Ho
 		Mutations: []HostArgumentTransactionMutation{
 			{
 				Sequence: 1,
+				ExpectedBefore: &before,
+				ExpectedAfter: &after,
 				Kind: HostArgumentTransactionMutationSetValue,
 				LocationIdentity: location,
 				Value: &HostArgumentTransactionValue{
@@ -27,6 +31,8 @@ func validCoordinatorPayload(request HostArgumentTransactionOperationRequest) Ho
 			},
 			{
 				Sequence: 2,
+				ExpectedBefore: &before,
+				ExpectedAfter: &after,
 				Kind: HostArgumentTransactionMutationInvoke,
 				LocationIdentity: location,
 				Member: "Recalculate",
@@ -115,5 +121,69 @@ func TestTypedPayloadStoreRoundTrip(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if got.AdapterIdentity != want.AdapterIdentity || len(got.Mutations) != len(want.Mutations) {
 		t.Fatalf("loaded typed payload = %+v", got)
+	}
+}
+
+
+func TestHostArgumentTransactionMutationRecoveryClassification(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "mutation-state-classification")
+	mutation := validCoordinatorPayload(request).Mutations[0]
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil { t.Fatal(err) }
+	after, err := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	if err != nil { t.Fatal(err) }
+	mutation.ExpectedBefore = &before
+	mutation.ExpectedAfter = &after
+
+	disposition, err := ClassifyHostArgumentTransactionMutation(mutation, before)
+	if err != nil || disposition != HostArgumentTransactionMutationApply {
+		t.Fatalf("before classification = %q, %v", disposition, err)
+	}
+	disposition, err = ClassifyHostArgumentTransactionMutation(mutation, after)
+	if err != nil || disposition != HostArgumentTransactionMutationAlreadyApplied {
+		t.Fatalf("after classification = %q, %v", disposition, err)
+	}
+	other, err := NewHostArgumentTransactionStateCondition(true, []byte("external edit"))
+	if err != nil { t.Fatal(err) }
+	disposition, err = ClassifyHostArgumentTransactionMutation(mutation, other)
+	if err != nil || disposition != HostArgumentTransactionMutationConflict {
+		t.Fatalf("external edit classification = %q, %v", disposition, err)
+	}
+}
+
+func TestHostArgumentTransactionMutationClassifiesAbsentAndRejectsMalformedDigest(t *testing.T) {
+	absent, err := NewHostArgumentTransactionStateCondition(false, nil)
+	if err != nil { t.Fatal(err) }
+	present, err := NewHostArgumentTransactionStateCondition(true, []byte("created"))
+	if err != nil { t.Fatal(err) }
+	mutation := HostArgumentTransactionMutation{
+		ExpectedBefore: &absent,
+		ExpectedAfter: &present,
+	}
+	disposition, err := ClassifyHostArgumentTransactionMutation(mutation, absent)
+	if err != nil || disposition != HostArgumentTransactionMutationApply {
+		t.Fatalf("absent before state = %q, %v", disposition, err)
+	}
+	disposition, err = ClassifyHostArgumentTransactionMutation(mutation, present)
+	if err != nil || disposition != HostArgumentTransactionMutationAlreadyApplied {
+		t.Fatalf("present after state = %q, %v", disposition, err)
+	}
+	malformed := HostArgumentTransactionStateCondition{Exists: true, SHA256: "not-a-digest"}
+	if _, err := ClassifyHostArgumentTransactionMutation(mutation, malformed); !errors.Is(err, ErrHostArgumentTransactionPayloadInvalid) {
+		t.Fatalf("malformed observed digest error = %v", err)
+	}
+}
+
+func TestHostArgumentTransactionPayloadRequiresStateConditions(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "mutation-state-conditions-required")
+	payload := validCoordinatorPayload(request)
+	payload.Mutations[0].ExpectedBefore = nil
+	if _, err := MarshalHostArgumentTransactionPayload(request, payload); !errors.Is(err, ErrHostArgumentTransactionPayloadInvalid) {
+		t.Fatalf("missing before condition error = %v", err)
+	}
+	payload = validCoordinatorPayload(request)
+	payload.Mutations[0].ExpectedAfter.SHA256 = "bad"
+	if _, err := MarshalHostArgumentTransactionPayload(request, payload); !errors.Is(err, ErrHostArgumentTransactionPayloadInvalid) {
+		t.Fatalf("malformed after digest error = %v", err)
 	}
 }
