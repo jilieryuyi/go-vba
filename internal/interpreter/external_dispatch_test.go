@@ -931,9 +931,9 @@ func TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsTypedAssignmen
 	}
 	for name, want := range map[string]int64{"first": 1, "second": 2} {
 		value, err := env.Get(name)
-		if err != nil { t.Fatalf("read %s after compensation: %v", name, err) }
+		if err != nil { t.Fatalf("read %s after rejected preflight: %v", name, err) }
 		if got, _ := value.Int64(); got != want {
-			t.Errorf("%s after compensation = %d, want original value %d", name, got, want)
+			t.Errorf("%s after rejected preflight = %d, want original value %d", name, got, want)
 		}
 	}
 	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetBound || !status.CompensationComplete || status.PendingCompensations != 0 {
