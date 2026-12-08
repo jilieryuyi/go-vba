@@ -6,7 +6,7 @@ import (
 )
 
 func TestContextClosePreservesNewCleanupAndPrioritizesFailedBatch(t *testing.T) {
-	ctx := NewEvaluationContext(testModuleOptions())
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	events := []string{}
 	firstAttempts := 0
 	ctx.retainPendingHostLeaseCleanup(func() error {
