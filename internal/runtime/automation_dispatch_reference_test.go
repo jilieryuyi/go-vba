@@ -1200,3 +1200,117 @@ func TestAutomationDispatchReferenceWriteValidatorContainsPanic(t *testing.T) {
 	}
 	if ref.writes != 0 { t.Fatalf("writes = %d, want 0", ref.writes) }
 }
+
+
+type batchDispatchReferenceDomain struct {
+	identity any
+	acquires int
+	closes int
+	versionReads int
+	writes int
+}
+
+type batchDispatchReference struct {
+	domain *batchDispatchReferenceDomain
+	value *Variant
+	revision uint64
+}
+
+func (r *batchDispatchReference) Read() (Variant, error) { return r.value.Clone(), nil }
+func (r *batchDispatchReference) Write(value Variant) error {
+	r.domain.writes++
+	*r.value = value.Clone()
+	r.revision++
+	return nil
+}
+func (r *batchDispatchReference) DispatchReferenceIdentity() any { return r }
+func (r *batchDispatchReference) DispatchReferenceVersion() (uint64, error) { return r.revision, nil }
+func (r *batchDispatchReference) ReadDispatchReferenceSnapshot() (Variant, uint64, error) {
+	return r.value.Clone(), r.revision, nil
+}
+func (r *batchDispatchReference) DispatchReferenceWriteBatchIdentity() any {
+	return r.domain.identity
+}
+func (r *batchDispatchReference) BeginDispatchReferenceWriteBatch(references []DispatchReference) (DispatchReferenceWriteBatchLease, error) {
+	r.domain.acquires++
+	for _, reference := range references {
+		candidate, ok := reference.(*batchDispatchReference)
+		if !ok || candidate.domain != r.domain {
+			return nil, errors.New("reference belongs to another batch domain")
+		}
+	}
+	return &batchDispatchReferenceLease{domain: r.domain}, nil
+}
+
+type batchDispatchReferenceLease struct {
+	domain *batchDispatchReferenceDomain
+}
+
+func (l *batchDispatchReferenceLease) DispatchReferenceVersion(reference DispatchReference) (uint64, error) {
+	l.domain.versionReads++
+	candidate, ok := reference.(*batchDispatchReference)
+	if !ok || candidate.domain != l.domain {
+		return 0, errors.New("reference belongs to another batch domain")
+	}
+	return candidate.revision, nil
+}
+func (l *batchDispatchReferenceLease) WriteDispatchReference(reference DispatchReference, value Variant) error {
+	candidate, ok := reference.(*batchDispatchReference)
+	if !ok || candidate.domain != l.domain {
+		return errors.New("reference belongs to another batch domain")
+	}
+	return candidate.Write(value)
+}
+func (l *batchDispatchReferenceLease) Close() error {
+	l.domain.closes++
+	return nil
+}
+
+func TestAutomationDispatchReferenceSetUsesOneBatchLeaseAndPreflightsAllRevisions(t *testing.T) {
+	domain := &batchDispatchReferenceDomain{identity: "shared-environment"}
+	firstValue, secondValue := Long(1), Long(2)
+	first := &batchDispatchReference{domain: domain, value: &firstValue}
+	second := &batchDispatchReference{domain: domain, value: &secondValue}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{10, 20} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: value}); err != nil { t.Fatal(err) }
+	}
+	if err := set.WriteBack(); err != nil { t.Fatalf("batch WriteBack: %v", err) }
+	if domain.acquires != 1 || domain.closes != 1 { t.Fatalf("batch lease acquire/close = %d/%d, want 1/1", domain.acquires, domain.closes) }
+	if domain.versionReads != 2 { t.Fatalf("locked revision reads = %d, want 2", domain.versionReads) }
+	if domain.writes != 2 { t.Fatalf("writes = %d, want 2", domain.writes) }
+	if got, _ := firstValue.Int64(); got != 10 { t.Fatalf("first value = %d, want 10", got) }
+	if got, _ := secondValue.Int64(); got != 20 { t.Fatalf("second value = %d, want 20", got) }
+}
+
+func TestAutomationDispatchReferenceSetRejectsStaleBatchBeforeAnyWrite(t *testing.T) {
+	domain := &batchDispatchReferenceDomain{identity: "shared-environment"}
+	firstValue, secondValue := Long(1), Long(2)
+	first := &batchDispatchReference{domain: domain, value: &firstValue}
+	second := &batchDispatchReference{domain: domain, value: &secondValue}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "first", ByReference: true, Reference: first},
+			{Name: "second", ByReference: true, Reference: second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{10, 20} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: value}); err != nil { t.Fatal(err) }
+	}
+	second.revision++
+	if err := set.WriteBack(); err == nil { t.Fatal("stale batch WriteBack unexpectedly succeeded") }
+	if domain.acquires != 1 || domain.closes != 1 { t.Fatalf("batch lease acquire/close = %d/%d, want 1/1", domain.acquires, domain.closes) }
+	if domain.versionReads != 2 { t.Fatalf("locked revision reads = %d, want all 2 destinations checked", domain.versionReads) }
+	if domain.writes != 0 { t.Fatalf("writes before stale revision rejection = %d, want 0", domain.writes) }
+	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first value changed before complete revision validation: %d", got) }
+	if got, _ := secondValue.Int64(); got != 2 { t.Fatalf("second value unexpectedly changed: %d", got) }
+}
