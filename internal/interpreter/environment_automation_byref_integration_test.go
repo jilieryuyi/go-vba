@@ -381,3 +381,53 @@ func TestEnvironmentDispatchReferenceRevisionTracksAcceptedAssignments(t *testin
 		t.Fatalf("snapshot revision = %d, want 1", revision)
 	}
 }
+
+func TestEnvironmentProxyWriteFailureInvalidatesPendingAutomationByRefSnapshot(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("counter", runtime.Long(5), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := env.Close(); err != nil {
+			t.Errorf("close environment: %v", err)
+		}
+	}()
+
+	reference, err := env.DispatchReference("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := runtime.BindAutomationDispatchReferences(
+		[]runtime.DispatchArgument{{Name: "counter", ByReference: true, Reference: reference}},
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{
+		VARTYPE: runtime.AutomationVTI4, Value: int32(99),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A proxy/Host setter can report an error after an external side effect.
+	// The interpreter cannot prove that no mutation happened, so the accepted
+	// assignment attempt must invalidate the older Automation snapshot.
+	cell, err := env.findVariable("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell.writeValue = func(runtime.Variant, ast.AssignmentKind) error {
+		return errors.New("proxy setter failed after partial external mutation")
+	}
+	if err := reference.Write(runtime.Long(7)); err == nil {
+		t.Fatal("proxy write unexpectedly succeeded")
+	}
+
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("stale Automation WriteBack succeeded after failed proxy write")
+	}
+	if status := set.Status(); status.PendingCompensations != 0 {
+		t.Fatalf("stale preflight rejection created compensation: %+v", status)
+	}
+}
