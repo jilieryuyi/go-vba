@@ -5669,3 +5669,14 @@ Validation remains pending until CI obtains usable runners and executes the test
 - [ ] Execute Windows/amd64 native Automation validation.
 
 Validation remains pending; authored regression tests are not treated as passing tests.
+
+## 2026-12-08 — Recursive Static-local storage semantics
+
+- [x] Cover sharing of one procedure's Static local across recursive activations.
+- [x] Cover persistence of that Static cell across later top-level calls.
+- [x] Cover isolation of same-named Static locals declared by different procedures.
+- [ ] Execute focused Static tests on a usable Go runner.
+- [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Execute Windows/amd64 native Automation validation.
+
+Validation is pending; tests authored do not imply runtime acceptance.
