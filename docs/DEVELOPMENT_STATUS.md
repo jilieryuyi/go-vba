@@ -16660,3 +16660,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 ---
 
+
+## 2026-12-08 continuation — re-entrant WithEvents self-detachment
+
+- Added `TestWithEventsHandlerCanDetachItsOwnSourceReentrantly` in `internal/interpreter/with_events_test.go`.
+- The event handler executes `Set source = Nothing` from inside its own callback. The regression checks that the in-flight handler completes, the subscription is removed, a subsequent event is ignored, and the caller's source object remains usable.
+- Test commit: `3b3b50d9a94c282bb00a01ae0e41f7ad3aa5dc31`; devlog commit: `c95a6bdd190301bf9a30b6b09ba1b9836bd5c4ac`.
+- CI lookup returned no workflow run for the test commit at the time of recording. No local execution has been performed; test status is unverified.
+
+---
+
