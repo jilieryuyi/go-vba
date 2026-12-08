@@ -1,3 +1,13 @@
+## 2026-12-08 follow-up — typed recovery lookup
+
+- Replaced positional lookup arguments with `HostArgumentOperationLookup{Domain, OperationID, Fingerprint}`.
+- Added stable Runtime errors `ErrHostArgumentOperationNotFound` and `ErrHostArgumentOperationFingerprintMismatch`.
+- Corrected conformance wording: Completed status does not expose or replay a stored invocation result.
+- Commits: `8e0dc9f`, `5820a9b`, `673b1e4`, `399ac40`, `6f23b72`.
+- No local Go validation is confirmed.
+
+---
+
 ## 2026-12-08 continuation — read-only operation status lookup
 
 - Added optional Runtime capability `HostArgumentOperationRecoveryCoordinator.LookupOperation`, returning reserved/completed/aborted/outcome-unknown status scoped by domain, OperationID, and exact Fingerprint.
