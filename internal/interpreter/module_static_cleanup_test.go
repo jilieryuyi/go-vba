@@ -97,3 +97,64 @@ func TestResetAllModuleStaticLocalsContinuesAfterReleaseFailure(t *testing.T) {
 		t.Fatalf("failed module retry incomplete: environments=%d releases=%d", len(failedModule.staticLocals), failedState.releases)
 	}
 }
+
+func TestResetModuleStaticLocalsClosesSharedEnvironmentOnce(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	shared := newCleanupTestEnvironment(t, state)
+	module := &moduleRuntime{
+		module: &ast.Module{Name: "SharedStaticProbe"},
+		staticLocals: map[string]*Environment{
+			"first": shared,
+			"second": shared,
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.modules["sharedstaticprobe"] = module
+
+	if err := ctx.ResetModuleStaticLocals("SharedStaticProbe"); err != nil {
+		t.Fatalf("reset shared Static environment: %v", err)
+	}
+	if len(module.staticLocals) != 0 {
+		t.Fatalf("remaining aliases after successful reset = %d, want 0", len(module.staticLocals))
+	}
+	if state.releases != 1 {
+		t.Fatalf("shared environment released %d references, want exactly 1", state.releases)
+	}
+}
+
+func TestResetAllModuleStaticLocalsRetainsEveryAliasAfterSharedFailure(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 1}
+	shared := newCleanupTestEnvironment(t, state)
+	firstModule := &moduleRuntime{
+		module: &ast.Module{Name: "A"},
+		staticLocals: map[string]*Environment{"worker": shared},
+	}
+	secondModule := &moduleRuntime{
+		module: &ast.Module{Name: "B"},
+		staticLocals: map[string]*Environment{"worker": shared},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.modules["a"] = firstModule
+	ctx.modules["b"] = secondModule
+
+	if err := ctx.ResetAllModuleStaticLocals(); err == nil {
+		t.Fatal("expected shared Static environment cleanup failure")
+	}
+	if firstModule.staticLocals["worker"] != shared || secondModule.staticLocals["worker"] != shared {
+		t.Fatal("failed shared environment lost one or more module aliases")
+	}
+	if state.releases != 0 {
+		t.Fatalf("successful releases before retry = %d, want 0", state.releases)
+	}
+
+	if err := ctx.ResetAllModuleStaticLocals(); err != nil {
+		t.Fatalf("retry shared Static cleanup: %v", err)
+	}
+	if len(firstModule.staticLocals) != 0 || len(secondModule.staticLocals) != 0 {
+		t.Fatal("successful retry did not remove every alias")
+	}
+	if state.releases != 1 {
+		t.Fatalf("shared environment releases after retry = %d, want exactly 1", state.releases)
+	}
+}
+
