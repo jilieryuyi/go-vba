@@ -507,11 +507,12 @@ type externalPointerObjectIdentityKey struct {
 }
 
 type externalPropertyReferenceKey struct {
-	receiver  runtime.Object
-	typeName  string
-	member    string
-	dispatch  string
-	arguments string
+	receiver       runtime.Object
+	typeName       string
+	typeIdentity   string
+	member         string
+	dispatch       string
+	arguments      string
 }
 
 type externalPropertyArgumentIdentity struct {
@@ -706,13 +707,18 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 		argumentKey = fmt.Sprintf("%#v", argumentIdentity)
 	}
 	typeName := ""
+	typeIdentity := ""
 	dispatch := ""
 	if bound != nil {
 		typeName = strings.ToLower(bound.TypeName)
+		typeIdentity = bound.TypeIdentity.Key()
+		if typeIdentity == "||" || typeIdentity == "" {
+			typeIdentity = strings.ToLower(bound.LibraryIdentity) + "|" + typeName
+		}
 		dispatch = fmt.Sprintf("%t:%d", bound.Member.HasDISPID, bound.Member.DISPID)
 	}
 	return externalPropertyReferenceKey{
-		receiver: receiver, typeName: typeName, member: strings.ToLower(memberName),
+		receiver: receiver, typeName: typeName, typeIdentity: typeIdentity, member: strings.ToLower(memberName),
 		dispatch: dispatch, arguments: argumentKey,
 	}
 }
