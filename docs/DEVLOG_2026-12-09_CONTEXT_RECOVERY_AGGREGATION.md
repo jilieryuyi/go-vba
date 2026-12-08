@@ -25,3 +25,9 @@ Date: 2026-12-09
 ## Verification
 
 Workflow run `48127787016` was queued when first checked. Await a completed run and inspect job logs before declaring tests green.
+
+
+### CI observation — P10-11
+
+- Workflow run `48127787016` completed with both Go 1.23 jobs marked failed.
+- Both job records expose `steps=null` and `logs_url=null`; no compiler or test output is available. This is not a successful verification and does not establish a source-level failure.
