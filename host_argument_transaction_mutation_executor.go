@@ -30,7 +30,13 @@ type HostArgumentTransactionMutationAdapter interface {
 // the epoch in the GoVBA coordinator or before entering the Host transaction
 // does not fence delayed requests.
 type HostArgumentTransactionFencedMutationAdapter interface {
-	HostArgumentTransactionMutationAdapter
+	// ObserveMutation reads authoritative Host state for reconciliation.
+	ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
+	// ApplyMutationWithFencingEpoch must atomically reject an epoch lower than
+	// the highest accepted epoch for this operation and perform compare-and-apply
+	// in the same Host transaction. This interface deliberately does not embed
+	// HostArgumentTransactionMutationAdapter: lease-backed recovery must not
+	// require or expose an unfenced ApplyMutation entry point.
 	ApplyMutationWithFencingEpoch(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, uint64) error
 }
 
