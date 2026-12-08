@@ -997,3 +997,37 @@ func TestVBAArrayIntrinsicEmptyArray(t *testing.T) {
 		t.Fatalf("Array() bounds = %#v (err %v)", bounds, err)
 	}
 }
+
+func TestVBALBoundAndUBoundIntrinsics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Base: 1})
+	for _, test := range []struct {
+		expression string
+		want int64
+	}{
+		{expression: `LBound(Array("a", "b"))`, want: 1},
+		{expression: `UBound(Array("a", "b"))`, want: 2},
+		{expression: `LBound(Array("a", "b"), 1)`, want: 1},
+		{expression: `UBound(Array("a", "b"), 1)`, want: 2},
+		{expression: `LBound(Array())`, want: 1},
+		{expression: `UBound(Array())`, want: 0},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		got, err := value.Int64()
+		if err != nil || got != test.want {
+			t.Errorf("%s = %d, want %d (err %v)", test.expression, got, test.want, err)
+		}
+	}
+	for _, expression := range []string{
+		`LBound(1)`, `UBound("not an array")`,
+		`LBound(Array(1), 0)`, `UBound(Array(1), 2)`,
+		`LBound()`, `UBound(Array(1), 1, 2)`,
+	} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s should fail", expression)
+		}
+	}
+}
