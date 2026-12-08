@@ -17415,3 +17415,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Added `internal/interpreter/host_argument_lease_acquire_error_retry_test.go` (test commits `c893955`, `5529da8`). The test acquires one lease, fails a later acquisition, injects a transient release failure during unwind, checks both causes remain discoverable, confirms the procedure body/write-back did not run, and verifies `EvaluationContext.Close` retries the retained cleanup.
 - This is committed source-level coverage only; no local Go execution was available in this session.
+- CI for the acquisition-error retry test commit `5529da84805a5423fc6534341ed63f3691202d63`: Actions run #16191 (`48027722572`) failed; both Go 1.23 jobs again exposed `steps=null` and `logs_url=null`. No compiler/test output is available, so this is not evidence of a source-level test failure or pass.
+- Current checklist ratio: 1797/2884 = 62.31%; this is task-checkbox bookkeeping only, not VBA compatibility.
