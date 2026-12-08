@@ -161,3 +161,27 @@ func TestFileMutationReceiptStoreRejectsFencingEpochRegression(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if got.RecoveryFencingEpoch != 8 { t.Fatalf("persisted epoch=%d; want 8", got.RecoveryFencingEpoch) }
 }
+
+type staticMutationReceiptEpochHighWater uint64
+func (h staticMutationReceiptEpochHighWater) CurrentFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest) (uint64, error) {
+	if err := ctx.Err(); err != nil { return 0, err }
+	return uint64(h), nil
+}
+
+func TestEpochGuardedReceiptStoreRejectsObsoleteOperationEpoch(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "receipt-operation-high-water")
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	receipt.RecoveryFencingEpoch = 4
+	guard := hostArgumentTransactionEpochGuardedReceiptStore{store: store, highWater: staticMutationReceiptEpochHighWater(5)}
+	if err := guard.Save(context.Background(), request, receipt); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("stale receipt save error=%v; want stale epoch rejection", err)
+	}
+	receipt.RecoveryFencingEpoch = 5
+	if err := guard.Save(context.Background(), request, receipt); err != nil { t.Fatalf("current epoch save: %v", err) }
+	got, err := store.Load(context.Background(), request, 1)
+	if err != nil { t.Fatal(err) }
+	if got.RecoveryFencingEpoch != 5 { t.Fatalf("persisted epoch=%d; want 5", got.RecoveryFencingEpoch) }
+}
