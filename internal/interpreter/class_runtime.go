@@ -2561,7 +2561,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		cell := boundArgument.cell
 		group.cells = append(group.cells, cell)
-		cell.value = group.value.Clone()
+		cell.publishStagedAliasSnapshot(group.value, false)
 		cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
 		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 			group.value = value.Clone()
