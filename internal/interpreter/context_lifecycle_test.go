@@ -32,6 +32,38 @@ func TestEvaluationContextAggregatesHostByRefRecoveryQueues(t *testing.T) {
 	if stats.RegisteredInstances != 1 || stats.Queue.Total != 1 || stats.Queue.WriteErrors != 1 { t.Fatalf("after unregister stats = %+v, want only second instance", stats) }
 }
 
+func TestEvaluationContextRetainsDependentEnvironmentsWhileClassRecoveryIsPending(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	root := newCleanupTestEnvironment(t, state)
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.rootVariables = root
+	ctx.Variables = root
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "RecoveryDependentProbe"}},
+		fields: NewEnvironment(),
+		staticLocals: make(map[string]*Environment),
+		pendingByRefRecovery: []*hostByRefRecovery{{}},
+	}
+	ctx.registerClassInstance(instance)
+	if err := ctx.Close(); !errors.Is(err, ErrClassInstanceByRefRecoveryPending) {
+		t.Fatalf("Close error = %v, want pending ByRef recovery", err)
+	}
+	if ctx.closed || instance.disposed { t.Fatal("context or instance was marked disposed with pending recovery") }
+	if instance.fields == nil { t.Fatal("class field environment was discarded while recovery remained pending") }
+	if state.releases != 0 { t.Fatalf("dependent project references released = %d, want 0", state.releases) }
+	if _, err := root.findVariable("item"); err != nil { t.Fatalf("project environment was closed despite pending instance: %v", err) }
+
+	// Model successful completion of the retained compensation. The next Close
+	// must dispose the instance first, then release its dependent project state.
+	instance.byRefRecoveryMu.Lock()
+	instance.pendingByRefRecovery = nil
+	instance.byRefRecoveryMu.Unlock()
+	if err := ctx.Close(); err != nil { t.Fatalf("Close retry: %v", err) }
+	if !ctx.closed || !instance.disposed { t.Fatal("context retry did not finish class and context disposal") }
+	if state.releases != 1 { t.Fatalf("project references released = %d, want 1", state.releases) }
+}
+
 func TestEvaluationContextCloseReleasesOwnedEnvironmentsOnce(t *testing.T) {
 	state := &environmentOwnedObjectState{}
 	root := newCleanupTestEnvironment(t, state)
