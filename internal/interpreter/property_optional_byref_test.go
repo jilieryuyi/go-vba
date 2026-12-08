@@ -6,6 +6,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 // An omitted Optional index must receive its default while the final ByRef
@@ -195,6 +196,12 @@ func TestPropertyGetOptionalByRefVariantPreservesMissingState(t *testing.T) {
 	if err := ctx.DeclareVariable("item", instance); err != nil {
 		t.Fatal(err)
 	}
+	if err := ctx.DeclareVariable("emptyValue", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("nothingValue", runtime.Nothing()); err != nil {
+		t.Fatal(err)
+	}
 
 	for _, tc := range []struct {
 		name string
@@ -203,8 +210,8 @@ func TestPropertyGetOptionalByRefVariantPreservesMissingState(t *testing.T) {
 	}{
 		{name: "omitted", call: "item.WasOmitted()", want: true},
 		{name: "named omitted placeholder", call: "item.WasOmitted(value:=)", want: true},
-		{name: "explicit Empty", call: "item.WasOmitted(value:=Empty)", want: false},
-		{name: "explicit Nothing", call: "item.WasOmitted(value:=Nothing)", want: false},
+		{name: "explicit Empty", call: "item.WasOmitted(value:=emptyValue)", want: false},
+		{name: "explicit Nothing", call: "item.WasOmitted(value:=nothingValue)", want: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			value, evalErr := ctx.Evaluate(parseExpressionForContext(tc.call))
