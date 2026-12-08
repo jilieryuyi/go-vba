@@ -1,3 +1,11 @@
+## CI retry result — forwarded ByRef Preserve regression
+
+- Retry of workflow #15921 completed; both Go 1.23 jobs again failed before exposing any steps or log URLs.
+- This repeated no-diagnostics failure does not establish a code-level regression. Local Go validation remains unavailable in this pass.
+- Continue to treat the new integration test as unverified until a runner with actionable diagnostics executes it.
+
+---
+
 ## CI retry — forwarded ByRef Preserve regression
 
 - Initial workflow #15921 for test commit `805a1c45` failed both Go 1.23 jobs without job logs or step summaries (empty steps, null logs URLs).
