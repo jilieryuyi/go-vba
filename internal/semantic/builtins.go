@@ -34,7 +34,7 @@ var vbaBuiltinConstants = []string{
 }
 
 var vbaBuiltinFunctions = []string{
-	"Abs", "Array", "Asc", "AscB", "AscW", "Atn", "CBool", "CByte",
+	"Abs", "Array", "Asc", "AscB", "AscW", "Atn", "CBool", "CByte", "CreateObject",
 	"CCur", "CDate", "CDbl", "CDec", "CInt", "CLng", "CLngLng",
 	"CLngPtr", "CSng", "CStr", "Choose", "Chr", "ChrB", "ChrW",
 	"Cos", "CreateObject", "Date", "DateAdd", "DateDiff", "DatePart",
