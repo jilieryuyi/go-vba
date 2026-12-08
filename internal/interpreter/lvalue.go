@@ -676,6 +676,20 @@ func validateIndexedPropertyAccessorSignatures(name string, getter, letter, sett
 		if len(accessor.Parameters) != len(getter.Parameters)+1 {
 			return fmt.Errorf("%w: Property %s accessor %s must declare the same index parameters as its Get plus one value parameter", ErrUnsupportedArgument, name, accessor.Name)
 		}
+		valueParameter := accessor.Parameters[len(accessor.Parameters)-1]
+		if valueParameter == nil {
+			return fmt.Errorf("%w: Property %s accessor %s has a nil value parameter", ErrUnsupportedArgument, name, accessor.Name)
+		}
+		getReturnType, setValueType := "", ""
+		if getter.ReturnType != nil {
+			getReturnType = normalizeIdentifier(getter.ReturnType.Name)
+		}
+		if valueParameter.Type != nil {
+			setValueType = normalizeIdentifier(valueParameter.Type.Name)
+		}
+		if getReturnType != setValueType {
+			return fmt.Errorf("%w: Property %s value parameter type in %s does not match its Get return type", ErrUnsupportedArgument, name, accessor.Name)
+		}
 		for i, getParameter := range getter.Parameters {
 			setParameter := accessor.Parameters[i]
 			if getParameter == nil || setParameter == nil {
