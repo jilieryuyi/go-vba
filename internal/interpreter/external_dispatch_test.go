@@ -96,6 +96,47 @@ func TestBuildExternalDispatchRequestMapsPropertyInvokeKinds(t *testing.T) {
 	}
 }
 
+func TestBuildExternalDispatchRequestPreservesIndexedPropertyPutRefOptionalMiddleSlot(t *testing.T) {
+	row := typelib.Parameter{Name: "row", Type: "Long", Direction: typelib.DirectionIn}
+	layer := typelib.Parameter{Name: "layer", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(17)}
+	column := typelib.Parameter{Name: "column", Type: "Long", Direction: typelib.DirectionIn}
+	rhs := typelib.Parameter{Name: "value", Type: "IDispatch", Direction: typelib.DirectionIn}
+	member := typelib.Member{
+		Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+		Parameters: []typelib.Parameter{row, layer, column, rhs},
+	}
+	assignedObject := runtime.ObjectValue(&testHostObject{})
+	request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, []semantic.BoundExternalArgument{
+		{Parameter: row, Value: runtime.Long(10), Named: true},
+		{Parameter: layer, Missing: true, Named: false},
+		{Parameter: column, Value: runtime.Long(40), Named: true},
+		{Parameter: rhs, Value: assignedObject},
+	})
+	if err != nil { t.Fatalf("build indexed PropertyPutRef request: %v", err) }
+	if request.InvokeKind != runtime.DispatchInvokePropertyPutRef {
+		t.Fatalf("invoke kind = %s, want PropertyPutRef", request.InvokeKind)
+	}
+	if len(request.Arguments) != 4 { t.Fatalf("argument slots = %d, want 4", len(request.Arguments)) }
+	for i, name := range []string{"row", "layer", "column", "value"} {
+		if request.Arguments[i].Name != name { t.Fatalf("slot %d name = %q, want %q", i, request.Arguments[i].Name, name) }
+	}
+	optional := request.Arguments[1]
+	if !optional.Missing || optional.Value.Kind() != runtime.MissingKind || !optional.Optional || !optional.HasDefault {
+		t.Fatalf("middle Optional slot metadata = %+v, want Missing/Optional/HasDefault", optional)
+	}
+	if got, err := optional.Default.Int64(); err != nil || got != 17 {
+		t.Fatalf("middle Optional default = %v (%v), want 17", optional.Default, err)
+	}
+	if request.Arguments[3].Missing || !request.Arguments[3].IsPropertyValue {
+		t.Fatalf("assigned object slot = %+v, want non-Missing DISPID_PROPERTYPUT value slot", request.Arguments[3])
+	}
+	gotObject, err := request.Arguments[3].Value.Object()
+	if err != nil { t.Fatalf("read assigned object: %v", err) }
+	wantObject, err := assignedObject.Object()
+	if err != nil { t.Fatalf("read expected object: %v", err) }
+	if gotObject != wantObject { t.Fatalf("assigned object identity = %p, want %p", gotObject, wantObject) }
+}
+
 func TestBuildExternalDispatchRequestRejectsOpaqueValues(t *testing.T) {
 	member := typelib.Member{Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "value", Type: "Variant"}}}
 	bound := &semantic.BoundExternalMember{Member: member}
