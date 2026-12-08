@@ -107,17 +107,16 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		return ErrUnsupportedStatement
 	}
 
-	// Resolve, validate and allocate every target before mutating any cell.
-	// A later invalid target or invalid bound must not leave earlier arrays
-	// partially resized by the same ReDim statement.
-	type pendingResize struct {
-		cell     *variable
-		name     string
-		previous runtime.Variant
-		resized  runtime.Variant
-		rank     int
+	// Preflight the complete statement before evaluating any user expression.
+	// In a multi-target ReDim, a malformed later target must not allow an
+	// earlier target's bound expressions to run and produce side effects.
+	type targetPlan struct {
+		cell       *variable
+		name       string
+		current    runtime.Variant
+		dimensions []*ast.ArrayBound
 	}
-	pending := make([]pendingResize, 0, len(statement.Targets))
+	plans := make([]targetPlan, 0, len(statement.Targets))
 	seenCells := make(map[*variable]struct{}, len(statement.Targets))
 	for _, target := range statement.Targets {
 		if target == nil {
@@ -132,6 +131,9 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		}
 		if err != nil {
 			return err
+		}
+		if cell == nil {
+			return ErrInvalidAssignment
 		}
 		if _, duplicate := seenCells[cell]; duplicate {
 			return fmt.Errorf("%w: duplicate ReDim target %s", ErrInvalidAssignment, target.Name)
@@ -151,45 +153,65 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		if current.Kind() != runtime.ArrayKind {
 			return fmt.Errorf("%w: ReDim target %s is not an array", ErrInvalidAssignment, targetName)
 		}
-		bounds, err := c.evaluateArrayBounds(target.Dimensions)
+		if len(target.Dimensions) == 0 {
+			return fmt.Errorf("%w: ReDim %s has no dimensions", ErrUnsupportedStatement, targetName)
+		}
+		// Validate dimension node shape for every target before any bound
+		// expression belonging to any target is evaluated.
+		for i, dimension := range target.Dimensions {
+			if dimension == nil || dimension.Upper == nil {
+				return fmt.Errorf("%w: invalid array dimension %d for %s", ErrUnsupportedStatement, i+1, targetName)
+			}
+		}
+		if cell.arrayDeclared && cell.arrayRank > 0 && len(target.Dimensions) != cell.arrayRank {
+			return fmt.Errorf("%w: ReDim %s has %d dimensions; declaration requires %d", ErrInvalidAssignment, targetName, len(target.Dimensions), cell.arrayRank)
+		}
+		plans = append(plans, targetPlan{
+			cell: cell, name: targetName, current: current, dimensions: target.Dimensions,
+		})
+	}
+
+	type pendingResize struct {
+		cell     *variable
+		name     string
+		previous runtime.Variant
+		resized  runtime.Variant
+		rank     int
+	}
+	pending := make([]pendingResize, 0, len(plans))
+	for _, plan := range plans {
+		bounds, err := c.evaluateArrayBounds(plan.dimensions)
 		if err != nil {
 			return err
 		}
-
-		if cell.arrayDeclared && cell.arrayRank > 0 && len(bounds) != cell.arrayRank {
-			return fmt.Errorf("%w: ReDim %s has %d dimensions; declaration requires %d", ErrInvalidAssignment, targetName, len(bounds), cell.arrayRank)
-		}
-		resized, err := current.ReDim(bounds, statement.Preserve)
+		resized, err := plan.current.ReDim(bounds, statement.Preserve)
 		if err != nil {
-			return fmt.Errorf("ReDim %s: %w", targetName, err)
+			return fmt.Errorf("ReDim %s: %w", plan.name, err)
 		}
 
-		// Run the cell's declaration/type normalization against an isolated
-		// copy now, so a type/assignment error is discovered before commit.
-		staged := *cell
+		// Run declaration/type normalization against an isolated copy now,
+		// so an assignment error is found before the commit phase.
+		staged := *plan.cell
 		staged.readValue = nil
 		staged.writeValue = nil
-		staged.value = current.Clone()
+		staged.value = plan.current.Clone()
 		if assignErr := staged.assignValue(resized, ast.LetAssignment); assignErr != nil {
 			cleanupErr := errors.Join(
 				runtime.CloseOwnedObjectReferences(resized),
 				runtime.CloseOwnedObjectReferences(staged.value),
 			)
-			return fmt.Errorf("ReDim %s: %w", targetName, errors.Join(assignErr, cleanupErr))
+			return fmt.Errorf("ReDim %s: %w", plan.name, errors.Join(assignErr, cleanupErr))
 		}
-		// The staging cell and ReDim result each own independent references.
-		// The pending transaction stores a borrowed snapshot; release both
-		// temporary owners before moving on to the next target.
 		pendingValue := staged.value.Clone()
 		cleanupErr := errors.Join(
 			runtime.CloseOwnedObjectReferences(resized),
 			runtime.CloseOwnedObjectReferences(staged.value),
 		)
 		if cleanupErr != nil {
-			return fmt.Errorf("ReDim %s: release staged array references: %w", targetName, cleanupErr)
+			return fmt.Errorf("ReDim %s: release staged array references: %w", plan.name, cleanupErr)
 		}
 		pending = append(pending, pendingResize{
-			cell: cell, name: targetName, previous: current, resized: pendingValue, rank: len(bounds),
+			cell: plan.cell, name: plan.name, previous: plan.current, resized: pendingValue, rank: len(bounds),
 		})
 	}
 
