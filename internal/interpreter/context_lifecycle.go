@@ -217,15 +217,15 @@ func (c *EvaluationContext) hasPendingCleanupBeforeClone() bool {
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeVariant() bool {
-	return c.hasPendingExternalCleanup() || len(c.pendingCloneCleanup) > 0
+	return c != nil && (c.hasPendingExternalCleanup() || len(c.pendingCloneCleanup) > 0)
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeFrame() bool {
-	return c.hasPendingCleanupBeforeVariant() || len(c.pendingVariantCleanup) > 0
+	return c != nil && (c.hasPendingCleanupBeforeVariant() || len(c.pendingVariantCleanup) > 0)
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeLValue() bool {
-	return c.hasPendingCleanupBeforeFrame() || len(c.pendingFrameCleanup) > 0
+	return c != nil && (c.hasPendingCleanupBeforeFrame() || len(c.pendingFrameCleanup) > 0)
 }
 
 // Close deterministically releases resources owned by this EvaluationContext.
