@@ -7098,3 +7098,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify Dispose completes after the recovery queue is empty.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
 
+
+
+## 2026-12-09 — Active ByRef recovery / Dispose race
+
+- [x] Hold a Host ByRef restore callback in flight using a deterministic synchronization barrier.
+- [x] Assert concurrent Dispose returns the recovery-in-progress sentinel without releasing Class fields.
+- [x] Resume recovery, verify Host restoration, and then dispose successfully.
+- [ ] Run focused and race-enabled interpreter tests on a functioning Go runner.
+
