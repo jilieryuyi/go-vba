@@ -224,7 +224,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 	var nextVersion uint64 = 1
 	if readErr == nil {
 		if err := validateHostArgumentTransactionReceiptTransition(current, receipt); err != nil { return err }
-		if sameHostArgumentTransactionMutationReceipt(current, receipt) { return nil }
+		if sameHostArgumentTransactionMutationReceipt(current, receipt) { return s.syncRoot() }
 		nextVersion = currentVersion + 1
 	} else if errors.Is(readErr, ErrHostArgumentTransactionMutationReceiptNotFound) {
 		if receipt.State != HostArgumentTransactionMutationReceiptApplying {
