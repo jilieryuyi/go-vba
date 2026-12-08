@@ -4871,7 +4871,7 @@ func TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferenc
 	longType := &ast.TypeReference{Name: "Long"}
 	sourceModule := &ast.Module{
 		Name: "AliasedIndexedByRefPropertySource",
-			Kind: ast.ClassModule,
+		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
 			&ast.ProcedureDeclaration{
