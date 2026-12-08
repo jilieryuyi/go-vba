@@ -56,6 +56,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [ByRef storage mutation inventory](docs/BYREF_STORAGE_MUTATION_INVENTORY.md) | Confirmed variable, proxy, array, class ByRef, and cleanup mutation paths before synchronization design |
+
 | [ByRef write preflight status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_BYREF_WRITE_PREFLIGHT.md) | Reject known non-writable destinations before publishing ByRef results |
 | [ByRef write preflight plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_BYREF_WRITE_PREFLIGHT.md) | Remaining validation and shared-storage work |
 
