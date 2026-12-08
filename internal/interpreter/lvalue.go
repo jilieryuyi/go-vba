@@ -394,6 +394,20 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 									if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 									break
 								}
+								// Registered external indexed properties are also
+								// assignable locations. Resolve against the already
+								// evaluated receiver so the receiver is not evaluated
+								// again, and let the property-cell constructor evaluate
+								// each index expression exactly once.
+								if _, isClass := object.(*classInstance); !isClass {
+									if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
+										if cellErr != nil { return nil, nil, cellErr }
+										value, err = cell.currentValue()
+										if err != nil { return nil, nil, err }
+										if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
+										break
+									}
+								}
 							}
 						} else if !errors.Is(lookupErr, ErrUnknownVariable) {
 							return nil, nil, lookupErr
