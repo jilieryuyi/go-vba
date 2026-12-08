@@ -622,7 +622,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 	if elementDefault.Kind() == runtime.LongKind {
 		declaredEnumType, declaredEnumIdentity, _ = elementDefault.EnumType()
 	}
-	return &variable{
+	return c.attachProxyRevision(&variable{
 		name: name, referenceIdentity: variableStoragePath{parent: base.storageIdentity(), segment: fmt.Sprintf("array:%v", copied)}, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
 		declaredObjectType: base.arrayElementObjectType, declaredObjectIdentity: base.arrayElementObjectIdentity,
 		declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
@@ -657,7 +657,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 			}
 			return base.assignValue(array, ast.LetAssignment)
 		},
-	}, nil
+	}), nil
 }
 
 func hostMemberCell(context *EvaluationContext, object runtime.Object, name string) (*variable, error) {
@@ -1208,7 +1208,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		arrayElementObjectType = c.declaredObjectType(declaredType)
 		arrayElementObjectIdentity = c.declaredObjectIdentity(declaredType)
 	}
-	return &variable{
+	return c.attachProxyRevision(&variable{
 		name: name, referenceIdentity: variableStoragePath{parent: parent.storageIdentity(), segment: "field:" + normalizeIdentifier(name)}, declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
 		arrayElementObjectType: arrayElementObjectType, arrayElementObjectIdentity: arrayElementObjectIdentity,
 		fixedStringLength: func() int { if fixedField && !declaredArray { return fixedFieldLength }; return 0 }(),
