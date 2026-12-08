@@ -768,6 +768,15 @@ func (c *EvaluationContext) Close() error {
 	c.withStack = nil
 	c.withCellStack = nil
 	c.currentObject = runtime.Empty()
+
+	// Proxy revision keys may retain Host receivers. Release this registry only
+	// after every other teardown obligation has succeeded; failed Close attempts
+	// must keep the counters so a later retry preserves proxy revision semantics.
+	c.proxyRevisionMu.Lock()
+	clear(c.proxyRevisions)
+	c.proxyRevisions = nil
+	c.proxyRevisionMu.Unlock()
+
 	c.closed = true
 	c.closing = false
 	return nil
