@@ -180,3 +180,67 @@ func TestOfficeDispatchFixtureFlowsFromImportedTypeLibraryToRuntimeRequest(t *te
 		t.Fatalf("imported LCID/retval metadata was not projected: %#v", request.Arguments)
 	}
 }
+
+// Indexed object-property assignment must preserve typelib declaration order
+// across an omitted Optional index and the final DISPID_PROPERTYPUT value.
+func TestOfficeDispatchFixtureImportsIndexedPropertyPutRefWithOptionalMiddleIndex(t *testing.T) {
+	descriptor := typelib.LibraryDescriptor{
+		Identity: typelib.Identity{GUID: "{OFFICE-INDEXED-FIXTURE}", Version: "1.0", LCID: "0"},
+		Name: "OfficeIndexedFixture",
+		Types: []typelib.TypeDescriptor{{
+			Name: "Range", Kind: typelib.KindDispatch,
+			Members: []typelib.FunctionDescriptor{{
+				Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+				DISPID: 0x2A, HasDISPID: true,
+				Parameters: []typelib.ParameterDescriptor{
+					{Name: "Row", Type: "Long", Direction: typelib.DirectionIn},
+					{Name: "Layer", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(17)},
+					{Name: "Column", Type: "Long", Direction: typelib.DirectionIn},
+					{Name: "Value", Type: "IDispatch", Direction: typelib.DirectionIn},
+				},
+			}},
+		}},
+	}
+	library, err := typelib.ImportLibrary(descriptor)
+	if err != nil { t.Fatalf("import indexed Office typelib fixture: %v", err) }
+	member := library.Types[0].Members[0]
+	bound := &semantic.BoundExternalMember{
+		LibraryIdentity: library.Identity.Key(), LibraryName: library.Name,
+		TypeName: library.Types[0].Name, Member: member,
+	}
+	assigned := runtime.ObjectValue(&testHostObject{})
+	request, err := BuildExternalDispatchRequest(bound, []semantic.BoundExternalArgument{
+		{Parameter: member.Parameters[0], Value: runtime.Long(3), Named: true},
+		{Parameter: member.Parameters[1], Missing: true},
+		{Parameter: member.Parameters[2], Value: runtime.Long(8), Named: true},
+		{Parameter: member.Parameters[3], Value: assigned},
+	})
+	if err != nil { t.Fatalf("build imported indexed PropertyPutRef request: %v", err) }
+	if request.LibraryIdentity != library.Identity.Key() || request.TypeName != "Range" ||
+		request.MemberName != "Item" || request.DISPID != 0x2A || !request.HasDISPID {
+		t.Fatalf("imported dispatch identity not preserved: %+v", request)
+	}
+	if request.InvokeKind != runtime.DispatchInvokePropertyPutRef {
+		t.Fatalf("invoke kind = %s, want PropertyPutRef", request.InvokeKind)
+	}
+	if len(request.Arguments) != 4 { t.Fatalf("argument count = %d, want 4", len(request.Arguments)) }
+	for i, name := range []string{"Row", "Layer", "Column", "Value"} {
+		if request.Arguments[i].Name != name { t.Errorf("slot %d name = %q, want %q", i, request.Arguments[i].Name, name) }
+	}
+	middle := request.Arguments[1]
+	if !middle.Missing || middle.Value.Kind() != runtime.MissingKind || !middle.Optional || !middle.HasDefault {
+		t.Fatalf("imported Optional slot = %+v; want Missing with default metadata", middle)
+	}
+	if got, valueErr := middle.Default.Int64(); valueErr != nil || got != 17 {
+		t.Fatalf("imported Optional default = %v (%v), want 17", middle.Default, valueErr)
+	}
+	propertyValue := request.Arguments[3]
+	if !propertyValue.IsPropertyValue || propertyValue.Missing {
+		t.Fatalf("final assignment slot = %+v; want non-Missing property value", propertyValue)
+	}
+	gotObject, valueErr := propertyValue.Value.Object()
+	if valueErr != nil { t.Fatalf("read assigned object: %v", valueErr) }
+	wantObject, valueErr := assigned.Object()
+	if valueErr != nil { t.Fatalf("read expected object: %v", valueErr) }
+	if gotObject != wantObject { t.Fatalf("object identity = %p, want %p", gotObject, wantObject) }
+}
