@@ -16545,3 +16545,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Run gofmt, focused runtime tests, full `go test ./...`, race, vet, and Windows/amd64 native Automation tests. No pass is claimed.
 
 ---
+
+## 2026-12-08 CI follow-up — COM argument mapping integration
+
+- Push workflow run `47958711481` for test commit `9ab08d53f1b502ea59ed46c1272388e0df436b17` completed with failure for both Windows native Automation and Go 1.23 test jobs.
+- GitHub job summaries/logs were not available through the current run response; this does not establish a source/test failure or a passing test.
+- [ ] Obtain actionable runner logs and rerun gofmt, focused tests, full tests, race, vet, and Windows/amd64 native Automation validation.
+
+---
