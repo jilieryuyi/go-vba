@@ -1,3 +1,15 @@
+## Runtime recovery bridge continuation
+
+- Added `LookupOperation` to the public-to-Runtime coordinator adapter, delegating to the public `HostArgumentTransactionRecovery` capability.
+- Validates query identity and returned durable resolution; respects context cancellation and converts callback panics using the existing safe helper.
+- Runtime status mapping preserves Prepared, CommitDecided, Committed, Aborted, and Unknown distinctly. CommitDecided is now an explicit Runtime status because a durable commit decision cannot transition to Aborted.
+- Tests cover all states plus not-found, fingerprint mismatch, and cancellation.
+- Commits: `741f875`, `44bf63f`, `80c5a6f`, `61f0adf`, `a289687`, `a6ab287`.
+- No local gofmt/test/race/vet/Windows Automation validation is confirmed.
+- Next: CI validation and an end-to-end Session-level recovery test. Do not implement transparent result replay until complete return-value/ByRef-output persistence is specified.
+
+---
+
 ## Typed operation recovery lookup follow-up
 
 - Recovery query now takes `runtime.HostArgumentOperationLookup` (Domain, OperationID, Fingerprint), not positional strings.
