@@ -7250,3 +7250,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Cover Clone cleanup callbacks registering Enumerator and Transaction work.
 - [ ] Cover Frame and persistent LValue cleanup callbacks registering earlier-phase work.
 - [ ] Obtain actionable Go 1.23 Linux/Windows test results.
+
+
+## 2026-12-09 — P10-15 cleanup callback matrix completion
+
+- [x] Cover Clone rollback cleanup callback registering Host Lease work.
+- [x] Cover Clone rollback cleanup callback registering Enumerator cleanup.
+- [x] Cover Clone rollback cleanup callback registering Transaction cleanup.
+- [x] Cover Frame cleanup callback registering Host Lease work and preserving the Project parent.
+- [x] Cover persistent LValue cleanup callback registering Host Lease work and preserving the Project parent.
+- [ ] Audit repeated phase gates and error classification; consolidate only where the dependency rule remains explicit.
+- [ ] Obtain actionable Go 1.23 Linux/Windows test results.
