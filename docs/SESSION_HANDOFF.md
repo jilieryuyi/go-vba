@@ -3076,3 +3076,10 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added `TestExternalPropertyReferenceIdentityRetainsHostPointer`: verifies the key retains the receiver, reconstructed member locations on the same receiver compare equal, and distinct receivers remain distinct.
 - Value-backed/non-comparable receivers still require `HostObjectIdentity`; this change does not weaken that explicit adapter contract.
 - Next: inspect the identity representation of array indices and UDT-valued external property arguments, especially clone-independent equality and unsupported object-valued index fallback.
+
+## P10-4.4 — External property index value identity coverage (2026-12-09)
+
+- Added tests for clone-stable array and UDT argument identities used by indexed external property references.
+- Verified array lower bounds remain part of identity and same-named UDT declarations from different project identities remain distinct.
+- Verified object values nested directly or recursively in UDT/array values cause identity inference to fail closed. Do not infer object identity from formatting or wrapper addresses; consider a dedicated argument-value identity contract only if a concrete aliasing use case requires it.
+- The test commit is `fb41d8957c47db669cd36ccc219b8447ac16506f`. CI must be checked before treating this batch as validated.
