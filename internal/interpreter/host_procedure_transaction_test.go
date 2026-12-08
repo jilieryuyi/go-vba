@@ -1569,6 +1569,7 @@ type atomicHostTransactionCoordinator struct {
 	stageArrayMutateBeforeFailure bool
 	lastTransaction *atomicHostTransaction
 	rollbackErr error
+	rollbackPreserveStagingOnFailure bool
 	closeErr error
 	closeErrs []error
 	readArrayErr error
@@ -1730,6 +1731,9 @@ func (tx *atomicHostTransaction) Rollback(ctx context.Context) error {
 	if tx.owner.panicRollbackCause != nil { panic(tx.owner.panicRollbackCause) }
 	if tx.owner.panicRollback { panic("rollback exploded") }
 	tx.owner.rollbackContextErr = ctx.Err()
+	if tx.owner.rollbackErr != nil && tx.owner.rollbackPreserveStagingOnFailure {
+		return tx.owner.rollbackErr
+	}
 	tx.staged = make(map[string]runtime.Variant)
 	tx.stagedArrays = make(map[string]runtime.Variant)
 	tx.stagedArrayMetadata = make(map[string]runtime.ArrayArgumentMetadata)
