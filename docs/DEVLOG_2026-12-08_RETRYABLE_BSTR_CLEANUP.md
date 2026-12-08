@@ -16,3 +16,7 @@ A failed standalone BSTR release now leaves its pointer and open state intact, s
 ## Validation
 
 Windows-only tests are committed but have not been executed in this environment. No gofmt, Windows test, full suite, race, vet, or CI pass is claimed.
+
+## CI follow-up
+
+Workflow run `47960310004` for the EXCEPINFO cleanup retry test commit `27cfc27bc36176904f10fffc64fb01b064d717ca` completed with failure. As in preceding runs, inspect the job endpoint for actionable step output; no test pass is claimed.
