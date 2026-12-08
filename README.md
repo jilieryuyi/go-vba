@@ -69,6 +69,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Callback-enqueued Environment cleanup plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_CALLBACK_ENQUEUED_ENVIRONMENT_CLEANUP.md) | Remaining callback ownership audit and validation tasks |
 | [Callback-enqueued variable cleanup status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CALLBACK_VARIABLE_CLEANUP.md) | Variable-owned object and clone cleanup reentrancy coverage |
 | [Callback-enqueued variable cleanup plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_CALLBACK_VARIABLE_CLEANUP.md) | Module/Static coverage and clone rollback audit |
+| [Module/Static reentrancy status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_MODULE_STATIC_REENTRANCY.md) | Context-level clone rollback and Module/Static callback cleanup tests |
+| [Module/Static reentrancy plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_MODULE_STATIC_REENTRANCY.md) | Shared Environment aliases and class termination lifecycle audit |
 | [ByRef write preflight plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_BYREF_WRITE_PREFLIGHT.md) | Remaining validation and shared-storage work |
 
 | [Environment Automation write-back status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ENVIRONMENT_AUTOMATION_WRITEBACK.md) | Real Environment variable through Automation ByRef staging and write-back |
